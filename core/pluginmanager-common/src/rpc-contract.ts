@@ -3,6 +3,7 @@ import {
   createClientDefinition,
   proc,
   pluginSourceSchema,
+  ResourceIdSchema,
 } from "@checkstack/common";
 import { pluginManagerAccess } from "./access";
 import { pluginMetadata } from "./plugin-metadata";
@@ -11,6 +12,7 @@ import {
   uninstallPreviewSchema,
   installedPluginSchema,
   installEventSchema,
+  extensionPointListingSchema,
 } from "./schemas";
 
 // Confirmation tokens: the UI must echo back a typed phrase before destructive
@@ -18,12 +20,38 @@ import {
 // confirmation modal pattern used in the install/uninstall UI.
 const installConfirmTokenSchema = z
   .string()
-  .min(1, "Typed confirmation is required");
+  .min(1, "Typed confirmation is required")
+  .max(200)
+  .describe("The typed confirmation phrase the user entered.");
 const uninstallConfirmTokenSchema = z
   .string()
-  .min(1, "Typed confirmation is required");
+  .min(1, "Typed confirmation is required")
+  .max(200)
+  .describe("The typed confirmation phrase the user entered.");
+
+const pluginNameSchema = z
+  .string()
+  .min(1)
+  .max(214)
+  .describe("Package name of the plugin, as listed by pluginmanager.list.");
 
 export const pluginManagerContract = {
+  /**
+   * Every extension point on this instance and what each plugin registered on
+   * it (strategies, actions, widgets, providers, ...).
+   */
+  listExtensionPoints: proc({
+    ai: {
+      effect: "read",
+      description:
+        "List the extension points of this instance (health check strategies, automation actions, status page widgets, integration providers, and so on) with the plugin that offers each and every definition registered on it. Use it to see which parts are available on THIS instance instead of guessing.",
+    },
+    userType: "user",
+    access: [pluginManagerAccess.view],
+  })
+    .input(z.void())
+    .output(z.object({ extensionPoints: z.array(extensionPointListingSchema) })),
+
   /**
    * List all installed plugins (local monorepo + runtime-installed).
    */
@@ -33,7 +61,6 @@ export const pluginManagerContract = {
       description:
         "List all installed plugins, both built in and runtime-installed, with their versions and state.",
     },
-    operationType: "query",
     userType: "user",
     access: [pluginManagerAccess.view],
   })
@@ -69,7 +96,6 @@ export const pluginManagerContract = {
       description:
         "Install a plugin or bundle from a source and load it on all instances. This runs third-party code on the platform and requires the typed confirmation phrase from the user; preview with {{tool:pluginmanager.previewInstall}} first.",
     },
-    operationType: "mutation",
     userType: "user",
     access: [pluginManagerAccess.manage],
   })
@@ -82,7 +108,7 @@ export const pluginManagerContract = {
     .output(
       z.object({
         success: z.boolean(),
-        bundleId: z.string().nullable(),
+        bundleId: ResourceIdSchema.nullable(),
         installedPackages: z.array(z.string()),
       }),
     ),
@@ -97,11 +123,10 @@ export const pluginManagerContract = {
       description:
         "Show what uninstalling a plugin would affect: bundle siblings, dependents and data that would be deleted. Run before {{tool:pluginmanager.uninstall}}.",
     },
-    operationType: "query",
     userType: "user",
     access: [pluginManagerAccess.manage],
   })
-    .input(z.object({ pluginName: z.string().min(1) }))
+    .input(z.object({ pluginName: pluginNameSchema }))
     .output(uninstallPreviewSchema),
 
   /**
@@ -114,16 +139,21 @@ export const pluginManagerContract = {
       description:
         "Uninstall a plugin and its bundle siblings, optionally deleting its database schema and configuration, and optionally cascading to dependents. Data deletion cannot be undone; preview with {{tool:pluginmanager.previewUninstall}} first.",
     },
-    operationType: "mutation",
     userType: "user",
     access: [pluginManagerAccess.manage],
   })
     .input(
       z.object({
-        pluginName: z.string().min(1),
-        deleteSchema: z.boolean(),
-        deleteConfigs: z.boolean(),
-        cascade: z.boolean(),
+        pluginName: pluginNameSchema,
+        deleteSchema: z
+          .boolean()
+          .describe("Also drop the plugin's database schema. Cannot be undone."),
+        deleteConfigs: z
+          .boolean()
+          .describe("Also delete the plugin's stored configuration."),
+        cascade: z
+          .boolean()
+          .describe("Also uninstall plugins that depend on this one."),
         confirm: uninstallConfirmTokenSchema,
       }),
     )
@@ -139,26 +169,29 @@ export const pluginManagerContract = {
    * failures (originator died mid-install, instance failed in-process load,
    * etc.) for manual remediation.
    */
-  events: proc({
+  listEvents: proc({
     ai: {
       effect: "read",
       description:
         "List the plugin install and uninstall audit events, including partial failures, optionally for one plugin name. Use this to diagnose a failed install.",
     },
-    operationType: "query",
     userType: "user",
     access: [pluginManagerAccess.view],
   })
     .input(
       z.object({
-        pluginName: z.string().optional(),
-        limit: z.number().int().positive().max(500).default(100),
+        pluginName: pluginNameSchema.optional(),
+        limit: z
+          .number()
+          .int()
+          .positive()
+          .max(500)
+          .default(100)
+          .describe("Maximum number of events to return, newest first."),
       }),
     )
     .output(z.object({ events: z.array(installEventSchema) })),
 };
-
-export type PluginManagerContract = typeof pluginManagerContract;
 
 export const PluginManagerApi = createClientDefinition(
   pluginManagerContract,

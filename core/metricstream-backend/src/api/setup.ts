@@ -1,22 +1,25 @@
+import { containsPattern } from "@checkstack/backend-api";
 import type {
   Logger,
   RpcService,
   RpcClient,
   SafeDatabase,
-  ResourceResolverRegistry,
+  ResourceRegistration,
 } from "@checkstack/backend-api";
-import type { TelemetrySourceLifecycle } from "@checkstack/telemetry-backend";
-import { ilike, inArray } from "drizzle-orm";
 import {
-  metricstreamContract,
-  metricstreamResourceTypes,
-} from "@checkstack/metricstream-common";
+  createEnvironmentValidator,
+  type TelemetrySourceLifecycle,
+} from "@checkstack/telemetry-backend";
+import { CatalogApi, catalogEnvironmentExists } from "@checkstack/catalog-common";
+import { ilike, inArray } from "drizzle-orm";
+import { metricstreamContract } from "@checkstack/metricstream-common";
 import type * as schema from "../schema";
 import { metricStreams } from "../schema";
 import type { Storage } from "../storage";
 import { createMetricstreamService } from "./service";
 import { createMetricstreamRouter } from "./router";
 import { createSystemLinksReadableAuthorizer } from "./system-links-auth";
+import { createSystemLinkOperations } from "./system-links";
 
 /**
  * Register the metricstream oRPC router (stream CRUD, tokens, autocomplete +
@@ -30,16 +33,18 @@ export function registerApi({
   db,
   storage,
   logger,
-  resourceResolverRegistry,
+  registration,
   rpcClient,
   sourceLifecycle,
   internalUrl,
+  onStreamDeleted,
 }: {
   rpc: RpcService;
   db: SafeDatabase<typeof schema>;
   storage: Storage;
   logger: Logger;
-  resourceResolverRegistry: ResourceResolverRegistry;
+  /** The `metricstream.stream` resource registration (resolver + inheritance). */
+  registration: ResourceRegistration;
   rpcClient?: RpcClient;
   /**
    * Telemetry source-lifecycle service, forwarded to the service so
@@ -49,14 +54,39 @@ export function registerApi({
   sourceLifecycle?: TelemetrySourceLifecycle;
   /** Internal base URL for the caller-scoped system-links readability gate. */
   internalUrl: string;
-}): void {
-  const service = createMetricstreamService({
+  /** Called after a stream was deleted (removes its problems). */
+  onStreamDeleted?: (args: { streamId: string }) => Promise<void>;
+}): {
+  /** Drop every link to a deleted catalog system (and announce it). */
+  removeSystemLinks(args: { systemId: string }): Promise<number>;
+} {
+  const onLinksChanged = () => registration.linksChanged();
+  const baseService = createMetricstreamService({
     db,
     storage,
     logger,
     rpcClient,
     sourceLifecycle,
+    validateEnvironment: createEnvironmentValidator({
+      environmentExists: catalogEnvironmentExists({
+        client: rpcClient?.forPlugin(CatalogApi),
+      }),
+    }),
+    onLinksChanged,
   });
+  const service: typeof baseService = {
+    ...baseService,
+    deleteStream: async (input) => {
+      await baseService.deleteStream(input);
+      await onStreamDeleted?.({ streamId: input.id });
+    },
+  };
+
+  // Team access inheritance: a stream follows the system(s) it is linked to.
+  // Configuration kind: a role on ANY linked system reads it; changing it (and
+  // its links) needs the Editor role on EVERY linked system; a stream linked
+  // only to private systems is hidden from global readers without a team role.
+  const links = createSystemLinkOperations({ db, onLinksChanged });
 
   rpc.registerRouter(
     createMetricstreamRouter({
@@ -71,7 +101,14 @@ export function registerApi({
   // Resolve/search stream names for the Teams admin UI (team grants are stored
   // as opaque `metricstream.stream:<id>` rows). Registered under the SAME
   // qualified type the access rule keys grants on (rlac.md checklist #4).
-  resourceResolverRegistry.register(metricstreamResourceTypes.stream, {
+  registration.provide({
+    links: {
+      parentsOf: ({ childIds }) =>
+        links.listSystemIdsByStreams({ streamIds: childIds }),
+      childrenOf: ({ parentIds }) =>
+        links.listStreamIdsBySystems({ systemIds: parentIds }),
+    },
+    resolver: {
     resolveNames: async (ids) => {
       if (ids.length === 0) return new Map();
       const rows = await db
@@ -84,9 +121,14 @@ export function registerApi({
       const rows = await db
         .select({ id: metricStreams.id, name: metricStreams.name })
         .from(metricStreams)
-        .where(ilike(metricStreams.name, `%${query}%`))
+        .where(ilike(metricStreams.name, containsPattern(query)))
         .limit(limit);
       return rows;
     },
+    },
   });
+
+  return {
+    removeSystemLinks: ({ systemId }) => links.removeLinksForSystem({ systemId }),
+  };
 }

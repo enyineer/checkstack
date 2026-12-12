@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { z } from "zod";
 
-import { configString, withConfigMeta } from "./zod-config";
+import { configString, secret, withConfigMeta } from "./zod-config";
 import {
   assertNoSecretTemplatableConflict,
   renderTemplatableConfig,
@@ -130,7 +130,7 @@ describe("renderTemplatePreview", () => {
 describe("assertNoSecretTemplatableConflict", () => {
   test("throws when a field is both x-secret and x-templatable", () => {
     const schema = z.object({
-      token: configString({ "x-secret": true, "x-templatable": true }),
+      token: secret({ "x-templatable": true }),
     });
     expect(() =>
       assertNoSecretTemplatableConflict({ schema, schemaName: "test" }),
@@ -155,7 +155,7 @@ describe("assertNoSecretTemplatableConflict", () => {
 
   test("passes when secret and templatable are on different fields", () => {
     const schema = z.object({
-      token: configString({ "x-secret": true }),
+      token: secret(),
       url: configString({ "x-templatable": true }),
       env: withConfigMeta(z.record(z.string(), z.string()), {
         "x-secret-env": true,

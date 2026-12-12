@@ -1,4 +1,5 @@
 import React from "react";
+import { makeOutcomeCondition } from "./outcomes.logic";
 import {
   DndContext,
   type DragEndEvent,
@@ -17,6 +18,7 @@ import { CSS } from "@dnd-kit/utilities";
 import type {
   ActionInput,
   ActionPath,
+  ConditionGuardInput,
   ActionPathStep,
 } from "@checkstack/automation-common";
 import {
@@ -27,8 +29,11 @@ import {
   makeProviderAction,
 } from "./action-helpers";
 import { ActionEditor } from "./ActionEditor";
-import { AddActionDialog } from "./AddActionDialog";
+import { AddItemButton } from "./AddItemDialog";
+import { defaultForKind } from "./condition-kind";
 import { useAutomationDefinitionContext } from "./AutomationDefinitionContext";
+import { useOpenItemHere } from "./ItemPanel";
+import { useStableKeys } from "./useStableKeys";
 
 type Slot = ActionPathStep["slot"];
 
@@ -47,26 +52,21 @@ export interface ActionListEditorProps {
   disabled?: boolean;
 }
 
-let idCounter = 0;
-const nextId = (): string => {
-  idCounter += 1;
-  return `act-${idCounter}`;
-};
-
 /**
  * Sortable list of actions. The hard parts:
  *
- *   1. **Drag-to-reorder** — we pair every value-slot with a stable
- *      `string` id (kept in a parallel array). Reorders shuffle both
- *      arrays together; edits don't touch the id array, so each card's
- *      expanded-state survives parent re-renders.
+ *   1. **Drag-to-reorder** — every step has a stable client-side key
+ *      (`useStableKeys`: follows the step object across edits, deletes,
+ *      reorders and undo, never written into the definition). It is the
+ *      React key, the drag id and the editor panel's item id, so the open
+ *      step stays open whatever happens to its siblings.
  *
  *   2. **Path computation** — each child's `ActionPath` is the parent
  *      path plus a final segment describing the child's position. The
  *      segment's `slot` comes from `slotForChildren`; the `index` is
  *      the child's position in the array.
  *
- *   3. **Add menu** — `AddActionDialog` lets the operator decide the
+ *   3. **Add menu** — the shared Add dialog lets the operator decide the
  *      step's type up front: a concrete provider action (preset via
  *      `makeProviderAction`) or a structural building block. Composite
  *      kinds start with an empty child list, which the operator fills via
@@ -80,32 +80,18 @@ export const ActionListEditor: React.FC<ActionListEditorProps> = ({
   disabled,
 }) => {
   const { definition } = useAutomationDefinitionContext();
+  const openItemHere = useOpenItemHere();
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
   );
 
-  // Parallel id array; kept in sync with `value`'s length so reorders +
-  // add + delete are stable, while in-place edits don't churn keys.
-  const [ids, setIds] = React.useState<string[]>(() => value.map(() => nextId()));
-  React.useEffect(() => {
-    setIds((current) => {
-      if (current.length === value.length) return current;
-      if (current.length < value.length) {
-        return [
-          ...current,
-          ...Array.from({ length: value.length - current.length }, nextId),
-        ];
-      }
-      return current.slice(0, value.length);
-    });
-  }, [value.length]);
+  const { keys: ids, claim } = useStableKeys({ items: value, prefix: "act" });
 
   const handleDragEnd = (event: DragEndEvent) => {
     if (!event.over || event.active.id === event.over.id) return;
     const oldIndex = ids.indexOf(String(event.active.id));
     const newIndex = ids.indexOf(String(event.over.id));
     if (oldIndex === -1 || newIndex === -1) return;
-    setIds(arrayMove(ids, oldIndex, newIndex));
     onChange(arrayMove(value, oldIndex, newIndex));
   };
 
@@ -125,8 +111,10 @@ export const ActionListEditor: React.FC<ActionListEditorProps> = ({
     // rename them in the card.
     const taken = collectActionIds(definition.actions);
     const [fresh] = assignDefaultIds([action], taken);
+    const stableId = claim({ item: fresh!, index: value.length });
     onChange([...value, fresh!]);
-    setIds((current) => [...current, nextId()]);
+    // Open the new step's editor right away.
+    openItemHere({ itemId: `action:${stableId}`, rowId: stableId });
   };
 
   const duplicateStep = (index: number): void => {
@@ -136,19 +124,14 @@ export const ActionListEditor: React.FC<ActionListEditorProps> = ({
     // copy never collides with the original (or any sibling/nested step).
     const taken = collectActionIds(definition.actions);
     const clone = duplicateAction(original, taken);
-    // Insert directly after the original, keeping the parallel `ids` array in
-    // lockstep so each card's stable React key / drag id stays aligned.
+    // Insert directly after the original (the clone gets its own key).
     const nextValue = [
       ...value.slice(0, index + 1),
       clone,
       ...value.slice(index + 1),
     ];
+    claim({ item: clone, index: index + 1 });
     onChange(nextValue);
-    setIds((current) => [
-      ...current.slice(0, index + 1),
-      nextId(),
-      ...current.slice(index + 1),
-    ]);
   };
 
   return (
@@ -171,7 +154,6 @@ export const ActionListEditor: React.FC<ActionListEditorProps> = ({
               }}
               onDelete={() => {
                 onChange(value.filter((_, i) => i !== index));
-                setIds((current) => current.filter((_, i) => i !== index));
               }}
               onDuplicate={disabled ? undefined : () => duplicateStep(index)}
               path={childPathAt(index)}
@@ -182,12 +164,48 @@ export const ActionListEditor: React.FC<ActionListEditorProps> = ({
         </SortableContext>
       </DndContext>
       {value.length === 0 && (
-        <p className="text-xs italic text-muted-foreground">No steps yet.</p>
+        <p className="text-xs italic text-muted-foreground">
+          No steps yet. Add what should happen, for example send a notification
+          or create a ticket.
+        </p>
       )}
-      <AddActionDialog
+      <AddItemButton
+        label="Add step"
+        addPoint="actions"
         disabled={disabled}
-        onAddKind={(kind) => appendStep(makeEmptyAction(kind))}
-        onAddAction={(qualifiedId) => appendStep(makeProviderAction(qualifiedId))}
+        onAdd={(payload) => {
+          switch (payload.type) {
+            case "provider-action": {
+              appendStep(makeProviderAction(payload.qualifiedId));
+              break;
+            }
+            case "action-kind": {
+              appendStep(makeEmptyAction(payload.kind));
+              break;
+            }
+            case "condition": {
+              // A condition picked inside actions becomes a condition step
+              // that stops the run unless it holds.
+              const guard = makeEmptyAction("condition") as ConditionGuardInput;
+              appendStep({ ...guard, condition: defaultForKind(payload.kind) });
+              break;
+            }
+            case "outcome-condition": {
+              const guard = makeEmptyAction("condition") as ConditionGuardInput;
+              appendStep({
+                ...guard,
+                condition: makeOutcomeCondition({
+                  outcomeId: payload.outcomeId,
+                  target: payload.target,
+                }),
+              });
+              break;
+            }
+            default: {
+              break;
+            }
+          }
+        }}
       />
     </div>
   );

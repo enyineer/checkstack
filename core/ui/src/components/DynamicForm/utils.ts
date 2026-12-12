@@ -39,6 +39,28 @@ export const extractDefaults = (
 };
 
 /**
+ * Fill the schema's defaults into `value` for the keys it does not set yet.
+ * `changed` is true only when a key was actually added: a value that already
+ * has every key (in any order) is returned unchanged, so a form that applies
+ * defaults on mount does not mark a loaded record as edited (UX critic M8:
+ * a pristine status page showed "unsaved changes"). Pure.
+ */
+export function applySchemaDefaults({
+  schema,
+  value,
+}: {
+  schema: JsonSchema;
+  value: Record<string, unknown>;
+}): { value: Record<string, unknown>; changed: boolean } {
+  const defaults = extractDefaults(schema);
+  const missing = Object.keys(defaults).filter((key) => value[key] === undefined);
+  if (missing.length === 0) return { value, changed: false };
+  const filled = { ...value };
+  for (const key of missing) filled[key] = defaults[key];
+  return { value: filled, changed: true };
+}
+
+/**
  * Check if a value is considered "empty" for validation purposes.
  * Used to determine if required fields are filled.
  */
@@ -215,14 +237,6 @@ export function isFieldHiddenByCondition(
   );
 }
 
-/**
- * Converts a select value to the actual form value.
- * Handles the "None" sentinel value by returning undefined.
- */
-export function parseSelectValue(val: string): string | undefined {
-  return val === NONE_SENTINEL ? undefined : val;
-}
-
 // =============================================================================
 // Multi-Type Editor Utilities
 // =============================================================================
@@ -265,6 +279,38 @@ export function parseFormData(str: string): KeyValuePair[] {
  * Detect the most likely editor type from a string value.
  * Used to auto-select the initial editor type when loading existing data.
  */
+/**
+ * Whether a body is JSON once its `{{ ... }}` template expressions are filled
+ * in. The documented webhook body `{ "title": {{ x | json }} }` is not valid
+ * JSON as stored, so a plain `JSON.parse` reopened every templated JSON body
+ * as "Plain text". Each expression is replaced with `0`, which is valid both
+ * bare (a value) and inside quotes (part of a string).
+ */
+function isJsonWithTemplates(text: string): boolean {
+  const filled = fillTemplateExpressions(text);
+  try {
+    JSON.parse(filled);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Replace each `{{ ... }}` with `0` (a linear scan, no backtracking regex). */
+function fillTemplateExpressions(text: string): string {
+  let out = "";
+  let index = 0;
+  while (index < text.length) {
+    const open = text.indexOf("{{", index);
+    if (open === -1) break;
+    const close = text.indexOf("}}", open + 2);
+    if (close === -1) break;
+    out += `${text.slice(index, open)}0`;
+    index = close + 2;
+  }
+  return out + text.slice(index);
+}
+
 export function detectEditorType(
   value: string | undefined,
   availableTypes: EditorType[],
@@ -278,17 +324,10 @@ export function detectEditorType(
   // Try to detect JSON
   if (availableTypes.includes("json")) {
     const trimmed = value.trim();
-    if (
+    const jsonShaped =
       (trimmed.startsWith("{") && trimmed.endsWith("}")) ||
-      (trimmed.startsWith("[") && trimmed.endsWith("]"))
-    ) {
-      try {
-        JSON.parse(value);
-        return "json";
-      } catch {
-        // Not valid JSON, continue checking
-      }
-    }
+      (trimmed.startsWith("[") && trimmed.endsWith("]"));
+    if (jsonShaped && isJsonWithTemplates(trimmed)) return "json";
   }
 
   // Try to detect formdata (URL-encoded key=value pairs)
@@ -317,12 +356,12 @@ export function detectEditorType(
  */
 export const EDITOR_TYPE_LABELS: Record<EditorType, string> = {
   none: "None",
-  raw: "Plain Text",
+  raw: "Plain text",
   json: "JSON",
   yaml: "YAML",
   xml: "XML",
   markdown: "Markdown",
-  formdata: "Form Data",
+  formdata: "Form data",
   javascript: "JavaScript",
   typescript: "TypeScript",
   shell: "Shell",
@@ -398,7 +437,10 @@ export function humanizeKey(key: string): string {
     .replaceAll(/[_-]+/g, " ")
     // camelCase / PascalCase boundaries, keeping acronym runs together
     .replaceAll(/([a-z\d])([A-Z])/g, "$1 $2")
-    .replaceAll(/([A-Z]+)([A-Z][a-z])/g, "$1 $2")
+    // A space between an acronym run and the next word ("HTTPServer" ->
+    // "HTTP Server"); lookarounds instead of `([A-Z]+)([A-Z][a-z])`, which
+    // rescans a long capital run from every start (quadratic).
+    .replaceAll(/(?<=[A-Z])(?=[A-Z][a-z])/g, " ")
     .trim()
     .split(/\s+/)
     .filter((w) => w.length > 0);

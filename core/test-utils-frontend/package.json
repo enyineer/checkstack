@@ -21,14 +21,22 @@
     }
   },
   "dependencies": {
-    "@happy-dom/global-registrator": "^21.0.4",
+    "@checkstack/common": "workspace:*",
+    "@checkstack/frontend-api": "workspace:*",
+    "@checkstack/test-dom-setup": "workspace:*",
+    "@checkstack/ui": "workspace:*",
     "@testing-library/react": "^16.0.0",
-    "@testing-library/dom": "^10.0.0",
-    "@testing-library/jest-dom": "^6.0.0"
+    "@tanstack/react-query": "^5.100.14",
+    "react-router": "^8.5.1"
   },
   "peerDependencies": {
     "react": "19.2.7",
     "@playwright/test": "^1.60.0"
+  },
+  "peerDependenciesMeta": {
+    "@playwright/test": {
+      "optional": true
+    }
   },
   "devDependencies": {
     "typescript": "^5.0.0",

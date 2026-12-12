@@ -6,20 +6,26 @@
  * `autoAuthMiddleware` driven by the contract's `meta.userType` /
  * `meta.access`.
  */
-import { implement, ORPCError } from "@orpc/server";
-import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
-import type { SafeDatabase, Logger, RpcClient } from "@checkstack/backend-api";
+import { ORPCError } from "@orpc/server";
+import { and, asc, desc, eq, gte, inArray, lt, sql } from "drizzle-orm";
+import type { SafeDatabase, Logger } from "@checkstack/backend-api";
+import type { InferClient } from "@checkstack/common";
 import {
-  autoAuthMiddleware,
-  correlationMiddleware,
+  readScopeOf,
+  readScopeSql,
   resolveActor,
   type RpcContext,
+  implementContract,
+  notFound,
 } from "@checkstack/backend-api";
 import { AuthApi, isApplicationBindable } from "@checkstack/auth-common";
 import type { SignalService } from "@checkstack/signal-common";
-import { extractErrorMessage } from "@checkstack/common";
 import {
-  AUTOMATION_DEFINITION_CHANGED,
+  extractErrorMessage,
+  resolveOptionalText,
+  resolveText,
+} from "@checkstack/common";
+import {
   AUTOMATION_RUN_COMPLETED,
   automationContract,
   type Automation,
@@ -28,6 +34,10 @@ import {
   type AutomationRunStep,
   type RunStatus,
   RunStatusSchema,
+  sampleEventPayload,
+  findAutomationTemplate,
+  AutomationDefinitionSchema,
+  normaliseRunSubject,
   type TriggerInfo,
 } from "@checkstack/automation-common";
 import {
@@ -37,13 +47,22 @@ import {
   render,
   TemplateError,
 } from "@checkstack/template-engine";
-import { ZodError } from "zod";
 
 import type { ActionRegistry } from "./action-registry";
 import type { ArtifactTypeRegistry } from "./artifact-type-registry";
 import type { TriggerRegistry } from "./trigger-registry";
 import type { AutomationTemplateRegistry } from "./template-registry";
+import {
+  deriveTemplateNeeds,
+  resolveTemplateInfos,
+  type ConnectionDirectory,
+} from "./template-requirements";
 import type { AutomationStore } from "./automation-store";
+import {
+  AutomationWriteError,
+  type AutomationWrites,
+  type RunAsApplication,
+} from "./automation-writes";
 import { dispatchTrigger } from "./dispatch/engine";
 import type { DispatchDeps } from "./dispatch/types";
 import { collectDefinitionIssues } from "./validate-definition";
@@ -52,17 +71,55 @@ import {
   resolveScriptPackagesDir,
 } from "@checkstack/script-packages-backend";
 import { runScriptTest } from "./script-test";
-import { buildReplayContext } from "./script-test-replay";
+import { runStepTest } from "./step-test";
+import type { ActionConfigSecrets } from "./action-config-secret-store";
+import { assertAutomationDestinationSecretsAllowed } from "./destination-secret-access";
+import { explainRun } from "./explain/explain-run";
+import { resolveRunSubject } from "./dispatch/run-subject";
+import { collectSubjectWarnings } from "./outcomes/subject-checks";
+import { checkEvent } from "./explain/check-event";
+import { resolveExplainState } from "./explain/explain-state";
+import { resolveExampleScope } from "./example-scope-source";
+import { deriveTriggerId } from "./dispatch/trigger-subscriber";
+import {
+  buildReplayArtifacts,
+  buildReplayContext,
+  redactReplayContext,
+} from "./script-test-replay";
 import * as schema from "./schema";
 import {
-  definitionsEqual,
+  groupRunsByAutomation,
+} from "./system-runs.logic";
+import {
   resolveAutomationSecretReferenceAccess,
   resolveRunAsToRecheck,
 } from "./write-access";
+import type { AuthUser } from "@checkstack/backend-api";
+import type { OutcomeRegistry } from "./outcomes/outcome-registry";
+import type { TargetReader } from "./outcomes/outcome-types";
+import type { TargetProviderRegistry } from "./outcomes/target-registry";
+import {
+  previewTarget as previewTargetFor,
+  searchTargetOptions as searchTargetOptionsFor,
+} from "./outcomes/target-preview";
+import {
+  assertTargetsReadable,
+  buildOutcomeChecks,
+  listOutcomeInfos,
+} from "./outcomes/router-outcomes";
+import {
+  collectTargetReadabilityIssues,
+  collectTargetWarnings,
+} from "./outcomes/target-save-checks";
 
 interface RouterDeps {
   db: SafeDatabase<typeof schema>;
   automationStore: AutomationStore;
+  /**
+   * The shared automation write path (see `automation-writes.ts`), the SAME
+   * instance the GitOps `Automation` kind writes through.
+   */
+  writes: AutomationWrites;
   triggerRegistry: TriggerRegistry;
   actionRegistry: ActionRegistry;
   artifactTypeRegistry: ArtifactTypeRegistry;
@@ -75,7 +132,27 @@ interface RouterDeps {
    * application's live access rules for the bind-authority check below. This
    * is an S2S read of the app's rules, not an automation action.
    */
-  rpcClient: RpcClient;
+  authClient: InferClient<typeof AuthApi>;
+  /**
+   * What integration connections exist on this instance, for the templates'
+   * derived requirements ("Needs: Jira connection").
+   */
+  connectionDirectory: ConnectionDirectory;
+  /**
+   * Redacts action-config `secret()` fields on every automation the router
+   * returns (see `action-config-secret-store.ts`). Optional for unit tests.
+   */
+  actionConfigSecrets?: Pick<ActionConfigSecrets, "redactAutomation">;
+  /**
+   * Outcome + target-provider registries and the caller-bound reader factory
+   * behind `searchTargetOptions` / `previewTarget`. Optional for unit tests;
+   * absent means "no target providers" (empty results that say so).
+   */
+  targets?: {
+    outcomeRegistry: OutcomeRegistry;
+    targetRegistry: TargetProviderRegistry;
+    readerFor: (user: AuthUser | undefined) => Promise<TargetReader | undefined>;
+  };
 }
 
 /**
@@ -91,6 +168,7 @@ function mapRunRow(
     triggerEventId: row.triggerEventId,
     triggerPayload: row.triggerPayload,
     contextKey: row.contextKey,
+    subject: row.subject === null ? null : normaliseRunSubject(row.subject),
     status: row.status as AutomationRun["status"],
     errorMessage: row.errorMessage ?? undefined,
     startedAt: row.startedAt,
@@ -135,11 +213,82 @@ function mapArtifactRow(
     artifactType: row.artifactType,
     data: row.data,
     contextKey: row.contextKey,
+    key: row.key,
     closedAt: row.closedAt ?? undefined,
     createdAt: row.createdAt,
   };
 }
 
+
+/**
+ * Newly referenced `${{ secrets.* }}` (action configs, script `secretEnv`)
+ * need global automation manage or `secrets.secret-reference.operate`. See
+ * write-access.ts.
+ */
+function assertSecretReferencesAllowed({
+  context,
+  previous,
+  next,
+}: {
+  context: RpcContext;
+  previous: unknown;
+  next: unknown;
+}): void {
+  const verdict = resolveAutomationSecretReferenceAccess({
+    user: context.user,
+    previous,
+    next,
+  });
+  if (!verdict.allowed) {
+    throw new ORPCError("FORBIDDEN", {
+      message: verdict.message,
+      data: { secretNames: verdict.secretNames },
+    });
+  }
+}
+
+/** Map a shared write-path rejection to the RPC error surface. */
+async function rpcWrite<T>(write: () => Promise<T>): Promise<T> {
+  try {
+    return await write();
+  } catch (error) {
+    if (error instanceof AutomationWriteError) {
+      throw new ORPCError("BAD_REQUEST", {
+        message: error.message,
+        ...(error.issues.length > 0 ? { data: { issues: error.issues } } : {}),
+      });
+    }
+    throw error;
+  }
+}
+
+/**
+ * Enforce bind authority: the caller may only set an automation's `runAs`
+ * to an application whose access rules are a SUBSET of the caller's, so a
+ * user can never grant an automation more authority than they hold.
+ */
+function assertBindable({
+  application,
+  context,
+}: {
+  application: RunAsApplication;
+  context: RpcContext;
+}): void {
+  const callerRules =
+    context.user && "accessRules" in context.user
+      ? (context.user.accessRules ?? [])
+      : [];
+  if (
+    !isApplicationBindable({
+      appAccessRules: application.accessRules,
+      callerAccessRules: callerRules,
+    })
+  ) {
+    throw new ORPCError("FORBIDDEN", {
+      message: `You are not allowed to run an automation as "${application.name}": it holds access rules you do not have.`,
+    });
+  }
+}
 
 export function createAutomationRouter(deps: RouterDeps) {
   const {
@@ -152,30 +301,29 @@ export function createAutomationRouter(deps: RouterDeps) {
     dispatchDeps,
     signalService,
     logger,
+    connectionDirectory,
+    actionConfigSecrets,
+    targets,
+    writes,
   } = deps;
+  const redact = <T extends { definition: Automation["definition"] }>(
+    automation: T,
+  ): Promise<T> =>
+    actionConfigSecrets
+      ? actionConfigSecrets.redactAutomation(automation)
+      : Promise.resolve(automation);
 
-  const os = implement(automationContract)
-    .$context<RpcContext>()
-    .use(correlationMiddleware)
-    .use(autoAuthMiddleware);
+  const os = implementContract(automationContract);
 
-  /**
-   * Enforce bind authority: the caller may only set an automation's `runAs`
-   * to an application whose access rules are a SUBSET of the caller's, so a
-   * user can never grant an automation more authority than they hold.
-   */
+  /** {@link assertBindable} for an account id the write path did not resolve. */
   async function assertCanBindRunAs(
     runAs: string,
     context: RpcContext,
     options: { allowMissing?: boolean } = {},
   ): Promise<void> {
-    const callerRules =
-      context.user && "accessRules" in context.user
-        ? (context.user.accessRules ?? [])
-        : [];
-    const enriched = await deps.rpcClient
-      .forPlugin(AuthApi)
-      .enrichApplicationPrincipal({ applicationId: runAs });
+    const enriched = await deps.authClient.enrichApplicationPrincipal({
+      applicationId: runAs,
+    });
     if (!enriched) {
       // Re-checking an automation's EXISTING account that has since been
       // deleted confers no authority (its runs fail anyway), so editing the
@@ -185,66 +333,200 @@ export function createAutomationRouter(deps: RouterDeps) {
         message: `Service account "${runAs}" does not exist.`,
       });
     }
-    if (
-      !isApplicationBindable({
-        appAccessRules: enriched.accessRules,
-        callerAccessRules: callerRules,
-      })
-    ) {
-      throw new ORPCError("FORBIDDEN", {
-        message: `You are not allowed to run an automation as "${enriched.name}": it holds access rules you do not have.`,
-      });
+    assertBindable({ application: enriched, context });
+  }
+
+  /** One run (scoped to its automation), its steps and artifacts. */
+  async function loadRunWithSteps({
+    runId,
+    automationId,
+  }: {
+    runId: string;
+    automationId: string;
+  }) {
+    const [runRow] = await db
+      .select()
+      .from(schema.automationRuns)
+      .where(
+        and(
+          eq(schema.automationRuns.id, runId),
+          eq(schema.automationRuns.automationId, automationId),
+        ),
+      )
+      .limit(1);
+    if (!runRow) {
+      throw notFound("Run", { id: runId });
     }
+    const [stepRows, artifactRows] = await Promise.all([
+      db
+        .select()
+        .from(schema.automationRunSteps)
+        .where(eq(schema.automationRunSteps.runId, runId))
+        .orderBy(asc(schema.automationRunSteps.startedAt)),
+      db
+        .select()
+        .from(schema.automationArtifacts)
+        .where(eq(schema.automationArtifacts.runId, runId))
+        .orderBy(asc(schema.automationArtifacts.createdAt)),
+    ]);
+    return {
+      run: mapRunRow(runRow),
+      steps: stepRows.map((row) => mapStepRow(row)),
+      artifactRows,
+    };
+  }
+
+  function displayNameOf({
+    kind,
+    id,
+  }: {
+    kind: "trigger" | "action";
+    id: string;
+  }): string {
+    const name =
+      kind === "trigger"
+        ? triggerRegistry.getTrigger(id)?.label
+        : actionRegistry.getAction(id)?.label;
+    return name === undefined ? id : resolveText(name);
+  }
+
+  /** Recent transitions of one entity instance, newest first (checkEvent). */
+  async function loadTransitions({
+    kind,
+    entityId,
+  }: {
+    kind: string;
+    entityId: string;
+  }) {
+    return db
+      .select({
+        field: schema.entityTransitions.field,
+        fromValue: schema.entityTransitions.fromValue,
+        transitionedAt: schema.entityTransitions.transitionedAt,
+      })
+      .from(schema.entityTransitions)
+      .where(
+        and(
+          eq(schema.entityTransitions.kind, kind),
+          eq(schema.entityTransitions.entityId, entityId),
+        ),
+      )
+      .orderBy(desc(schema.entityTransitions.transitionedAt))
+      .limit(20);
   }
 
   /**
-   * Newly referenced `${{ secrets.* }}` (action configs, script `secretEnv`)
-   * need global automation manage or `secrets.secret.use.manage`. See
-   * write-access.ts.
+   * The event payload for `checkEvent`: what the caller passed, a given run's
+   * payload, the automation's most recent real event, or an example built from
+   * the trigger's schema. Always from THIS (already authorized) automation.
    */
-  function assertSecretReferencesAllowed({
-    context,
-    previous,
-    next,
+  async function pickEventPayload({
+    automation,
+    triggerId,
+    runId,
+    payload,
   }: {
-    context: RpcContext;
-    previous: unknown;
-    next: unknown;
-  }): void {
-    const verdict = resolveAutomationSecretReferenceAccess({
-      user: context.user,
-      previous,
-      next,
-    });
-    if (!verdict.allowed) {
-      throw new ORPCError("FORBIDDEN", {
-        message: verdict.message,
-        data: { secretNames: verdict.secretNames },
-      });
+    automation: Automation;
+    triggerId: string | undefined;
+    runId: string | undefined;
+    payload: Record<string, unknown> | undefined;
+  }): Promise<{
+    payload: Record<string, unknown>;
+    source: "provided" | "last-run" | "run" | "sample";
+    eventAt?: Date;
+    /** The recorded run the payload came from (run / last-run). */
+    fromRun?: { id: string; contextKey: string | null };
+  }> {
+    if (payload) return { payload, source: "provided" };
+    if (runId) {
+      const [row] = await db
+        .select()
+        .from(schema.automationRuns)
+        .where(
+          and(
+            eq(schema.automationRuns.id, runId),
+            eq(schema.automationRuns.automationId, automation.id),
+          ),
+        )
+        .limit(1);
+      if (!row) {
+        throw notFound("Run", { id: runId });
+      }
+      return {
+        payload: row.triggerPayload,
+        source: "run",
+        eventAt: row.startedAt,
+        fromRun: { id: row.id, contextKey: row.contextKey },
+      };
     }
+    const [last] = await db
+      .select()
+      .from(schema.automationRuns)
+      .where(
+        triggerId
+          ? and(
+              eq(schema.automationRuns.automationId, automation.id),
+              eq(schema.automationRuns.triggerId, triggerId),
+            )
+          : eq(schema.automationRuns.automationId, automation.id),
+      )
+      .orderBy(desc(schema.automationRuns.startedAt))
+      .limit(1);
+    if (last) {
+      return {
+        payload: last.triggerPayload,
+        source: "last-run",
+        eventAt: last.startedAt,
+        fromRun: { id: last.id, contextKey: last.contextKey },
+      };
+    }
+    const trigger =
+      automation.definition.triggers.find(
+        (t) => triggerId === undefined || (t.id ?? deriveTriggerId(t)) === triggerId,
+      ) ?? automation.definition.triggers[0];
+    const registered = trigger ? triggerRegistry.getTrigger(trigger.event) : undefined;
+    return {
+      payload: sampleEventPayload(registered?.payloadJsonSchema),
+      source: "sample",
+    };
   }
 
   return os.router({
     // ─── Automations CRUD ────────────────────────────────────────────────
 
-    listAutomations: os.listAutomations.handler(async ({ input }) => {
-      const { limit, offset, status, group, query } = input;
+    listAutomations: os.listAutomations.handler(async ({ input, context }) => {
+      const { limit, offset, status, group, query, systemId } = input;
+      // "Automations that ran for this system": the distinct automation ids of
+      // its runs (served by the context-key index), narrowed in SQL so paging
+      // and `total` stay correct. The caller's read scope is applied in the
+      // same query.
+      const ranForSystem = systemId
+        ? await db
+            .selectDistinct({ id: schema.automationRuns.automationId })
+            .from(schema.automationRuns)
+            .where(eq(schema.automationRuns.contextKey, systemId))
+        : undefined;
+      const ids = ranForSystem?.map((row) => row.id);
       const result = await automationStore.list({
         limit,
         offset,
         status,
         group,
         query,
+        ids,
+        scope: readScopeOf({ context }),
       });
       const lastRuns = await loadLastRuns({
         db,
         automationIds: result.items.map((item) => item.id),
       });
       return {
-        items: result.items.map((item) => ({
-          ...item,
-          lastRun: lastRuns.get(item.id),
-        })),
+        items: await Promise.all(
+          result.items.map(async (item) => ({
+            ...(await redact(item)),
+            lastRun: lastRuns.get(item.id),
+          })),
+        ),
         total: result.total,
         limit,
         offset,
@@ -258,115 +540,134 @@ export function createAutomationRouter(deps: RouterDeps) {
 
     listAutomationTemplates: os.listAutomationTemplates.handler(async () => {
       // Serve only templates that passed startup validation against the live
-      // registries (set in `afterPluginsReady`).
-      return { items: templateRegistry.listValidated() };
+      // registries (set in `afterPluginsReady`), each with the requirements
+      // derived from its actions/triggers and checked against this instance.
+      const items = await resolveTemplateInfos({
+        templates: templateRegistry.listValidated(),
+        needsOf: (template) =>
+          deriveTemplateNeeds({ template, triggerRegistry, actionRegistry }),
+        directory: connectionDirectory,
+      });
+      return { items };
+    }),
+
+    getAutomationTemplate: os.getAutomationTemplate.handler(async ({ input }) => {
+      const template = findAutomationTemplate({
+        templates: templateRegistry.listValidated(),
+        id: input.id,
+      });
+      if (!template) {
+        throw notFound("Automation template", { id: input.id });
+      }
+      const [info] = await resolveTemplateInfos({
+        templates: [template],
+        needsOf: (t) =>
+          deriveTemplateNeeds({ template: t, triggerRegistry, actionRegistry }),
+        directory: connectionDirectory,
+      });
+      if (!info) throw notFound("Automation template", { id: input.id });
+      return info;
     }),
 
     getAutomation: os.getAutomation.handler(async ({ input }) => {
       const automation = await automationStore.getById(input.id);
       if (!automation) {
-        throw new ORPCError("NOT_FOUND", {
-          message: `Automation ${input.id} not found`,
-        });
+        throw notFound("Automation", { id: input.id });
       }
-      return automation;
+      return redact(automation);
     }),
 
+    // Writes go through the shared write path (also used by the GitOps
+    // `Automation` kind): action-config validation, run-as existence and the
+    // decorated store's side effects are identical. Only the caller-specific
+    // checks (bind authority, secret references, target readability - all
+    // relative to the calling user) and the RPC error mapping live here.
     createAutomation: os.createAutomation.handler(async ({ input, context }) => {
       // Destructure `teamId` out: it is consumed by `autoAuthMiddleware` for
-      // owning-team grant wiring and must NOT be forwarded to the store (the
-      // store's `CreateAutomationInput` type does not include it, and passing
-      // it would cause a strict-object Drizzle insert to fail or silently
-      // insert an unknown column).
+      // owning-team grant wiring and must NOT be forwarded to the store.
       const { teamId: _teamId, ...storeInput } = input;
-      await assertCanBindRunAs(storeInput.runAs, context);
-      assertSecretReferencesAllowed({
-        context,
-        previous: undefined,
-        next: storeInput.definition,
-      });
-      let created: Automation;
-      try {
-        created = await automationStore.create(storeInput);
-      } catch (error) {
-        if (error instanceof ZodError) {
-          throw new ORPCError("BAD_REQUEST", {
-            message: `Invalid automation definition: ${error.message}`,
-          });
-        }
-        throw error;
-      }
-      await signalService.broadcast(AUTOMATION_DEFINITION_CHANGED, {
-        action: "created",
-        automationId: created.id,
-      });
+      const created = await rpcWrite(() =>
+        writes.create({
+          input: storeInput,
+          authorize: async ({ runAsApplication }) => {
+            if (runAsApplication) assertBindable({ application: runAsApplication, context });
+            assertSecretReferencesAllowed({
+              context,
+              previous: undefined,
+              next: storeInput.definition,
+            });
+            // Save-time target RLAC: every outcome target id must exist and be
+            // readable by the caller (handler-enforced, see accessNote).
+            await assertTargetsReadable({
+              definition: storeInput.definition,
+              providers: targets?.targetRegistry,
+              reader: targets ? await targets.readerFor(context.user) : undefined,
+            });
+          },
+        }),
+      );
       logger.info(`Created automation "${created.name}" (${created.id})`);
-      return created;
+      return redact(created);
     }),
 
     updateAutomation: os.updateAutomation.handler(async ({ input, context }) => {
-      const existing = await automationStore.getById(input.id);
-      if (!existing) {
-        throw new ORPCError("NOT_FOUND", {
-          message: `Automation ${input.id} not found`,
-        });
+      const updated = await rpcWrite(() =>
+        writes.update({
+          input,
+          authorize: async ({ existing, definitionChanged, runAsApplication }) => {
+            // Bind authority: an explicit runAs is always checked; a definition
+            // change re-checks the EXISTING runAs so a caller who could not bind
+            // that account cannot rewrite what it runs (confused deputy).
+            const recheck = resolveRunAsToRecheck({
+              user: context.user,
+              inputRunAs: input.runAs,
+              existingRunAs: existing.runAs,
+              definitionChanged,
+            });
+            if (recheck.kind === "explicit" && runAsApplication) {
+              assertBindable({ application: runAsApplication, context });
+            } else if (recheck.kind === "existing") {
+              await assertCanBindRunAs(recheck.runAs, context, {
+                allowMissing: true,
+              });
+            }
+            if (input.definition === undefined) return;
+            assertSecretReferencesAllowed({
+              context,
+              previous: existing.definition,
+              next: input.definition,
+            });
+            // A kept step secret must not follow a changed destination.
+            assertAutomationDestinationSecretsAllowed({
+              user: context.user,
+              stored: existing.definition,
+              incoming: input.definition,
+              getActionSchema: (id) => actionRegistry.getAction(id)?.config.schema,
+            });
+            // Save-time target RLAC on a changed definition; ids already stored
+            // that have since been deleted are tolerated.
+            if (definitionChanged) {
+              await assertTargetsReadable({
+                definition: input.definition,
+                previous: existing.definition,
+                providers: targets?.targetRegistry,
+                reader: targets ? await targets.readerFor(context.user) : undefined,
+              });
+            }
+          },
+        }),
+      );
+      if (!updated) {
+        throw notFound("Automation", { id: input.id });
       }
-      // Bind authority: an explicit runAs is always checked; a definition
-      // change re-checks the EXISTING runAs so a caller who could not bind
-      // that account cannot rewrite what it runs (confused deputy).
-      const definitionChanged =
-        input.definition !== undefined &&
-        !definitionsEqual({ a: input.definition, b: existing.definition });
-      const recheck = resolveRunAsToRecheck({
-        user: context.user,
-        inputRunAs: input.runAs,
-        existingRunAs: existing.runAs,
-        definitionChanged,
-      });
-      if (recheck.kind === "explicit") {
-        await assertCanBindRunAs(recheck.runAs, context);
-      } else if (recheck.kind === "existing") {
-        await assertCanBindRunAs(recheck.runAs, context, {
-          allowMissing: true,
-        });
-      }
-      if (input.definition !== undefined) {
-        assertSecretReferencesAllowed({
-          context,
-          previous: existing.definition,
-          next: input.definition,
-        });
-      }
-      let updated: Automation;
-      try {
-        updated = await automationStore.update(input);
-      } catch (error) {
-        if (error instanceof ZodError) {
-          throw new ORPCError("BAD_REQUEST", {
-            message: `Invalid automation definition: ${error.message}`,
-          });
-        }
-        throw error;
-      }
-      await signalService.broadcast(AUTOMATION_DEFINITION_CHANGED, {
-        action: "updated",
-        automationId: updated.id,
-      });
-      return updated;
+      return redact(updated);
     }),
 
     deleteAutomation: os.deleteAutomation.handler(async ({ input }) => {
-      const existing = await automationStore.getById(input.id);
-      if (!existing) {
-        throw new ORPCError("NOT_FOUND", {
-          message: `Automation ${input.id} not found`,
-        });
+      const deleted = await writes.delete({ id: input.id });
+      if (!deleted) {
+        throw notFound("Automation", { id: input.id });
       }
-      await automationStore.delete(input.id);
-      await signalService.broadcast(AUTOMATION_DEFINITION_CHANGED, {
-        action: "deleted",
-        automationId: input.id,
-      });
       logger.info(`Deleted automation ${input.id}`);
       return { success: true };
     }),
@@ -374,21 +675,15 @@ export function createAutomationRouter(deps: RouterDeps) {
     toggleAutomation: os.toggleAutomation.handler(async ({ input }) => {
       const existing = await automationStore.getById(input.id);
       if (!existing) {
-        throw new ORPCError("NOT_FOUND", {
-          message: `Automation ${input.id} not found`,
-        });
+        throw notFound("Automation", { id: input.id });
       }
       const updated = await automationStore.toggle(input.id, input.enabled);
-      await signalService.broadcast(AUTOMATION_DEFINITION_CHANGED, {
-        action: "updated",
-        automationId: input.id,
-      });
-      return updated;
+      return redact(updated);
     }),
 
     // ─── Definition validation ───────────────────────────────────────────
 
-    validateDefinition: os.validateDefinition.handler(async ({ input }) => {
+    validateDefinition: os.validateDefinition.handler(async ({ input, context }) => {
       // Deep validation: structural shape PLUS each provider action's
       // config against its registered schema, trigger configs, and
       // unknown trigger/action ids — so the editor surfaces invalid
@@ -396,10 +691,45 @@ export function createAutomationRouter(deps: RouterDeps) {
       const issues = await collectDefinitionIssues(input.definition, {
         triggerRegistry,
         actionRegistry,
+        artifactTypes: artifactTypeRegistry,
+        outcomes: targets
+          ? { outcomes: targets.outcomeRegistry, targets: targets.targetRegistry }
+          : undefined,
       });
+      // Target readability (the same gate create / update enforce) and
+      // non-blocking target warnings, as the caller sees the targets.
+      const warnings: typeof issues = [];
+      const parsed = AutomationDefinitionSchema.safeParse(input.definition);
+      // Conditions on "this run's system" that can never see a system.
+      if (parsed.success) {
+        warnings.push(
+          ...collectSubjectWarnings({ definition: parsed.data, triggerRegistry }),
+        );
+      }
+      const reader =
+        targets && parsed.success ? await targets.readerFor(context.user) : undefined;
+      if (targets && parsed.success && reader) {
+        issues.push(
+          ...(await collectTargetReadabilityIssues({
+            definition: parsed.data,
+            providers: targets.targetRegistry,
+            reader,
+          })),
+        );
+        warnings.push(
+          ...(await collectTargetWarnings({
+            definition: parsed.data,
+            providers: targets.targetRegistry,
+            outcomes: targets.outcomeRegistry,
+            triggerRegistry,
+            reader,
+          })),
+        );
+      }
       return {
         valid: issues.length === 0,
         errors: issues,
+        ...(warnings.length > 0 ? { warnings } : {}),
       };
     }),
 
@@ -408,9 +738,7 @@ export function createAutomationRouter(deps: RouterDeps) {
     manualRun: os.manualRun.handler(async ({ input, context }) => {
       const automation = await automationStore.getById(input.automationId);
       if (!automation) {
-        throw new ORPCError("NOT_FOUND", {
-          message: `Automation ${input.automationId} not found`,
-        });
+        throw notFound("Automation", { id: input.automationId });
       }
 
       const triggers = automation.definition.triggers;
@@ -496,11 +824,113 @@ export function createAutomationRouter(deps: RouterDeps) {
       };
     }),
 
+    listRunsForSystem: os.listRunsForSystem.handler(
+      async ({ input, context }) => {
+        const { systemId, limit, before, since } = input;
+        const filters = [eq(schema.automationRuns.contextKey, systemId)];
+        if (before) filters.push(lt(schema.automationRuns.startedAt, before));
+        if (since) filters.push(gte(schema.automationRuns.startedAt, since));
+        const where = and(...filters);
+        // Served by `automation_runs_context_started_idx`
+        // (context_key, started_at desc). The caller's read scope on the
+        // PARENT automation is part of the query, so `limit` only ever counts
+        // readable runs.
+        const rows = await db
+          .select({
+            id: schema.automationRuns.id,
+            automationId: schema.automationRuns.automationId,
+            triggerId: schema.automationRuns.triggerId,
+            triggerEventId: schema.automationRuns.triggerEventId,
+            contextKey: schema.automationRuns.contextKey,
+            status: schema.automationRuns.status,
+            errorMessage: schema.automationRuns.errorMessage,
+            startedAt: schema.automationRuns.startedAt,
+            finishedAt: schema.automationRuns.finishedAt,
+          })
+          .from(schema.automationRuns)
+          .where(
+            and(
+              where,
+              readScopeSql({
+                scope: readScopeOf({ context }),
+                column: schema.automationRuns.automationId,
+              }),
+            ),
+          )
+          .orderBy(
+            desc(schema.automationRuns.startedAt),
+            desc(schema.automationRuns.id),
+          )
+          .limit(limit);
+        const automationIds = [...new Set(rows.map((r) => r.automationId))];
+        const automationRows =
+          automationIds.length === 0
+            ? []
+            : await db
+                .select({
+                  id: schema.automations.id,
+                  name: schema.automations.name,
+                  status: schema.automations.status,
+                })
+                .from(schema.automations)
+                .where(inArray(schema.automations.id, automationIds));
+        return groupRunsByAutomation({
+          runs: rows.map((row) => ({
+            id: row.id,
+            automationId: row.automationId,
+            triggerId: row.triggerId,
+            triggerEventId: row.triggerEventId,
+            contextKey: row.contextKey,
+            status: row.status as AutomationRun["status"],
+            errorMessage: row.errorMessage ?? undefined,
+            startedAt: row.startedAt,
+            finishedAt: row.finishedAt ?? undefined,
+          })),
+          automations: automationRows.map((a) => ({
+            id: a.id,
+            name: a.name,
+            enabled: a.status === "enabled",
+          })),
+        });
+      },
+    ),
+
+    listArtifacts: os.listArtifacts.handler(async ({ input, context }) => {
+      // The caller's read scope on automations is part of the query, so the
+      // page and its cursor only ever cover readable automations.
+      const page = await dispatchDeps.artifactStore.list({
+        scope: readScopeOf({ context }),
+        automationId: input.automationId,
+        key: input.key,
+        type: input.type,
+        state: input.state,
+        limit: input.limit,
+        cursor: input.cursor,
+      });
+      return {
+        items: page.items.map((item) => ({
+          id: item.id,
+          automationId: item.automationId,
+          automationName: item.automationName,
+          runId: item.runId,
+          stepId: item.stepId,
+          actionId: item.actionId,
+          artifactType: item.artifactType,
+          data: item.data,
+          contextKey: item.contextKey,
+          key: item.key,
+          closedAt: item.closedAt ?? undefined,
+          createdAt: item.createdAt,
+        })),
+        nextCursor: page.nextCursor,
+      };
+    }),
+
     getRun: os.getRun.handler(async ({ input }) => {
       const runRow = await db
         .select()
         .from(schema.automationRuns)
-        // Scope by automationId too: parentScope authorized `input.automationId`,
+        // Scope by automationId too: parent authorized `input.automationId`,
         // so a run that does not belong to it must not be readable via this call.
         .where(
           and(
@@ -511,9 +941,7 @@ export function createAutomationRouter(deps: RouterDeps) {
         .limit(1);
       const run = runRow[0];
       if (!run) {
-        throw new ORPCError("NOT_FOUND", {
-          message: `Run ${input.id} not found`,
-        });
+        throw notFound("Run", { id: input.id });
       }
 
       const [stepRows, artifactRows] = await Promise.all([
@@ -540,7 +968,7 @@ export function createAutomationRouter(deps: RouterDeps) {
       const runRow = await db
         .select()
         .from(schema.automationRuns)
-        // Scope by automationId too (parentScope authorized `input.automationId`),
+        // Scope by automationId too (parent authorized `input.automationId`),
         // so a run outside it cannot be cancelled via a foreign automation grant.
         .where(
           and(
@@ -551,9 +979,7 @@ export function createAutomationRouter(deps: RouterDeps) {
         .limit(1);
       const run = runRow[0];
       if (!run) {
-        throw new ORPCError("NOT_FOUND", {
-          message: `Run ${input.id} not found`,
-        });
+        throw notFound("Run", { id: input.id });
       }
 
       // Idempotent: a run already in a terminal state is a no-op.
@@ -611,23 +1037,93 @@ export function createAutomationRouter(deps: RouterDeps) {
         .getTriggers()
         .map((t) => ({
           qualifiedId: t.qualifiedId,
-          displayName: t.displayName,
-          description: t.description,
+          displayName: resolveText(t.label),
+          description: resolveOptionalText(t.description),
           category: t.category ?? "Uncategorized",
           ownerPluginId: t.ownerPluginId,
           payloadSchema: t.payloadJsonSchema,
           configSchema: t.configJsonSchema,
           contextKeyLabel: t.contextKeyLabel,
           connectionProviderId: t.connectionProviderId,
+          pickerGroup: t.pickerGroup,
+          providesSubject: t.subjectProvision,
+          outcome: t.outcome
+            ? {
+                domain: t.outcome.domain,
+                entityKind: t.outcome.entityKind,
+                shape: t.outcome.shape,
+                targetDimensions: t.outcome.targetDimensions,
+                conditionLabel: t.outcome.conditionLabel,
+                supportsAggregate: t.outcome.supportsAggregate,
+                supportsHeldSince: t.outcome.supportsHeldSince ?? false,
+              }
+            : undefined,
         }));
       return { items };
+    }),
+
+    listOutcomes: os.listOutcomes.handler(async () => ({
+      items: targets
+        ? listOutcomeInfos({
+            outcomes: targets.outcomeRegistry,
+            hasTrigger: (id) => triggerRegistry.getTrigger(id)?.outcome !== undefined,
+          })
+        : [],
+    })),
+
+    // ─── Targets (outcome triggers / conditions) ────────────────────────
+
+    searchTargetOptions: os.searchTargetOptions.handler(
+      async ({ input, context }) => {
+        const reader = targets
+          ? await targets.readerFor(context.user)
+          : undefined;
+        if (!targets || !reader) {
+          return {
+            dimension: input.dimension,
+            available: false,
+            message: "No plugin on this instance provides automation targets.",
+            options: [],
+          };
+        }
+        return searchTargetOptionsFor({
+          input,
+          providers: targets.targetRegistry,
+          reader,
+        });
+      },
+    ),
+
+    previewTarget: os.previewTarget.handler(async ({ input, context }) => {
+      const reader = targets ? await targets.readerFor(context.user) : undefined;
+      if (!targets || !reader) {
+        return {
+          available: false,
+          message:
+            "No plugin on this instance provides automation targets, so a target matches no systems.",
+          systems: [],
+          systemCount: 0,
+          truncated: false,
+          hiddenCount: 0,
+          dimensions: [],
+          environmentScope: { exclude: [] },
+          issues: [],
+        };
+      }
+      return previewTargetFor({
+        input,
+        providers: targets.targetRegistry,
+        outcomes: targets.outcomeRegistry,
+        reader,
+        hasProviders: targets.targetRegistry.hasProviders(),
+      });
     }),
 
     listActions: os.listActions.handler(async () => {
       const items = actionRegistry.getActions().map((a) => ({
         qualifiedId: a.qualifiedId,
-        displayName: a.displayName,
-        description: a.description,
+        displayName: resolveText(a.label),
+        description: resolveOptionalText(a.description),
         category: a.category ?? "Uncategorized",
         ownerPluginId: a.ownerPluginId,
         configSchema: a.configJsonSchema,
@@ -635,6 +1131,7 @@ export function createAutomationRouter(deps: RouterDeps) {
         consumes: a.consumes ?? [],
         connectionProviderId: a.connectionProviderId,
         requiredAccessRules: a.requiredAccessRules ?? [],
+        supportsDryRun: typeof a.dryRun === "function",
       }));
       return { items };
     }),
@@ -642,10 +1139,18 @@ export function createAutomationRouter(deps: RouterDeps) {
     listArtifactTypes: os.listArtifactTypes.handler(async () => {
       const items = artifactTypeRegistry.getArtifactTypes().map((t) => ({
         qualifiedId: t.qualifiedId,
-        displayName: t.displayName,
-        description: t.description,
+        displayName: resolveText(t.label),
+        description: resolveOptionalText(t.description),
         ownerPluginId: t.ownerPluginId,
         schema: t.jsonSchema,
+        ...(t.lifecycle
+          ? {
+              closesWhen: {
+                entityKind: t.lifecycle.entityKind,
+                description: t.lifecycle.description,
+              },
+            }
+          : {}),
       }));
       return { items };
     }),
@@ -679,9 +1184,7 @@ export function createAutomationRouter(deps: RouterDeps) {
           .where(eq(schema.automationMigrationFailures.id, input.id))
           .returning({ id: schema.automationMigrationFailures.id });
         if (result.length === 0) {
-          throw new ORPCError("NOT_FOUND", {
-            message: `Migration failure ${input.id} not found`,
-          });
+          throw notFound("Migration failure", { id: input.id });
         }
         logger.info(`Acknowledged migration failure ${input.id}`);
         return { success: true };
@@ -708,7 +1211,7 @@ export function createAutomationRouter(deps: RouterDeps) {
       const runRow = await db
         .select()
         .from(schema.automationRuns)
-        // Scope by automationId too (parentScope authorized `input.automationId`),
+        // Scope by automationId too (parent authorized `input.automationId`),
         // so a foreign run's scope cannot be read via a run id it does not own.
         .where(
           and(
@@ -719,9 +1222,7 @@ export function createAutomationRouter(deps: RouterDeps) {
         .limit(1);
       const run = runRow[0];
       if (!run) {
-        throw new ORPCError("NOT_FOUND", {
-          message: `Run ${input.runId} not found`,
-        });
+        throw notFound("Run", { id: input.runId });
       }
 
       const [artifactRows, runState] = await Promise.all([
@@ -733,20 +1234,202 @@ export function createAutomationRouter(deps: RouterDeps) {
         dispatchDeps.runStateStore.load(input.runId),
       ]);
 
-      const context = buildReplayContext({
-        run: {
-          triggerEventId: run.triggerEventId,
-          triggerPayload: run.triggerPayload,
-        },
-        artifacts: artifactRows.map((row) => ({
-          artifactType: row.artifactType,
-          actionId: row.actionId,
-          data: row.data,
-        })),
-        scopeSnapshot: runState?.scopeSnapshot,
+      // Redacted exactly like getExampleScope, so every editor test tool
+      // shows identical values for the same run.
+      const context = redactReplayContext({
+        context: buildReplayContext({
+          run: {
+            triggerEventId: run.triggerEventId,
+            triggerPayload: run.triggerPayload,
+          },
+          artifacts: artifactRows.map((row) => ({
+            artifactType: row.artifactType,
+            actionId: row.actionId,
+            data: row.data,
+          })),
+          scopeSnapshot: runState?.scopeSnapshot,
+        }),
       });
 
       return { context, scopeSnapshotAvailable: runState !== undefined };
+    }),
+
+    // ─── Explain / test ──────────────────────────────────────────────────
+
+    explainRun: os.explainRun.handler(async ({ input }) => {
+      const [automation, loaded] = await Promise.all([
+        automationStore.getById(input.automationId),
+        loadRunWithSteps({ runId: input.runId, automationId: input.automationId }),
+      ]);
+      if (!automation) {
+        throw notFound("Automation", { id: input.automationId });
+      }
+      // The run's durable scope (kept while it runs or waits) is what its
+      // conditions read; without it, read health the way dispatch does.
+      const runState = await dispatchDeps.runStateStore.load(input.runId);
+      const state = await resolveExplainState({
+        snapshot: runState?.scopeSnapshot,
+        definition: automation.definition,
+        contextKey: loaded.run.contextKey ?? null,
+        healthStateProvider: dispatchDeps.healthStateProvider,
+        logger,
+        outcomes: { deps: dispatchDeps, runAs: automation.runAs },
+        subject: loaded.run.subject ?? undefined,
+      });
+      return explainRun({
+        run: loaded.run,
+        steps: loaded.steps,
+        definition: automation.definition,
+        artifacts: buildReplayArtifacts(loaded.artifactRows),
+        filters: dispatchDeps.filters,
+        state,
+        displayName: displayNameOf,
+      });
+    }),
+
+    checkEvent: os.checkEvent.handler(async ({ input }) => {
+      const automation = await automationStore.getById(input.automationId);
+      if (!automation) {
+        throw notFound("Automation", { id: input.automationId });
+      }
+      const picked = await pickEventPayload({
+        automation,
+        triggerId: input.triggerId,
+        runId: input.runId,
+        payload: input.member ? undefined : input.payload,
+      });
+      // Outcome triggers: target -> outcome edge -> behaviour, read the way
+      // the dispatch gate reads them (as the run-as account), with a picked
+      // member's realistic change when the editor asked for one.
+      const outcomeTriggers = automation.definition.triggers.filter(
+        (t) =>
+          t.target !== undefined &&
+          (input.triggerId === undefined ||
+            (t.id ?? deriveTriggerId(t)) === input.triggerId),
+      );
+      const { checks: outcomeChecks, memberPayload } =
+        outcomeTriggers.length > 0
+          ? await buildOutcomeChecks({
+              deps: dispatchDeps,
+              reads: { loadTransitions },
+              automation: {
+                id: automation.id,
+                name: automation.name,
+                status: automation.status,
+                definition: automation.definition,
+                runAs: automation.runAs ?? null,
+              },
+              triggers: outcomeTriggers,
+              payload: picked.payload,
+              member: input.member,
+            })
+          : { checks: undefined, memberPayload: undefined };
+      if (memberPayload) {
+        picked.payload = memberPayload;
+        picked.source = "sample";
+        picked.fromRun = undefined;
+        picked.eventAt = undefined;
+      }
+      // Health as dispatch reads it: what the recorded run saw when its
+      // saved scope is still kept, else a live read for the trigger's
+      // context system (the same `enrichScopeWithState` dispatch calls).
+      const runState = picked.fromRun
+        ? await dispatchDeps.runStateStore.load(picked.fromRun.id)
+        : undefined;
+      const firstTrigger = automation.definition.triggers.find(
+        (t) =>
+          input.triggerId === undefined ||
+          (t.id ?? deriveTriggerId(t)) === input.triggerId,
+      );
+      const contextKey = picked.fromRun
+        ? picked.fromRun.contextKey
+        : (firstTrigger
+            ? triggerRegistry.getTrigger(firstTrigger.event)?.contextKey?.(picked.payload)
+            : undefined) ?? null;
+      const state = await resolveExplainState({
+        snapshot: runState?.scopeSnapshot,
+        definition: automation.definition,
+        contextKey,
+        healthStateProvider: dispatchDeps.healthStateProvider,
+        logger,
+        outcomes: { deps: dispatchDeps, runAs: automation.runAs },
+        subject: resolveRunSubject({
+          trigger: firstTrigger ? triggerRegistry.getTrigger(firstTrigger.event) : undefined,
+          payload: picked.payload,
+        }),
+      });
+      return checkEvent({
+        definition: automation.definition,
+        triggerId: input.triggerId,
+        payload: picked.payload,
+        source: picked.source,
+        eventAt: picked.eventAt,
+        filters: dispatchDeps.filters,
+        getTrigger: (event) => triggerRegistry.getTrigger(event),
+        state,
+        outcomeChecks,
+      });
+    }),
+
+    getExampleScope: os.getExampleScope.handler(async ({ input }) => {
+      const automation = await automationStore.getById(input.automationId);
+      if (!automation) {
+        throw notFound("Automation", { id: input.automationId });
+      }
+      // The requested run (debug from a past run) or the latest one. Always
+      // filtered by the authorized automation id, so a run id of another
+      // automation finds nothing and falls back to the schema example.
+      const [run] = await db
+        .select()
+        .from(schema.automationRuns)
+        .where(
+          input.runId
+            ? and(
+                eq(schema.automationRuns.id, input.runId),
+                eq(schema.automationRuns.automationId, input.automationId),
+              )
+            : eq(schema.automationRuns.automationId, input.automationId),
+        )
+        .orderBy(desc(schema.automationRuns.startedAt))
+        .limit(1);
+      const artifactRows = run
+        ? await db
+            .select()
+            .from(schema.automationArtifacts)
+            .where(eq(schema.automationArtifacts.runId, run.id))
+            .orderBy(asc(schema.automationArtifacts.createdAt))
+        : [];
+      const event = run
+        ? undefined
+        : (input.triggerEvent ?? automation.definition.triggers[0]?.event);
+      const registered = event ? triggerRegistry.getTrigger(event) : undefined;
+      return resolveExampleScope({
+        requestedRunId: input.runId,
+        run,
+        artifactRows,
+        sample: {
+          event,
+          payload: registered
+            ? sampleEventPayload(registered.payloadJsonSchema)
+            : undefined,
+        },
+      });
+    }),
+
+    testStep: os.testStep.handler(async ({ input }) => {
+      const automation = await automationStore.getById(input.automationId);
+      if (!automation) {
+        throw notFound("Automation", { id: input.automationId });
+      }
+      return runStepTest({
+        deps: dispatchDeps,
+        logger,
+        automation: { id: automation.id, runAs: automation.runAs ?? null },
+        action: input.action,
+        context: input.context,
+        mode: input.mode,
+        confirm: input.confirm,
+      });
     }),
 
     // ─── Template playground ─────────────────────────────────────────────

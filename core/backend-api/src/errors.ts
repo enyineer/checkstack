@@ -1,0 +1,87 @@
+import { ORPCError } from "@orpc/server";
+
+/**
+ * The error a handler throws when the thing the caller asked for does not
+ * exist. One helper instead of a hand-written `new ORPCError("NOT_FOUND", ...)`
+ * per site, so the status and the wording stay the same everywhere.
+ *
+ * The message is `<what> not found`, or `<what> <id> not found` when an `id`
+ * is given. Pass `message` for a sentence that cannot be built from those
+ * (it replaces the generated one).
+ *
+ * @example
+ * throw notFound("Incident");
+ * throw notFound("Role", { id });          // "Role 42 not found"
+ */
+export function notFound(
+  what: string,
+  options: { id?: string; message?: string } = {},
+): ORPCError<"NOT_FOUND", undefined> {
+  const message =
+    options.message ??
+    (options.id === undefined
+      ? `${what} not found`
+      : `${what} ${options.id} not found`);
+  return new ORPCError("NOT_FOUND", { message });
+}
+
+/**
+ * Return `value` when the lookup found something, else throw
+ * {@link notFound}. Narrows `T | undefined | null` to `T`, so a lookup and its
+ * existence check are one expression.
+ *
+ * @example
+ * const incident = orThrow(await service.get(input.id), "Incident");
+ */
+export function orThrow<T>(
+  value: T | undefined | null,
+  what: string,
+  options: { id?: string; message?: string } = {},
+): T {
+  if (value === undefined || value === null) {
+    throw notFound(what, options);
+  }
+  return value;
+}
+
+/** One field-scoped problem of a rejected config, as the form maps it. */
+export interface ConfigValidationIssue {
+  path: (string | number)[];
+  message: string;
+}
+
+/**
+ * The error a handler throws when a submitted config fails its schema. The
+ * `data` payload (`{ code: "CONFIG_VALIDATION", issues }`) is what the
+ * frontend's `parseServerValidationData` / `deriveServerFieldErrors` map onto
+ * the form, so every issue shows next to its field. Symbol path segments are
+ * dropped (they cannot cross JSON).
+ *
+ * @example
+ * const result = form.schema.safeParse(input.config);
+ * if (!result.success) throw configValidationError({ what: "provider config", issues: result.error.issues });
+ */
+export function configValidationError({
+  what,
+  issues,
+}: {
+  what: string;
+  issues: readonly { path: readonly PropertyKey[]; message: string }[];
+}): ORPCError<"BAD_REQUEST", { code: "CONFIG_VALIDATION"; issues: ConfigValidationIssue[] }> {
+  const mapped = issues.map((issue) => ({
+    path: issue.path.filter(
+      (segment): segment is string | number =>
+        typeof segment === "string" || typeof segment === "number",
+    ),
+    message: issue.message,
+  }));
+  const summary = mapped
+    .map((issue) =>
+      issue.path.length > 0 ? `${issue.path.join(".")}: ${issue.message}` : issue.message,
+    )
+    .join("; ");
+  return new ORPCError("BAD_REQUEST", {
+    message: `Invalid ${what}: ${summary}`,
+    data: { code: "CONFIG_VALIDATION", issues: mapped },
+  });
+}

@@ -121,7 +121,7 @@ players : 1 human, 0 bots (16 max)`);
       const collector = new SourceStatusCollector();
 
       expect(collector.id).toBe("source-status");
-      expect(collector.displayName).toBe("Source Server Status");
+      expect(collector.label).toBe("Source server status");
       expect(collector.allowMultiple).toBe(false);
     });
   });

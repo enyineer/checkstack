@@ -1,7 +1,7 @@
 import React, { useState, useMemo } from "react";
 import { Link } from "react-router";
 import { AlertCircle } from "lucide-react";
-import { useApi, usePluginClient } from "@checkstack/frontend-api";
+import { readyData, useApi, usePluginClient } from "@checkstack/frontend-api";
 import { authApiRef } from "../api";
 import { AuthApi, authRoutes, passwordSchema } from "@checkstack/auth-common";
 import { resolveRoute } from "@checkstack/common";
@@ -21,7 +21,7 @@ import {
   AlertTitle,
   AlertDescription,
   useToast,
-  toastError,
+  withToast,
   usePerformance,
   cn,
 } from "@checkstack/ui";
@@ -37,7 +37,11 @@ export const RegisterPage = () => {
 
   const authApi = useApi(authApiRef);
   const authClient = usePluginClient(AuthApi);
-  const { strategies, loading: strategiesLoading } = useEnabledStrategies();
+  const {
+    strategies,
+    loading: strategiesLoading,
+    error: strategiesError,
+  } = useEnabledStrategies();
   const authBetterClient = getAuthClientLazy();
   const toast = useToast();
   const { isLowPower } = usePerformance();
@@ -50,8 +54,10 @@ export const RegisterPage = () => {
   }, [password]);
 
   // Query: Registration status
-  const { data: registrationData, isLoading: checkingRegistration } =
-    authClient.getRegistrationStatus.useQuery({});
+  // A failed read is reported below, never taken as "open" or "closed".
+  const registrationRead = authClient.getRegistrationStatus.useGatedQuery({});
+  const registrationData = readyData(registrationRead);
+  const checkingRegistration = registrationRead.state === "loading";
   const registrationAllowed = registrationData?.allowRegistration ?? true;
 
   const handleCredentialRegister = async (e: React.FormEvent) => {
@@ -64,36 +70,35 @@ export const RegisterPage = () => {
     }
 
     setLoading(true);
-    try {
-      const res = await authBetterClient.signUp.email({
-        name,
-        email,
-        password,
-      });
-      if (res.error) {
-        toast.error(res.error.message ?? "Registration failed");
+    const signUp = await withToast(
+      toast,
+      authBetterClient.signUp.email({ name, email, password }),
+      { fail: "Registration failed" },
+    );
+    if (signUp.ok) {
+      if (signUp.value.error) {
+        toast.error(signUp.value.error.message ?? "Registration failed");
       } else {
         // Use full page navigation to ensure session state refreshes in navbar
         globalThis.location.href = "/";
       }
-    } catch (error) {
-      toastError(toast, "Registration failed", error);
-    } finally {
-      setLoading(false);
     }
+    setLoading(false);
   };
 
   const handleSocialRegister = async (provider: string) => {
-    try {
-      await authApi.signInWithSocial(provider);
-      // Navigation will happen automatically after OAuth redirect
-    } catch (error) {
-      toastError(toast, "Social registration failed", error);
-    }
+    // Navigation will happen automatically after OAuth redirect
+    await withToast(toast, authApi.signInWithSocial(provider), {
+      fail: "Social registration failed",
+    });
   };
 
-  const credentialStrategy = strategies.find((s) => s.type === "credential");
-  const socialStrategies = strategies.filter((s) => s.type === "social");
+  const credentialStrategy = strategies.find(
+    (s) => s.id === "credential" || s.clientFlow?.type === "credential",
+  );
+  const socialStrategies = strategies.filter(
+    (s) => !s.clientFlow || s.clientFlow.type === "oauth",
+  );
   const hasCredential = !!credentialStrategy;
   const hasSocial = socialStrategies.length > 0;
 
@@ -141,7 +146,7 @@ export const RegisterPage = () => {
       <div className="min-h-[80vh] flex items-center justify-center">
         <Card className="w-full max-w-md">
           <CardHeader className="flex flex-col space-y-1 items-center">
-            <CardTitle>Registration Disabled</CardTitle>
+            <CardTitle as="h1">Registration disabled</CardTitle>
           </CardHeader>
           <CardContent>
             <Alert variant="warning">
@@ -150,7 +155,7 @@ export const RegisterPage = () => {
               </AlertIcon>
               <AlertContent>
                 <AlertTitle>
-                  Registration is Currently Disabled
+                  Registration is currently disabled
                 </AlertTitle>
                 <AlertDescription>
                   New user registration has been disabled by the system
@@ -171,13 +176,41 @@ export const RegisterPage = () => {
     );
   }
 
+  // The sign-in methods or the registration status could not be read: never
+  // claim none are enabled (or that registration is closed).
+  const loadError =
+    strategiesError ??
+    (registrationRead.state === "error" ? registrationRead.error : undefined);
+  if (loadError) {
+    return (
+      <div className="min-h-[80vh] flex items-center justify-center">
+        <Card className="w-full max-w-md">
+          <CardHeader className="flex flex-col space-y-1 items-center">
+            <CardTitle as="h1">Sign up</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <Alert variant="error">
+              <AlertIcon>
+                <AlertCircle className="h-4 w-4" />
+              </AlertIcon>
+              <AlertContent>
+                <AlertTitle>Registration could not be loaded</AlertTitle>
+                <AlertDescription>{loadError.message}</AlertDescription>
+              </AlertContent>
+            </Alert>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
   // No strategies enabled
   if (strategies.length === 0) {
     return (
       <div className="min-h-[80vh] flex items-center justify-center">
         <Card className="w-full max-w-md">
           <CardHeader className="flex flex-col space-y-1 items-center">
-            <CardTitle>Registration Unavailable</CardTitle>
+            <CardTitle as="h1">Registration unavailable</CardTitle>
           </CardHeader>
           <CardContent>
             <Alert variant="warning">
@@ -211,7 +244,7 @@ export const RegisterPage = () => {
       <div className="min-h-[80vh] flex items-center justify-center">
         <Card className="w-full max-w-md">
           <CardHeader className="flex flex-col space-y-1 items-center">
-            <CardTitle>Registration Not Required</CardTitle>
+            <CardTitle as="h1">Registration not required</CardTitle>
           </CardHeader>
           <CardContent>
             <Alert>
@@ -219,7 +252,7 @@ export const RegisterPage = () => {
                 <AlertCircle className="h-4 w-4" />
               </AlertIcon>
               <AlertContent>
-                <AlertTitle>Automatic Account Creation</AlertTitle>
+                <AlertTitle>Automatic account creation</AlertTitle>
                 <AlertDescription>
                   Accounts are automatically created when you sign in with one
                   of the available authentication methods. Please proceed to the{" "}
@@ -243,7 +276,7 @@ export const RegisterPage = () => {
     <div className="min-h-[80vh] flex items-center justify-center">
       <Card className="w-full max-w-md">
         <CardHeader className="flex flex-col space-y-1 items-center">
-          <CardTitle>Create your account</CardTitle>
+          <CardTitle as="h1">Sign up</CardTitle>
           <CardDescription>
             {hasCredential && hasSocial
               ? "Choose your preferred registration method"
@@ -306,7 +339,7 @@ export const RegisterPage = () => {
                   className="w-full"
                   disabled={loading || validationErrors.length > 0}
                 >
-                  {loading ? "Creating Account..." : "Create Account"}
+                  {loading ? "Creating Account..." : "Create account"}
                 </Button>
               </form>
             )}
@@ -317,7 +350,7 @@ export const RegisterPage = () => {
                 <div className="absolute inset-0 flex items-center">
                   <span className="w-full border-t border-border" />
                 </div>
-                <div className="relative flex justify-center text-xs uppercase">
+                <div className="relative flex justify-center text-xs">
                   <span className="bg-card px-2 text-muted-foreground">
                     Or continue with
                   </span>

@@ -1,22 +1,23 @@
-import { implement } from "@orpc/server";
+import { ORPCError } from "@orpc/server";
 import {
-  autoAuthMiddleware,
-  correlationMiddleware,
-  type RpcContext,
+  readScopeOf,
+  implementContract,
 } from "@checkstack/backend-api";
-import { statusPageContract } from "@checkstack/status-page-common";
+import {
+  statusPageAccess,
+  statusPageContract } from "@checkstack/status-page-common";
+import { isRuleGranted } from "@checkstack/common";
+import { CATALOG_SYSTEM_TYPE, findUnmanageableAddedSystems } from "./system-gate";
 import { statusPageHooks } from "./hooks";
 import {
   createUserScopedRpcClient,
   forwardableAuthHeadersFrom,
 } from "@checkstack/backend-api";
 import type { StatusPageService } from "./service";
+import { describeLayoutIssues } from "./layout-validation";
 import type { SubscriberService } from "./subscriber-service";
 
-const os = implement(statusPageContract)
-  .$context<RpcContext>()
-  .use(correlationMiddleware)
-  .use(autoAuthMiddleware);
+const os = implementContract(statusPageContract);
 
 export interface StatusPageRouterDeps {
   service: StatusPageService;
@@ -30,12 +31,20 @@ export function createStatusPageRouter({
   subscriberService,
   internalUrl,
 }: StatusPageRouterDeps) {
-  const listStatusPages = os.listStatusPages.handler(async () => ({
-    pages: await service.list(),
+  const listStatusPages = os.listStatusPages.handler(async ({ context }) => ({
+    pages: await service.list({ scope: readScopeOf({ context }) }),
   }));
 
   const getStatusPage = os.getStatusPage.handler(async ({ input }) =>
     service.get(input.id),
+  );
+
+  const listSystemReferences = os.listSystemReferences.handler(
+    async ({ input, context }) =>
+      service.listSystemReferences({
+        systemId: input.systemId,
+        scope: readScopeOf({ context }),
+      }),
   );
 
   const createStatusPage = os.createStatusPage.handler(async ({ input }) => {
@@ -45,8 +54,63 @@ export function createStatusPageRouter({
     return service.create(rest);
   });
 
-  const updateStatusPage = os.updateStatusPage.handler(async ({ input }) =>
-    service.update(input),
+  const updateStatusPage = os.updateStatusPage.handler(
+    async ({ input: rawInput, context }) => {
+      // An omitted block config is the widget's defaults (`{}` parses to them).
+      const input = {
+        ...rawInput,
+        draftLayout: rawInput.draftLayout?.map((block) => ({
+          ...block,
+          config: block.config ?? {},
+        })),
+      };
+      if (input.draftLayout !== undefined) {
+        // Every block config must fit its widget's schema (the same rule the
+        // builder shows inline and the AI dry run applies). All issues at once.
+        const issues = service.validateLayout(input.draftLayout);
+        if (issues.length > 0) {
+          throw new ORPCError("BAD_REQUEST", {
+            message: describeLayoutIssues(issues),
+            data: {
+              code: "CONFIG_VALIDATION",
+              issues: issues.map((issue) => ({
+                path: ["draftLayout", ...issue.path],
+                message: issue.message,
+              })),
+            },
+          });
+        }
+        // A page inherits access through EVERY system its widgets show, so a
+        // caller without the global manage rule may only ADD systems they can
+        // manage (otherwise they lock themselves out of the page they edit).
+        const existing = await service.get(input.id);
+        const systemIdsOf = (layout: Parameters<typeof service.collectBoundResources>[0]) =>
+          service
+            .collectBoundResources(layout)
+            .filter((b) => b.resourceType === CATALOG_SYSTEM_TYPE)
+            .map((b) => b.resourceId);
+        const user = context.user;
+        const unmanageable = await findUnmanageableAddedSystems({
+          user,
+          auth: context.auth,
+          previousSystemIds: existing ? systemIdsOf(existing.draftLayout) : [],
+          nextSystemIds: systemIdsOf(input.draftLayout),
+          hasGlobalOverride:
+            user?.type === "service" ||
+            (!!user &&
+              isRuleGranted({
+                granted: user.accessRules ?? [],
+                rule: statusPageAccess.page.manage.qualifiedId,
+              })),
+        });
+        if (unmanageable.length > 0) {
+          throw new ORPCError("FORBIDDEN", {
+            message: `You need the Editor role on every system a page shows. Not manageable: ${unmanageable.join(", ")}.`,
+          });
+        }
+      }
+      return service.update(input);
+    },
   );
 
   const publishStatusPage = os.publishStatusPage.handler(
@@ -99,6 +163,10 @@ export function createStatusPageRouter({
     await subscriberService.removeAllForPage(input.id);
     return { deleted: await service.remove(input.id) };
   });
+
+  const previewStatusPage = os.previewStatusPage.handler(async ({ input }) =>
+    service.resolveDraftPreview({ id: input.id }),
+  );
 
   const listWidgetTypes = os.listWidgetTypes.handler(async () => ({
     widgetTypes: service.listWidgetTypes(),
@@ -178,6 +246,7 @@ export function createStatusPageRouter({
   return {
     listStatusPages,
     getStatusPage,
+    listSystemReferences,
     createStatusPage,
     updateStatusPage,
     publishStatusPage,
@@ -187,6 +256,7 @@ export function createStatusPageRouter({
     removeCustomDomain,
     deleteStatusPage,
     listWidgetTypes,
+    previewStatusPage,
     getPublishedStatusPage,
     getPublishedIncident,
     getPublishedMaintenance,

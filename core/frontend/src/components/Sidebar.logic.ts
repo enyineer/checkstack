@@ -1,30 +1,50 @@
-import { isAccessRuleSatisfied, type AccessRule } from "@checkstack/common";
-import type { ManageCapability } from "@checkstack/frontend-api";
+import {
+  IA_LEVEL1,
+  IA_SETTINGS,
+  IA_SETTINGS_SECTIONS,
+  IaNodes,
+  buildSettingsRegistry,
+  filterVisibleSettings,
+  evaluateGate,
+  resolveText,
+  type ContributedSettingsSection,
+  type Gate,
+  type GatePrincipal,
+  type IaNodeId,
+  type SettingsPageDescriptor,
+  type Text,
+  trimTrailingSlashes,
+} from "@checkstack/common";
+import {
+  iaRootOf,
+  listedAncestorOf,
+  matchRouteId,
+  type IaTree,
+} from "@checkstack/frontend-api";
+
+/**
+ * Sidebar section order, derived from the IA: the level-1 nodes (Home has no
+ * listed children; it is the shell's own top entry), then the settings
+ * sections, then Settings itself (unlisted children of the root).
+ */
+export const IA_GROUP_ORDER: readonly string[] = [
+  ...IA_LEVEL1.map((node) => node.id),
+  ...IA_SETTINGS_SECTIONS.map((section) => section.id),
+  IA_SETTINGS.id,
+];
 
 /**
  * The nav-entry fields the sidebar filtering/grouping reads. Kept structural so
  * this logic is pure and unit-testable without the registry or React.
  */
 export interface NavLike {
+  /** The IA node the entry sits under (`ia.parent`). */
   group: string;
-  label: string;
+  /** Plain string or message ref; resolve with `useText()` to render. */
+  label: Text;
   order: number;
-  /** Static access rule gating visibility (effective rule from the registry). */
-  accessRule?: AccessRule;
-  /**
-   * Team-capability gate (effective from the registry). When present, the entry
-   * is shown if `accessRule` is satisfied OR the user can create/manage the
-   * declared type (or its parent) via a team - i.e. its `objectType`/`parentType`
-   * appears in `manageableTypes`.
-   */
-  manageCapability?: ManageCapability;
-  /** Dynamic predicate; both this AND `accessRule` must pass to show the entry. */
-  isVisible?: (context: {
-    accessRules: string[];
-    isAuthenticated: boolean;
-    /** True when the user is a member or manager of at least one team. */
-    isInAnyTeam: boolean;
-  }) => boolean;
+  /** The route's gate: the same value the route guard evaluates. */
+  gate: Gate;
 }
 
 /** One rendered sidebar section: a group label and its visible entries. */
@@ -41,10 +61,10 @@ export interface NavGroupOf<R> {
 
 /**
  * Filter routes to the ones the current user may see, group them by section, and
- * order both groups and items. A route is visible when:
- *  - it declares `nav`, AND
- *  - its `accessRule` (if any) is satisfied by the user's access rules, AND
- *  - its `isVisible` predicate (if any) returns true.
+ * order both groups and items. A route is visible when it is listed (`nav`) AND
+ * its gate passes for the caller: the one evaluator (`evaluateGate`) the route
+ * guard, the settings landing and the palette also use, so an entry shows
+ * exactly when its page opens.
  *
  * Crucially, groups are built ONLY from visible routes, so a section whose every
  * entry is filtered out is not returned at all - e.g. the Infrastructure entry
@@ -53,53 +73,18 @@ export interface NavGroupOf<R> {
  */
 export function selectNavGroups<R extends { nav?: NavLike }>({
   routes,
-  accessRules,
-  isAuthenticated,
+  principal,
   groupOrder,
-  manageableTypes = new Set<string>(),
-  isInAnyTeam = false,
 }: {
   routes: R[];
-  accessRules: string[];
-  isAuthenticated: boolean;
+  principal: GatePrincipal;
   groupOrder: readonly string[];
-  /**
-   * Resource types the user can create/manage-any of via a team grant. Lets an
-   * entry with a `manageCapability` show for a team-scoped user who holds no
-   * global rule. Empty set (the default) reduces to pure global-rule gating.
-   */
-  manageableTypes?: Set<string>;
-  /**
-   * Whether the user is a member or manager of at least one team. Passed to each
-   * entry's `isVisible` predicate so a surface (e.g. the Teams page) can appear
-   * for a team-scoped user who holds no global rule. Defaults to false.
-   */
-  isInAnyTeam?: boolean;
 }): Array<NavGroupOf<R & { nav: NavLike }>> {
-  const visible = routes.filter((route): route is R & { nav: NavLike } => {
-    const nav = route.nav;
-    if (nav === undefined) return false;
-    const globalOk =
-      nav.accessRule === undefined ||
-      isAccessRuleSatisfied(accessRules, nav.accessRule);
-    // Team-capability fallback: managing the type (or its parent) unlocks the
-    // entry even without the global rule.
-    const cap = nav.manageCapability;
-    const capOk =
-      cap !== undefined &&
-      (manageableTypes.has(cap.objectType) ||
-        (cap.parentType !== undefined && manageableTypes.has(cap.parentType)));
-    if (!globalOk && !capOk) {
-      return false;
-    }
-    if (
-      nav.isVisible !== undefined &&
-      !nav.isVisible({ accessRules, isAuthenticated, isInAnyTeam })
-    ) {
-      return false;
-    }
-    return true;
-  });
+  const visible = routes.filter(
+    (route): route is R & { nav: NavLike } =>
+      route.nav !== undefined &&
+      evaluateGate({ gate: route.nav.gate, principal }),
+  );
 
   const byGroup = new Map<string, Array<R & { nav: NavLike }>>();
   for (const route of visible) {
@@ -118,46 +103,43 @@ export function selectNavGroups<R extends { nav?: NavLike }>({
     .map(([group, items]) => {
       const sorted = items.toSorted(
         (a, b) =>
-          a.nav.order - b.nav.order || a.nav.label.localeCompare(b.nav.label),
+          a.nav.order - b.nav.order ||
+          resolveText(a.nav.label).localeCompare(resolveText(b.nav.label)),
       );
       return { group, items: sorted, flat: sorted.length === 1 };
     });
 }
 
-/** Drop a trailing slash (except for the root) so `/incident/` matches `/incident`. */
-function normalizePath(path: string): string {
-  return path.length > 1 && path.endsWith("/") ? path.slice(0, -1) : path;
-}
-
 /**
- * The ONE nav path that should be highlighted for `pathname`: the longest nav
- * path that equals it or is a path-segment prefix of it. Longest-match keeps a
- * plugin's section entry (e.g. `/incident/`) highlighted on its sub-pages
- * (`/incident/config`, `/incident/:id`) while a more specific sibling entry
- * (`/ai/memories` vs `/ai/`) wins on its own page. Returns undefined when no
- * entry matches. Pure.
+ * The ONE sidebar entry to highlight for `pathname`, by IA rather than by URL
+ * prefix: match the route the URL renders, then walk its IA ancestors
+ * (`parentRoute` chain) to the nearest LISTED route the user can see. So a
+ * system's health check page highlights Systems, `/health-checks/runs`
+ * highlights Health checks, and a page whose URL shares no prefix with its
+ * entry still highlights it. Returns undefined when the URL matches no route
+ * (e.g. Home, or a legacy URL about to redirect) or no visible ancestor is
+ * listed. Pure.
  */
-export function selectActiveNavPath({
+export function selectActiveNavRouteId({
   pathname,
-  navPaths,
+  routes,
+  tree,
+  visibleNavIds,
 }: {
   pathname: string;
-  navPaths: readonly string[];
+  /** Every registered route (id + absolute path). */
+  routes: readonly { id: string; path: string }[];
+  tree: IaTree;
+  /** Ids of the entries currently rendered in the sidebar. */
+  visibleNavIds: ReadonlySet<string>;
 }): string | undefined {
-  const current = normalizePath(pathname);
-  let best: string | undefined;
-  let bestLength = -1;
-  for (const path of navPaths) {
-    const candidate = normalizePath(path);
-    const matches =
-      current === candidate ||
-      (candidate !== "/" && current.startsWith(`${candidate}/`));
-    if (matches && candidate.length > bestLength) {
-      best = path;
-      bestLength = candidate.length;
-    }
-  }
-  return best;
+  const match = matchRouteId({ pathname, routes });
+  if (match === undefined) return undefined;
+  return listedAncestorOf({
+    tree,
+    routeId: match.routeId,
+    visible: visibleNavIds,
+  });
 }
 
 /**
@@ -208,4 +190,130 @@ export function isGroupCollapsed({
   if (explicit !== undefined) return explicit;
   if (group === activeGroup) return false;
   return collapsedByDefault.has(group);
+}
+
+/** One level-1 entry of the sidebar with its visible children. */
+export interface SidebarRoot<R> {
+  id: IaNodeId;
+  label: string;
+  /** Path of the node's landing page. */
+  landing: string;
+  /** Visible listed children, minus the entry whose path IS the landing. */
+  children: R[];
+}
+
+function trimTrailingSlash(path: string): string {
+  return path.length > 1 ? trimTrailingSlashes(path) : path;
+}
+
+function samePath(a: string, b: string): boolean {
+  return trimTrailingSlash(a) === trimTrailingSlash(b);
+}
+
+/**
+ * The six level-1 entries (from `IA_LEVEL1`) with the children the user can
+ * see. Home is always shown. Any other node is shown when at least one of its
+ * listed routes is visible (its landing page is one of them, or the shell
+ * renders a landing listing them). Pure.
+ */
+export function selectSidebarRoots<R extends { path: string; nav: NavLike }>({
+  visibleRoutes,
+}: {
+  /** Listed routes the user may see (already access-filtered). */
+  visibleRoutes: readonly R[];
+}): SidebarRoot<R>[] {
+  const roots: SidebarRoot<R>[] = [];
+  for (const node of IA_LEVEL1) {
+    const all = visibleRoutes
+      .filter((route) => route.nav.group === node.id)
+      .toSorted(
+        (a, b) =>
+          a.nav.order - b.nav.order ||
+          resolveText(a.nav.label).localeCompare(resolveText(b.nav.label)),
+      );
+    if (node.id !== IaNodes.home && all.length === 0) continue;
+    roots.push({
+      id: node.id,
+      label: node.label,
+      landing: node.landing,
+      children: all.filter((route) => !samePath(route.path, node.landing)),
+    });
+  }
+  return roots;
+}
+
+/**
+ * The IA root (a level-1 node or Settings) the current URL belongs to, by IA
+ * rather than by URL prefix: the matched route's root, else (shell pages such
+ * as Home and the landings) the node whose landing the path equals or sits
+ * under. Settings sections collapse to Settings. Pure.
+ */
+export function selectActiveRoot({
+  pathname,
+  routes,
+  tree,
+}: {
+  pathname: string;
+  routes: readonly { id: string; path: string }[];
+  tree: IaTree;
+}): IaNodeId | undefined {
+  const match = matchRouteId({ pathname, routes });
+  if (match !== undefined) {
+    const root = iaRootOf({ tree, routeId: match.routeId });
+    if (root !== undefined) return root;
+  }
+  if (samePath(pathname, "/")) return IaNodes.home;
+  for (const node of [...IA_LEVEL1, IA_SETTINGS]) {
+    if (node.landing === "/") continue;
+    if (samePath(pathname, node.landing) || pathname.startsWith(`${node.landing}/`)) {
+      return node.id;
+    }
+  }
+  return undefined;
+}
+
+/** Sidebar presentation: full rows, or the 88px labelled rail. */
+export type SidebarMode = "docked" | "rail";
+
+/** Parse the persisted mode; unknown values fall back to `fallback`. */
+export function parseSidebarMode({
+  raw,
+  fallback,
+}: {
+  raw: string | null | undefined;
+  fallback: SidebarMode;
+}): SidebarMode {
+  return raw === "docked" || raw === "rail" ? raw : fallback;
+}
+
+/** Default mode for a viewport: the rail below 1280px, docked above. */
+export function defaultSidebarMode({
+  viewportWidth,
+}: {
+  viewportWidth: number | undefined;
+}): SidebarMode {
+  return viewportWidth !== undefined && viewportWidth < 1280 ? "rail" : "docked";
+}
+
+/**
+ * Whether the Settings entry belongs in the sidebar: the caller can open at
+ * least one settings page (same registry and gates as the settings area).
+ * While access is still loading it stays, so signed-in users see no flicker.
+ * A guest typically has none (every personal page needs an account), so the
+ * entry would only lead to "no settings for you here". Pure.
+ */
+export function showSettingsEntry({
+  pages,
+  sections,
+  principal,
+  loading,
+}: {
+  pages: readonly SettingsPageDescriptor[];
+  sections: readonly ContributedSettingsSection[];
+  principal: GatePrincipal;
+  loading: boolean;
+}): boolean {
+  if (loading) return true;
+  const { pages: resolved } = buildSettingsRegistry({ pages, sections });
+  return filterVisibleSettings({ pages: resolved, principal }).length > 0;
 }

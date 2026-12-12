@@ -46,7 +46,7 @@ export const AttributionChart: React.FC<AttributionChartProps> = ({
   return (
     <div className="space-y-2">
       {/* Stacked bar */}
-      <div className="h-6 rounded-full overflow-hidden flex bg-muted/30 border border-border">
+      <div className="h-6 rounded-sm overflow-hidden flex bg-muted/30 border border-border">
         {selfPercent > 0 && (
           <div
             className={cn(
@@ -60,7 +60,7 @@ export const AttributionChart: React.FC<AttributionChartProps> = ({
         {upstreamPercent > 0 && (
           <div
             className={cn(
-              "bg-amber-500/80",
+              "bg-status-degraded",
               !isLowPower && "transition-all duration-500",
             )}
             style={{ width: `${upstreamPercent}%` }}
@@ -82,21 +82,21 @@ export const AttributionChart: React.FC<AttributionChartProps> = ({
       {/* Legend */}
       <div className="flex flex-wrap gap-4 text-xs">
         <div className="flex items-center gap-1.5">
-          <div className="w-2.5 h-2.5 rounded-full bg-destructive/80" />
+          <div className="w-2.5 h-2.5 rounded-sm bg-destructive/80" />
           <span className="text-muted-foreground">
             Self: {selfMinutes.toFixed(1)} min
           </span>
         </div>
         {upstreamMinutes > 0 && (
           <div className="flex items-center gap-1.5">
-            <div className="w-2.5 h-2.5 rounded-full bg-amber-500/80" />
+            <div className="w-2.5 h-2.5 rounded-sm bg-status-degraded" />
             <span className="text-muted-foreground">
               Upstream: {upstreamMinutes.toFixed(1)} min
             </span>
           </div>
         )}
         <div className="flex items-center gap-1.5">
-          <div className="w-2.5 h-2.5 rounded-full bg-success/30" />
+          <div className="w-2.5 h-2.5 rounded-sm bg-success/30" />
           <span className="text-muted-foreground">
             Remaining:{" "}
             {(totalBudgetMinutes - selfMinutes - upstreamMinutes).toFixed(1)}{" "}

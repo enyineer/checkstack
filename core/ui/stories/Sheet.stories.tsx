@@ -12,6 +12,7 @@ import {
 
 const meta: Meta = {
   title: "Components/Overlays/Sheet",
+  tags: ["autodocs"],
 };
 
 export default meta;
@@ -21,7 +22,7 @@ export const Default: Story = {
   render: () => (
     <Sheet>
       <SheetTrigger asChild>
-        <Button variant="outline">Open sheet</Button>
+        <Button variant="secondary">Open sheet</Button>
       </SheetTrigger>
       <SheetContent>
         <SheetHeader>

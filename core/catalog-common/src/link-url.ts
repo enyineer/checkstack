@@ -28,6 +28,7 @@ export function isSafeLinkUrl(raw: string): boolean {
  */
 export const linkUrlSchema = z
   .string()
+  .max(2000)
   .url("Must be a valid URL")
   .refine(isSafeLinkUrl, {
     message: "javascript:, data: and vbscript: URLs are not allowed",

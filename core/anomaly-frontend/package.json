@@ -22,9 +22,9 @@
     "@checkstack/frontend-api": "workspace:*",
     "@checkstack/healthcheck-common": "workspace:*",
     "@checkstack/healthcheck-frontend": "workspace:*",
-    "@checkstack/notification-common": "workspace:*",
     "@checkstack/notification-frontend": "workspace:*",
-    "@checkstack/signal-frontend": "workspace:*",
+    "@checkstack/problems-common": "workspace:*",
+    "@checkstack/problems-frontend": "workspace:*",
     "@checkstack/ui": "workspace:*",
     "date-fns": "^4.4.0",
     "lucide-react": "^1.17.0",
@@ -36,6 +36,7 @@
     "@checkstack/scripts": "workspace:*",
     "@checkstack/tsconfig": "workspace:*",
     "@types/react": "^19.0.0",
-    "typescript": "^5.0.0"
+    "typescript": "^5.0.0",
+    "@checkstack/test-utils-frontend": "workspace:*"
   }
 }

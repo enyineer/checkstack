@@ -1,22 +1,25 @@
-import { AutomationOptionsResolverSlot } from "@checkstack/automation-common";
-import { buildAuthAutomationResolvers } from "./automation-options-resolvers";
+import { resolveUserOptions } from "./automation-options-resolvers";
 import {
   ApiRef,
   accessApiRef,
   createFrontendPlugin,
-  createSlotExtension,
-  NavbarRightSlot,
+  defineFieldRenderer,
+  defineOptionsResolverExtension,
+  extensionScope,
+  FieldRendererSlot,
+  OptionsResolverSlot,
+  TopBarActionsSlot,
   UserMenuItemsSlot,
-  NavbarLeftSlot,
-  NavGroups,
 } from "@checkstack/frontend-api";
 import {
   LoginPage,
   LoginNavbarAction,
   LogoutMenuItem,
+  SettingsMenuItem,
 } from "./components/LoginPage";
 import { RegisterPage } from "./components/RegisterPage";
 import { AuthErrorPage } from "./components/AuthErrorPage";
+import { LinkRequestNotMePage } from "./components/LinkRequestNotMePage";
 import { ForgotPasswordPage } from "./components/ForgotPasswordPage";
 import { ResetPasswordPage } from "./components/ResetPasswordPage";
 import { ChangePasswordPage } from "./components/ChangePasswordPage";
@@ -28,31 +31,26 @@ import { getAuthClientLazy } from "./lib/auth-client";
 import { AuthAccessApi } from "./lib/AuthAccessApi";
 import { useSessionContext } from "./lib/SessionProvider";
 
-import { Settings2, Users2 } from "lucide-react";
-import { AuthSettingsPage } from "./components/AuthSettingsPage";
-import { TeamsPage } from "./components/TeamsPage";
+import { AccessSettingsPage } from "./components/AccessSettingsPage";
+import { SignInSettingsPage } from "./components/SignInSettingsPage";
+import { ApiTokensPage } from "./components/api-tokens/ApiTokensPage";
 import {
-  authAccess,
+  accessSettingsPage,
+  apiTokensSettingsPage,
+  AUTH_USER_OPTIONS_RESOLVER,
   authRoutes,
+  authLegacyRedirects,
   pluginMetadata,
+  profileSettingsPage,
+  signInSettingsPage,
 } from "@checkstack/auth-common";
-import { resolveRoute, isAccessRuleSatisfied } from "@checkstack/common";
-import {
-  CatalogSystemActionsSlot,
-  CatalogSystemBulkActionsSlot,
-  SystemMetaSlot,
-} from "@checkstack/catalog-common";
-import { IncidentDetailsSlot } from "@checkstack/incident-common";
-import { MaintenanceDetailsSlot } from "@checkstack/maintenance-common";
-import { HealthCheckConfigDetailsSlot } from "@checkstack/healthcheck-common";
-import { BulkScopeToTeamSystems } from "./components/BulkScopeToTeamSystems";
-import { ScopeSystemToTeamAction } from "./components/ScopeSystemToTeamAction";
-import { SystemAccessMeta } from "./components/SystemAccessMeta";
-import { IncidentAccessMeta } from "./components/IncidentAccessMeta";
-import { MaintenanceAccessMeta } from "./components/MaintenanceAccessMeta";
-import { HealthCheckConfigAccessMeta } from "./components/HealthCheckConfigAccessMeta";
+import { BUILTIN_FIELD_KINDS, PUBLIC_GATE, resolveRoute } from "@checkstack/common";
+import { ResourceField } from "./components/ResourceField";
 import { OnboardingCheck } from "./components/OnboardingCheck";
 import { safeReturnPath } from "./components/return-to.logic";
+import { authContract, authTourContribution } from "@checkstack/auth-common";
+
+const ext = extensionScope(pluginMetadata);
 
 /**
  * BetterAuthApi wraps only better-auth client methods.
@@ -136,15 +134,56 @@ class BetterAuthApi implements AuthApi {
 export { TeamAccessEditor } from "./components/TeamAccessEditor";
 export type { TeamAccessEditorProps } from "./components/TeamAccessEditor";
 
+export type { InheritedFrom } from "./lib/inherited-access.logic";
+
+// The one team role picker (Viewer, Responder, Editor, Owner with one-line
+// explanations) and the pure role helpers, so every surface that grants a team
+// a role words and restricts it the same way.
+export { TeamRolePicker } from "./components/TeamRolePicker";
+export type { TeamRolePickerProps } from "./components/TeamRolePicker";
+export {
+  TEAM_ROLE_OPTIONS,
+  offerableTeamRoles,
+  roleCan,
+  teamRoleLabel,
+  teamRoleSummary,
+} from "./lib/team-roles.logic";
+
+// Honest missing-access state: "You can view this system but not edit it (needs
+// the Editor role): ask an Owner of team Payments." Pass `explainLink` to place
+// the access checker's "Why?" link.
+export { MissingAccessNotice } from "./components/MissingAccessNotice";
+export type { MissingAccessNoticeProps } from "./components/MissingAccessNotice";
+export { describeMissingAccess } from "./lib/missing-access.logic";
+export type { MissingAccessAction } from "./lib/missing-access.logic";
+
 // Re-export TeamOwnershipPicker for create forms (choose the owning team).
-export { TeamOwnershipPicker } from "./components/TeamOwnershipPicker";
+export {
+  TeamOwnershipPicker,
+  teamOwnershipPickerReads,
+} from "./components/TeamOwnershipPicker";
 export type { TeamOwnershipPickerProps } from "./components/TeamOwnershipPicker";
 
 // Maps a failed-create error to an inline message for the ownership picker.
 export { teamCreateErrorMessage } from "./lib/teamCreateError";
 
+// "Why can't I?" link for missing-access states: opens a dialog that runs
+// `auth.explainAccess` for the signed-in caller (or a named principal) and shows
+// what allows or blocks the access and the cheapest fix.
+export {
+  ExplainAccessLink,
+  ExplainAccessDialog,
+} from "./components/ExplainAccessLink";
+export type {
+  ExplainAccessLinkProps,
+  ExplainAccessDialogProps,
+} from "./components/ExplainAccessLink";
+
 // Read-only "who can change this" indicator for resource detail pages.
-export { ResourceManagedBy } from "./components/ResourceManagedBy";
+export {
+  ResourceManagedBy,
+  resourceManagedByReads,
+} from "./components/ResourceManagedBy";
 export type { ResourceManagedByProps } from "./components/ResourceManagedBy";
 
 // Reusable per-row "Scope to team" quick action for any team-scoped resource
@@ -168,6 +207,11 @@ export type {
   ResourceOwnership,
 } from "./hooks/useResourcesManagedBy";
 export { ResourceOwnerBadge } from "./components/ResourceOwnerBadge";
+export { ownershipPhrase } from "./lib/ownership-phrase.logic";
+export type {
+  OwnershipPhrase,
+  OwnershipPhraseInput,
+} from "./lib/ownership-phrase.logic";
 export type { ResourceOwnerBadgeProps } from "./components/ResourceOwnerBadge";
 
 // Safe-by-default RLAC picker primitive (see .claude/rules/rlac.md): filter a
@@ -181,7 +225,23 @@ export type {
   UseManageableResourcesParams,
   UseManageableResourcesResult,
 } from "./hooks/useManageableResources";
+
 export { selectManageable } from "./lib/selectManageable";
+
+// The caller-scoped entity picker (served by `auth.pickResources`): the ONE
+// picker behind `field.resource` and every hand-built editor that picks a
+// system, health check, ... id (incident/maintenance systems, dependency
+// targets). Server-side search + paging; keeps an inaccessible selection.
+export {
+  ScopedResourcePicker,
+  usePickResourcesSource,
+  useResourceNames,
+  resourceNamesReads,
+} from "./components/ScopedResourcePicker";
+export type {
+  ScopedResourcePickerProps,
+  PickResourcesSourceArgs,
+} from "./components/ScopedResourcePicker";
 
 // Re-export SessionProvider for App.tsx to wrap the component tree
 export { SessionProvider } from "./lib/SessionProvider";
@@ -191,6 +251,7 @@ export { SessionProvider } from "./lib/SessionProvider";
 export { useAccessRules } from "./hooks/useAccessRules";
 // The team-derived manageable-types set powers capability-aware sidebar gating.
 export { useManageableTypes } from "./hooks/useManageableTypes";
+export { useGatePrincipal } from "./hooks/useGatePrincipal";
 
 // Re-export the auth API ref + its safe default so the host can register the
 // default in the core registry (the shell reads `authApiRef` before the auth
@@ -212,114 +273,131 @@ export const authPlugin = createFrontendPlugin({
   routes: [
     {
       route: authRoutes.routes.login,
+      gate: PUBLIC_GATE,
+      chrome: "minimal",
       element: <LoginPage />,
     },
     {
       route: authRoutes.routes.register,
+      gate: PUBLIC_GATE,
+      chrome: "minimal",
       element: <RegisterPage />,
     },
     {
       route: authRoutes.routes.error,
+      gate: PUBLIC_GATE,
+      chrome: "minimal",
       element: <AuthErrorPage />,
     },
     {
-      route: authRoutes.routes.settings,
-      element: <AuthSettingsPage />,
-      nav: {
-        group: NavGroups.settings,
-        order: 3,
-        icon: Settings2,
-        label: "Auth Settings",
-        accessRule: authAccess.strategies,
-      },
-    },
-    {
-      // Standalone team management — reachable by a global `teams.read` holder OR
-      // any user who is a member/manager of at least one team. `getTeams`
-      // self-scopes, so a team manager with no global rule opens it to manage
-      // their own team(s) without the admin rules the Auth Settings page
-      // requires. A user in no team (and no global rule) does NOT see it.
-      route: authRoutes.routes.teams,
-      element: <TeamsPage />,
-      nav: {
-        group: NavGroups.settings,
-        order: 2,
-        icon: Users2,
-        label: "Teams",
-        isVisible: ({ accessRules, isInAnyTeam }) =>
-          isInAnyTeam ||
-          isAccessRuleSatisfied(accessRules, authAccess.teams.read),
-      },
-    },
-    {
       route: authRoutes.routes.forgotPassword,
+      gate: PUBLIC_GATE,
+      chrome: "minimal",
       element: <ForgotPasswordPage />,
     },
     {
       route: authRoutes.routes.resetPassword,
+      gate: PUBLIC_GATE,
+      chrome: "minimal",
       element: <ResetPasswordPage />,
     },
     {
-      route: authRoutes.routes.changePassword,
-      element: <ChangePasswordPage />,
-    },
-    {
-      route: authRoutes.routes.profile,
-      element: <ProfilePage />,
-    },
-    {
       route: authRoutes.routes.onboarding,
+      gate: PUBLIC_GATE,
+      chrome: "minimal",
       element: <OnboardingPage />,
     },
     {
       route: authRoutes.routes.oauthConsent,
+      gate: PUBLIC_GATE,
+      chrome: "minimal",
       element: <OAuthConsentPage />,
     },
-  ],
-  extensions: [
-    createSlotExtension(AutomationOptionsResolverSlot, {
-      id: "auth.automation-options-resolvers",
-      component: () => null,
-      metadata: { buildResolvers: buildAuthAutomationResolvers },
-    }),
     {
-      id: "auth.navbar.action",
-      slot: NavbarRightSlot,
-      component: LoginNavbarAction,
+      // "This wasn't me" from a link code message. Public so a signed-out
+      // owner sees a sign-in button that returns here; the page shows the
+      // request only to the account it targets.
+      route: authRoutes.routes.linkRequestNotMe,
+      gate: PUBLIC_GATE,
+      chrome: "minimal",
+      element: <LinkRequestNotMePage />,
     },
-    createSlotExtension(UserMenuItemsSlot, {
-      id: "auth.user-menu.logout",
-      // Logout is the terminal action, so it is pinned last in the section.
+  ],
+  // The old tabbed auth settings page split into two settings pages; the
+  // target depends on `?tab=`.
+  redirects: [...authLegacyRedirects],
+  settings: {
+    pages: [
+      {
+        descriptor: profileSettingsPage,
+        sectionLayout: "stack",
+        load: async () => ({ default: ProfilePage }),
+        sectionLoads: { password: async () => ({ default: ChangePasswordPage }) },
+      },
+      {
+        descriptor: apiTokensSettingsPage,
+        sectionLayout: "stack",
+        load: async () => ({ default: ApiTokensPage }),
+      },
+      {
+        // Change-level only: a team manager (or a global manager of teams,
+        // users, roles or applications) sees it; a plain team member sees
+        // "Your teams" on Profile instead.
+        descriptor: accessSettingsPage,
+        sectionLayout: "tabs",
+        load: async () => ({ default: AccessSettingsPage }),
+        sectionLoads: { teams: async () => ({ default: AccessSettingsPage }) },
+      },
+      {
+        descriptor: signInSettingsPage,
+        sectionLayout: "tabs",
+        load: async () => ({ default: SignInSettingsPage }),
+      },
+    ],
+  },
+  tour: { contribution: authTourContribution },
+  extensions: [
+    // Every `field.resource(...)` field in every form renders this picker.
+    ext.slot(FieldRendererSlot, {
+      id: "field-renderer.resource",
+      ...defineFieldRenderer({ kind: BUILTIN_FIELD_KINDS.resource, component: ResourceField }),
+    }),
+    // Every `field.options(AUTH_USER_OPTIONS_RESOLVER)` field lists users.
+    ext.metadata(OptionsResolverSlot, {
+      id: "options.users",
+      metadata: defineOptionsResolverExtension({
+        resolver: AUTH_USER_OPTIONS_RESOLVER,
+        resolve: resolveUserOptions,
+      }),
+    }),
+    ext.slot(TopBarActionsSlot, {
+      id: "topbar.account",
+      metadata: { position: "account" },
+      component: LoginNavbarAction,
+      // Signed-out visitors get the Sign in button; the profile only tells
+      // whether "Change password" is offered.
+      optionalReads: [authContract.getCurrentUserProfile],
+    }),
+    // Account menu order: Settings 10, Help 40, About 50, Sign out 100.
+    ext.slot(UserMenuItemsSlot, {
+      id: "user-menu.settings",
+      metadata: { priority: 10 },
+      component: SettingsMenuItem,
+    }),
+    ext.slot(UserMenuItemsSlot, {
+      id: "user-menu.logout",
+      // Sign out is the terminal action, so it is pinned last.
       metadata: { priority: 100 },
       component: LogoutMenuItem,
     }),
-    createSlotExtension(NavbarLeftSlot, {
-      id: "auth.onboarding-guard",
+    ext.headless({
+      id: "onboarding-guard",
       component: OnboardingCheck,
-    }),
-    createSlotExtension(CatalogSystemBulkActionsSlot, {
-      id: "auth.catalog.system-bulk-scope-to-team",
-      component: BulkScopeToTeamSystems,
-    }),
-    createSlotExtension(CatalogSystemActionsSlot, {
-      id: "auth.catalog.system-scope-to-team",
-      component: ScopeSystemToTeamAction,
-    }),
-    createSlotExtension(SystemMetaSlot, {
-      id: "auth.catalog.system-access-meta",
-      component: SystemAccessMeta,
-    }),
-    createSlotExtension(IncidentDetailsSlot, {
-      id: "auth.incident.access-meta",
-      component: IncidentAccessMeta,
-    }),
-    createSlotExtension(MaintenanceDetailsSlot, {
-      id: "auth.maintenance.access-meta",
-      component: MaintenanceAccessMeta,
-    }),
-    createSlotExtension(HealthCheckConfigDetailsSlot, {
-      id: "auth.healthcheck.config-access-meta",
-      component: HealthCheckConfigAccessMeta,
+      optionalReads: [authContract.getOnboardingStatus],
     }),
   ],
 });
+
+// Team page sections contributed by other plugins.
+export { TeamDetailSectionsSlot } from "./slots";
+export type { TeamDetailSectionContext } from "./slots";

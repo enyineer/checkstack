@@ -6,6 +6,7 @@
  * trigger/action ids, and — the gap this module closes — invalid
  * provider-action config values + unknown config keys.
  */
+import { defineArtifactType } from "./action-types";
 import { describe, expect, it } from "bun:test";
 import { z } from "zod";
 import { Versioned } from "@checkstack/backend-api";
@@ -13,11 +14,13 @@ import { definePluginMetadata } from "@checkstack/common";
 import type { AutomationDefinition } from "@checkstack/automation-common";
 import { createActionRegistry } from "./action-registry";
 import { createTriggerRegistry } from "./trigger-registry";
+import { createArtifactTypeRegistry } from "./artifact-type-registry";
 import {
   collectConnectionIdIssues,
   collectDefinitionIssues,
   type IntegrationConnectionLookup,
 } from "./validate-definition";
+import { defineAction, defineTrigger } from "./action-types";
 
 const meta = definePluginMetadata({ pluginId: "test" });
 
@@ -26,34 +29,44 @@ function makeDeps() {
   const actionRegistry = createActionRegistry();
 
   triggerRegistry.register(
-    {
+    defineTrigger({
       id: "fired",
-      displayName: "Fired",
+      label: "Fired",
       payloadSchema: z.object({ id: z.string() }),
       config: new Versioned({
         version: 1,
-        schema: z.object({ intervalSeconds: z.number().int().min(1) }),
+        schema: z.object({
+          intervalSeconds: z
+            .number()
+            .int()
+            .min(1)
+            .max(1000)
+            .describe("Interval in seconds"),
+        }),
       }),
       // A trigger must be reachable via a hook or setup; this validator
       // only cares about the config schema, so a no-op setup suffices.
       setup: async () => async () => {},
-    },
+    }),
     meta,
   );
 
   actionRegistry.register(
-    {
+    defineAction({
       id: "log",
-      displayName: "Log",
+      label: "Log",
       config: new Versioned({
         version: 1,
         schema: z.object({
-          message: z.string().min(1),
-          level: z.enum(["debug", "info", "warn", "error"]).default("info"),
+          message: z.string().min(1).max(1000).describe("Message"),
+          level: z
+            .enum(["debug", "info", "warn", "error"])
+            .default("info")
+            .describe("Level"),
         }),
       }),
       execute: async () => ({ success: true }),
-    },
+    }),
     meta,
   );
 
@@ -64,16 +77,19 @@ function makeDeps() {
  * Deps whose action registry includes a producing action (`test.create`,
  * `produces: "thing"`) so the artifact-id invariants can be exercised.
  */
+const thingType = defineArtifactType({ id: "thing", label: "Thing", schema: z.unknown() });
+const issueType = defineArtifactType({ id: "issue", label: "Issue", schema: z.unknown() });
+
 function makeProducerDeps() {
   const { triggerRegistry, actionRegistry } = makeDeps();
   actionRegistry.register(
-    {
+    defineAction({
       id: "create",
-      displayName: "Create Thing",
+      label: "Create Thing",
       config: new Versioned({ version: 1, schema: z.object({}) }),
-      produces: "thing",
+      produces: thingType,
       execute: async () => ({ success: true, artifact: { ok: true } }),
-    },
+    }),
     meta,
   );
   return { triggerRegistry, actionRegistry };
@@ -86,17 +102,19 @@ function makeProducerDeps() {
 function makeConnectionDeps() {
   const { triggerRegistry, actionRegistry } = makeProducerDeps();
   actionRegistry.register(
-    {
+    defineAction({
       id: "create_issue",
-      displayName: "Create Jira Issue",
+      label: "Create Jira issue",
       config: new Versioned({
         version: 1,
-        schema: z.object({ connectionId: z.string().min(1) }),
+        schema: z.object({
+          connectionId: z.string().min(1).max(200).describe("Connection"),
+        }),
       }),
       connectionProviderId: "integration-jira.jira",
-      produces: "issue",
+      produces: issueType,
       execute: async () => ({ success: true, artifact: { key: "X-1" } }),
-    },
+    }),
     meta,
   );
   return { triggerRegistry, actionRegistry };
@@ -137,6 +155,35 @@ describe("collectDefinitionIssues", () => {
   it("returns no issues for a fully valid definition", async () => {
     const issues = await collectDefinitionIssues(baseDefinition(), makeDeps());
     expect(issues).toEqual([]);
+  });
+
+  it("rejects the removed trigger.eventId alias with its path and the fix", async () => {
+    const def = baseDefinition({
+      conditions: ['trigger.eventId == "test.fired"'],
+      actions: [
+        {
+          action: "test.log",
+          config: { message: "{{ trigger['eventId'] }}", level: "info" },
+          enabled: true,
+          continue_on_error: false,
+        },
+      ],
+    });
+    const issues = await collectDefinitionIssues(def, makeDeps());
+    const aliasIssues = issues.filter((i) => i.message.includes("trigger.eventId"));
+    expect(aliasIssues.map((i) => i.path.join("."))).toEqual([
+      "conditions.0",
+      "actions.0.config.message",
+    ]);
+    expect(aliasIssues[0]?.message).toContain('Use "trigger.event"');
+  });
+
+  it("accepts trigger.event and look-alike keys", async () => {
+    const def = baseDefinition({
+      conditions: ['trigger.event == "test.fired" && mytrigger.eventId != trigger.eventIds'],
+    });
+    const issues = await collectDefinitionIssues(def, makeDeps());
+    expect(issues.filter((i) => i.message.includes("trigger.eventId"))).toEqual([]);
   });
 
   it("flags an invalid enum value in a provider action config", async () => {
@@ -697,5 +744,70 @@ describe("collectConnectionIdIssues", () => {
       connectionLookup: fakeConnectionLookup({}),
     });
     expect(issues).toEqual([]);
+  });
+});
+
+describe("find_artifact / close_artifact validation", () => {
+  function deps() {
+    const artifactTypes = createArtifactTypeRegistry();
+    artifactTypes.register(
+      defineArtifactType({ id: "issue", label: "Issue", schema: z.object({ key: z.string() }) }),
+      meta,
+    );
+    return { ...makeDeps(), artifactTypes };
+  }
+  const issuesOf = (actions: unknown[]) =>
+    collectDefinitionIssues({ ...baseDefinition(), actions }, deps());
+
+  it("accepts a find by subject feeding a close and a later reference", async () => {
+    expect(
+      await issuesOf([
+        { id: "open_issue", find_artifact: { type: "test.issue", key: "subject" } },
+        {
+          action: "test.log",
+          config: { message: "{{ artifacts.open_issue.issue.key }}" },
+        },
+        { close_artifact: { artifact: "{{ artifacts.open_issue.issue }}" } },
+      ]),
+    ).toEqual([]);
+  });
+
+  it("rejects an unknown type, an invalid from and a blank key, all at once", async () => {
+    const issues = await issuesOf([
+      {
+        id: "f",
+        find_artifact: { type: "test.nope", from: "not an id!", key: "  " },
+      },
+    ]);
+    expect(issues.map((issue) => issue.path.join("."))).toEqual([
+      "actions.0.find_artifact.type",
+      "actions.0.find_artifact.from",
+      "actions.0.find_artifact.key",
+    ]);
+  });
+
+  it("requires an id on find_artifact", async () => {
+    const issues = await issuesOf([{ find_artifact: { type: "test.issue" } }]);
+    expect(issues.map((issue) => issue.path.join("."))).toContain("actions.0.id");
+  });
+
+  it("accepts any_automation and an automation id as from", async () => {
+    expect(
+      await issuesOf([
+        { id: "a", find_artifact: { type: "test.issue", from: "any_automation" } },
+        { id: "b", find_artifact: { type: "test.issue", from: "0d6c1f9e-auto" } },
+      ]),
+    ).toEqual([]);
+  });
+
+  it("rejects a close_artifact that names no earlier producer or finder", async () => {
+    const issues = await issuesOf([
+      { close_artifact: { artifact: "{{ artifacts.missing.issue }}" } },
+      { close_artifact: { artifact: "OPS-1" } },
+    ]);
+    expect(issues.map((issue) => issue.path.join(".")).toSorted()).toEqual([
+      "actions.0.close_artifact.artifact",
+      "actions.1.close_artifact.artifact",
+    ]);
   });
 });

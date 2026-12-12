@@ -1,3 +1,4 @@
+import { defineCollectorResult } from "@checkstack/common";
 import {
   Versioned,
   z,
@@ -15,10 +16,11 @@ import {
   healthResultNumber,
   healthResultString,
   healthResultBoolean,
-  healthResultSchema,
-} from "@checkstack/healthcheck-common";
-import { pluginMetadata } from "./plugin-metadata";
-import type { TlsTransportClient } from "./transport-client";
+  healthResultSchema, tlsCertificateChainViewer } from "@checkstack/healthcheck-common";
+import {
+  tlsTransportPlugin,
+  type TlsTransportClient,
+} from "./transport-client";
 
 // ============================================================================
 // CONFIGURATION SCHEMA
@@ -47,12 +49,12 @@ const certificateResultSchema = healthResultSchema({
   }),
   validFrom: healthResultString({
     "x-chart-type": "text",
-    "x-chart-label": "Valid From",
+    "x-chart-label": "Valid from",
     "x-anomaly-enabled": false,
   }),
   validTo: healthResultString({
     "x-chart-type": "text",
-    "x-chart-label": "Valid To",
+    "x-chart-label": "Valid to",
     "x-anomaly-enabled": false,
   }),
   // Certificate days-remaining decreases by exactly one per day - a
@@ -63,7 +65,7 @@ const certificateResultSchema = healthResultSchema({
   // baseline-driven noise; expiry is enforced by the static threshold instead.
   daysRemaining: healthResultNumber({
     "x-chart-type": "gauge",
-    "x-chart-label": "Days Remaining",
+    "x-chart-label": "Days remaining",
     "x-chart-unit": "days",
     "x-chart-priority": 10,
     "x-chart-good-direction": "up",
@@ -83,6 +85,14 @@ const certificateResultSchema = healthResultSchema({
     "x-anomaly-direction": "dominance",
     "x-anomaly-confirmation-window": 3,
   }),
+  /**
+   * The certificate chain (JSON of `TlsChainEntry[]`, leaf first). Ephemeral:
+   * captured with the run for the chain viewer, never stored as a metric.
+   */
+  chain: healthResultString({
+    "x-chart-label": "Certificate chain",
+    "x-ephemeral": true,
+  }).optional(),
 });
 
 export type CertificateResult = z.infer<typeof certificateResultSchema>;
@@ -94,7 +104,7 @@ const certificateAggregatedFields = {
   // default; expiry is governed by the static minDaysUntilExpiry threshold.
   avgDaysRemaining: aggregatedAverage({
     "x-chart-type": "gauge",
-    "x-chart-label": "Avg Days Remaining",
+    "x-chart-label": "Avg days remaining",
     "x-chart-unit": "days",
     "x-chart-priority": 10,
     "x-chart-good-direction": "up",
@@ -105,7 +115,7 @@ const certificateAggregatedFields = {
   // (a few percent) before alerting so small sampling jitter stays quiet.
   validRate: aggregatedRate({
     "x-chart-type": "gauge",
-    "x-chart-label": "Valid Rate",
+    "x-chart-label": "Valid rate",
     "x-chart-unit": "%",
     "x-chart-priority": 20,
     "x-anomaly-enabled": true,
@@ -124,6 +134,25 @@ export type CertificateAggregatedResult = InferAggregatedResult<
 // CERTIFICATE COLLECTOR
 // ============================================================================
 
+/** What this result means to a user: assertable fields, default rules. */
+export const certificateResultContract = defineCollectorResult({
+  schema: certificateResultSchema,
+  assertable: {
+    subject: { label: "Subject", kind: "string" },
+    issuer: { label: "Issuer", kind: "string" },
+    validFrom: { label: "Valid from", kind: "string" },
+    validTo: { label: "Valid to", kind: "string" },
+    daysRemaining: { label: "Days remaining", kind: "number", unit: "days" },
+    valid: { label: "Valid", kind: "boolean" },
+    chain: { label: "Certificate chain", kind: "json" },
+  },
+  viewer: tlsCertificateChainViewer,
+  defaults: [
+    { field: "valid", operator: "isTrue" },
+    { field: "daysRemaining", operator: "greaterThan", value: 14, expectedType: "number", severity: "degraded" },
+  ],
+});
+
 /**
  * Built-in TLS certificate collector.
  * Returns certificate information from the TLS connection.
@@ -132,18 +161,19 @@ export class CertificateCollector implements CollectorStrategy<
   TlsTransportClient,
   CertificateConfig,
   CertificateResult,
-  CertificateAggregatedResult
+  typeof certificateAggregatedFields
 > {
   id = "certificate";
-  displayName = "TLS Certificate";
+  label = "TLS certificate";
   description = "Check TLS certificate validity and expiration";
 
-  supportedPlugins = [pluginMetadata];
+  supportedPlugins = [tlsTransportPlugin];
 
   allowMultiple = false;
 
   config = new Versioned({ version: 1, schema: certificateConfigSchema });
   result = new Versioned({ version: 1, schema: certificateResultSchema });
+  resultContract = certificateResultContract;
   aggregatedResult = new VersionedAggregated({
     version: 1,
     fields: certificateAggregatedFields,
@@ -180,6 +210,7 @@ export class CertificateCollector implements CollectorStrategy<
         validTo: response.validTo ?? "",
         daysRemaining: response.daysRemaining ?? 0,
         valid: (response.daysRemaining ?? 0) > 0,
+        ...(response.chain ? { chain: response.chain } : {}),
       },
     };
   }

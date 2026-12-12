@@ -11,7 +11,7 @@
  * surface output below, the test fails.
  */
 import { describe, it, expect } from "bun:test";
-import { z, configString } from "@checkstack/backend-api";
+import { z, secret } from "@checkstack/backend-api";
 import { createSecretBackendRegistry } from "./secret-backend-registry";
 import { createActiveBackendStore } from "./active-backend";
 import { createSecretResolverService } from "./resolver-service";
@@ -28,6 +28,7 @@ function localBackend(seed: Record<string, string> = {}): SecretBackend {
   const store = new Map<string, string>(Object.entries(seed));
   return {
     id: "local",
+    label: "Local",
     get: async ({ name }) => store.get(name),
     set: async ({ name, value }) => {
       store.set(name, value);
@@ -54,6 +55,7 @@ function vaultBackend(seed: Record<string, string>): SecretBackend {
   const store = new Map<string, string>(Object.entries(seed));
   return {
     id: "vault",
+    label: "External store",
     get: async ({ name }) => store.get(name),
     list: async (): Promise<SecretMetadata[]> =>
       [...store.keys()].map((name) => ({
@@ -176,8 +178,8 @@ describe("leak guard: Vault-backed resolution routes + masks", () => {
     });
     const schema = z.object({
       host: z.string(),
-      // configString({ "x-secret": true }) marks this resolvable.
-      password: configString({ "x-secret": true }),
+      // secret() marks this resolvable.
+      password: secret(),
     });
     const { resolved } = await resolver.resolveBySchema({
       value: { host: "db.internal", password: "${{ secrets.db_pass }}" },

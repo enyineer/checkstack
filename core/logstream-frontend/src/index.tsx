@@ -1,27 +1,33 @@
+import { logErrorSpikeEvidence } from "./problem-evidence";
 import {
   createFrontendPlugin,
-  createSlotExtension,
-  NavGroups,
+  extensionScope,
+  IaLandingStatSlot,
+  OptionsResolverSlot,
 } from "@checkstack/frontend-api";
-import { HealthCheckConfigOptionsResolverSlot } from "@checkstack/healthcheck-frontend";
-import { TraceCorrelationsSlot } from "@checkstack/tracestream-common";
 import {
-  SystemDetailsSlot,
-  SystemSignalsSlot,
-} from "@checkstack/catalog-common";
-import { ScrollText } from "lucide-react";
+  TraceCorrelationsSlot,
+  tracestreamContract,
+} from "@checkstack/tracestream-common";
+import { catalogContract } from "@checkstack/catalog-common";
+import { logstreamSystemHubExtensions } from "./system-hub";
 import {
   logstreamRoutes,
+  logstreamContract,
   pluginMetadata,
   logstreamAccess,
-  logstreamResourceTypes,
-  LOGSTREAM_STRATEGY_ID,
-  LOGSTREAM_ACTIVITY,
-  LOGSTREAM_IMPORTANT_EVENT,
+  logstreamSettingsSection,
 } from "@checkstack/logstream-common";
-import { buildLogstreamOptionsResolvers } from "./health-options-resolvers";
+import { SignalsExplorerTabSlot } from "@checkstack/telemetry-common";
+import { useLogsTabCount } from "./lib/use-signals-tab-count";
+import { logstreamOptionsResolverExtensions } from "./health-options-resolvers";
+import { LOGS_SIGNALS_FILTERS } from "./lib/signals-tab.logic";
 import { CorrelatedLogs } from "./components/CorrelatedLogs";
 import { logsDashboardDataSource } from "./dashboards/logs-data-source";
+import { logstreamTourContribution } from "@checkstack/logstream-common";
+
+const ext = extensionScope(pluginMetadata);
+
 
 /**
  * Log stream frontend plugin. Phase-1 skeleton: the two routes and the
@@ -31,89 +37,108 @@ import { logsDashboardDataSource } from "./dashboards/logs-data-source";
  */
 export default createFrontendPlugin({
   metadata: pluginMetadata,
-  // Register the stream-scoped signals so the auto-invalidator narrows
-  // invalidation to the ingesting stream (via each signal's `resourceKey`)
-  // instead of refetching every open logstream query on any stream's activity.
-  // The list page opts its resource-agnostic summaries back into whole-plugin
-  // refresh with `meta: { signalScope: "plugin" }`.
-  signals: [LOGSTREAM_ACTIVITY, LOGSTREAM_IMPORTANT_EVENT],
   // Contribute the stream / pattern dropdown resolvers for the `logstream`
   // health-check strategy's config fields. The editor reads the metadata; the
   // component is never rendered (metadata-only contribution).
+  tour: { contribution: logstreamTourContribution },
   extensions: [
-    createSlotExtension(HealthCheckConfigOptionsResolverSlot, {
-      id: "logstream.health-config-options-resolvers",
-      component: () => null,
-      metadata: {
-        strategyId: LOGSTREAM_STRATEGY_ID,
-        buildResolvers: buildLogstreamOptionsResolvers,
-      },
+    logErrorSpikeEvidence,
+    // The Logs tab of Explore > Signals (multi-stream reads).
+    // "N log streams" on the Explore > Signals landing card.
+    ext.slot(IaLandingStatSlot, {
+      id: "signals-landing-stat",
+      metadata: { routeIds: ["telemetry.signals"] },
+      reads: [logstreamContract.listStreams],
+      load: () =>
+        import("./components/signals/LogStreamsLandingStat").then((m) => ({
+          default: m.LogStreamsLandingStat,
+        })),
     }),
+    ext.slot(SignalsExplorerTabSlot, {
+      id: "signals-tab",
+      metadata: {
+        kind: "logs",
+        label: "Logs",
+        order: 0,
+        supportedFilters: LOGS_SIGNALS_FILTERS,
+        useTabCount: useLogsTabCount,
+        gate: { procedure: logstreamContract.searchEventsAcrossStreams },
+      },
+      reads: [logstreamContract.searchEventsAcrossStreams],
+      // The volume chart, top patterns, filter options, the tab count and the
+      // selected pattern's linked panel and alert dialog: each handles its own
+      // denied / failed state.
+      optionalReads: [
+        logstreamContract.getSeverityBucketsAcrossStreams,
+        logstreamContract.listPatternsAcrossStreams,
+        logstreamContract.countLogsAcrossStreams,
+        logstreamContract.listStreams,
+        logstreamContract.listSystemLinks,
+        logstreamContract.listPatternAlerts,
+        logstreamContract.findEventsByTraceId,
+        tracestreamContract.findTraceById,
+        catalogContract.listSystems,
+      ],
+      load: () =>
+        import("./components/signals/LogsSignalsTab").then((m) => ({
+          default: m.LogsSignalsTab,
+        })),
+    }),
+    // Options lists of this plugin's health-check collector fields.
+    ...logstreamOptionsResolverExtensions().map((metadata) =>
+      ext.metadata(OptionsResolverSlot, {
+        // `<plugin>.<list>` -> `options.<list>` (the scope adds the plugin id).
+        id: `options.${metadata.resolver.slice(metadata.resolver.indexOf(".") + 1)}`,
+        metadata,
+      }),
+    ),
     // Contribute the "correlated logs" panel to the trace detail view: the log
     // lines sharing the open trace's id, grouped per stream. Self-hides when the
     // trace has no correlated logs.
-    createSlotExtension(TraceCorrelationsSlot, {
-      id: "logstream.trace-correlations",
+    ext.slot(TraceCorrelationsSlot, {
+      id: "trace-correlations",
+      reads: [logstreamContract.findEventsByTraceId],
       component: ({ traceId, startTs, endTs }) => (
         <CorrelatedLogs traceId={traceId} startTs={startTs} endTs={endTs} />
       ),
     }),
     // Compact "Logs" card on the catalog system detail page: the streams linked
     // to the system. Lazy - only loads when a system-detail page renders.
-    createSlotExtension(SystemDetailsSlot, {
-      id: "logstream.system-details.logs",
-      load: () =>
-        import("./components/LogsSystemCard").then((m) => ({
-          default: m.LogsSystemCard,
-        })),
-    }),
-    // Headless dashboard signals filler: linked streams' error spikes. Lazy -
-    // only loads when the dashboard overview mounts the slot.
-    createSlotExtension(SystemSignalsSlot, {
-      id: "logstream.dashboard.signals",
-      load: () =>
-        import("./components/LogSignalsFiller").then((m) => ({
-          default: m.LogSignalsFiller,
-        })),
-    }),
+    // System hub: logs section of the Signals tab.
+    ...logstreamSystemHubExtensions,
     // System dashboards data source (`logstream.logs`): log lines, severity
     // volume and top-pattern volume. The query editor is lazy.
     logsDashboardDataSource,
   ],
-  routes: [
-    {
-      route: logstreamRoutes.routes.home,
-      load: () =>
+  // Settings > Organization > Telemetry > streams: the section is served on its
+  // own page (`logstreamRoutes.routes.home`), gated by the section's gate. The list
+  // opens for `manage` (or a team owner/editor/creator grant); create, tokens
+  // and settings stay gated per-action inside. Read-only callers use the
+  // stream detail pages and the Signals explorer.
+  settings: {
+    sections: [
+      {
+        contribution: logstreamSettingsSection,
+        load: () =>
         import("./pages/LogStreamListPage").then((m) => ({
           default: m.LogStreamListPage,
         })),
-      title: "Log Streams",
-      // The list is a READ surface (create/tokens/settings are gated per-action
-      // inside the pages via useGatedMutation). Streams are team-scopable, so a
-      // team read grant (no global rule) must reveal the route: manageCapability
-      // admits grant-holders of `logstream.stream` even though the gate is read.
-      // The objectType MUST be the team-scopable type - the CI guard checks it.
-      accessRule: logstreamAccess.read,
-      manageCapability: {
-        objectType: logstreamResourceTypes.stream,
       },
-      nav: {
-        group: NavGroups.telemetry,
-        order: 0,
-        icon: ScrollText,
-        accessRule: logstreamAccess.read,
-      },
-    },
+    ],
+  },
+  routes: [
     {
       route: logstreamRoutes.routes.detail,
       load: () =>
         import("./pages/LogStreamDetailPage").then((m) => ({
           default: m.LogStreamDetailPage,
         })),
-      title: "Log Stream",
-      accessRule: logstreamAccess.read,
-      manageCapability: {
-        objectType: logstreamResourceTypes.stream,
+      // Read, or a team grant on streams (what the detail page needs).
+      gate: {
+        any: [
+          { anyRule: [logstreamAccess.read] },
+          { procedure: logstreamContract.createStream },
+        ],
       },
     },
   ],

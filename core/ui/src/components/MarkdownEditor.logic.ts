@@ -349,6 +349,52 @@ export function applyMentionSelection({
 }
 
 /**
+ * The option to highlight, given the author's chosen option KEY and the list
+ * currently on screen.
+ *
+ * The highlight is held by KEY rather than by position, deliberately. A search
+ * response can replace the list while the picker is open (the author keeps
+ * typing and the response for the new query lands), and a POSITIONAL highlight
+ * would silently re-point at whichever record now occupies that index - so the
+ * next Enter would insert a record the author never chose. Holding the key
+ * keeps the author's choice: the same record stays highlighted wherever it
+ * moves, and only a choice that has dropped out of the list falls back to the
+ * first suggestion.
+ *
+ * Returns `-1` for an empty list, where there is nothing to highlight.
+ */
+export function resolveHighlightedIndex({
+  options,
+  highlightedKey,
+}: {
+  options: readonly { key: string }[];
+  highlightedKey: string | null;
+}): number {
+  const index = options.findIndex((option) => option.key === highlightedKey);
+  if (index !== -1) return index;
+  return options.length > 0 ? 0 : -1;
+}
+
+/**
+ * The key of the option `delta` places from the highlighted one, wrapping at
+ * both ends. `null` when there is nothing to move to.
+ */
+export function stepHighlightedKey({
+  options,
+  highlightedKey,
+  delta,
+}: {
+  options: readonly { key: string }[];
+  highlightedKey: string | null;
+  delta: 1 | -1;
+}): string | null {
+  if (options.length === 0) return null;
+  const index = resolveHighlightedIndex({ options, highlightedKey });
+  const next = (index + delta + options.length) % options.length;
+  return options[next]?.key ?? null;
+}
+
+/**
  * Whether two mention-trigger states describe the SAME in-progress query.
  *
  * The editor re-evaluates the trigger on every `keyup`, including the arrow

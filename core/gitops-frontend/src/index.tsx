@@ -1,42 +1,43 @@
-import { createFrontendPlugin, NavGroups } from "@checkstack/frontend-api";
+import { createFrontendPlugin } from "@checkstack/frontend-api";
 import {
-  gitopsRoutes,
   pluginMetadata,
-  gitopsAccess,
+  gitopsKindRegistrySection,
+  gitopsLegacyRedirects,
+  gitopsSettingsPage,
 } from "@checkstack/gitops-common";
-import { GitBranch, Blocks } from "lucide-react";
+import { gitopsTourContribution } from "@checkstack/gitops-common";
+import { gitopsSyncFailingEvidence } from "./problem-evidence";
+
+const loadGitOpsPage = () =>
+  import("./pages/GitOpsPage").then((m) => ({ default: m.GitOpsPage }));
 
 export const gitopsPlugin = createFrontendPlugin({
   metadata: pluginMetadata,
-  apis: [],
-  routes: [
-    {
-      route: gitopsRoutes.routes.home,
-      load: () => import("./pages/GitOpsPage").then((m) => ({ default: m.GitOpsPage })),
-      accessRule: gitopsAccess.provider.read,
-      nav: {
-        group: NavGroups.platform,
-        order: 2,
-        icon: GitBranch,
-        label: "GitOps",
+  // `/gitops/<tab>` -> the matching section; the old Secrets tab -> Settings >
+  // Secrets filtered to GitOps usage.
+  redirects: [...gitopsLegacyRedirects],
+  settings: {
+    pages: [
+      {
+        descriptor: gitopsSettingsPage,
+        sectionLayout: "tabs",
+        load: loadGitOpsPage,
       },
-    },
-    {
-      route: gitopsRoutes.routes.kinds,
-      load: () =>
-        import("./pages/KindRegistryPage").then((m) => ({
-          default: m.KindRegistryPage,
-        })),
-      accessRule: gitopsAccess.kinds.read,
-      nav: {
-        group: NavGroups.developer,
-        order: 3,
-        icon: Blocks,
-        label: "Kind Registry",
+    ],
+    sections: [
+      {
+        // Settings > Developer tools > Kind registry (a section of the api-docs
+        // plugin's page that owns its own route).
+        contribution: gitopsKindRegistrySection,
+        load: () =>
+          import("./pages/KindRegistryPage").then((m) => ({
+            default: m.KindRegistryPage,
+          })),
       },
-    },
-  ],
-  extensions: [],
+    ],
+  },
+  tour: { contribution: gitopsTourContribution },
+  extensions: [gitopsSyncFailingEvidence],
 });
 
 // Public API for other frontend plugins

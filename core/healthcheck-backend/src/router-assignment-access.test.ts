@@ -1,6 +1,6 @@
 import { describe, it, expect, mock } from "bun:test";
 import { createHealthCheckRouter } from "./router";
-import { createMockRpcContext } from "@checkstack/backend-api";
+import { createMockRpcContext } from "@checkstack/test-utils-backend";
 import type { RpcContext } from "@checkstack/backend-api";
 import { call } from "@orpc/server";
 import { createStubHealthCheckCache } from "./cache-test-stub";
@@ -38,6 +38,7 @@ const ASSIGNMENT_ROWS = [
     environmentIds: null,
     includeLocal: true,
     notificationPolicy: null,
+    recoverySeconds: null,
   },
   {
     systemId: "sys-2",
@@ -47,6 +48,7 @@ const ASSIGNMENT_ROWS = [
     environmentIds: [],
     includeLocal: false,
     notificationPolicy: null,
+    recoverySeconds: null,
   },
 ];
 
@@ -79,17 +81,14 @@ function buildRouter() {
     database: createReadOnlyDb() as never,
     registry: { getStrategy: mock(() => undefined) } as never,
     collectorRegistry: { getCollector: mock(() => undefined) } as never,
-    gitOpsClient: {
-      getProvenance: mock(() => Promise.resolve(null)),
-    } as never,
     getEmitHook: () => undefined,
     cache: passthroughCache,
-    configService: {
+    settings: {
       get: mock(async () => undefined),
       set: mock(async () => {}),
     } as never,
     catalogClient: {
-      getSystems: mock(async () => ({
+      listSystems: mock(async () => ({
         systems: [
           { id: "sys-1", name: "Payments" },
           { id: "sys-2", name: "Checkout" },
@@ -148,7 +147,7 @@ describe("getConfigurationAssignments authorization", () => {
 
     const rows = await call(
       router.getConfigurationAssignments,
-      { configId: CONFIG_ID },
+      { configurationId: CONFIG_ID },
       { context },
     );
 
@@ -172,7 +171,7 @@ describe("getConfigurationAssignments authorization", () => {
 
     const rows = await call(
       router.getConfigurationAssignments,
-      { configId: CONFIG_ID },
+      { configurationId: CONFIG_ID },
       { context },
     );
     expect(rows).toHaveLength(2);
@@ -187,7 +186,7 @@ describe("getConfigurationAssignments authorization", () => {
 
     const rows = await call(
       router.getConfigurationAssignments,
-      { configId: CONFIG_ID },
+      { configurationId: CONFIG_ID },
       { context },
     );
     expect(rows).toHaveLength(1);
@@ -205,7 +204,7 @@ describe("getConfigurationAssignments authorization", () => {
     await expect(
       call(
         router.getConfigurationAssignments,
-        { configId: CONFIG_ID },
+        { configurationId: CONFIG_ID },
         { context },
       ),
     ).rejects.toThrow(/FORBIDDEN|read access/i);
@@ -310,7 +309,7 @@ describe("associateSystem attaches only configurations the caller can read", () 
   });
 });
 
-describe("secret references need global manage or secrets.secret.use.manage", () => {
+describe("secret references need global manage or secrets.secret-reference.operate", () => {
   it("updateConfiguration rejects a NEWLY added reference from a team-scoped manager", async () => {
     const router = buildRouter();
     const context = createMockRpcContext({

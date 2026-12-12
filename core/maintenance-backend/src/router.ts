@@ -1,17 +1,19 @@
-import { implement, ORPCError } from "@orpc/server";
+import { ORPCError } from "@orpc/server";
+import {
+  keepReadableMaintenances,
+  keepReadableMaintenancesBySystem,
+} from "./system-read-filter";
 import {
   maintenanceAccess,
   maintenanceContract,
   MAINTENANCE_UPDATED,
-  pluginMetadata as maintenancePluginMetadata,
-} from "@checkstack/maintenance-common";
+  ListMaintenancesInputSchema } from "@checkstack/maintenance-common";
 import {
-  autoAuthMiddleware,
-  correlationMiddleware,
-  fillReadablePage,
+  readScopeOf,
   Logger,
   resolveActor,
-  type RpcContext,
+  implementContract,
+  notFound,
 } from "@checkstack/backend-api";
 import type { EntityHandle } from "@checkstack/automation-backend";
 import type { SignalService } from "@checkstack/signal-common";
@@ -21,10 +23,13 @@ import {
   callerHasGlobalRule,
   findUnattachableSystems,
 } from "@checkstack/catalog-common";
-import { qualifyAccessRuleId } from "@checkstack/common";
 import { AuthApi } from "@checkstack/auth-common";
-import type { InferClient } from "@checkstack/common";
-import { notifyAffectedSystems } from "./notifications";
+import { filterIdsByReadScope, type InferClient } from "@checkstack/common";
+import {
+  notifyAffectedSystems,
+  removeMaintenanceFollowResource,
+  upsertMaintenanceFollowResource,
+} from "./notifications";
 import type {
   MaintenanceUpdate,
   MaintenanceWithSystems,
@@ -41,6 +46,8 @@ import {
   resolveMaintenanceAudience,
   filterByAudience,
   scopeEditHistory,
+  resolveMaintenanceManage,
+  canEditMaintenanceUpdate,
 } from "./read-visibility";
 
 export interface MaintenanceRouterDeps {
@@ -232,55 +239,45 @@ export function createRouter({
       systemIds: maintenance.systemIds,
       action: "closed", // "closed" doubles for delete (historical behaviour).
     });
+    // Everyone's follows and mutes of the deleted maintenance go with it.
+    await removeMaintenanceFollowResource({
+      notificationClient,
+      logger,
+      maintenanceId: id,
+    });
     return "deleted";
   }
 
-  const os = implement(maintenanceContract)
-    .$context<RpcContext>()
-    .use(correlationMiddleware)
-    .use(autoAuthMiddleware);
+  const os = implementContract(maintenanceContract);
 
   return os.router({
-    listMaintenances: os.listMaintenances.handler(async ({ input, context }) => {
-      // A SQL LIMIT runs BEFORE the `listKey` read post-filter, so a team-scoped
-      // caller could get fewer than `limit` rows. When the platform exposes the
-      // `listAccess` pre-filter hook, page until `limit` READABLE rows are
-      // collected. The post-filter still enforces on the final output.
-      const readable = context.listAccess?.maintenances;
-      if (input?.limit !== undefined && readable) {
-        const maintenances = await fillReadablePage({
-          limit: input.limit,
-          filterReadableIds: readable.filterReadableIds,
-          fetchBatch: ({ offset, size }) => {
-            const batch = { ...input, limit: size, offset };
-            // Same cache-vs-no-cache decision as the unlimited path.
-            return input.query
-              ? service.listMaintenances(batch)
-              : cache.wrapList(batch, () => service.listMaintenances(batch));
-          },
-        });
-        return { maintenances };
-      }
-      // Free-text searches are unbounded in shape, so they bypass the shared
-      // list cache instead of fragmenting it into one entry per search term.
-      if (input?.query) {
-        return { maintenances: await service.listMaintenances(input) };
-      }
-      return {
-        maintenances: await cache.wrapList(input ?? {}, () =>
-          service.listMaintenances(input ?? {}),
-        ),
-      };
+    listMaintenances: os.listMaintenances.handler(async ({ input: rawInput, context }) => {
+      // The contract defaults only apply when an input object is sent.
+      const { limit, offset, ...filters } = ListMaintenancesInputSchema.parse(
+        rawInput ?? {},
+      );
+      // The caller's read scope (global rule / team grants / private objects)
+      // is applied inside the query, so the page and `total` are exact.
+      const { items, total } = await service.listMaintenancePage({
+        filters,
+        scope: readScopeOf({ context }),
+        limit,
+        offset,
+      });
+      return { items, total, limit, offset };
     }),
 
     resolveMaintenanceRefs: os.resolveMaintenanceRefs.handler(
-      async ({ input }) => {
-        // Existence here; READ permission via the contract's
-        // `listKey: "maintenances"` post-filter on the way out. An id failing
-        // either test is simply absent, so deleted and unreadable are
-        // indistinguishable to the caller.
-        const ids = await service.findExistingMaintenanceIds(input.ids);
-        return { maintenances: ids.map((id) => ({ id })) };
+      async ({ input, context }) => {
+        // Existence here; READ permission is the caller's read scope (a bounded
+        // id list, applied in memory). An id failing either test is simply
+        // absent, so deleted and unreadable are indistinguishable.
+        const existing = await service.findExistingMaintenanceIds(input.ids);
+        const readable = filterIdsByReadScope({
+          scope: readScopeOf({ context }),
+          ids: existing,
+        });
+        return { maintenances: readable.map((id) => ({ id })) };
       },
     ),
 
@@ -289,7 +286,6 @@ export function createRouter({
         service.getMaintenance(input.id),
       );
       if (!result) {
-
         return null;
       }
       // Item 3/5: filter updates + hotlinks by the caller's audience
@@ -315,15 +311,22 @@ export function createRouter({
     }),
 
     getMaintenancesForSystem: os.getMaintenancesForSystem.handler(
-      async ({ input }) => {
-        return cache.wrapSystem(input.systemId, () =>
+      async ({ input, context }) => {
+        const maintenances = await cache.wrapSystem(input.systemId, () =>
           service.getMaintenancesForSystem(input.systemId),
         );
+        // The parent gate authorized the SYSTEM; a team-private maintenance
+        // on it is still hidden from callers who cannot read it.
+        return keepReadableMaintenances({
+          user: context.user,
+          auth: context.auth,
+          maintenances,
+        });
       },
     ),
 
     getBulkMaintenancesForSystems: os.getBulkMaintenancesForSystems.handler(
-      async ({ input }) => {
+      async ({ input, context }) => {
         // Per-entity caching: see ./cache.ts for the invalidation contract.
         const maintenances: Record<
           string,
@@ -336,12 +339,22 @@ export function createRouter({
             );
           }),
         );
-        return { maintenances };
+        // The parentRecord gate drops unreadable SYSTEMS after the handler;
+        // team-private maintenances on readable systems are dropped here.
+        return {
+          maintenances: await keepReadableMaintenancesBySystem({
+            user: context.user,
+            auth: context.auth,
+            maintenancesBySystem: maintenances,
+          }),
+        };
       },
     ),
 
     getBulkMaintenanceUpdates: os.getBulkMaintenanceUpdates.handler(
       async ({ input, context }) => {
+        // The contract's `record` post-filter drops maintenances the caller
+        // may not read (private systems propagate in the platform decision).
         const raw = await service.getBulkMaintenanceUpdates(
           input.maintenanceIds,
         );
@@ -368,14 +381,22 @@ export function createRouter({
     ),
 
     getMaintenanceWindowsForRange: os.getMaintenanceWindowsForRange.handler(
-      async ({ input }) => {
+      async ({ input, context }) => {
         // Time-range overlap read (includes completed, excludes cancelled).
         // Not cached: the [from, to] budget window is caller-specific and the
         // per-system active cache does not model a historical range.
-        const maintenances = await service.getMaintenanceWindowsForRange({
+        const windows = await service.getMaintenanceWindowsForRange({
           systemIds: input.systemIds,
           from: input.from,
           to: input.to,
+        });
+        // The parentRecord gate authorized the SYSTEMS; a team-private
+        // maintenance on them is still hidden from callers who cannot read it
+        // (anonymous callers of this public endpoint included).
+        const maintenances = await keepReadableMaintenancesBySystem({
+          user: context.user,
+          auth: context.auth,
+          maintenancesBySystem: windows,
         });
         return { maintenances };
       },
@@ -416,7 +437,15 @@ export function createRouter({
           action: "created",
         });
 
-        // Send notifications to system subscribers
+        // Keep the follow resource's label current (follow lists show it).
+        await upsertMaintenanceFollowResource({
+          notificationClient,
+          logger,
+          maintenanceId: result.id,
+          title: result.title,
+        });
+
+        // Notify followers of the maintenance, its systems and their groups
         const systemNames = await resolveSystemNames(result.systemIds);
         await notifyAffectedSystems({
           catalogClient,
@@ -442,9 +471,7 @@ export function createRouter({
         // NOT_FOUND without driving an entity write.
         const exists = await service.getMaintenance(input.id);
         if (!exists) {
-          throw new ORPCError("NOT_FOUND", {
-            message: "Maintenance not found",
-          });
+          throw notFound("Maintenance");
         }
 
         // Newly ATTACHED systems need the same MANAGE the create.parent gate
@@ -456,10 +483,7 @@ export function createRouter({
           nextSystemIds: input.systemIds,
           hasGlobalOverride: callerHasGlobalRule({
             user: context.user,
-            qualifiedRuleId: qualifyAccessRuleId(
-              maintenancePluginMetadata,
-              maintenanceAccess.maintenance.manage,
-            ),
+            qualifiedRuleId: maintenanceAccess.maintenance.manage.qualifiedId,
           }),
         });
         if (denied.length > 0) {
@@ -482,9 +506,7 @@ export function createRouter({
           apply: async () => {
             const updated = await service.updateMaintenance(input);
             if (!updated) {
-              throw new ORPCError("NOT_FOUND", {
-                message: "Maintenance not found",
-              });
+              throw notFound("Maintenance");
             }
             result = updated;
             return toMaintenanceEntityState(result);
@@ -502,6 +524,15 @@ export function createRouter({
           systemIds: result.systemIds,
           action: "updated",
         });
+
+        if (result.title !== exists.title) {
+          await upsertMaintenanceFollowResource({
+            notificationClient,
+            logger,
+            maintenanceId: result.id,
+            title: result.title,
+          });
+        }
 
         return result;
       },
@@ -534,9 +565,7 @@ export function createRouter({
           // The maintenance must exist (the update FK-references it); guard for
           // the type and to fail loudly if it vanished mid-write.
           if (!maintenance) {
-            throw new ORPCError("NOT_FOUND", {
-              message: "Maintenance not found",
-            });
+            throw notFound("Maintenance");
           }
           return toMaintenanceEntityState(maintenance);
         },
@@ -558,11 +587,11 @@ export function createRouter({
           action,
         });
 
-        // Notify subscribers on every update EXCEPT an internal-only operator
-        // note: an internal update (Item 3/5) must NEVER reach system
-        // subscribers. A status change picks the matching verb
+        // Notify followers on every update EXCEPT an internal-only operator
+        // note: an internal update (Item 3/5) must NEVER reach
+        // followers. A status change picks the matching verb
         // (started / completed); a message-only update (no status change) still
-        // reaches subscribers as an "updated" notification so the latest update
+        // reaches followers as an "updated" notification so the latest update
         // text is delivered rather than silently swallowed (mirrors incident).
         if (input.visibility !== "internal") {
           const isStatusChange =
@@ -603,10 +632,38 @@ export function createRouter({
     }),
 
     editUpdate: os.editUpdate.handler(async ({ input, context }) => {
+      // A caller who can only RESPOND (operate) edits just their own updates;
+      // MANAGE (global or on this maintenance) edits any. The procedure's own
+      // access rule is operate, so this is the handler-enforced half.
+      const isManager = await resolveMaintenanceManage({
+        context: { user: context.user, auth: context.auth },
+        maintenanceId: input.maintenanceId,
+      });
+      if (!isManager) {
+        const existing = await service.getMaintenance(input.maintenanceId);
+        const target = existing?.updates.find((u) => u.id === input.id);
+        if (!target) {
+          throw notFound("Update");
+        }
+        const userId =
+          context.user && "id" in context.user ? context.user.id : undefined;
+        if (
+          !canEditMaintenanceUpdate({
+            isManager,
+            updateCreatedBy: target.createdBy,
+            userId,
+          })
+        ) {
+          throw new ORPCError("FORBIDDEN", {
+            message:
+              "You can only edit updates you posted yourself. Editing another person's update needs Manage maintenances.",
+          });
+        }
+      }
       // Drive the edit through the reactive `maintenance` entity: a
       // `statusChange` edit on the LATEST update re-derives the maintenance
       // status (service layer), so `apply` re-reads and returns the post-write
-      // reactive state. Editing an update never re-notifies subscribers.
+      // reactive state. Editing an update never re-notifies followers.
       let updateResult: MaintenanceUpdate | undefined;
       let maintenance: Awaited<ReturnType<typeof service.getMaintenance>>;
       await writeMaintenanceEntity({
@@ -616,19 +673,17 @@ export function createRouter({
         apply: async () => {
           updateResult = await service.editUpdate(input);
           if (!updateResult) {
-            throw new ORPCError("NOT_FOUND", { message: "Update not found" });
+            throw notFound("Update");
           }
           maintenance = await service.getMaintenance(input.maintenanceId);
           if (!maintenance) {
-            throw new ORPCError("NOT_FOUND", {
-              message: "Maintenance not found",
-            });
+            throw notFound("Maintenance");
           }
           return toMaintenanceEntityState(maintenance);
         },
       });
       if (!updateResult || !maintenance) {
-        throw new ORPCError("NOT_FOUND", { message: "Update not found" });
+        throw notFound("Update");
       }
 
       await cache.invalidateForMutation({
@@ -665,9 +720,7 @@ export function createRouter({
           await service.deleteUpdate(input.id, input.maintenanceId);
           maintenance = await service.getMaintenance(input.maintenanceId);
           if (!maintenance) {
-            throw new ORPCError("NOT_FOUND", {
-              message: "Maintenance not found",
-            });
+            throw notFound("Maintenance");
           }
           return toMaintenanceEntityState(maintenance);
         },
@@ -700,9 +753,7 @@ export function createRouter({
           actor: resolveActor(context.user),
         });
         if (outcome.status !== "completed" || !outcome.maintenance) {
-          throw new ORPCError("NOT_FOUND", {
-            message: "Maintenance not found",
-          });
+          throw notFound("Maintenance");
         }
         return outcome.maintenance;
       },
@@ -721,7 +772,7 @@ export function createRouter({
 
     bulkDeleteMaintenances: os.bulkDeleteMaintenances.handler(
       async ({ input, context }) => {
-        // The `bulkManage` instance-access mode pre-partitioned `input.ids`
+        // The `bulk` instance-access mode pre-partitioned `input.ids`
         // into the caller's manageable subset and the denied remainder. A
         // missing partition means we cannot prove authorization, so treat the
         // whole batch as denied (fail closed).
@@ -800,7 +851,7 @@ export function createRouter({
     addLink: os.addLink.handler(async ({ input }) => {
       const maintenance = await service.getMaintenance(input.maintenanceId);
       if (!maintenance) {
-        throw new ORPCError("NOT_FOUND", { message: "Maintenance not found" });
+        throw notFound("Maintenance");
       }
       const link = await service.addLink(input);
       await cache.invalidateForMutation({
@@ -813,7 +864,7 @@ export function createRouter({
     updateLink: os.updateLink.handler(async ({ input }) => {
       const link = await service.updateLink(input);
       if (!link) {
-        throw new ORPCError("NOT_FOUND", { message: "Link not found" });
+        throw notFound("Link");
       }
       const maintenance = await service.getMaintenance(input.maintenanceId);
       if (maintenance) {

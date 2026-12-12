@@ -20,16 +20,16 @@ import type {
   ShellScriptRunOptions,
   ShellScriptRunResult,
 } from "@checkstack/backend-api";
-import { createMockLogger } from "@checkstack/test-utils-backend";
+import { createMockLogger, createMockRpcClient } from "@checkstack/test-utils-backend";
 import { SYSTEM_ACTOR } from "@checkstack/common";
 
 import {
   createSecretResolverService,
-  secretResolverRef,
   type SecretStore,
 } from "@checkstack/secrets-backend";
 import {
   coreServices,
+  toJsonSchema,
   type ConfigService,
   type ServiceRef,
 } from "@checkstack/backend-api";
@@ -59,8 +59,8 @@ function makeGetService(secrets: Record<string, string>) {
   };
   const resolver = createSecretResolverService({ secretStore: store });
   return <T,>(ref: ServiceRef<T>): Promise<T> => {
-    if (ref.id === secretResolverRef.id) {
-      return Promise.resolve(resolver as unknown as T);
+    if (ref.id === coreServices.secrets.id) {
+      return Promise.resolve({ resolver } as unknown as T);
     }
     throw new Error(`Unexpected service: ${ref.id}`);
   };
@@ -86,7 +86,7 @@ const ctxBase = {
   getService: async <T,>(): Promise<T> => {
     throw new Error("not used");
   },
-  rpcClient: { forPlugin: () => ({}) } as unknown as RpcClient,
+  rpcClient: createMockRpcClient(),
 };
 
 // ─── Shell action ──────────────────────────────────────────────────────────
@@ -461,24 +461,6 @@ describe("integration-script.run_script", () => {
     expect(result.externalId).toBe("17");
   });
 
-  it("accepts externalId as an alternative to id", async () => {
-    const runner = makeEsmRunner({
-      result: { externalId: "alt-1" },
-      stdout: "",
-      stderr: "",
-      timedOut: false,
-    });
-    const action = createScriptRunAction({ runner });
-    const result = await action.execute({
-      ...ctxBase,
-      consumedArtifacts: {},
-      config: scriptBaseConfig,
-    });
-    expect(result.success).toBe(true);
-    if (!result.success) return;
-    expect(result.externalId).toBe("alt-1");
-  });
-
   it("omits externalId when the script does not return one", async () => {
     const runner = makeEsmRunner({
       result: { foo: "bar" },
@@ -706,20 +688,19 @@ function makeGetServiceWithConfig({
   };
   const resolver = createSecretResolverService({ secretStore });
   const configService: ConfigService = {
-    set: async (configId, _schema, _version, data) => {
-      store.set(configId, data);
+    set: async ({ id, data }) => {
+      store.set(id, data);
     },
-    get: async (configId) =>
-      store.has(configId) ? store.get(configId) : undefined,
+    get: async ({ id }) => (store.has(id) ? store.get(id) : undefined),
     getRedacted: async () => undefined,
-    delete: async (configId) => {
-      store.delete(configId);
+    delete: async ({ id }) => {
+      store.delete(id);
     },
     list: async () => [...store.keys()],
   } as ConfigService;
   return <T,>(ref: ServiceRef<T>): Promise<T> => {
-    if (ref.id === secretResolverRef.id) {
-      return Promise.resolve(resolver as unknown as T);
+    if (ref.id === coreServices.secrets.id) {
+      return Promise.resolve({ resolver } as unknown as T);
     }
     if (ref.id === coreServices.config.id) {
       return Promise.resolve(configService as unknown as T);
@@ -916,6 +897,41 @@ describe("script-action config migration-chain contract", () => {
         problem,
         `Action "${action.id}" config (version ${action.config.version}) has a broken migration chain: ${problem}`,
       ).toBeUndefined();
+    }
+  });
+});
+
+
+/**
+ * The fields of an action's served config JSON Schema that carry no `x-help`
+ * with a summary. The form and AI agents both read the served schema.
+ */
+function fieldsWithoutHelp({
+  schema,
+  fields,
+}: {
+  schema: unknown;
+  fields: string[];
+}): string[] {
+  const json = toJsonSchema(schema as never) as {
+    properties: Record<string, Record<string, unknown>>;
+  };
+  return fields.filter((field) => {
+    const help = json.properties[field]?.["x-help"] as
+      | { summary?: unknown }
+      | undefined;
+    return typeof help?.summary !== "string" || help.summary.length === 0;
+  });
+}
+
+describe("script actions config field help", () => {
+  it("serves x-help in the config JSON Schema for fields that need explaining", () => {
+    const cases = [
+      { schema: shellRunAction.config.schema, fields: ["script", "env", "secretEnv", "workingDirectory", "timeout"] },
+      { schema: scriptRunAction.config.schema, fields: ["script", "secretEnv", "timeout"] },
+    ];
+    for (const { schema, fields } of cases) {
+      expect(fieldsWithoutHelp({ schema, fields })).toEqual([]);
     }
   });
 });

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { defineDashboardDataSourceSpec } from "@checkstack/dashboards-common";
+import { healthcheckCapabilities } from "./capabilities";
 import { pluginMetadata } from "./plugin-metadata";
 
 /**
@@ -41,13 +42,14 @@ export const healthMetricsDataSourceSpec =
     produces: ["timeseries"],
     querySchema: HealthMetricsQuerySchema,
     requiredFields: [],
+    requiredCapabilities: [healthcheckCapabilities.viewStatus.id],
     ai: {
       useFor:
         "Latency, availability (successRate) and failures of a system's health checks. The first thing to chart for almost any system.",
       howToFill:
         `metric: one of ${HEALTH_METRICS.join(", ")} (latency* in ms, successRate in %, runCount and failures are counts). ` +
         "configurationId: \"\" charts every check of the system (one series each); to chart one check, find its id with {{tool:healthcheck.listSystemChecks}}. " +
-        "environmentId: omit for all environments; ids come from {{tool:catalog.getSystemEnvironments}}.",
+        "environmentId: omit for all environments; ids come from {{tool:catalog.listSystemEnvironments}}.",
       exampleQuery: { configurationId: "", metric: "latencyAvg" },
       visualizations: ["dashboards.timeseries", "dashboards.stat", "dashboards.gauge", "dashboards.bargauge"],
     },
@@ -69,6 +71,7 @@ export const healthStatusDataSourceSpec =
     produces: ["table"],
     querySchema: HealthStatusQuerySchema,
     requiredFields: [],
+    requiredCapabilities: [healthcheckCapabilities.viewStatus.id],
     ai: {
       useFor:
         "The current up/degraded/down state of a system and each of its checks, as colored tiles. A good top-left panel.",

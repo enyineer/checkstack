@@ -11,7 +11,8 @@
     "typecheck": "tsgo -b",
     "lint": "bun run lint:code",
     "lint:code": "eslint . --max-warnings 0",
-    "test": "bun test"
+    "test": "bun test",
+    "generate": "checkstack-migrate-generate"
   },
   "dependencies": {
     "@checkstack/auth-common": "workspace:*",
@@ -19,16 +20,20 @@
     "@checkstack/command-backend": "workspace:*",
     "@checkstack/common": "workspace:*",
     "@checkstack/notification-common": "workspace:*",
-    "@checkstack/sdk": "workspace:*",
+    "@checkstack/problems-backend": "workspace:*",
+    "@checkstack/problems-common": "workspace:*",
     "@checkstack/script-packages-common": "workspace:*",
-    "@checkstack/secrets-common": "workspace:*",
+    "@checkstack/sdk": "workspace:*",
     "@checkstack/secrets-backend": "workspace:*",
+    "@checkstack/secrets-common": "workspace:*",
     "@orpc/server": "1.15.0",
     "drizzle-orm": "^0.45.0",
     "zod": "^4.0.0"
   },
   "devDependencies": {
+    "@checkstack/drizzle-helper": "workspace:*",
     "@checkstack/scripts": "workspace:*",
+    "@checkstack/test-utils-backend": "workspace:*",
     "@checkstack/tsconfig": "workspace:*",
     "drizzle-kit": "^0.31.10",
     "typescript": "^5.7.2"

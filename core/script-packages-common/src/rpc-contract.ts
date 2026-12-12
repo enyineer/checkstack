@@ -3,6 +3,7 @@ import {
   createClientDefinition,
   proc,
   sandboxPolicySchema,
+  ResourceIdSchema,
 } from "@checkstack/common";
 import { scriptPackagesAccess, scriptSandboxAccess } from "./access";
 import { pluginMetadata } from "./plugin-metadata";
@@ -30,11 +31,13 @@ import {
 /**
  * Script-packages RPC contract.
  *
- * Management endpoints are gated by the dedicated `script-packages.manage`
- * permission (install-time RCE / supply-chain vector). The read-only
- * editor / runtime endpoints (`getInstallState`, `getManifest`,
- * `downloadBlob`) are gated by `script-packages.read` so editors and
- * reconcilers can use them.
+ * Changing endpoints (and the registry-facing search) are gated by the
+ * dedicated `script-packages.manage` permission (install-time RCE /
+ * supply-chain vector). Everything that only reads state (the allowlist,
+ * install state, registry and storage settings WITHOUT any token, audit
+ * findings, satellite sync) is gated by `script-packages.read`, so a viewer
+ * sees the settings page read-only and editors and reconcilers can use the
+ * manifest and blobs.
  *
  * NOTE: package-type IntelliSense is NOT an RPC procedure. It is served as
  * a raw, HTTP-cacheable route (`GET /api/script-packages/types/:hash/:spec`)
@@ -50,9 +53,8 @@ export const scriptPackagesContract = {
       description:
         "List the npm packages allowed for use in scripts, with pinned versions and enabled state.",
     },
-    operationType: "query",
     userType: "authenticated",
-    access: [scriptPackagesAccess.manage],
+    access: [scriptPackagesAccess.read],
   }).output(z.object({ items: z.array(PackageSpecSchema) })),
 
   addPackage: proc({
@@ -61,12 +63,14 @@ export const scriptPackagesContract = {
       description:
         "Add an npm package at a pinned version to the script allowlist. It becomes available to scripts after {{tool:script-packages.installNow}} runs.",
     },
-    operationType: "mutation",
     userType: "authenticated",
     access: [scriptPackagesAccess.manage],
   })
     .input(
-      z.object({ name: PackageNameSchema, version: PackageVersionSchema }),
+      z.object({
+        name: PackageNameSchema.describe("npm package name."),
+        version: PackageVersionSchema.describe("Exact version to pin, e.g. 4.17.21."),
+      }),
     )
     .output(PackageSpecSchema),
 
@@ -76,7 +80,6 @@ export const scriptPackagesContract = {
       description:
         "Remove a package from the script allowlist. Scripts that import it will fail. Find names with {{tool:script-packages.listPackages}}.",
     },
-    operationType: "mutation",
     userType: "authenticated",
     access: [scriptPackagesAccess.manage],
   })
@@ -90,11 +93,15 @@ export const scriptPackagesContract = {
       description:
         "Enable or disable an allowlisted package without removing it. Find names with {{tool:script-packages.listPackages}}.",
     },
-    operationType: "mutation",
     userType: "authenticated",
     access: [scriptPackagesAccess.manage],
   })
-    .input(z.object({ name: PackageNameSchema, enabled: z.boolean() }))
+    .input(
+      z.object({
+        name: PackageNameSchema.describe("npm package name."),
+        enabled: z.boolean().describe("true enables the package, false disables it."),
+      }),
+    )
     .output(PackageSpecSchema),
 
   // ─── Registry autocomplete (manage) ────────────────────────────────────
@@ -111,7 +118,6 @@ export const scriptPackagesContract = {
       description:
         "Search the configured npm registry for package names to add to the allowlist.",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [scriptPackagesAccess.manage],
   })
@@ -129,7 +135,6 @@ export const scriptPackagesContract = {
       description:
         "List the published versions and dist-tags of a package from the configured registry, newest first. Use this to choose a version for {{tool:script-packages.addPackage}}.",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [scriptPackagesAccess.manage],
   })
@@ -144,9 +149,8 @@ export const scriptPackagesContract = {
       description:
         "Get the npm registry settings (URL, scoped registries, ignore-scripts). Reports only whether an auth token is set, never its value.",
     },
-    operationType: "query",
     userType: "authenticated",
-    access: [scriptPackagesAccess.manage],
+    access: [scriptPackagesAccess.read],
   }).output(RegistryConfigSchema),
 
   setRegistryConfig: proc({
@@ -155,7 +159,6 @@ export const scriptPackagesContract = {
       description:
         "Change the npm registry URL, scoped registries, ignore-scripts toggle or auth token (write-only). Read {{tool:script-packages.getRegistryConfig}} first.",
     },
-    operationType: "mutation",
     userType: "authenticated",
     access: [scriptPackagesAccess.manage],
   })
@@ -175,7 +178,6 @@ export const scriptPackagesContract = {
       description:
         "Install the pinned allowlist now and publish the result to all hosts. Runs package resolution on the server and is refused while a storage migration is running.",
     },
-    operationType: "mutation",
     userType: "authenticated",
     access: [scriptPackagesAccess.manage],
   }).output(
@@ -192,9 +194,8 @@ export const scriptPackagesContract = {
       description:
         "Get the size limits applied to installed script packages.",
     },
-    operationType: "query",
     userType: "authenticated",
-    access: [scriptPackagesAccess.manage],
+    access: [scriptPackagesAccess.read],
   }).output(SizeCapConfigSchema),
 
   setSizeCapConfig: proc({
@@ -203,7 +204,6 @@ export const scriptPackagesContract = {
       description:
         "Change the size limits applied to installed script packages. Read {{tool:script-packages.getSizeCapConfig}} first.",
     },
-    operationType: "mutation",
     userType: "authenticated",
     access: [scriptPackagesAccess.manage],
   })
@@ -218,9 +218,8 @@ export const scriptPackagesContract = {
       description:
         "Get which blob storage backend holds installed packages and its migration state.",
     },
-    operationType: "query",
     userType: "authenticated",
-    access: [scriptPackagesAccess.manage],
+    access: [scriptPackagesAccess.read],
   }).output(StorageConfigSchema),
 
   /** Registered blob-store backend ids available as migration targets. */
@@ -230,9 +229,8 @@ export const scriptPackagesContract = {
       description:
         "List the blob storage backends available as migration targets.",
     },
-    operationType: "query",
     userType: "authenticated",
-    access: [scriptPackagesAccess.manage],
+    access: [scriptPackagesAccess.read],
   }).output(z.object({ backends: z.array(z.string()) })),
 
   setStorageBackend: proc({
@@ -241,11 +239,18 @@ export const scriptPackagesContract = {
       description:
         "Select the blob storage backend for installed packages without migrating existing blobs. Use {{tool:script-packages.migrateStorage}} to move existing data.",
     },
-    operationType: "mutation",
     userType: "authenticated",
     access: [scriptPackagesAccess.manage],
   })
-    .input(z.object({ backend: z.string().min(1) }))
+    .input(
+      z.object({
+        backend: z
+          .string()
+          .min(1)
+          .max(100)
+          .describe("Storage backend id, from script-packages.listStorageBackends."),
+      }),
+    )
     .output(StorageConfigSchema),
 
   migrateStorage: proc({
@@ -254,11 +259,18 @@ export const scriptPackagesContract = {
       description:
         "Start migrating stored package blobs to another backend. Find target ids with {{tool:script-packages.listStorageBackends}}; check progress with {{tool:script-packages.getStorageMigrationState}}.",
     },
-    operationType: "mutation",
     userType: "authenticated",
     access: [scriptPackagesAccess.manage],
   })
-    .input(z.object({ target: z.string().min(1) }))
+    .input(
+      z.object({
+        target: z
+          .string()
+          .min(1)
+          .max(100)
+          .describe("Storage backend id to migrate to, from script-packages.listStorageBackends."),
+      }),
+    )
     .output(z.object({ started: z.boolean(), reason: z.string().optional() })),
 
   getStorageMigrationState: proc({
@@ -267,9 +279,8 @@ export const scriptPackagesContract = {
       description:
         "Get the progress and state of the package storage migration.",
     },
-    operationType: "query",
     userType: "authenticated",
-    access: [scriptPackagesAccess.manage],
+    access: [scriptPackagesAccess.read],
   }).output(StorageConfigSchema),
 
   // ─── Garbage collection (manage) ───────────────────────────────────────
@@ -287,7 +298,6 @@ export const scriptPackagesContract = {
       description:
         "Delete package blobs that no retained install references and that are older than the grace window, and report what was reclaimed. Refused while an install or migration is running.",
     },
-    operationType: "mutation",
     userType: "authenticated",
     access: [scriptPackagesAccess.manage],
   }).output(BlobGcSummarySchema),
@@ -299,9 +309,8 @@ export const scriptPackagesContract = {
       description:
         "Get the result of the last package blob garbage collection run.",
     },
-    operationType: "query",
     userType: "authenticated",
-    access: [scriptPackagesAccess.manage],
+    access: [scriptPackagesAccess.read],
   }).output(BlobGcStateSchema),
 
   // ─── Vulnerability audit (manage) ──────────────────────────────────────
@@ -317,9 +326,8 @@ export const scriptPackagesContract = {
       description:
         "Get the current vulnerability findings for installed script packages and the last audit summary.",
     },
-    operationType: "query",
     userType: "authenticated",
-    access: [scriptPackagesAccess.manage],
+    access: [scriptPackagesAccess.read],
   }).output(AuditReportSchema),
 
   /**
@@ -336,7 +344,6 @@ export const scriptPackagesContract = {
       description:
         "Run a vulnerability audit of the installed packages now. Stores the findings and may notify admins about new or escalated advisories.",
     },
-    operationType: "mutation",
     userType: "authenticated",
     access: [scriptPackagesAccess.manage],
   }).output(AuditRunSummarySchema),
@@ -349,9 +356,8 @@ export const scriptPackagesContract = {
       description:
         "List which package lockfile each satellite has synced and whether it is pending, syncing, ready or in error.",
     },
-    operationType: "query",
     userType: "authenticated",
-    access: [scriptPackagesAccess.manage],
+    access: [scriptPackagesAccess.read],
   }).output(z.object({ items: z.array(SatelliteSyncStateSchema) })),
 
   /**
@@ -361,6 +367,14 @@ export const scriptPackagesContract = {
    * internal server-to-server call, not a user mutation of managed config.
    */
   reportSatelliteSyncState: proc({
+    docs: {
+      summary: "Persist a satellite's package sync state (service callback)",
+      description: "Called by the satellite backend when a satellite reports its reconcile state, so the admin UI can show per-satellite sync status.",
+      sideEffects: [
+        "Stores the reported lockfile hash and status for that satellite.",
+      ],
+      idempotent: true,
+    },
     ai: {
       exclude:
         "Internal server-to-server callback satellites use to report their reconcile state; it is not an operator action.",
@@ -371,10 +385,10 @@ export const scriptPackagesContract = {
   })
     .input(
       z.object({
-        satelliteId: z.string(),
-        lockfileHash: z.string().nullable(),
+        satelliteId: ResourceIdSchema,
+        lockfileHash: z.string().max(200).nullable(),
         status: z.enum(["pending", "syncing", "ready", "error"]),
-        errorMessage: z.string().optional(),
+        errorMessage: z.string().max(5000).optional(),
       }),
     )
     .output(z.object({ success: z.boolean() })),
@@ -398,7 +412,6 @@ export const scriptPackagesContract = {
       description:
         "Get the global script sandbox policy (network egress, filesystem and privilege rules) that every script runner enforces.",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [scriptSandboxAccess.manage],
   }).output(sandboxPolicySchema),
@@ -416,7 +429,6 @@ export const scriptPackagesContract = {
       description:
         "Change the global script sandbox policy. The input is merged over the safe default and the resolved policy is returned. Loosening it widens what scripts may do; read {{tool:script-packages.getSandboxPolicy}} first.",
     },
-    operationType: "mutation",
     userType: "authenticated",
     access: [scriptSandboxAccess.manage],
   })
@@ -431,7 +443,6 @@ export const scriptPackagesContract = {
       description:
         "Get the installed script package inventory (names, versions and lockfile hash).",
     },
-    operationType: "query",
     userType: "authenticated",
     // Authoring utility: the script-collector editor reads the install state to
     // offer SDK IntelliSense. It exposes only the installed package inventory
@@ -449,11 +460,18 @@ export const scriptPackagesContract = {
       description:
         "Get the package manifest entries for a lockfile hash. Mostly used by hosts reconciling their installed packages.",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [scriptPackagesAccess.read],
   })
-    .input(z.object({ lockfileHash: z.string() }))
+    .input(
+      z.object({
+        lockfileHash: z
+          .string()
+          .min(1)
+          .max(200)
+          .describe("Lockfile hash from script-packages.getInstallState."),
+      }),
+    )
     .output(z.object({ entries: z.array(ManifestEntrySchema) })),
 
   /**
@@ -462,6 +480,13 @@ export const scriptPackagesContract = {
    * cold core pods pull missing blobs this way.
    */
   downloadBlob: proc({
+    docs: {
+      summary: "Download a package blob by its integrity hash (host sync)",
+      description: "Binary transport for hosts that sync installed packages. Returns the compressed bytes as base64.",
+      notes: [
+        "Addressed by integrity hash, never by name.",
+      ],
+    },
     ai: {
       exclude:
         "Returns raw base64 compressed package bytes used by hosts to sync; binary transport plumbing.",
@@ -470,7 +495,7 @@ export const scriptPackagesContract = {
     userType: "authenticated",
     access: [scriptPackagesAccess.read],
   })
-    .input(z.object({ integrity: z.string() }))
+    .input(z.object({ integrity: z.string().min(1).max(500) }))
     .output(
       z.object({
         integrity: z.string(),
@@ -480,8 +505,6 @@ export const scriptPackagesContract = {
       }),
     ),
 };
-
-export type ScriptPackagesContract = typeof scriptPackagesContract;
 
 export const ScriptPackagesApi = createClientDefinition(
   scriptPackagesContract,

@@ -7,6 +7,7 @@
  * @module
  */
 
+import { replaceMarkdownLinks } from "@checkstack/common";
 import { marked } from "marked";
 import sanitizeHtml from "sanitize-html";
 
@@ -117,7 +118,7 @@ export function markdownToPlainText(markdown: string): string {
   let previous: string;
   do {
     previous = text;
-    text = text.replaceAll(/<[^>]*>/g, "");
+    text = stripAngleTags(text);
   } while (text !== previous);
 
   // Collapse multiple whitespace/newlines
@@ -145,7 +146,10 @@ export function markdownToSlackMrkdwn(markdown: string): string {
   result = result.replaceAll(/~~(.+?)~~/g, "~$1~");
 
   // Convert links: [text](url) -> <url|text>
-  result = result.replaceAll(/\[([^\]]+)\]\(([^)]+)\)/g, "<$2|$1>");
+  result = replaceMarkdownLinks({
+    text: result,
+    replace: ({ label, target }) => `<${target}|${label}>`,
+  });
 
   // Convert italic (single underscore only): _text_ -> _text_
   // Note: We skip *italic* conversion because Slack uses * for bold
@@ -162,4 +166,24 @@ export function markdownToSlackMrkdwn(markdown: string): string {
   // No change needed
 
   return result;
+}
+
+/**
+ * Remove every `<...>` span: the matches of `/<[^>]*>/g`, found with
+ * `indexOf` in linear time (the regex rescans to the end from every `<` when
+ * no `>` follows, which is quadratic on text full of `<`).
+ */
+function stripAngleTags(text: string): string {
+  let out = "";
+  let emitted = 0;
+  for (;;) {
+    const open = text.indexOf("<", emitted);
+    if (open === -1) break;
+    const close = text.indexOf(">", open + 1);
+    // No `>` after this `<` means no later `<` can close either.
+    if (close === -1) break;
+    out += text.slice(emitted, open);
+    emitted = close + 1;
+  }
+  return emitted === 0 ? text : out + text.slice(emitted);
 }

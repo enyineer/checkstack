@@ -1,14 +1,29 @@
 import type { OptionsResolver, ResolverOption } from "@checkstack/ui";
-import type { ConfigOptionsResolverContext } from "@checkstack/healthcheck-frontend";
+import {
+  defineOptionsResolverExtension,
+  type OptionsResolverMetadata,
+  type RpcApi,
+} from "@checkstack/frontend-api";
 import {
   TracestreamApi,
-  TRACESTREAM_STREAM_OPTIONS_RESOLVER,
   TRACESTREAM_SERVICE_OPTIONS_RESOLVER,
   TRACESTREAM_OPERATION_OPTIONS_RESOLVER,
   type StreamForPicker,
   type TraceServiceInfo,
   type TraceOperationInfo,
 } from "@checkstack/tracestream-common";
+
+
+/** What the options lists of the trace-stream health-check forms read. */
+export interface ConfigOptionsResolverContext {
+  rpcApi: RpcApi;
+  /**
+   * The strategy config of the check being edited (the editor's form host
+   * values), so a collector-field list can follow the stream chosen in the
+   * sibling strategy form.
+   */
+  strategyConfig: Readonly<Record<string, unknown>>;
+}
 
 /** Map a stream summary to a picker option (value = id, label = name). */
 export function streamToOption(stream: StreamForPicker): ResolverOption {
@@ -62,11 +77,11 @@ export function readCollectorServiceName(
 /**
  * Build the trace-stream editor dropdown resolvers from the health-check
  * editor's generic context. Contributed to
- * `HealthCheckConfigOptionsResolverSlot`; see `tracestream-common`'s
+ * `OptionsResolverSlot`; see `tracestream-common`'s
  * resolver-name constants for the annotation contract.
  *
  * - `tracestreamStreamId` lists every stream the caller can pick (the
- *   `listStreamsForPicker` procedure is `typeScoped`, so a team-scoped stream
+ *   `listStreamsForPicker` procedure is `type-scoped`, so a team-scoped stream
  *   manager gets options without the global rule - no extra client gating).
  * - `tracestreamServiceName` lists the services of the stream chosen in the
  *   strategy form; it returns `[]` until a stream is selected.
@@ -80,11 +95,6 @@ export function buildTracestreamOptionsResolvers({
   strategyConfig,
 }: ConfigOptionsResolverContext): Record<string, OptionsResolver> {
   const client = rpcApi.forPlugin(TracestreamApi);
-
-  const streamIdResolver: OptionsResolver = async () => {
-    const streams = await client.listStreamsForPicker();
-    return streams.map((stream) => streamToOption(stream));
-  };
 
   const serviceNameResolver: OptionsResolver = async () => {
     const streamId = readSelectedStreamId(strategyConfig);
@@ -105,8 +115,23 @@ export function buildTracestreamOptionsResolvers({
   };
 
   return {
-    [TRACESTREAM_STREAM_OPTIONS_RESOLVER]: streamIdResolver,
-    [TRACESTREAM_SERVICE_OPTIONS_RESOLVER]: serviceNameResolver,
-    [TRACESTREAM_OPERATION_OPTIONS_RESOLVER]: spanNameResolver,
+    [TRACESTREAM_SERVICE_OPTIONS_RESOLVER.id]: serviceNameResolver,
+    [TRACESTREAM_OPERATION_OPTIONS_RESOLVER.id]: spanNameResolver,
   };
+}
+
+/**
+ * The trace-stream options lists as `OptionsResolverSlot` contributions. The health
+ * check editor supplies the strategy config as form host values.
+ */
+export function tracestreamOptionsResolverExtensions(): OptionsResolverMetadata[] {
+  return [TRACESTREAM_SERVICE_OPTIONS_RESOLVER, TRACESTREAM_OPERATION_OPTIONS_RESOLVER].map((ref) =>
+    defineOptionsResolverExtension({
+      resolver: ref,
+      resolve: async ({ formValues, hostValues, rpcApi }) => {
+        const resolve = buildTracestreamOptionsResolvers({ rpcApi, strategyConfig: hostValues })[ref.id];
+        return resolve ? resolve({ ...formValues }) : [];
+      },
+    }),
+  );
 }

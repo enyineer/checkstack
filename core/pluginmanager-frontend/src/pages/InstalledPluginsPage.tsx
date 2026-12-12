@@ -2,7 +2,8 @@ import React, { useState } from "react";
 import { Link } from "react-router";
 import { Puzzle, Trash2, Plus, History } from "lucide-react";
 import {
-  PageLayout,
+  SettingsPageLayout,
+  SettingsSection,
   Button,
   EmptyState,
   ListEmptyState,
@@ -13,12 +14,11 @@ import {
   Checkbox,
   Label,
   ConfirmationModal,
-  useToast,
-  toastError,
-  toastSuccess,
-  cn,
+  LoadingSpinner,
+  QueryBoundary,
 } from "@checkstack/ui";
 import {
+  type GatedRead,
   usePluginClient,
   accessApiRef,
   useApi,
@@ -34,44 +34,49 @@ import {
 } from "@checkstack/pluginmanager-common";
 import { Tip } from "@checkstack/tips-frontend";
 import {
-  PLUGIN_TONE_STYLES,
   presentPluginSource,
   presentPluginStatus,
 } from "../components/pluginDisplay.logic";
 import { PluginStatusPill } from "../components/PluginStatusPill";
+import { pluginManagerContract } from "@checkstack/pluginmanager-common";
+import { initialUninstallChoices } from "../components/uninstallChoices.logic";
 
 const InstalledPluginsPageContent: React.FC = () => {
   const client = usePluginClient(PluginManagerApi);
   const accessApi = useApi(accessApiRef);
-  const toast = useToast();
 
   const view = accessApi.useAccess(pluginManagerAccess.view);
   const manageAccess = accessApi.useAccess(pluginManagerAccess.manage);
 
-  const { data, isLoading, refetch } = client.list.useQuery();
+  const pluginsRead = client.list.useGatedQuery();
 
   const [target, setTarget] = useState<InstalledPlugin | undefined>();
-  const [deleteSchema, setDeleteSchema] = useState(true);
-  const [deleteConfigs, setDeleteConfigs] = useState(true);
-  const [cascade, setCascade] = useState(false);
+  const [choices, setChoices] = useState(initialUninstallChoices);
+  const { deleteSchema, deleteConfigs, cascade } = choices;
+  const setDeleteSchema = (value: boolean) =>
+    setChoices((prev) => ({ ...prev, deleteSchema: value }));
+  const setDeleteConfigs = (value: boolean) =>
+    setChoices((prev) => ({ ...prev, deleteConfigs: value }));
+  const setCascade = (value: boolean) =>
+    setChoices((prev) => ({ ...prev, cascade: value }));
+  // Every dialog starts from the safe defaults (keep the data).
+  const openUninstall = (plugin: InstalledPlugin) => {
+    setChoices(initialUninstallChoices());
+    setTarget(plugin);
+  };
 
-  const previewQuery = client.previewUninstall.useQuery(
+  const previewRead = client.previewUninstall.useGatedQuery(
     { pluginName: target?.name ?? "" },
     { enabled: !!target },
   );
 
   const uninstallMutation = client.uninstall.useMutation({
-    onSuccess: ({ uninstalledPackages }) => {
-      toastSuccess(
-        toast,
-        `Uninstalled ${uninstalledPackages.length} package${
+    toast: { ok: ({ uninstalledPackages }) => `Uninstalled ${uninstalledPackages.length} package${
           uninstalledPackages.length === 1 ? "" : "s"
-        }`,
-      );
+        }`, fail: "Failed to uninstall plugin" },
+    onSuccess: () => {
       setTarget(undefined);
-      refetch();
     },
-    onError: (error) => toastError(toast, "Failed to uninstall plugin", error),
   });
 
   const installPath = resolveRoute(pluginManagerRoutes.routes.install);
@@ -89,6 +94,7 @@ const InstalledPluginsPageContent: React.FC = () => {
         <Tip
           plugin={pluginManagerMetadata}
           id="install"
+          gate={{ procedure: pluginManagerContract.install }}
           title="Extend Checkstack at runtime"
           description="Plugins add new health-check protocols, notification channels, integrations, even auth backends - without rebuilding the platform. Install one from npm, a GitHub release, or upload a tarball directly."
           side="bottom"
@@ -105,21 +111,18 @@ const InstalledPluginsPageContent: React.FC = () => {
     </div>
   );
 
-  if (view.loading || isLoading) {
+  if (view.loading) {
     return (
-      <PageLayout
+      <SettingsPageLayout
         title="Plugins"
-        icon={Puzzle}
         actions={headerActions}
         loading
         allowed={view.allowed}
       >
         <div />
-      </PageLayout>
+      </SettingsPageLayout>
     );
   }
-
-  const plugins = data?.plugins ?? [];
 
   const columns: DataTableColumn<InstalledPlugin>[] = [
     {
@@ -183,7 +186,7 @@ const InstalledPluginsPageContent: React.FC = () => {
               icon={Trash2}
               tone="destructive"
               label={`Uninstall ${p.name}`}
-              onClick={() => setTarget(p)}
+              onClick={() => openUninstall(p)}
             />
           </RowActions>
         ) : null,
@@ -191,94 +194,94 @@ const InstalledPluginsPageContent: React.FC = () => {
   ];
 
   return (
-    <PageLayout
+    <SettingsPageLayout
       title="Plugins"
-      icon={Puzzle}
       actions={headerActions}
       allowed={view.allowed}
     >
-      <p className="mb-4 text-sm text-muted-foreground">
-        Plugins running on this Checkstack instance. Runtime-installed plugins
-        (npm, GitHub release, tarball upload) can be uninstalled from this page;
-        bundled platform plugins are read-only.
-      </p>
-
-      {plugins.length === 0 ? (
-        <EmptyState
-          icon={<Puzzle className="size-10" />}
-          title="No plugins discovered yet"
-          description="Almost everything in Checkstack is a plugin - health-check protocols, notification channels, integrations, even auth backends. New ones can be installed at runtime from npm, a GitHub release, or a tarball you upload."
-          steps={[
-            "Click “Install plugin” to add a runtime plugin (e.g. a custom notification channel).",
-            "Drop in a tarball, paste an npm package name, or point at a GitHub release.",
-            "Bundled platform plugins always show up here too - they're read-only and managed by the Checkstack release.",
-          ]}
-          actions={
-            <Button asChild>
-              <Link to={installPath}>
-                <Plus className="w-4 h-4 mr-2" />
-                Install plugin
-              </Link>
-            </Button>
+      <SettingsSection
+        id="installed"
+        title="Installed plugins"
+        description="Plugins running on this Checkstack instance. Runtime-installed plugins (npm, GitHub release, tarball upload) can be uninstalled here; bundled platform plugins are read-only."
+      >
+        <QueryBoundary
+          query={pluginsRead}
+          resource="plugins"
+          loading={
+            <div className="flex justify-center py-8">
+              <LoadingSpinner />
+            </div>
           }
-        />
-      ) : (
-        <DataTable
-          data={plugins}
-          columns={columns}
-          getRowId={(p) => p.name}
-          defaultSort={{ columnId: "name", direction: "asc" }}
-          searchPlaceholder="Search plugins..."
-          getRowProps={() => ({ className: "group" })}
-          noResultsState={
-            <ListEmptyState
-              resource="plugins"
-              description="No plugins match the current search."
-            />
+          isEmpty={(data) => data.plugins.length === 0}
+          empty={
+          <EmptyState
+            icon={<Puzzle className="size-10" />}
+            title="No plugins discovered yet"
+            description="Almost everything in Checkstack is a plugin - health-check protocols, notification channels, integrations, even auth backends. New ones can be installed at runtime from npm, a GitHub release, or a tarball you upload."
+            steps={[
+              "Click “Install plugin” to add a runtime plugin (e.g. a custom notification channel).",
+              "Drop in a tarball, paste an npm package name, or point at a GitHub release.",
+              "Bundled platform plugins always show up here too - they're read-only and managed by the Checkstack release.",
+            ]}
+            actions={
+              manageAccess.allowed ? (
+                <Button asChild>
+                  <Link to={installPath}>
+                    <Plus className="w-4 h-4 mr-2" />
+                    Install plugin
+                  </Link>
+                </Button>
+              ) : undefined
+            }
+          />
           }
-          renderMobileCard={(p) => {
-            const { tone } = presentPluginStatus({
-              isUninstallable: p.isUninstallable,
-            });
-            return (
-              <div className="group">
-                <div className="relative flex flex-col overflow-hidden rounded-[var(--d-card-r)] border border-border/70 bg-gradient-to-b from-surface-2 to-surface p-[var(--d-pad)] shadow-[0_1px_2px_hsl(var(--foreground)/0.04),0_10px_30px_-14px_hsl(var(--foreground)/0.12)] transition-all group-hover:-translate-y-0.5 group-hover:border-primary/40 group-hover:shadow-xl">
-                  <span
-                    className={cn(
-                      "absolute inset-y-0 left-0 w-1",
-                      PLUGIN_TONE_STYLES[tone].accent,
-                    )}
-                    aria-hidden
-                  />
-                  <div className="flex items-start justify-between gap-2 pl-2">
-                    <span className="font-mono text-sm font-semibold text-foreground break-all">
-                      {p.name}
-                    </span>
-                    <PluginStatusPill isUninstallable={p.isUninstallable} />
-                  </div>
-                  <div className="mt-1 pl-2 text-xs text-muted-foreground">
-                    <span className="tabular-nums">v{p.version || "—"}</span>{" "}
-                    &middot; {p.type} &middot;{" "}
-                    {presentPluginSource({ source: p.source })}
-                  </div>
-                  {p.isUninstallable && manageAccess.allowed && (
-                    <div className="mt-3 border-t border-border/60 pt-3 pl-2">
-                      <RowActions>
-                        <RowAction
-                          icon={Trash2}
-                          tone="destructive"
-                          label={`Uninstall ${p.name}`}
-                          onClick={() => setTarget(p)}
-                        />
-                      </RowActions>
-                    </div>
-                  )}
+        >
+          {(data) => (
+          <DataTable
+            data={data.plugins}
+            columns={columns}
+            getRowId={(p) => p.name}
+            defaultSort={{ columnId: "name", direction: "asc" }}
+            searchPlaceholder="Search plugins..."
+            // Inside the opaque SettingsSection: no second panel surface.
+            surface={false}
+            noResultsState={
+              <ListEmptyState
+                resource="plugins"
+                description="No plugins match the current search."
+              />
+            }
+            renderMobileCard={(p) => (
+              <div className="flex flex-col rounded-lg border border-border bg-card p-[var(--d-pad)]">
+                <div className="flex items-start justify-between gap-2">
+                  <span className="font-mono text-sm font-semibold text-foreground break-all">
+                    {p.name}
+                  </span>
+                  <PluginStatusPill isUninstallable={p.isUninstallable} />
                 </div>
+                <div className="mt-1 text-xs text-muted-foreground">
+                  <span className="tabular-nums">v{p.version || "—"}</span>{" "}
+                  &middot; {p.type} &middot;{" "}
+                  {presentPluginSource({ source: p.source })}
+                </div>
+                {p.isUninstallable && manageAccess.allowed && (
+                  <div className="mt-3 border-t border-border pt-3">
+                    <RowActions>
+                      <RowAction
+                        icon={Trash2}
+                        tone="destructive"
+                        label={`Uninstall ${p.name}`}
+                        onClick={() => openUninstall(p)}
+                      />
+                    </RowActions>
+                  </div>
+                )}
               </div>
-            );
-          }}
-        />
-      )}
+            )}
+          />
+          )}
+        </QueryBoundary>
+      </SettingsSection>
 
       <ConfirmationModal
         isOpen={!!target}
@@ -302,7 +305,7 @@ const InstalledPluginsPageContent: React.FC = () => {
           target ? (
             <UninstallDescription
               target={target}
-              preview={previewQuery.data}
+              preview={previewRead}
               deleteSchema={deleteSchema}
               setDeleteSchema={setDeleteSchema}
               deleteConfigs={deleteConfigs}
@@ -315,20 +318,19 @@ const InstalledPluginsPageContent: React.FC = () => {
           )
         }
       />
-    </PageLayout>
+    </SettingsPageLayout>
   );
 };
 
 const UninstallDescription: React.FC<{
   target: InstalledPlugin;
-  preview:
-    | {
-        siblings: string[];
-        dependents: string[];
-        schemasToDrop: string[];
-        pluginConfigCount: number;
-      }
-    | undefined;
+  /** The uninstall preview; a failed read says so instead of omitting it. */
+  preview: GatedRead<{
+    siblings: string[];
+    dependents: string[];
+    schemasToDrop: string[];
+    pluginConfigCount: number;
+  }>;
   deleteSchema: boolean;
   setDeleteSchema: (v: boolean) => void;
   deleteConfigs: boolean;
@@ -350,23 +352,36 @@ const UninstallDescription: React.FC<{
       Uninstalling <code>{target.name}</code> stops the plugin on every
       instance and deletes its data on this instance.
     </p>
-    {preview ? (
+    {preview.state === "error" ? (
+      <p className="text-status-degraded-text">
+        The uninstall preview could not be loaded, so bundle siblings and
+        dependent plugins are not listed.{" "}
+        <button
+          type="button"
+          className="text-link hover:underline"
+          onClick={() => void preview.refetch()}
+        >
+          Retry
+        </button>
+      </p>
+    ) : undefined}
+    {preview.state === "ready" ? (
       <ul className="list-disc pl-5 space-y-1 text-muted-foreground">
-        {preview.siblings.length > 1 ? (
+        {preview.data.siblings.length > 1 ? (
           <li>
             Bundle siblings will also be uninstalled:{" "}
-            <code>{preview.siblings.join(", ")}</code>
+            <code>{preview.data.siblings.join(", ")}</code>
           </li>
         ) : undefined}
-        {preview.dependents.length > 0 ? (
-          <li className="text-warning">
+        {preview.data.dependents.length > 0 ? (
+          <li className="text-status-degraded-text">
             Dependent plugins:{" "}
-            <code>{preview.dependents.join(", ")}</code> - enable cascade
+            <code>{preview.data.dependents.join(", ")}</code> - enable cascade
             below to remove them too.
           </li>
         ) : undefined}
-        <li>Will drop {preview.schemasToDrop.length} Postgres schema(s).</li>
-        <li>Will delete {preview.pluginConfigCount} plugin_configs row(s).</li>
+        <li>Will drop {preview.data.schemasToDrop.length} Postgres schema(s).</li>
+        <li>Will delete {preview.data.pluginConfigCount} plugin_configs row(s).</li>
       </ul>
     ) : undefined}
 
@@ -391,7 +406,7 @@ const UninstallDescription: React.FC<{
           Delete plugin configurations (destructive)
         </Label>
       </div>
-      {preview && preview.dependents.length > 0 ? (
+      {preview.state === "ready" && preview.data.dependents.length > 0 ? (
         <div className="flex items-center gap-2">
           <Checkbox
             id="cascade"

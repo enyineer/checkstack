@@ -6,13 +6,10 @@ description: "Starter snippets for plugin routers, contract bindings, and oRPC h
 
 ```typescript
 // plugins/my-feature-backend/src/router.ts
-import { implement } from "@orpc/server";
-import { autoAuthMiddleware, type RpcContext } from "@checkstack/backend-api";
+import { implementContract } from "@checkstack/backend-api";
 import { myFeatureContract } from "@checkstack/my-feature-common";
 
-const os = implement(myFeatureContract)
-  .$context<RpcContext>()
-  .use(autoAuthMiddleware);
+const os = implementContract(myFeatureContract);
 
 export function createMyFeatureRouter({ database }) {
   return os.router({
@@ -59,21 +56,25 @@ export const myFeatureContract = {
 
 ```typescript
 // plugins/my-feature-common/src/access.ts
-import { accessPair } from "@checkstack/common";
+import { defineResource } from "@checkstack/common";
+import { pluginMetadata } from "./plugin-metadata";
 
 /**
- * Access rules for my-feature plugin.
- * Uses accessPair() to create read/manage pairs.
+ * The team-scopable resource, declared once. Rule ids, the resource type and
+ * (in the backend) the resolver and default capabilities derive from it.
  */
-export const myFeatureAccess = {
-  ...accessPair("myfeature", {
-    readDescription: "View items",
-    manageDescription: "Create, update, delete items",
-    isDefault: true, // read is auto-assigned to "users" role
-  }),
-};
+export const myFeatureResource = defineResource(pluginMetadata, "myfeature", {
+  label: "My feature",
+  levels: {
+    read: { description: "View items" },
+    manage: { description: "Create, update, delete items" },
+  },
+});
 
-export const myFeatureAccessRules = Object.values(myFeatureAccess);
+export const myFeatureAccess = myFeatureResource.rules;
+export const myFeatureResourceTypes = { myfeature: myFeatureResource.type };
+
+// Backend: env.registerResource(myFeatureResource);
 ```
 
 ---
@@ -82,10 +83,13 @@ export const myFeatureAccessRules = Object.values(myFeatureAccess);
 
 ```typescript
 // plugins/my-feature-common/src/routes.ts
-import { createRoutes } from "@checkstack/common";
+import { createRoutes, IaNodes } from "@checkstack/common";
 
 export const myFeatureRoutes = createRoutes("my-feature", {
-  home: "/",
+  home: {
+    path: "/",
+    ia: { parent: IaNodes.explore, label: "Items" },
+  },
 });
 ```
 
@@ -106,8 +110,7 @@ export default createFrontendPlugin({
     {
       route: myFeatureRoutes.routes.home,
       load: () => import("./components/ItemsPage").then((m) => ({ default: m.ItemsPage })),
-      title: "Items",
-      accessRule: myFeatureAccess.myfeatureRead,
+      gate: { anyRule: [myFeatureAccess.myfeatureRead] },
     },
   ],
 
@@ -124,6 +127,51 @@ export default createFrontendPlugin({
 ```
 
 ---
+
+## Generated lint config
+
+`create-checkstack-plugin` writes a root `eslint.config.mjs` into the standalone
+workspace. Besides the TypeScript and React hooks rules, it registers the
+published `@checkstack/eslint-plugin` and applies its `recommended` preset to the
+frontend package only (the rules check Tailwind class tokens, which backend and
+common code do not have):
+
+```js
+// eslint.config.mjs (generated)
+import checkstack from "@checkstack/eslint-plugin";
+
+export default tseslint.config(
+  // ...ignores, js and typescript-eslint presets...
+  {
+    ...checkstack.configs.recommended,
+    files: ["packages/*-frontend/**/*.{ts,tsx}"],
+  },
+);
+```
+
+The root `package.json` lists `@checkstack/eslint-plugin` as a dev dependency. The
+preset turns `checkstack/porcelain-visual-rules` on as an error (gradients,
+shadows, blur, raw palette colours, `rounded-full` outside avatars, status
+stripes, unguarded infinite animations); each message names the token to use
+instead.
+
+---
+
+## Single-package layout
+
+`create-checkstack-plugin` (and `bun run create --single`) renders the same
+common, backend and frontend templates into ONE package, under
+`src/common`, `src/backend` and `src/frontend`. Only the imports between the
+parts differ: the backend and the frontend import the contract with a relative
+path instead of a package name.
+
+```ts
+// src/backend/router.ts (single package)
+import { widgetContract } from "../common";
+
+// src/backend/router.ts (three packages)
+import { widgetContract } from "@acme/widget-common";
+```
 
 ## See Also
 

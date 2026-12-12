@@ -5,11 +5,11 @@ description: "Curate a pinned allowlist of npm packages, configure your registry
 
 Checkstack lets you maintain a global, admin-curated allowlist of npm packages that your TypeScript scripts can `import` in every script editor (automation `run_script` actions and inline-script health-check collectors). The central server is the only host that talks to your registry; it resolves and bundles the packages and distributes them to every core instance and satellite, so a script that imports an allowlisted package runs the same everywhere.
 
-This guide covers the **Script Packages** admin page. You need the `script-packages.manage` permission to see it.
+This guide covers the **Script packages** admin page. You need the `script-packages.read` permission to see the Packages tab read-only: you can see the allowlist, install state, audit findings and storage summary, but no control that changes anything. `script-packages.manage` adds the controls (add, remove, enable, install now, audit now, registry, storage and size settings). The Sandbox tab (the global script sandbox policy) has its own `script-sandbox.manage` permission: a user who holds only that permission opens the page on the Sandbox tab.
 
-## Open the Script Packages page
+## Open the Script packages page
 
-From the user menu, open **Script Packages**. The page covers install state, vulnerability audit findings, the package allowlist, registry and storage configuration, and per-satellite sync status.
+Open **Settings > Platform > Script packages** (`/settings/script-packages`). The page covers install state, vulnerability audit findings, the package allowlist, registry and storage configuration, and per-satellite sync status.
 
 ## Add a package to the allowlist
 
@@ -65,14 +65,14 @@ Because allowlisted packages (and their transitive dependencies) run inside your
 
 - A scheduled audit runs `bun audit` against the installed package tree once a day. It reports purely from the resolved lockfile against the advisory database - it never executes package code.
 - Every finding is recorded and listed in the section, grouped by package with its severity, affected version range, and a link to the advisory. The card badge and the last-run summary show the headline counts by severity.
-- When a new vulnerability appears (or an existing one gets worse) at **moderate, high, or critical** severity, every holder of `script-packages.manage` is notified. An unchanged set never re-notifies, so a daily run does not spam you.
+- Each vulnerability at **moderate, high, or critical** severity is a [problem](/checkstack/user-guide/concepts/problems/). Every holder of `script-packages.manage` is notified once when it appears, once if it gets worse and once when an audit no longer finds it. A daily run that finds the same set sends nothing.
 - Click **Audit now** to run an on-demand audit. The list refreshes automatically when the audit completes. If an install, migration, or storage cleanup is running, the audit waits and retries on its next scheduled run.
 
 When a finding appears, bump the affected package to a fixed version (or toggle it off) in the allowlist and re-run **Install now**, then **Audit now** to confirm the advisory is gone.
 
 ## Reclaim storage
 
-As you change the allowlist over time, blobs from superseded package sets pile up in the store and old package trees accumulate on each host's disk. Cleanup runs automatically once a day, but you can trigger it from **Advanced -> Storage cleanup**:
+As you change the allowlist over time, blobs from superseded package sets pile up in the store and old package trees accumulate on each host's disk. Cleanup runs automatically once a day, but you can trigger it from **Storage cleanup** (under **Advanced**):
 
 - Unreferenced blobs are kept for the current package set plus the most recent previous set (for rollback), and only deleted after a 24-hour grace period so an in-flight sync is never disrupted.
 - The panel shows the last run (blobs deleted, storage reclaimed) and the total reclaimed to date.

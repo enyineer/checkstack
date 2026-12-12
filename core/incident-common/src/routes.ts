@@ -1,34 +1,34 @@
-import { createRoutes } from "@checkstack/common";
+import { createRoutes, IaNodes } from "@checkstack/common";
+import { incidentMessages } from "./messages";
+
+// The per-system history page (`/systems/:systemId/incidents`) is now the
+// system hub's Incidents tab, owned by catalog; catalog also redirects the old
+// `/incident/system/:systemId/incidents` URL.
+const definedRoutes = createRoutes(
+    "incident",
+    {
+      overview: {
+        path: "/",
+        ia: {
+          parent: IaNodes.incidents,
+          icon: "TriangleAlert",
+          label: incidentMessages.incidents,
+          order: 0,
+        },
+        // The former management page folded into the index (the query is
+        // kept, so `?action=create&systemId=` still opens the editor).
+        legacy: ["/incident", "/incident/config", "/incidents/config"],
+      },
+      detail: {
+        path: "/:incidentId",
+        ia: { parentRoute: "overview", label: incidentMessages.incident },
+        legacy: ["/incident/:incidentId"],
+      },
+    },
+    { mount: "/incidents" },
+);
 
 /**
  * Route definitions for the incident plugin.
- * Import and use these routes in both frontend plugins and for link generation.
- *
- * @example Frontend plugin usage
- * ```tsx
- * import { incidentRoutes } from "@checkstack/incident-common";
- *
- * createFrontendPlugin({
- *   routes: [
- *     { route: incidentRoutes.routes.config, element: <ConfigPage /> },
- *   ],
- * });
- * ```
- *
- * @example Link generation
- * ```tsx
- * import { incidentRoutes } from "@checkstack/incident-common";
- * import { resolveRoute } from "@checkstack/common";
- *
- * const detailPath = resolveRoute(incidentRoutes.routes.detail, { incidentId });
- * ```
  */
-export const incidentRoutes = createRoutes("incident", {
-  // Public, read-gated overview of incidents. Anonymous holds `incident.read`
-  // by default, so this is reachable logged-out (unlike `config`, which is
-  // manage-gated). Registered as nav so the sidebar shows it to everyone.
-  overview: "/",
-  config: "/config",
-  detail: "/:incidentId",
-  systemHistory: "/system/:systemId/incidents",
-});
+export const incidentRoutes = definedRoutes;

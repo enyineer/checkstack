@@ -46,18 +46,24 @@
  * neither mock modules nor mutate globals, so they are safe there. The ink
  * check therefore takes precedence over the isolation heuristics below.
  *
- * Requires Bun >= 1.3.13. CI uses `bun-version: latest`.
+ * Requires Bun >= 1.3.13. CI uses the version pinned in `packageManager`.
  *
  * Excludes: core/e2e (Playwright specs) and *.it.test.ts (the CHECKSTACK_IT
- * integration lane). Extra args pass through to `bun test`
- * (e.g. `bun run test --bail`).
+ * integration lane). Positional args narrow the run to matching test files
+ * (`bun run test core/backend-api/src/rpc.test.ts`, substring match); flags pass
+ * through to `bun test` (e.g. `bun run test --bail`).
  */
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
+import { applyPathFilters, classifyTestFile, parseTestArgs } from "./run-tests.logic";
 
-const passthroughArgs = process.argv.slice(2);
+// Positional args are path filters (narrow the discovered files); flags are
+// forwarded to `bun test`. See run-tests.logic.ts.
+const { filters: pathFilters, flags: passthroughArgs } = parseTestArgs({
+  args: process.argv.slice(2),
+});
 
-const allFiles = (
+const discoveredFiles = (
   spawnSync(
     "git",
     [
@@ -91,35 +97,19 @@ const allFiles = (
       existsSync(file),
   );
 
-// `ink` pulls in `yoga-layout`, which crashes under Bun's per-file isolation.
-// Ink files must run in the shared (non-isolated) pass; this check wins over
-// the isolation heuristic below.
-const INK_IMPORT = /from\s+["'](ink|ink-testing-library|yoga-layout)/;
-
-// A file must be ISOLATED (own fresh global) iff it leaks state across the
-// shared-process file boundary. See the header for why each pattern leaks.
-// Biased toward OVER-isolation: a false positive just runs one extra file
-// isolated (a few ms), whereas a false negative lets a polluter into the
-// shared pass and breaks a distant, innocent test. Kept in lock-step with the
-// `no-shared-process-test-pollution` ESLint rule so authors are guided to a
-// hygienic pattern instead of silently landing in the slow isolated pass.
-const POLLUTES_SHARED_STATE =
-  /(?:^|[^.\w])mock\.module\s*\(|(?:globalThis|global)\.[A-Za-z_$][\w$]*\s*=|^[ \t]*process\.env\.[A-Za-z_$][\w$]*\s*=|spyOn\s*\(\s*(?:globalThis|global|window)\b/m;
+const allFiles = applyPathFilters({ files: discoveredFiles, filters: pathFilters });
+if (pathFilters.length > 0 && allFiles.length === 0) {
+  console.error(
+    `No test files match: ${pathFilters.join(", ")} (paths are matched as substrings of repo-relative test file paths).`,
+  );
+  process.exit(1);
+}
 
 const shared: string[] = [];
 const isolated: string[] = [];
 for (const file of allFiles) {
-  const src = readFileSync(file, "utf8");
-  if (INK_IMPORT.test(src)) {
-    shared.push(file); // ink: never isolate (yoga crash); safe in shared
-    continue;
-  }
-  // Frontend (happy-dom) or a global-state polluter -> isolate.
-  if (file.endsWith(".tsx") || POLLUTES_SHARED_STATE.test(src)) {
-    isolated.push(file);
-  } else {
-    shared.push(file);
-  }
+  const where = classifyTestFile({ file, source: readFileSync(file, "utf8") });
+  (where === "isolated" ? isolated : shared).push(file);
 }
 
 // Default per-test timeout. Bun's built-in 5s default is too tight when a large
@@ -140,7 +130,11 @@ function run(label: string, extraFlags: string[], files: string[]): boolean {
         "--timeout",
         String(DEFAULT_TIMEOUT_MS),
         ...extraFlags,
-        ...files,
+        // `./`-prefixed so bun treats each as an exact file. A bare path is a
+        // SUBSTRING filter: `foo.test.ts` also matched `foo.test.tsx`, which
+        // pulled a happy-dom test into the shared process and broke later
+        // native-fetch tests depending on file order.
+        ...files.map((file) => `./${file}`),
         ...passthroughArgs,
       ],
       { stdio: "inherit" },

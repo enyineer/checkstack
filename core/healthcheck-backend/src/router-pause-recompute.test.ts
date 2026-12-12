@@ -1,6 +1,6 @@
 import { describe, it, expect, mock, beforeEach } from "bun:test";
 import { createHealthCheckRouter } from "./router";
-import { createMockRpcContext } from "@checkstack/backend-api";
+import { createMockRpcContext } from "@checkstack/test-utils-backend";
 import { call } from "@orpc/server";
 import { createStubHealthCheckCache } from "./cache-test-stub";
 
@@ -72,15 +72,12 @@ function buildRouter(
       database: createMockDb(systemIdsForConfig) as never,
       registry: { getStrategy: mock(() => undefined) } as never,
       collectorRegistry: { getCollector: mock(() => undefined) } as never,
-      gitOpsClient: {
-        getProvenance: mock(() => Promise.resolve(null)),
-      } as never,
       signalService: {
         broadcast: mock(() => Promise.resolve()),
       } as never,
       getEmitHook: () => undefined,
       cache: passthroughCache,
-      configService: {
+      settings: {
         get: mock(async () => undefined),
         set: mock(async () => {}),
       } as never,

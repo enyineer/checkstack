@@ -1,5 +1,10 @@
 import { useMemo, useState } from "react";
-import { useApi, usePluginClient, accessApiRef } from "@checkstack/frontend-api";
+import {
+  accessApiRef,
+  readyData,
+  useApi,
+  usePluginClient,
+} from "@checkstack/frontend-api";
 import {
   DataTable,
   StatusBadge,
@@ -8,7 +13,7 @@ import {
   Skeleton,
   QueryErrorState,
   EmptyState,
-  ConfirmationModal,
+  useConfirm,
   formatNumber,
   formatRelativeTime,
   formatDateTime,
@@ -18,7 +23,11 @@ import {
   type DataTableColumn,
 } from "@checkstack/ui";
 import { extractErrorMessage } from "@checkstack/common";
-import { LogstreamApi, type LogPattern } from "@checkstack/logstream-common";
+import {
+  logSeverityToKind,
+  LogstreamApi,
+  type LogPattern,
+} from "@checkstack/logstream-common";
 import {
   ScrollText,
   Search,
@@ -28,12 +37,11 @@ import {
   EyeOff,
   Bell,
   BellOff,
+  BellPlus,
 } from "lucide-react";
-import {
-  severityBandIcon,
-  severityBandLabel,
-  severityBandToTone,
-} from "../../lib/severity-tone";
+import { CreatePatternAlertDialog } from "../signals/CreatePatternAlertDialog";
+import { useCanCreatePatternAlert } from "../../hooks/usePatternAlertAccess";
+import { severityBandLabel } from "../../lib/severity-tone";
 import { PatternTemplate } from "../PatternTemplate";
 import { PatternBuilderDialog } from "../PatternBuilderDialog";
 import { MutePatternDialog } from "../MutePatternDialog";
@@ -41,6 +49,7 @@ import { describeMuteOutcome, describePatternMute } from "../../lib/pattern-mute
 
 export interface PatternsTabProps {
   streamId: string;
+  streamName: string;
   onExplorePattern: (patternId: string) => void;
 }
 
@@ -57,27 +66,37 @@ function sortPatterns(patterns: LogPattern[]): LogPattern[] {
 }
 
 /** Patterns tab: the stream's templates with counts, recency, origin and worst severity. */
-export function PatternsTab({ streamId, onExplorePattern }: PatternsTabProps) {
+export function PatternsTab({
+  streamId,
+  streamName,
+  onExplorePattern,
+}: PatternsTabProps) {
   const client = usePluginClient(LogstreamApi);
   const accessApi = useApi(accessApiRef);
   const toast = useToast();
 
   // The management view fetches hidden patterns too (so they can be unhidden
   // at any time); a toolbar toggle controls whether they are displayed.
-  const { data, isLoading, isError, error, refetch } =
-    client.listPatterns.useQuery({ streamId, limit: 500, includeHidden: true });
+  const patternsRead = client.listPatterns.useGatedQuery({
+    streamId,
+    limit: 500,
+    includeHidden: true,
+  });
+  const data = readyData(patternsRead);
 
   const { allowed: canCreate } = accessApi.useProcedureAccess(
     LogstreamApi.contract.createPattern,
     { streamId },
   );
 
+  // One verdict for the tab (not per row): may the caller create a health check
+  // AND manage at least one system to attach it to? Otherwise no bell.
+  const canCreateAlert = useCanCreatePatternAlert();
+  const [alertTarget, setAlertTarget] = useState<LogPattern | null>(null);
+
   const deleteMutation = client.deletePattern.useGatedMutation({
     gateInput: { streamId },
-    onSuccess: () => {
-      toast.success("Pattern deleted");
-      setDeleteTarget(null);
-    },
+    toast: { ok: "Pattern deleted" },
     // A pattern still referenced by a check returns a friendly 409 - surface the
     // server's message verbatim so the operator knows which checks to detach.
     onError: (err) => toast.error(extractErrorMessage(err)),
@@ -85,12 +104,11 @@ export function PatternsTab({ streamId, onExplorePattern }: PatternsTabProps) {
 
   const hiddenMutation = client.setPatternHidden.useGatedMutation({
     gateInput: { streamId },
-    onSuccess: (pattern) => {
-      toast.success(
+    toast: {
+      ok: (pattern) =>
         pattern.hidden
           ? "Pattern hidden - its lines keep counting, but raw lines are no longer stored"
           : "Pattern visible again - raw lines are stored from now on",
-      );
     },
     onError: (err) => toast.error(extractErrorMessage(err)),
   });
@@ -117,7 +135,26 @@ export function PatternsTab({ streamId, onExplorePattern }: PatternsTabProps) {
   const [muteTarget, setMuteTarget] = useState<LogPattern | null>(null);
   const [builderOpen, setBuilderOpen] = useState(false);
   const [highlightId, setHighlightId] = useState<string | null>(null);
-  const [deleteTarget, setDeleteTarget] = useState<LogPattern | null>(null);
+  const confirm = useConfirm();
+  const requestDelete = async (pattern: LogPattern) => {
+    const confirmed = await confirm({
+      title: "Delete pattern",
+      description: (
+        <>
+          This permanently deletes the user pattern{" "}
+          <code className="font-mono text-xs">{pattern.template}</code>. Lines
+          already classified into it keep their label; new lines will be
+          re-mined. A pattern still referenced by a health check cannot be
+          deleted.
+        </>
+      ),
+      confirmLabel: "Delete pattern",
+      variant: "danger",
+    });
+    if (confirmed) {
+      deleteMutation.mutate({ streamId, patternId: pattern.id });
+    }
+  };
   const [showHidden, setShowHidden] = useState(false);
 
   const hiddenCount = useMemo(
@@ -144,7 +181,7 @@ export function PatternsTab({ streamId, onExplorePattern }: PatternsTabProps) {
       cell: (p) => (
         <span className="flex items-center gap-1">
           {p.origin === "user" ? (
-            <Badge variant="info">User</Badge>
+            <Badge variant="secondary">User</Badge>
           ) : (
             <Badge variant="outline">Mined</Badge>
           )}
@@ -156,7 +193,7 @@ export function PatternsTab({ streamId, onExplorePattern }: PatternsTabProps) {
                 formatDate: formatDateTime,
               })}
             >
-              <Badge variant="warning" className="gap-1">
+              <Badge variant="outline" className="gap-1">
                 <BellOff className="h-3 w-3" />
                 Muted
               </Badge>
@@ -171,8 +208,7 @@ export function PatternsTab({ streamId, onExplorePattern }: PatternsTabProps) {
       sortValue: (p) => p.severityMax,
       cell: (p) => (
         <StatusBadge
-          tone={severityBandToTone(p.band)}
-          icon={severityBandIcon(p.band)}
+          status={logSeverityToKind({ band: p.band })}
           label={severityBandLabel(p.band)}
         />
       ),
@@ -212,6 +248,20 @@ export function PatternsTab({ streamId, onExplorePattern }: PatternsTabProps) {
             <Search className="h-4 w-4" />
             Explore
           </Button>
+          {canCreateAlert && (
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label="Alert when this pattern appears"
+              title="Alert when this pattern appears"
+              onClick={(e) => {
+                e.stopPropagation();
+                setAlertTarget(p);
+              }}
+            >
+              <BellPlus className="h-4 w-4" />
+            </Button>
+          )}
           {mutedMutation.allowed && (
             <Button
               variant="ghost"
@@ -276,7 +326,7 @@ export function PatternsTab({ streamId, onExplorePattern }: PatternsTabProps) {
               aria-label="Delete pattern"
               onClick={(e) => {
                 e.stopPropagation();
-                setDeleteTarget(p);
+                void requestDelete(p);
               }}
             >
               <Trash2 className="h-4 w-4 text-destructive" />
@@ -299,7 +349,7 @@ export function PatternsTab({ streamId, onExplorePattern }: PatternsTabProps) {
   const showHiddenToggle =
     hiddenCount > 0 || showHidden ? (
       <Button
-        variant="outline"
+        variant="secondary"
         size="sm"
         aria-pressed={showHidden}
         onClick={() => setShowHidden((v) => !v)}
@@ -327,7 +377,8 @@ export function PatternsTab({ streamId, onExplorePattern }: PatternsTabProps) {
     setTimeout(() => setHighlightId((id) => (id === patternId ? null : id)), 4000);
   };
 
-  if (isLoading) {
+  if (patternsRead.state === "denied") return null;
+  if (patternsRead.state === "loading" || patternsRead.state === "idle") {
     return (
       <div className="space-y-2" aria-busy="true">
         <Skeleton variant="row" />
@@ -336,12 +387,12 @@ export function PatternsTab({ streamId, onExplorePattern }: PatternsTabProps) {
       </div>
     );
   }
-  if (isError) {
+  if (patternsRead.state === "error") {
     return (
       <QueryErrorState
-        error={error}
+        error={patternsRead.error}
         resource="patterns"
-        onRetry={() => void refetch()}
+        onRetry={() => void patternsRead.refetch()}
       />
     );
   }
@@ -369,7 +420,7 @@ export function PatternsTab({ streamId, onExplorePattern }: PatternsTabProps) {
             className: cn(
               p.hidden && "opacity-60",
               highlightId === p.id &&
-                "bg-primary/10 ring-1 ring-inset ring-primary/40",
+                "bg-hover ring-1 ring-inset ring-border-strong",
             ),
           })}
         />
@@ -383,6 +434,12 @@ export function PatternsTab({ streamId, onExplorePattern }: PatternsTabProps) {
         maskLine={(body) =>
           client.maskLine.call({ streamId, body }).then((r) => r.template)
         }
+      />
+
+      <CreatePatternAlertDialog
+        pattern={alertTarget}
+        streamName={streamName}
+        onClose={() => setAlertTarget(null)}
       />
 
       <MutePatternDialog
@@ -400,29 +457,6 @@ export function PatternsTab({ streamId, onExplorePattern }: PatternsTabProps) {
             });
           }
         }}
-      />
-
-      <ConfirmationModal
-        isOpen={deleteTarget !== null}
-        onClose={() => setDeleteTarget(null)}
-        onConfirm={() => {
-          if (deleteTarget) {
-            deleteMutation.mutate({ streamId, patternId: deleteTarget.id });
-          }
-        }}
-        title="Delete pattern"
-        message={
-          <>
-            This permanently deletes the user pattern{" "}
-            <code className="font-mono text-xs">{deleteTarget?.template}</code>.
-            Lines already classified into it keep their label; new lines will be
-            re-mined. A pattern still referenced by a health check cannot be
-            deleted.
-          </>
-        }
-        confirmText="Delete pattern"
-        variant="danger"
-        isLoading={deleteMutation.isPending}
       />
     </>
   );

@@ -2,8 +2,10 @@ import React, { useState, useEffect, useMemo } from "react";
 import { useNavigate } from "react-router";
 import { ArrowLeft, BookOpen, Command, Search } from "lucide-react";
 import { APP_DOC_SLUGS, docsPath } from "@checkstack/common";
-import { cn } from "../utils";
+import { useFindabilityPageEvent } from "@checkstack/frontend-api";
+import { cn, focusRing } from "../utils";
 import { usePerformance } from "./PerformanceProvider";
+import { AppMark } from "./AppMark";
 
 /**
  * Open the global command palette by re-dispatching the keyboard shortcut its
@@ -67,6 +69,8 @@ export const NotFound: React.FC<{
   const { isLowPower } = usePerformance();
   const navigate = useNavigate();
   const [hasFallen, setHasFallen] = useState(false);
+  // Counted as a dead end when an admin turned findability telemetry on.
+  useFindabilityPageEvent("page.notFound");
 
   const quip = useMemo(
     () =>
@@ -114,28 +118,16 @@ export const NotFound: React.FC<{
 
       {/* 404 display */}
       <div className="relative mb-8">
-        {/* Glow effect */}
-        {!isLowPower && (
-          <div
-            className="absolute inset-0 blur-3xl opacity-15 bg-primary rounded-full scale-150"
-            aria-hidden="true"
-          />
-        )}
         <div className="relative grid grid-cols-[1fr_auto_1fr] items-center">
-          <span className="text-center text-[8rem] md:text-[12rem] font-black leading-none tabular-nums text-muted-foreground/50">
+          <span className="text-center font-mono text-[8rem] md:text-[12rem] font-bold leading-none tabular-nums text-muted-foreground/50">
             4
           </span>
-          {/* Checkstack logo as the "0" */}
-          <div className="flex items-center justify-center w-28 h-28 md:w-44 md:h-44 mx-1 md:mx-3">
-            <img
-              src="/favicon.svg"
-              alt=""
-              aria-hidden="true"
-              className="w-full h-full"
-            />
+          {/* The Checkstack mark as the "0" */}
+          <div className="flex items-center justify-center w-24 h-24 md:w-36 md:h-36 mx-2 md:mx-4">
+            <AppMark size={144} className="h-full w-full" />
           </div>
           <span
-            className="text-center text-[8rem] md:text-[12rem] font-black leading-none tabular-nums text-muted-foreground/50"
+            className="text-center font-mono text-[8rem] md:text-[12rem] font-bold leading-none tabular-nums text-muted-foreground/50"
             style={
               !isLowPower && hasFallen
                 ? {
@@ -153,9 +145,9 @@ export const NotFound: React.FC<{
 
       {/* Text content */}
       <div className="text-center space-y-3 max-w-md">
-        <h2 className="text-xl md:text-2xl font-semibold text-foreground">
+        <h1 className="text-xl md:text-2xl font-semibold text-foreground">
           Route not found
-        </h2>
+        </h1>
         <p className="text-sm md:text-base text-muted-foreground leading-relaxed">
           {quip}
         </p>
@@ -167,14 +159,14 @@ export const NotFound: React.FC<{
           type="button"
           onClick={() => navigate("/")}
           className={cn(
-            "inline-flex items-center gap-2 px-5 py-2.5 rounded-lg text-sm font-medium cursor-pointer",
-            "bg-primary/10 text-primary border border-primary/20",
-            "hover:bg-primary/20 hover:border-primary/30",
+            "inline-flex h-8 items-center gap-2 px-3 rounded text-sm font-medium cursor-pointer",
+            "bg-primary text-primary-foreground hover:bg-primary/90",
+            focusRing,
             !isLowPower && "transition-colors duration-200",
           )}
         >
           <ArrowLeft className="w-4 h-4" />
-          Back to Dashboard
+          Back to Home
         </button>
 
         {/* Secondary recovery actions */}
@@ -183,9 +175,9 @@ export const NotFound: React.FC<{
             type="button"
             onClick={openCommandPalette}
             className={cn(
-              "inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium cursor-pointer",
-              "bg-muted/50 text-muted-foreground border border-border/50",
-              "hover:bg-muted hover:text-foreground hover:border-border",
+              "inline-flex h-8 items-center gap-2 px-3 rounded text-sm font-medium cursor-pointer",
+              "bg-card text-foreground border border-border-strong",
+              "hover:bg-hover",
               !isLowPower && "transition-colors duration-200",
             )}
           >
@@ -212,9 +204,9 @@ export const NotFound: React.FC<{
           <a
             href={docsPath(APP_DOC_SLUGS.userGuideHome)}
             className={cn(
-              "inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium",
-              "bg-muted/50 text-muted-foreground border border-border/50",
-              "hover:bg-muted hover:text-foreground hover:border-border",
+              "inline-flex h-8 items-center gap-2 px-3 rounded text-sm font-medium",
+              "bg-card text-foreground border border-border-strong",
+              "hover:bg-hover",
               !isLowPower && "transition-colors duration-200",
             )}
           >

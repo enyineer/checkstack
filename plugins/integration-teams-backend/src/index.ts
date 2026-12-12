@@ -1,5 +1,5 @@
 import { createBackendPlugin, coreServices } from "@checkstack/backend-api";
-import { providerExtensionPoint } from "@checkstack/integration-backend";
+import { integrationProviderExtensionPoint } from "@checkstack/integration-backend";
 import {
   automationActionExtensionPoint,
   automationArtifactTypeExtensionPoint,
@@ -8,30 +8,27 @@ import { pluginMetadata } from "./plugin-metadata";
 import { teamsProvider } from "./provider";
 import {
   createTeamsActions,
-  teamsAccessRules,
-  teamsMessageArtifactType,
-} from "./automations";
+  teamsMessageArtifactType } from "./automations";
 
 export default createBackendPlugin({
   metadata: pluginMetadata,
   register(env) {
-    // A runAs service account must hold this rule to post Teams messages.
-    env.registerAccessRules(teamsAccessRules);
-    env
-      .getExtensionPoint(providerExtensionPoint)
-      .addProvider(teamsProvider, pluginMetadata);
-    env
-      .getExtensionPoint(automationArtifactTypeExtensionPoint)
-      .registerArtifactType(teamsMessageArtifactType, pluginMetadata);
-
     env.registerInit({
       deps: {
         logger: coreServices.logger,
       },
       init: async ({ logger }) => {
+        // A runAs service account must hold this rule to post Teams messages.
+        env
+          .getExtensionPoint(integrationProviderExtensionPoint)
+          .register(teamsProvider);
+        env
+          .getExtensionPoint(automationArtifactTypeExtensionPoint)
+          .register(teamsMessageArtifactType);
+
         const actions = env.getExtensionPoint(automationActionExtensionPoint);
         for (const action of createTeamsActions()) {
-          actions.registerAction(action, pluginMetadata);
+          actions.register(action);
         }
         logger.debug("✅ Teams automation actions registered");
       },

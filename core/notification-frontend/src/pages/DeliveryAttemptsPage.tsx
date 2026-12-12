@@ -1,23 +1,46 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Send } from "lucide-react";
 import {
-  PageLayout,
   Button,
   Card,
   cn,
   DataTable,
   type DataTableColumn,
   Alert,
+  Label,
   LoadingSpinner,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
   EmptyState,
+  KpiValue,
+  StatusBadge,
+  formatDateTime,
 } from "@checkstack/ui";
-import { usePluginClient } from "@checkstack/frontend-api";
-import { NotificationApi } from "@checkstack/notification-common";
+import { readyData, usePluginClient } from "@checkstack/frontend-api";
+import {
+  NotificationApi,
+  deliveryAttemptToKind,
+} from "@checkstack/notification-common";
 import type { DeliveryAttempt } from "@checkstack/notification-common";
 import { extractErrorMessage } from "@checkstack/common";
 import { summarizeDeliveryAttempts } from "../components/notificationDisplay.logic";
+import {
+  ATTEMPT_PAGE_SIZE,
+  buildAttemptsQuery,
+  buildChannelNameLookup,
+  DEFAULT_ATTEMPT_FILTERS,
+  emptyStateCopy,
+  hasActiveFilters,
+  RANGE_LABEL,
+  type AttemptFilters,
+  type AttemptRangeFilter,
+  type AttemptStatusFilter,
+} from "../components/deliveryAttemptsFilter.logic";
 
-const PAGE_SIZE = 25;
+const PAGE_SIZE = ATTEMPT_PAGE_SIZE;
 const ERROR_MESSAGE_MAX = 120;
 
 /**
@@ -33,26 +56,16 @@ const truncate = (value: string, max: number): string =>
  * on it (a tiny helper, not worth a shared util yet).
  */
 const formatAttemptedAt = (raw: Date | string): string => {
-  const d = new Date(raw);
-  return d.toLocaleString();
+  return formatDateTime(raw);
 };
 
-const StatusBadge = ({ status }: { status: DeliveryAttempt["status"] }) => {
-  const isSuccess = status === "success";
-  // Colorblind-safe status triad, multi-encoded with a dot + text label.
-  const tone = isSuccess
-    ? "bg-status-ok/10 text-status-ok"
-    : "bg-status-down/10 text-status-down";
-  const dot = isSuccess ? "bg-status-ok" : "bg-status-down";
-  return (
-    <span
-      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ${tone}`}
-    >
-      <span className={`size-1.5 rounded-full ${dot}`} aria-hidden />
-      {isSuccess ? "Success" : "Failure"}
-    </span>
-  );
-};
+const AttemptStatus = ({ status }: { status: DeliveryAttempt["status"] }) => (
+  <StatusBadge
+    size="sm"
+    status={deliveryAttemptToKind({ status })}
+    label={status === "success" ? "Success" : "Failure"}
+  />
+);
 
 /**
  * Admin-only visibility surface for per-channel notification delivery
@@ -62,56 +75,65 @@ const StatusBadge = ({ status }: { status: DeliveryAttempt["status"] }) => {
  * Scope is intentionally minimal — no filter chips, charts, or
  * exports. Retries are deferred to v1.1; this is visibility only.
  */
-export const DeliveryAttemptsPage = () => {
+/** Settings > Notification routing > Delivery attempts. */
+export const DeliveryAttemptsSection = () => {
   const notificationClient = usePluginClient(NotificationApi);
   const [page, setPage] = useState(0);
+  // Filters are applied server-side before paging. `anchor` fixes "now" for
+  // the relative time range, so paging does not shift the window; it is
+  // refreshed whenever a filter changes.
+  const [filters, setFilters] = useState<AttemptFilters>(DEFAULT_ATTEMPT_FILTERS);
+  const [anchor, setAnchor] = useState(() => new Date());
+  const changeFilters = (patch: Partial<AttemptFilters>) => {
+    setFilters((current) => ({ ...current, ...patch }));
+    setAnchor(new Date());
+    setPage(0);
+  };
 
-  const {
-    data,
-    isLoading,
-    isError,
-    error,
-    refetch,
-  } = notificationClient.getDeliveryAttempts.useQuery({
-    limit: PAGE_SIZE,
-    offset: page * PAGE_SIZE,
-  });
+  // Channel names and the filter's options: without them the raw ids show.
+  const strategiesData = readyData(notificationClient.getDeliveryStrategies.useGatedQuery({}));
+  const strategies = useMemo(() => strategiesData ?? [], [strategiesData]);
+
+  const query = useMemo(
+    () => buildAttemptsQuery({ filters, page, now: anchor }),
+    [filters, page, anchor],
+  );
+  const attemptsRead = notificationClient.getDeliveryAttempts.useGatedQuery(query);
+  // Summary and table only render below for a READY read.
+  const data = readyData(attemptsRead);
 
   const attempts = data?.items ?? [];
   const total = data?.total ?? 0;
   const pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE));
-  const { successes, failures } = summarizeDeliveryAttempts({ attempts });
+  // Prefer the server's exact counts across every page; fall back to the
+  // visible page only for an older backend that does not send them.
+  const pageSummary = summarizeDeliveryAttempts({ attempts });
+  const successes = data?.statusCounts?.success ?? pageSummary.successes;
+  const failures = data?.statusCounts?.failure ?? pageSummary.failures;
+  const channelName = useMemo(
+    () => buildChannelNameLookup({ strategies }),
+    [strategies],
+  );
 
   const columns: DataTableColumn<DeliveryAttempt>[] = [
     {
       id: "attemptedAt",
       header: "Attempted at",
       sortValue: (attempt) => new Date(attempt.attemptedAt).getTime(),
-      cellClassName: "relative whitespace-nowrap",
-      cell: (attempt) => (
-        <>
-          {attempt.status !== "success" && (
-            <span
-              className="absolute inset-y-0 left-0 w-0.5 bg-status-down"
-              aria-hidden
-            />
-          )}
-          {formatAttemptedAt(attempt.attemptedAt)}
-        </>
-      ),
+      cellClassName: "whitespace-nowrap",
+      cell: (attempt) => formatAttemptedAt(attempt.attemptedAt),
     },
     {
       id: "strategy",
-      header: "Strategy",
-      sortValue: (attempt) => attempt.strategyQualifiedId,
-      cellClassName: "font-mono text-xs",
-      cell: (attempt) => attempt.strategyQualifiedId,
+      header: "Channel",
+      sortValue: (attempt) => channelName(attempt.strategyQualifiedId),
+      cell: (attempt) => channelName(attempt.strategyQualifiedId),
     },
     {
       id: "status",
       header: "Status",
       sortValue: (attempt) => attempt.status,
-      cell: (attempt) => <StatusBadge status={attempt.status} />,
+      cell: (attempt) => <AttemptStatus status={attempt.status} />,
     },
     {
       id: "duration",
@@ -143,146 +165,218 @@ export const DeliveryAttemptsPage = () => {
   // existing access check on `NotificationSettingsPage` — security is
   // enforced by the contract, not the UI.
   return (
-    <PageLayout title="Delivery Attempts" icon={Send}>
-      <div className="space-y-4">
-        <p className="text-sm text-muted-foreground">
-          Per-channel outcomes from the external notification dispatch
-          loop. Failures are surfaced here so silent delivery breakage
-          (misconfigured webhooks, dead channels) becomes actionable.
-          Retries are not implemented yet - this is visibility only.
-        </p>
+    <div id="section-attempts" className="space-y-4">
+      <p className="text-sm text-muted-foreground">
+        Per-channel outcomes from the external notification dispatch loop.
+        Filter by channel, outcome and time to find silent delivery breakage
+        (misconfigured webhooks, dead channels). Retries are not implemented
+        yet - this is visibility only.
+      </p>
 
-        {isLoading ? (
-          <Card className="p-8">
-            <div className="flex justify-center">
-              <LoadingSpinner size="md" />
-            </div>
-          </Card>
-        ) : isError ? (
-          <Alert variant="error">
-            <div className="flex items-center justify-between gap-4">
-              <span>
-                Failed to load delivery attempts:{" "}
-                {extractErrorMessage(error, "Unknown error")}
-              </span>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => {
-                  void refetch();
-                }}
-              >
-                Retry
-              </Button>
-            </div>
-          </Alert>
-        ) : attempts.length === 0 ? (
-          <EmptyState
-            icon={<Send className="h-12 w-12" />}
-            title="No delivery attempts yet"
-            description="Once notifications are dispatched via an external channel, each attempt will appear here."
-          />
-        ) : (
-          <>
-            {/* Number-led summary: this page exists to surface failures, so
-                lead with the failure/success counts on the current page. */}
-            <div className="grid grid-cols-2 gap-3 rounded-[var(--d-card-r)] border border-border/70 bg-gradient-to-b from-surface-2 to-surface p-[var(--d-pad)] shadow-[0_1px_2px_hsl(var(--foreground)/0.04),0_10px_30px_-14px_hsl(var(--foreground)/0.12)] sm:max-w-md">
-              <div>
-                <p
-                  className={cn(
-                    "text-3xl font-bold leading-none tabular-nums",
-                    failures > 0 ? "text-status-down" : "text-foreground",
-                  )}
-                >
-                  {failures}
-                </p>
-                <p className="mt-1 text-xs text-muted-foreground">failures</p>
-              </div>
-              <div>
-                <p className="text-3xl font-bold leading-none tabular-nums text-foreground">
-                  {successes}
-                </p>
-                <p className="mt-1 text-xs text-muted-foreground">successes</p>
-              </div>
-            </div>
-
-            <DataTable
-              data={attempts}
-              columns={columns}
-              getRowId={(attempt) => attempt.id}
-              searchable={false}
-              getRowProps={(attempt) => ({
-                className: cn(
-                  "transition-colors hover:bg-surface-inset",
-                  attempt.status !== "success" && "bg-status-down/5",
-                ),
-              })}
-              renderMobileCard={(attempt) => {
-                const isFailure = attempt.status !== "success";
-                return (
-                  <Card className="relative overflow-hidden rounded-[var(--d-card-r)] border border-border/70 bg-gradient-to-b from-surface-2 to-surface p-3 shadow-[0_1px_2px_hsl(var(--foreground)/0.04),0_10px_30px_-14px_hsl(var(--foreground)/0.12)]">
-                    <span
-                      className={cn(
-                        "absolute inset-y-0 left-0 w-1",
-                        isFailure ? "bg-status-down" : "bg-status-ok",
-                      )}
-                      aria-hidden
-                    />
-                    <div className="pl-2">
-                      <div className="flex items-start justify-between gap-2">
-                        <span className="font-mono text-xs break-all">
-                          {attempt.strategyQualifiedId}
-                        </span>
-                        <StatusBadge status={attempt.status} />
-                      </div>
-                      <div className="mt-1 text-xs text-muted-foreground">
-                        {formatAttemptedAt(attempt.attemptedAt)} -{" "}
-                        {attempt.durationMs}ms
-                      </div>
-                      {attempt.errorMessage && (
-                        <div
-                          className="mt-1 text-xs text-muted-foreground"
-                          title={attempt.errorMessage}
-                        >
-                          {truncate(attempt.errorMessage, ERROR_MESSAGE_MAX)}
-                        </div>
-                      )}
-                    </div>
-                  </Card>
-                );
-              }}
-            />
-          </>
+      <div className="flex flex-wrap items-end gap-3 rounded-lg border border-border bg-card p-[var(--d-pad)]">
+        <div className="space-y-1.5">
+          <Label>Channel</Label>
+          <Select
+            value={filters.channel}
+            onValueChange={(channel) => {
+              changeFilters({ channel });
+            }}
+          >
+            <SelectTrigger className="w-52">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All channels</SelectItem>
+              {strategies.map((strategy) => (
+                <SelectItem key={strategy.qualifiedId} value={strategy.qualifiedId}>
+                  {strategy.displayName}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        <div className="space-y-1.5">
+          <Label>Status</Label>
+          <Select
+            value={filters.status}
+            onValueChange={(status) => {
+              changeFilters({ status: status as AttemptStatusFilter });
+            }}
+          >
+            <SelectTrigger className="w-36">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All</SelectItem>
+              <SelectItem value="failure">Failures</SelectItem>
+              <SelectItem value="success">Successes</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+        <div className="space-y-1.5">
+          <Label>Time range</Label>
+          <Select
+            value={filters.range}
+            onValueChange={(range) => {
+              changeFilters({ range: range as AttemptRangeFilter });
+            }}
+          >
+            <SelectTrigger className="w-44">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {(Object.keys(RANGE_LABEL) as AttemptRangeFilter[]).map((range) => (
+                <SelectItem key={range} value={range}>
+                  {RANGE_LABEL[range]}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        {hasActiveFilters({ filters }) && (
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              changeFilters(DEFAULT_ATTEMPT_FILTERS);
+            }}
+          >
+            Clear filters
+          </Button>
         )}
-
-        {total > PAGE_SIZE && (
-          <div className="flex items-center justify-center gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={page === 0}
-              onClick={() => {
-                setPage((p) => Math.max(0, p - 1));
-              }}
-            >
-              Previous
-            </Button>
-            <span className="text-sm text-muted-foreground">
-              Page {page + 1} of {pageCount}
-            </span>
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={(page + 1) * PAGE_SIZE >= total}
-              onClick={() => {
-                setPage((p) => p + 1);
-              }}
-            >
-              Next
-            </Button>
-          </div>
+        {data && (
+          <p className="ml-auto text-xs text-muted-foreground">
+            {total} attempt{total === 1 ? "" : "s"}
+          </p>
         )}
       </div>
-    </PageLayout>
+
+      {attemptsRead.state === "denied" || attemptsRead.state === "idle" ? null : attemptsRead.state ===
+        "loading" ? (
+        <Card className="p-8">
+          <div className="flex justify-center">
+            <LoadingSpinner size="md" />
+          </div>
+        </Card>
+      ) : attemptsRead.state === "error" ? (
+        <Alert variant="error">
+          <div className="flex items-center justify-between gap-4">
+            <span>
+              Failed to load delivery attempts:{" "}
+              {extractErrorMessage(attemptsRead.error, "Unknown error")}
+            </span>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => {
+                void attemptsRead.refetch();
+              }}
+            >
+              Retry
+            </Button>
+          </div>
+        </Alert>
+      ) : attempts.length === 0 ? (
+        <EmptyState
+          icon={<Send className="h-12 w-12" />}
+          title={emptyStateCopy({ filters }).title}
+          description={emptyStateCopy({ filters }).description}
+        />
+      ) : (
+        <>
+          {/* Number-led summary: this page exists to surface failures, so
+                lead with the failure/success counts on the current page. */}
+          <div className="grid grid-cols-2 gap-3 rounded-lg border border-border bg-card p-[var(--d-pad)] sm:max-w-md">
+            <div>
+              <KpiValue
+                value={failures}
+                status={failures > 0 ? "down" : undefined}
+              />
+              <p className="mt-1 text-xs text-muted-foreground">failures</p>
+            </div>
+            <div>
+              <KpiValue value={successes} />
+              <p className="mt-1 text-xs text-muted-foreground">successes</p>
+            </div>
+          </div>
+
+          <DataTable
+            data={attempts}
+            columns={columns}
+            getRowId={(attempt) => attempt.id}
+            searchable={false}
+            getRowProps={(attempt) => ({
+              className: cn(
+                "transition-colors hover:bg-surface-inset",
+                attempt.status !== "success" && "bg-status-down/5",
+              ),
+            })}
+            renderMobileCard={(attempt) => {
+              const isFailure = attempt.status !== "success";
+              return (
+                <Card
+                  className={cn(
+                    "relative overflow-hidden p-3",
+                    isFailure && "border-status-down",
+                  )}
+                >
+                  <div>
+                    <div className="flex items-start justify-between gap-2">
+                      <span
+                        className="text-sm font-medium break-all"
+                        title={attempt.strategyQualifiedId}
+                      >
+                        {channelName(attempt.strategyQualifiedId)}
+                      </span>
+                      <AttemptStatus status={attempt.status} />
+                    </div>
+                    <div className="mt-1 text-xs text-muted-foreground">
+                      {formatAttemptedAt(attempt.attemptedAt)} -{" "}
+                      {attempt.durationMs}ms
+                    </div>
+                    {attempt.errorMessage && (
+                      <div
+                        className="mt-1 text-xs text-muted-foreground"
+                        title={attempt.errorMessage}
+                      >
+                        {truncate(attempt.errorMessage, ERROR_MESSAGE_MAX)}
+                      </div>
+                    )}
+                  </div>
+                </Card>
+              );
+            }}
+          />
+        </>
+      )}
+
+      {total > PAGE_SIZE && (
+        <div className="flex items-center justify-center gap-2">
+          <Button
+            variant="secondary"
+            size="sm"
+            disabled={page === 0}
+            onClick={() => {
+              setPage((p) => Math.max(0, p - 1));
+            }}
+          >
+            Previous
+          </Button>
+          <span className="text-sm text-muted-foreground">
+            Page {page + 1} of {pageCount}
+          </span>
+          <Button
+            variant="secondary"
+            size="sm"
+            disabled={(page + 1) * PAGE_SIZE >= total}
+            onClick={() => {
+              setPage((p) => p + 1);
+            }}
+          >
+            Next
+          </Button>
+        </div>
+      )}
+    </div>
   );
 };

@@ -1,7 +1,7 @@
 import { describe, expect, test, beforeEach, afterEach } from "bun:test";
 import { createSlot, SlotDefinition } from "./slots";
 import { pluginRegistry } from "./plugin-registry";
-import { createFrontendPlugin } from "./plugin";
+import { createFrontendPlugin, createSlotExtension } from "./plugin";
 
 describe("createSlot", () => {
   test("creates a slot definition with the correct id", () => {
@@ -54,11 +54,10 @@ describe("Cross-Plugin Slot Usage", () => {
     const pluginB = createFrontendPlugin({
       metadata: { pluginId: "plugin-b" },
       extensions: [
-        {
+        createSlotExtension(PluginASlot, {
           id: "plugin-b.extension-for-plugin-a",
-          slot: PluginASlot, // Using the SlotDefinition directly
           component: MockComponent,
-        },
+        }),
       ],
     });
 
@@ -78,22 +77,20 @@ describe("Cross-Plugin Slot Usage", () => {
     const pluginB = createFrontendPlugin({
       metadata: { pluginId: "plugin-b" },
       extensions: [
-        {
+        createSlotExtension(PluginASlot, {
           id: "plugin-b.extension",
-          slot: PluginASlot,
           component: MockComponentB,
-        },
+        }),
       ],
     });
 
     const pluginC = createFrontendPlugin({
       metadata: { pluginId: "plugin-c" },
       extensions: [
-        {
+        createSlotExtension(PluginASlot, {
           id: "plugin-c.extension",
-          slot: PluginASlot,
           component: MockComponentC,
-        },
+        }),
       ],
     });
 
@@ -110,11 +107,10 @@ describe("Cross-Plugin Slot Usage", () => {
     const pluginB = createFrontendPlugin({
       metadata: { pluginId: "plugin-b" },
       extensions: [
-        {
+        createSlotExtension(PluginASlot, {
           id: "plugin-b.extension",
-          slot: PluginASlot,
           component: MockComponent,
-        },
+        }),
       ],
     });
 
@@ -136,22 +132,20 @@ describe("Cross-Plugin Slot Usage", () => {
     const pluginB = createFrontendPlugin({
       metadata: { pluginId: "plugin-b" },
       extensions: [
-        {
+        createSlotExtension(slot1, {
           id: "plugin-b.ext1",
-          slot: slot1,
           component: MockComponent,
-        },
+        }),
       ],
     });
 
     const pluginC = createFrontendPlugin({
       metadata: { pluginId: "plugin-c" },
       extensions: [
-        {
+        createSlotExtension(slot2, {
           id: "plugin-c.ext2",
-          slot: slot2,
           component: MockComponent,
-        },
+        }),
       ],
     });
 
@@ -196,5 +190,42 @@ describe("SlotDefinition type safety", () => {
     // When NonNullable is applied to undefined, it becomes never
     // This is just a compile-time type verification
     expect(slot.id).toBe("no-context.slot");
+  });
+});
+
+describe("slot extension list identity", () => {
+  const IdentitySlot = createSlot("identity.test.slot");
+  const Mock = () => null;
+  const pluginWith = ({ pluginId }: { pluginId: string }) =>
+    createFrontendPlugin({
+      metadata: { pluginId },
+      extensions: [
+        createSlotExtension(IdentitySlot, { id: `${pluginId}.ext`, component: Mock }),
+      ],
+    });
+
+  beforeEach(() => pluginRegistry.reset());
+  afterEach(() => pluginRegistry.reset());
+
+  // Consumers memoize on the returned array (useSlotExtensions + useMemo), so
+  // a later registration must hand back a NEW array, never mutate the old one.
+  test("a later registration returns a new array and leaves the old one intact", () => {
+    pluginRegistry.register(pluginWith({ pluginId: "first" }));
+    const before = pluginRegistry.getExtensions(IdentitySlot.id);
+    pluginRegistry.register(pluginWith({ pluginId: "second" }));
+    const after = pluginRegistry.getExtensions(IdentitySlot.id);
+    expect(after).not.toBe(before);
+    expect(before.map((e) => e.id)).toEqual(["first.ext"]);
+    expect(after.map((e) => e.id)).toEqual(["first.ext", "second.ext"]);
+  });
+
+  test("unregistering returns a new array too", () => {
+    pluginRegistry.register(pluginWith({ pluginId: "first" }));
+    pluginRegistry.register(pluginWith({ pluginId: "second" }));
+    const before = pluginRegistry.getExtensions(IdentitySlot.id);
+    pluginRegistry.unregister("first");
+    const after = pluginRegistry.getExtensions(IdentitySlot.id);
+    expect(after).not.toBe(before);
+    expect(after.map((e) => e.id)).toEqual(["second.ext"]);
   });
 });

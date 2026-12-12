@@ -1,20 +1,21 @@
 import { describe, expect, it } from "bun:test";
 import { z } from "zod";
-import { Versioned } from "@checkstack/backend-api";
+import { Versioned, defineNotificationStrategy } from "@checkstack/backend-api";
 
 import { createNotificationStrategyRegistry } from "./strategy-registry";
 
 import type { NotificationStrategy } from "@checkstack/backend-api";
 
-function createStrategy(id: string, displayName: string): NotificationStrategy {
-  return {
+function createStrategy(id: string, label: string) {
+  const strategy: NotificationStrategy = {
     id,
-    displayName,
+    label,
     description: `Test strategy ${id}`,
     contactResolution: { type: "auth-email" },
     config: new Versioned({ version: 1, schema: z.object({}) }),
     send: async () => ({ success: true }),
   };
+  return defineNotificationStrategy(strategy);
 }
 
 describe("createNotificationStrategyRegistry", () => {

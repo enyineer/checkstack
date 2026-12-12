@@ -11,25 +11,16 @@
   ],
   "references": [
     {
-      "path": "../about-frontend"
-    },
-    {
       "path": "../announcement-frontend"
     },
     {
       "path": "../auth-frontend"
     },
     {
-      "path": "../catalog-frontend"
-    },
-    {
       "path": "../command-frontend"
     },
     {
       "path": "../common"
-    },
-    {
-      "path": "../dependency-frontend"
     },
     {
       "path": "../frontend-api"
@@ -45,6 +36,12 @@
     },
     {
       "path": "../status-page-frontend"
+    },
+    {
+      "path": "../test-utils-frontend"
+    },
+    {
+      "path": "../triage-common"
     },
     {
       "path": "../ui"

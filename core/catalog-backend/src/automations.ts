@@ -1,8 +1,8 @@
 /**
  * Catalog triggers + actions registered with the Automation Platform.
  *
- * Triggers re-expose the existing `catalogHooks` as automation entry
- * points (`system.created`, `system.updated`, `system.deleted`).
+ * Triggers (`system.created`, `system.updated`, `system.deleted`) are
+ * declared here and attached to the `catalog-system` entity.
  * Actions wrap the existing `EntityService` so operators can mutate
  * systems from automation flows (e.g. "when an incident is resolved,
  * clear the system's `incident_severity` metadata field").
@@ -19,20 +19,24 @@
  * separate refactor (covered elsewhere). For now, both paths emit the
  * hook so downstream automations + cache subscribers see the change.
  */
+import { defineArtifactType, entityRef } from "@checkstack/automation-backend";
 import { z } from "zod";
-import { configString, Versioned } from "@checkstack/backend-api";
-import { CATALOG_SYSTEM_OPTIONS_RESOLVER } from "@checkstack/catalog-common";
-import type {
-  ActionDefinition,
-  TriggerDefinition,
-} from "@checkstack/automation-backend";
+import { configString, Versioned, withConfigMeta } from "@checkstack/backend-api";
+import { catalogResourceTypes } from "@checkstack/catalog-common";
+import type { DefinedAction } from "@checkstack/automation-backend";
 import {
-  makeEntityDrivenTriggerSetup,
+  defineAction,
+  defineEntityTrigger,
+  dryRunPlan,
+  dryRunProblems,
   type EntityHandle,
 } from "@checkstack/automation-backend";
 import type { EntityService } from "./services/entity-service";
 import type { createCatalogCache } from "./cache";
 import {
+  catalogLiveSystemChangeToPayload,
+  catalogSystemChangeToPayload,
+  catalogSystemEntity,
   toCatalogSystemState,
   writeCatalogSystemEntity,
   type CatalogSystemState,
@@ -41,86 +45,86 @@ import {
 // ─── Payload schemas — match the hook payloads exactly ─────────────────
 
 const systemCreatedPayloadSchema = z.object({
-  systemId: z.string(),
+  systemId: entityRef("catalog.system"),
   systemName: z.string(),
 });
 
 const systemUpdatedPayloadSchema = z.object({
-  systemId: z.string(),
+  systemId: entityRef("catalog.system"),
   systemName: z.string(),
   changedFields: z.array(z.enum(["name", "description", "metadata"])),
 });
 
 const systemDeletedPayloadSchema = z.object({
-  systemId: z.string(),
+  systemId: entityRef("catalog.system"),
   systemName: z.string().optional(),
 });
 
 // ─── Triggers ──────────────────────────────────────────────────────────
 
-// These triggers are ENTITY-DRIVEN (§10.4): the `catalog-system` entity's
-// change deriver fires `catalog.created/.updated/.deleted` via Stage-1
-// routing, so they no longer subscribe to a hook. A no-op `setup` keeps
-// them in the editor's trigger catalog without re-introducing a hook.
-export const systemCreatedTrigger: TriggerDefinition<
-  z.infer<typeof systemCreatedPayloadSchema>
-> = {
+// ENTITY-DRIVEN: declared on the `catalog-system` entity (see
+// `catalog-entity.ts`), fired by its changes. Their qualified ids are
+// `catalog.created` / `.updated` / `.deleted`.
+export const systemCreatedTrigger = defineEntityTrigger({
+  entity: catalogSystemEntity,
   id: "created",
-  displayName: "System Created",
+  label: "System created",
   description: "Fires when a new system is added to the catalog",
   category: "Catalog",
   icon: "Activity",
   payloadSchema: systemCreatedPayloadSchema,
-  setup: makeEntityDrivenTriggerSetup<
-    z.infer<typeof systemCreatedPayloadSchema>
-  >(),
+  toPayload: catalogLiveSystemChangeToPayload,
   contextKey: (p) => p.systemId,
-};
+  when: (changed) => changed.prev === null && changed.next !== null,
+});
 
-export const systemUpdatedTrigger: TriggerDefinition<
-  z.infer<typeof systemUpdatedPayloadSchema>
-> = {
+export const systemUpdatedTrigger = defineEntityTrigger({
+  entity: catalogSystemEntity,
   id: "updated",
-  displayName: "System Updated",
+  label: "System updated",
   description: "Fires when a system's name, description, or metadata changes",
   category: "Catalog",
   icon: "Activity",
   payloadSchema: systemUpdatedPayloadSchema,
-  setup: makeEntityDrivenTriggerSetup<
-    z.infer<typeof systemUpdatedPayloadSchema>
-  >(),
+  toPayload: catalogLiveSystemChangeToPayload,
   contextKey: (p) => p.systemId,
-};
+  when: (changed) => changed.prev !== null && changed.next !== null,
+});
 
-export const systemDeletedTrigger: TriggerDefinition<
-  z.infer<typeof systemDeletedPayloadSchema>
-> = {
+export const systemDeletedTrigger = defineEntityTrigger({
+  entity: catalogSystemEntity,
   id: "deleted",
-  displayName: "System Deleted",
+  label: "System deleted",
   description: "Fires when a system is removed from the catalog",
   category: "Catalog",
   icon: "Activity",
   payloadSchema: systemDeletedPayloadSchema,
-  setup: makeEntityDrivenTriggerSetup<
-    z.infer<typeof systemDeletedPayloadSchema>
-  >(),
+  toPayload: catalogSystemChangeToPayload,
   contextKey: (p) => p.systemId,
-};
+  when: (changed) => changed.next === null,
+});
 
-export const catalogTriggers: TriggerDefinition<unknown>[] = [
-  systemCreatedTrigger as TriggerDefinition<unknown>,
-  systemUpdatedTrigger as TriggerDefinition<unknown>,
-  systemDeletedTrigger as TriggerDefinition<unknown>,
+/** The catalog system triggers, in the order they are declared on the entity. */
+export const catalogTriggers = [
+  systemCreatedTrigger,
+  systemUpdatedTrigger,
+  systemDeletedTrigger,
 ];
 
 // ─── Action: system.update_metadata ────────────────────────────────────
 
 const systemUpdateMetadataConfigSchema = z.object({
   systemId: configString({
-    "x-options-resolver": CATALOG_SYSTEM_OPTIONS_RESOLVER,
-    "x-searchable": true,
+    "x-resource": { type: catalogResourceTypes.system, action: "read" },
+    "x-help": {
+      summary: "The system whose metadata this step changes.",
+      details:
+        "Pick a fixed system, or switch to a template to change the system the event is about.",
+      example: "{{ trigger.payload.systemId }}",
+    },
   })
     .min(1)
+    .max(200)
     .describe("The system whose metadata to change")
     .meta({ title: "System" }),
   /**
@@ -129,12 +133,28 @@ const systemUpdateMetadataConfigSchema = z.object({
    *   - `merge` (default): shallow-merge — preserves untouched keys.
    *   - `replace`: overwrite the entire metadata object.
    */
-  strategy: z
-    .enum(["merge", "replace"])
+  strategy: withConfigMeta(z.enum(["merge", "replace"]), {
+    "x-enum-labels": {
+      merge: { label: "Merge", description: "Set these keys and keep the others." },
+      replace: { label: "Replace", description: "Overwrite the whole metadata object." },
+    },
+    "x-help": {
+      summary: "Whether the keys below are added to the existing metadata or replace all of it.",
+      details:
+        "merge only touches the keys you list and keeps the rest. replace deletes every key you do not list, so use it only when this step owns the whole metadata object.",
+      example: "merge",
+    },
+  })
     .default("merge")
     .describe("merge = keep other keys and set these; replace = overwrite all metadata"),
-  metadata: z
-    .record(z.string(), z.unknown())
+  metadata: withConfigMeta(z.record(z.string(), z.unknown()), {
+    "x-help": {
+      summary: "The keys and values to write, as a JSON object.",
+      details:
+        "Values may contain {{ }} templates; a templated value is stored as text. With merge, a key you leave out keeps its current value.",
+      example: '{ "incident_severity": "{{ trigger.payload.severity }}" }',
+    },
+  })
     .describe("New metadata key-value pairs"),
 });
 
@@ -143,19 +163,33 @@ export type SystemUpdateMetadataConfig = z.infer<
 >;
 
 const systemRecordArtifactSchema = z.object({
-  systemId: z.string(),
+  systemId: entityRef("catalog.system"),
   systemName: z.string(),
   metadata: z.record(z.string(), z.unknown()),
 });
 
-export type SystemRecordArtifact = z.infer<typeof systemRecordArtifactSchema>;
-
-export const systemRecordArtifactType = {
+export const systemRecordArtifactType = defineArtifactType({
   id: "system_record",
-  displayName: "System Record",
+  label: "System record",
   description: "Snapshot of a system after an automation-driven change",
   schema: systemRecordArtifactSchema,
-} as const;
+});
+
+/**
+ * The metadata a system ends up with. Shared by `execute` and `dryRun` so the
+ * preview can never drift from what is written.
+ */
+export function planMetadataUpdate({
+  existingMetadata,
+  config,
+}: {
+  existingMetadata: Record<string, unknown>;
+  config: Pick<SystemUpdateMetadataConfig, "strategy" | "metadata">;
+}): Record<string, unknown> {
+  return config.strategy === "replace"
+    ? config.metadata
+    : { ...existingMetadata, ...config.metadata };
+}
 
 export interface CatalogActionDeps {
   entityService: EntityService;
@@ -171,13 +205,10 @@ export interface CatalogActionDeps {
 
 export function createCatalogActions(
   deps: CatalogActionDeps,
-): ActionDefinition<unknown, unknown>[] {
-  const updateMetadata: ActionDefinition<
-    SystemUpdateMetadataConfig,
-    SystemRecordArtifact
-  > = {
+): DefinedAction[] {
+  const updateMetadata = defineAction({
     id: "update_metadata",
-    displayName: "Update System Metadata",
+    label: "Update system metadata",
     description:
       "Set or merge metadata keys on a system. Useful for cross-plugin state (e.g. flagging a system from an automation).",
     category: "Catalog",
@@ -186,7 +217,35 @@ export function createCatalogActions(
       version: 1,
       schema: systemUpdateMetadataConfigSchema,
     }),
-    produces: "system_record",
+    produces: systemRecordArtifactType,
+    // Reads the system, writes nothing: reports the metadata diff.
+    dryRun: async ({ config }) => {
+      const existing = await deps.entityService.getSystem(config.systemId);
+      if (!existing) {
+        return dryRunProblems({
+          problems: [`System not found: ${config.systemId}.`],
+        });
+      }
+      const before =
+        (existing.metadata as Record<string, unknown> | null) ?? {};
+      const after = planMetadataUpdate({ existingMetadata: before, config });
+      return dryRunPlan({
+        summary: `Would ${config.strategy} ${Object.keys(config.metadata).length} metadata key(s) on system "${existing.name}".`,
+        payload: {
+          systemId: existing.id,
+          systemName: existing.name,
+          strategy: config.strategy,
+          before,
+          after,
+        },
+        externalId: existing.id,
+        artifact: {
+          systemId: existing.id,
+          systemName: existing.name,
+          metadata: after,
+        },
+      });
+    },
     execute: async ({ config, logger, runId }) => {
       const existing = await deps.entityService.getSystem(config.systemId);
       if (!existing) {
@@ -198,10 +257,7 @@ export function createCatalogActions(
 
       const existingMetadata =
         (existing.metadata as Record<string, unknown> | null) ?? {};
-      const nextMetadata =
-        config.strategy === "replace"
-          ? config.metadata
-          : { ...existingMetadata, ...config.metadata };
+      const nextMetadata = planMetadataUpdate({ existingMetadata, config });
 
       // Drive the update through the reactive `catalog-system` entity (§10.4);
       // the REAL `updateSystem` runs INSIDE `apply`, so `prev` is snapshotted
@@ -258,7 +314,7 @@ export function createCatalogActions(
         },
       };
     },
-  };
+  });
 
-  return [updateMetadata as ActionDefinition<unknown, unknown>];
+  return [updateMetadata];
 }

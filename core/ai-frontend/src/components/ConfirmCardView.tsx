@@ -5,11 +5,10 @@ import { AiApi } from "@checkstack/ai-common";
 import { extractErrorMessage } from "@checkstack/common";
 import { ShieldAlert, Check, X } from "lucide-react";
 import type { ConfirmCard } from "../lib/stream-parser";
-import { DiffView } from "./DiffView";
+import { ProposalPreview } from "./ProposalPreview";
 import {
   toolCardToneStyles,
   toolCardShell,
-  toolCardInset,
   toolCardPill,
 } from "./tool-card-styles";
 
@@ -80,27 +79,19 @@ export function ConfirmCardView({
               </p>
             </div>
           </div>
-          <StatusPill tone={tone}>{card.effect}</StatusPill>
+          <StatusPill status={tone === "down" ? "down" : "degraded"}>{card.effect}</StatusPill>
         </div>
 
-        {/* For an update we show the before -> after diff (what changes);
-            otherwise the full ready-to-apply payload (what will be created). */}
-        <div className={cn(toolCardInset, "overflow-hidden")}>
-          <p className="px-2 pt-2 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
-            Preview
-          </p>
-          {card.diff && card.diff.length > 0 ? (
-            <div className="max-h-72 overflow-auto p-2 pt-1">
-              <DiffView diff={card.diff} />
-            </div>
-          ) : (
-            <pre className="max-h-48 overflow-auto p-2 pt-1 text-xs">
-              {JSON.stringify(card.payload, null, 2)}
-            </pre>
-          )}
-        </div>
+        {/* For an update the before -> after diff (what changes); otherwise
+            readable rows of what will be created. Raw JSON only behind "Raw". */}
+        <ProposalPreview
+          heading="Preview"
+          details={card.details}
+          diff={card.diff}
+          raw={card.payload}
+        />
 
-        {error ? <p className="text-xs text-status-down">{error}</p> : null}
+        {error ? <p className="text-xs text-status-down-text">{error}</p> : null}
         {state === "pending" ? (
           <div className="flex gap-2">
             <Button
@@ -114,7 +105,7 @@ export function ConfirmCardView({
             </Button>
             <Button
               size="sm"
-              variant="outline"
+              variant="secondary"
               disabled={applyMutation.isPending}
               onClick={onDecline}
             >
@@ -127,13 +118,13 @@ export function ConfirmCardView({
             className={cn(
               toolCardPill,
               state === "applied"
-                ? toolCardToneStyles.ok.pill
+                ? toolCardToneStyles.ok.text
                 : "bg-surface-inset text-muted-foreground",
             )}
           >
             <span
               className={cn(
-                "size-1.5 rounded-full",
+                "size-1.5 rounded-sm",
                 state === "applied"
                   ? toolCardToneStyles.ok.dot
                   : "bg-muted-foreground",

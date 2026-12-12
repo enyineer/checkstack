@@ -12,7 +12,8 @@ The `telemetry` platform plugin owns a signal-agnostic source/sink abstraction. 
 
 ```text
 core/telemetry-common    → signal model, normalized record schemas, source instance
-                           schemas, RPC contract, access rules, SourceConfigSlot
+                           schemas, RPC contract, access rules, stream settings
+                           form helpers, the telemetry.sample-rate field kind
 core/telemetry-backend   → telemetrySourceExtensionPoint + telemetrySinkExtensionPoint,
                            source instance storage/service/router, pull reconciler,
                            webhook mounting, config-secret channel, guarded fetch
@@ -36,20 +37,23 @@ import {
   defineTelemetrySourceType,
   telemetrySourceExtensionPoint,
 } from "@checkstack/telemetry-backend";
-import { configString } from "@checkstack/backend-api";
+import { Versioned, configString } from "@checkstack/backend-api";
 import { z } from "zod";
 
 const cloudwatchSource = defineTelemetrySourceType({
   id: "cloudwatch",
-  displayName: "AWS CloudWatch",
+  label: "AWS CloudWatch",
   description: "Polls CloudWatch log groups and metric namespaces",
   icon: "Cloud",
   signals: ["logs", "metrics"],
-  configSchema: z.object({
-    region: z.string(),
-    logGroup: z.string().optional(),
-    // Marked x-secret: encrypted at rest, masked in the editor, never read back.
-    secretAccessKey: configString({ "x-secret": true }),
+  config: new Versioned({
+    version: 1,
+    schema: z.object({
+      region: z.string().max(64).describe("AWS region, e.g. eu-west-1."),
+      logGroup: z.string().max(512).optional().describe("Log group to poll."),
+      // Marked x-secret: encrypted at rest, masked in the editor, never read back.
+      secretAccessKey: configString({ "x-secret": true }).describe("AWS secret access key."),
+    }),
   }),
   pull: {
     defaultIntervalSeconds: 60,
@@ -65,7 +69,7 @@ const cloudwatchSource = defineTelemetrySourceType({
 // In the plugin's register():
 env
   .getExtensionPoint(telemetrySourceExtensionPoint)
-  .registerSourceType(cloudwatchSource, pluginMetadata);
+  .register(cloudwatchSource);
 ```
 
 A source type implements at least one of five seams:
@@ -78,7 +82,7 @@ A source type implements at least one of five seams:
 
 Rules the platform enforces for you:
 
-- `ctx.config` is always validated against `configSchema` before a seam runs; secrets are resolved just-in-time from encrypted storage. A config schema whose `x-secret` fields are nested or reject the platform's storage markers fails at boot, not at run time.
+- `ctx.config` is always validated against `config` before a seam runs; secrets are resolved just-in-time from encrypted storage. A config schema whose `x-secret` fields are nested or reject the platform's storage markers fails at boot, not at run time.
 - `ctx.fetch` (pull seam) is SSRF-guarded and pins each connection to the validated IP (see [guarded outbound HTTP](/checkstack/developer-guide/security/guarded-fetch/)). Use it for every config-derived URL; the global `fetch` is not guarded.
 - An instance may bind a subset of `signals`; `sink.emit` for an unbound signal is a counted no-op (`bound: false`).
 
@@ -89,12 +93,12 @@ A `push` source type keeps its own inbound endpoint - the OWNING plugin serves O
 ```ts
 const otlpMetrics = defineTelemetrySourceType({
   id: "push",
-  displayName: "Push (OTLP / native)",
+  label: "Push (OTLP / native)",
   description: "Ship metrics over OTLP/HTTP or the native JSON endpoint",
   icon: "Upload",
   signals: ["metrics"],
   // Empty config: the platform Sources section is the only ingest surface.
-  configSchema: z.object({}),
+  config: new Versioned({ version: 1, schema: z.object({}) }),
   push: {
     // Stable per type; the only routing hint a raw token exposes. Existing
     // shippers keep their historical prefix across the platform migration.
@@ -231,6 +235,46 @@ Two built-ins ship from inside the platform (registered through the same source 
 - **log-to-metric** (`telemetry.log-to-metric`, `core/telemetry-backend/src/derive-sources/log-to-metric.ts`): `fromSignal: "logs"`, `signals: ["metrics"]`. Folds matching log lines into counter-delta or gauge metric points (a `count` mode or an `extractNumber` mode).
 - **log-to-trace** (`telemetry.log-to-trace`, `core/telemetry-backend/src/derive-sources/log-to-trace.ts`): `fromSignal: "logs"`, `signals: ["traces"]`. Synthesizes `internal` spans from logs that carry a valid W3C trace id and span id.
 
+### Feeding derive sources (`telemetryDeriveTapExtensionPoint`)
+
+A derive source can only consume a signal whose owning plugin connects a tap. The tap is the seam that hands each committed flush to the platform's derive dispatcher. Use `telemetryDeriveTapExtensionPoint` when you OWN a signal's sink (for example a logs or traces store) and want derive sources over it. A plugin that never connects a tap simply has no derive sources over its signal, so the seam is opt-in per signal. Source-type authors do not use it: they declare `derive.fromSignal` and are fed by the dispatcher.
+
+```ts
+export interface TelemetryDeriveTapExtensionPoint {
+  register(
+    input: {
+      /** The signal whose flushed batches the caller will dispatch. */
+      signal: TelemetrySignal;
+      /** Called once with the dispatch function when the dispatcher exists. */
+      onReady(dispatch: TelemetryDeriveDispatch): void;
+    },
+    meta: PluginMetadata,
+  ): void;
+}
+
+export type TelemetryDeriveDispatch = (input: {
+  streamId: string;
+  // An array, or a lazy thunk the dispatcher materializes only when at least
+  // one enabled derive instance matches the stream.
+  records: readonly TelemetryRecord<TelemetrySignal>[] | (() => readonly TelemetryRecord<TelemetrySignal>[]);
+}) => Promise<void>;
+```
+
+Call `register` (on `telemetryDeriveTapExtensionPoint`) in `register()` or `init()`, keep the dispatch function in a holder, and call it AFTER your flush commits. The logs plugin does exactly this:
+
+```ts
+const deriveTap = createLogDeriveTap();
+env.getExtensionPoint(telemetryDeriveTapExtensionPoint).register(
+  { signal: "logs", onReady: (dispatch) => deriveTap.connect(dispatch) },
+  pluginMetadata,
+);
+
+// In the ingest pipeline, post-commit:
+await deriveTap.onDeriveFlush({ streamId, lines });
+```
+
+Pass `records` as a thunk when mapping your storage rows to normalized records is not free: a stream with no derive source then pays nothing. The dispatcher isolates errors, so a failing deriver never breaks your ingest.
+
 ## Reference source types
 
 The two satellite-capable pull types below are the reference implementations for the pull seam plus `supportsSatellite`:
@@ -243,9 +287,12 @@ The two satellite-capable pull types below are the reference implementations for
 ```ts
 import { telemetrySinkExtensionPoint } from "@checkstack/telemetry-backend";
 
-env.getExtensionPoint(telemetrySinkExtensionPoint).registerSink(
+env.getExtensionPoint(telemetrySinkExtensionPoint).register(
   {
     signal: "logs",
+    // Required: the qualified ReBAC type of this signal's streams. The
+    // team-grant backfill reads a bound stream's grants under this type.
+    streamResourceType: logstreamResourceTypes.stream,
     assertBindable: async ({ streamId, user }) => {
       // Throw FORBIDDEN unless `user` may MANAGE the stream (global rule or
       // team grant). The check lives HERE because only the owning plugin
@@ -267,9 +314,14 @@ A sink's `write` runs on machine paths with no user context: authorization happe
 
 Both logstream and metricstream build `assertBindable` / `describeStream` / `listBindableStreams` from the shared `createStreamBindAuthorizer` factory in `telemetry-backend/src/sink-guards.ts`, so the manage-on-stream rule (service bypass, global rule, then a per-resource team-grant filter via `auth.listAccessibleObjectIds`) lives in ONE place and the two sinks cannot drift.
 
+
 ## Source instances and RLAC
 
 Source instances are their own team-scopable resource (`telemetry.source`). Creating or re-binding an instance additionally requires manage on every bound stream, enforced through `assertBindable`. Secrets in the instance config are stored via the platform's internal secrets service and read back omitted, with `storedSecretFields` driving the editor's keep-existing semantics.
+
+### Input limits
+
+Every request id is a bounded string (`ResourceIdSchema`: 1 to 255 characters), names are capped at 255 characters, descriptions at 2000, and `intervalSeconds` must be an integer from 1 to 86400. Every field an API or AI caller sets carries a `.describe()` text. A stream's `environmentId` must be the id of an environment that exists in the catalog (find it with `catalog.listEnvironments`); an unknown id is rejected with `BAD_REQUEST`, and `null` or omitted means all environments.
 
 ## Frontend embedding
 
@@ -281,14 +333,32 @@ import { StreamSourcesSection } from "@checkstack/telemetry-frontend";
 <StreamSourcesSection signal="metrics" streamId={stream.id} />
 ```
 
-The section self-hides while no source types exist for the signal, so streams show no empty shell on installations without source plugins. A source plugin can replace the generic schema-driven config form with a bespoke editor by filling `SourceConfigSlot` for its `sourceTypeId`.
+The section self-hides while no source types exist for the signal, so streams show no empty shell on installations without source plugins. The config section renders the type's `configSchema` with its field hints: labels, durations, labelled enums, `hiddenWhen` and caller-scoped `field.resource` pickers. There is no per-type editor slot. When one field needs its own control, define a field kind (`defineFieldKind`) in your `*-common` and contribute its renderer through `FieldRendererSlot`, so the same field renders the same way in every form and stays described for agents.
+
+```ts
+// The input stream of a derive source: a caller-scoped picker of the log
+// streams the caller may manage, with no bespoke editor.
+inputStreamId: field
+  .resource({
+    type: DERIVE_INPUT_LOG_STREAM_TYPE, // foreignResourceType({ qualified: "logstream.stream" })
+    action: "manage",
+    label: "Input log stream",
+  })
+  .max(100),
+```
+
+The dialogs validate before saving and show each problem at its field (`validateSourceEditor`): the name, the config form (its fields show their own messages), the poll interval (a duration input in seconds, at least the type's `minIntervalSeconds`) and the signal routing.
 
 The add/edit dialogs drive routing through a **multi-signal binding editor**: one stream picker per signal the selected type emits, each fed by `listBindableStreams({ signal })` (the streams the caller may manage). A signal can be left unrouted as long as one binding remains. When opened from a stream section, the embedding stream presets the matching signal; a single-signal type opened this way collapses to that preset with no extra interaction. Editing keeps a bound-but-no-longer-listable stream visible as a synthetic option so a save never silently drops it.
 
-A global **Sources page** (`telemetryRoutes.routes.sources`, under the Telemetry nav group) lists every source instance the caller may read, across all streams and signals, with per-row enable/edit/rotate/delete gated on the caller's manage grant. Its "Add source" opens the full catalog with no preset binding. The read DTO carries `bindingStreamNames` - the target stream's display name per signal, resolved by the owning sinks in one batched `describeStreams` lookup per signal (a sink without the batch method falls back to grouped per-id `describeStream`). The routing column shows that name next to each signal badge, falling back to the stream id in the tooltip when a stream no longer resolves.
+A global **Sources page** (`telemetryRoutes.routes.sources`, **Settings > Organization > Telemetry**, `/settings/telemetry`) lists every source instance the caller may read, across all streams and signals, with per-row enable/edit/delete gated on the caller's manage grant, "Test connection" gated on `telemetry.source.operate` (a team grant gives it at manage level), and rotating a push token or webhook secret gated on the admin rule `telemetry.source-credential.manage` (global; a team grant alone does not rotate a credential). Its "Add source" opens the full catalog with no preset binding. The read DTO carries `bindingStreamNames` - the target stream's display name per signal, resolved by the owning sinks in one batched `describeStreams` lookup per signal (a sink without the batch method falls back to grouped per-id `describeStream`). The routing column shows that name next to each signal badge, falling back to the stream id in the tooltip when a stream no longer resolves.
 
 ## Satellite execution
 
 Pull-mode types can declare `supportsSatellite: true`, and a source instance can then bind a `satelliteId` to execute at the edge instead of on core. The platform owns a generic `telemetry-pull` satellite capability (`core/telemetry-backend/src/satellite/pull-capability.ts`): per-satellite config push (secrets never ride the config - the agent fetches them just-in-time per field over the authenticated socket), binding-authorized batch re-ingestion through the same sinks, per-instance status mirroring, and an authorship guard (`assertSatellitePullBindable`, `core/telemetry-backend/src/satellite/binding-auth.ts`) that stops a stream manager from binding a source to a satellite they cannot READ. For the channel mechanics see [satellite telemetry](/checkstack/developer-guide/backend/satellite-telemetry/).
 
 One constraint is inherent to satellites: the agent only runs code statically compiled into the satellite build. A satellite-capable source type therefore ships a pure `SatellitePullExecutor` (`@checkstack/telemetry-common`) whose parsing logic lives in a browser-safe `*-common` leaf, and the executor is registered in the agent's executor registry (`core/satellite/src/telemetry/pull/executors.ts`, `registerBuiltinPullExecutors`) keyed by the qualified source type id. Config pushed for a source type with no registered executor produces a per-instance status error on the satellite, never a crash. Both built-in executors (Prometheus scrape, Kubernetes events) live in `core/satellite/src/telemetry/pull/` because they wrap the SSRF egress guard from `@checkstack/backend-api`, which a `*-common` leaf must not import; each reuses its pure parsing and mapping driver from the owning `*-common` package (`metricstream-common`'s text parser and shaping, `k8s-events-common`'s list-and-map driver), so core and agent share one implementation.
+
+## AI agents
+
+Agents create sources with `telemetry.createSource` after reading `telemetry.listSourceTypes`, which serves each type's signals, modes and config as JSON Schema (`configSchema`). telemetry-backend contributes the guidance section `telemetry.sources` ("Adding telemetry sources", `core/telemetry-backend/src/ai-guidance.ts`): discover the type from the live list, pick a stream per signal with `telemetry.listBindableStreams`, test a pull source with `telemetry.testSourceConfig` before saving, write credentials as `${{ secrets.NAME }}` references, then create. It names only telemetry tools; the stream plugins' create tools are found through tool search.

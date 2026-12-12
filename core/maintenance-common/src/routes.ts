@@ -1,35 +1,28 @@
-import { createRoutes } from "@checkstack/common";
+import { createRoutes, IaNodes } from "@checkstack/common";
+import { maintenanceMessages } from "./messages";
 
 /**
  * Route definitions for the maintenance plugin.
- * Import and use these routes in both frontend plugins and for link generation.
  *
- * @example Frontend plugin usage
- * ```tsx
- * import { maintenanceRoutes } from "@checkstack/maintenance-common";
- *
- * createFrontendPlugin({
- *   routes: [
- *     { route: maintenanceRoutes.routes.config, element: <ConfigPage /> },
- *   ],
- * });
- * ```
- *
- * @example Link generation
- * ```tsx
- * import { maintenanceRoutes } from "@checkstack/maintenance-common";
- * import { usePluginRoute } from "@checkstack/frontend-api";
- *
- * const getRoute = usePluginRoute();
- * <Link to={getRoute(maintenanceRoutes.routes.config)}>Maintenances</Link>
- * ```
+ * The per-system history page (`/systems/:systemId/maintenance`) is now a
+ * section of the system hub's Incidents tab; catalog redirects the old URLs
+ * (`/systems/:systemId/maintenance`, `/maintenance/system/:systemId/history`).
  */
 export const maintenanceRoutes = createRoutes("maintenance", {
-  // Public, read-gated overview of maintenances. Anonymous holds
-  // `maintenance.read` by default, so this is reachable logged-out (unlike
-  // `config`, which is manage-gated). Registered as nav for everyone.
-  overview: "/",
-  config: "/config",
-  systemHistory: "/system/:systemId/history",
-  detail: "/:maintenanceId",
+  overview: {
+    path: "/",
+    ia: {
+      parent: IaNodes.incidents,
+      icon: "Wrench",
+      label: maintenanceMessages.maintenance,
+      order: 1,
+    },
+    // The former management page folded into the index (the query is kept,
+    // so `?action=create&systemId=` still opens the editor).
+    legacy: ["/maintenance/config"],
+  },
+  detail: {
+    path: "/:maintenanceId",
+    ia: { parentRoute: "overview", label: maintenanceMessages.maintenanceWindow },
+  },
 });

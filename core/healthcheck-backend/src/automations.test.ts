@@ -2,9 +2,10 @@
  * Behaviour tests for the healthcheck automation triggers + actions.
  */
 import { describe, expect, it, mock } from "bun:test";
+import { toJsonSchema } from "@checkstack/backend-api";
 import type { Logger, RpcClient } from "@checkstack/backend-api";
 import type { QueueManager } from "@checkstack/queue-api";
-import { createMockLogger } from "@checkstack/test-utils-backend";
+import { createMockLogger, createMockRpcClient } from "@checkstack/test-utils-backend";
 
 import {
   assignmentArtifactType,
@@ -12,6 +13,7 @@ import {
   createHealthCheckActions,
   type HealthCheckActionDeps,
   healthCheckTriggers,
+  healthEntityTriggers,
   systemDegradedTrigger,
   systemHealthChangedTrigger,
   systemHealthyTrigger,
@@ -29,22 +31,18 @@ const ctxBase = {
   getService: async <T,>(): Promise<T> => {
     throw new Error("not used");
   },
-  rpcClient: { forPlugin: () => ({}) } as unknown as RpcClient,
+  rpcClient: createMockRpcClient(),
 };
 
 describe("healthcheck triggers", () => {
-  it("exposes four triggers in a stable order", () => {
-    expect(healthCheckTriggers).toHaveLength(4);
+  it("exposes the three entity triggers and the hook-backed one in a stable order", () => {
+    expect(healthEntityTriggers).toEqual([
+      systemDegradedTrigger,
+      systemHealthyTrigger,
+      systemHealthChangedTrigger,
+    ]);
+    expect(healthCheckTriggers).toHaveLength(1);
     expect(healthCheckTriggers[0]).toBe(
-      systemDegradedTrigger as unknown as (typeof healthCheckTriggers)[number],
-    );
-    expect(healthCheckTriggers[1]).toBe(
-      systemHealthyTrigger as unknown as (typeof healthCheckTriggers)[number],
-    );
-    expect(healthCheckTriggers[2]).toBe(
-      systemHealthChangedTrigger as unknown as (typeof healthCheckTriggers)[number],
-    );
-    expect(healthCheckTriggers[3]).toBe(
       checkFailedTrigger as unknown as (typeof healthCheckTriggers)[number],
     );
   });
@@ -320,5 +318,142 @@ describe("healthcheck.disable_assignment", () => {
     if (!result.success) return;
     expect((result.artifact as { enabled: boolean }).enabled).toBe(false);
     expect(service.setMock).toHaveBeenCalledWith("sys-1", "cfg-1", false);
+  });
+});
+
+// ─── dry runs ──────────────────────────────────────────────────────────
+
+function dryRunSetup(args: { assigned: boolean; enabled?: boolean }) {
+  const setAssignmentEnabled = mock(async () => true);
+  const resolveEnqueueEnvironmentIds = mock(async () => ["env-1", "env-2"]);
+  const service = {
+    setAssignmentEnabled,
+    resolveEnqueueEnvironmentIds,
+    getSystemAssociations: mock(async () =>
+      args.assigned
+        ? [
+            {
+              configurationId: "cfg-1",
+              configurationName: "HTTP check",
+              enabled: args.enabled ?? true,
+            },
+          ]
+        : [],
+    ),
+  } as unknown as HealthCheckService;
+  const { queueManager, enqueueMock } = makeQueueManager();
+  const emitHook = mock(async (_hook: unknown, _payload: unknown) => {});
+  const actions = createHealthCheckActions({
+    service,
+    queueManager,
+    catalogClient: catalogClientStub,
+    emitHook: emitHook as never,
+  });
+  return { actions, setAssignmentEnabled, enqueueMock, emitHook };
+}
+
+const dryCtx = {
+  ...ctxBase,
+  consumedArtifacts: {},
+  config: { systemId: "sys-1", configurationId: "cfg-1" } as never,
+};
+
+describe("healthcheck.run_now dry run", () => {
+  it("lists the jobs it would enqueue and enqueues none", async () => {
+    const { actions, enqueueMock } = dryRunSetup({ assigned: true });
+    const result = await actions[0]!.dryRun!(dryCtx);
+    expect(result.success).toBe(true);
+    expect(result.dryRun?.summary).toContain("2 one-off run(s)");
+    expect(result.dryRun?.payload).toEqual({
+      queue: expect.any(String),
+      jobs: [
+        { configId: "cfg-1", systemId: "sys-1", environmentId: "env-1" },
+        { configId: "cfg-1", systemId: "sys-1", environmentId: "env-2" },
+      ],
+    });
+    expect(enqueueMock).not.toHaveBeenCalled();
+  });
+
+  it("reports a missing assignment", async () => {
+    const { actions, enqueueMock } = dryRunSetup({ assigned: false });
+    const result = await actions[0]!.dryRun!(dryCtx);
+    expect(result.success).toBe(false);
+    expect(result.error).toContain("Assignment not found");
+    expect(enqueueMock).not.toHaveBeenCalled();
+  });
+});
+
+describe("healthcheck enable/disable assignment dry run", () => {
+  it("reports before -> after for enable and writes nothing", async () => {
+    const { actions, setAssignmentEnabled, emitHook } = dryRunSetup({
+      assigned: true,
+      enabled: false,
+    });
+    const result = await actions[1]!.dryRun!(dryCtx);
+    expect(result.success).toBe(true);
+    expect(result.dryRun?.payload).toEqual({
+      systemId: "sys-1",
+      configurationId: "cfg-1",
+      before: { enabled: false },
+      after: { enabled: true },
+    });
+    expect(setAssignmentEnabled).not.toHaveBeenCalled();
+    expect(emitHook).not.toHaveBeenCalled();
+  });
+
+  it("reports before -> after for disable and a no-op when already disabled", async () => {
+    const { actions, setAssignmentEnabled } = dryRunSetup({
+      assigned: true,
+      enabled: false,
+    });
+    const result = await actions[2]!.dryRun!(dryCtx);
+    expect(result.dryRun?.summary).toContain("already disabled");
+    expect(setAssignmentEnabled).not.toHaveBeenCalled();
+  });
+
+  it("reports a missing assignment for both toggles", async () => {
+    const { actions, setAssignmentEnabled } = dryRunSetup({ assigned: false });
+    for (const index of [1, 2]) {
+      const result = await actions[index]!.dryRun!(dryCtx);
+      expect(result.success).toBe(false);
+      expect(result.error).toContain("Assignment not found");
+    }
+    expect(setAssignmentEnabled).not.toHaveBeenCalled();
+  });
+});
+
+
+/**
+ * The fields of an action's served config JSON Schema that carry no `x-help`
+ * with a summary. The form and AI agents both read the served schema.
+ */
+function fieldsWithoutHelp({
+  schema,
+  fields,
+}: {
+  schema: unknown;
+  fields: string[];
+}): string[] {
+  const json = toJsonSchema(schema as never) as {
+    properties: Record<string, Record<string, unknown>>;
+  };
+  return fields.filter((field) => {
+    const help = json.properties[field]?.["x-help"] as
+      | { summary?: unknown }
+      | undefined;
+    return typeof help?.summary !== "string" || help.summary.length === 0;
+  });
+}
+
+describe("health-check actions config field help", () => {
+  it("serves x-help in the config JSON Schema for fields that need explaining", () => {
+    const [runNow, enable] = createHealthCheckActions({} as never);
+    const cases = [
+      { schema: runNow!.config.schema, fields: ["systemId", "configurationId"] },
+      { schema: enable!.config.schema, fields: ["systemId", "configurationId"] },
+    ];
+    for (const { schema, fields } of cases) {
+      expect(fieldsWithoutHelp({ schema, fields })).toEqual([]);
+    }
   });
 });

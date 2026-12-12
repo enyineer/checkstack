@@ -1,0 +1,109 @@
+/**
+ * Automation outcome over the `slo` entity: "Error budget drops below X%"
+ * with its condition "Error budget is below X%".
+ *
+ * An objective is anchored to its system. The `slo` entity is mutated
+ * wherever the budget is recalculated (downtime opened / closed / split, the
+ * daily snapshot), so a crossing is detected on the next such write rather
+ * than by polling. Objectives are not per environment, so the outcome accepts
+ * no environment dimension.
+ *
+ * Outcome ids are persisted (stored automations name them): never rename or
+ * remove one.
+ */
+import { z } from "zod";
+import { Versioned } from "@checkstack/backend-api";
+import {
+  defineOutcome,
+  type AutomationOutcomeExtensionPoint,
+  type DefinedOutcome,
+  type OutcomeAnchor,
+  type TargetDimension,
+} from "@checkstack/automation-backend";
+import { sloEntity, type SloEntityState } from "./slo-entity";
+
+/** Local outcome ids (qualified to `slo.<id>` on registration). */
+export const SLO_OUTCOME_IDS = {
+  errorBudgetBelow: "error_budget_below",
+} as const;
+
+const SLO_TARGET_DIMENSIONS: ReadonlyArray<TargetDimension> = [
+  "systems",
+  "groups",
+  "teams",
+];
+
+export const errorBudgetBelowParamsSchema = z.object({
+  percent: z
+    .number()
+    .min(0)
+    .max(100)
+    .default(25)
+    .describe("Remaining error budget, in percent, the outcome triggers below."),
+});
+export type ErrorBudgetBelowParams = z.infer<
+  typeof errorBudgetBelowParamsSchema
+>;
+
+/** What the SLO outcome reads beyond the entity state. */
+export interface SloOutcomeDeps {
+  /** Objective ids per system; systems without one are absent. */
+  listObjectiveIdsBySystems(
+    systemIds: string[],
+  ): Promise<Map<string, string[]>>;
+}
+
+export function anchorSloObjective({
+  state,
+}: {
+  state: SloEntityState;
+}): OutcomeAnchor {
+  return { systemIds: [state.systemId] };
+}
+
+/** Whether the remaining budget is strictly below the threshold. */
+export function isBudgetBelow({
+  state,
+  params,
+}: {
+  state: SloEntityState;
+  params: ErrorBudgetBelowParams;
+}): boolean {
+  return state.budgetRemainingPercent < params.percent;
+}
+
+export function createErrorBudgetBelowOutcome(
+  deps: SloOutcomeDeps,
+): DefinedOutcome {
+  return defineOutcome({
+    entity: sloEntity,
+    id: SLO_OUTCOME_IDS.errorBudgetBelow,
+    shape: "state",
+    domain: "slo",
+    targetDimensions: SLO_TARGET_DIMENSIONS,
+    label: "Error budget drops below X%",
+    conditionLabel: "Error budget is below X%",
+    description:
+      "Fires when a service level objective's (SLO) remaining error budget drops below a percentage. Evaluated on every downtime change and at least every 5 minutes while downtime is ongoing.",
+    keywords: ["budget burn", "reliability target at risk", "SLO breach"],
+    icon: "Gauge",
+    params: new Versioned({ version: 1, schema: errorBudgetBelowParamsSchema }),
+    anchor: ({ state }) => anchorSloObjective({ state }),
+    holds: ({ state, params }) => isBudgetBelow({ state, params }),
+    instancesFor: async ({ systemIds }) => {
+      const bySystem = await deps.listObjectiveIdsBySystems([...systemIds]);
+      return [...bySystem.values()].flat();
+    },
+  });
+}
+
+/** Register the SLO outcome through the automation outcome point. */
+export function registerSloOutcomes({
+  outcomes,
+  deps,
+}: {
+  outcomes: AutomationOutcomeExtensionPoint;
+  deps: SloOutcomeDeps;
+}): void {
+  outcomes.register(createErrorBudgetBelowOutcome(deps));
+}

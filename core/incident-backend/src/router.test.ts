@@ -1,12 +1,15 @@
 import { describe, it, expect, mock } from "bun:test";
 import { call } from "@orpc/server";
-import { createMockRpcContext, type RpcContext } from "@checkstack/backend-api";
+import { type RpcContext } from "@checkstack/backend-api";
+import { createMockRpcContext } from "@checkstack/test-utils-backend";
 import { createRouter } from "./router";
+import { incidentAlertType, incidentTarget } from "@checkstack/incident-common";
+import { catalogSystemTarget } from "@checkstack/catalog-common";
 
 /**
  * Bulk-action authorization + per-id partial-success tests for the incident
  * router. These drive the REAL `bulkDeleteIncidents` / `bulkResolveIncidents`
- * procedures through `call`, so the platform `bulkManage` middleware runs and
+ * procedures through `call`, so the platform `bulk` middleware runs and
  * pre-partitions `input.ids` into the caller's authorized subset BEFORE the
  * handler. We assert:
  *   - only authorized ids are ever passed to the service (denied ids are never
@@ -20,6 +23,8 @@ import { createRouter } from "./router";
 
 interface FakeIncident {
   id: string;
+  number: number;
+  reference: string;
   title: string;
   description?: string;
   status: string;
@@ -36,6 +41,8 @@ interface FakeIncident {
 function makeIncident(id: string, status = "investigating"): FakeIncident {
   return {
     id,
+    number: 1,
+    reference: "INC-1",
     title: `Incident ${id}`,
     status,
     severity: "major",
@@ -71,24 +78,33 @@ function buildRouter() {
     PRESENT.has(input.id) ? makeIncident(input.id) : undefined,
   );
 
-  // Existence only - the READ post-filter is the platform middleware's job,
-  // which is exactly what the resolveIncidentRefs tests below prove.
+  // Existence only - the READ scope comes from the platform middleware, which
+  // is exactly what the resolveIncidentRefs tests below prove.
   const findExistingIncidentIds = mock(async (ids: string[]) =>
     ids.filter((id) => PRESENT.has(id)),
   );
 
+  // INC-1 -> inc-ok, INC-2 -> inc-throw; any other number is unknown.
+  const findIncidentIdByNumber = mock(async (n: number) =>
+    n === 1 ? "inc-ok" : n === 2 ? "inc-throw" : undefined,
+  );
+
   const service = {
     getIncident,
+    findIncidentIdByNumber,
     deleteIncident,
     resolveIncident,
     updateIncident,
     findExistingIncidentIds,
+    listSystemIdsByIncident: async () => new Map<string, string[]>(),
   } as unknown as Parameters<typeof createRouter>[0]["service"];
 
   const invalidateForMutation = mock(async () => {});
   const broadcast = mock(async () => {});
   const emit = mock(async () => {});
-  const notifyForSubscription = mock(async () => {});
+  const notifyFollowers = mock(async () => {});
+  const removeNotificationResource = mock(async () => ({ removedFollows: 0 }));
+  const upsertNotificationResource = mock(async () => ({ success: true }));
   const getSystem = mock(async () => undefined);
   const getUserById = mock(async () => undefined);
 
@@ -104,27 +120,38 @@ function buildRouter() {
     catalogClient: { getSystem } as unknown as Parameters<
       typeof createRouter
     >[0]["catalogClient"],
-    notificationClient: { notifyForSubscription } as unknown as Parameters<
+    notificationClient: {
+      notifyFollowers,
+      removeNotificationResource,
+      upsertNotificationResource,
+    } as unknown as Parameters<
       typeof createRouter
     >[0]["notificationClient"],
     authClient: { getUserById } as unknown as Parameters<
       typeof createRouter
     >[0]["authClient"],
     logger: createMockRpcContext().logger,
-    cache: { invalidateForMutation } as unknown as Parameters<
+    cache: {
+      invalidateForMutation,
+      wrapIncident: (_id: string, load: () => Promise<unknown>) => load(),
+    } as unknown as Parameters<
       typeof createRouter
     >[0]["cache"],
   });
 
   return {
     router,
+    getIncident,
+    findIncidentIdByNumber,
     deleteIncident,
     resolveIncident,
     updateIncident,
     findExistingIncidentIds,
     emit,
     invalidateForMutation,
-    notifyForSubscription,
+    notifyFollowers,
+    removeNotificationResource,
+    upsertNotificationResource,
   };
 }
 
@@ -140,6 +167,8 @@ function teamScopedContext(granted: string[]): RpcContext {
       ...base.auth,
       listAccessibleObjectIds: (p: { objectIds: string[] }) =>
         Promise.resolve(p.objectIds.filter((id) => granted.includes(id))),
+      resolveReadScope: () =>
+        Promise.resolve({ kind: "ids" as const, ids: granted }),
     },
   };
 }
@@ -167,6 +196,23 @@ describe("incident router bulkDeleteIncidents", () => {
     expect(deletedIds).toContain("inc-ok");
   });
 
+  it("removes the follows of each deleted incident, and only those", async () => {
+    const { router, removeNotificationResource } = buildRouter();
+    const ctx = teamScopedContext(["inc-ok", "inc-missing", "inc-throw"]);
+
+    await call(
+      router.bulkDeleteIncidents,
+      { ids: ["inc-ok", "inc-missing", "inc-throw", "inc-forbidden"] },
+      { context: ctx },
+    );
+
+    expect(removeNotificationResource).toHaveBeenCalledTimes(1);
+    expect(removeNotificationResource).toHaveBeenCalledWith({
+      targetTypeId: incidentTarget.targetTypeId,
+      resourceKey: "inc-ok",
+    });
+  });
+
   it("reports every id forbidden when the caller has no grants at all", async () => {
     const { router, deleteIncident } = buildRouter();
     const ctx = teamScopedContext([]); // no grants
@@ -183,8 +229,29 @@ describe("incident router bulkDeleteIncidents", () => {
 });
 
 describe("incident router resolveIncident notification", () => {
-  it("carries the resolution note into the subscriber notification body", async () => {
-    const { router, notifyForSubscription } = buildRouter();
+  it("notifies followers of the incident with its affected systems as parents", async () => {
+    const { router, notifyFollowers } = buildRouter();
+    const ctx = teamScopedContext(["inc-ok"]);
+
+    await call(router.resolveIncident, { id: "inc-ok" }, { context: ctx });
+
+    const payload = (
+      notifyFollowers.mock.calls[0] as unknown[] | undefined
+    )?.[0] as { alertTypeId?: string; about?: unknown } | undefined;
+    expect(payload?.alertTypeId).toBe(incidentAlertType.alertTypeId);
+    expect(payload?.about).toEqual([
+      {
+        targetTypeId: incidentTarget.targetTypeId,
+        resourceKey: "inc-ok",
+        parents: [
+          { targetTypeId: catalogSystemTarget.targetTypeId, resourceKey: "sys-1" },
+        ],
+      },
+    ]);
+  });
+
+  it("carries the resolution note into the follower notification body", async () => {
+    const { router, notifyFollowers } = buildRouter();
     const ctx = teamScopedContext(["inc-ok"]);
 
     await call(
@@ -193,12 +260,12 @@ describe("incident router resolveIncident notification", () => {
       { context: ctx },
     );
 
-    expect(notifyForSubscription).toHaveBeenCalledTimes(1);
+    expect(notifyFollowers).toHaveBeenCalledTimes(1);
     const payload = (
-      notifyForSubscription.mock.calls[0] as unknown[] | undefined
+      notifyFollowers.mock.calls[0] as unknown[] | undefined
     )?.[0] as { body?: string } | undefined;
     expect(payload?.body).toContain("has been resolved");
-    // The operator's resolution note must reach subscribers, not be dropped.
+    // The operator's resolution note must reach followers, not be dropped.
     expect(payload?.body).toContain("Root cause fixed and services restored");
   });
 });
@@ -261,11 +328,11 @@ describe("incident router bulkResolveIncidents", () => {
  * reference becomes a link only when the reader may actually open the target.
  *
  * These drive the REAL procedure through `call`, so the contract's
- * `listKey: "incidents"` post-filter runs. That matters more than the handler
- * body - the handler only establishes existence, and it is the middleware that
- * turns "exists" into "and you may read it". A regression that dropped the
- * `listKey` declaration would leave the handler passing and silently link every
- * incident in the estate to a team-scoped reader.
+ * `listFilter` read scope is resolved by the middleware. That matters as much as
+ * the handler body - the handler establishes existence and the scope turns
+ * "exists" into "and you may read it". A regression that stopped applying the
+ * scope would silently link every incident in the estate to a team-scoped
+ * reader.
  */
 describe("incident router resolveIncidentRefs", () => {
   it("returns only ids the team-scoped caller may READ", async () => {
@@ -354,5 +421,69 @@ describe("incident router resolveIncidentRefs", () => {
         { context: ctx },
       ),
     ).rejects.toThrow();
+  });
+});
+
+/** Global reader: holds incident.incident.read; `visible` are the non-private ids. */
+function globalReaderContext(visible: string[]): RpcContext {
+  const base = createMockRpcContext({
+    pluginMetadata: { pluginId: "incident" },
+    user: { type: "user", id: "u1", accessRules: ["incident.incident.read"] },
+  });
+  return {
+    ...base,
+    auth: {
+      ...base.auth,
+      listAccessibleObjectIds: (p: { objectIds: string[] }) =>
+        Promise.resolve(p.objectIds.filter((id) => visible.includes(id))),
+    },
+  };
+}
+
+describe("incident router getIncident by INC reference", () => {
+  it("resolves INC-<n> to the incident and returns it with its reference", async () => {
+    const { router, getIncident } = buildRouter();
+    const result = await call(
+      router.getIncident,
+      { id: "INC-1" },
+      { context: globalReaderContext(["inc-ok", "INC-1"]) },
+    );
+    expect(result?.id).toBe("inc-ok");
+    expect(getIncident).toHaveBeenCalledWith("inc-ok");
+  });
+
+  it("returns null for an unknown reference", async () => {
+    const { router, getIncident } = buildRouter();
+    const result = await call(
+      router.getIncident,
+      { id: "INC-99" },
+      { context: globalReaderContext(["INC-99"]) },
+    );
+    expect(result).toBeNull();
+    expect(getIncident).not.toHaveBeenCalled();
+  });
+
+  it("re-checks read on the RESOLVED incident: a team-private one stays hidden", async () => {
+    const { router, getIncident } = buildRouter();
+    // The middleware passes the reference string, but inc-throw is not
+    // visible to this global reader (team-private, not a member).
+    const result = await call(
+      router.getIncident,
+      { id: "INC-2" },
+      { context: globalReaderContext(["inc-ok", "INC-2"]) },
+    );
+    expect(result).toBeNull();
+    expect(getIncident).not.toHaveBeenCalled();
+  });
+
+  it("still accepts the plain incident id", async () => {
+    const { router, findIncidentIdByNumber } = buildRouter();
+    const result = await call(
+      router.getIncident,
+      { id: "inc-ok" },
+      { context: globalReaderContext(["inc-ok"]) },
+    );
+    expect(result?.id).toBe("inc-ok");
+    expect(findIncidentIdByNumber).not.toHaveBeenCalled();
   });
 });

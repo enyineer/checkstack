@@ -1,7 +1,6 @@
 import React from "react";
-import { Button, Input, Label } from "@checkstack/ui";
-import { Plus, Trash2 } from "lucide-react";
-import { emptyRow, type CustomFieldRow } from "./environment-fields.logic";
+import { KeyValueEditor, Label } from "@checkstack/ui";
+import type { CustomFieldRow } from "./environment-fields.logic";
 
 interface CustomFieldsEditorProps {
   /** The editable rows (controlled). Owned by the parent editor's state. */
@@ -13,77 +12,35 @@ interface CustomFieldsEditorProps {
 }
 
 /**
- * Free-form key/value custom-fields editor, shared by the System and
- * Environment editors. Controlled: the parent owns the `fields` state so it
- * can validate (`hasDuplicateKeys`) and serialize (`rowsToMetadata`) on save.
- * The pure row<->record conversion lives in `environment-fields.logic.ts`.
+ * Free-form key/value custom fields of a system or environment, rendered with
+ * the shared key-value editor (the renderer of `field.keyValue`), so custom
+ * fields look and validate like every other key-value field: a repeated key
+ * is flagged on its row. Controlled: the parent serializes (`rowsToMetadata`)
+ * and blocks the save on a repeated key (`hasDuplicateKeys`).
  */
 export const CustomFieldsEditor: React.FC<CustomFieldsEditorProps> = ({
   fields,
   onChange,
   description,
 }) => {
-  const updateField = (rowId: string, patch: Partial<CustomFieldRow>) => {
-    onChange(
-      fields.map((row) => (row.rowId === rowId ? { ...row, ...patch } : row)),
-    );
-  };
-
-  const removeField = (rowId: string) => {
-    onChange(fields.filter((row) => row.rowId !== rowId));
-  };
-
-  const addField = () => {
-    onChange([...fields, emptyRow()]);
-  };
-
+  const id = React.useId();
   return (
     <div className="space-y-2">
-      <div className="flex items-center justify-between">
-        <Label>Custom fields</Label>
-        <Button type="button" size="sm" variant="outline" onClick={addField}>
-          <Plus className="w-4 h-4 mr-1" />
-          Add field
-        </Button>
+      <Label id={`${id}-label`}>Custom fields</Label>
+      <div className="text-xs text-muted-foreground">{description}</div>
+      <div role="group" aria-labelledby={`${id}-label`}>
+        <KeyValueEditor
+          id={`${id}-fields`}
+          value={fields}
+          onChange={onChange}
+          keyLabel="Field key"
+          valueLabel="Field value"
+          keyPlaceholder="key"
+          valuePlaceholder="value"
+          addLabel="Add field"
+          emptyText="No custom fields yet."
+        />
       </div>
-      <p className="text-xs text-muted-foreground">{description}</p>
-      {fields.length === 0 ? (
-        <p className="text-sm text-muted-foreground py-2">
-          No custom fields yet.
-        </p>
-      ) : (
-        <div className="space-y-2">
-          {fields.map((row) => (
-            <div key={row.rowId} className="flex items-center gap-2">
-              <Input
-                aria-label="Field key"
-                placeholder="key"
-                value={row.key}
-                onChange={(e) =>
-                  updateField(row.rowId, { key: e.target.value })
-                }
-              />
-              <Input
-                aria-label="Field value"
-                placeholder="value"
-                value={row.value}
-                onChange={(e) =>
-                  updateField(row.rowId, { value: e.target.value })
-                }
-              />
-              <Button
-                type="button"
-                size="sm"
-                variant="ghost"
-                onClick={() => removeField(row.rowId)}
-                aria-label="Remove field"
-              >
-                <Trash2 className="w-4 h-4" />
-              </Button>
-            </div>
-          ))}
-        </div>
-      )}
     </div>
   );
 };

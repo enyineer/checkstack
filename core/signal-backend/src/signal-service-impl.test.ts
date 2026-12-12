@@ -11,12 +11,14 @@ const testPluginMetadata = { pluginId: "test" };
 const TEST_BROADCAST_SIGNAL = createSignal({
   pluginMetadata: testPluginMetadata,
   event: "broadcast",
+  scope: "plugin",
   payloadSchema: z.object({ message: z.string() }),
 });
 
 const TEST_USER_SIGNAL = createSignal({
   pluginMetadata: testPluginMetadata,
   event: "user",
+  scope: "plugin",
   payloadSchema: z.object({ notification: z.string(), count: z.number() }),
 });
 
@@ -227,7 +229,7 @@ describe("resilience: a signal failure never fails the caller's committed write"
         ["u1"],
         { notification: "n", count: 1 },
         testPluginMetadata,
-        { id: "thing.read" },
+        { qualifiedId: "test.thing.read" },
       ),
     ).resolves.toBeUndefined();
     expect(warnCalls).toBe(1);

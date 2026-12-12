@@ -1,5 +1,5 @@
 import React from "react";
-import { LinksEditor, useToast, toastError } from "@checkstack/ui";
+import { LinksEditor, LoadingSpinner, QueryBoundary } from "@checkstack/ui";
 import {
   usePluginClient,
   useApi,
@@ -23,7 +23,6 @@ interface Props {
 export const SystemLinksEditor: React.FC<Props> = ({ systemId }) => {
   const catalogClient = usePluginClient(CatalogApi);
   const accessApi = useApi(accessApiRef);
-  const toast = useToast();
 
   // Per-RESOURCE verdict (global rule OR a team grant on this system) - a
   // global-only `useAccess` here rendered the editor read-only for
@@ -35,37 +34,33 @@ export const SystemLinksEditor: React.FC<Props> = ({ systemId }) => {
   });
   const canManage = canAccess(systemId);
 
-  const { data: links = [], refetch } =
-    catalogClient.getSystemLinks.useQuery({ systemId });
+  const linksRead = catalogClient.listSystemLinks.useGatedQuery({ systemId });
 
   const addMutation = catalogClient.addSystemLink.useMutation({
-    onSuccess: () => {
-      void refetch();
-    },
-    onError: (error) => {
-      toastError(toast, "Failed to add link", error);
-    },
+    toast: { fail: "Failed to add link" },
   });
 
   const updateMutation = catalogClient.updateSystemLink.useMutation({
-    onSuccess: () => {
-      void refetch();
-    },
-    onError: (error) => {
-      toastError(toast, "Failed to update link", error);
-    },
+    toast: { fail: "Failed to update link" },
   });
 
   const removeMutation = catalogClient.removeSystemLink.useMutation({
-    onSuccess: () => {
-      void refetch();
-    },
-    onError: (error) => {
-      toastError(toast, "Failed to remove link", error);
-    },
+    toast: { fail: "Failed to remove link" },
   });
 
+  // The editor's "no links" text renders only for a READY empty list; a
+  // failed read shows the error instead.
   return (
+    <QueryBoundary
+      query={linksRead}
+      resource="links"
+      loading={
+        <div className="flex justify-center py-4">
+          <LoadingSpinner />
+        </div>
+      }
+    >
+      {(links) => (
     <LinksEditor
       // Hosted by the "Manage links" dialog, whose title names the surface.
       hideTitle
@@ -87,5 +82,7 @@ export const SystemLinksEditor: React.FC<Props> = ({ systemId }) => {
         await removeMutation.mutateAsync({ id: link.id, systemId });
       }}
     />
+      )}
+    </QueryBoundary>
   );
 };

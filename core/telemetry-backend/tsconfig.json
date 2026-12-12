@@ -5,6 +5,9 @@
   ],
   "references": [
     {
+      "path": "../ai-backend"
+    },
+    {
       "path": "../auth-common"
     },
     {
@@ -14,10 +17,10 @@
       "path": "../backend-api"
     },
     {
-      "path": "../cache-api"
+      "path": "../cache-utils"
     },
     {
-      "path": "../cache-utils"
+      "path": "../command-backend"
     },
     {
       "path": "../common"
@@ -30,6 +33,18 @@
     },
     {
       "path": "../ingest-utils"
+    },
+    {
+      "path": "../notification-backend"
+    },
+    {
+      "path": "../notification-common"
+    },
+    {
+      "path": "../problems-backend"
+    },
+    {
+      "path": "../problems-common"
     },
     {
       "path": "../queue-api"
@@ -54,6 +69,9 @@
     },
     {
       "path": "../test-utils-backend"
+    },
+    {
+      "path": "../tips-backend"
     }
   ]
 }

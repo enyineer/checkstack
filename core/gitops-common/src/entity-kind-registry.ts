@@ -1,5 +1,7 @@
 import { z } from "zod";
+import type { AccessRule, ProcedureWithMeta, Text } from "@checkstack/common";
 import type { EntityEnvelope } from "./entity-envelope";
+import type { KindDocs, KindExtensionDocs } from "./kind-docs";
 
 /**
  * Context passed to reconcile/delete functions.
@@ -29,7 +31,7 @@ export interface ReconcileContext {
    * Schema-driven secret resolution.
    *
    * Walks the provided Zod schema to find fields annotated with
-   * `configString({ "x-secret": true })`, then resolves `${{ secrets.NAME }}`
+   * `secret()`, then resolves `${{ secrets.NAME }}`
    * templates **only** in those fields. Non-secret fields are returned as-is.
    *
    * Returns warnings for any templates found in non-secret fields — these
@@ -51,21 +53,91 @@ export interface ReconcileContext {
     value: T;
     schema: z.ZodTypeAny;
   }) => Promise<{ resolved: T; warnings: string[] }>;
+
+  /**
+   * Record a warning on this entity's provenance (shown in the GitOps sync
+   * status next to the entity). Use it for something the sync still applied
+   * but the author should fix, e.g. a literal secret value in the spec.
+   * Optional: contexts outside a real sync (previews, tests) may omit it.
+   */
+  addWarning?: (message: string) => void;
+}
+
+/**
+ * A semantic problem a kind finds in a spec that is already schema-valid, for
+ * example an unknown health check strategy or a self-referencing dependency.
+ */
+export interface KindSpecIssue {
+  /** Where, relative to `spec` (for example `config.url`). Empty for the whole spec. */
+  path?: string;
+  /** What is wrong. */
+  message: string;
+  /** How to fix it. */
+  fix?: string;
 }
 
 /**
  * Definition for registering a new entity kind.
  * The owning plugin provides the base spec schema and reconciliation logic.
+ *
+ * `TSpec` is the spec AS AUTHORED: the INPUT type of `specSchema`
+ * (`z.input<typeof schema>`). `reconcile` receives the spec exactly as the
+ * manifest wrote it, after the registry checked it against `specSchema`, and
+ * not transformed (a kind that upgrades old shapes, like `Automation`, must see
+ * them). Parse it with your schema when you need defaults applied. The registry
+ * erases this generic at its boundary, so a mismatch between `specSchema` and
+ * what `reconcile` reads is a compile error in the owning plugin.
  */
-export interface EntityKindDefinition<TSpec = unknown> {
-  /** The API version this kind belongs to (e.g., "checkstack.io/v1alpha1"). */
+export interface EntityKindDefinitionBase<TSpec = unknown> {
+  /** The API version this kind belongs to (e.g., "checkstack.io/v1"). */
   apiVersion: string;
 
   /** The kind name (e.g., "System", "Healthcheck"). Must be unique per apiVersion. */
   kind: string;
 
-  /** Zod schema for validating the `spec` section of descriptors of this kind. */
-  specSchema: z.ZodType<TSpec>;
+  /**
+   * Zod schema for validating the `spec` section of descriptors of this kind.
+   * Its INPUT type is `TSpec`.
+   */
+  specSchema: z.ZodType<unknown, TSpec>;
+
+  /**
+   * Self-documentation: what the kind is, a complete and a minimal example,
+   * references, apply semantics. Shown in the Kind registry, served to AI
+   * agents and checked against `specSchema` in the owning plugin's tests.
+   * Optional so existing registrations keep working; every shipped kind
+   * provides it. Put per-field descriptions on the zod schema with
+   * `.describe()`.
+   */
+  docs?: KindDocs;
+
+  /**
+   * The access rule that guards READING the object this kind manages (for
+   * example `catalogAccess.system.read`), from the owning plugin's `*-common`.
+   * The provenance procedures (`gitops.listProvenance`, `getProvenance`, ...)
+   * show a row only to a caller who can read the underlying object (its global
+   * rule or a team grant). A kind without it fails closed: its provenance is
+   * visible only to holders of `gitops.provider.read`. Every shipped kind
+   * declares it (`scripts/gitops-kind-docs.test.ts` enforces this).
+   */
+  readAccess?: AccessRule;
+
+  /**
+   * Read-only semantic checks beyond `specSchema` (does the strategy exist, is
+   * its config valid). Both a real sync (before `reconcile`) and the manifest
+   * validator call it, so they cannot disagree. Return every issue at once; an
+   * empty array means valid. Must not write anything.
+   *
+   * The manifest validator also runs it on a spec the schema REJECTED (so a
+   * semantic problem is reported together with the missing fields), so the
+   * spec is typed as the unvalidated envelope spec: read only what you narrow
+   * (parse the parts you need with a zod schema).
+   */
+  validate?: (params: {
+    entity: EntityEnvelope;
+    /** The platform id of the object this manifest already manages, when it does. */
+    existingEntityId?: string;
+  }) => KindSpecIssue[] | Promise<KindSpecIssue[]>;
 
   /**
    * Called when an entity of this kind is discovered or updated via GitOps.
@@ -81,17 +153,36 @@ export interface EntityKindDefinition<TSpec = unknown> {
     context: ReconcileContext;
   }) => Promise<{ entityId: string }>;
 
-  /**
-   * Called when an entity of this kind is removed from git (deletion policy: "auto")
-   * or when an orphan is manually confirmed for deletion.
-   */
-  delete?: (params: {
-    entityName: string;
-    /** The plugin-specific entity ID from provenance, if available. */
-    entityId?: string;
-    context: ReconcileContext;
-  }) => Promise<void>;
 }
+
+/** Deletes the object of a kind (see {@link KindDeletion}). */
+export type KindDeleteFn = (params: {
+  entityName: string;
+  /** The plugin-specific entity ID from provenance, if available. */
+  entityId?: string;
+  context: ReconcileContext;
+}) => Promise<void>;
+
+/**
+ * How a kind's object is deleted when its manifest disappears (deletion policy
+ * `auto`) or an orphan is confirmed for deletion. Either the kind cannot
+ * delete at all, or it names BOTH the delete function and the contract
+ * procedure the API deletes the same object with:
+ *
+ * - `delete` removes the object through the shared write path.
+ * - `deleteProcedure` is that API procedure (e.g. `catalogContract.deleteSystem`).
+ *   After `delete` succeeds the registry runs the procedure's DECLARED `deletes`
+ *   effect (releasing the deleted object's team grants), exactly like
+ *   `autoAuthMiddleware` does after the RPC call. Required by type, so a kind
+ *   cannot delete without the declared grant release.
+ */
+export type KindDeletion =
+  | { delete?: undefined; deleteProcedure?: undefined }
+  | { delete: KindDeleteFn; deleteProcedure: ProcedureWithMeta };
+
+/** A kind definition: its schema, docs, reconcile and (optional) deletion. */
+export type EntityKindDefinition<TSpec = unknown> =
+  EntityKindDefinitionBase<TSpec> & KindDeletion;
 
 /**
  * Definition for extending an existing entity kind's spec.
@@ -114,9 +205,27 @@ export interface EntityKindExtensionDefinition<TExtensionSpec = unknown> {
   /** Zod schema for validating the extension's spec fields. Should be `.optional()`. */
   specSchema: z.ZodType<TExtensionSpec>;
 
+  /** Self-documentation of the extension (summary, example, notes). */
+  docs?: KindExtensionDocs;
+
+  /**
+   * Read-only semantic checks for the extension's spec, called by a real sync
+   * and the manifest validator (see {@link EntityKindDefinition.validate}).
+   * Like the base kind's, it may run on a spec the schema rejected, so
+   * `extensionSpec` is unvalidated: narrow what you read.
+   */
+  validate?: (params: {
+    entity: EntityEnvelope;
+    extensionSpec: unknown;
+    /** The platform id of the object this manifest already manages, when it does. */
+    existingEntityId?: string;
+  }) => KindSpecIssue[] | Promise<KindSpecIssue[]>;
+
   /**
    * Called when an entity with this extension's namespace is reconciled.
    * Only called if the extension's namespace is present in the spec.
+   * `extensionSpec` is the namespace's value PARSED with `specSchema` (defaults
+   * applied).
    */
   reconcile: (params: {
     entity: EntityEnvelope;
@@ -139,9 +248,9 @@ export interface SpecSchemaDocumentation {
    */
   variantId?: string;
   /** Human-readable label shown in the dropdown (e.g., "HTTP Strategy") */
-  label: string;
+  label: Text;
   /** Optional markdown description shown alongside the schema */
-  description?: string;
+  description?: Text;
   /** The Zod schema for this variant */
   schema: z.ZodTypeAny;
   /** 
@@ -179,10 +288,16 @@ export type SpecSchemaDocumentationProvider = () => Array<
  * Plugins call these methods during their `register()` phase.
  */
 export interface EntityKindRegistry {
-  /** Register a new entity kind (e.g., catalog registers "System"). */
-  registerKind<TSpec>(definition: EntityKindDefinition<TSpec>): void;
+  /**
+   * Register a new entity kind (e.g., catalog registers "System"). The
+   * registry groups kinds by the registering plugin.
+   */
+  register<TSpec>(definition: EntityKindDefinition<TSpec>): void;
 
-  /** Extend an existing kind's spec (e.g., healthcheck extends "System"). */
+  /**
+   * Extend an existing kind's spec (e.g., healthcheck extends "System"). The
+   * extending plugin is credited on the kind's page.
+   */
   registerKindExtension<TExtensionSpec>(
     definition: EntityKindExtensionDefinition<TExtensionSpec>,
   ): void;

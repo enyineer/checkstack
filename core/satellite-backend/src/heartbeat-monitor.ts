@@ -2,7 +2,7 @@ import type { Logger } from "@checkstack/backend-api";
 import type { SignalService } from "@checkstack/signal-common";
 import type { SatelliteService } from "./service";
 import type { SatelliteConnectionEvent } from "./entity";
-import { computeStatus } from "./status";
+import { computeStatus, resolveOfflineThresholdMs } from "./status";
 import { SATELLITE_STATUS_CHANGED } from "@checkstack/satellite-common";
 
 /**
@@ -22,18 +22,22 @@ export interface SatelliteHeartbeatEntitySink {
 }
 
 /**
- * Notifies subscribers that a satellite lost its heartbeat.
+ * Reports that a satellite lost its heartbeat (opens its "Satellite offline"
+ * problem; the problem notifies its followers).
  *
  * Called from the same guarded branch as the entity mirror, so it inherits the
  * monitor's idempotency: the durable `lastConnectionEvent` flip means the
- * branch is entered exactly once per offline edge, cluster-wide, no matter how
- * many pods run the check.
+ * branch is entered once per offline edge, cluster-wide, no matter how many
+ * pods run the check. The report runs BEFORE the flip and a failed report
+ * skips the flip, so the next check (on any pod) retries both; a report that
+ * lands twice continues the same problem.
  */
 export interface SatelliteOfflineNotifier {
   notifyOffline: (props: {
     satelliteId: string;
     name: string;
     region: string;
+    lastHeartbeatAt: Date | null;
   }) => Promise<void>;
 }
 
@@ -53,7 +57,17 @@ export interface SatelliteOfflineNotifier {
  *
  *   computed status is `offline` AND `lastConnectionEvent === "connected"`
  *     ⇒ this satellite just lost its heartbeat (it was last marked connected,
- *       but its heartbeat has now aged past the offline threshold).
+ *       but its heartbeat has now aged past the offline threshold);
+ *   OR `lastConnectionEvent === "disconnected"` written longer ago than the
+ *     offline threshold (`lastConnectionEventAt`)
+ *     ⇒ it disconnected cleanly and did not come back in time (a clean
+ *       disconnect clears `lastHeartbeatAt`, so the edge time is the clock).
+ *
+ * A late close of an old socket can no longer leave a connected satellite
+ * marked `disconnected` (the edge is applied only for the socket that wrote
+ * `connected`), and a heartbeat on a socket the record calls anything but
+ * `connected` re-applies `connected`, so the `connected` predicate above
+ * always sees live satellites.
  *
  * The mutate that flips `lastConnectionEvent` to `"heartbeat_lost"` is
  * IDEMPOTENT across pods and redelivery: once it is `"heartbeat_lost"`, the
@@ -94,9 +108,12 @@ export class HeartbeatMonitor {
         lastHeartbeatAt: row.lastHeartbeatAt,
         offlineThresholdMs: row.offlineThresholdMs,
       });
-      const lostHeartbeat = this.hasLostHeartbeat({
+      const lostHeartbeat = hasLostHeartbeat({
         status,
         lastConnectionEvent: row.lastConnectionEvent,
+        lastConnectionEventAt: row.lastConnectionEventAt,
+        offlineThresholdMs: row.offlineThresholdMs,
+        now: Date.now(),
       });
 
       if (!lostHeartbeat) {
@@ -125,22 +142,26 @@ export class HeartbeatMonitor {
         });
       }
 
-      // Tell subscribers BEFORE mirroring: the mirror is what makes this branch
-      // unreachable again, so notifying after it would be lost if the mirror
-      // succeeded and the process died before the notification went out.
-      // Notification failure must never block the entity edge, hence the catch.
+      // Open the offline problem BEFORE mirroring: the mirror is what makes
+      // this branch unreachable again, so a report after it would be lost if
+      // the mirror succeeded and the process died first. A failed report
+      // skips the mirror, so the next check (any pod) retries both; the
+      // report is a durable write to the same database, so a failure is
+      // transient, and reporting twice continues the same problem.
       if (this.notifier) {
         try {
           await this.notifier.notifyOffline({
             satelliteId: row.id,
             name: row.name,
             region: row.region,
+            lastHeartbeatAt: row.lastHeartbeatAt,
           });
         } catch (error) {
           this.logger.error(
-            `Failed to notify subscribers that satellite ${row.name} went offline:`,
+            `Failed to open the offline problem of satellite ${row.name}; retrying on the next check:`,
             error,
           );
+          continue;
         }
       }
 
@@ -165,16 +186,33 @@ export class HeartbeatMonitor {
     }
   }
 
-  /**
-   * Pure predicate: a satellite has just lost its heartbeat when its computed
-   * status is `offline` but its last recorded lifecycle edge still says it was
-   * `connected`. Once the edge is mirrored (`lastConnectionEvent` becomes
-   * `"heartbeat_lost"`), this returns false — the idempotency guarantee.
-   */
-  private hasLostHeartbeat(props: {
-    status: "online" | "offline";
-    lastConnectionEvent: SatelliteConnectionEvent | null;
-  }): boolean {
-    return props.status === "offline" && props.lastConnectionEvent === "connected";
-  }
+}
+
+/**
+ * Pure predicate: a satellite has just lost its heartbeat when its computed
+ * status is `offline` but its last recorded edge still says `connected`, or
+ * when it disconnected cleanly longer ago than its offline threshold. Once the
+ * edge is mirrored (`lastConnectionEvent` becomes `"heartbeat_lost"`), this
+ * returns false: the idempotency guarantee. A `disconnected` edge without a
+ * time (never written by this release) never counts.
+ */
+export function hasLostHeartbeat({
+  status,
+  lastConnectionEvent,
+  lastConnectionEventAt,
+  offlineThresholdMs,
+  now,
+}: {
+  status: "online" | "offline";
+  lastConnectionEvent: SatelliteConnectionEvent | null;
+  lastConnectionEventAt: Date | null;
+  offlineThresholdMs: number | null;
+  now: number;
+}): boolean {
+  if (status !== "offline") return false;
+  if (lastConnectionEvent === "connected") return true;
+  if (lastConnectionEvent !== "disconnected" || !lastConnectionEventAt) return false;
+  return (
+    now - lastConnectionEventAt.getTime() > resolveOfflineThresholdMs({ offlineThresholdMs })
+  );
 }

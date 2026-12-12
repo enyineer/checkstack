@@ -1,17 +1,28 @@
-import { implement } from "@orpc/server";
 import {
-  autoAuthMiddleware,
-  correlationMiddleware,
-  type RpcContext,
+  readScopeOf,
+  resolveCallerReadScope,
+  implementContract,
 } from "@checkstack/backend-api";
-import { metricstreamContract } from "@checkstack/metricstream-common";
+import {
+  metricstreamAccess,
+  metricstreamContract } from "@checkstack/metricstream-common";
+import { ORPCError } from "@orpc/server";
+import {
+  callerHasGlobalRule,
+  findUnattachableSystems,
+} from "@checkstack/catalog-common";
+import {
+  authorizeStreamScope,
+  MAX_COUNTED_STREAMS,
+  scopeResult,
+} from "@checkstack/telemetry-common";
 import type { MetricstreamService } from "./service";
 import type { SystemLinksReadableAuthorizer } from "./system-links-auth";
 
 /**
  * The metricstream oRPC router. Deliberately thin: every handler passes straight
- * through to {@link MetricstreamService}. Auth + RLAC (listKey / idParam /
- * create / typeScoped) are enforced by `autoAuthMiddleware` from the contract's
+ * through to {@link MetricstreamService}. Auth + RLAC (listFilter / idParam /
+ * create / type-scoped) are enforced by `autoAuthMiddleware` from the contract's
  * `instanceAccess`, so handlers never re-check grants (see `.claude/rules/rlac.md`).
  *
  * The ONE thing instanceAccess cannot express is the system-links "cannot expose
@@ -31,10 +42,7 @@ export function createMetricstreamRouter({
    */
   assertLinkedSystemsReadable: SystemLinksReadableAuthorizer;
 }) {
-  const os = implement(metricstreamContract)
-    .$context<RpcContext>()
-    .use(correlationMiddleware)
-    .use(autoAuthMiddleware);
+  const os = implementContract(metricstreamContract);
 
   return os.router({
     // ── Stream CRUD ─────────────────────────────────────────────────────
@@ -54,23 +62,70 @@ export function createMetricstreamRouter({
       await service.deleteStream({ id: input.id });
     }),
 
-    listStreams: os.listStreams.handler(async () => service.listStreams()),
+    listStreams: os.listStreams.handler(async ({ context }) =>
+      service.listStreams({ scope: readScopeOf({ context }) }),
+    ),
 
-    listStreamSummaries: os.listStreamSummaries.handler(async () =>
-      service.listStreamSummaries(),
+    listStreamSummaries: os.listStreamSummaries.handler(async ({ context }) =>
+      service.listStreamSummaries({ scope: readScopeOf({ context }) }),
     ),
 
     getStream: os.getStream.handler(async ({ input }) =>
       service.getStream({ id: input.id }),
     ),
 
-    listStreamsForPicker: os.listStreamsForPicker.handler(async () =>
-      service.listStreamsForPicker(),
+    // `type`-gated so a creator-only manager can open the picker, but it
+    // lists only the streams the caller can read (team-private ones hidden).
+    listStreamsForPicker: os.listStreamsForPicker.handler(async ({ context }) =>
+      service.listStreamsForPicker({
+        scope: await resolveCallerReadScope({
+          context,
+          rule: metricstreamAccess.read,
+        }),
+      }),
     ),
 
     // ── Autocomplete + viewer reads ─────────────────────────────────────
     listMetricNames: os.listMetricNames.handler(async ({ input }) =>
       service.listMetricNames(input),
+    ),
+
+    // Multi-stream read (Signals explorer). Handler-enforced:
+    // `authorizeStreamScope` narrows the requested scope to the caller's
+    // readable streams (pure decision + behavioural tests in telemetry-common
+    // `multi-stream.test.ts` and `router.rlac.test.ts`) BEFORE the query.
+    listMetricNamesAcrossStreams: os.listMetricNamesAcrossStreams.handler(
+      async ({ input, context }) => {
+        const { streamIds, systemIds, environmentId, ...query } = input;
+        const scope = await authorizeStreamScope({
+          readScope: readScopeOf({ context }),
+          scope: { streamIds, systemIds, environmentId },
+          loadCandidates: (s) => service.resolveStreamScope(s),
+        });
+        const names = await service.listMetricNamesInStreams({
+          ...query,
+          streamIds: scope.streamIds,
+        });
+        return { ...scopeResult(scope), names };
+      },
+    ),
+
+    countSeriesAcrossStreams: os.countSeriesAcrossStreams.handler(
+      async ({ input, context }) => {
+        const { streamIds, systemIds, environmentId, from, to } = input;
+        const scope = await authorizeStreamScope({
+          readScope: readScopeOf({ context }),
+          scope: { streamIds, systemIds, environmentId },
+          loadCandidates: (s) => service.resolveStreamScope(s),
+          max: MAX_COUNTED_STREAMS,
+        });
+        const counts = await service.countSeriesInStreams({
+          streamIds: scope.streamIds,
+          from,
+          to,
+        });
+        return { ...scopeResult(scope), ...counts };
+      },
     ),
 
     listLabelKeys: os.listLabelKeys.handler(async ({ input }) =>
@@ -112,23 +167,48 @@ export function createMetricstreamRouter({
       await service.setSystemLinks({
         streamId: input.streamId,
         systemIds: input.systemIds,
-        assertAddedReadable: (addedSystemIds) =>
-          assertLinkedSystemsReadable({
+        assertAddedReadable: async (addedSystemIds) => {
+          await assertLinkedSystemsReadable({
             addedSystemIds,
             requestHeaders: context.requestHeaders,
-          }),
+          });
+          // A stream inherits access through EVERY system it links (changing it
+          // needs the Editor role on all of them), so a caller without the
+          // global stream manage rule may only ADD systems they can manage -
+          // otherwise they would lock themselves out of the stream they edit.
+          const unmanageable = await findUnattachableSystems({
+            user: context.user,
+            auth: context.auth,
+            previousSystemIds: [],
+            nextSystemIds: addedSystemIds,
+            hasGlobalOverride: callerHasGlobalRule({
+              user: context.user,
+              qualifiedRuleId: metricstreamAccess.manage.qualifiedId,
+            }),
+          });
+          if (unmanageable.length > 0) {
+            throw new ORPCError("FORBIDDEN", {
+              message: `You need the Editor role on every system you link. Not manageable: ${unmanageable.join(", ")}.`,
+            });
+          }
+        },
       });
     }),
 
-    listStreamsForSystem: os.listStreamsForSystem.handler(async ({ input }) =>
-      service.listStreamsForSystem({ systemId: input.systemId }),
+    listStreamsForSystem: os.listStreamsForSystem.handler(
+      async ({ input, context }) =>
+        service.listStreamsForSystem({
+          systemId: input.systemId,
+          scope: readScopeOf({ context }),
+        }),
     ),
 
     listLinkedStreamStatuses: os.listLinkedStreamStatuses.handler(
-      async ({ input }) =>
-        service.listLinkedStreamStatuses({ systemIds: input.systemIds }),
+      async ({ input, context }) =>
+        service.listLinkedStreamStatuses({
+          systemIds: input.systemIds,
+          scope: readScopeOf({ context }),
+        }),
     ),
   });
 }
-
-export type MetricstreamRouter = ReturnType<typeof createMetricstreamRouter>;

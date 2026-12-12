@@ -1,4 +1,4 @@
-import { access } from "@checkstack/common";
+import { defineAccessRule } from "@checkstack/common";
 
 import { pluginMetadata } from "./plugin-metadata";
 
@@ -12,31 +12,8 @@ import { pluginMetadata } from "./plugin-metadata";
  * is a `read` rule; the mutating actions are `manage`.
  */
 export const jiraAccess = {
-  createIssue: access(
-    "create_issue",
-    "manage",
-    "Create Jira issues from an automation",
-    { pluginId: pluginMetadata.pluginId },
-  ),
-  searchIssues: access(
-    "search_issues",
-    "read",
-    "Search Jira issues from an automation",
-    { pluginId: pluginMetadata.pluginId },
-  ),
-  transitionIssue: access(
-    "transition_issue",
-    "manage",
-    "Transition Jira issues from an automation",
-    { pluginId: pluginMetadata.pluginId },
-  ),
-  addComment: access(
-    "add_comment",
-    "manage",
-    "Comment on Jira issues from an automation",
-    { pluginId: pluginMetadata.pluginId },
-  ),
+  createIssue: defineAccessRule(pluginMetadata, { resource: "create_issue", level: "manage", description: "Create Jira issues from an automation" }),
+  searchIssues: defineAccessRule(pluginMetadata, { resource: "search_issues", level: "read", description: "Search Jira issues from an automation" }),
+  transitionIssue: defineAccessRule(pluginMetadata, { resource: "transition_issue", level: "manage", description: "Transition Jira issues from an automation" }),
+  addComment: defineAccessRule(pluginMetadata, { resource: "add_comment", level: "manage", description: "Comment on Jira issues from an automation" }),
 };
-
-/** All Jira access rules, for registration via `env.registerAccessRules`. */
-export const jiraAccessRules = Object.values(jiraAccess);

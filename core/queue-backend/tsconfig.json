@@ -5,16 +5,34 @@
   ],
   "references": [
     {
+      "path": "../auth-common"
+    },
+    {
       "path": "../backend-api"
+    },
+    {
+      "path": "../command-backend"
     },
     {
       "path": "../common"
     },
     {
-      "path": "../queue-api"
+      "path": "../notification-backend"
+    },
+    {
+      "path": "../notification-common"
+    },
+    {
+      "path": "../problems-backend"
+    },
+    {
+      "path": "../problems-common"
     },
     {
       "path": "../queue-common"
+    },
+    {
+      "path": "../test-utils-backend"
     }
   ]
 }

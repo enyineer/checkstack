@@ -9,21 +9,26 @@
   },
   "scripts": {
     "typecheck": "tsgo -b",
-    "generate": "drizzle-kit generate",
+    "generate": "checkstack-migrate-generate",
     "lint": "bun run lint:code",
     "lint:code": "eslint . --max-warnings 0"
   },
   "dependencies": {
+    "@checkstack/ai-backend": "workspace:*",
+    "@checkstack/ai-common": "workspace:*",
     "@checkstack/backend-api": "workspace:*",
+    "@checkstack/cache-api": "workspace:*",
+    "@checkstack/cache-utils": "workspace:*",
     "@checkstack/command-backend": "workspace:*",
     "@checkstack/common": "workspace:*",
     "@checkstack/notification-backend": "workspace:*",
     "@checkstack/notification-common": "workspace:*",
     "@checkstack/status-page-common": "workspace:*",
-    "drizzle-orm": "^0.45.0",
-    "zod": "^4.2.1",
+    "@checkstack/tips-backend": "workspace:*",
+    "@checkstack/usage-reporting-backend": "workspace:*",
     "@orpc/server": "1.15.0",
-    "@orpc/client": "1.15.0"
+    "drizzle-orm": "^0.45.0",
+    "zod": "^4.2.1"
   },
   "devDependencies": {
     "@checkstack/drizzle-helper": "workspace:*",

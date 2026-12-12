@@ -1,10 +1,14 @@
 import React, { useState, useCallback, Suspense } from "react";
-import { usePluginClient } from "@checkstack/frontend-api";
+import {
+  readyData,
+  usePluginClient,
+} from "@checkstack/frontend-api";
 import {
   AnnouncementApi,
+  announcementSeverityToKind,
   type Announcement,
 } from "@checkstack/announcement-common";
-import { cn, usePerformance } from "@checkstack/ui";
+import { cn, statusKindStyles, usePerformance } from "@checkstack/ui";
 
 // The banner lives in the app shell (rendered on every page), but its Markdown
 // body only renders when an announcement is expanded. Lazy-load MarkdownBlock so
@@ -20,8 +24,6 @@ import {
   ChevronDown,
   ChevronUp,
 } from "lucide-react";
-import { severityToTone } from "./announcementStatus.logic";
-import { toneStyles } from "./StatusPill";
 
 const DISMISSED_STORAGE_KEY = "checkstack-dismissed-announcements";
 
@@ -43,23 +45,16 @@ function SeverityIcon({ severity }: { severity: Announcement["severity"] }) {
 }
 
 /**
- * Returns Tailwind class names for the severity-based banner styling, derived
- * from the SAME severity-to-tone mapping the pills and dashboard cards use, so
- * the banner can never drift from them (it previously carried its own switch
- * and rendered info-severity announcements in the neutral grey `unknown` hue).
+ * Porcelain banner styling: an opaque card strip with a hairline, the title in
+ * ink, and the severity carried by the icon in its status colour
+ * (`announcementSeverityToKind`: critical -> down, warning -> degraded, info ->
+ * neutral). No tinted fill.
  */
 function getSeverityStyles(severity: Announcement["severity"]): {
-  bg: string;
-  text: string;
-  border: string;
-  dismissHover: string;
+  icon: string;
 } {
-  const styles = toneStyles[severityToTone(severity)];
   return {
-    bg: styles.tint,
-    text: styles.text,
-    border: styles.border,
-    dismissHover: styles.tintHover,
+    icon: statusKindStyles[announcementSeverityToKind({ severity })].text,
   };
 }
 
@@ -109,16 +104,16 @@ function BannerItem({
   return (
     <div
       className={cn(
-        styles.bg,
-        styles.border,
-        "border-b px-4 py-2",
-        !isLowPower && "transition-all duration-200",
+        "border-b border-border bg-card px-4 py-2",
+        !isLowPower && "transition-colors duration-200",
       )}
     >
       <div className="flex items-center gap-3 max-w-7xl mx-auto">
-        <SeverityIcon severity={announcement.severity} />
+        <span className={styles.icon}>
+          <SeverityIcon severity={announcement.severity} />
+        </span>
 
-        <span className={`text-sm font-medium ${styles.text} flex-1`}>
+        <span className="text-sm font-medium text-foreground flex-1">
           {announcement.title}
         </span>
 
@@ -126,8 +121,14 @@ function BannerItem({
           <button
             type="button"
             onClick={() => setExpanded(!expanded)}
-            className={`${styles.text} p-1 rounded ${styles.dismissHover} transition-colors`}
-            aria-label={expanded ? "Collapse details" : "Expand details"}
+            className={cn(
+              "p-1 rounded text-muted-foreground hover:bg-hover hover:text-foreground",
+              !isLowPower && "transition-colors",
+            )}
+            // Named after its announcement: with several banners, a screen
+            // reader user must know which one a control acts on.
+            aria-label={`Details of ${announcement.title}`}
+            aria-expanded={expanded}
           >
             {expanded ? (
               <ChevronUp className="h-4 w-4" />
@@ -140,8 +141,11 @@ function BannerItem({
         <button
           type="button"
           onClick={() => onDismiss(announcement.id)}
-          className={`${styles.text} p-1 rounded ${styles.dismissHover} transition-colors`}
-          aria-label="Dismiss announcement"
+          className={cn(
+              "p-1 rounded text-muted-foreground hover:bg-hover hover:text-foreground",
+              !isLowPower && "transition-colors",
+            )}
+          aria-label={`Dismiss ${announcement.title}`}
         >
           <X className="h-4 w-4" />
         </button>
@@ -173,11 +177,15 @@ export const AnnouncementBanner: React.FC = () => {
     getLocalDismissedIds(),
   );
 
-  const { data, isLoading } = announcementClient.getActiveAnnouncements.useQuery();
+  // The banner sits above the whole app on every page (anonymous too). It has
+  // no empty state to fall into: a denied, loading or failed read shows no
+  // strip, and the Home cards surface a failed read.
+  const announcementsRead = announcementClient.getActiveAnnouncements.useGatedQuery();
+  const data = readyData(announcementsRead);
 
   // Server-side dismiss — extract stable mutate function to avoid re-renders
   const { mutate: dismissOnServer } =
-    announcementClient.dismissAnnouncement.useMutation({});
+    announcementClient.dismissAnnouncement.useMutation();
 
   // Filter to banner-visible announcements
   const bannerAnnouncements = React.useMemo(() => {
@@ -200,12 +208,12 @@ export const AnnouncementBanner: React.FC = () => {
       });
 
       // Also dismiss server-side (fire-and-forget, silently fails for anonymous)
-      dismissOnServer({ announcementId: id });
+      dismissOnServer({ id });
     },
     [dismissOnServer],
   );
 
-  if (isLoading || bannerAnnouncements.length === 0) {
+  if (bannerAnnouncements.length === 0) {
     return <></>;
   }
 

@@ -12,12 +12,11 @@
     }
   },
   "dependencies": {
-    "@checkstack/common": "workspace:*",
     "@checkstack/catalog-common": "workspace:*",
-    "@checkstack/frontend-api": "workspace:*",
+    "@checkstack/common": "workspace:*",
     "@checkstack/notification-common": "workspace:*",
     "@checkstack/signal-common": "workspace:*",
-    "@orpc/contract": "^1.15.7",
+    "@checkstack/tips-common": "workspace:*",
     "zod": "^4.2.1"
   },
   "devDependencies": {

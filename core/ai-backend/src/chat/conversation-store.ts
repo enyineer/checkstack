@@ -34,7 +34,10 @@ export interface AiConversationStore {
   }): Promise<AiConversationRow>;
 
   /** List a user's conversations, most-recently-updated first. */
-  listConversations(args: { userId: string }): Promise<AiConversationRow[]>;
+  listConversations(args: {
+    userId: string;
+    limit: number;
+  }): Promise<AiConversationRow[]>;
 
   /** Fetch one conversation IF it belongs to the user, else undefined. */
   getConversation(args: {
@@ -109,13 +112,6 @@ export interface AiConversationStore {
    * was stamped, false otherwise (wrong owner / already archived / missing).
    */
   archiveConversation(args: { id: string; userId: string }): Promise<boolean>;
-
-  /**
-   * HARD-delete a conversation (cascades to messages) IF it belongs to the user.
-   * NOT exposed to the user-facing delete action (that archives); retained only
-   * for non-user callers such as a retention sweep.
-   */
-  deleteConversation(args: { id: string; userId: string }): Promise<boolean>;
 }
 
 export function createAiConversationStore({
@@ -139,7 +135,7 @@ export function createAiConversationStore({
       return row;
     },
 
-    async listConversations({ userId }) {
+    async listConversations({ userId, limit }) {
       // Archived (soft-deleted) conversations are retained in the table but
       // excluded from the sidebar list.
       return db
@@ -151,7 +147,8 @@ export function createAiConversationStore({
             isNull(schema.aiConversations.archivedAt),
           ),
         )
-        .orderBy(desc(schema.aiConversations.updatedAt));
+        .orderBy(desc(schema.aiConversations.updatedAt))
+        .limit(limit);
     },
 
     async getConversation({ id, userId }) {
@@ -274,19 +271,6 @@ export function createAiConversationStore({
         )
         .returning({ id: schema.aiConversations.id });
       return archived.length > 0;
-    },
-
-    async deleteConversation({ id, userId }) {
-      const deleted = await db
-        .delete(schema.aiConversations)
-        .where(
-          and(
-            eq(schema.aiConversations.id, id),
-            eq(schema.aiConversations.userId, userId),
-          ),
-        )
-        .returning({ id: schema.aiConversations.id });
-      return deleted.length > 0;
     },
   };
 }

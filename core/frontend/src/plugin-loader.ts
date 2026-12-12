@@ -1,34 +1,72 @@
 import {
   FrontendPlugin,
+  mfRemoteName,
   pluginRegistry,
+  remoteEntryFor,
 } from "@checkstack/frontend-api";
-import { loadRemote, registerRemotes } from "@module-federation/runtime";
-import { mfRemoteName, remoteEntryFor } from "./mf-remote";
+import {
+  loadRemote,
+  registerRemotes,
+  registerShared,
+} from "@module-federation/runtime";
+import { createDevEditorShare } from "./dev-editor-share";
+import { warnOnSharedVersionMismatch } from "./shared-version-check";
+
+const ensureDevEditorShare = createDevEditorShare({
+  isDev: import.meta.env.DEV,
+  importEditor: () => import("@checkstack/ui/code-editor"),
+  registerShared: (shared) => registerShared(shared),
+});
 
 /**
  * Register a runtime plugin as a Module Federation remote (manifest served by
- * the backend at /assets/plugins/<pkg>/mf-manifest.json) and load its exposed
- * `./plugin` module. MF's share scope hands the remote the host's React /
- * Router / QueryClient / framework-api instances, and injects the remote's CSS.
+ * the backend at /assets/plugins/<pkg>/@<version>/mf-manifest.json) and load
+ * its exposed `./plugin` module. MF's share scope hands the remote the host's
+ * React / Router / QueryClient / framework-api instances, and injects the
+ * remote's CSS.
+ *
+ * The entry is the installed version's own URL and the registration is forced:
+ * a plugin reinstalled at another version while the page is open replaces the
+ * remote MF already holds and loads the new version's files, instead of
+ * reusing the old container and the modules the browser cached by URL.
  */
-async function loadRemotePluginModule(packageName: string): Promise<unknown> {
-  const name = mfRemoteName(packageName);
-  registerRemotes([{ name, entry: remoteEntryFor(packageName) }]);
+async function loadRemotePluginModule({
+  packageName,
+  version,
+}: {
+  packageName: string;
+  version?: string;
+}): Promise<unknown> {
+  await ensureDevEditorShare();
+  const name = mfRemoteName({ packageName });
+  registerRemotes([{ name, entry: remoteEntryFor({ packageName, version }) }], {
+    force: true,
+  });
   return loadRemote(`${name}/plugin`);
 }
 
-function registerFromModule(mod: unknown, label: string): boolean {
-  if (typeof mod !== "object" || mod === null) return false;
+/**
+ * Frontend plugin id registered by each runtime remote, keyed by package name.
+ * The backend signals by PACKAGE name (what the loader resolves), while the
+ * registry is keyed by the plugin id the module exports, so unloading needs
+ * this mapping. It is per-browser state recorded by this very browser when it
+ * loaded the remote, never something another pod must know.
+ */
+const remotePluginIds = new Map<string, string>();
+
+/** Registers the module's plugin; returns its id, or `undefined` when it exports none. */
+function registerFromModule(mod: unknown, label: string): string | undefined {
+  if (typeof mod !== "object" || mod === null) return undefined;
   const pluginExport = Object.values(mod as Record<string, unknown>).find(
     (exp): exp is FrontendPlugin => isFrontendPlugin(exp),
   );
   if (!pluginExport) {
     console.warn(`⚠️  No valid FrontendPlugin export found in ${label}`);
-    return false;
+    return undefined;
   }
   console.log(`🔌 Registering plugin: ${pluginExport.metadata.pluginId}`);
   pluginRegistry.register(pluginExport);
-  return true;
+  return pluginExport.metadata.pluginId;
 }
 
 /**
@@ -73,6 +111,9 @@ export async function loadLocalPlugins(): Promise<void> {
   const loaders = {
     ...import.meta.glob("../../*-frontend/src/index.tsx"),
     ...import.meta.glob("../../../plugins/*-frontend/src/index.tsx"),
+    // Single-package plugins (`checkstack.type: "plugin"`) keep their frontend
+    // part under `src/frontend`.
+    ...import.meta.glob("../../../plugins/*/src/frontend/index.tsx"),
   } as Record<string, () => Promise<unknown>>;
 
   console.log(
@@ -103,7 +144,9 @@ export async function loadLocalPlugins(): Promise<void> {
  */
 export async function loadRemotePlugins({
   enabledPlugins,
-}: { enabledPlugins?: { name: string; path: string }[] } = {}): Promise<void> {
+}: {
+  enabledPlugins?: { name: string; path: string; version?: string }[];
+} = {}): Promise<void> {
   let list = enabledPlugins;
   if (!list) {
     try {
@@ -112,7 +155,11 @@ export async function loadRemotePlugins({
         console.error("Failed to fetch enabled plugins:", response.statusText);
         return;
       }
-      list = (await response.json()) as { name: string; path: string }[];
+      list = (await response.json()) as {
+        name: string;
+        path: string;
+        version?: string;
+      }[];
     } catch (error) {
       console.error("❌ Failed to fetch enabled plugins:", error);
       return;
@@ -124,9 +171,16 @@ export async function loadRemotePlugins({
     if (loaded.has(plugin.name)) continue;
     console.log(`🔌 Loading remote plugin: ${plugin.name}`);
     try {
-      const mod = await loadRemotePluginModule(plugin.name);
-      if (registerFromModule(mod, `remote plugin ${plugin.name}`)) {
+      const mod = await loadRemotePluginModule({
+        packageName: plugin.name,
+        version: plugin.version,
+      });
+      const pluginId = registerFromModule(mod, `remote plugin ${plugin.name}`);
+      if (pluginId) {
         loaded.add(plugin.name);
+        remotePluginIds.set(plugin.name, pluginId);
+        // Fire and forget: diagnostics must not delay the next plugin.
+        void warnOnSharedVersionMismatch({ packageName: plugin.name, pluginId });
       }
     } catch (error) {
       console.error(`❌ Failed to load remote plugin ${plugin.name}:`, error);
@@ -163,8 +217,16 @@ function isFrontendPlugin(candidate: unknown): candidate is FrontendPlugin {
   const metadata = p.metadata as Record<string, unknown>;
   if (typeof metadata.pluginId !== "string") return false;
 
-  // Must have at least one frontend-specific property
-  return "extensions" in p || "routes" in p || "apis" in p;
+  // Must have at least one frontend-specific property. A plugin may contribute
+  // ONLY settings (e.g. the cache plugin's section on Queue and cache) or only
+  // legacy redirects, so those count too.
+  return (
+    "extensions" in p ||
+    "routes" in p ||
+    "apis" in p ||
+    "settings" in p ||
+    "redirects" in p
+  );
 }
 
 /**
@@ -172,12 +234,25 @@ function isFrontendPlugin(candidate: unknown): candidate is FrontendPlugin {
  *
  * @param packageName - The plugin's npm package name, matching the
  *   /assets/plugins/<packageName>/ path the backend serves.
+ * @param version - The installed version; the remote is loaded from that
+ *   version's own URLs.
  */
-export async function loadSinglePlugin(packageName: string): Promise<void> {
+export async function loadSinglePlugin({
+  packageName,
+  version,
+}: {
+  packageName: string;
+  version?: string;
+}): Promise<void> {
+  if (remotePluginIds.has(packageName)) return;
   console.log(`🔌 Loading single plugin: ${packageName}`);
   try {
-    const mod = await loadRemotePluginModule(packageName);
-    registerFromModule(mod, packageName);
+    const mod = await loadRemotePluginModule({ packageName, version });
+    const pluginId = registerFromModule(mod, packageName);
+    if (pluginId) {
+      remotePluginIds.set(packageName, pluginId);
+      void warnOnSharedVersionMismatch({ packageName, pluginId });
+    }
   } catch (error) {
     console.error(`❌ Failed to load plugin ${packageName}:`, error);
     throw error;
@@ -186,12 +261,20 @@ export async function loadSinglePlugin(packageName: string): Promise<void> {
 
 /**
  * Unload a plugin at runtime (for dynamic deregistration). Removes it from the
- * registry so its routes/slots stop rendering. (The MF remote container stays
- * registered for the session; re-installing reuses it.)
+ * registry so its routes/slots stop rendering. The MF remote stays registered
+ * until a reinstall replaces it (see `loadRemotePluginModule`).
  *
- * @param pluginId - The frontend plugin ID (e.g. "widget").
+ * @param packageName - The plugin's npm package name, as sent by the backend.
+ *   Resolved to the frontend plugin id this browser registered when it loaded
+ *   the remote. A package this browser never loaded is a no-op.
  */
-export function unloadPlugin(pluginId: string): void {
-  console.log(`🔌 Unloading plugin: ${pluginId}`);
+export function unloadPlugin({ packageName }: { packageName: string }): void {
+  const pluginId = remotePluginIds.get(packageName);
+  if (!pluginId) {
+    console.log(`🔌 Nothing to unload for package: ${packageName}`);
+    return;
+  }
+  console.log(`🔌 Unloading plugin: ${pluginId} (${packageName})`);
   pluginRegistry.unregister(pluginId);
+  remotePluginIds.delete(packageName);
 }

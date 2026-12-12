@@ -1,76 +1,97 @@
+import { notificationStrategyRegistry } from "./config-registry";
 import { z } from "zod";
 import { notificationAccess } from "./access";
 import { pluginMetadata } from "./plugin-metadata";
+import { retentionSettings } from "./retention-settings";
 import {
   createClientDefinition,
   PaginatedResult,
   proc,
+  ResourceIdSchema,
+  registryConfig,
 } from "@checkstack/common";
 import {
   NotificationSchema,
-  NotificationGroupSchema,
-  EnrichedSubscriptionSchema,
-  RetentionSettingsSchema,
+  NotificationThreadSchema,
   ListNotificationsInputSchema,
   NotificationSubjectSchema,
   DeliveryAttemptSchema,
   ListDeliveryAttemptsInputSchema,
-  SubscriptionInheritanceSchema,
+  DeliveryScheduleSchema,
+  ChannelScheduleSchema,
+  QuietHoursSchema,
+  LinkedChatAccountSchema,
+  ChatLinkRequestSchema,
+  ClaimChatLinkResultSchema,
+  ConfirmChatLinkResultSchema,
 } from "./schemas";
+import {
+  AlertTypeRecordSchema,
+  AlertTypeSummarySchema,
+  FollowRefSchema,
+  FollowSettingSchema,
+  FollowStateSchema,
+  FollowStateItemSchema,
+  FollowSubjectSchema,
+  MyFollowSchema,
+} from "./follows";
+import { teamChannelProcedures } from "./team-channels";
+import { identityProcedures } from "./identity";
 
 // Shared input fragments for the notify* procedures.
 const NotificationActionInput = z
   .object({
-    label: z.string(),
-    url: z.string(),
+    label: z.string().min(1).max(100).describe("Text of the action button."),
+    url: z.string().min(1).max(2000).describe("Link the action button opens."),
   })
   .optional();
 const NotificationCollapseKeyInput = z
   .string()
   .min(1)
+  .max(200)
   .optional()
   .describe(
     "Optional collapse key. Notifications with the same (userId, collapseKey) collapse into one card on the frontend. Convention: '<pluginId>.<entityKind>.<entityId>'.",
   );
+const NotificationFieldsInput = z
+  .array(
+    z.object({
+      name: z.string().min(1).max(100).describe("Field label, e.g. 'Status'."),
+      value: z.string().min(1).max(1000).describe("Field value, e.g. 'Investigating'."),
+      inline: z.boolean().optional().describe("Hint that the field may share a row."),
+    }),
+  )
+  .max(10)
+  .optional()
+  .describe(
+    "Structured facts shown as native fields in external channels (Discord embed fields, Slack fields, Teams facts, email table). In-app notifications ignore them.",
+  );
+const NotificationImageUrlInput = z
+  .string()
+  .url()
+  .max(2000)
+  .optional()
+  .describe("Optional http(s) image or chart URL shown in external channels that support images.");
 const NotificationSubjectsInput = z
   .array(NotificationSubjectSchema)
   .min(1)
+  .max(500)
   .describe(
-    "Affected entities. Required so every dispatched notification can be cross-referenced with its subscription spec / resource. Renders as chips in-app and as native rich elements per strategy.",
+    "Affected entities. Required so every dispatched notification can be cross-referenced with the resources it is about. Renders as chips in-app and as native rich elements per strategy.",
   );
 
-// ─── Subscription-spec / target contract types ───────────────────────────────
-
-const SubscriptionDisplaySchema = z.object({
-  title: z.string(),
-  description: z.string(),
-  iconName: z.string().optional(),
-});
-
-const SubscriptionSpecRecordSchema = z.object({
-  specId: z.string(),
-  ownerPlugin: z.string(),
-  localId: z.string(),
-  targetTypeId: z.string(),
-  display: SubscriptionDisplaySchema,
-});
+// ─── Target contract types ───────────────────────────────
 
 const NotificationTargetRecordSchema = z.object({
-  targetTypeId: z.string(),
-  ownerPlugin: z.string(),
-  resourceKind: z.string(),
-  parentTargetTypeId: z.string().optional(),
-  legacyGroupIdTemplate: z
-    .string()
-    .optional()
-    .describe(
-      "Template like 'catalog.system.{resourceKey}'. Backend substitutes {resourceKey} once per (spec × resource) to seed initial subscribers.",
-    ),
+  targetTypeId: ResourceIdSchema,
+  ownerPlugin: z.string().max(200),
+  resourceKind: z.string().max(200),
+  parentTargetTypeId: ResourceIdSchema.optional(),
 });
 
 const NotificationResourceSchema = z.object({
-  resourceKey: z.string(),
-  displayLabel: z.string(),
+  resourceKey: z.string().max(500),
+  displayLabel: z.string().max(500),
 });
 
 // Notification RPC Contract
@@ -86,12 +107,24 @@ export const notificationContract = {
       description:
         "List the current user's in-app notifications, newest first, with optional unread-only filtering and paging. Use this to see what the user has been notified about.",
     },
-    operationType: "query",
     userType: "user",
     access: [],
   })
     .input(ListNotificationsInputSchema)
     .output(PaginatedResult(NotificationSchema)),
+
+  // Get the current user's inbox as collapsed threads (paginated by thread)
+  getNotificationThreads: proc({
+    ai: {
+      effect: "read",
+      description:
+        "List the current user's in-app notification inbox as collapsed threads (related updates such as one incident's timeline grouped together), newest thread first, with the update count and unread count of each thread. Prefer this over {{tool:notification.getNotifications}} to see what needs attention.",
+    },
+    userType: "user",
+    access: [],
+  })
+    .input(ListNotificationsInputSchema)
+    .output(PaginatedResult(NotificationThreadSchema)),
 
   // Get unread count for badge
   getUnreadCount: proc({
@@ -100,176 +133,201 @@ export const notificationContract = {
       description:
         "Get how many unread in-app notifications the current user has.",
     },
-    operationType: "query",
     userType: "user",
     access: [],
-  }).output(z.object({ count: z.number() })),
+  }).output(z.object({ count: z.number().int().nonnegative() })),
 
   // Mark notification(s) as read
   markAsRead: proc({
+    docs: {
+      summary: "Mark one notification or a whole thread as read",
+      sideEffects: [
+        "Updates read state, invalidates the caller's notification caches and sends a realtime read signal to their open clients.",
+      ],
+      idempotent: true,
+    },
     ai: {
       effect: "mutate",
       description:
         "Mark one notification as read, or all of the current user's notifications when no id is given. Find ids with {{tool:notification.getNotifications}}.",
     },
-    operationType: "mutation",
     userType: "user",
     access: [],
   })
     .input(
       z.object({
-        notificationId: z.string().uuid().optional(), // If not provided, mark all as read
+        id: z
+          .string()
+          .uuid()
+          .optional()
+          .describe("Notification to mark as read. Omit to mark all as read."),
+        threadKey: z
+          .string()
+          .min(1)
+          .max(300)
+          .optional()
+          .describe(
+            "Mark every notification of one inbox thread as read (the `key` from getNotificationThreads). Ignored when `id` is given.",
+          ),
       })
     )
     .output(z.void()),
 
   // Delete a notification
   deleteNotification: proc({
+    docs: {
+      summary: "Delete one of the caller's notifications",
+      sideEffects: [
+        "Removes the notification from the caller's inbox and invalidates their notification caches.",
+      ],
+      notes: [
+        "Scoped to the caller: you can only delete your own notifications.",
+      ],
+      idempotent: true,
+    },
     ai: {
       effect: "destructive",
       description:
         "Delete one of the current user's notifications. Find the id with {{tool:notification.getNotifications}}.",
     },
-    operationType: "mutation",
     userType: "user",
     access: [],
   })
     .route({ method: "DELETE" })
-    .input(z.object({ notificationId: z.string().uuid() }))
+    .input(
+      z.object({
+        id: z.string().uuid().describe("Id of the notification to delete."),
+      }),
+    )
+    .output(z.void()),
+
+  // Delete a whole inbox thread
+  deleteNotificationThread: proc({
+    ai: {
+      effect: "destructive",
+      description:
+        "Delete every notification of one inbox thread of the current user. Find the thread key with {{tool:notification.getNotificationThreads}}.",
+    },
+    userType: "user",
+    access: [],
+  })
+    .route({ method: "DELETE" })
+    .input(
+      z.object({
+        threadKey: z
+          .string()
+          .min(1)
+          .max(300)
+          .describe("The `key` of the thread, from getNotificationThreads."),
+      }),
+    )
     .output(z.void()),
 
   // ==========================================================================
-  // GROUP & SUBSCRIPTION ENDPOINTS (userType: "user")
+  // FOLLOWS (what each user hears about)
   // ==========================================================================
 
-  // Get all available notification groups
-  getGroups: proc({
+  listAlertTypes: proc({
     ai: {
       effect: "read",
       description:
-        "List the notification groups the user can see (for example per-system groups) with their ids and names. Use the group id with {{tool:notification.subscribe}} or {{tool:notification.unsubscribe}}.",
+        "List the kinds of notifications (alert types) users can follow, such as incidents, maintenance or health status, and the resource types each can be followed on.",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [],
-    accessNote: {
-      summary:
-        "handler-filtered: a user or application only sees groups whose owning " +
-        "resource (e.g. a catalog system or group) it can READ, as decided by the " +
-        "plugin owning that notification target; groups with no owning resource " +
-        "and service callers are unfiltered.",
-    },
-  }).output(z.array(NotificationGroupSchema)),
+  }).output(z.array(AlertTypeSummarySchema)),
 
-  // Get current user's subscriptions with group details
-  getSubscriptions: proc({
+  getFollowStates: proc({
     ai: {
       effect: "read",
       description:
-        "List the current user's notification subscriptions with details of each subscribed group.",
+        "Check what the current user hears about each of a list of resources (systems, groups, incidents, satellites, or everything): their own follow or mute, and per alert type whether it is followed, muted or off, and through which parent (for example a followed group).",
     },
-    operationType: "query",
-    userType: "user",
-    access: [],
-  }).output(z.array(EnrichedSubscriptionSchema)),
-
-  // Subscribe to a notification group
-  subscribe: proc({
-    ai: {
-      effect: "mutate",
-      description:
-        "Subscribe the current user to a notification group so they receive its notifications. Find group ids with {{tool:notification.getGroups}}.",
-    },
-    operationType: "mutation",
-    userType: "user",
-    access: [],
-    accessNote: {
-      summary:
-        "handler-enforced: subscribing to a group tied to a resource the caller " +
-        "cannot READ is answered as NOT_FOUND. Delivery re-checks read access, so " +
-        "a subscriber who loses access stops receiving notifications.",
-    },
-  })
-    .input(z.object({ groupId: z.string() }))
-    .output(z.void()),
-
-  // Unsubscribe from a notification group
-  unsubscribe: proc({
-    ai: {
-      effect: "mutate",
-      description:
-        "Unsubscribe the current user from a notification group. Find subscribed group ids with {{tool:notification.getSubscriptions}}.",
-    },
-    operationType: "mutation",
-    userType: "user",
-    access: [],
-  })
-    .input(z.object({ groupId: z.string() }))
-    .output(z.void()),
-
-  /**
-   * Bulk subscription-status lookup for the current user. Used by the
-   * generic `<SubscriptionRow>` component when several specs from
-   * different plugins render against the same resource — each spec's row
-   * needs to know "am I subscribed to this groupId?" but doing N
-   * roundtrips would be wasteful. Pass every candidate groupId in one
-   * call and receive a map back.
-   */
-  getMySubscriptionStatus: proc({
-    ai: {
-      effect: "read",
-      description:
-        "Check in one call whether the current user is subscribed to each of a list of group ids. Returns a map of group id to true or false.",
-    },
-    operationType: "query",
     userType: "user",
     access: [],
   })
     .route({ method: "POST" })
-    .input(z.object({ groupIds: z.array(z.string()) }))
-    .output(z.record(z.string(), z.boolean())),
+    .input(
+      z.object({
+        items: z
+          .array(FollowStateItemSchema)
+          .max(500)
+          .describe("Resources to check. Use targetTypeId notification.everything with resourceKey all for the whole instance."),
+      }),
+    )
+    .output(z.array(FollowStateSchema)),
+
+  setFollow: proc({
+    docs: {
+      summary: "Follow or mute a resource for the caller",
+      description:
+        "Stores the caller's follow (or mute) on one resource, replacing any earlier one. A follow on a parent covers its children (a group covers its systems, a system covers its incidents); a mute on a child stops that coverage.",
+      sideEffects: ["Stores the setting; the next notification about the resource uses it."],
+      errors: [
+        { code: "NOT_FOUND", when: "The caller cannot read the resource." },
+        { code: "BAD_REQUEST", when: "An alert type is unknown or cannot be followed on this resource type." },
+      ],
+      idempotent: true,
+    },
+    ai: {
+      effect: "mutate",
+      description:
+        "Follow or mute a resource (a system, group, incident, satellite, or everything) for the current user, optionally only some alert types, only some environments (setting.environmentIds; other environments are then not covered by this follow, which is not a mute) and only from a minimum importance. Find alert types with {{tool:notification.listAlertTypes}}.",
+    },
+    userType: "user",
+    access: [],
+    accessNote: {
+      summary:
+        "handler-enforced: following a resource the caller cannot READ is answered " +
+        "as NOT_FOUND. Delivery re-checks read access, so a follower who loses " +
+        "access stops receiving notifications.",
+    },
+  })
+    .input(
+      FollowRefSchema.extend({
+        setting: FollowSettingSchema,
+        label: z
+          .string()
+          .max(200)
+          .optional()
+          .describe("Name shown in your follow list when the resource has no registered name."),
+      }),
+    )
+    .output(z.void()),
+
+  unfollow: proc({
+    docs: {
+      summary: "Remove the caller's follow or mute on a resource",
+      sideEffects: ["Deletes the setting; coverage from parents applies again."],
+      idempotent: true,
+    },
+    ai: {
+      effect: "mutate",
+      description:
+        "Remove the current user's own follow or mute on a resource. Follows on its parents (for example its group) still apply. Find follows with {{tool:notification.listMyFollows}}.",
+    },
+    userType: "user",
+    access: [],
+  })
+    .input(FollowRefSchema)
+    .output(z.void()),
+
+  listMyFollows: proc({
+    ai: {
+      effect: "read",
+      description:
+        "List everything the current user follows or has muted, with the alert types and minimum importance of each.",
+    },
+    userType: "user",
+    access: [],
+  }).output(z.array(MyFollowSchema)),
 
   // ==========================================================================
   // ADMIN SETTINGS ENDPOINTS (userType: "user" with admin access)
   // ==========================================================================
 
-  // Get retention schema for DynamicForm
-  getRetentionSchema: proc({
-    ai: {
-      effect: "read",
-      description:
-        "Get the form schema describing the notification retention settings. Rarely needed; use {{tool:notification.getRetentionSettings}} for the values.",
-    },
-    operationType: "query",
-    userType: "user",
-    access: [notificationAccess.admin],
-  }).output(z.record(z.string(), z.unknown())),
-
-  // Get retention settings
-  getRetentionSettings: proc({
-    ai: {
-      effect: "read",
-      description:
-        "Get how long notifications are retained before cleanup.",
-    },
-    operationType: "query",
-    userType: "user",
-    access: [notificationAccess.admin],
-  }).output(RetentionSettingsSchema),
-
-  // Update retention settings
-  setRetentionSettings: proc({
-    ai: {
-      effect: "mutate",
-      description:
-        "Change the notification retention settings. Read the current values with {{tool:notification.getRetentionSettings}} first.",
-    },
-    operationType: "mutation",
-    userType: "user",
-    access: [notificationAccess.admin],
-  })
-    .input(RetentionSettingsSchema)
-    .output(z.void()),
+  // The retention get / update procedures come from `retentionSettings`.
+  ...retentionSettings.procedures,
 
   /**
    * List per-channel delivery attempts (paginated, newest first).
@@ -293,89 +351,22 @@ export const notificationContract = {
       description:
         "List per-channel delivery attempts (email, chat, webhook and so on) with their success or failure outcome, newest first. Use this to find out why a notification did not arrive; optionally scope to one notification id.",
     },
-    operationType: "query",
     userType: "user",
     access: [notificationAccess.admin],
   })
     .input(ListDeliveryAttemptsInputSchema)
-    .output(PaginatedResult(DeliveryAttemptSchema)),
+    .output(
+      PaginatedResult(DeliveryAttemptSchema).extend({
+        /** Exact per-outcome counts across ALL pages for the same filters. */
+        statusCounts: z
+          .object({ success: z.number(), failure: z.number() })
+          .optional(),
+      }),
+    ),
 
   // ==========================================================================
-  // BACKEND-TO-BACKEND GROUP MANAGEMENT (userType: "service")
+  // BACKEND-TO-BACKEND TARGETS, RESOURCES AND SUBSCRIPTION SPECS (userType: "service")
   // ==========================================================================
-
-  // Create a notification group (for plugins to register their groups)
-  createGroup: proc({
-    operationType: "mutation",
-    userType: "service",
-    access: [],
-  })
-    .input(
-      z.object({
-        groupId: z
-          .string()
-          .describe(
-            "Unique group identifier, will be namespaced with ownerPlugin"
-          ),
-        name: z.string().describe("Display name for the group"),
-        description: z
-          .string()
-          .describe("Description of what notifications this group provides"),
-        ownerPlugin: z.string().describe("Plugin ID that owns this group"),
-      })
-    )
-    .output(z.object({ id: z.string() })),
-
-  // Delete a notification group
-  deleteGroup: proc({
-    operationType: "mutation",
-    userType: "service",
-    access: [],
-  })
-    .route({ method: "DELETE" })
-    .input(
-      z.object({
-        groupId: z.string().describe("Full namespaced group ID to delete"),
-        ownerPlugin: z
-          .string()
-          .describe("Plugin ID that owns this group (for validation)"),
-      })
-    )
-    .output(z.object({ success: z.boolean() })),
-
-  // Get subscribers for a specific notification group
-  getGroupSubscribers: proc({
-    operationType: "query",
-    userType: "service",
-    access: [],
-  })
-    .input(
-      z.object({
-        groupId: z
-          .string()
-          .describe("Full namespaced group ID (e.g., 'catalog.system.123')"),
-      })
-    )
-    .output(z.object({ userIds: z.array(z.string()) })),
-
-  /**
-   * Subscribe a batch of users to a group in one call. Used by plugins
-   * during bootstrap/migration when establishing default subscribers for
-   * a newly-introduced group (e.g. mirroring existing catalog system
-   * subscribers onto a derived anomaly group). Idempotent.
-   */
-  bulkSubscribe: proc({
-    operationType: "mutation",
-    userType: "service",
-    access: [],
-  })
-    .input(
-      z.object({
-        groupId: z.string().describe("Full namespaced group ID"),
-        userIds: z.array(z.string()),
-      })
-    )
-    .output(z.object({ subscribedCount: z.number() })),
 
   /**
    * Register (or update) a notification target type. Target owners call
@@ -384,6 +375,14 @@ export const notificationContract = {
    * resolve dispatch parents. Idempotent.
    */
   registerNotificationTarget: proc({
+    docs: {
+      summary: "Register a kind of resource notifications can be about (service only)",
+      description: "Called by a plugin at startup, for example catalog registering systems and groups as targets. Alert types and resources attach to a target type.",
+      sideEffects: [
+        "Stores or updates the target type record.",
+      ],
+      idempotent: true,
+    },
     operationType: "mutation",
     userType: "service",
     access: [],
@@ -398,7 +397,6 @@ export const notificationContract = {
       description:
         "List the registered notification target types (the kinds of resources notifications can be about, such as systems).",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [],
   }).output(z.array(NotificationTargetRecordSchema)),
@@ -411,13 +409,24 @@ export const notificationContract = {
    * stores the display label for audit UIs.
    */
   upsertNotificationResource: proc({
+    docs: {
+      summary: "Register or refresh one notifiable resource (service only)",
+      description: "Called by the owning plugin when a resource appears or is renamed, so users can subscribe to it.",
+      sideEffects: [
+        "Stores the resource so people can follow it by name.",
+      ],
+      notes: [
+        "Only the plugin that owns the target type may call it.",
+      ],
+      idempotent: true,
+    },
     operationType: "mutation",
     userType: "service",
     access: [],
   })
     .input(
       z.object({
-        targetTypeId: z.string(),
+        targetTypeId: ResourceIdSchema,
         resource: NotificationResourceSchema,
       }),
     )
@@ -428,14 +437,25 @@ export const notificationContract = {
    * existing resources at once without N round-trips.
    */
   upsertNotificationResources: proc({
+    docs: {
+      summary: "Register or refresh many notifiable resources at once (service only)",
+      description: "Bulk form of `upsertNotificationResource` for backfills and syncs.",
+      sideEffects: [
+        "Stores the resources so people can follow them by name.",
+      ],
+      notes: [
+        "Returns the number upserted.",
+      ],
+      idempotent: true,
+    },
     operationType: "mutation",
     userType: "service",
     access: [],
   })
     .input(
       z.object({
-        targetTypeId: z.string(),
-        resources: z.array(NotificationResourceSchema),
+        targetTypeId: ResourceIdSchema,
+        resources: z.array(NotificationResourceSchema).max(1000),
       }),
     )
     .output(z.object({ upserted: z.number() })),
@@ -445,6 +465,18 @@ export const notificationContract = {
    * from it across every registered spec whose target matches.
    */
   removeNotificationResource: proc({
+    docs: {
+      summary: "Remove a notifiable resource and everyone's follows of it (service only)",
+      description: "Called by the owning plugin when a resource is deleted.",
+      sideEffects: [
+        "Deletes the resource, its parent edges and every follow or mute of it.",
+      ],
+      notes: [
+        "Returns how many groups were removed.",
+        "Only the plugin that owns the target type may call it.",
+      ],
+      idempotent: true,
+    },
     operationType: "mutation",
     userType: "service",
     access: [],
@@ -452,11 +484,11 @@ export const notificationContract = {
     .route({ method: "DELETE" })
     .input(
       z.object({
-        targetTypeId: z.string(),
-        resourceKey: z.string(),
+        targetTypeId: ResourceIdSchema,
+        resourceKey: ResourceIdSchema,
       }),
     )
-    .output(z.object({ removedGroups: z.number() })),
+    .output(z.object({ removedFollows: z.number() })),
 
   /**
    * Replace the full parent set for a child resource. Owners call this
@@ -467,20 +499,30 @@ export const notificationContract = {
    * through the owner.
    */
   setNotificationResourceParents: proc({
+    docs: {
+      summary: "Set a resource's parent edges, so following a parent covers it (service only)",
+      description: "Lets subscribers of a parent (for example a catalog group) receive notifications about its children. The child's existing parent edges are deleted and replaced by the list you send.",
+      sideEffects: [
+        "Replaces the child's parent edges used by the dispatcher.",
+      ],
+      idempotent: true,
+    },
     operationType: "mutation",
     userType: "service",
     access: [],
   })
     .input(
       z.object({
-        childTargetTypeId: z.string(),
-        childResourceKey: z.string(),
-        parents: z.array(
-          z.object({
-            parentTargetTypeId: z.string(),
-            parentResourceKey: z.string(),
-          }),
-        ),
+        childTargetTypeId: ResourceIdSchema,
+        childResourceKey: ResourceIdSchema,
+        parents: z
+          .array(
+            z.object({
+              parentTargetTypeId: ResourceIdSchema,
+              parentResourceKey: ResourceIdSchema,
+            }),
+          )
+          .max(100),
       }),
     )
     .output(z.object({ success: z.boolean() })),
@@ -496,7 +538,6 @@ export const notificationContract = {
       description:
         "List the known resources of one notification target type with their keys and labels. Find target type ids with {{tool:notification.listNotificationTargets}}.",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [],
     accessNote: {
@@ -506,111 +547,141 @@ export const notificationContract = {
         "ungoverned targets are unfiltered.",
     },
   })
-    .input(z.object({ targetTypeId: z.string() }))
+    .input(
+      z.object({
+        targetTypeId: ResourceIdSchema
+          .describe("Target type id, from notification.listNotificationTargets."),
+      }),
+    )
     .output(z.array(NotificationResourceSchema)),
 
-  /**
-   * Register (or update) a notification subscription spec. Plugins call
-   * this on startup once per spec they own. notification-backend joins
-   * the spec against every existing resource of `targetTypeId` and
-   * provisions per-resource groups. Idempotent.
-   */
-  registerSubscriptionSpec: proc({
+  registerAlertType: proc({
+    docs: {
+      summary: "Register a followable alert type (service only)",
+      description: "Called at startup for each kind of notification a plugin sends. Normally done for you by the notification follow extension point.",
+      sideEffects: [
+        "Stores or updates the alert type; the first time, turns subscribers of the old subscription specs it replaces into followers.",
+      ],
+      idempotent: true,
+    },
     operationType: "mutation",
     userType: "service",
     access: [],
   })
-    .input(SubscriptionSpecRecordSchema)
+    .input(AlertTypeRecordSchema)
     .output(z.object({ success: z.boolean() })),
 
-  /**
-   * Returns every currently-registered spec. Used by the settings UI to
-   * decorate subscription rows with display metadata even for plugins
-   * whose frontend isn't loaded.
-   */
-  listSubscriptionSpecs: proc({
-    ai: {
-      effect: "read",
-      description:
-        "List every registered notification subscription spec with its display title and target type. Use this to see which kinds of notifications users can subscribe to.",
+  notifyFollowers: proc({
+    docs: {
+      summary: "Notify everyone who follows what a notification is about",
+      description: "Dispatches one notification of an alert type about one or more resources. Reaches users who follow a resource, any of its parents (stored edges, or the `parents` given with it) or everything, unless a nearer mute or importance floor stops it, limited to users who can read the resource. Find alert types with `notification.listAlertTypes`.",
+      sideEffects: [
+        "Stores an in-app notification for each recipient, invalidates their notification caches and sends a realtime signal to their open clients.",
+        "Delivers through each enabled external channel (email, chat) according to the recipient's own delivery preferences and schedule.",
+        "Also dispatches to the registered audience sinks. With an `idempotencyKey`, a sink that fails makes the call throw after the in-app deliveries, so a retry with the same key reaches only the sinks that did not deliver.",
+      ],
+      notes: [
+        "Returns `notifiedCount`; zero recipients is a success.",
+        "An empty `about` reaches only followers of everything (for instance-wide digests).",
+        "A service caller may dispatch only alert types owned by its own plugin.",
+        "A non-service caller (for example an automation running as a service account) needs the notification send access rule.",
+      ],
+      errors: [
+        { code: "NOT_FOUND", when: "The alert type is not registered." },
+        {
+          code: "INTERNAL_SERVER_ERROR",
+          when: "An external-audience sink failed. The in-app and channel deliveries already happened; retry with the same idempotencyKey to reach the remaining sinks.",
+        },
+      ],
+      idempotent: false,
     },
-    operationType: "query",
-    userType: "authenticated",
-    access: [],
-  }).output(z.array(SubscriptionSpecRecordSchema)),
-
-  /**
-   * Resolve the STRUCTURAL subscription-inheritance map for a single
-   * resource of a target type. For every registered spec of the target,
-   * returns the spec's primary group id plus the parent groups that a
-   * subscription would be inherited from (e.g. a system's parent catalog
-   * groups, via `notification_resource_parents`).
-   *
-   * Purely structural (target-graph shape + display labels), so the answer
-   * is the same for every caller; per-user "am I subscribed?" flags stay in
-   * `getMySubscriptionStatus`. The bell component folds the returned parent
-   * group ids into that batch and renders an "Inherited from: <label>" hint
-   * at the resource's row while still allowing a direct, resource-only
-   * subscription.
-   */
-  resolveSubscriptionInheritance: proc({
-    ai: {
-      effect: "read",
-      description:
-        "For one resource of a target type, show which subscription groups apply and which parent groups a subscription is inherited from. Find target types with {{tool:notification.listNotificationTargets}}.",
-    },
-    operationType: "query",
-    userType: "authenticated",
-    access: [],
-  })
-    .input(z.object({ targetTypeId: z.string(), resourceKey: z.string() }))
-    .output(SubscriptionInheritanceSchema),
-
-  /**
-   * The sanctioned dispatch path. Caller supplies a registered specId
-   * and one or more resource keys; notification-backend resolves
-   * primary group ids, walks the target's parent chain to compute
-   * inherited group ids (joined against the same plugin's specs whose
-   * target matches the parent target), unions subscribers, applies
-   * `excludeUserIds`, and delivers.
-   *
-   * Enforcement:
-   * - specId must exist and be owned by the calling service plugin.
-   * - resourceKeys must reference resources currently registered for
-   *   the spec's target — backend rejects unknown keys.
-   */
-  notifyForSubscription: proc({
     ai: {
       effect: "mutate",
       description:
-        "Send a notification to the subscribers of a registered subscription spec for one or more resources. This notifies real people through their enabled channels. Find spec ids with {{tool:notification.listSubscriptionSpecs}} and resource keys with {{tool:notification.listNotificationResources}}.",
+        "Send a notification of an alert type about one or more resources to everyone who follows them. This notifies real people through their enabled channels. Find alert types with {{tool:notification.listAlertTypes}}.",
     },
-    operationType: "mutation",
     userType: "authenticated",
     access: [notificationAccess.send],
   })
     .input(
       z.object({
-        specId: z.string(),
-        resourceKeys: z.array(z.string()).min(1),
-        excludeUserIds: z.array(z.string()).optional(),
-        title: z.string(),
-        body: z.string().describe("Notification body (supports markdown)"),
-        importance: z.enum(["info", "warning", "critical"]).optional(),
+        alertTypeId: ResourceIdSchema
+          .describe("Alert type id, from notification.listAlertTypes."),
+        about: z
+          .array(FollowSubjectSchema)
+          .max(1000)
+          .describe("The resources the notification is about."),
+        excludeUserIds: z.array(ResourceIdSchema)
+          .max(10_000)
+          .optional()
+          .describe("Users who must not receive the notification."),
+        title: z.string().min(1).max(300).describe("Notification title."),
+        body: z
+          .string()
+          .max(20_000)
+          .describe("Notification body (supports markdown)"),
+        importance: z
+          .enum(["info", "warning", "critical"])
+          .optional()
+          .describe("Severity of the message; defaults to 'info'."),
         action: NotificationActionInput,
         collapseKey: NotificationCollapseKeyInput,
         subjects: NotificationSubjectsInput,
-        originEnvironmentId: z
-          .string()
+        fields: NotificationFieldsInput,
+        imageUrl: NotificationImageUrlInput,
+        thread: z
+          .object({
+            event: z
+              .enum(["start", "update", "resolve"])
+              .describe(
+                "Where this message sits in the thread: start (first), update (follow-up) or resolve (closing).",
+              ),
+          })
           .optional()
           .describe(
-            "Catalog environment id this notification originated in, when the " +
-              "source is an env-scoped change (a per-environment health " +
-              "transition). Opaque to notification-backend; a group-scoped " +
-              "audience sink (status page) uses it to drop a change that " +
-              "happened in an environment the page does not publish. Omit for " +
-              "env-less sources (incident, maintenance) and system-rollup " +
-              "health notifications.",
+            "Thread the message on external channels, keyed on collapseKey (required with it). Follow-ups reply to the first message where the channel supports replies (Slack thread, Telegram reply, email References); resolve also marks the original. Omit for standalone messages.",
+          ),
+        acknowledge: z
+          .object({
+            actionId: z
+              .string()
+              .min(1)
+              .max(100)
+              .describe("A registered acknowledge action, e.g. triage.acknowledge."),
+            params: z
+              .record(z.string(), z.unknown())
+              .describe("Parameters the action needs, validated by its owning plugin."),
+          })
+          .optional()
+          .describe(
+            "Add an Acknowledge button to external channels that support buttons (Slack, Discord, Telegram). A click is applied as the Checkstack user linked to the clicker, with their own permissions. Ignored when the action is unknown or the params are invalid.",
+          ),
+        originEnvironmentId: ResourceIdSchema
+          .optional()
+          .describe(
+            "Catalog environment id this notification is about, when it is " +
+              "tied to one (a per-environment health transition, a problem in " +
+              "one environment). Follows narrowed to some environments cover " +
+              "only those (and, unless the follower turned it off, " +
+              "notifications not tied to an environment); a group-scoped " +
+              "audience sink (status page) drops a change in an environment " +
+              "the page does not publish. Omit when the notification is not " +
+              "tied to an environment (incidents, maintenance, env-less problems).",
+          ),
+        idempotencyKey: z
+          .string()
+          .min(1)
+          .max(300)
+          .optional()
+          .describe(
+            "Dedupe key for retries (e.g. problem:<id>:<seq>). A recipient who already received a notification with this key gets nothing again, in-app or external.",
+          ),
+        defaultFollowerUserIds: z
+          .array(ResourceIdSchema)
+          .max(1000)
+          .optional()
+          .describe(
+            "Users who receive the notification even without a follow (the admins of a platform problem). A mute or narrower setting of theirs still applies; read access is still checked.",
           ),
       }),
     )
@@ -631,17 +702,29 @@ export const notificationContract = {
   // address, so it is deliberately service-only. A mandatory `unsubscribeUrl` is
   // appended to every message.
   sendRawEmail: proc({
+    docs: {
+      summary: "Send an email to a raw address with no account (service only)",
+      description: "Used for status page subscribers, who have no user account. Delivers through every enabled email channel and appends a mandatory unsubscribe link to the markdown body.",
+      sideEffects: [
+        "Sends the message through each enabled email delivery channel.",
+      ],
+      notes: [
+        "Returns a per-channel result; a channel that is not configured is reported, not fatal.",
+      ],
+      idempotent: false,
+    },
     operationType: "mutation",
     userType: "service",
     access: [],
   })
     .input(
       z.object({
-        to: z.string().email().describe("Raw recipient email address"),
+        to: z.string().email().max(320).describe("Raw recipient email address"),
         subject: z.string().min(1).max(300),
-        body: z.string().describe("Email body (supports markdown)"),
+        body: z.string().max(100_000).describe("Email body (supports markdown)"),
         unsubscribeUrl: z
           .string()
+          .max(2000)
           .url()
           .describe("Mandatory unsubscribe link appended to the message"),
         importance: z.enum(["info", "warning", "critical"]).optional(),
@@ -654,7 +737,7 @@ export const notificationContract = {
           .describe("Number of email strategies that delivered successfully"),
         results: z.array(
           z.object({
-            strategyId: z.string(),
+            strategyId: ResourceIdSchema,
             success: z.boolean(),
             error: z.string().optional(),
           }),
@@ -667,31 +750,40 @@ export const notificationContract = {
   // (short-circuit), while a service-account principal (e.g. an automation's
   // `runAs`) must hold `notification.send`.
   sendTransactional: proc({
+    docs: {
+      summary: "Send a direct message to one user on all their enabled channels",
+      description: "Transactional sends bypass subscriptions: the message goes straight to the named user through every enabled delivery channel that can resolve a contact for them (email, chat and so on), using their saved channel settings.",
+      sideEffects: [
+        "Calls each enabled delivery channel's send for that user; no in-app inbox entry is created.",
+      ],
+      notes: [
+        "Returns `deliveredCount` and a per-channel result; a channel without a contact or configuration is reported with an error, not fatal.",
+        "An unknown user returns zero delivered with a \"User not found\" result.",
+      ],
+      idempotent: false,
+    },
     ai: {
       effect: "mutate",
       description:
         "Send a notification directly to one user through all of their enabled delivery channels. This reaches a real person immediately; use it only when asked to message a specific user.",
     },
-    operationType: "mutation",
     userType: "authenticated",
     access: [notificationAccess.send],
   })
     .input(
       z.object({
-        userId: z.string().describe("User to notify"),
+        userId: ResourceIdSchema.describe("User to notify"),
         notification: z.object({
-          title: z.string(),
-          body: z.string().describe("Notification body (supports markdown)"),
+          title: z.string().min(1).max(300).describe("Notification title."),
+          body: z
+            .string()
+            .max(20_000)
+            .describe("Notification body (supports markdown)"),
           importance: z
             .enum(["info", "warning", "critical"])
             .optional()
             .describe("Severity of the message; defaults to 'info'"),
-          action: z
-            .object({
-              label: z.string(),
-              url: z.string(),
-            })
-            .optional(),
+          action: NotificationActionInput,
         }),
       })
     )
@@ -702,7 +794,7 @@ export const notificationContract = {
           .describe("Number of strategies that delivered successfully"),
         results: z.array(
           z.object({
-            strategyId: z.string(),
+            strategyId: ResourceIdSchema,
             success: z.boolean(),
             error: z.string().optional(),
           })
@@ -721,23 +813,23 @@ export const notificationContract = {
       description:
         "List the notification delivery strategies (email, Slack, Teams and so on) with their enabled state and redacted configuration. Use this to find strategy ids for {{tool:notification.updateDeliveryStrategy}}.",
     },
-    operationType: "query",
     userType: "user",
     access: [notificationAccess.admin],
   }).output(
     z.array(
       z.object({
-        qualifiedId: z.string(),
+        qualifiedId: ResourceIdSchema,
         displayName: z.string(),
         description: z.string().optional(),
         icon: z.string().optional(),
-        ownerPluginId: z.string(),
+        ownerPluginId: ResourceIdSchema,
         contactResolution: z.object({
           type: z.enum([
             "auth-email",
             "auth-provider",
             "user-config",
             "oauth-link",
+            "identity",
             "custom",
           ]),
           provider: z.string().optional(),
@@ -763,17 +855,26 @@ export const notificationContract = {
       description:
         "Enable or disable a delivery strategy and update its configuration. Find strategy ids with {{tool:notification.getDeliveryStrategies}}.",
     },
-    operationType: "mutation",
     userType: "user",
     access: [notificationAccess.admin],
   })
     .route({ method: "PATCH" })
     .input(
       z.object({
-        strategyId: z.string().describe("Qualified strategy ID"),
-        enabled: z.boolean(),
-        config: z.record(z.string(), z.unknown()).optional(),
-        layoutConfig: z.record(z.string(), z.unknown()).optional(),
+        strategyId: ResourceIdSchema
+          .describe("Qualified strategy id, from notification.getDeliveryStrategies."),
+        enabled: z.boolean().describe("Whether the strategy is active."),
+        config: registryConfig({
+          registry: notificationStrategyRegistry,
+          typeField: "strategyId",
+          secretsKept: true,
+        })
+          .optional()
+          .describe("Strategy configuration, shaped by its config schema."),
+        layoutConfig: z
+          .record(z.string(), z.unknown())
+          .optional()
+          .describe("Message layout configuration."),
       })
     )
     .output(z.void()),
@@ -789,13 +890,12 @@ export const notificationContract = {
       description:
         "List the delivery channels available to the current user with whether each is enabled and configured.",
     },
-    operationType: "query",
     userType: "user",
     access: [],
   }).output(
     z.array(
       z.object({
-        strategyId: z.string(),
+        strategyId: ResourceIdSchema,
         displayName: z.string(),
         description: z.string().optional(),
         icon: z.string().optional(),
@@ -805,6 +905,7 @@ export const notificationContract = {
             "auth-provider",
             "user-config",
             "oauth-link",
+            "identity",
           ]),
         }),
         enabled: z.boolean(),
@@ -824,21 +925,29 @@ export const notificationContract = {
       description:
         "Enable or disable a delivery channel for the current user and optionally set the channel's per-user settings. Find strategy ids with {{tool:notification.getUserDeliveryChannels}}.",
     },
-    operationType: "mutation",
     userType: "user",
     access: [],
   })
     .input(
       z.object({
-        strategyId: z.string(),
-        enabled: z.boolean(),
-        userConfig: z.record(z.string(), z.unknown()).optional(),
+        strategyId: ResourceIdSchema
+          .describe("Delivery strategy id, from notification.getUserDeliveryChannels."),
+        enabled: z.boolean().describe("Whether the channel is active for the user."),
+        userConfig: z
+          .record(z.string(), z.unknown())
+          .optional()
+          .describe("Per-user channel settings."),
       })
     )
     .output(z.void()),
 
   // Get OAuth link URL for a strategy (starts OAuth flow)
   getDeliveryOAuthUrl: proc({
+    docs: {
+      summary: "Get the OAuth URL to link a delivery channel for the caller",
+      description: "Returns an authorization URL the user must open in a browser to link a channel such as a chat account. It cannot be completed by an agent.",
+      idempotent: false,
+    },
     ai: {
       exclude:
         "Returns an OAuth authorization URL that the user must open in a browser to link a channel; it is credential-bearing plumbing that an agent cannot complete.",
@@ -849,8 +958,8 @@ export const notificationContract = {
   })
     .input(
       z.object({
-        strategyId: z.string(),
-        returnUrl: z.string().optional(),
+        strategyId: ResourceIdSchema.describe("Delivery strategy id."),
+        returnUrl: z.string().max(2000).optional().describe("Where to return after linking."),
       })
     )
     .output(z.object({ authUrl: z.string() })),
@@ -862,31 +971,220 @@ export const notificationContract = {
       description:
         "Unlink an OAuth-connected delivery channel for the current user. The user has to re-link it through the browser to receive notifications there again. Find strategy ids with {{tool:notification.getUserDeliveryChannels}}.",
     },
-    operationType: "mutation",
     userType: "user",
     access: [],
   })
-    .input(z.object({ strategyId: z.string() }))
+    .input(
+      z.object({
+        strategyId: ResourceIdSchema.describe("Delivery strategy id."),
+      }),
+    )
     .output(z.void()),
 
-  // Send a test notification to the current user via a specific strategy
-  sendTestNotification: proc({
+  // ==========================================================================
+  // DELIVERY SCHEDULE: QUIET HOURS AND DIGESTS (userType: "user")
+  // ==========================================================================
+
+  getMyDeliverySchedule: proc({
+    ai: {
+      effect: "read",
+      description:
+        "Get the current user's quiet hours (window, time zone, critical bypass) and, per delivery channel, whether it delivers instantly or as an hourly or daily digest, plus how many notifications are held right now. Use this before changing the schedule.",
+    },
+    userType: "user",
+    access: [],
+  }).output(DeliveryScheduleSchema),
+
+  setMyDeliverySchedule: proc({
     ai: {
       effect: "mutate",
       description:
-        "Send a test notification to the current user through one delivery strategy to check that the channel works. Find strategy ids with {{tool:notification.getUserDeliveryChannels}}.",
+        "Change the current user's quiet hours and/or the delivery mode of channels. During quiet hours non-critical notifications on external channels are held and delivered as one digest when the window ends; hourly and daily channels collect notifications into one digest. Critical notifications bypass both when criticalBypass is on. Send only what changes; read the current state first with {{tool:notification.getMyDeliverySchedule}} and find channel ids with {{tool:notification.getUserDeliveryChannels}}. Changing the schedule releases anything held right away.",
+    },
+    userType: "user",
+    access: [],
+  })
+    .input(
+      z.object({
+        quietHours: QuietHoursSchema.optional().describe(
+          "The full quiet-hours block; omit to leave it unchanged.",
+        ),
+        channels: z
+          .array(ChannelScheduleSchema)
+          .max(100)
+          .optional()
+          .describe("Channels to change; channels not listed stay as they are."),
+      }),
+    )
+    .output(DeliveryScheduleSchema),
+
+  // ==========================================================================
+  // LINKED CHAT ACCOUNTS (identity behind interactive buttons)
+  // ==========================================================================
+
+  listMyChatAccounts: proc({
+    ai: {
+      effect: "read",
+      description:
+        "List the chat accounts (Slack, Discord, Telegram) the current user linked to Checkstack so the Acknowledge button on notifications acts as them.",
+    },
+    userType: "user",
+    access: [],
+  }).output(z.array(LinkedChatAccountSchema)),
+
+  unlinkMyChatAccount: proc({
+    ai: {
+      effect: "destructive",
+      description:
+        "Unlink one of the current user's chat accounts; its Acknowledge button clicks stop working until it is linked again. Find the account with {{tool:notification.listMyChatAccounts}}.",
+    },
+    userType: "user",
+    access: [],
+  })
+    .input(
+      z.object({
+        strategyId: ResourceIdSchema.describe("Delivery strategy id of the chat account."),
+        externalUserId: z.string().min(1).max(200).describe("The chat platform's user id."),
+      }),
+    )
+    .output(z.void()),
+
+  getChatLinkRequest: proc({
+    docs: {
+      summary: "Look up a pending chat-account link from its link URL",
+      description: "The signed-in person opens a link produced by an unlinked chat click; this reads what is being linked. For a personal button only the Checkstack user the button was sent to sees the details (anyone else gets `other-user`) and enters the code the click reply showed. For a team channel button (`clicker` set) the link carries no code: the signed-in person claims the chat account with `claimChatLink`, and the chat account's next click gets a code bound to them.",
+    },
+    ai: {
+      exclude:
+        "Part of linking a chat account from a link someone else's chat click produced; the signed-in person must confirm it themselves in the browser.",
+    },
+    operationType: "query",
+    userType: "user",
+    access: [],
+  })
+    .input(
+      z.object({
+        id: ResourceIdSchema.describe("Link id from the link URL."),
+        clicker: z
+          .string()
+          .min(1)
+          .max(300)
+          .optional()
+          .describe(
+            "Chat account of a team channel click, from the link URL. A team channel button has no single recipient: the signed-in person claims the chat account first (`claimChatLink`).",
+          ),
+      }),
+    )
+    .output(ChatLinkRequestSchema),
+
+  claimChatLink: proc({
+    docs: {
+      summary: "Claim the chat account of a team channel click for the signed-in user",
+      description:
+        "First of the two confirmations that link a chat account from a team channel button. The click reply's link carries no code; opening it signed in and claiming records that the caller says this chat account is theirs. The chat account's next click then gets a code bound to the caller, in a reply that names the caller, and only the caller can enter it (`confirmChatLink` without `clicker`). So a code can never be redeemed by a session other than the one that claimed it, and the chat account sees whom it is about to act as.",
+      sideEffects: [
+        "Records the claim for 15 minutes; a later claim on the same chat account replaces it.",
+      ],
+      idempotent: true,
+    },
+    ai: {
+      exclude:
+        "Claiming a chat account is an identity decision the person must make themselves in the browser; an agent must never claim an account from a link it was handed.",
     },
     operationType: "mutation",
     userType: "user",
     access: [],
   })
-    .input(z.object({ strategyId: z.string() }))
+    .input(
+      z.object({
+        id: ResourceIdSchema.describe("Link id from the link URL."),
+        clicker: z
+          .string()
+          .min(1)
+          .max(300)
+          .describe("Chat account of the team channel click, from the link URL."),
+      }),
+    )
+    .output(ClaimChatLinkResultSchema),
+
+  confirmChatLink: proc({
+    docs: {
+      summary: "Bind a chat account to the signed-in user with the code from the chat reply",
+      sideEffects: [
+        "Links the chat identity to the caller so their button clicks act as them.",
+      ],
+      notes: [
+        "The 6-digit code was shown only to the chat account, bound to one Checkstack user: the user the button was sent to, or the user who claimed the chat account from a team channel click (`claimChatLink`). Only that user can confirm it. A team channel link (`clicker` set) carries no code and always returns `expired` here. A wrong code returns `wrong-code` with the attempts left; too many wrong codes return `locked`.",
+        "Returns `expired`, `locked`, `other-user` or `linked-to-other-user` instead of linking when the link cannot be used.",
+      ],
+    },
+    ai: {
+      exclude:
+        "Binding a chat account to the signed-in user is an identity decision the person must make themselves in the browser; an agent must never confirm a link it was handed.",
+    },
+    operationType: "mutation",
+    userType: "user",
+    access: [],
+  })
+    .input(
+      z.object({
+        id: ResourceIdSchema.describe("Link id from the link URL."),
+        code: z
+          .string()
+          .min(6)
+          .max(20)
+          .describe("The 6-digit code the chat reply showed; spaces are ignored."),
+        clicker: z
+          .string()
+          .min(1)
+          .max(300)
+          .optional()
+          .describe(
+            "Chat account of a team channel click, from the link URL. Such a link carries no code (claim it with `claimChatLink` instead), so this always returns `expired`.",
+          ),
+      }),
+    )
+    .output(ConfirmChatLinkResultSchema),
+
+  // Personal channel identities (Backstage user and other proven addresses).
+  ...identityProcedures,
+
+  // Send a test notification to the current user via a specific strategy
+  sendTestNotification: proc({
+    docs: {
+      summary: "Send a test message through one of the caller's own delivery channels",
+      sideEffects: [
+        "Delivers a sample notification to the caller through the chosen channel.",
+      ],
+      notes: [
+        "Failures are returned as `success: false` with an error text rather than thrown.",
+      ],
+      idempotent: false,
+    },
+    ai: {
+      effect: "mutate",
+      description:
+        "Send a test notification to the current user through one delivery strategy to check that the channel works. Find strategy ids with {{tool:notification.getUserDeliveryChannels}}.",
+    },
+    userType: "user",
+    access: [],
+  })
+    .input(
+      z.object({
+        strategyId: ResourceIdSchema.describe("Delivery strategy id."),
+      }),
+    )
     .output(
       z.object({
         success: z.boolean(),
         error: z.string().optional(),
       })
     ),
+
+  // ==========================================================================
+  // TEAM CHANNELS (handler-enforced: team managers and notification admins)
+  // ==========================================================================
+  ...teamChannelProcedures,
 };
 
 // Export contract type

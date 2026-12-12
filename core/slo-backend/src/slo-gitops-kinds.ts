@@ -1,158 +1,190 @@
-import { z } from "zod";
+import type { z } from "zod";
 import {
   CHECKSTACK_API_VERSION,
-  entityRefSchema,
+  toGitOpsSpec,
   type EntityKindDefinition,
   type EntityKindRegistry,
   type ReconcileContext,
 } from "@checkstack/gitops-common";
 import {
-  DependencyExclusionModeSchema,
   BurnRateThresholdsSchema,
-  SloWindowDaysSchema,
+  sloObjectiveForm,
+  sloObjectiveFormSchema,
+  sloAccess,
+  sloContract,
 } from "@checkstack/slo-common";
-import type { SloService } from "./service";
+import type { SloObjectiveWrites } from "./objective-writes";
+import { sloKindDocs } from "./slo-gitops-docs";
 
 interface SloGitOpsKindsDeps {
-  /** Lazy accessor — populated during init(), invoked at reconcile time. */
-  getService: () => SloService;
+  /**
+   * Lazy accessor for the SAME write path the RPC router uses (validation,
+   * reconcile, cache invalidation, broadcast). Invoked at reconcile time.
+   */
+  getWrites: () => SloObjectiveWrites;
 }
 
 // ─── SLO Spec Schema ───────────────────────────────────────────────────────
 
 /**
- * GitOps spec for `kind: SLO`.
+ * GitOps spec for `kind: SLO`, DERIVED from the editor form (`sloObjectiveForm`)
+ * so the kind, the form and the AI propose tool share one definition. The
+ * form's resource pickers become entity references:
  *
- * An SLO targets a specific system (required) and may optionally narrow to a
- * single healthcheck on that system. When `healthcheckRef` is omitted the SLO
- * covers the system's aggregate availability across all of its healthchecks.
+ * - `systemId` -> `systemRef` (required, fixed at create),
+ * - `healthCheckConfigurationId` -> `healthcheckRef` (optional; omit it to
+ *   cover the system's aggregate availability),
+ * - `excludedDependencyIds` -> `excludedDependencyRefs`.
+ *
+ * Fields with a form default are optional in the spec: an omitted field keeps
+ * its current value on update and takes the form default on create.
  */
-const sloSpecSchema = z.object({
-  systemRef: entityRefSchema,
-  healthcheckRef: entityRefSchema.optional(),
-  target: z.number().min(0).max(100),
-  windowDays: SloWindowDaysSchema,
-  dependencyExclusion: DependencyExclusionModeSchema.optional(),
-  excludedDependencyRefs: z.array(entityRefSchema).optional(),
-  excludeMaintenanceWindows: z.boolean().optional(),
-  burnRateThresholds: BurnRateThresholdsSchema.optional(),
+export const sloSpec = toGitOpsSpec({
+  form: sloObjectiveForm,
+  refs: {
+    systemId: {
+      as: "systemRef",
+      kind: "System",
+      description:
+        "The system the SLO is for: { kind: System, name: <metadata.name> }. Fixed when the SLO is created.",
+    },
+    healthCheckConfigurationId: {
+      as: "healthcheckRef",
+      kind: "Healthcheck",
+      description:
+        "Narrow the SLO to one health check on the system: { kind: Healthcheck, name }. Omit to cover the system's overall availability. Fixed when the SLO is created.",
+    },
+    excludedDependencyIds: {
+      as: "excludedDependencyRefs",
+      kind: "System",
+      description:
+        "Upstream systems whose downtime is never counted against this SLO: [{ kind: System, name }].",
+    },
+  },
+  describe: {
+    target: "Availability target in percent, for example 99.9.",
+    windowDays: "Rolling window in days the target is measured over (1 to 3650).",
+    dependencyExclusion:
+      "strict (default) counts all downtime; self-only ignores downtime attributed to upstream dependencies.",
+    excludeMaintenanceWindows:
+      "Subtract downtime inside planned maintenance windows (default false).",
+  },
 });
 
-type SloSpec = z.infer<typeof sloSpecSchema>;
+/** The SLO spec as authored (defaults not yet applied). */
+type SloSpecInput = z.input<typeof sloSpec.specSchema>;
 
 // ─── Kind builder ───────────────────────────────────────────────────────────
 
-const resolveRequiredRef = async ({
-  context,
-  ref,
-  refKindLabel,
+/** Partial thresholds in a spec get the per-field defaults (as before). */
+function burnRateThresholds(
+  value: z.input<typeof BurnRateThresholdsSchema> | undefined,
+): z.output<typeof BurnRateThresholdsSchema> | undefined {
+  return value === undefined ? undefined : BurnRateThresholdsSchema.parse(value);
+}
+
+/**
+ * PURE: the fields an update cannot change, like the API (whose update input
+ * has neither): the system and the health check an SLO measures are fixed
+ * when it is created. Returns one message per changed field, empty when the
+ * manifest still names the same ones. Pinned by `slo-gitops-kinds.test.ts`.
+ */
+export function fixedSloRefChanges({
+  name,
+  current,
+  desired,
 }: {
-  context: ReconcileContext;
-  ref: { kind: string; name: string };
-  refKindLabel: string;
-}): Promise<string> => {
-  const id = await context.resolveEntityRef({
-    kind: ref.kind,
-    entityName: ref.name,
-  });
-  if (!id) {
-    throw new Error(
-      `Cannot resolve ${refKindLabel} ref "${ref.name}" (kind: ${ref.kind}) — ensure the entity exists`,
+  name: string;
+  current: { systemId: string; healthCheckConfigurationId: string | null };
+  desired: { systemId: string; healthCheckConfigurationId?: string | null };
+}): string[] {
+  const fix =
+    "Create a new SLO for it instead (give the manifest a new metadata.name and remove the old one).";
+  const changes: string[] = [];
+  if (current.systemId !== desired.systemId) {
+    changes.push(
+      `SLO "${name}": systemRef cannot change after the SLO is created (the API cannot move an SLO either). ${fix}`,
     );
   }
-  return id;
-};
+  if (
+    (current.healthCheckConfigurationId ?? null) !==
+    (desired.healthCheckConfigurationId ?? null)
+  ) {
+    changes.push(
+      `SLO "${name}": healthcheckRef cannot change after the SLO is created (the API cannot change it either). ${fix}`,
+    );
+  }
+  return changes;
+}
 
 export function buildSloKind(
   deps: SloGitOpsKindsDeps,
-): EntityKindDefinition<SloSpec> {
+): EntityKindDefinition<SloSpecInput> {
   return {
     apiVersion: CHECKSTACK_API_VERSION,
     kind: "SLO",
-    specSchema: sloSpecSchema,
+    specSchema: sloSpec.specSchema,
+    readAccess: sloAccess.slo.read,
+    docs: sloKindDocs,
 
-    reconcile: async ({
-      entity,
-      existingEntityId,
-      context,
-    }: {
-      entity: {
-        metadata: { name: string; title?: string; description?: string };
-        spec: SloSpec;
-      };
-      existingEntityId?: string;
-      context: ReconcileContext;
-    }) => {
-      const { spec } = entity;
-      const service = deps.getService();
-
-      const systemId = await resolveRequiredRef({
-        context,
-        ref: spec.systemRef,
-        refKindLabel: "system",
+    reconcile: async ({ entity, existingEntityId, context }) => {
+      const writes = deps.getWrites();
+      // Refs resolve to ids; the result is the form's value as authored.
+      const value = await sloSpec.toFormValue({
+        spec: entity.spec,
+        resolveRef: (ref) =>
+          context.resolveEntityRef({ kind: ref.kind, entityName: ref.name }),
       });
+      const excludedDependencyIds = value.excludedDependencyIds ?? [];
 
-      let healthCheckConfigurationId: string | undefined;
-      if (spec.healthcheckRef) {
-        healthCheckConfigurationId = await resolveRequiredRef({
-          context,
-          ref: spec.healthcheckRef,
-          refKindLabel: "healthcheck",
+      const current =
+        existingEntityId === undefined || existingEntityId.startsWith("pending-")
+          ? undefined
+          : await writes.get({ id: existingEntityId });
+      if (existingEntityId && current) {
+        // Reject a moved systemRef / healthcheckRef clearly instead of
+        // silently keeping the old target (the update cannot change them).
+        const changes = fixedSloRefChanges({
+          name: entity.metadata.name,
+          current,
+          desired: value,
         });
-      }
-
-      const excludedDependencyIds = spec.excludedDependencyRefs
-        ? await Promise.all(
-            spec.excludedDependencyRefs.map((ref) =>
-              resolveRequiredRef({
-                context,
-                ref,
-                refKindLabel: "excluded dependency",
-              }),
-            ),
-          )
-        : [];
-
-      if (existingEntityId && !existingEntityId.startsWith("pending-")) {
-        await service.updateObjective({
+        if (changes.length > 0) throw new Error(changes.join(" "));
+        const updated = await writes.update({
           input: {
             id: existingEntityId,
-            target: spec.target,
-            windowDays: spec.windowDays,
-            dependencyExclusion: spec.dependencyExclusion,
+            target: value.target,
+            windowDays: value.windowDays,
+            dependencyExclusion: value.dependencyExclusion,
             excludedDependencyIds,
-            excludeMaintenanceWindows: spec.excludeMaintenanceWindows,
-            burnRateThresholds: spec.burnRateThresholds,
+            excludeMaintenanceWindows: value.excludeMaintenanceWindows,
+            burnRateThresholds: burnRateThresholds(value.burnRateThresholds),
           },
         });
-        context.logger.info(
-          `GitOps: updated SLO "${entity.metadata.name}" (id: ${existingEntityId})`,
+        if (updated) {
+          context.logger.info(
+            `GitOps: updated SLO "${entity.metadata.name}" (id: ${existingEntityId})`,
+          );
+          return { entityId: existingEntityId };
+        }
+        // The tracked objective is gone (deleted outside GitOps): the manifest
+        // is the desired state, so create it again below.
+        context.logger.warn(
+          `GitOps: SLO "${entity.metadata.name}" (id: ${existingEntityId}) no longer exists; creating it again`,
         );
-        return { entityId: existingEntityId };
       }
 
-      const created = await service.createObjective({
-        input: {
-          systemId,
-          healthCheckConfigurationId,
-          target: spec.target,
-          windowDays: spec.windowDays,
-          dependencyExclusion: spec.dependencyExclusion ?? "strict",
-          excludedDependencyIds,
-          excludeMaintenanceWindows: spec.excludeMaintenanceWindows ?? false,
-          burnRateThresholds: spec.burnRateThresholds ?? {
-            warningPercent: 50,
-            criticalPercent: 80,
-            fastBurnMultiplier: 5,
-          },
-        },
-      });
+      // Create applies the form defaults to whatever the spec left out.
+      const input = sloObjectiveFormSchema.parse(value);
+      const created = await writes.create({ input, logger: context.logger });
       context.logger.info(
         `GitOps: created SLO "${entity.metadata.name}" (id: ${created.id})`,
       );
       return { entityId: created.id };
     },
 
+    // The API delete: its declared `deletes` releases the SLO's team grants.
+    deleteProcedure: sloContract.deleteObjective,
     delete: async ({
       entityId,
       context,
@@ -162,7 +194,7 @@ export function buildSloKind(
       context: ReconcileContext;
     }) => {
       if (!entityId) return;
-      await deps.getService().deleteObjective({ id: entityId });
+      await deps.getWrites().delete({ id: entityId });
       context.logger.info(`GitOps: deleted SLO (id: ${entityId})`);
     },
   };
@@ -174,5 +206,5 @@ export function registerSloGitOpsKinds({
 }: SloGitOpsKindsDeps & {
   kindRegistry: EntityKindRegistry;
 }): void {
-  kindRegistry.registerKind(buildSloKind(deps));
+  kindRegistry.register(buildSloKind(deps));
 }

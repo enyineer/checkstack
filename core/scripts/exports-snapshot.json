@@ -1,0 +1,40 @@
+{
+  "package": "@checkstack/scripts",
+  "hasExportsMap": true,
+  "entryPoints": {
+    "./scaffold": {
+      "DEPENDENCY_SECTIONS": "const",
+      "DependencySection": "type",
+      "FULL_PLUGIN_TYPES": "const",
+      "PACKAGE_TYPES": "const",
+      "PLUGIN_LAYOUTS": "const",
+      "PackageType": "type",
+      "PluginLayout": "type",
+      "RewritablePackageJson": "type",
+      "RewriteResult": "interface",
+      "SINGLE_PACKAGE_TEMPLATE_DIR": "const",
+      "STANDALONE_ROOT_TEMPLATE_DIR": "const",
+      "ScaffoldIo": "interface",
+      "ScaffoldMode": "type",
+      "ScaffoldPluginOptions": "interface",
+      "ScaffoldPluginResult": "interface",
+      "ScaffoldPluginSetOptions": "interface",
+      "ScaffoldPluginSetResult": "interface",
+      "ScaffoldSinglePackageOptions": "interface",
+      "ScaffoldStandaloneRootResult": "interface",
+      "TEMPLATES_DIR": "const",
+      "VersionResolver": "type",
+      "createWorkspaceMapResolver": "function",
+      "refreshMonorepoReferences": "function",
+      "renderInitialChangeset": "function",
+      "resolveTargetDir": "function",
+      "rewriteWorkspaceVersions": "function",
+      "scaffoldPlugin": "function",
+      "scaffoldPluginSet": "function",
+      "scaffoldSinglePackage": "function",
+      "scaffoldStandaloneRoot": "function",
+      "writeMonorepoChangeset": "function"
+    }
+  },
+  "patterns": []
+}

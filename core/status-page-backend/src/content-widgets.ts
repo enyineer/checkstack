@@ -1,3 +1,5 @@
+import { z } from "zod";
+import { Versioned } from "@checkstack/backend-api";
 import {
   pluginMetadata,
   TextConfigSchema,
@@ -11,9 +13,10 @@ import {
   DividerConfigSchema,
   DividerDtoSchema,
 } from "@checkstack/status-page-common";
-import type {
-  WidgetTypeDefinition,
-  WidgetTypeRegistry,
+import {
+  defineWidgetType,
+  type WidgetTypeRegistration,
+  type WidgetTypeRegistry,
 } from "./widget-registry";
 
 /**
@@ -23,69 +26,86 @@ import type {
  * contributed by their OWNING plugins via `statusWidgetTypeExtensionPoint`, so
  * this package never depends on catalog/healthcheck/incident/maintenance.
  */
-function staticWidget({
+function staticWidget<TDto, TConfig extends TDto>({
   id,
-  displayName,
+  label,
   description,
   configSchema,
   dtoSchema,
+  example,
 }: {
   id: string;
-  displayName: string;
+  label: string;
   description: string;
-  configSchema: WidgetTypeDefinition["configSchema"];
-  dtoSchema: WidgetTypeDefinition["dtoSchema"];
-}): WidgetTypeDefinition {
-  return {
+  /** A complete example config, served to agents (and tested to be valid). */
+  example: TConfig & Record<string, unknown>;
+  configSchema: z.ZodType<TConfig>;
+  /** A content widget's config IS its public DTO, so it must fit this schema. */
+  dtoSchema: z.ZodType<TDto>;
+}): WidgetTypeRegistration {
+  return defineWidgetType({
     id,
-    displayName,
+    label,
     description,
     category: "Content",
     binding: "none",
-    configSchema,
+    previewFromConfig: true,
+    example,
+    config: new Versioned({ version: 1, schema: configSchema }),
     dtoSchema,
     boundResources: () => [],
-    async resolvePublic({ config }) {
-      return dtoSchema.parse(configSchema.parse(config));
-    },
-  };
+    resolvePublic: async ({ config }) => config,
+  });
 }
 
 /** Register the content widgets the platform owns directly. */
 export function registerContentWidgets(registry: WidgetTypeRegistry): void {
-  const widgets: WidgetTypeDefinition[] = [
+  const widgets: WidgetTypeRegistration[] = [
     staticWidget({
       id: "text",
-      displayName: "Text",
+      label: "Text",
       description: "A Markdown text block (rendered sanitized).",
+      example: {
+        markdown:
+          "We post updates here during incidents and planned maintenance. Subscribe to get them by email.",
+      },
       configSchema: TextConfigSchema,
       dtoSchema: TextDtoSchema,
     }),
     staticWidget({
       id: "heading",
-      displayName: "Heading",
+      label: "Heading",
       description: "A section heading.",
+      example: { text: "Services", level: 2 },
       configSchema: HeadingConfigSchema,
       dtoSchema: HeadingDtoSchema,
     }),
     staticWidget({
       id: "links",
-      displayName: "Links",
+      label: "Links",
       description: "A list of labelled links.",
+      example: {
+        links: [
+          { label: "Support", url: "https://example.com/support" },
+          { label: "Status history", url: "https://example.com/history" },
+        ],
+      },
       configSchema: LinksConfigSchema,
       dtoSchema: LinksDtoSchema,
     }),
     staticWidget({
       id: "image",
-      displayName: "Image / logo",
+      label: "Image / logo",
       description: "An image (e.g. your logo).",
+      example: { url: "https://example.com/logo.png", alt: "Company logo", maxHeight: 48 },
       configSchema: ImageConfigSchema,
       dtoSchema: ImageDtoSchema,
     }),
     staticWidget({
       id: "divider",
-      displayName: "Divider",
+      label: "Divider",
       description: "A horizontal divider.",
+      example: {},
       configSchema: DividerConfigSchema,
       dtoSchema: DividerDtoSchema,
     }),

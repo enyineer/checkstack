@@ -21,10 +21,13 @@ describe("parseDevArgs", () => {
       cwd: "/some/where",
       port: 3000,
       frontendPort: 5173,
-      databaseUrl:
-        "postgresql://checkstack:checkstack@localhost:5432/checkstack",
+      databaseUrl: undefined,
+      embeddedDb: false,
+      dbDir: undefined,
+      persona: "admin",
       watch: true,
       showHelp: false,
+      errors: [],
     });
   });
 
@@ -63,6 +66,58 @@ describe("parseDevArgs", () => {
     expect(args.port).toBe(4002);
     expect(args.frontendPort).toBe(5174);
     expect(args.databaseUrl).toBe("postgres://override");
+  });
+
+  it("--as selects a persona; admin is the default", () => {
+    expect(parseDevArgs({ raw: [], env: {}, cwd: "/x" }).persona).toBe("admin");
+    for (const persona of ["admin", "editor", "viewer", "guest"] as const) {
+      const args = parseDevArgs({ raw: ["--as", persona], env: {}, cwd: "/x" });
+      expect(args.persona).toBe(persona);
+      expect(args.errors).toEqual([]);
+    }
+  });
+
+  it("--as rejects an unknown persona with the valid list", () => {
+    const args = parseDevArgs({ raw: ["--as", "root"], env: {}, cwd: "/x" });
+    expect(args.persona).toBe("admin");
+    expect(args.errors).toHaveLength(1);
+    expect(args.errors[0]).toContain("admin, editor, viewer, guest");
+    expect(args.errors[0]).toContain('"root"');
+  });
+
+  it("--as without a value is an error, not a silent admin", () => {
+    const args = parseDevArgs({ raw: ["--as"], env: {}, cwd: "/x" });
+    expect(args.errors).toHaveLength(1);
+  });
+
+  it("reads the default persona from CHECKSTACK_DEV_PERSONA; --as wins", () => {
+    expect(
+      parseDevArgs({ raw: [], env: { CHECKSTACK_DEV_PERSONA: "viewer" }, cwd: "/x" })
+        .persona,
+    ).toBe("viewer");
+    expect(
+      parseDevArgs({
+        raw: ["--as", "guest"],
+        env: { CHECKSTACK_DEV_PERSONA: "viewer" },
+        cwd: "/x",
+      }).persona,
+    ).toBe("guest");
+  });
+
+  it("--embedded-db and --db-dir are parsed", () => {
+    const args = parseDevArgs({
+      raw: ["--embedded-db", "--db-dir", "./pg"],
+      env: {},
+      cwd: "/x",
+    });
+    expect(args.embeddedDb).toBe(true);
+    expect(path.isAbsolute(args.dbDir ?? "")).toBe(true);
+  });
+
+  it("treats an empty DATABASE_URL as not configured", () => {
+    expect(
+      parseDevArgs({ raw: [], env: { DATABASE_URL: "" }, cwd: "/x" }).databaseUrl,
+    ).toBeUndefined();
   });
 
   it("--cwd resolves relative paths against process.cwd()", () => {
@@ -252,6 +307,12 @@ describe("shouldSpawnFrontend", () => {
     ).toBe(true);
   });
 
+  it("returns true for a single-package plugin (it has a ./frontend part)", () => {
+    expect(
+      shouldSpawnFrontend({ checkstack: { type: "plugin" } } as never),
+    ).toBe(true);
+  });
+
   it("returns false for a backend plugin with no bundle", () => {
     expect(
       shouldSpawnFrontend({ checkstack: { type: "backend" } } as never),
@@ -279,14 +340,20 @@ describe("buildBackendChildEnv", () => {
     cwd: "/plugin/cwd",
     port: 4001,
     frontendPort: 5174,
-    databaseUrl: "postgresql://x:y@localhost/z",
+    databaseUrl: undefined,
+    embeddedDb: false,
+    dbDir: undefined,
+    persona: "admin" as const,
     watch: true,
     showHelp: false,
+    errors: [],
   };
+  const databaseUrl = "postgresql://x:y@localhost/z";
 
   it("sets the three dev-mode env vars and primary HTTP config", () => {
     const env = buildBackendChildEnv({
       args,
+      databaseUrl,
       parentEnv: {},
       extraPluginPaths: ["/a/path", "/b/path"],
     });
@@ -298,13 +365,44 @@ describe("buildBackendChildEnv", () => {
     expect(env.PORT).toBe("4001");
     expect(env.DATABASE_URL).toBe("postgresql://x:y@localhost/z");
     expect(env.BASE_URL).toBe("http://localhost:4001");
+    expect(env.INTERNAL_URL).toBe("http://localhost:4001");
     expect(env.AUTH_SECRET).toBe("checkstack-dev-secret");
     expect(env.NODE_ENV).toBe("development");
+  });
+
+  it("supplies a dev BETTER_AUTH_SECRET (the auth plugin needs one) unless the parent has one", () => {
+    const fallback = buildBackendChildEnv({
+      args,
+      databaseUrl,
+      parentEnv: {},
+      extraPluginPaths: [],
+    });
+    expect((fallback.BETTER_AUTH_SECRET ?? "").length).toBeGreaterThanOrEqual(
+      32,
+    );
+    const real = buildBackendChildEnv({
+      args,
+      databaseUrl,
+      parentEnv: { BETTER_AUTH_SECRET: "real-secret" },
+      extraPluginPaths: [],
+    });
+    expect(real.BETTER_AUTH_SECRET).toBe("real-secret");
+  });
+
+  it("hands the chosen persona to the backend", () => {
+    const env = buildBackendChildEnv({
+      args: { ...args, persona: "editor" },
+      databaseUrl,
+      parentEnv: {},
+      extraPluginPaths: [],
+    });
+    expect(env.CHECKSTACK_DEV_PERSONA).toBe("editor");
   });
 
   it("inherits parent env (e.g. PATH) without dropping it", () => {
     const env = buildBackendChildEnv({
       args,
+      databaseUrl,
       parentEnv: { PATH: "/usr/bin:/bin", HOME: "/home/test" },
       extraPluginPaths: [],
     });
@@ -312,9 +410,24 @@ describe("buildBackendChildEnv", () => {
     expect(env.HOME).toBe("/home/test");
   });
 
+  it("points BASE_URL at the frontend origin when it serves a frontend", () => {
+    // CORS and the auth trusted origin derive from BASE_URL, so a custom
+    // --frontend-port must be the app origin or the browser is refused.
+    const env = buildBackendChildEnv({
+      args,
+      databaseUrl,
+      parentEnv: {},
+      extraPluginPaths: [],
+      servesFrontend: true,
+    });
+    expect(env.BASE_URL).toBe("http://localhost:5174");
+    expect(env.INTERNAL_URL).toBe("http://localhost:4001");
+  });
+
   it("respects parent BASE_URL / AUTH_SECRET / NODE_ENV when set", () => {
     const env = buildBackendChildEnv({
       args,
+      databaseUrl,
       parentEnv: {
         BASE_URL: "http://custom.local",
         AUTH_SECRET: "user-secret",
@@ -330,6 +443,7 @@ describe("buildBackendChildEnv", () => {
   it("CHECKSTACK_DEV_EXTRA_PLUGIN_PATHS is valid JSON for an empty list", () => {
     const env = buildBackendChildEnv({
       args,
+      databaseUrl,
       parentEnv: {},
       extraPluginPaths: [],
     });

@@ -1,5 +1,5 @@
 /**
- * The "AI Analysis" automation action.
+ * The "AI analysis" automation action.
  *
  * Runs a bounded AI agent on the automation's run context (trigger payload +
  * upstream artifacts). The agent can investigate and act through the SAME tools
@@ -12,11 +12,14 @@
  * is consumed here via the `aiAgentRunnerRef` service - automation-backend
  * already depends on ai-backend, so this is a one-directional consumer.
  */
+import { defineAction, defineArtifactType } from "./action-types";
 import { z } from "zod";
 import {
   Versioned,
   coreServices,
+  configNumber,
   configString,
+  withConfigMeta,
   type AuthUser,
 } from "@checkstack/backend-api";
 import { extractErrorMessage } from "@checkstack/common";
@@ -27,8 +30,10 @@ import {
   type AiSkill,
 } from "@checkstack/ai-common";
 import { AuthApi } from "@checkstack/auth-common";
+import { IntegrationApi } from "@checkstack/integration-common";
 
-import type { ActionDefinition, ActionRunScope } from "./action-types";
+import type { ActionRunScope } from "./action-types";
+import { dryRunPlan, dryRunProblems } from "./dry-run";
 
 /**
  * Fully-qualified id of the OpenAI-compatible integration provider (owned by
@@ -36,24 +41,47 @@ import type { ActionDefinition, ActionRunScope } from "./action-types";
  * automation editor render a connection picker for the `connectionId` field
  * (bridged to `listConnections` via the `"connectionOptions"` resolver).
  */
-const AI_CONNECTION_PROVIDER_ID = `${aiPluginMetadata.pluginId}.${OPENAI_COMPATIBLE_PROVIDER_LOCAL_ID}`;
+const AI_CONNECTION_PROVIDER_ID = `${aiPluginMetadata.pluginId}.${OPENAI_COMPATIBLE_PROVIDER_LOCAL_ID}` as const;
 
 // ─── Config ──────────────────────────────────────────────────────────────
 
 const outputFieldSchema = z.object({
-  key: z
-    .string()
+  key: configString({
+    "x-help": {
+      summary: "The name later steps use to read this value.",
+      details:
+        "Use letters, digits and underscores. A later step reads it as artifacts.<actionId>.analysis.data.<key>, so give this action an id too.",
+      example: "severity",
+    },
+  })
     .min(1)
+    .max(100)
     .describe("Artifact field name (a downstream action reads it by this key)"),
   type: z
     .enum(["string", "number", "boolean", "enum"])
     .describe("Field type the AI must produce"),
-  description: z
-    .string()
+  description: configString({
+    "x-help": {
+      summary: "Tells the AI what to put in this field.",
+      details:
+        "The AI only sees this text, so name the scale or rule it should use. Vague descriptions give inconsistent values that are hard to branch on.",
+      example: "Impact on customers: low, medium or high",
+    },
+  })
     .min(1)
+    .max(1000)
     .describe("What this field means - guides the AI"),
-  options: z
-    .array(z.string())
+  options: withConfigMeta(
+    z.array(z.string().max(200).describe("An allowed value")),
+    {
+      "x-help": {
+        summary: "The only values the AI may return for an enum field.",
+        details:
+          "Only used when the type is enum. Add one row per value, for example low, medium and high, and compare against these exact strings in later conditions.",
+      },
+    },
+  )
+    .max(100)
     .optional()
     .describe("Allowed values when type is 'enum'"),
 });
@@ -64,11 +92,27 @@ const aiActionConfigSchema = z.object({
   // `connectionOptions` is the editor convention: combined with the action's
   // `connectionProviderId`, the editor renders a connection picker populated
   // from `listConnections` for that provider.
-  connectionId: configString({ "x-options-resolver": "connectionOptions" })
+  connectionId: configString({
+    "x-options-resolver": "connectionOptions",
+    "x-help": {
+      summary: "The AI provider connection that answers this step.",
+      details:
+        "Only OpenAI-compatible connections are listed. Create one under Settings first; the API key stays in the connection, not in the automation.",
+      docsPath: "/user-guide/concepts/integrations/",
+    },
+  })
     .min(1)
+    .max(200)
     .describe("AI integration connection (OpenAI-compatible) to use"),
-  model: z
-    .string()
+  model: configString({
+    "x-help": {
+      summary: "Use a different model than the connection's default.",
+      details:
+        "Type the model name exactly as your provider spells it. Leave it empty to use the connection's default model.",
+      example: "gpt-4o-mini",
+    },
+  })
+    .max(200)
     .optional()
     .describe("Model override; defaults to the connection's default model"),
   /**
@@ -85,29 +129,60 @@ const aiActionConfigSchema = z.object({
   skillId: configString({
     "x-options-resolver": "aiSkillOptions",
     "x-options-style": "catalog",
+    "x-help": {
+      summary: "Start from a saved AI skill instead of writing the prompt yourself.",
+      details:
+        "The skill fills the prompt, the system prompt and the output fields you leave empty. Anything you fill in here wins over the skill.",
+    },
   })
+    .max(200)
     .optional()
     .describe("Optional AI skill (reusable prompt) to seed this action from"),
-  prompt: z
-    .string()
+  prompt: configString({
+    "x-help": {
+      summary: "The task for the AI, in plain words.",
+      details:
+        "The trigger payload and earlier steps' output are added for you, so describe the goal and the expected answer rather than pasting data. {{ }} templates work if you want to point at one value.",
+      example: "Find the likely cause of {{ trigger.payload.title }} and rate the customer impact.",
+    },
+  })
+    .max(50_000)
     .optional()
     .describe(
       "What the AI should do. The automation's trigger payload and upstream artifacts are appended automatically. May be left blank when a skill supplies a starter prompt.",
     ),
-  systemPrompt: z
-    .string()
+  systemPrompt: configString({
+    "x-help": {
+      summary: "Replaces the agent's standing instructions.",
+      details:
+        "Most automations do not need it. Use it to set a tone or hard rules, for example never to change anything, and keep the task itself in the prompt.",
+      example: "You are a cautious on-call assistant. Only read data; never change anything.",
+    },
+  })
+    .max(50_000)
     .optional()
     .describe("Optional system-prompt override for the agent"),
-  maxSteps: z
-    .number()
+  maxSteps: configNumber({
+    "x-help": {
+      summary: "How many rounds of tool calls the AI may make before it must answer.",
+      details:
+        "Each round can read or change data. Lower it to limit cost and runtime; raise it for investigations that need many lookups.",
+      example: "6",
+    },
+  })
     .int()
     .min(1)
     .max(30)
     .optional()
     .describe("Max tool-call rounds (defaults to 12)"),
-  outputFields: z
-    .array(outputFieldSchema)
-    .max(20)
+  outputFields: withConfigMeta(z.array(outputFieldSchema).max(20), {
+    "x-help": {
+      summary: "Structured values the AI must return, so later steps can branch on them.",
+      details:
+        "Without fields the step only produces a free-text summary. With them, read each value as artifacts.<actionId>.analysis.data.<key>.",
+      example: "artifacts.triage.analysis.data.severity == \"high\"",
+    },
+  })
     .default([])
     .describe(
       "Optional structured output fields. When set, the AI fills them and they become the action's artifact.",
@@ -127,15 +202,13 @@ const aiAnalysisArtifactSchema = z.object({
   toolCalls: z.array(z.object({ tool: z.string(), ok: z.boolean() })),
 });
 
-export type AiAnalysisArtifact = z.infer<typeof aiAnalysisArtifactSchema>;
-
-export const aiAnalysisArtifactType = {
+export const aiAnalysisArtifactType = defineArtifactType({
   id: "analysis",
-  displayName: "AI Analysis",
+  label: "AI analysis",
   description:
     "Result of an `ai_analyze` action: a summary plus the author-defined structured fields and the tools the agent used",
   schema: aiAnalysisArtifactSchema,
-} as const;
+});
 
 // ─── Helpers ─────────────────────────────────────────────────────────────
 
@@ -234,12 +307,9 @@ export function buildAgentRunContext(
 
 // ─── Action ──────────────────────────────────────────────────────────────
 
-export const aiAnalyzeAction: ActionDefinition<
-  AiActionConfig,
-  AiAnalysisArtifact
-> = {
+export const aiAnalyzeAction = defineAction({
   id: "ai_analyze",
-  displayName: "AI Analysis",
+  label: "AI analysis",
   description:
     "Run an AI agent on the automation context. It can investigate and act through tools as the automation's service account, and optionally produce structured output for later actions.",
   category: "AI",
@@ -252,7 +322,59 @@ export const aiAnalyzeAction: ActionDefinition<
   // re-qualified to "automation.automation.analysis", which then exposes the
   // artifact in scope under that double-prefixed key and breaks the documented
   // reference `artifacts.<actionId>.analysis.data.<field>`.
-  produces: "analysis",
+  produces: aiAnalysisArtifactType,
+  // Never calls the model (an outbound request that costs money and lets the
+  // agent act through tools). It validates the service account, the AI
+  // connection and the skill, and shows the prompt, the output fields and the
+  // run context the agent WOULD receive.
+  dryRun: async ({ config, scope, rpcClient, getService, runAs }) => {
+    const problems: string[] = [];
+    if (!runAs) {
+      problems.push(
+        "The AI action requires the automation to have a service account (runAs).",
+      );
+    }
+    const connection = await rpcClient
+      .forPlugin(IntegrationApi)
+      .getConnection({ id: config.connectionId })
+      .catch(() => null);
+    if (!connection) {
+      problems.push(
+        `AI connection ${config.connectionId} was not found or the service account may not read it.`,
+      );
+    } else if (connection.providerId !== AI_CONNECTION_PROVIDER_ID) {
+      problems.push(
+        `Connection "${connection.name}" is not an OpenAI-compatible AI connection (provider ${connection.providerId}).`,
+      );
+    }
+    let skill: AiSkill | undefined;
+    if (config.skillId) {
+      const skillResolver = await getService(aiSkillResolverRef);
+      skill = await skillResolver.resolve(config.skillId);
+      if (!skill) {
+        problems.push(`AI skill "${config.skillId}" was not found.`);
+      }
+    }
+    const seed = composeSkillSeed({ config, skill });
+    if (!seed.prompt) {
+      problems.push(
+        "The AI action needs a prompt: set `prompt`, or choose a skill that provides a starter prompt.",
+      );
+    }
+    if (problems.length > 0) return dryRunProblems({ problems });
+    return dryRunPlan({
+      summary: `Would run an AI agent on connection "${connection?.name}" (up to ${config.maxSteps ?? 12} tool rounds) as service account ${runAs}. The model was not called.`,
+      payload: {
+        connectionId: config.connectionId,
+        model: config.model ?? "(connection default)",
+        maxSteps: config.maxSteps ?? 12,
+        systemPrompt: seed.systemPrompt ?? "(default)",
+        prompt: seed.prompt,
+        outputFields: seed.outputFields,
+        untrustedContext: buildAgentRunContext(scope),
+      },
+    });
+  },
   execute: async ({ config, scope, logger, rpcClient, getService, runAs }) => {
     if (!runAs) {
       return {
@@ -345,4 +467,4 @@ export const aiAnalyzeAction: ActionDefinition<
       return { success: false, error: message };
     }
   },
-};
+});

@@ -16,14 +16,22 @@ PR CI.
 [`security-maintenance.yml`](https://github.com/enyineer/checkstack/blob/main/.github/workflows/security-maintenance.yml)
 runs at 06:00 UTC (and on `workflow_dispatch`). It is intentionally separate
 from PR CI so a newly-disclosed CVE or a newly-available upstream fix surfaces
-even when nobody opens a PR. The workflow has two jobs.
+even when nobody opens a PR. The workflow has three jobs.
+
+The `workflow-audit` job runs zizmor's online audits over `.github/`
+(known-vulnerable actions, impostor commits, stale refs). They query the GitHub
+API for every pinned action, so PR Checks runs them only for a PR that changes
+`.github/`. This daily job catches a new advisory for a pin no PR touched. A
+finding fails the job.
 
 The `maintain` job:
 
 1. Scans the **published image** (`ghcr.io/<owner>/checkstack:latest`) and the
-   **filesystem** with Trivy at `CRITICAL,HIGH,MEDIUM`. Both scans run with
-   `exit-code: 0` - the job never fails on a finding; it reports and opens
-   PRs/issues instead.
+   **whole dependency graph**, devDependencies included (the same graph the PR
+   gate scans), with Trivy at `CRITICAL,HIGH,MEDIUM`. The job never fails on a
+   finding; it reports and opens PRs/issues instead. Every scan goes through the
+   shared [`trivy-scan`](https://github.com/enyineer/checkstack/blob/main/.github/actions/trivy-scan/action.yml)
+   composite action, which the PR gates use too.
 2. Normalizes the two scans into one `vulns.json`
    (`[{ id, pkg, installed, fixed, sev }]`) and uploads it as an artifact for
    the `remediate` job.
@@ -108,8 +116,7 @@ operators. The remediator therefore writes a changeset at
 whose manifest it range-bumped. When a round touches only transitive deps (no
 publishable package declares them), it falls back to bumping a single platform
 package (`@checkstack/backend`) so a release still ships the image rebuild that
-carries the override fixes. Per the beta never-major rule, the changeset is
-always a `patch`.
+carries the override fixes. The changeset is always a `patch`.
 
 ## The override-drift check
 
@@ -176,7 +183,7 @@ point: a dev-dependency with a fixable CVE never executes in a job holding
 audit:security`.
 
 `security` scans the built image but is restricted to the **container layer**
-(`TRIVY_PKG_TYPES=os`): OS/apk packages (alpine, openssl, bubblewrap, ...) and
+(Trivy package type `os`): OS/apk packages (alpine, openssl, bubblewrap, ...) and
 the base image, which `bun.lock` does not describe. The npm graph is a strict
 superset already covered by `security_deps`, so scanning language packages here
 too would only double-report. Reproduce it with `bun run audit:image`. It runs

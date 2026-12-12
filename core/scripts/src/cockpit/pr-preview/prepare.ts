@@ -8,12 +8,13 @@ import {
   resolveDbCopyConfig,
 } from "./db-copy.ts";
 import { DEFAULT_DEV_PORTS, pickFreePorts } from "./ports.ts";
-import {
-  prepareWorktree,
-  type MergedBranchResult,
-} from "./merge-plan.ts";
+import { prepareWorktree, type MergedBranchResult } from "./merge-plan.ts";
 import { buildPreviewProcessDefs } from "./process-defs.ts";
-import { previewDataDir, worktreePath } from "./paths.ts";
+import {
+  devScriptPackagesDir,
+  previewStatePaths,
+  worktreePath,
+} from "./paths.ts";
 import { writePreviewState } from "./state.ts";
 import type { ProcessDef } from "../../dev-tui/process-config.ts";
 
@@ -137,15 +138,21 @@ export async function preparePreview({
   // Seed an isolated script-package store from the dev instance so the preview
   // reuses already-built package trees instead of a cold `bun install --offline`
   // reconcile (which fails against a fresh store).
-  const dataDir = previewDataDir(repoRoot);
-  await seedPreviewDataDir({ exec, repoRoot, dataDir, fresh, onStep });
+  const statePaths = previewStatePaths({ repoRoot, namespace });
+  await seedPreviewDataDir({
+    exec,
+    repoRoot,
+    dataDir: statePaths.dataDir,
+    fresh,
+    onStep,
+  });
 
   const defs = buildPreviewProcessDefs({
     backendPort,
     vitePort,
     previewDatabaseUrl,
     namespace,
-    dataDir,
+    statePaths,
   });
 
   writePreviewState({
@@ -171,7 +178,7 @@ export async function preparePreview({
 
 /**
  * Seed the preview's isolated script-package store from the dev instance's
- * `.data/script-packages`, so the preview backend's startup reconcile finds the
+ * (`devScriptPackagesDir`), so the preview backend's startup reconcile finds the
  * trees already built (a no-op) instead of running a cold `bun install
  * --offline` against an empty store. Best-effort: if there is nothing to copy or
  * the copy fails, the preview backend simply reconciles from the copied blobs.
@@ -190,7 +197,7 @@ async function seedPreviewDataDir({
   fresh: boolean;
   onStep?: (message: string) => void;
 }): Promise<void> {
-  const devStore = path.join(repoRoot, ".data", "script-packages");
+  const devStore = devScriptPackagesDir(repoRoot);
   if (!fs.existsSync(devStore)) return; // script-packages unused; nothing to seed
   const destStore = path.join(dataDir, "script-packages");
   if (fs.existsSync(destStore) && !fresh) {

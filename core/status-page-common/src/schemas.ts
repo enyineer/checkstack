@@ -1,5 +1,12 @@
 import { z } from "zod";
+import {
+  ResourceIdSchema,
+  defineForm,
+  field,
+  registryConfig,
+} from "@checkstack/common";
 import { HttpUrlSchema } from "./widget-types";
+import { statusWidgetConfigRegistry } from "./widget-editor-parts";
 import { OverallStatusSummarySchema } from "./overall-status";
 import { SubscriptionCategorySchema } from "./subscription-categories";
 
@@ -11,11 +18,19 @@ import { SubscriptionCategorySchema } from "./subscription-categories";
 export const StatusPageVisibilitySchema = z.enum(["public", "authenticated"]);
 export type StatusPageVisibility = z.infer<typeof StatusPageVisibilitySchema>;
 
-/** Per-page branding. Colors are HSL triples ("262 83% 58%") to match the design tokens. */
+/**
+ * Per-page branding. Colours are HSL triples ("226 63% 38%") to match the
+ * design tokens. The brand colour is the page's LINK colour (links and the
+ * focus ring); it never repaints the filled button (ink) or status colours.
+ */
 export const StatusPageThemeSchema = z.object({
   brandColorHsl: z
     .string()
+    .max(32)
     .regex(/^\d{1,3} \d{1,3}% \d{1,3}%$/)
+    .describe(
+      'Brand colour as an HSL triple, e.g. "226 63% 38%". Used as the page link colour (links and focus ring) only; buttons and status colours are unchanged.',
+    )
     .optional(),
   logoUrl: HttpUrlSchema.optional(),
   mode: z.enum(["light", "dark", "auto"]).default("auto"),
@@ -23,38 +38,66 @@ export const StatusPageThemeSchema = z.object({
 export type StatusPageTheme = z.infer<typeof StatusPageThemeSchema>;
 
 /**
- * One block in a page layout. `config` is validated PER-TYPE by the backend
- * widget registry (the contract keeps it opaque so new widget types need no
- * contract change). `label` is an optional public heading for the block.
+ * One block in a STORED page layout (what a page returns). `config` stays
+ * opaque here so a stored block always reads back; writes go through
+ * {@link StatusPageLayoutInputSchema}, whose config is validated per widget
+ * type. `label` is an optional public heading for the block.
  */
 export const StatusPageBlockSchema = z.object({
-  id: z.string().min(1),
-  type: z.string().min(1),
+  id: ResourceIdSchema,
+  type: z.string().min(1).max(100),
   label: z.string().trim().max(160).optional(),
   config: z.unknown(),
 });
 export type StatusPageBlock = z.infer<typeof StatusPageBlockSchema>;
 
+/** Block ids are client-generated; a layout cannot carry one twice. */
+function rejectDuplicateBlockIds(
+  blocks: ReadonlyArray<{ id: string }>,
+  ctx: z.RefinementCtx,
+): void {
+  // Two blocks with the same id would break React keys + per-block ops.
+  const seen = new Set<string>();
+  for (const block of blocks) {
+    if (seen.has(block.id)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: `Duplicate block id: ${block.id}`,
+      });
+    }
+    seen.add(block.id);
+  }
+}
+
 export const StatusPageLayoutSchema = z
   .array(StatusPageBlockSchema)
   .max(100)
-  .superRefine((blocks, ctx) => {
-    // Block ids are client-generated; reject duplicates so a layout can't carry
-    // two blocks with the same id (which would break React keys + per-block ops).
-    const seen = new Set<string>();
-    for (const block of blocks) {
-      if (seen.has(block.id)) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          message: `Duplicate block id: ${block.id}`,
-        });
-      }
-      seen.add(block.id);
-    }
-  });
+  .superRefine(rejectDuplicateBlockIds);
 export type StatusPageLayout = z.infer<typeof StatusPageLayoutSchema>;
 
-/** Slug: lowercase, url-safe; the public page lives at /status/<slug>. */
+/**
+ * One block of a layout being WRITTEN. `config` belongs to the widget type
+ * named by `type`: `updateStatusPage` and its AI dry run validate it against
+ * that widget's config schema (from `listWidgetTypes`) and report every issue
+ * with its path. New widget types need no contract change.
+ */
+export const StatusPageBlockInputSchema = StatusPageBlockSchema.extend({
+  config: registryConfig({
+    registry: statusWidgetConfigRegistry,
+    typeKey: "type",
+  })
+    .describe(
+      "The widget's config, shaped by its configSchema from listWidgetTypes. Omitted means the widget's defaults.",
+    )
+    .optional(),
+});
+
+export const StatusPageLayoutInputSchema = z
+  .array(StatusPageBlockInputSchema)
+  .max(100)
+  .superRefine(rejectDuplicateBlockIds);
+
+/** Slug: lowercase, url-safe; the public page lives at /statuspage/view/<slug>. */
 export const StatusPageSlugSchema = z
   .string()
   .trim()
@@ -120,6 +163,25 @@ export const EmailSubscribersHourlyQuotaSchema = z
   .positive()
   .max(EMAIL_SUBSCRIBERS_HOURLY_QUOTA_MAX);
 
+/**
+ * The builder's subscriber rate-limit form: empty uses the platform default
+ * ({@link DEFAULT_EMAIL_SUBSCRIBERS_HOURLY_QUOTA}), stored as null.
+ */
+export const subscriberRateLimitForm = defineForm(
+  z.object({
+    emailSubscribersHourlyQuota: field
+      .number({
+        label: "New subscribers per hour",
+        description: `Caps verification emails from this page. Leave empty for the default (${DEFAULT_EMAIL_SUBSCRIBERS_HOURLY_QUOTA}).`,
+        unit: "subscribers",
+        min: 1,
+        max: EMAIL_SUBSCRIBERS_HOURLY_QUOTA_MAX,
+        integer: true,
+      })
+      .optional(),
+  }),
+);
+
 /** Full admin-facing status page (the builder's working copy). */
 export const StatusPageSchema = z.object({
   id: z.string(),
@@ -131,7 +193,7 @@ export const StatusPageSchema = z.object({
   publishedLayout: StatusPageLayoutSchema.nullable(),
   published: z.boolean(),
   publishedAt: z.string().nullable(),
-  /** Custom domain config, or null when the page is served only at /status/<slug>. */
+  /** Custom domain config, or null when the page is served only at /statuspage/view/<slug>. */
   customDomain: CustomDomainInfoSchema.nullable(),
   /** Per-page opt-in for anonymous email subscriptions (default off). */
   emailSubscriptionsEnabled: z.boolean(),
@@ -245,6 +307,18 @@ export const RendererRemoteSchema = z.object({
 });
 export type RendererRemote = z.infer<typeof RendererRemoteSchema>;
 
+/**
+ * The saved DRAFT layout resolved with real data, for the builder's preview
+ * (the same public-safe block DTOs the published page shows). The draft
+ * already passed the save-time system gate, so it shows nothing the page
+ * could not publish.
+ */
+export const StatusPagePreviewSchema = z.object({
+  blocks: z.array(ResolvedBlockSchema),
+  generatedAt: z.string(),
+});
+export type StatusPagePreview = z.infer<typeof StatusPagePreviewSchema>;
+
 export const PublishedStatusPageSchema = z.object({
   slug: z.string(),
   title: z.string(),
@@ -277,3 +351,32 @@ export const PublishedStatusPageSchema = z.object({
   generatedAt: z.string(),
 });
 export type PublishedStatusPage = z.infer<typeof PublishedStatusPageSchema>;
+
+/**
+ * Status pages that show one catalog system, with the label each shows it
+ * under. Backs the system hub's "Affected downstream" (status page components).
+ */
+export const StatusPageSystemReferencesSchema = z.object({
+  pages: z.array(
+    z.object({
+      /** Status page id. */
+      id: z.string(),
+      name: z.string(),
+      slug: z.string(),
+      /** Whether the page is published (publicly reachable). */
+      published: z.boolean(),
+      /** The page's components that show the system. */
+      components: z.array(
+        z.object({
+          /** Widget type id, e.g. `healthcheck.system-status`. */
+          widgetType: z.string(),
+          /** The public label the component shows for the system. */
+          label: z.string(),
+        }),
+      ),
+    }),
+  ),
+});
+export type StatusPageSystemReferences = z.infer<
+  typeof StatusPageSystemReferencesSchema
+>;

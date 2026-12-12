@@ -7,6 +7,7 @@ import type {
 import {
   assertNoSecretTemplatableConflict,
   validateSecretIds,
+  enforceConfigBounds,
 } from "@checkstack/backend-api";
 import { rootLogger } from "../logger";
 
@@ -32,11 +33,12 @@ export class CoreCollectorRegistry {
       schemaName: `collector:${qualifiedId}`,
     });
     // Load-time guard: every x-secret field must carry a stable, unique
-    // x-secret-id (configSecret), or its extracted secret would mis-key/orphan.
+    // x-secret-id (secret({ id })), or its extracted secret would mis-key/orphan.
     validateSecretIds({
       schema: collector.config.schema,
       label: `collector:${qualifiedId}`,
     });
+    enforceConfigBounds({ label: `collector:${qualifiedId}`, schema: collector.config.schema });
     if (this.collectors.has(qualifiedId)) {
       rootLogger.warn(
         `CollectorStrategy '${qualifiedId}' is already registered. Overwriting.`
@@ -110,16 +112,12 @@ export class CoreCollectorRegistry {
 }
 
 /**
- * Creates a scoped CollectorRegistry that auto-injects owning plugin metadata.
+ * Creates the read-only CollectorRegistry service handed to plugins.
  */
 export function createScopedCollectorRegistry(
   globalRegistry: CoreCollectorRegistry,
-  ownerPlugin: PluginMetadata
 ) {
   return {
-    register(collector: CollectorStrategy<TransportClient<unknown, unknown>>) {
-      globalRegistry.registerWithOwner(collector, ownerPlugin);
-    },
     getCollector(id: string) {
       return globalRegistry.getCollector(id);
     },

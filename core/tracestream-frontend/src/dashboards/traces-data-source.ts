@@ -1,5 +1,5 @@
 import { Waypoints } from "lucide-react";
-import { tracesDataSourceSpec } from "@checkstack/tracestream-common";
+import { TracestreamApi, tracesDataSourceSpec } from "@checkstack/tracestream-common";
 import { defineDashboardDataSource } from "@checkstack/dashboards-common";
 import {
   defaultTracesQuery,
@@ -18,6 +18,13 @@ export const tracesDashboardDataSource = defineDashboardDataSource<TracesQuery>(
   defaultQuery: () => defaultTracesQuery(),
   describeQuery: (query) => describeTracesQuery({ query }),
   useQueryData: useTracesQueryData,
+  optionalReads: [
+    TracestreamApi.contract.getOpBuckets,
+    TracestreamApi.contract.listOperations,
+    TracestreamApi.contract.listServices,
+    TracestreamApi.contract.listStreamsForSystem,
+    TracestreamApi.contract.searchTraces,
+  ],
   loadEditor: () =>
     import("./TracesQueryEditor").then((m) => ({
       default: m.TracesQueryEditor,

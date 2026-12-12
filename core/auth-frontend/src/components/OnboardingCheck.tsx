@@ -1,5 +1,5 @@
 import { AuthApi } from "@checkstack/auth-common";
-import { usePluginClient } from "@checkstack/frontend-api";
+import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import { useEffect } from "react";
 import { useLocation, useNavigate } from "react-router";
 
@@ -12,12 +12,11 @@ export function OnboardingCheck() {
   const location = useLocation();
   const authApi = usePluginClient(AuthApi);
 
-  const { data, isLoading } = authApi.getOnboardingStatus.useQuery();
+  // Redirects only on a ready "needs onboarding"; a failed read redirects
+  // nowhere (the neutral fallback).
+  const data = readyData(authApi.getOnboardingStatus.useGatedQuery());
 
   useEffect(() => {
-    if (isLoading) {
-      return;
-    }
 
     // Skip check if already on onboarding page
     if (location.pathname === "/auth/onboarding") {
@@ -27,7 +26,7 @@ export function OnboardingCheck() {
     if (data?.needsOnboarding) {
       navigate("/auth/onboarding", { replace: true });
     }
-  }, [isLoading, data, location.pathname, navigate]);
+  }, [data, location.pathname, navigate]);
 
   return <></>;
 }

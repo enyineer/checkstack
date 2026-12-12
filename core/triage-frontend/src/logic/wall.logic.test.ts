@@ -1,0 +1,153 @@
+import { describe, expect, it } from "bun:test";
+import type { WallTile } from "@checkstack/triage-common";
+import {
+  WALL_DEFAULT_REFRESH_SECONDS,
+  formatWallDuration,
+  isUnauthorizedError,
+  tileStateLine,
+  toHeartbeatBuckets,
+  wallKpiCells,
+  wallPausedAt,
+  wallRefreshMs,
+  wallTokenFromHash,
+} from "./wall.logic";
+
+const NOW = new Date("2026-12-08T12:00:00Z");
+
+const tile = (over: Partial<WallTile>): WallTile => ({
+  key: "t1",
+  name: "checkout-api",
+  status: "up",
+  since: null,
+  issueCount: 0,
+  viaName: null,
+  incidentReference: null,
+  nextMaintenanceAt: null,
+  heartbeat: [],
+  ...over,
+});
+
+describe("formatWallDuration", () => {
+  it("rounds down to the largest unit", () => {
+    expect(formatWallDuration({ ms: 20_000 })).toBe("<1m");
+    expect(formatWallDuration({ ms: 34 * 60_000 + 59_000 })).toBe("34m");
+    expect(formatWallDuration({ ms: 2 * 3_600_000 + 5 })).toBe("2h");
+    expect(formatWallDuration({ ms: 3 * 86_400_000 })).toBe("3d");
+  });
+});
+
+describe("tileStateLine", () => {
+  it("states status and duration, then the upstream", () => {
+    expect(
+      tileStateLine({
+        tile: tile({
+          status: "down",
+          since: "2026-12-08T11:26:00Z",
+          issueCount: 1,
+          viaName: "checkout-api",
+        }),
+        now: NOW,
+      }),
+    ).toBe("Down 34m · via checkout-api");
+  });
+
+  it("names the incident after the duration", () => {
+    expect(
+      tileStateLine({
+        tile: tile({
+          status: "down",
+          since: "2026-12-08T11:26:00Z",
+          issueCount: 2,
+          incidentReference: "INC-208",
+        }),
+        now: NOW,
+      }),
+    ).toBe("Down 34m · INC-208");
+  });
+
+  it("counts several issues when there is no upstream", () => {
+    expect(
+      tileStateLine({
+        tile: tile({ status: "degraded", since: "2026-12-08T11:55:00Z", issueCount: 3 }),
+        now: NOW,
+      }),
+    ).toBe("Degraded 5m · 3 problems");
+  });
+
+  it("announces upcoming maintenance and plain states", () => {
+    expect(
+      tileStateLine({
+        tile: tile({ nextMaintenanceAt: "2026-12-08T14:00:00Z" }),
+        now: NOW,
+      }),
+    ).toBe("Up · Maintenance in 2h");
+    expect(tileStateLine({ tile: tile({ status: "nodata" }), now: NOW })).toBe("No data");
+    expect(
+      tileStateLine({ tile: tile({ nextMaintenanceAt: "2026-12-08T11:00:00Z" }), now: NOW }),
+    ).toBe("Up");
+  });
+});
+
+describe("toHeartbeatBuckets", () => {
+  it("maps unknown buckets to no data and spaces the buckets over the window", () => {
+    const buckets = toHeartbeatBuckets({
+      heartbeat: ["up", null, "down"],
+      window: { from: "2026-12-08T09:00:00Z", to: "2026-12-08T12:00:00Z", buckets: 3 },
+    });
+    expect(buckets.map((b) => b.status)).toEqual(["up", "nodata", "down"]);
+    expect(buckets[1]?.start.toISOString()).toBe("2026-12-08T10:00:00.000Z");
+    expect(buckets[2]?.end.toISOString()).toBe("2026-12-08T12:00:00.000Z");
+  });
+});
+
+describe("refresh and staleness", () => {
+  it("uses the URL refresh, with a default and a 10 s floor", () => {
+    expect(wallRefreshMs({ refreshSeconds: undefined })).toBe(
+      WALL_DEFAULT_REFRESH_SECONDS * 1000,
+    );
+    expect(wallRefreshMs({ refreshSeconds: 0 })).toBe(WALL_DEFAULT_REFRESH_SECONDS * 1000);
+    expect(wallRefreshMs({ refreshSeconds: 60 })).toBe(60_000);
+    expect(wallRefreshMs({ refreshSeconds: 5 })).toBe(10_000);
+  });
+
+  it("pauses after two missed refreshes", () => {
+    const last = new Date(NOW.getTime() - 61_000);
+    expect(wallPausedAt({ lastUpdatedAt: last, refreshMs: 30_000, now: NOW })).toEqual(last);
+    expect(
+      wallPausedAt({ lastUpdatedAt: new Date(NOW.getTime() - 59_000), refreshMs: 30_000, now: NOW }),
+    ).toBeNull();
+    expect(wallPausedAt({ lastUpdatedAt: undefined, refreshMs: 30_000, now: NOW })).toBeNull();
+  });
+});
+
+describe("isUnauthorizedError", () => {
+  it("recognises oRPC and HTTP 401s only", () => {
+    expect(isUnauthorizedError({ error: { code: "UNAUTHORIZED" } })).toBe(true);
+    expect(isUnauthorizedError({ error: { status: 401 } })).toBe(true);
+    expect(isUnauthorizedError({ error: { code: "FORBIDDEN" } })).toBe(false);
+    expect(isUnauthorizedError({ error: null })).toBe(false);
+  });
+});
+
+describe("wallTokenFromHash", () => {
+  it("reads the token from the fragment", () => {
+    expect(wallTokenFromHash({ hash: "#ckwall_abc" })).toBe("ckwall_abc");
+    expect(wallTokenFromHash({ hash: "" })).toBeNull();
+    expect(wallTokenFromHash({ hash: "#" })).toBeNull();
+  });
+});
+
+describe("wallKpiCells", () => {
+  it("always shows down, degraded and up; maintenance and no data only when present", () => {
+    expect(
+      wallKpiCells({ kpis: { down: 1, degraded: 0, maintenance: 0, up: 3, nodata: 0 } }).map(
+        (c) => c.label,
+      ),
+    ).toEqual(["Down", "Degraded", "Up"]);
+    expect(
+      wallKpiCells({ kpis: { down: 0, degraded: 0, maintenance: 2, up: 3, nodata: 1 } }).map(
+        (c) => c.label,
+      ),
+    ).toEqual(["Down", "Degraded", "Up", "Maintenance", "No data"]);
+  });
+});

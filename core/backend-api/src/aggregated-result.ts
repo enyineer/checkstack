@@ -23,7 +23,7 @@ import {
   type MinMaxState,
   type MinMaxStateInput,
 } from "./incremental-aggregation";
-import { Versioned, type Migration } from "./config-versioning";
+import { Versioned, type MigrationChain } from "./config-versioning";
 
 // =============================================================================
 // AGGREGATION TYPE ENUM
@@ -127,7 +127,7 @@ export type InferAggregatedResult<T extends AggregatedResultShape> = {
  * const fields = {
  *   avgResponseTimeMs: aggregatedAverage({
  *     "x-chart-type": "line",
- *     "x-chart-label": "Avg Response Time",
+ *     "x-chart-label": "Avg response time",
  *     "x-chart-unit": "ms",
  *   }),
  * };
@@ -167,7 +167,7 @@ export function aggregatedAverage(meta: ChartMeta): AggregatedAverageField {
  * const fields = {
  *   successRate: aggregatedRate({
  *     "x-chart-type": "gauge",
- *     "x-chart-label": "Success Rate",
+ *     "x-chart-label": "Success rate",
  *     "x-chart-unit": "%",
  *   }),
  * };
@@ -395,15 +395,6 @@ export function buildAggregatedResultSchema<T extends AggregatedResultShape>(
   };
 }
 
-/**
- * Get field definitions from a schema.
- */
-export function getAggregatedFields(
-  schema: ZodTypeAny,
-): AggregatedResultShape | undefined {
-  return fieldRegistry.get(schema);
-}
-
 // =============================================================================
 // VERSIONED AGGREGATED
 // =============================================================================
@@ -416,8 +407,11 @@ export interface VersionedAggregatedOptions<T extends AggregatedResultShape> {
   version: number;
   /** Aggregated result field definitions */
   fields: T;
-  /** Optional migrations for backward compatibility */
-  migrations?: Migration<unknown, unknown>[];
+  /**
+   * The typed migration chain from version 1 (built with `migrationChain`),
+   * ending in the aggregated record shape.
+   */
+  migrations?: MigrationChain<Record<string, unknown>>;
 }
 
 /**

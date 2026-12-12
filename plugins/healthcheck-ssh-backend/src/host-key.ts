@@ -45,7 +45,7 @@ export function parseHostKeyFingerprint({
     }
     return {
       algorithm: "sha256",
-      value: trimmed.slice("SHA256:".length).replace(/=+$/, ""),
+      value: trimTrailing({ value: trimmed.slice("SHA256:".length), char: "=" }),
     };
   }
 
@@ -72,10 +72,10 @@ export function formatHostKeyFingerprint({
   algorithm: HostKeyFingerprint["algorithm"];
 }): string {
   if (algorithm === "sha256") {
-    const digest = createHash("sha256")
-      .update(key)
-      .digest("base64")
-      .replace(/=+$/, "");
+    const digest = trimTrailing({
+      value: createHash("sha256").update(key).digest("base64"),
+      char: "=",
+    });
     return `SHA256:${digest}`;
   }
   const hex = createHash("md5").update(key).digest("hex");
@@ -91,11 +91,18 @@ export function hostKeyMatches({
   fingerprint: HostKeyFingerprint;
 }): boolean {
   if (fingerprint.algorithm === "sha256") {
-    const actual = createHash("sha256")
-      .update(key)
-      .digest("base64")
-      .replace(/=+$/, "");
+    const actual = trimTrailing({
+      value: createHash("sha256").update(key).digest("base64"),
+      char: "=",
+    });
     return actual === fingerprint.value;
   }
   return createHash("md5").update(key).digest("hex") === fingerprint.value;
+}
+
+/** Remove trailing `char`s in linear time (no backtracking regex on input). */
+function trimTrailing({ value, char }: { value: string; char: string }): string {
+  let end = value.length;
+  while (end > 0 && value[end - 1] === char) end--;
+  return value.slice(0, end);
 }

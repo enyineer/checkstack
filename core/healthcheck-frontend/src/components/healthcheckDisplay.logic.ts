@@ -2,71 +2,91 @@
  * Pure, DOM-free display helpers for the healthcheck frontend's premium
  * surfaces (system overview, config list, run history, detail drawer).
  *
- * These derive the colorblind-safe status-triad tone and the small numeric
+ * These derive the colorblind-safe status kind and the small numeric
  * figures the cards lead with, kept here so the branch logic can be
  * unit-tested without rendering React.
  */
 
+import {
+  RESULT_VERDICT_WORD,
+  STATUS_WORD,
+  type ResultVerdict,
+  type StatusKind,
+} from "@checkstack/common";
 import type { HealthCheckStatus } from "@checkstack/healthcheck-common";
-import { pillToneStyles, type StackedBucket } from "@checkstack/ui";
+import { statusKindStyles, type StackedBucket } from "@checkstack/ui";
 
-/** The colorblind-safe status-triad stem a check status maps onto. */
-export type StatusTone = "ok" | "warn" | "down" | "unknown";
+/** The status kinds a check status maps onto (a subset of `StatusKind`). */
+export type HealthDisplayKind = Extract<
+  StatusKind,
+  "up" | "degraded" | "down" | "nodata"
+>;
 
 /**
- * Map a health-check run status to its status-triad tone. The triad is the
+ * Map a health-check run status to its status kind. The status model is the
  * single source of color across every healthcheck surface: `healthy` reads
- * `ok`, `degraded` reads `warn`, `unhealthy` reads `down`.
+ * `up`, `degraded` reads `degraded`, `unhealthy` reads `down`.
  */
-export function statusToTone({
+export function statusToKind({
   status,
 }: {
   status: HealthCheckStatus;
-}): StatusTone {
+}): HealthDisplayKind {
   switch (status) {
     case "healthy": {
-      return "ok";
+      return "up";
     }
     case "degraded": {
-      return "warn";
+      return "degraded";
     }
     case "unhealthy": {
       return "down";
     }
     default: {
-      return "unknown";
-    }
-  }
-}
-
-/** Human label for a health-check status, used by the leading status pills. */
-export function statusToLabel({
-  status,
-}: {
-  status: HealthCheckStatus;
-}): string {
-  switch (status) {
-    case "healthy": {
-      return "Healthy";
-    }
-    case "degraded": {
-      return "Degraded";
-    }
-    case "unhealthy": {
-      return "Unhealthy";
-    }
-    default: {
-      return "Unknown";
+      return "nodata";
     }
   }
 }
 
 /**
- * Tone for a configuration's run state on the config list: an active check
- * reads `ok`, a paused one reads `unknown` (dormant, not failing).
+ * The word for a check's (or system's) CURRENT status: a state, so it reads
+ * like every other status on the platform (`STATUS_WORD`: Up / Degraded /
+ * Down).
  */
-export function pausedToTone({ paused }: { paused: boolean }): StatusTone {
-  return paused ? "unknown" : "ok";
+export function checkStatusWord({
+  status,
+}: {
+  status: HealthCheckStatus;
+}): string {
+  return STATUS_WORD[statusToKind({ status })];
+}
+
+const RUN_STATUS_VERDICT: Readonly<Record<HealthCheckStatus, ResultVerdict>> = {
+  healthy: "passed",
+  degraded: "degraded",
+  unhealthy: "failed",
+};
+
+/**
+ * The word for ONE RUN's stored status: an event, so it reads as a verdict
+ * (`RESULT_VERDICT_WORD`: Passed / Degraded / Failed), the same words the run
+ * detail uses (UX re-check M1: one run read "Unhealthy", "Failed" and "Down"
+ * on three pages).
+ */
+export function runStatusWord({
+  status,
+}: {
+  status: HealthCheckStatus;
+}): string {
+  return RESULT_VERDICT_WORD[RUN_STATUS_VERDICT[status]];
+}
+
+/**
+ * Status kind for a configuration's run state on the config list: an active
+ * check reads `up`, a paused one reads `nodata` (dormant, not failing).
+ */
+export function pausedToKind({ paused }: { paused: boolean }): HealthDisplayKind {
+  return paused ? "nodata" : "up";
 }
 
 /**
@@ -162,14 +182,29 @@ export function bucketsToStacked({
   }));
 }
 
+/** Status-word colour and row accent rule of one status kind. */
+export interface KindClasses {
+  /** Text colour of the status word (Porcelain `-text` token). */
+  pill: string;
+  /** Left rule of a row or card: a neutral hairline (no coloured stripes). */
+  accent: string;
+}
+
+const kindClasses = (
+  kind: "up" | "degraded" | "down" | "nodata",
+): KindClasses => ({
+  pill: statusKindStyles[kind].text,
+  accent: "bg-border",
+});
+
 /**
- * Per-tone class sets for the status pill, its dot, and a card's left accent
- * stripe, taken from the shared `pillToneStyles` table rather than a private
- * copy so the healthcheck surfaces cannot drift from the rest of the app.
+ * Per-kind classes, derived from the Porcelain status tokens
+ * (`statusKindStyles`) rather than a private copy so the healthcheck surfaces
+ * cannot drift from the rest of the app.
  */
-export const toneStyles: Pick<typeof pillToneStyles, StatusTone> = {
-  ok: pillToneStyles.ok,
-  warn: pillToneStyles.warn,
-  down: pillToneStyles.down,
-  unknown: pillToneStyles.unknown,
+export const kindStyles: Record<HealthDisplayKind, KindClasses> = {
+  up: kindClasses("up"),
+  degraded: kindClasses("degraded"),
+  down: kindClasses("down"),
+  nodata: kindClasses("nodata"),
 };

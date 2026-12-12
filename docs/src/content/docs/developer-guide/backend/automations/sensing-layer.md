@@ -40,7 +40,15 @@ conditions:
 ```
 
 > [!NOTE]
-> Resolution is fail-open. A missing health-check client or a provider error yields an empty `health` namespace and a warning, so a healthcheck outage never wedges unrelated automations. The resolved set is bounded; truncation is logged, never silent.
+> Resolution is fail-open. A missing health-state provider or a provider error yields an empty `health` namespace and a warning, so a healthcheck outage never wedges unrelated automations. The resolved set is bounded; truncation is logged, never silent.
+
+Live state comes from whichever plugin supplies `automationHealthStateExtensionPoint` (owned by automation-backend; healthcheck-backend registers the provider), so the automation platform imports no health-check package:
+
+```ts
+env
+  .getExtensionPoint(automationHealthStateExtensionPoint)
+  .register(provider);
+```
 
 ## Trigger `for:` dwell
 
@@ -150,27 +158,24 @@ Plugins can contribute their own pure filters through `automationFilterExtension
 import { automationFilterExtensionPoint } from "@checkstack/automation-backend";
 
 const ext = env.getExtensionPoint(automationFilterExtensionPoint);
-ext.registerFilter(
-  {
-    name: "percent",
-    signature: "percent(decimals)",
-    description: "Format a 0-1 ratio as a percentage string.",
-    filter: (value, decimals) => {
-      const n = typeof value === "number" ? value : Number(value);
-      if (!Number.isFinite(n)) return value;
-      const d = typeof decimals === "number" ? decimals : 0;
-      return `${(n * 100).toFixed(d)}%`;
-    },
+ext.register({
+  name: "percent",
+  signature: "percent(decimals)",
+  description: "Format a 0-1 ratio as a percentage string.",
+  filter: (value, decimals) => {
+    const n = typeof value === "number" ? value : Number(value);
+    if (!Number.isFinite(n)) return value;
+    const d = typeof decimals === "number" ? decimals : 0;
+    return `${(n * 100).toFixed(d)}%`;
   },
-  pluginMetadata,
-);
+});
 ```
 
 A filter whose name collides with a built-in is skipped with a warning rather than overwriting the built-in.
 
 ## Structured conditions
 
-Beyond raw template strings and the `and` / `or` / `not` combinators, conditions support three typed variants. Each evaluates over the pre-resolved scope plus a fresh `now` (the `time` variant recomputes `now` per evaluation - never the frozen scope timestamp). The raw template string stays the escape hatch for anything these don't cover.
+Beyond raw template strings and the `and` / `or` / `not` combinators, conditions support four typed variants. Each evaluates over the pre-resolved scope plus a fresh `now` (the `time` variant recomputes `now` per evaluation - never the frozen scope timestamp). The raw template string stays the escape hatch for anything these don't cover.
 
 > [!TIP]
 > In the visual builder, the condition kind selector offers "numeric state", "time of day", and "system state" alongside expression / and / or / not. Each renders dedicated widgets (an operator dropdown + threshold for numeric, `TimeOfDayInput` + weekday toggles + timezone for time, a status dropdown + a `DurationInput` dwell for state). A trigger card also has a `for:` dwell toggle with a `DurationInput`. The visual and YAML views round-trip losslessly, so anything authored in one is editable in the other.
@@ -214,6 +219,53 @@ conditions:
 > [!NOTE]
 > The system referenced by a `state` condition's `entity` must be resolved into scope - it is the trigger's context system by default, or listed in the automation's `uses_state`.
 
+### outcome
+
+An outcome condition asks whether a registered state outcome holds for the systems a target selects: "System is in maintenance" for group payments. `match: any` (the default) passes when at least one member holds; `match: all` passes only when every member holds, and an empty member set fails. `config` carries the outcome's parameters (validated against its params schema), and `for` requires the outcome to have held at least that long. `for` is only allowed for outcomes that declare `heldSince` and only as seconds, minutes or hours.
+
+```yaml
+conditions:
+  - not:
+      outcome:
+        id: maintenance.system_in_maintenance
+        target: { groups: [grp_payments], exclude: { systems: [sys_legacy] } }
+        match: any
+  - outcome:
+      id: healthcheck.system_becomes_unhealthy
+      target: { environments: [env_prod] }
+      match: all
+      for: { minutes: 5 }
+```
+
+Resolution is async, so it runs where the other enrichers run (run start, resume, the pre-run condition gate and every `wait_until` re-evaluation): `enrichScopeWithOutcomes` (`dispatch/state-scope.ts`, logic in `outcomes/outcome-conditions.ts`) resolves the target with the automation's `runAs` reader, enumerates the outcome's instances with `instancesFor`, batch-reads their durable state through the entity registry in chunks of 200, computes per member whether the outcome holds (and how long it has held, when a condition with the same key has `for`), and folds a compact snapshot into `scope.outcomes[<key>]`. The key is a hash of the outcome id, the normalised target and the config, so identical conditions share one read. The sync evaluator only reads that snapshot (`inspectOutcomeCondition` in `outcomes/outcome-condition-inspect.ts`, called by both `evaluateCondition` and the explainer).
+
+- Members the run-as service account cannot read are left out and do not count. Instances without a state are not counted either.
+- More than 500 instances, an unknown outcome, an unsupported target dimension, a missing `runAs` or a read error make the snapshot carry an `error`. The evaluator then throws instead of guessing, so a run is blocked or a condition step fails; a surrounding `not` can never turn a failed read into a pass.
+- Save-time validation (`outcomes/outcome-condition-validation.ts`, run by `validateDefinition`, propose and template validation) reports an unknown or trigger-only outcome, a target dimension the outcome does not declare or no plugin provides, a `for` the outcome cannot check, and invalid `config`, each with a path.
+- Nothing is cached between evaluations: each resolution reads through the target providers and the kind's durable `read`, so every pod gets the same answer.
+
+In a `wait_until`, an outcome condition registers the kind-level wake ref `<entityKind>:*` of the outcome's entity kind, not per-member refs: membership is re-resolved at every re-evaluation, so a system that joins the target later must still wake the wait. Each wake re-reads the target and the durable state. A pure membership change (a system added to a group) is not a change of the outcome's kind, so it is seen at the next change of that kind or at the timeout.
+
+### Explaining structured conditions
+
+`explainRun` and `checkEvent` break every condition into `clauses` with the actual and expected value of each leaf. The explainer (`core/automation-backend/src/explain/explain-condition.ts`) dispatches through the same `classifyCondition` as `evaluateCondition` and calls the same leaf `inspect*` functions in `structured-conditions.ts` (the evaluator's `evaluate*` wrappers return only their `passed`), so the explanation cannot drift from dispatch. A clause's optional `depth` nests it under the closest earlier clause with a smaller depth; `all` / `any` / `not` groups head their children. A `time` clause's `detail` names the clock it used.
+
+A failing `condition` step records what it read on the step's `resultPayload.conditionRead` (`dispatch/condition-reads.ts`): `{ evaluatedAt, values, omitted? }`, where `values` is a sparse copy of exactly the `health.*`, `variables.*`, `artifacts.*`, `repeat.*` and `outcomes.*` values the evaluation read (an outcome leaf records its whole snapshot entry). The verdict always comes from evaluating the guard on the raw scope. Only when it fails does `traceFailedCondition` re-evaluate it, with the same `now`, against `trackScopeReads(scope).view`, a Proxy over those subtrees that notes every read. If that re-evaluation disagrees (for example an object compared with itself through two paths), the record is flagged `traceMismatch: true` and a warning is logged. Tracing reads every path the evaluation touches, so dynamic paths (`variables[trigger.payload.key]`) and values handed to filters are recorded, and a branch a short-circuit skipped is not. The values are redacted with the example-values `redactSensitive` and masked for run secrets by the run store. The engine evaluates the guard with `evaluateCondition(..., { now: evaluatedAt })`, so a `time` explanation uses the exact instant. `explainRun` prefers this record; steps written before it existed have no `conditionRead` and fall back as below.
+
+Both explainers evaluate against the state dispatch reads. `resolveExplainState` (`explain/explain-state.ts`) returns the run's durable scope snapshot (`automation_run_state`, kept only while a run is running or waiting) when there is one, so `health.*`, `variables.*` and the runtime `artifacts.*` are what the guard saw. Otherwise it calls the dispatch `enrichScopeWithState` for the trigger's context system plus `uses_state`. Clauses that read health name the source (`run-snapshot`, `live` or `none`) in their `detail`. Without a snapshot, outcome conditions are read live the same way, as the automation's `runAs`. An outcome clause reads "3 of 14 hold; match all", names the membership source in its `detail` (target parts, hidden and stateless members), and lists up to 10 failing members as child clauses with their actual state and why they fail. `checkEvent` only lays the `health` and `outcomes` parts over its scope, because pre-run gates never see step outputs. Without a record, a condition step is explained at its `startedAt` (the row is created just before the check), and a time verdict that differs at its `finishedAt` is called out.
+
+```ts
+explainCondition({
+  condition: { and: [{ numeric_state: { value: "trigger.payload.count", above: 5 } }] },
+  scope,
+  filters,
+  clock: { now: step.startedAt, label: "the time the step ran" },
+});
+// clauses:
+// { expression: "All of these must hold", passed: false, actual: "0 of 1 hold", expected: "1 of 1", depth: 0 }
+// { expression: "trigger.payload.count is above 5", passed: false, actual: "3", expected: "above 5", depth: 1 }
+```
+
 ## wait_until action
 
 `wait_until` suspends a running automation until a condition becomes true, with an optional timeout. It is the condition counterpart to `wait_for_trigger` (which waits for an *event*): instead of waiting for something to happen, it waits for live state to satisfy a condition. It is fully reactive - the suspended run is woken by a relevant entity change, never re-checked on a timer.
@@ -230,7 +282,7 @@ actions:
     config: { incidentId: "{{ artifacts.incident.id }}" }
 ```
 
-- `condition` accepts any condition shape - a template string or a structured `numeric_state` / `time` / `state` variant.
+- `condition` accepts any condition shape - a template string or a structured `numeric_state` / `time` / `state` / `outcome` variant.
 - If the condition is ALREADY true when reached, the run continues inline without suspending.
 - Otherwise the run suspends with a durable `kind: "until"` wait lock carrying the condition + timeout policy. At suspend time the engine extracts the `state.*` refs the condition reads and inserts wake-index rows keyed by `${kind}:${id}`, plus a single durable timeout timer at the deadline. A relevant entity change wakes the run, re-enriches scope, and re-evaluates the full condition: true resumes the run; the timeout deadline resumes (continue) or fails per `continue_on_timeout` (default true, matching HA's `wait_template`); still-false stays suspended.
 - Works nested inside `choose` / `parallel` / `repeat` - the engine resumes through the same remainder mechanism as every other suspend.

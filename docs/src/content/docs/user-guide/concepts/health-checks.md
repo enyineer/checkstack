@@ -3,7 +3,7 @@ title: Health checks
 description: Probes that run on a schedule, return a state, and produce metrics. Strategies define the transport; collectors gather domain-specific data.
 ---
 
-A health check is a scheduled probe that asks "is this system OK right now?" Health checks are the source of every healthy or unhealthy reading you see in the UI, every state-change notification, and every long-term availability chart. This page covers the everyday concepts; for authoring custom checks see the [Developer Guide](/checkstack/developer-guide/backend/healthchecks/strategies/).
+A health check is a scheduled probe that asks "is this system OK right now?" Health checks are the source of every healthy or unhealthy reading you see in the UI, every long-term availability chart, and the problems a failing check opens: a check that turns degraded or unhealthy opens a [problem](/checkstack/user-guide/concepts/problems/), which closes once the check stayed healthy for its [recovery time](#problems-and-recovery-time). This page covers the everyday concepts; for authoring custom checks see the [Developer Guide](/checkstack/developer-guide/backend/healthchecks/strategies/).
 
 ## The basics
 
@@ -32,8 +32,47 @@ carries:
   or unhealthy (see [Results, states, and thresholds](#results-states-and-thresholds)).
 - **Retention** overrides for how long this system's runs are kept.
 - **Anomaly detection** toggles for this system's metrics.
-- The **per-environment fan-out** (the **Execution** panel): which environments
+- The **per-environment fan-out** (**Environments** under **Where it runs**): which environments
   the check runs against on this system.
+
+### Check defaults and per-system overrides
+
+A check that several systems share carries **check-level defaults** for the
+assignment settings: thresholds, recovery time, locations (the core and
+satellites), environments, notifications and retention. Every assigned system
+follows them, so you tune a shared check once instead of per system:
+
+- A new assignment follows the defaults for every setting you do not set on it.
+- Setting a value on one system makes it an **override**: that system keeps its
+  own value when the defaults change.
+- Changing a default updates every system that still follows it, right away.
+  Systems with an override keep theirs.
+- Resetting an override returns that system to the check's default.
+
+A check without defaults behaves as before: each setting falls back to the
+platform default. In GitOps, set `assignmentDefaults` on the `Healthcheck` and
+leave a field out of a system's `healthChecks` entry to follow the default, see
+the [GitOps kind reference](/checkstack/user-guide/reference/gitops-kinds/).
+The assistant uses the same model: it puts shared settings in
+`assignmentDefaults` and passes `inherit` to `associateSystem` to choose which
+settings follow the defaults.
+
+```yaml
+kind: Healthcheck
+metadata:
+  name: payments-http
+spec:
+  strategyId: healthcheck-http.http
+  intervalSeconds: 60
+  config:
+    url: https://payments.example.com/health
+  assignmentDefaults:
+    recoverySeconds: 300
+    stateThresholds:
+      mode: consecutive
+      degraded: { minFailureCount: 3 }
+      unhealthy: { minFailureCount: 6 }
+```
 
 > [!IMPORTANT]
 > You do **not** clone a system per environment to monitor staging and
@@ -41,18 +80,70 @@ carries:
 > and a single assignment fans out into one run per environment. See
 > [Per-environment fan-out](/checkstack/user-guide/concepts/environments/#per-environment-fan-out).
 
-You manage assignments in the **check editor's Assignment section**: open a
-check from the Health Checks list and the section lists every system it runs
-against, each with its own General / Thresholds / Execution / Notifications
-panels, plus an **Assign to system...** picker. From the catalog side, each
-system row offers a **Manage health checks** shortcut that opens the Health
-Checks list pre-filtered to that system - it is a wayfinding link, not a
-separate management surface. To assign a check to a system you need manage
-access to the system and read access to the check configuration (globally, or
-through a team grant on the configuration); editing an existing assignment only
-needs the system access. The hands-on
+You manage assignments in the health check editor's **Where it runs**
+section: open a check from the Health checks list and the section lists every
+system it runs on, with the settings each system overrides. **Add a system**
+assigns the check to another system; select a row to override its settings in
+a side panel. From the system side, the system page's **Checks** tab lists the
+checks assigned to it, and **Add health check** in its header menu starts a new
+one. On the Systems page in **Configure** mode, each system row offers a **View
+health checks** action that opens the Health checks list pre-filtered to that
+system - it is a wayfinding link, not a separate management surface. To assign
+a check to a system you need manage access to the system and read access to the
+check configuration (globally, or through a team grant on the configuration);
+editing an existing assignment only needs the system access. The hands-on
 [Set up your first health check](/checkstack/user-guide/guides/first-health-check/)
 walks through creating one.
+
+## The health check editor
+
+Creating a check (`/health-checks/new`) and editing one
+(`/health-checks/<configId>`) open the same editor: one page with one **Save**.
+Nothing is written until you save, and Save writes everything you changed: the
+check, every system you added, changed or removed, and every plugin section
+(for example **Anomaly defaults**).
+
+| Section | What you set there |
+|---------|--------------------|
+| **What to check** | The type (pick a chip, or **More types** for the full list), the name (it follows the target until you type one), then only the fields you must fill (for a website, the URL) and the check items. Every optional setting of the type and of each check item is under one **More options**, grouped by **Check settings** and check item. Collapsed, it names what you changed, and it opens by itself when a value differs from its default. **Also check** adds another check item. A type's starting point can add check items and rules; **Undo** brings the previous draft back. The type is fixed once the check exists. |
+| **Rules** | When a run is healthy, per check item. See [Rules](#rules-when-is-a-run-healthy). |
+| **Where it runs** | The systems the check runs on, the locations and environments **For all systems**, and how often it runs, with the runs a day that adds up to. Select a system to override a setting for it alone (**Use check default** or **Override**). |
+| **Alerting** | How many failed runs change the state, the recovery time and who is notified. Notifications follow the **Platform defaults** until you override them. |
+| **More** | How long run data is kept, who owns the check (the owning team on create; **Manage access** once it exists) and sections other plugins add. |
+
+The editor opens the sections that matter: a new check starts with **What to
+check**; an existing one also opens every section that holds a non-default
+value. Collapsed sections show a one-line summary. From 1440 px wide a section
+index beside the page marks the section you are reading; clicking an entry
+opens that section and scrolls to it. A link to a section
+(`/health-checks/<configId>#hc-section-more`) opens it the same way.
+
+The footer sums up what Save will do, including the runs a day over every
+system's environments and locations and what each added or changed system sets
+for itself. Save is never greyed out for a problem in the draft: pressing it
+lists every problem, each a link to the field to fix. A rule you just added
+counts as a problem only once you leave it or press Save or Test. On a new
+check Save reads **Save without running** until you add a system, and **Save
+and start** after. On an existing check with nothing changed it reads **No
+changes**. When a part fails (for example one system's
+settings), the others are saved, the footer shows which part failed and
+**Retry** saves only what is left. Retrying never creates a second check.
+`Ctrl`/`Cmd` + `S` saves. Leaving with unsaved changes asks first, whether you
+close the tab or follow a link in the app, on a new check as soon as you pick
+a type.
+
+**Pause** and **Resume** in the header apply right away, not with Save. Pausing
+asks first; resuming does not, and a paused check also offers **Resume** in its
+banner.
+
+The page is read-only where you cannot change it: a check managed in Git shows
+a banner and reads as-is, a system managed in Git reads as-is in its row, and a
+user who manages only some of the check's systems changes only those systems'
+settings.
+
+### Who can see and change a check
+
+A health check follows the systems it is assigned to. A team role on **any** assigned system lets the team see the check and its assignments (a Viewer only sees the rows of systems they can read). A Responder pauses, resumes and runs the check, and an Editor changes it. A check assigned to several systems needs the role on **every** one of them for changes, so one team cannot change a check that also covers a system it does not run. A check assigned only to **Private** systems is hidden from callers without a team role. See [Teams and access](/checkstack/user-guide/concepts/teams-and-access/#attached-things-follow-the-system).
 
 ## Strategies vs collectors
 
@@ -64,7 +155,7 @@ You may see two related terms in the UI: strategies and collectors.
 For most checks you only ever see strategies. Collectors come into play when a single transport (typically SSH) is used to gather many independent metrics. You configure which collectors run on the same form as the strategy.
 
 > [!NOTE]
-> Strategies and collectors are both implemented as plugins. If you do not see the strategy you need (for example, gRPC or RCON), check the Plugin Manager for an off-the-shelf plugin before writing a custom one.
+> Strategies and collectors are both implemented as plugins. If you do not see the strategy you need (for example, gRPC or RCON), check **Settings > Platform > Plugins** for an off-the-shelf plugin before writing a custom one.
 
 ### HTTP egress safety
 
@@ -157,9 +248,9 @@ The check **timeout** also bounds the work on the server. PostgreSQL sets a serv
 
 The platform schedules each check independently. A check with `intervalSeconds: 60` runs once per minute on every system it is attached to. There is no fancy distributed cron: the backend keeps an internal scheduler that fires queue jobs at the right time.
 
-If you need a check to run from another network, attach **satellites** to it. Each satellite executes the check on its side and ships results back. You can also keep running the check locally at the same time (the `includeLocal` toggle in the editor). See [Satellites](/checkstack/user-guide/concepts/satellites/).
+If you need a check to run from another network, attach **satellites** to it. Each satellite executes the check on its side and ships results back. You can also keep running the check locally at the same time (**Local (the Checkstack server)** under **Where it runs > Locations**; `includeLocal` in GitOps). See [Satellites](/checkstack/user-guide/concepts/satellites/).
 
-A check also **fans out into one run per environment** the system belongs to, so a single check covers staging and production without duplication. You pick the environment set per assignment (All / Specific / None) in the **Execution** panel, and each run is stored with its own `environmentId`. See [Environments](/checkstack/user-guide/concepts/environments/) for the fan-out model and run identity.
+A check also **fans out into one run per environment** the system belongs to, so a single check covers staging and production without duplication. You pick the environment set (All / Only these / None) under **Where it runs > Environments**, for all systems or per system, and each run is stored with its own `environmentId`. See [Environments](/checkstack/user-guide/concepts/environments/) for the fan-out model and run identity.
 
 > [!TIP]
 > Picking the right interval is a trade-off. Faster checks catch incidents sooner; slower checks generate less load and noise. 30 to 60 seconds is a good default. For checks that are expensive (large SQL queries, slow third-party APIs) consider 5 minutes or more.
@@ -176,11 +267,41 @@ A single failed run does not immediately mark a system unhealthy. Checkstack use
 
 | State | Default rule |
 |-------|---------------|
-| healthy | Becomes healthy after 1 consecutive success. |
 | degraded | Becomes degraded after 2 consecutive failures. |
 | unhealthy | Becomes unhealthy after 5 consecutive failures. |
+| healthy | Becomes healthy again with the first passing run. |
 
 You can override thresholds per (system, check) pair if a specific assignment is more or less sensitive than the default. A "window-based" threshold mode is also available, for cases where you want to react to "X failures in the last N runs" rather than "X consecutive failures".
+
+### Degraded is a warning, never an outage
+
+Each assertion rule has a severity. When the only rules that fail are `degraded` rules, the run is **degraded**, not unhealthy, and it stays degraded however often it repeats: only unhealthy runs count toward the unhealthy threshold. Everywhere a status travels it keeps that meaning:
+
+| Surface | degraded | unhealthy |
+|---------|----------|-----------|
+| System health | degraded (worst status wins) | unhealthy |
+| Problem severity | warning | critical |
+| Notification importance | warning | critical |
+| Status page | Degraded | Major outage |
+| Triage | warn | error |
+
+A **transport failure** (the probe could not complete: timeout, connection refused, DNS, TLS) is always unhealthy, because no rule could be checked.
+
+### Problems and recovery time
+
+When a check becomes degraded or unhealthy on a system, Checkstack opens a [problem](/checkstack/user-guide/concepts/problems/): one per check, system and environment. A run without an environment (a system that has none, or an assignment that opted out of fan-out) gets its own problem; the system's worst-of rollup never opens one. Every notification about the failure links to the problem's page, which shows the failing run, each collector's error and failed assertions, then (when it opened) next to now.
+
+The **recovery time** decides when the problem is over. When the check passes again the problem is recovering; it closes, and followers get one "recovered" message, once the check stayed healthy for the recovery time. A failure inside that time continues the same problem and sends nothing, so a flaky check does not page you on every flip.
+
+| Recovery time | Value |
+|---------------|-------|
+| Automatic (default) | Twice the check interval, between 2 and 30 minutes. A check every minute closes 2 minutes after it passes again; a check every 5 minutes after 10. |
+| Custom | 1 minute to 24 hours. |
+
+Set it for all systems under **Alerting > Recovery time** in the health check editor (or for one system in its row under **Where it runs**), with `recoverySeconds` in GitOps, or ask the assistant. A check that keeps failing and recovering within an hour is marked **Flapping**: you get one "flapping" message and then nothing until it stayed healthy (see [Problems](/checkstack/user-guide/concepts/problems/#how-a-problem-lives)).
+
+> [!NOTE]
+> Older releases had a "healthy after N successes" threshold that was never applied. Upgrading turns an assignment's N into a recovery time of N - 1 intervals (clamped to 1 minute .. 24 hours); the default N = 1 stays Automatic.
 
 > [!IMPORTANT]
 > Thresholds apply to state transitions, not to the underlying runs. Every run is still stored, so latency charts and detailed history are unaffected by debouncing.
@@ -189,20 +310,20 @@ You can override thresholds per (system, check) pair if a specific assignment is
 
 For numeric metrics inside a check's result (latency, error rate, queue depth, ...), Checkstack can flag anomalies even when the overall state is still "healthy". An anomaly is a metric reading that drifts outside its expected range based on recent history.
 
-Anomalies generate their own notifications and show up on system detail pages, but they do not change a system's health state. They are designed to surface "this is weird, look at it" signals before they become outright failures.
+Anomalies generate their own notifications and show up on the system page's **Anomalies** tab and under **Monitors > Anomalies**, but they do not change a system's health state. They are designed to surface "this is weird, look at it" signals before they become outright failures.
 
 > [!NOTE]
-> Anomaly detection is enabled per check assignment. You will see an Anomaly Detection card on the health-check configuration page if the strategy exposes metrics that support it.
+> Anomaly detection is enabled per check assignment. You will see an Anomaly detection card on the health-check configuration page if the strategy exposes metrics that support it.
 
 ## Assertion analytics
 
 Assertions do not just pass or fail a single run; Checkstack tracks each
 assertion over time so you can see how a specific check has been behaving.
 
-- On any run in the history, the **Assertions** tab lists every assertion the
+- On any run in the history, the result's **Rules** panel lists every rule the
   run evaluated, each with a pass or fail marker and the expected value next to
-  the actual value the probe saw. Failing assertions are called out so you can
-  tell at a glance why a run went unhealthy.
+  the actual value the probe saw. The failing value is highlighted in the
+  captured response, so you can tell at a glance why a run went unhealthy.
 - In a check's drawer, each collector leads with a **pass-rate tile** per
   assertion. The tile shows the recent pass rate and a small trend, and expands
   to a timeline of passes and failures per time bucket, so a flaky assertion is
@@ -218,6 +339,49 @@ assertion over time so you can see how a specific check has been behaving.
 > against the check's assertions, so a satellite run that fails an assertion is
 > marked unhealthy just like a locally executed one.
 
+## Test a draft before saving
+
+**Test now** in the editor's test panel runs the draft once, against the system and environment you pick under **Test as**, from the location you pick (the core or an online satellite), and shows the result in the result viewer. The panel sits next to the sections from 1536 px wide and steps aside while you edit code. Narrower, **Test** in the footer opens it along the bottom of the page without covering the editor, so you see a picked rule land. It starts at 40% of the window, taller on a short screen so the result always has room to read: drag its top edge (or focus the edge and use the arrow keys) to resize it, or maximise it to read a long result. The **Add rule** popover of a value near the bottom opens above the value. `Ctrl`/`Cmd` + `Enter` runs it. It is the one place to try a check, scripts included. Nothing is stored: no run, no capture, no state change, no notification. Use it to see the exact response a rule will be checked against before you save. A rule you have not finished yet (for example the empty rule **Add group** starts with) does not block the test: the test runs without it and says which rule it skipped, so you can finish it by picking a value from the result.
+
+- The draft is validated first, with every issue listed at once.
+- Editing an existing check reuses its stored secrets, so masked fields still work. Every secret value is masked in the result.
+- The panel grades the sample with your rules as they are now, with the same grading a real run uses (`gradeCheckItem` in `@checkstack/healthcheck-common`), so the verdict, the rule list and the footer's **Last test** line always agree with what a run would record. What the check itself did is shown apart: **Check completed**, **`<check item>` failed** with its message when a check item failed on its own (an inline script that returned `success: false`, a script that does not compile), or **Could not run** with the transport stage it stopped at. Rules do not apply to a check item that failed.
+- Picking a number from a response body or a script's output (a counter such as `uptime`) adds an equality rule with a note that such numbers rarely stay the same between runs; change it to a range if the value changes.
+- You need permission to change the check you edit and to read the system you test against.
+- Each user can test 10 times per minute, counted across every server of the instance. Past that the editor tells you how long to wait.
+- The result is a sample, not a schema: a later run can return other values. Once you change the draft, the result is marked as from before your latest changes.
+
+The assistant uses the same tool (`healthcheck.testNow`) to try a draft before it proposes it.
+
+## Run history and run detail
+
+A saved check's page opens with a **Status** panel: the status on each system it runs on (per environment) with its last run and a link to that system's runs, the latest runs, and **All runs** (`/health-checks/<check>/runs`, every run of the check across its systems). It updates live, so the first run after **Save and start** appears without a reload.
+
+A check's run history (open a check on a system, **Runs** in its Status panel, or the **Runs** tab) lists every run newest first, named by check and system (never by id). Each row shows its verdict (Passed, Degraded, Failed, Transport failure or Rule error) and, for a run that did not pass, one plain sentence saying why, for example `“Player <*> was kicked from the game” pattern: occurrences 1, expected less than 1`. A run without an environment shows no environment chip.
+
+- **Filter** by verdict, by location (the core or a satellite) and by rule. Transport failure means the probe could not complete (connection refused, timeout, TLS handshake); Failed means the probe completed and a rule failed. Every filter, including the split between Failed and Transport failure and the rule filter, runs on the server, so the run count and every page show only matching runs. The rule filter offers the rules that failed in the loaded runs; a rule picked from a link stays selected even when it is not among them.
+- When a check runs from more than one location, a **location x time strip** shows one row per location and one cell per run, so "only the Frankfurt satellite fails" is visible at a glance. A hollow cell is a transport failure. Click a cell to open that run.
+- **Keyboard**: `j` / `k` (or the arrow keys) move through runs, `x` marks a run to compare against, `d` toggles the diff.
+
+Opening a run shows its full result in the shared result viewer: the verdict and the sentence that explains it first, then the stage the probe reached, any check item that failed with its message, the rules with expected and actual values, the timing per phase with its total, and the captured response (body, headers, the TLS certificate chain, DNS records or the first SQL rows, depending on the check). Degraded results are amber everywhere.
+
+### How a failed run explains itself
+
+Every surface that explains a run (the headline, the run list, the rule filter and the assistant's run tools) uses the same words:
+
+- **Each check item has its own name.** A check with several collectors of one type names each by what it watches: `GET https://api.example.com/health` for an HTTP request, `“Player <*> joined the game” pattern` for a log pattern, `A example.com` for a DNS lookup, the first comment or line of a script or query. Credentials and query strings are left out of a URL. Items that would still read alike are numbered (`Pattern occurrence #2`), so two tabs never share a name.
+- **Rules are said in field labels**, never in raw result keys: `status code 404, expected 200`, `occurrences 1, expected less than 1`, `response time 812 ms, expected less than 500 ms`. A field the run did not report reads as missing.
+- **Rules are grouped under their check item** when a check has more than one. Click the item's name or a rule to open that item's tab.
+- **The headline** names the item and the deciding rule, adds how many other rules failed, and wraps instead of being cut off. A transport failure names the item that could not complete and why.
+- The filter box over a result appears only for a large or nested result, not over a handful of fields.
+
+A pattern-occurrence run also records the evidence: the pattern itself, the latest line it matched (recognized credentials such as API keys and tokens are redacted, at most 500 characters) and when that line arrived. Runs recorded before this evidence existed still open and are named from the pattern the check currently watches, so an old run reads by its real pattern rather than `Pattern occurrence #2`.
+
+- **Compare** shows what changed against the last healthy run from the same location and environment (or the run you marked with `x`): changed values, headers, timings and rules that flipped.
+- **Run again** runs the check once now with its saved configuration and shows the result next to the stored run. Nothing is stored; **Back to stored run** returns to it.
+
+In the health check editor, **Test now** runs the draft once, without saving, and shows the result in the same viewer. Click a value to see the rule it would add (for example "Status code is 503") and add it to its check item's rules.
+
 ## Data retention
 
 Raw check results add up quickly. Checkstack aggregates them on a tiered schedule so old data still fuels long-term charts without ballooning the database:
@@ -227,6 +391,10 @@ Raw check results add up quickly. Checkstack aggregates them on a tiered schedul
 | Raw runs | 7 days |
 | Hourly aggregates | 30 days |
 | Daily aggregates | 365 days |
+
+Response captures (the response body and headers a collector received, shown in the runs viewer) are kept with the runs they belong to: every failing run keeps its capture until the run itself is deleted, and for passing runs only the latest capture per check, system, environment and location is kept. Sensitive headers (authorization, API keys, tokens, secrets, signatures, cookies and sessions) are masked before they are stored, any secret of the check that appears in the response is masked too (for satellite runs as well as local ones), and bodies are capped at 64 KiB.
+
+Configuration changes are kept separately: every create, edit, pause, resume, delete, assign and unassign of a health check is recorded with who made it (a user, an API application or `GitOps`) and, for edits, which fields changed. Secret values are never recorded. These entries appear in a system's recent changes and are kept for 90 days.
 
 The retention pipeline runs in the background and is configurable per health-check assignment. See [Retention and limits](/checkstack/user-guide/reference/) (full reference) and the [data management developer doc](/checkstack/developer-guide/backend/healthchecks/data-management/) for the internals.
 
@@ -238,7 +406,7 @@ See [Script health checks](/checkstack/user-guide/reference/script-health-checks
 
 ## Log stream checks
 
-Some checks do not probe a target at all. The **Log Stream** strategy monitors logs you push to Checkstack: instead of connecting to a service each interval, it reads a [log stream's](/checkstack/user-guide/concepts/log-streams/) pre-aggregated per-minute metrics and emits one run per tick. You assert on windowed log-derived metrics such as `errorCount` over the window, the occurrence count of a specific message pattern, or `secondsSinceLastLog` to alert when a stream goes silent. Everything else on this page (states, thresholds, anomaly detection, assertion analytics, incidents, status pages) applies unchanged.
+Some checks do not probe a target at all. The **Log stream** strategy monitors logs you push to Checkstack: instead of connecting to a service each interval, it reads a [log stream's](/checkstack/user-guide/concepts/log-streams/) pre-aggregated per-minute metrics and emits one run per tick. You assert on windowed log-derived metrics such as `errorCount` over the window, the occurrence count of a specific message pattern, or `secondsSinceLastLog` to alert when a stream goes silent. Everything else on this page (states, thresholds, anomaly detection, assertion analytics, incidents, status pages) applies unchanged.
 
 See [Log streams](/checkstack/user-guide/concepts/log-streams/) for how streams are ingested and [Ship logs to a stream](/checkstack/user-guide/guides/ship-logs/) to send your first logs.
 
@@ -300,35 +468,39 @@ run time; runs fail clearly when the referenced secret is missing.
 
 Adding a new reference requires the global health check manage permission or
 the **Reference secrets in configurations you author**
-(`secrets.secret.use.manage`) permission. Team-scoped managers without either
+(`secrets.secret-reference.operate`) permission. Team-scoped managers without either
 get a "not allowed to reference the secret" error naming the secret; references
 that were already saved keep working. Secret values resolved for a run are
 masked (`****`) in stored run results and error messages.
 
-## Asserting on JSON response bodies
+## Rules: when is a run healthy
 
-Collectors that return a raw body (for example the HTTP strategy's Request
-collector) expose a JSONPath assertion field, listed under the **Advanced**
-group of the condition field picker. Enter a JSONPath expression (like
-`$.status` or `$.data[0].id`), pick an operator, and the run parses the body
-as JSON, extracts the value at that path, and grades it.
+Each check item has its own rules, edited in the health check editor's **Rules** section. The top level reads **All of these must hold**: every rule and group there must pass. With no rules, a run is healthy as long as the check completes; **Use the recommended rules** adds the check item's default rules.
 
-Useful patterns:
+- **A rule** reads as a sentence: a field, a condition and a value, for example `Response time is less than 500 ms`. The conditions offered fit the field (numbers can be compared, text can contain or match a pattern, lists can include a value).
+- **A group** combines rules: **All of these**, **Any of these** (at least one) or **None of these**. Groups hold rules only (one level), and can have a name. Inside **None of these**, a rule that holds is shown as **Matches (counts against)** and one that does not as **Does not match**, since a match is what fails the group.
+- **Severity**: a failing rule makes the run **Unhealthy** by default. Under a rule's **More** you can make it **Degraded** instead; a "Degraded" chip then shows on the row. A group has one severity for all its rules.
+- **Optional**: under **More**, an optional rule is skipped when its field is missing from the result. Otherwise a missing field fails the rule.
+- **Compare as**: under **More**, compare the value as text, a number or true / false. The default, **Any**, treats `200` and `"200"` as equal.
+- **Reorder** with the arrow buttons or Alt+Up / Alt+Down; a rule moves into a group from **More**, and out of one by moving it past the group's first or last rule. A deleted rule can be restored with **Undo**.
 
-- **A key equals a value**: `$.status` with **Equals** `ok`.
-- **No errors reported**: `$.errors` with **Is Empty** - passes for `[]`, `{}`,
-  `""`, or a missing key.
-- **A key exists but is empty**: two assertions on the same path - `$.error`
-  **Exists** plus `$.error` **Is Empty**. `Is Empty` alone also passes when the
-  key is missing entirely; the `Exists` pair pins the shape down.
-- **A list has entries**: `$.items` with **Is Not Empty**, or assert on the
-  count with `$.items.length` and **Greater Than** `0`.
+After you run **Test now**, every rule shows its verdict against that sample, with what the sample held: **Passes**, **Fails** (`got 503`), **Skipped** (an optional rule whose field is missing) or **Rule error** (the rule itself is broken, for example an invalid pattern). Verdicts update as you edit the rules. When you change what the check does, or where you test from, the verdicts are greyed and marked stale until you test again. In the test result, click a value to see the suggested rule and add it, or Shift+click to add it directly. A measurement (a duration, a size, a percentage or any number with a unit) is suggested as a bound with headroom, for example `Execution time is less than 60 ms` for a 22 ms reading, because equality with one reading would fail the next run. Status codes, text, true / false and lists are suggested as they are.
+
+Mistakes are shown without getting in your way: nothing turns red while you type, a format problem (an invalid JSONPath, pattern or number) shows once you leave the field, and after the first Save or Test every issue shows and updates live. A rule or group you add after that stays neutral (not counted in the section and Save issues) until you leave its fields or try to save or test again. The server checks the same rules on save.
+
+### Rules on JSON response bodies
+
+For a field that holds JSON (for example the HTTP response body), a rule can read a value inside it with a JSONPath. The path field suggests the paths seen in the last test. Leave the path empty to compare the whole value, for example to check that the body contains a word.
+
+A JSONPath rule reads as a field of the body: the path `$.status` on the response body reads `Field status in the response body`.
+
+- **A key equals a value**: `Field status in the response body is "ok"`.
+- **No errors reported**: `Field errors in the response body is empty`.
+- **A list has entries**: `Field items in the response body is not empty`, or `has more items than 0`.
+- **Every item of a list**: a path that can match several values, such as `$.items[*].status`, asks which values must hold: **every value** (the default), **at least one value**, **no value** or **the item at index**. The rule sentence always says which, for example `Every value of field items[*].status in the response body is "up"`.
 
 > [!NOTE]
-> A body that is not valid JSON fails the assertion (the run detail shows a
-> diagnostic), not the collection itself. Filter expressions such as
-> `$.items[?(@.x == 1)]` are rejected: they would evaluate user-authored code
-> inside the platform, so only plain path expressions are supported.
+> The test result is one sample response, a hint and not a schema. Values change between runs and fields can disappear; a rule that reads a missing field fails unless it is optional. A body that is not valid JSON fails a JSONPath rule (the run detail shows why), not the collection itself.
 
 ## How a check moves through the system
 
@@ -346,21 +518,33 @@ A simplified view of one run:
                           [state evaluator] applies thresholds
                                        |
                                        v
-                       state transition? -> notify subscribers
+                    non-healthy? -> report the check's problem
                                        |
                                        v
                           [aggregation] rolls into hourly bucket
 ```
 
-The notification step honours [Incident](/checkstack/user-guide/concepts/incidents/) and [Maintenance](/checkstack/user-guide/concepts/maintenances/) silencing for affected systems, so an already-reported outage does not flood the chat.
+The [problems](/checkstack/user-guide/concepts/problems/) platform decides which messages are due (opened, escalated, flapping, recovered) and sends each once, linking to the problem page. Maintenance windows and incident suppression mute problems there, so a problem that opened while muted stays silent for its whole life, including its recovery.
 
 ## UI tour
 
-| Where to go | What you do there |
-|-------------|-------------------|
-| **Health Checks -> Configurations** | Create and edit check definitions. Pick a strategy, configure it, set the interval. |
-| **System detail page** | Attach a check to a system, override thresholds, view latency and status charts. |
-| **Health Checks -> Templates** | Save common configurations as templates to apply to many systems. |
+Health checks live under **Monitors > Health checks** (`/health-checks`). The page has two tabs:
+
+| Tab | What you see and do there |
+|-----|---------------------------|
+| **Checks** | Every check with its current status, schedule and the number of systems it runs on. The status is the worst result across those systems, in the environment picked in the top bar. Click a check's name to open its editor; pause, resume and delete from the row. Anyone who may read health checks sees this list; the create and row actions appear only when you may manage. |
+| **Runs** | Every run across checks, newest first, with the rule that decided each failing run. Click a run for its full result. Shown to users who manage health checks or systems (`/health-checks/runs`). |
+
+The **Monitors** landing page shows how many checks are failing (down on at least one system).
+
+**New health check** opens the editor at `/health-checks/new`. Its featured type chips are the templates: pick one, fill in the fields it needs, and optionally pick a system to create, assign and start the check in one save. With no checks yet, **New health check** on the empty page opens the same create page; there is no separate quick start dialog.
+
+The platform notification defaults that every assignment inherits unless it sets its own live in **Settings > Platform > Health checks** (`/settings/health-checks`), shown only to users with the global health check manage permission. The old `/health-checks?tab=configure` address redirects there.
+
+| Elsewhere | What you do there |
+|-----------|-------------------|
+| **System page, Checks tab** (`/systems/<id>/checks`) | Every check assigned to the system with its latest result. Open a check for its latency and status charts and run history (`/health-checks/<configId>/systems/<id>`, under **Monitors > Health checks** like every other run view), and a run for its full result. |
+| **Health check editor** (`/health-checks/<configId>`) | Attach the check to a system and override its settings for that system under **Where it runs**. |
 
 ## Where to go next
 

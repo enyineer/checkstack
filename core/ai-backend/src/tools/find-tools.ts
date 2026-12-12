@@ -1,14 +1,11 @@
-import { qualifyAccessRuleId } from "@checkstack/common";
 import type { AuthUser } from "@checkstack/backend-api";
 import {
   aiAccess,
-  pluginMetadata as aiPluginMetadata,
   FindToolsInputSchema,
   FindToolsOutputSchema,
   type AiTransport,
   type FindToolsInput,
-  type FindToolsOutput,
-} from "@checkstack/ai-common";
+  type FindToolsOutput } from "@checkstack/ai-common";
 import type { RegisteredAiTool } from "../tool-registry";
 import { rankTools } from "./rank-tools";
 
@@ -33,7 +30,7 @@ export function createFindToolsTool({
   getCandidates: (args: {
     principal: AuthUser;
     transport?: AiTransport;
-  }) => RegisteredAiTool[];
+  }) => RegisteredAiTool[] | Promise<RegisteredAiTool[]>;
 }): RegisteredAiTool<FindToolsInput, FindToolsOutput> {
   return {
     name: "findTools",
@@ -50,10 +47,11 @@ export function createFindToolsTool({
     input: FindToolsInputSchema,
     output: FindToolsOutputSchema,
     requiredAccessRules: [
-      qualifyAccessRuleId(aiPluginMetadata, aiAccess.chatUse),
+      aiAccess.chatUse.qualifiedId,
     ],
     async execute({ input, principal, transport }) {
-      const candidates = getCandidates({ principal, transport }).filter(
+      const allowed = await getCandidates({ principal, transport });
+      const candidates = allowed.filter(
         (tool) => tool.name !== FIND_TOOLS_TOOL_NAME,
       );
       const hits = rankTools({

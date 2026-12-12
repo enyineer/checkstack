@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo } from "react";
 import { useNavigate } from "react-router";
 import { User, Lock, Mail, CheckCircle, AlertCircle, Check } from "lucide-react";
-import { usePluginClient } from "@checkstack/frontend-api";
+import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import {
   AuthApi,
   authRoutes,
@@ -60,19 +60,16 @@ export const OnboardingPage = () => {
   const { isLowPower } = usePerformance();
 
   // Check if onboarding is needed
-  const { data: onboardingStatus, isLoading: checkingStatus } =
-    authClient.getOnboardingStatus.useQuery({});
+  const onboardingRead = authClient.getOnboardingStatus.useGatedQuery({});
+  const onboardingStatus = readyData(onboardingRead);
+  const checkingStatus = onboardingRead.state === "loading";
 
   // Redirect if onboarding not needed
   useEffect(() => {
-    if (
-      !checkingStatus &&
-      onboardingStatus &&
-      !onboardingStatus.needsOnboarding
-    ) {
+    if (onboardingStatus && !onboardingStatus.needsOnboarding) {
       navigate(resolveRoute(authRoutes.routes.login));
     }
-  }, [checkingStatus, onboardingStatus, navigate]);
+  }, [onboardingStatus, navigate]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -163,10 +160,10 @@ export const OnboardingPage = () => {
       <div className="min-h-[80vh] flex items-center justify-center">
         <Card className="w-full max-w-md">
           <CardHeader className="space-y-1 text-center">
-            <div className="mx-auto w-12 h-12 rounded-full bg-primary/10 flex items-center justify-center mb-2">
+            <div className="mx-auto w-12 h-12 rounded-lg bg-surface-inset flex items-center justify-center mb-2">
               <CheckCircle className="h-6 w-6 text-primary" />
             </div>
-            <CardTitle className="text-2xl font-bold">
+            <CardTitle as="h1" className="text-2xl font-bold">
               Setup Complete!
             </CardTitle>
             <CardDescription>
@@ -182,7 +179,7 @@ export const OnboardingPage = () => {
     <div className="min-h-[80vh] flex items-center justify-center">
       <Card className="w-full max-w-md">
         <CardHeader className="space-y-1 text-center">
-          <CardTitle className="text-2xl font-bold">
+          <CardTitle as="h1" className="text-2xl font-bold">
             Welcome to Checkstack
           </CardTitle>
           <CardDescription>
@@ -263,9 +260,9 @@ export const OnboardingPage = () => {
                   >
                     <span
                       className={cn(
-                        "flex h-4 w-4 shrink-0 items-center justify-center rounded-full border",
+                        "flex h-4 w-4 shrink-0 items-center justify-center rounded border bg-card",
                         criterion.met
-                          ? "border-success bg-success/10"
+                          ? "border-status-up"
                           : "border-muted-foreground/40",
                       )}
                       aria-hidden="true"
@@ -279,7 +276,7 @@ export const OnboardingPage = () => {
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="confirmPassword">Confirm Password</Label>
+              <Label htmlFor="confirmPassword">Confirm password</Label>
               <div className="relative">
                 <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <Input
@@ -312,7 +309,7 @@ export const OnboardingPage = () => {
                 !email
               }
             >
-              {loading ? "Creating Account..." : "Complete Setup"}
+              {loading ? "Creating Account..." : "Complete setup"}
             </Button>
           </CardFooter>
         </form>

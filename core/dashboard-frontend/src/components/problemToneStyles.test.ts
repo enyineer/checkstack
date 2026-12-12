@@ -1,5 +1,8 @@
 import { describe, expect, it } from "bun:test";
-import type { SystemSignalTone } from "@checkstack/catalog-common";
+import {
+  signalStatusKind,
+  type SystemSignalTone,
+} from "@checkstack/catalog-common";
 import {
   problemToneStyles,
   resolveProblemToneStyle,
@@ -7,24 +10,19 @@ import {
 } from "./problemToneStyles";
 
 describe("resolveProblemToneStyle", () => {
-  it("maps each signal tone onto the colorblind-safe status triad", () => {
-    expect(resolveProblemToneStyle("error").accent).toBe("bg-status-down");
-    expect(resolveProblemToneStyle("warn").accent).toBe("bg-status-warn");
-    // The status ladder's blue, NOT the general-purpose `--info` accent this
-    // once used: all three signal tones are rungs of the same ladder, and the
-    // ladder's blue is the darker one chosen to stay readable on a light card.
-    expect(resolveProblemToneStyle("info").accent).toBe("bg-status-info");
+  it("maps each signal tone onto a Porcelain status kind", () => {
+    expect(resolveProblemToneStyle("error").status).toBe("down");
+    expect(resolveProblemToneStyle("warn").status).toBe("degraded");
+    // Porcelain: info is not a status, so it reads neutral (no glyph).
+    expect(resolveProblemToneStyle("info").status).toBe("neutral");
   });
 
-  it("keeps pill and dot hues consistent within a tone", () => {
+  it("agrees with catalog's signalStatusKind for every tone", () => {
     const tones: SystemSignalTone[] = ["error", "warn", "info"];
     for (const tone of tones) {
-      const style = resolveProblemToneStyle(tone);
-      // dot color matches the accent stripe color for the same tone
-      expect(style.dot).toBe(style.accent);
-      // pill carries both a tinted background and a text color
-      expect(style.pill).toContain("/10");
-      expect(style.pill).toContain("text-");
+      expect(resolveProblemToneStyle(tone).status).toBe(
+        signalStatusKind({ signal: { tone } }),
+      );
     }
   });
 

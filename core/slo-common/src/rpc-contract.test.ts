@@ -17,23 +17,7 @@ import { sloContract } from "./rpc-contract";
 // =============================================================================
 
 type ProcMeta = {
-  instanceAccess?: {
-    idParam?: string;
-    listKey?: string;
-    recordKey?: string;
-    create?: {
-      teamIdParam?: string;
-      idField?: string;
-      parent?: { resourceType?: string; idParam?: string };
-    };
-    global?: boolean;
-    parentScope?: {
-      resourceType?: string;
-      action?: "read" | "manage";
-      idParam?: string;
-      recordKey?: string;
-    };
-  };
+  instanceAccess?: { by: string } & Record<string, unknown>;
   userType?: string;
 };
 
@@ -47,7 +31,7 @@ function metaFor(procName: keyof typeof sloContract): ProcMeta {
 
 describe("getObjective instanceAccess", () => {
   test("uses idParam 'id' (matches resourceId=objective.id grant key)", () => {
-    expect(metaFor("getObjective").instanceAccess).toEqual({ idParam: "id" });
+    expect(metaFor("getObjective").instanceAccess).toEqual({ by: "id", param: "id" });
   });
 });
 
@@ -55,17 +39,13 @@ describe("getObjective instanceAccess", () => {
 
 describe("getDowntimeEvents instanceAccess", () => {
   test("uses idParam 'objectiveId' (matches resourceId=objective.id grant key)", () => {
-    expect(metaFor("getDowntimeEvents").instanceAccess).toEqual({
-      idParam: "objectiveId",
-    });
+    expect(metaFor("getDowntimeEvents").instanceAccess).toEqual({ by: "id", param: "objectiveId" });
   });
 });
 
 describe("getDailySnapshots instanceAccess", () => {
   test("uses idParam 'objectiveId' (matches resourceId=objective.id grant key)", () => {
-    expect(metaFor("getDailySnapshots").instanceAccess).toEqual({
-      idParam: "objectiveId",
-    });
+    expect(metaFor("getDailySnapshots").instanceAccess).toEqual({ by: "id", param: "objectiveId" });
   });
 });
 
@@ -79,11 +59,10 @@ describe("createObjective instanceAccess.create", () => {
     // global rule would allow creation, letting any slo creator target any
     // system.
     expect(metaFor("createObjective").instanceAccess).toEqual({
-      create: {
-        teamIdParam: "teamId",
-        idField: "id",
-        parent: { resourceType: "catalog.system", idParam: "systemId" },
-      },
+      by: "create",
+      teamIdParam: "teamId",
+      idField: "id",
+      parent: { type: "catalog.system", idParam: "systemId" },
     });
   });
 
@@ -91,8 +70,8 @@ describe("createObjective instanceAccess.create", () => {
     // SloObjectiveSchema has `id: z.string()` at the root — the middleware will
     // read response.id to key the owning-team grant. This test guards against
     // the output being accidentally wrapped (e.g. `{ objective: { id } }`).
-    const meta = metaFor("createObjective").instanceAccess?.create;
-    expect(meta?.idField).toBe("id");
+    const meta = metaFor("createObjective").instanceAccess;
+    expect(meta).toMatchObject({ by: "create", idField: "id" });
   });
 });
 
@@ -100,13 +79,13 @@ describe("createObjective instanceAccess.create", () => {
 
 describe("updateObjective instanceAccess", () => {
   test("uses idParam 'id' (UpdateSloObjectiveInputSchema.id)", () => {
-    expect(metaFor("updateObjective").instanceAccess).toEqual({ idParam: "id" });
+    expect(metaFor("updateObjective").instanceAccess).toEqual({ by: "id", param: "id" });
   });
 });
 
 describe("deleteObjective instanceAccess", () => {
   test("uses idParam 'id'", () => {
-    expect(metaFor("deleteObjective").instanceAccess).toEqual({ idParam: "id" });
+    expect(metaFor("deleteObjective").instanceAccess).toEqual({ by: "id", param: "id" });
   });
 });
 
@@ -114,19 +93,19 @@ describe("deleteObjective instanceAccess", () => {
 
 describe("listObjectives instanceAccess", () => {
   test("is global (items lack top-level .id; listKey not applicable)", () => {
-    expect(metaFor("listObjectives").instanceAccess).toEqual({ global: true });
+    expect(metaFor("listObjectives").instanceAccess).toEqual({ by: "global" });
   });
 });
 
 describe("getStreaks instanceAccess", () => {
   test("is global (SloStreak items have no .id field)", () => {
-    expect(metaFor("getStreaks").instanceAccess).toEqual({ global: true });
+    expect(metaFor("getStreaks").instanceAccess).toEqual({ by: "global" });
   });
 });
 
 describe("getRecentMilestones instanceAccess", () => {
   test("is global (cross-system aggregate; no systemId input to scope on)", () => {
-    expect(metaFor("getRecentMilestones").instanceAccess).toEqual({ global: true });
+    expect(metaFor("getRecentMilestones").instanceAccess).toEqual({ by: "global" });
   });
 });
 
@@ -135,7 +114,7 @@ describe("getRecentMilestones instanceAccess", () => {
 describe("getObjectivesForSystem instanceAccess", () => {
   test("uses parentScope catalog.system read scoped by idParam 'systemId'", () => {
     expect(metaFor("getObjectivesForSystem").instanceAccess).toEqual({
-      parentScope: { resourceType: "catalog.system", action: "read", idParam: "systemId" },
+      by: "parent", type: "catalog.system", action: "read", idParam: "systemId",
     });
   });
 });
@@ -143,7 +122,7 @@ describe("getObjectivesForSystem instanceAccess", () => {
 describe("getBulkObjectivesForSystems instanceAccess", () => {
   test("uses parentScope catalog.system read scoped by recordKey 'systems'", () => {
     expect(metaFor("getBulkObjectivesForSystems").instanceAccess).toEqual({
-      parentScope: { resourceType: "catalog.system", action: "read", recordKey: "systems" },
+      by: "parentRecord", type: "catalog.system", action: "read", key: "systems",
     });
   });
 });
@@ -151,7 +130,7 @@ describe("getBulkObjectivesForSystems instanceAccess", () => {
 describe("getAchievements instanceAccess", () => {
   test("uses parentScope catalog.system read scoped by idParam 'systemId'", () => {
     expect(metaFor("getAchievements").instanceAccess).toEqual({
-      parentScope: { resourceType: "catalog.system", action: "read", idParam: "systemId" },
+      by: "parent", type: "catalog.system", action: "read", idParam: "systemId",
     });
   });
 });

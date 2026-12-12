@@ -3,26 +3,38 @@ import type {
   EntityChanged,
   EntityHandle,
 } from "@checkstack/automation-backend";
+import {
+  deriveEntityTriggerEvents,
+  parseEntityChange,
+} from "@checkstack/automation-backend";
 import { SYSTEM_ACTOR } from "@checkstack/common";
 
 import {
   DEPENDENCY_EDGE_ENTITY_KIND,
-  DEPENDENCY_TRIGGER_EVENTS,
   DependencyEdgeStateSchema,
   createDependencyEntityRead,
   dependencyChangeToPayload,
-  deriveDependencyTriggerEvents,
+  dependencyEdgeEntity,
   removeDependencyEdge,
   toDependencyEdgeState,
   writeDependencyEdge,
   type DependencyEdgeState,
 } from "./dependency-entity";
 import {
+  dependencyEntityTriggers,
   dependencyCreatedTrigger,
   dependencyDeletedTrigger,
   dependencyUpdatedTrigger,
 } from "./automations";
 import type { DependencyService } from "./services/dependency-service";
+
+/** The trigger ids a `dependency-edge` change fires (as Stage-1 routing derives them). */
+const deriveDependencyTriggerEvents = (changed: EntityChanged) =>
+  deriveEntityTriggerEvents({
+    pluginId: "dependency",
+    triggers: dependencyEntityTriggers,
+    changed,
+  });
 
 function change(overrides: Partial<EntityChanged> = {}): EntityChanged {
   return {
@@ -48,10 +60,20 @@ function change(overrides: Partial<EntityChanged> = {}): EntityChanged {
   };
 }
 
+/** A change validated against the edge state, as triggers receive it. */
+function typedChange(overrides: Partial<EntityChanged> = {}) {
+  const parsed = parseEntityChange({
+    entity: dependencyEdgeEntity,
+    changed: change(overrides),
+  });
+  if (!parsed.ok) throw new Error(parsed.reason);
+  return parsed.change;
+}
+
 describe("dependencyChangeToPayload — payloadSchema parity", () => {
   it("a create payload validates against the created trigger's payloadSchema", () => {
     const payload = dependencyChangeToPayload(
-      change({
+      typedChange({
         prev: null,
         next: {
           sourceSystemId: "a",
@@ -70,7 +92,7 @@ describe("dependencyChangeToPayload — payloadSchema parity", () => {
 
   it("an update payload validates against the updated trigger's payloadSchema", () => {
     const parsed = dependencyUpdatedTrigger.payloadSchema.parse(
-      dependencyChangeToPayload(change()),
+      dependencyChangeToPayload(typedChange()),
     );
     expect(parsed.dependencyId).toBe("dep-1");
     expect(parsed.impactType).toBe("critical");
@@ -78,7 +100,7 @@ describe("dependencyChangeToPayload — payloadSchema parity", () => {
 
   it("a delete payload validates against the deleted trigger's payloadSchema (endpoints from prev)", () => {
     const parsed = dependencyDeletedTrigger.payloadSchema.parse(
-      dependencyChangeToPayload(change({ next: null })),
+      dependencyChangeToPayload(typedChange({ next: null })),
     );
     expect(parsed.dependencyId).toBe("dep-1");
     // The deleted edge's endpoints come from `prev` (next is the tombstone).
@@ -101,16 +123,16 @@ describe("deriveDependencyTriggerEvents", () => {
           },
         }),
       ),
-    ).toEqual([DEPENDENCY_TRIGGER_EVENTS.created]);
+    ).toEqual(["dependency.created"]);
   });
   it("tombstone → dependency.deleted", () => {
     expect(deriveDependencyTriggerEvents(change({ next: null }))).toEqual([
-      DEPENDENCY_TRIGGER_EVENTS.deleted,
+      "dependency.deleted",
     ]);
   });
   it("update → dependency.updated", () => {
     expect(deriveDependencyTriggerEvents(change())).toEqual([
-      DEPENDENCY_TRIGGER_EVENTS.updated,
+      "dependency.updated",
     ]);
   });
 });

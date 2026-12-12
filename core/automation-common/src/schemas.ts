@@ -1,6 +1,16 @@
 import { z } from "zod";
-import { ActorSchema } from "@checkstack/common";
+import { ActorSchema, ResourceIdSchema } from "@checkstack/common";
 import { collectExpressionDelimiterIssues } from "./expression-validation";
+import {
+  ConditionMatchSchema,
+  TargetDimensionSchema,
+  TargetSchema,
+  TriggerBehaviorSchema,
+} from "./target-schema";
+import {
+  RunSubjectSchema,
+  TriggerSubjectProvisionSchema,
+} from "./run-subject";
 
 /**
  * Schemas for the Automation platform.
@@ -21,6 +31,17 @@ import { collectExpressionDelimiterIssues } from "./expression-validation";
  * `automations.definition` column, also round-tripped from YAML in the UI.
  */
 
+// ─── Input bounds ──────────────────────────────────────────────────────────
+
+/** Longest bare expression or template an automation may carry. */
+const EXPRESSION_MAX = 5000;
+/** Longest free text (description, stop reason). */
+const TEXT_MAX = 5000;
+/** Longest id, event id or entity reference. */
+const REF_MAX = 200;
+/** Most items in one condition / action list. */
+const LIST_MAX = 200;
+
 // ─── Duration ──────────────────────────────────────────────────────────────
 
 /**
@@ -34,7 +55,7 @@ export const DurationSchema = z.union([
   z.object({ minutes: z.number().int().min(1).max(60 * 24 * 30) }),
   z.object({ hours: z.number().int().min(1).max(24 * 30) }),
   z
-    .object({ template: z.string().min(1) })
+    .object({ template: z.string().min(1).max(EXPRESSION_MAX) })
     .describe("Template rendering to a number of seconds."),
 ]);
 
@@ -120,6 +141,7 @@ export const WindowSchema = z.object({
     .string()
     .trim()
     .min(1)
+    .max(EXPRESSION_MAX)
     .optional()
     .describe(
       "Optional bare expression (like `filter`, no `{{ }}`) yielding the partition key the count is bucketed by. Omitted ⇒ the trigger's built-in context key (e.g. systemId). An empty/undefined result or an eval error falls back to that built-in key.",
@@ -141,9 +163,11 @@ export const TriggerSchema = z.object({
   event: z
     .string()
     .min(1)
+    .max(REF_MAX)
     .describe("Fully qualified event id (pluginId.hookId)."),
   filter: z
     .string()
+    .max(EXPRESSION_MAX)
     .optional()
     .describe(
       "Optional bare expression (no {{ }}) returning truthy/falsy. Gates the trigger before the run starts.",
@@ -159,6 +183,12 @@ export const TriggerSchema = z.object({
   ),
   window: WindowSchema.optional().describe(
     "Windowed-count / rate gate: fire only after this trigger has fired N times within M minutes (scoped per context key).",
+  ),
+  target: TargetSchema.optional().describe(
+    "Outcome triggers only: the systems the outcome is about (systems, groups, environments, teams, exclude). Required for an outcome trigger, not allowed on any other trigger.",
+  ),
+  behavior: TriggerBehaviorSchema.optional().describe(
+    "Outcome triggers only: each (default) fires per system, first when the first targeted system starts holding, all when every targeted system holds.",
   ),
 });
 
@@ -180,7 +210,7 @@ export const NumericStateConditionSchema = z
   .object({
     numeric_state: z.object({
       value: z
-        .union([z.string().min(1), z.number()])
+        .union([z.string().min(1).max(EXPRESSION_MAX), z.number()])
         .describe("Template/path string or literal number to compare."),
       above: z.number().optional(),
       below: z.number().optional(),
@@ -209,22 +239,26 @@ export const TimeConditionSchema = z
     time: z.object({
       after: z
         .string()
+        .max(5)
         .regex(HHMM, "Expected HH:mm (24h)")
         .optional()
         .describe("Inclusive lower bound, local to `timezone`."),
       before: z
         .string()
+        .max(5)
         .regex(HHMM, "Expected HH:mm (24h)")
         .optional()
         .describe("Exclusive upper bound, local to `timezone`."),
       weekday: z
         .array(z.number().int().min(0).max(6))
         .min(1)
+        .max(7)
         .optional()
         .describe("Allowed weekdays (0 = Sunday … 6 = Saturday)."),
       timezone: z
         .string()
         .min(1)
+        .max(100)
         .optional()
         .describe("IANA timezone (e.g. `Europe/Berlin`). Defaults to UTC."),
     }),
@@ -249,6 +283,7 @@ export const StateConditionSchema = z.object({
     entity: z
       .string()
       .min(1)
+      .max(REF_MAX)
       .describe("System id whose live health state to read."),
     status: z
       .enum(["healthy", "degraded", "unhealthy"])
@@ -262,10 +297,54 @@ export const StateConditionSchema = z.object({
 export type StateCondition = z.infer<typeof StateConditionSchema>;
 
 /**
+ * What an outcome condition on this run's system (`target: { subject: true }`)
+ * does when the run is about no system (an empty subject): `fail` (default,
+ * the condition is false), `pass` (the condition is true) or `stop` (the run
+ * stops without error). Applies to the outcome condition itself, before any
+ * surrounding `not`.
+ */
+export const IfNoSubjectSchema = z
+  .enum(["pass", "fail", "stop"])
+  .describe(
+    "Only for target subject: true. When the run is about no system: fail (default) makes the condition false, pass makes it true, stop ends the run without error. Applies before any surrounding not.",
+  );
+
+export type IfNoSubject = z.infer<typeof IfNoSubjectSchema>;
+
+/**
+ * `outcome` - an outcome condition over a target. True when the registered
+ * outcome `id` holds for `any` (default) or `all` of the readable systems the
+ * `target` resolves to, optionally for at least `for`. `config` carries the
+ * outcome's own parameters (validated against the outcome's params schema).
+ */
+export const OutcomeConditionSchema = z.object({
+  outcome: z.object({
+    id: z
+      .string()
+      .min(1)
+      .max(REF_MAX)
+      .describe("Qualified outcome id, e.g. maintenance.system_in_maintenance."),
+    target: TargetSchema,
+    config: z
+      .record(z.string(), z.unknown())
+      .optional()
+      .describe("The outcome's parameters."),
+    match: ConditionMatchSchema.default("any"),
+    for: DurationSchema.optional().describe(
+      "Optional minimum time the outcome must have held. Only for outcomes that know since when they hold.",
+    ),
+    ifNoSubject: IfNoSubjectSchema.optional(),
+  }),
+});
+
+/** An outcome condition as authored (`match` may be omitted, meaning `any`). */
+export type OutcomeCondition = z.input<typeof OutcomeConditionSchema>;
+
+/**
  * A condition is either:
  *   - A template string that evaluates truthy/falsy,
  *   - A `{ and | or | not }` combinator wrapping nested conditions, OR
- *   - A structured variant (`numeric_state`, `time`, `state`).
+ *   - A structured variant (`numeric_state`, `time`, `state`, `outcome`).
  *
  * Recursive — uses `z.lazy` for the combinator branches. The raw template
  * string stays the escape hatch for anything the structured variants don't
@@ -278,21 +357,23 @@ export type ConditionInput =
   | { not: ConditionInput }
   | NumericStateCondition
   | TimeCondition
-  | StateCondition;
+  | StateCondition
+  | OutcomeCondition;
 
 export const ConditionSchema: z.ZodType<ConditionInput> = z.lazy(() =>
   z.union([
     z
       .string()
       .min(1)
+      .max(EXPRESSION_MAX)
       .describe(
         "Bare expression returning truthy/falsy. Reference fields directly, e.g. `artifacts.find.issue_search.found != true` — do NOT wrap in {{ }} (that is template syntax and fails at run time).",
       ),
     z.object({
-      and: z.array(ConditionSchema).min(1),
+      and: z.array(ConditionSchema).min(1).max(LIST_MAX),
     }),
     z.object({
-      or: z.array(ConditionSchema).min(1),
+      or: z.array(ConditionSchema).min(1).max(LIST_MAX),
     }),
     z.object({
       not: ConditionSchema,
@@ -300,6 +381,7 @@ export const ConditionSchema: z.ZodType<ConditionInput> = z.lazy(() =>
     NumericStateConditionSchema,
     TimeConditionSchema,
     StateConditionSchema,
+    OutcomeConditionSchema,
   ]),
 );
 
@@ -325,7 +407,7 @@ const ActionBase = {
       "Action id must be a valid identifier (letters, digits, underscore; no leading digit)",
     )
     .optional(),
-  description: z.string().optional(),
+  description: z.string().max(TEXT_MAX).optional(),
   enabled: z.boolean().default(true),
   continue_on_error: z.boolean().default(false),
 };
@@ -338,6 +420,7 @@ export const ProviderActionSchema = z.object({
   action: z
     .string()
     .min(1)
+    .max(REF_MAX)
     .regex(
       /^[a-z][a-z0-9_-]*\.[a-z][a-z0-9_-]*$/i,
       "Action id must be namespaced (plugin.action_name)",
@@ -360,7 +443,10 @@ export type ActionInput =
   | StopInput
   | WaitForTriggerInput
   | WaitUntilInput
-  | SequenceInput;
+  | SequenceInput
+  | SetSubjectInput
+  | FindArtifactInput
+  | CloseArtifactInput;
 
 export interface ChooseInput {
   id?: string;
@@ -425,6 +511,30 @@ export interface StopInput {
   stop: { reason?: string; error?: boolean };
 }
 
+export interface SetSubjectInput {
+  id?: string;
+  description?: string;
+  enabled?: boolean;
+  continue_on_error?: boolean;
+  set_subject: SetSubjectConfig;
+}
+
+export interface FindArtifactInput {
+  id?: string;
+  description?: string;
+  enabled?: boolean;
+  continue_on_error?: boolean;
+  find_artifact: FindArtifactConfig;
+}
+
+export interface CloseArtifactInput {
+  id?: string;
+  description?: string;
+  enabled?: boolean;
+  continue_on_error?: boolean;
+  close_artifact: CloseArtifactConfig;
+}
+
 export interface WaitForTriggerInput {
   id?: string;
   description?: string;
@@ -469,11 +579,12 @@ export const ChooseActionSchema: z.ZodType<ChooseInput> = z.lazy(() =>
       .array(
         z.object({
           when: ConditionSchema,
-          sequence: z.array(ActionSchema).min(1),
+          sequence: z.array(ActionSchema).min(1).max(LIST_MAX),
         }),
       )
-      .min(1),
-    else: z.array(ActionSchema).optional(),
+      .min(1)
+      .max(LIST_MAX),
+    else: z.array(ActionSchema).max(LIST_MAX).optional(),
   }),
 );
 
@@ -483,7 +594,7 @@ export const ChooseActionSchema: z.ZodType<ChooseInput> = z.lazy(() =>
 export const ParallelActionSchema: z.ZodType<ParallelInput> = z.lazy(() =>
   z.object({
     ...ActionBase,
-    parallel: z.array(ActionSchema).min(1),
+    parallel: z.array(ActionSchema).min(1).max(LIST_MAX),
   }),
 );
 
@@ -496,7 +607,7 @@ export const DelayActionSchema = z.object({
   ...ActionBase,
   delay: z.union([
     z.object({ seconds: z.number().int().min(0).max(86_400) }),
-    z.object({ template: z.string().min(1) }),
+    z.object({ template: z.string().min(1).max(EXPRESSION_MAX) }),
   ]),
 });
 
@@ -516,21 +627,21 @@ export const RepeatActionSchema: z.ZodType<RepeatInput> = z.lazy(() =>
     repeat: z.union([
       z.object({
         count: z.number().int().min(1).max(10_000),
-        sequence: z.array(ActionSchema).min(1),
+        sequence: z.array(ActionSchema).min(1).max(LIST_MAX),
       }),
       z.object({
-        for_each: z.string().min(1),
-        sequence: z.array(ActionSchema).min(1),
+        for_each: z.string().min(1).max(EXPRESSION_MAX),
+        sequence: z.array(ActionSchema).min(1).max(LIST_MAX),
       }),
       z.object({
-        while: z.string().min(1),
+        while: z.string().min(1).max(EXPRESSION_MAX),
         max_iterations: z.number().int().min(1).max(10_000).optional(),
-        sequence: z.array(ActionSchema).min(1),
+        sequence: z.array(ActionSchema).min(1).max(LIST_MAX),
       }),
       z.object({
-        until: z.string().min(1),
+        until: z.string().min(1).max(EXPRESSION_MAX),
         max_iterations: z.number().int().min(1).max(10_000).optional(),
-        sequence: z.array(ActionSchema).min(1),
+        sequence: z.array(ActionSchema).min(1).max(LIST_MAX),
       }),
     ]),
   }),
@@ -568,10 +679,181 @@ export const ConditionGuardActionSchema: z.ZodType<ConditionGuardInput> = z.lazy
 export const StopActionSchema = z.object({
   ...ActionBase,
   stop: z.object({
-    reason: z.string().optional(),
+    reason: z.string().max(TEXT_MAX).optional(),
     error: z.boolean().default(false),
   }),
 });
+
+/**
+ * 12. Set subject - change which systems the run is about ("This run's
+ * system"). Either `from`: a template naming an artifact
+ * (`{{ artifacts.<actionId>.<name> }}`), whose `catalog.system` entity refs
+ * (read through the artifact type's schema) become the subject; or
+ * `systems`: a list of system ids or templates. `mode: add` widens the
+ * current subject instead of replacing it. A typical use: a run started by
+ * a Jira issue becomes about the systems of the incident it mirrors. The
+ * change is recorded in the run's trace (the step's result) and stored with
+ * the run.
+ */
+export const SetSubjectConfigSchema = z
+  .object({
+    from: z
+      .string()
+      .min(1)
+      .max(EXPRESSION_MAX)
+      .optional()
+      .describe(
+        "Template naming an artifact, e.g. {{ artifacts.open_incident.incident }}. The systems its schema marks as system references become the subject.",
+      ),
+    systems: z
+      .array(z.string().min(1).max(EXPRESSION_MAX))
+      .max(LIST_MAX)
+      .optional()
+      .describe(
+        "System ids, or templates rendering to a system id or a list of ids, e.g. {{ trigger.payload.systemIds }}.",
+      ),
+    mode: z
+      .enum(["replace", "add"])
+      .default("replace")
+      .describe("replace (default) sets the subject; add widens the current subject."),
+  })
+  .refine((config) => (config.from === undefined) !== (config.systems === undefined), {
+    message: "set_subject needs exactly one of from (an artifact) or systems (a list of system ids)",
+  });
+
+export type SetSubjectConfig = z.input<typeof SetSubjectConfigSchema>;
+
+export const SetSubjectActionSchema = z.object({
+  ...ActionBase,
+  set_subject: SetSubjectConfigSchema,
+});
+
+/** Where `find_artifact` searches: this automation, every readable one, or one by id. */
+export const FIND_ARTIFACT_FROM_THIS = "this_automation";
+export const FIND_ARTIFACT_FROM_ANY = "any_automation";
+/** `find_artifact.key: subject` - the artifact is about this run's system. */
+export const FIND_ARTIFACT_KEY_SUBJECT = "subject";
+
+export const ArtifactStateFilterSchema = z
+  .enum(["open", "closed", "any"])
+  .describe("open (default): not closed yet; closed: closed only; any: both.");
+
+export type ArtifactStateFilter = z.infer<typeof ArtifactStateFilterSchema>;
+
+/**
+ * 13. Find artifact - look up an artifact an EARLIER run (of this automation
+ * or another one) produced, and bind the newest match to
+ * `artifacts.<id>.<localName>` (the same place a producing step writes), so
+ * later steps read it exactly like an in-run artifact. Binds nothing (the
+ * reference is empty) when nothing matches, so a `choose` on
+ * `{{ artifacts.<id>.<localName> }}` can branch on "found".
+ *
+ * `key` narrows to artifacts about one thing: `subject` (any of this run's
+ * systems) or a template rendering to a key. Reading another automation's
+ * artifacts requires the run-as account to have read access on it.
+ */
+export const FindArtifactConfigSchema = z.object({
+  type: z
+    .string()
+    .min(1)
+    .max(REF_MAX)
+    .describe(
+      "Qualified artifact type, e.g. integration-jira.issue or incident.incident. List them with listArtifactTypes.",
+    ),
+  from: z
+    .string()
+    .min(1)
+    .max(REF_MAX)
+    .default(FIND_ARTIFACT_FROM_THIS)
+    .describe(
+      "this_automation (default), any_automation (every automation the run-as account can read), or the id of one automation.",
+    ),
+  key: z
+    .string()
+    .max(EXPRESSION_MAX)
+    .optional()
+    .describe(
+      "subject: an artifact about this run's system; or a template rendering to the artifact key, e.g. {{ trigger.payload.issueKey }}. Omit to match any key.",
+    ),
+  state: ArtifactStateFilterSchema.default("open"),
+  latest: z
+    .literal(true)
+    .default(true)
+    .describe("Bind the newest match. Always true."),
+});
+
+export type FindArtifactConfig = z.input<typeof FindArtifactConfigSchema>;
+
+export const FindArtifactActionSchema = z.object({
+  ...ActionBase,
+  find_artifact: FindArtifactConfigSchema,
+});
+
+/**
+ * 14. Close artifact - mark an artifact of THIS automation closed, e.g. the
+ * Jira issue artifact once the issue was resolved by a step. `artifact` names
+ * it like set_subject.from: `{{ artifacts.<step id>.<name> }}` (a producing
+ * step, a `find_artifact` step, or an earlier run's seeded artifact). Closing
+ * an artifact that is already closed, or that is not set in this run, is a
+ * no-op recorded in the step result.
+ */
+export const CloseArtifactConfigSchema = z.object({
+  artifact: z
+    .string()
+    .min(1)
+    .max(EXPRESSION_MAX)
+    .describe(
+      "Template naming the artifact to close, e.g. {{ artifacts.open_issue.issue }}.",
+    ),
+});
+
+export type CloseArtifactConfig = z.input<typeof CloseArtifactConfigSchema>;
+
+export const CloseArtifactActionSchema = z.object({
+  ...ActionBase,
+  close_artifact: CloseArtifactConfigSchema,
+});
+
+/**
+ * What a `find_artifact` step records as its result (the run trace): what it
+ * searched for and what it bound. Read back by the run explanation.
+ */
+export const FindArtifactStepResultSchema = z.object({
+  search: z.object({
+    type: z.string(),
+    /** Human description of the searched automations. */
+    source: z.string(),
+    /** The keys matched; null = any key. */
+    keys: z.array(z.string()).nullable(),
+    /** Human description of the key (e.g. "this run's system sys-1"). */
+    keyDescription: z.string(),
+    state: ArtifactStateFilterSchema,
+  }),
+  match: z
+    .object({
+      artifactId: z.string(),
+      automationId: z.string(),
+      runId: z.string(),
+      key: z.string().nullable(),
+      createdAt: z.string(),
+      closed: z.boolean(),
+    })
+    .nullable(),
+  /** Where the match is readable, e.g. artifacts.open_issue.issue. */
+  boundTo: z.string(),
+});
+
+export type FindArtifactStepResult = z.infer<typeof FindArtifactStepResultSchema>;
+
+/** What a `close_artifact` step records as its result. */
+export const CloseArtifactStepResultSchema = z.object({
+  artifactId: z.string().nullable(),
+  closed: z.boolean(),
+  /** Why nothing was closed, when `closed` is false. */
+  reason: z.string().optional(),
+});
+
+export type CloseArtifactStepResult = z.infer<typeof CloseArtifactStepResultSchema>;
 
 /**
  * 10. Sequence — wrap an ordered list of actions as a single action.
@@ -587,7 +869,7 @@ export const StopActionSchema = z.object({
 export const SequenceActionSchema: z.ZodType<SequenceInput> = z.lazy(() =>
   z.object({
     ...ActionBase,
-    sequence: z.array(ActionSchema).min(1),
+    sequence: z.array(ActionSchema).min(1).max(LIST_MAX),
   }),
 );
 
@@ -601,9 +883,10 @@ export const SequenceActionSchema: z.ZodType<SequenceInput> = z.lazy(() =>
 export const WaitForTriggerActionSchema = z.object({
   ...ActionBase,
   wait_for_trigger: z.object({
-    event: z.string().min(1),
+    event: z.string().min(1).max(REF_MAX),
     filter: z
       .string()
+      .max(EXPRESSION_MAX)
       .optional()
       .describe(
         "Optional bare expression (no {{ }}) returning truthy/falsy. Gates which incoming events resume the run.",
@@ -614,7 +897,7 @@ export const WaitForTriggerActionSchema = z.object({
       .min(1)
       .max(60 * 60 * 24 * 30) // 30 days
       .optional(),
-    context_key: z.string().optional(),
+    context_key: z.string().max(REF_MAX).optional(),
   }),
 });
 
@@ -663,6 +946,9 @@ export const ActionSchema: z.ZodType<ActionInput> = z.lazy(() =>
     WaitForTriggerActionSchema,
     WaitUntilActionSchema,
     SequenceActionSchema,
+    SetSubjectActionSchema,
+    FindArtifactActionSchema,
+    CloseArtifactActionSchema,
   ]),
 );
 
@@ -681,7 +967,10 @@ export type Action = z.infer<typeof ActionSchema>;
  */
 export const AutomationModeSchema = z
   .enum(["single", "parallel", "queued", "restart"])
-  .default("single");
+  .default("single")
+  .describe(
+    "What to do when a trigger fires during a run: single skips the new event, parallel runs both, queued waits for the current run, restart cancels the current run.",
+  );
 
 export type AutomationMode = z.infer<typeof AutomationModeSchema>;
 
@@ -702,7 +991,10 @@ export type AutomationMode = z.infer<typeof AutomationModeSchema>;
  */
 export const ConcurrencyScopeSchema = z
   .enum(["automation", "context_key"])
-  .default("automation");
+  .default("automation")
+  .describe(
+    "Whether the concurrency mode counts the whole automation (automation) or each system or incident separately (context_key).",
+  );
 
 export type ConcurrencyScope = z.infer<typeof ConcurrencyScopeSchema>;
 
@@ -716,19 +1008,27 @@ export const AutomationDefinitionSchema = z.object({
   /** Operator-visible name. */
   name: z.string().min(1).max(200),
   /** Optional description for the UI / docs. */
-  description: z.string().optional(),
+  description: z.string().max(TEXT_MAX).optional(),
   /** Entry points. At least one required. */
-  triggers: z.array(TriggerSchema).min(1),
+  triggers: z.array(TriggerSchema).min(1).max(50),
   /** Pre-run gate conditions. All must pass for the actions to run. */
-  conditions: z.array(ConditionSchema).default([]),
+  conditions: z.array(ConditionSchema).max(LIST_MAX).default([]),
   /** Ordered list of actions. */
-  actions: z.array(ActionSchema).default([]),
+  actions: z.array(ActionSchema).max(LIST_MAX).default([]),
   /** Concurrency mode. */
   mode: AutomationModeSchema,
   /** Scope the concurrency mode is evaluated over (per-automation vs per-context-key). */
   concurrency_scope: ConcurrencyScopeSchema,
   /** Max parallel runs (only meaningful in parallel/queued modes). */
-  max_runs: z.number().int().min(1).max(1000).default(10),
+  max_runs: z
+    .number()
+    .int()
+    .min(1)
+    .max(1000)
+    .default(10)
+    .describe(
+      "Most runs allowed at once. Only used by the parallel and queued modes.",
+    ),
   /**
    * Explicit live-state resolution list (sensing layer). By default the
    * engine resolves the state of the system named by the trigger's
@@ -738,7 +1038,7 @@ export const AutomationDefinitionSchema = z.object({
    * pre-evaluation batch query cheap.
    */
   uses_state: z
-    .array(z.string().min(1))
+    .array(z.string().min(1).max(REF_MAX))
     .max(50)
     .optional()
     .describe(
@@ -848,6 +1148,11 @@ export const AutomationRunSchema = z.object({
     .string()
     .nullable()
     .describe("Durable key linking this run to a domain entity (e.g. incidentId)"),
+  subject: RunSubjectSchema.nullable()
+    .optional()
+    .describe(
+      "The systems this run is about (\"This run's system\"), resolved when the run started. Null for runs from before subjects existed.",
+    ),
   status: RunStatusSchema,
   errorMessage: z.string().optional(),
   startedAt: z.coerce.date(),
@@ -922,7 +1227,17 @@ export const AutomationArtifactSchema = z.object({
   data: z.record(z.string(), z.unknown()),
   /** Durable lookup key (typically `incidentId`). */
   contextKey: z.string().nullable(),
-  /** When the upstream artifact was closed/resolved (set by close actions). */
+  /**
+   * Stable identity of the artifact: what it is about. Defaults to the run's
+   * system when the run is about exactly one, else the run's context key;
+   * an action may set it explicitly. `find_artifact` and `listArtifacts`
+   * filter by it. Null when the run had neither.
+   */
+  key: z.string().nullable(),
+  /**
+   * When the artifact was closed: by its type's lifecycle (e.g. the incident
+   * resolved) or by a `close_artifact` step. Absent while open.
+   */
   closedAt: z.coerce.date().optional(),
   createdAt: z.coerce.date(),
 });
@@ -932,17 +1247,31 @@ export type AutomationArtifact = z.infer<typeof AutomationArtifactSchema>;
 // ─── API inputs ──────────────────────────────────────────────────────────
 
 export const CreateAutomationInputSchema = z.object({
-  name: z.string().min(1).max(200),
-  description: z.string().optional(),
-  group: AutomationGroupSchema.optional(),
-  status: AutomationStatusSchema.default("enabled"),
-  definition: AutomationDefinitionSchema,
+  name: z.string().min(1).max(200).describe("Name of the automation."),
+  description: z
+    .string()
+    .max(5000)
+    .optional()
+    .describe("What the automation does and why."),
+  group: AutomationGroupSchema.optional().describe(
+    "Group name used to organize automations. Omit for Ungrouped.",
+  ),
+  status: AutomationStatusSchema.default("enabled").describe(
+    "Whether the automation fires on its triggers.",
+  ),
+  definition: AutomationDefinitionSchema.describe(
+    "Triggers, conditions and actions of the automation.",
+  ),
   /**
    * Required: the application (service account) the automation runs as. The
    * caller must be authorized to bind it (its access rules must be a subset of
    * the caller's). See `isApplicationBindable`.
    */
-  runAs: z.string().min(1, "A service account is required"),
+  runAs: z
+    .string()
+    .min(1, "A service account is required")
+    .max(200)
+    .describe("Id of the application (service account) the automation runs as."),
   /**
    * Optional owning-team id. When present, `autoAuthMiddleware` resolves the
    * team and writes the owning-team grant for the created automation (via
@@ -950,59 +1279,193 @@ export const CreateAutomationInputSchema = z.object({
    * automation row — it is consumed exclusively by the middleware. The handler
    * destructures it out before passing the remainder to the store.
    */
-  teamId: z.string().optional(),
+  teamId: z
+    .string()
+    .min(1)
+    .max(200)
+    .optional()
+    .describe("Id of the team that owns the automation."),
 });
 
 export type CreateAutomationInput = z.infer<typeof CreateAutomationInputSchema>;
 
 export const UpdateAutomationInputSchema = z.object({
-  id: z.string(),
-  name: z.string().min(1).max(200).optional(),
-  description: z.string().optional(),
+  id: ResourceIdSchema.describe("Id of the automation to update."),
+  name: z.string().min(1).max(200).optional().describe("New name."),
+  description: z.string().max(5000).optional().describe("New description."),
   /**
    * `null` clears the group (back to Ungrouped); `undefined` leaves it
    * unchanged; a string sets it. Modelled with `.nullish()` so the set-builder
    * can distinguish "clear" from "no change".
    */
-  group: AutomationGroupSchema.nullish(),
-  status: AutomationStatusSchema.optional(),
-  definition: AutomationDefinitionSchema.optional(),
+  group: AutomationGroupSchema.nullish().describe(
+    "New group name; null moves the automation to Ungrouped.",
+  ),
+  status: AutomationStatusSchema.optional().describe("Enable or disable it."),
+  definition: AutomationDefinitionSchema.optional().describe(
+    "Replacement definition (the complete definition, not a patch).",
+  ),
   /**
    * Change the bound service account. `undefined` leaves it unchanged. When
    * provided, the caller must be authorized to bind it (subset check).
    */
-  runAs: z.string().min(1).optional(),
+  runAs: z
+    .string()
+    .min(1)
+    .max(200)
+    .optional()
+    .describe("Id of the application (service account) to run as from now on."),
 });
 
 export type UpdateAutomationInput = z.infer<typeof UpdateAutomationInputSchema>;
 
 export const ValidateDefinitionInputSchema = z.object({
-  definition: z.unknown(),
+  definition: z
+    .unknown()
+    .describe("The drafted automation definition to validate."),
+});
+
+const DefinitionIssueSchema = z.object({
+  path: z.array(z.union([z.string(), z.number()])),
+  message: z.string(),
 });
 
 export const ValidateDefinitionResultSchema = z.object({
   valid: z.boolean(),
-  errors: z.array(
+  errors: z.array(DefinitionIssueSchema),
+  warnings: z
+    .array(DefinitionIssueSchema)
+    .optional()
+    .describe(
+      "Advice that does not block saving, e.g. a target that matches no systems or a first / all trigger over more instances than the runtime evaluates.",
+    ),
+});
+
+/**
+ * `listArtifacts` input: artifacts of every automation the caller can read,
+ * newest first, keyset-paged (`cursor` = the previous page's `nextCursor`).
+ */
+export const ListArtifactsInputSchema = z.object({
+  automationId: ResourceIdSchema.optional().describe(
+    "Only artifacts of this automation.",
+  ),
+  key: z
+    .string()
+    .min(1)
+    .max(REF_MAX)
+    .optional()
+    .describe(
+      "Only artifacts with this key (what they are about, usually a system id).",
+    ),
+  type: z
+    .string()
+    .min(1)
+    .max(REF_MAX)
+    .optional()
+    .describe("Only artifacts of this qualified type, e.g. incident.incident."),
+  state: ArtifactStateFilterSchema.default("open"),
+  limit: z
+    .number()
+    .int()
+    .min(1)
+    .max(200)
+    .default(50)
+    .describe("Maximum number of artifacts to return."),
+  cursor: z
+    .string()
+    .max(500)
+    .optional()
+    .describe("nextCursor of the previous page."),
+});
+
+/** One `listArtifacts` row: the artifact plus its automation's name. */
+export const ListedArtifactSchema = AutomationArtifactSchema.extend({
+  automationName: z.string(),
+});
+
+export type ListedArtifact = z.infer<typeof ListedArtifactSchema>;
+
+export const ListArtifactsResultSchema = z.object({
+  items: z.array(ListedArtifactSchema),
+  /** Pass as `cursor` to read the next page; null on the last page. */
+  nextCursor: z.string().nullable(),
+});
+
+export type ListArtifactsResult = z.infer<typeof ListArtifactsResultSchema>;
+
+export const ListRunsInputSchema = z.object({
+  automationId: z
+    .string()
+    .min(1)
+    .max(200)
+    .optional()
+    .describe("Only runs of this automation."),
+  status: RunStatusSchema.optional().describe("Only runs with this status."),
+  limit: z
+    .number()
+    .int()
+    .min(1)
+    .max(200)
+    .default(50)
+    .describe("Maximum number of runs to return."),
+  offset: z
+    .number()
+    .int()
+    .min(0)
+    .max(1_000_000)
+    .default(0)
+    .describe("Number of runs to skip."),
+});
+
+export const ListRunsForSystemInputSchema = z.object({
+  systemId: ResourceIdSchema.describe("Id of the system."),
+  /** Maximum number of runs across all automations. */
+  limit: z.number().int().min(1).max(200).default(50),
+  /** Only runs started strictly before this (paging backwards). */
+  before: z.coerce.date().optional(),
+  /** Only runs started at or after this. */
+  since: z.coerce.date().optional(),
+});
+
+/** A run in a per-system listing: the run without its trigger payload. */
+export const SystemAutomationRunSchema = AutomationRunSchema.omit({
+  triggerPayload: true,
+});
+export type SystemAutomationRun = z.infer<typeof SystemAutomationRunSchema>;
+
+/**
+ * Runs for one system, grouped by automation (the list post-filter is keyed on
+ * the automation id, so a team-scoped caller only sees automations they can
+ * read). Every run is newest first; the `limit` applies across all groups.
+ */
+export const SystemAutomationRunsSchema = z.object({
+  automations: z.array(
     z.object({
-      path: z.array(z.union([z.string(), z.number()])),
-      message: z.string(),
+      id: z.string(),
+      name: z.string(),
+      enabled: z.boolean(),
+      runs: z.array(SystemAutomationRunSchema),
     }),
   ),
 });
-
-export type ValidateDefinitionResult = z.infer<typeof ValidateDefinitionResultSchema>;
-
-export const ListRunsInputSchema = z.object({
-  automationId: z.string().optional(),
-  status: RunStatusSchema.optional(),
-  limit: z.number().int().min(1).max(200).default(50),
-  offset: z.number().int().min(0).default(0),
-});
+export type SystemAutomationRuns = z.infer<typeof SystemAutomationRunsSchema>;
 
 export const ManualRunInputSchema = z.object({
-  automationId: z.string(),
-  triggerId: z.string().optional(),
-  payload: z.record(z.string(), z.unknown()).default({}),
+  automationId: z
+    .string()
+    .min(1)
+    .max(200)
+    .describe("Id of the automation to run."),
+  triggerId: z
+    .string()
+    .min(1)
+    .max(200)
+    .optional()
+    .describe("Id of the trigger whose payload shape the run simulates."),
+  payload: z
+    .record(z.string(), z.unknown())
+    .default({})
+    .describe("Trigger payload handed to the run."),
 });
 
 // ─── Plugin-contributed trigger / action / artifact info (registry API) ──
@@ -1010,6 +1473,85 @@ export const ManualRunInputSchema = z.object({
 /**
  * Wire format for "what triggers does this plugin offer" listing endpoints.
  */
+/**
+ * What makes a trigger an OUTCOME: its domain, the entity kind it watches,
+ * whether it is a state or an event, the target dimensions it accepts and,
+ * for state outcomes, the label of the matching condition.
+ */
+export const TriggerOutcomeInfoSchema = z.object({
+  domain: z.string().describe("Domain the outcome is grouped under, e.g. health."),
+  entityKind: z.string().describe("Entity kind the outcome is evaluated on."),
+  shape: z
+    .enum(["state", "event"])
+    .describe("state outcomes hold over time (and can be conditions); event outcomes only fire."),
+  targetDimensions: z.array(TargetDimensionSchema),
+  conditionLabel: z
+    .string()
+    .optional()
+    .describe("Label of the matching outcome condition, for state outcomes."),
+  supportsAggregate: z
+    .boolean()
+    .optional()
+    .describe("A state outcome that lists its instances: behavior first / all are available."),
+  supportsHeldSince: z
+    .boolean()
+    .optional()
+    .describe("It knows since when it holds, so an outcome condition over it may take a for."),
+});
+
+export type TriggerOutcomeInfo = z.infer<typeof TriggerOutcomeInfoSchema>;
+
+/**
+ * One registered outcome, for catalogues (`listOutcomes`, the AI capability
+ * list): a trigger, a condition, or both. Condition-only outcomes are listed
+ * here although `listTriggers` does not have them.
+ */
+export const OutcomeInfoSchema = z.object({
+  qualifiedId: z.string().describe("Outcome id, used as the trigger event and the condition id."),
+  label: z.string().describe("Trigger label, e.g. System becomes unhealthy."),
+  description: z.string().optional(),
+  keywords: z
+    .array(z.string())
+    .optional()
+    .describe("Other words people use for it (search and AI only; never shown as the description)."),
+  conditionLabel: z
+    .string()
+    .optional()
+    .describe("Condition label, e.g. System is unhealthy. Absent: not usable as a condition."),
+  domain: z.string().describe("Domain the outcome is grouped under, e.g. health."),
+  entityKind: z.string(),
+  shape: z.enum(["state", "event"]),
+  ownerPluginId: z.string(),
+  targetDimensions: z.array(TargetDimensionSchema),
+  conditionOnly: z
+    .boolean()
+    .describe("A condition only: no trigger is compiled for it (listTriggers does not have it)."),
+  condition: z.boolean().describe("Usable as an outcome condition."),
+  behaviors: z
+    .array(z.enum(["each", "first", "all"]))
+    .describe("Trigger behaviors it supports (first / all need a state outcome that lists its instances)."),
+  supportsAggregate: z
+    .boolean()
+    .describe("A state outcome that lists its instances: behavior first / all and outcome conditions work."),
+  supportsHeldSince: z
+    .boolean()
+    .describe("It knows since when it holds, so an outcome condition over it may take a for."),
+  paramsSchema: z
+    .record(z.string(), z.unknown())
+    .optional()
+    .describe("JSON Schema of the parameters (the trigger config / condition config)."),
+});
+
+export type OutcomeInfo = z.infer<typeof OutcomeInfoSchema>;
+
+/**
+ * The group a trigger is listed under in the editor's trigger picker:
+ * `outcomes` next to the purpose-specific outcomes, or `events` under the
+ * advanced, generic events.
+ */
+export const TriggerPickerGroupSchema = z.enum(["outcomes", "events"]);
+export type TriggerPickerGroup = z.infer<typeof TriggerPickerGroupSchema>;
+
 export const TriggerInfoSchema = z.object({
   qualifiedId: z.string(),
   displayName: z.string(),
@@ -1037,6 +1579,13 @@ export const TriggerInfoSchema = z.object({
     .describe(
       "Fully-qualified integration provider id whose connection store + option resolvers supply this trigger's config dropdowns",
     ),
+  outcome: TriggerOutcomeInfoSchema.optional().describe(
+    "Present when the trigger is an outcome (a purpose-specific trigger over a target of systems).",
+  ),
+  pickerGroup: TriggerPickerGroupSchema.optional().describe(
+    "Where the editor's trigger picker lists a trigger that is not an outcome: outcomes (a moment users care about, e.g. Problem opened) or events (the advanced, generic list). Absent means events. Outcome triggers are always listed with the outcomes.",
+  ),
+  providesSubject: TriggerSubjectProvisionSchema.optional(),
 });
 
 export type TriggerInfo = z.infer<typeof TriggerInfoSchema>;
@@ -1065,6 +1614,12 @@ export const ActionInfoSchema = z.object({
     .describe(
       "Access rules (qualified ids) the automation's runAs service account must hold for this action to execute",
     ),
+  supportsDryRun: z
+    .boolean()
+    .optional()
+    .describe(
+      "The action can simulate itself without side effects. Test it with automation.testStep mode dryRun; other actions can only be previewed or run after an explicit confirmation.",
+    ),
 });
 
 export type ActionInfo = z.infer<typeof ActionInfoSchema>;
@@ -1075,6 +1630,17 @@ export const ArtifactTypeInfoSchema = z.object({
   description: z.string().optional(),
   ownerPluginId: z.string(),
   schema: z.record(z.string(), z.unknown()).describe("JSON Schema for the data field"),
+  /**
+   * How an artifact of this type closes on its own, when its type declares a
+   * lifecycle (e.g. the incident artifact closes when the incident resolves).
+   * Absent: it closes only through a close_artifact step.
+   */
+  closesWhen: z
+    .object({
+      entityKind: z.string(),
+      description: z.string(),
+    })
+    .optional(),
 });
 
 export type ArtifactTypeInfo = z.infer<typeof ArtifactTypeInfoSchema>;

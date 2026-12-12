@@ -1,21 +1,19 @@
-import { implement } from "@orpc/server";
 import {
-  autoAuthMiddleware,
-  correlationMiddleware,
-  type RpcContext,
+  readScopeOf,
+  implementContract,
 } from "@checkstack/backend-api";
 import { telemetryContract } from "@checkstack/telemetry-common";
 import type { TelemetryService } from "./service";
 
 /**
  * The telemetry oRPC router. Thin: every handler passes through to
- * {@link TelemetryService}. Auth + RLAC (typeScoped / create / idParam /
- * listKey) are enforced by `autoAuthMiddleware` from the contract's
+ * {@link TelemetryService}. Auth + RLAC (type / create / id /
+ * listFilter) are enforced by `autoAuthMiddleware` from the contract's
  * `instanceAccess`, so handlers never re-check the source grant
  * (see `.claude/rules/rlac.md`).
  *
  * "Test connection" is split so BOTH cases are contract-declared: the fresh
- * -editor dry run (`testSourceConfig`, `typeScoped`) and the secret-reuse dry run
+ * -editor dry run (`testSourceConfig`, `type-scoped`) and the secret-reuse dry run
  * (`testExistingSource`, `idParam: "sourceId"`). Neither re-checks a grant by
  * hand - the previous in-handler manage check on `sourceId` was removed.
  */
@@ -24,10 +22,7 @@ export function createTelemetryRouter({
 }: {
   service: TelemetryService;
 }) {
-  const os = implement(telemetryContract)
-    .$context<RpcContext>()
-    .use(correlationMiddleware)
-    .use(autoAuthMiddleware);
+  const os = implementContract(telemetryContract);
 
   return os.router({
     listSourceTypes: os.listSourceTypes.handler(async ({ input }) =>
@@ -62,8 +57,8 @@ export function createTelemetryRouter({
       service.getSource({ id: input.id }),
     ),
 
-    listSources: os.listSources.handler(async ({ input }) =>
-      service.listSources(input),
+    listSources: os.listSources.handler(async ({ input, context }) =>
+      service.listSources({ ...input, scope: readScopeOf({ context }) }),
     ),
 
     listBindableStreams: os.listBindableStreams.handler(
@@ -79,7 +74,7 @@ export function createTelemetryRouter({
       service.rotatePushToken({ id: input.id }),
     ),
 
-    // Fresh-editor dry run (no stored secrets): typeScoped, middleware-enforced.
+    // Fresh-editor dry run (no stored secrets): type-scoped, middleware-enforced.
     testSourceConfig: os.testSourceConfig.handler(async ({ input }) =>
       service.runConfigTest(input),
     ),
@@ -92,5 +87,3 @@ export function createTelemetryRouter({
     ),
   });
 }
-
-export type TelemetryRouter = ReturnType<typeof createTelemetryRouter>;

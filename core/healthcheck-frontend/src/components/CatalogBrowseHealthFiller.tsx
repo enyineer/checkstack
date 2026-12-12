@@ -1,5 +1,8 @@
 import React, { useEffect, useMemo } from "react";
-import type { SlotContext } from "@checkstack/frontend-api";
+import {
+  useGlobalScopeOptional,
+  type SlotContext,
+} from "@checkstack/frontend-api";
 import type { CatalogBrowseHealthSlot } from "@checkstack/catalog-common";
 import type { CatalogHealthStatuses } from "@checkstack/catalog-common";
 import {
@@ -67,8 +70,14 @@ export const CatalogBrowseHealthFiller: React.FC<Props> = ({
   onStatuses,
   onLoading,
 }) => {
+  // Same environment as the browse view's other inputs (triage): see
+  // `CatalogBrowseBadgeDataFiller`.
+  const environmentId = useGlobalScopeOptional()?.environmentId ?? null;
   return (
-    <SystemBadgeDataProvider systemIds={systemIds}>
+    <SystemBadgeDataProvider
+      systemIds={systemIds}
+      environmentId={environmentId}
+    >
       <HealthStatusReporter
         systemIds={systemIds}
         onStatuses={onStatuses}

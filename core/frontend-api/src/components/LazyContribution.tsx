@@ -1,4 +1,5 @@
 import React, { Suspense, type ComponentType } from "react";
+import { reportCaughtError } from "../caught-errors";
 
 /**
  * Framework-owned wrapper for a lazily-loaded plugin contribution (a route page
@@ -15,7 +16,9 @@ import React, { Suspense, type ComponentType } from "react";
  *
  * Components are cached by a stable `id` so the same `React.lazy` instance is
  * reused across renders (recreating it would discard its loaded state and
- * remount on every parent render).
+ * remount on every parent render). The entry is tied to the `load` function it
+ * was built from: a plugin reinstalled at another version registers new loaders
+ * under the same ids, and must get components that load its new code.
  */
 
 interface PluginErrorBoundaryProps {
@@ -70,6 +73,8 @@ class PluginErrorBoundary extends React.Component<
       `❌ Plugin contribution "${this.props.label}" failed to load/render:`,
       error,
     );
+    // Observable by opt-in usage reporting (a no-op without a subscriber).
+    reportCaughtError({ error });
   }
 
   render() {
@@ -99,13 +104,30 @@ interface GetLazyContributionArgs {
 }
 
 // Cache keyed by `id` so the lazy component (and its loaded state) is stable
-// across renders. Contributions have heterogeneous prop shapes, so the cache is
-// typed by the shared `ContributionProps` upper bound.
-const lazyComponentCache = new Map<string, ComponentType<ContributionProps>>();
+// across renders, valid only for the `load` it was built from. Contributions
+// have heterogeneous prop shapes, so the cache is typed by the shared
+// `ContributionProps` upper bound.
+const lazyComponentCache = new Map<
+  string,
+  { load: LazyLoader; component: ComponentType<ContributionProps> }
+>();
+
+// The same `load` function always yields the same component, whatever the id.
+// Two routes that render one page (a list and the list with a row selected)
+// pass one shared `load`, so moving between them keeps the page mounted - and
+// its pagination, date range and scroll - instead of remounting a fresh copy.
+const lazyComponentByLoad = new WeakMap<
+  LazyLoader,
+  ComponentType<ContributionProps>
+>();
 
 /**
  * Return a stable component that lazily loads `load` and renders it inside a
- * Suspense + error boundary. Safe to call on every render — memoised by `id`.
+ * Suspense + error boundary. Safe to call on every render: memoised by `id`
+ * while `load` is the same function, rebuilt when it changes. Calls that pass
+ * the SAME `load` function (under any id) share one component, so React keeps
+ * the rendered page when navigation moves between their routes; the first
+ * call's fallbacks and error label apply.
  */
 export function getLazyContribution({
   id,
@@ -116,8 +138,13 @@ export function getLazyContribution({
   errorFallback,
 }: GetLazyContributionArgs): ComponentType<ContributionProps> {
   const cached = lazyComponentCache.get(id);
-  if (cached) {
-    return cached;
+  if (cached?.load === load) {
+    return cached.component;
+  }
+  const shared = lazyComponentByLoad.get(load);
+  if (shared) {
+    lazyComponentCache.set(id, { load, component: shared });
+    return shared;
   }
 
   const Lazy = React.lazy(load);
@@ -130,6 +157,7 @@ export function getLazyContribution({
   );
   Wrapped.displayName = `LazyContribution(${id})`;
 
-  lazyComponentCache.set(id, Wrapped);
+  lazyComponentCache.set(id, { load, component: Wrapped });
+  lazyComponentByLoad.set(load, Wrapped);
   return Wrapped;
 }

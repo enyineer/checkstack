@@ -13,10 +13,12 @@
  * The stalled sweeper also catches expired dwell rows in case the queue
  * job is lost; both paths are idempotent via delete-on-fire.
  */
-import type { Logger } from "@checkstack/backend-api";
+import type { Logger, WorkerDefinition } from "@checkstack/backend-api";
+import { z } from "zod";
+import { dwellFireWorker } from "../jobs";
 
 import type { AutomationStore } from "../automation-store";
-import { DWELL_QUEUE_NAME, fireDwell, type DwellFireJob } from "./dwell";
+import { fireDwell, type DwellFireJob } from "./dwell";
 import { startRunRespectingMode } from "./trigger-subscriber";
 import type { DispatchDeps } from "./types";
 
@@ -26,20 +28,15 @@ export interface DwellQueueConsumerArgs {
   logger: Logger;
 }
 
-export interface DwellQueueConsumer {
-  stop: () => Promise<void>;
-}
-
-export async function startDwellQueueConsumer(
+export function createDwellQueueWorker(
   args: DwellQueueConsumerArgs,
-): Promise<DwellQueueConsumer> {
-  const queue = args.deps.queueManager.getQueue<DwellFireJob>(
-    DWELL_QUEUE_NAME,
-  );
-
-  await queue.consume(
-    async (job) => {
-      const { dwellId } = job.data;
+): WorkerDefinition<DwellFireJob> {
+  return {
+    ...dwellFireWorker,
+    // Parsed before the handler runs; typed against `DwellFireJob`.
+    payload: z.object({ dwellId: z.string() }),
+    handler: async (data) => {
+      const { dwellId } = data;
       const dwell = await args.deps.dwellStore.load(dwellId);
       if (!dwell) {
         args.logger.debug(
@@ -53,13 +50,6 @@ export async function startDwellQueueConsumer(
         dwell,
         startRun: startRunRespectingMode,
       });
-    },
-    { consumerGroup: "automation-dwell-fire", maxRetries: 3 },
-  );
-
-  return {
-    stop: async () => {
-      await queue.stop();
     },
   };
 }

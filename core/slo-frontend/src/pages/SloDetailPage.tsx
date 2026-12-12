@@ -1,8 +1,20 @@
 import React, { useMemo } from "react";
 import { useParams } from "react-router";
-import { usePluginClient, wrapInSuspense } from "@checkstack/frontend-api";
+import {
+  readyData,
+  useApi,
+  usePluginClient,
+  wrapInSuspense,
+  accessApiRef,
+  type GatedRead,
+} from "@checkstack/frontend-api";
+import {
+  MissingAccessNotice,
+  ResourceManagedBy,
+} from "@checkstack/auth-frontend";
+import { sloAccess, sloResourceTypes } from "@checkstack/slo-common";
 import { SloApi } from "../api";
-import { CatalogApi } from "@checkstack/catalog-common";
+import { CatalogApi, catalogResourceTypes } from "@checkstack/catalog-common";
 import { ErrorBudgetBar } from "../components/ErrorBudgetBar";
 import { BurnRateIndicator } from "../components/BurnRateIndicator";
 import { StreakCounter } from "../components/StreakCounter";
@@ -20,10 +32,14 @@ import {
   CardTitle,
   PageLayout,
   LoadingSpinner,
-  Badge,
+  StatusBadge,
+  EmptyState,
   ListEmptyState,
+  QueryBoundary,
   QueryErrorState,
+  Skeleton,
   formatPercent,
+  HIDDEN_SYSTEM_LABEL,
 } from "@checkstack/ui";
 import {
   Target,
@@ -37,32 +53,79 @@ import {
 } from "lucide-react";
 import { subDays } from "date-fns";
 
+/**
+ * A card fed by one read: hidden when the caller may not read it, the error
+ * (with retry) when it failed, and the body (which owns its own empty text)
+ * only for ready data, so a failed read never reads as "nothing yet".
+ */
+function ReadCard<TData>({
+  read,
+  resource,
+  title,
+  icon,
+  children,
+}: {
+  read: GatedRead<TData>;
+  resource: string;
+  title: string;
+  icon: React.ReactNode;
+  children: (data: TData) => React.ReactNode;
+}): React.ReactElement {
+  if (read.state === "denied") return <></>;
+  return (
+    <Card>
+      <CardHeader className="pb-2">
+        <CardTitle className="text-sm text-muted-foreground flex items-center gap-2">
+          {icon}
+          {title}
+        </CardTitle>
+      </CardHeader>
+      <CardContent>
+        <QueryBoundary
+          query={read}
+          resource={resource}
+          loading={<Skeleton className="h-16 w-full" />}
+        >
+          {children}
+        </QueryBoundary>
+      </CardContent>
+    </Card>
+  );
+}
+
 const SloDetailPageContent: React.FC = () => {
   const { sloId } = useParams<{ sloId: string }>();
   const sloClient = usePluginClient(SloApi);
   const catalogClient = usePluginClient(CatalogApi);
+  const accessApi = useApi(accessApiRef);
 
-  const objectiveQuery = sloClient.getObjective.useQuery(
+  const objectiveQuery = sloClient.getObjective.useGatedQuery(
     { id: sloId ?? "" },
     { enabled: !!sloId },
   );
-  const { data, isLoading, isError } = objectiveQuery;
+  const data = readyData(objectiveQuery);
+  const systemId = data?.objective?.systemId ?? "";
 
-  const { data: eventsData } = sloClient.getDowntimeEvents.useQuery(
+  const eventsQuery = sloClient.getDowntimeEvents.useGatedQuery(
     { objectiveId: sloId ?? "", limit: 20 },
     { enabled: !!sloId },
   );
 
-  const { data: streaksData } = sloClient.getStreaks.useQuery({});
+  const streaksQuery = sloClient.getStreaks.useGatedQuery({});
 
-  const { data: systemData } = catalogClient.getSystem.useQuery(
-    { systemId: data?.objective?.systemId ?? "" },
-    { enabled: !!data?.objective?.systemId },
+  // Gate derived from `getSystem`'s own contract: a viewer who may read the
+  // SLO but not its system never fires the guaranteed-403 lookup. The name
+  // only labels the page (hidden-system label without it).
+  const systemData = readyData(
+    catalogClient.getSystem.useGatedQuery(
+      { systemId },
+      { enabled: systemId !== "" },
+    ),
   );
 
-  const { data: achievementsData } = sloClient.getAchievements.useQuery(
-    { systemId: data?.objective?.systemId ?? "" },
-    { enabled: !!data?.objective?.systemId },
+  const achievementsQuery = sloClient.getAchievements.useGatedQuery(
+    { systemId },
+    { enabled: systemId !== "" },
   );
 
   const snapshotWindowDays = data?.objective?.windowDays ?? 30;
@@ -71,7 +134,7 @@ const SloDetailPageContent: React.FC = () => {
     endDate: new Date(),
   }), [snapshotWindowDays]);
 
-  const { data: snapshotsData } = sloClient.getDailySnapshots.useQuery(
+  const snapshotsQuery = sloClient.getDailySnapshots.useGatedQuery(
     {
       objectiveId: sloId ?? "",
       ...snapshotRange,
@@ -79,11 +142,18 @@ const SloDetailPageContent: React.FC = () => {
     { enabled: !!sloId },
   );
 
-  const events = eventsData?.events;
+  // May the caller edit THIS SLO (global rule, or a role on its system)? Asked
+  // for the one id so the page can say why Edit is missing.
+  const { canAccess: canManageSlo, loading: manageLoading } =
+    accessApi.useResourceAccess({
+      accessRule: sloAccess.slo.manage,
+      objectType: sloResourceTypes.slo,
+      resourceIds: data?.objective ? [data.objective.id] : [],
+    });
 
-  if (isLoading) {
+  if (objectiveQuery.state === "loading") {
     return (
-      <PageLayout title="SLO Detail" icon={Target}>
+      <PageLayout title="SLO Detail">
         <div className="p-12 flex justify-center">
           <LoadingSpinner />
         </div>
@@ -91,9 +161,9 @@ const SloDetailPageContent: React.FC = () => {
     );
   }
 
-  if (isError) {
+  if (objectiveQuery.state === "error") {
     return (
-      <PageLayout title="SLO Detail" icon={Target}>
+      <PageLayout title="SLO Detail">
         <QueryErrorState
           error={objectiveQuery.error}
           onRetry={() => void objectiveQuery.refetch()}
@@ -103,9 +173,21 @@ const SloDetailPageContent: React.FC = () => {
     );
   }
 
-  if (!data) {
+  if (objectiveQuery.state === "denied") {
     return (
-      <PageLayout title="SLO Detail" icon={Target}>
+      <PageLayout title="SLO Detail">
+        <EmptyState
+          title="No access to this SLO"
+          description="You do not have access to this SLO. Ask an admin or the team that owns its system for access."
+          icon={<Target className="h-10 w-10" />}
+        />
+      </PageLayout>
+    );
+  }
+
+  if (objectiveQuery.state !== "ready" || !objectiveQuery.data) {
+    return (
+      <PageLayout title="SLO Detail">
         <ListEmptyState
           resource="SLO"
           description="This SLO does not exist or has been deleted. It may have been removed by another user or via GitOps."
@@ -115,30 +197,47 @@ const SloDetailPageContent: React.FC = () => {
     );
   }
 
-  const { objective, status } = data;
-  const systemName = systemData?.name ?? objective.systemId;
-
-  // Find streak for this objective
-  const streak = streaksData?.streaks.find(
-    (s) => s.objectiveId === objective.id,
-  );
-
-  // Filter achievements for this system
-  const achievements = achievementsData?.achievements ?? [];
+  const { objective, status } = objectiveQuery.data;
+  const systemName = systemData?.name ?? HIDDEN_SYSTEM_LABEL;
 
   return (
     <PageLayout
       title={`${objective.target}% / ${objective.windowDays}d SLO`}
       subtitle={`System: ${systemName}`}
-      icon={Target}
     >
+      {!manageLoading && !canManageSlo(objective.id) && (
+        <div className="mb-4">
+          <MissingAccessNotice
+            subject="this SLO"
+            action="edit"
+            resourceType={sloResourceTypes.slo}
+            resourceId={objective.id}
+            inheritedFrom={{
+              parentType: catalogResourceTypes.system,
+              parentIds: [objective.systemId],
+              kind: "configuration",
+            }}
+          />
+        </div>
+      )}
+      <div className="mb-4">
+        <ResourceManagedBy
+          resourceType={sloResourceTypes.slo}
+          resourceId={objective.id}
+          inheritedFrom={{
+            parentType: catalogResourceTypes.system,
+            parentIds: [objective.systemId],
+            kind: "configuration",
+          }}
+        />
+      </div>
       {/* Status Cards */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <Card>
           <CardHeader className="pb-2">
             <CardTitle className="text-sm text-muted-foreground flex items-center gap-2">
               <Shield className="w-4 h-4" />
-              Current Availability
+              Current availability
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -160,7 +259,7 @@ const SloDetailPageContent: React.FC = () => {
           <CardHeader className="pb-2">
             <CardTitle className="text-sm text-muted-foreground flex items-center gap-2">
               <Clock className="w-4 h-4" />
-              Error Budget
+              Error budget
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -185,7 +284,7 @@ const SloDetailPageContent: React.FC = () => {
           <CardHeader className="pb-2">
             <CardTitle className="text-sm text-muted-foreground flex items-center gap-2">
               <TrendingUp className="w-4 h-4" />
-              Burn Rate
+              Burn rate
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -194,11 +293,11 @@ const SloDetailPageContent: React.FC = () => {
             </div>
             <div className="text-sm text-muted-foreground mt-1">
               {status.isBreaching ? (
-                <Badge variant="destructive">Breaching</Badge>
+                <StatusBadge status="down" label="Breaching" />
               ) : status.hasOpenDowntime ? (
-                <Badge variant="warning">Degraded</Badge>
+                <StatusBadge status="degraded" label="Degraded" />
               ) : (
-                <Badge variant="success">Within Budget</Badge>
+                <StatusBadge status="up" label="Within budget" />
               )}
             </div>
           </CardContent>
@@ -207,15 +306,17 @@ const SloDetailPageContent: React.FC = () => {
 
       {/* Streak & Achievements Row */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm text-muted-foreground flex items-center gap-2">
-              <Flame className="w-4 h-4" />
-              Compliance Streak
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            {streak ? (
+        <ReadCard
+          read={streaksQuery}
+          resource="streaks"
+          title="Compliance streak"
+          icon={<Flame className="w-4 h-4" />}
+        >
+          {(streaks) => {
+            const streak = streaks.streaks.find(
+              (s) => s.objectiveId === objective.id,
+            );
+            return streak ? (
               <StreakCounter
                 currentStreak={streak.currentStreak}
                 bestStreak={streak.bestStreak}
@@ -224,19 +325,18 @@ const SloDetailPageContent: React.FC = () => {
               <div className="text-sm text-muted-foreground">
                 Streaks will be calculated after the first daily snapshot
               </div>
-            )}
-          </CardContent>
-        </Card>
+            );
+          }}
+        </ReadCard>
 
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm text-muted-foreground flex items-center gap-2">
-              <Award className="w-4 h-4" />
-              Achievements
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            {achievements.length > 0 ? (
+        <ReadCard
+          read={achievementsQuery}
+          resource="achievements"
+          title="Achievements"
+          icon={<Award className="w-4 h-4" />}
+        >
+          {({ achievements }) =>
+            achievements.length > 0 ? (
               <div className="flex flex-wrap gap-2">
                 {achievements.map((a) => (
                   <AchievementBadge
@@ -248,9 +348,9 @@ const SloDetailPageContent: React.FC = () => {
               </div>
             ) : (
               <NoAchievements />
-            )}
-          </CardContent>
-        </Card>
+            )
+          }
+        </ReadCard>
       </div>
 
       {/* Attribution Chart */}
@@ -259,7 +359,7 @@ const SloDetailPageContent: React.FC = () => {
           <CardHeader>
             <CardTitle className="text-sm flex items-center gap-2">
               <BarChart3 className="w-4 h-4" />
-              Budget Attribution
+              Budget attribution
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -272,33 +372,26 @@ const SloDetailPageContent: React.FC = () => {
       )}
 
       {/* Availability Trend Chart */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-sm flex items-center gap-2">
-            <LineChart className="w-4 h-4" />
-            Availability Trend
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <SloTrendChart
-            snapshots={snapshotsData?.snapshots ?? []}
-            target={objective.target}
-          />
-        </CardContent>
-      </Card>
+      <ReadCard
+        read={snapshotsQuery}
+        resource="the availability trend"
+        title="Availability trend"
+        icon={<LineChart className="w-4 h-4" />}
+      >
+        {({ snapshots }) => (
+          <SloTrendChart snapshots={snapshots} target={objective.target} />
+        )}
+      </ReadCard>
 
       {/* Downtime Events Timeline */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-sm flex items-center gap-2">
-            <Clock className="w-4 h-4" />
-            Recent Downtime Events
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <DowntimeTimeline events={events ?? []} />
-        </CardContent>
-      </Card>
+      <ReadCard
+        read={eventsQuery}
+        resource="downtime events"
+        title="Recent downtime events"
+        icon={<Clock className="w-4 h-4" />}
+      >
+        {({ events }) => <DowntimeTimeline events={events} />}
+      </ReadCard>
     </PageLayout>
   );
 };

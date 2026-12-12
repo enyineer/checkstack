@@ -1,0 +1,99 @@
+import { describe, expect, it } from "bun:test";
+import { readdirSync, readFileSync } from "node:fs";
+import path from "node:path";
+
+import {
+  evaluateStory,
+  formatSummary,
+  isFailure,
+  selectStories,
+  storybookIndexSchema,
+  storyKey,
+} from "./storybook-a11y.logic.ts";
+
+describe("selectStories", () => {
+  it("keeps every story entry (tags cannot opt out), drops docs, sorts ids", () => {
+    const index = storybookIndexSchema.parse({
+      v: 5,
+      entries: {
+        "b--default": { id: "b--default", type: "story", tags: ["autodocs"] },
+        "a--default": { id: "a--default", type: "story" },
+        "a--docs": { id: "a--docs", type: "docs" },
+        "c--skip": { id: "c--skip", type: "story", tags: ["skip-test"] },
+      },
+    });
+    expect(selectStories({ index })).toEqual(["a--default", "b--default", "c--skip"]);
+  });
+});
+
+describe("storyKey", () => {
+  it("suffixes non-light themes", () => {
+    expect(storyKey({ storyId: "x--y", theme: "light" })).toBe("x--y");
+    expect(storyKey({ storyId: "x--y", theme: "dark" })).toBe("x--y:dark");
+  });
+});
+
+describe("evaluateStory", () => {
+  it("passes a clean story", () => {
+    expect(evaluateStory({ violationIds: [] })).toEqual({ status: "pass" });
+  });
+
+  it("fails any violation, sorted and de-duplicated", () => {
+    const outcome = evaluateStory({ violationIds: ["label", "button-name", "label"] });
+    expect(outcome).toEqual({ status: "fail", ruleIds: ["button-name", "label"] });
+    expect(isFailure(outcome)).toBe(true);
+  });
+
+  it("reports a render error before anything else", () => {
+    const outcome = evaluateStory({
+      violationIds: ["label"],
+      renderError: "storyThrewException: boom",
+    });
+    expect(outcome).toEqual({ status: "render-error", error: "storyThrewException: boom" });
+    expect(isFailure(outcome)).toBe(true);
+  });
+});
+
+describe("formatSummary", () => {
+  it("lists failures and prints the totals line", () => {
+    const lines = formatSummary({
+      outcomes: [
+        { key: "a", outcome: { status: "pass" } },
+        { key: "b", outcome: { status: "fail", ruleIds: ["label"] } },
+        { key: "d", outcome: { status: "render-error", error: "boom" } },
+      ],
+    }).join("\n");
+    expect(lines).toContain("✗ b: accessibility violations: label");
+    expect(lines).toContain("✗ d: story failed to render: boom");
+    expect(lines).toContain("Stories: 3 checked, 1 clean, 1 with violations, 1 render errors.");
+  });
+});
+
+describe("guard: no a11y opt-out in stories", () => {
+  // The runner has no baseline and no per-story switch; a story parameter that
+  // turns the a11y addon's check off or to "todo" would still silence the
+  // addon panel, so it is not allowed either.
+  it("no story or preview sets a11y test to off / todo", () => {
+    const root = path.resolve(import.meta.dirname, "..", "..");
+    const offenders: string[] = [];
+    for (const pkg of readdirSync(root)) {
+      for (const dir of ["stories", "src", ".storybook"]) {
+        const base = path.join(root, pkg, dir);
+        let files: string[] = [];
+        try {
+          files = readdirSync(base, { recursive: true }).map(String);
+        } catch {
+          continue;
+        }
+        for (const file of files) {
+          if (!/\.(stories\.tsx|tsx?)$/.test(file) || file.includes("node_modules")) continue;
+          const source = readFileSync(path.join(base, file), "utf8");
+          if (/a11y\s*:\s*\{[^}]*test\s*:\s*["'](?:off|todo)["']/.test(source)) {
+            offenders.push(path.join(pkg, dir, file));
+          }
+        }
+      }
+    }
+    expect(offenders).toEqual([]);
+  });
+});

@@ -11,9 +11,9 @@ Both integrations and [Notifications](/checkstack/user-guide/concepts/notificati
 
 | | Notifications | Integrations |
 |---|---|---|
-| Audience | Individual users who subscribed | A channel, ticket queue, or external system |
+| Audience | Individual users who follow the affected thing | A channel, ticket queue, or external system |
 | Configured by | Each user, in their settings | An admin, once, for the whole org |
-| Driven by | Per-user subscriptions to targets | Admin-managed connections plus [automation](/checkstack/user-guide/concepts/automations/) actions |
+| Driven by | Per-user follows of systems, groups, incidents, ... | Admin-managed connections plus [automation](/checkstack/user-guide/concepts/automations/) actions |
 | Typical use | "Send my Slack DM when my system is unhealthy" | "Open a Jira ticket when any incident opens" |
 | Examples | Slack DM, SMTP, Telegram | Jira project, Teams channel, custom webhook |
 
@@ -66,10 +66,10 @@ There is no dedicated Slack integration provider. For Slack, either use the gene
 
 | Where to go | What you do there |
 |-------------|-------------------|
-| **Platform -> Integrations** | Land on the provider list. Every registered integration provider appears here. |
-| **Platform -> Integrations -> a provider** | Manage that provider's connections (create, edit, test, delete). Providers without a connection schema show no connections to manage. |
+| **Settings > Organization > Integrations** (`/settings/integrations`) | Land on the provider list. Every registered integration provider appears here. |
+| **Settings > Organization > Integrations**, then a provider (`/settings/integrations/<providerId>`) | Manage that provider's connections (create, edit, test, delete). Providers without a connection schema show no connections to manage. |
 | **Automations editor** | Add an integration action to an automation and pick the connection it uses. This is where delivery is actually wired up. |
-| **Plugin Manager** | Install or remove integration provider plugins. |
+| **Settings > Platform > Plugins** (`/settings/plugins`) | Install or remove integration provider plugins. |
 
 ## Security notes
 

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { defineDashboardDataSourceSpec } from "@checkstack/dashboards-common";
+import { tracestreamCapabilities } from "./capabilities";
 import { pluginMetadata } from "./plugin-metadata";
 
 /**
@@ -47,6 +48,7 @@ export const tracesDataSourceSpec = defineDashboardDataSourceSpec<TracesQuery>({
   produces: ["timeseries", "table"],
   querySchema: TracesQuerySchema,
   requiredFields: ["streamId"],
+  requiredCapabilities: [tracestreamCapabilities.view.id],
   ai: {
     useFor:
       "Request rate, error rate and latency of a traced service (RED metrics), or a list of recent (error) traces.",

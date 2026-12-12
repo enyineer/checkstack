@@ -4,13 +4,20 @@ import {
   or,
   ne,
   inArray,
+  asc,
   desc,
   isNotNull,
   lte,
   gte,
   ilike,
+  count,
 } from "drizzle-orm";
-import { withScopedTransaction } from "@checkstack/backend-api";
+import {
+  readScopeSql,
+  withScopedTransaction,
+  containsPattern,
+} from "@checkstack/backend-api";
+import type { ReadScope } from "@checkstack/common";
 import type {
   SafeDatabase,
   ScopedQueryRunner,
@@ -73,9 +80,39 @@ async function deriveStatusFromTimeline(
   return latest?.statusChange ?? undefined;
 }
 
-/** Escape `%`, `_` and `\\` so a user-typed term matches literally in ILIKE. */
-function escapeLikePattern({ value }: { value: string }): string {
-  return value.replaceAll(/[\\%_]/g, (c) => `\\${c}`);
+/** Filters shared by the maintenance list and its id-only twin. */
+export interface MaintenanceListFilters {
+  status?: MaintenanceStatus;
+  systemId?: string;
+  includeCompleted?: boolean;
+  /** Case-insensitive substring match on the title (SQL ILIKE). */
+  query?: string;
+}
+
+/**
+ * Status and title predicates. Mirrors the incident plugin's `includeResolved`:
+ * an explicit `status` wins; otherwise completed maintenances are hidden unless
+ * `includeCompleted` is set, so the default list shows only active / upcoming
+ * windows.
+ */
+function buildMaintenanceListFilter({
+  filters,
+}: {
+  filters?: MaintenanceListFilters;
+}) {
+  const statusFilter = filters?.status
+    ? eq(maintenances.status, filters.status)
+    : filters?.includeCompleted
+      ? undefined
+      : ne(maintenances.status, "completed");
+  const queryTerm = filters?.query?.trim();
+  const titleFilter = queryTerm
+    ? ilike(
+        maintenances.title,
+        containsPattern(queryTerm),
+      )
+    : undefined;
+  return { statusFilter, titleFilter };
 }
 
 export class MaintenanceService {
@@ -112,34 +149,87 @@ export class MaintenanceService {
   }
 
   /**
+   * The systems each of these maintenances is attached to (one set-based
+   * query): the `parentsOf` half of the team-access inheritance edge.
+   * Maintenances with no systems are absent from the map.
+   */
+  async listSystemIdsByMaintenance(
+    maintenanceIds: string[],
+  ): Promise<Map<string, string[]>> {
+    return this.getSystemsByMaintenance(this.db, maintenanceIds);
+  }
+
+  /**
+   * The maintenances attached to each of these systems (one set-based query):
+   * the `childrenOf` half of the team-access inheritance edge. Systems with no
+   * maintenance are absent from the map.
+   */
+  async listMaintenanceIdsBySystems(
+    systemIds: string[],
+  ): Promise<Map<string, string[]>> {
+    const bySystem = new Map<string, string[]>();
+    if (systemIds.length === 0) return bySystem;
+    const rows = await withScopedTransaction(this.db, (tx) =>
+      tx
+        .select({
+          systemId: maintenanceSystems.systemId,
+          maintenanceId: maintenanceSystems.maintenanceId,
+        })
+        .from(maintenanceSystems)
+        .where(inArray(maintenanceSystems.systemId, [...new Set(systemIds)])),
+    );
+    for (const r of rows) {
+      const list = bySystem.get(r.systemId);
+      if (list) list.push(r.maintenanceId);
+      else bySystem.set(r.systemId, [r.maintenanceId]);
+    }
+    return bySystem;
+  }
+
+  /**
+   * Ids of the IN-PROGRESS maintenances covering any of these systems, in one
+   * set-based query. Powers the automation outcome condition "System is in
+   * maintenance".
+   */
+  async listInProgressMaintenanceIdsForSystems(
+    systemIds: ReadonlyArray<string>,
+  ): Promise<string[]> {
+    if (systemIds.length === 0) return [];
+    const rows = await withScopedTransaction(this.db, (tx) =>
+      tx
+        .selectDistinct({ id: maintenances.id })
+        .from(maintenances)
+        .innerJoin(
+          maintenanceSystems,
+          eq(maintenanceSystems.maintenanceId, maintenances.id),
+        )
+        .where(
+          and(
+            inArray(maintenanceSystems.systemId, [...new Set(systemIds)]),
+            eq(maintenances.status, "in_progress"),
+          ),
+        ),
+    );
+    return rows.map((row) => row.id);
+  }
+
+  /**
    * List maintenances with optional filters
    */
-  async listMaintenances(filters?: {
-    status?: MaintenanceStatus;
-    systemId?: string;
-    includeCompleted?: boolean;
-    /** Case-insensitive substring match on the title (SQL ILIKE). */
-    query?: string;
-    /** Max rows, latest start first. Unset keeps the unbounded legacy behavior. */
+  async listMaintenances(filters?: MaintenanceListFilters & {
+    /** Only these maintenance ids (used to load the rows of one page). */
+    ids?: string[];
+    /** Max rows, latest start first. Unset is unbounded (internal callers only; the RPC always pages). */
     limit?: number;
     /** Rows to skip (only with `limit`; ordering is `startAt desc, id desc`). */
     offset?: number;
   }): Promise<MaintenanceWithSystems[]> {
-    // Mirrors the incident plugin's `includeResolved`: an explicit `status`
-    // filter wins; otherwise completed maintenances are hidden unless
-    // `includeCompleted` is set, so the default list shows only active /
-    // upcoming windows.
-    const statusFilter = filters?.status
-      ? eq(maintenances.status, filters.status)
-      : filters?.includeCompleted
-        ? undefined
-        : ne(maintenances.status, "completed");
-    const queryTerm = filters?.query?.trim();
-    const titleFilter = queryTerm
-      ? ilike(
-          maintenances.title,
-          `%${escapeLikePattern({ value: queryTerm })}%`,
-        )
+    const { statusFilter, titleFilter } = buildMaintenanceListFilter({
+      filters,
+    });
+    if (filters?.ids && filters.ids.length === 0) return [];
+    const idsFilter = filters?.ids
+      ? inArray(maintenances.id, filters.ids)
       : undefined;
     const limit = filters?.limit;
     const offset = filters?.offset;
@@ -162,6 +252,7 @@ export class MaintenanceService {
 
         const where = and(
           inArray(maintenances.id, ids),
+          idsFilter,
           statusFilter,
           titleFilter,
         );
@@ -176,7 +267,7 @@ export class MaintenanceService {
                 .limit(limit)
                 .offset(offset ?? 0);
       } else {
-        const where = and(statusFilter, titleFilter);
+        const where = and(idsFilter, statusFilter, titleFilter);
         maintenanceRows =
           limit === undefined
             ? await tx.select().from(maintenances).where(where)
@@ -205,10 +296,70 @@ export class MaintenanceService {
   }
 
   /**
+   * One page of the maintenances the caller may read, latest start first, with
+   * an exact `total`. The caller's read scope is part of the query, so the page
+   * and the count are filtered BEFORE limit/offset.
+   */
+  async listMaintenancePage({
+    filters,
+    scope,
+    limit,
+    offset,
+  }: {
+    filters?: MaintenanceListFilters;
+    scope: ReadScope;
+    limit: number;
+    offset: number;
+  }): Promise<{ items: MaintenanceWithSystems[]; total: number }> {
+    const { statusFilter, titleFilter } = buildMaintenanceListFilter({
+      filters,
+    });
+    return withScopedTransaction(this.db, async (tx) => {
+      const where = and(
+        readScopeSql({ scope, column: maintenances.id }),
+        filters?.systemId
+          ? inArray(
+              maintenances.id,
+              tx
+                .select({ id: maintenanceSystems.maintenanceId })
+                .from(maintenanceSystems)
+                .where(eq(maintenanceSystems.systemId, filters.systemId)),
+            )
+          : undefined,
+        statusFilter,
+        titleFilter,
+      );
+      const [{ total } = { total: 0 }] = await tx
+        .select({ total: count() })
+        .from(maintenances)
+        .where(where);
+      if (total === 0) return { items: [], total: 0 };
+      const rows = await tx
+        .select()
+        .from(maintenances)
+        .where(where)
+        .orderBy(desc(maintenances.startAt), desc(maintenances.id))
+        .limit(limit)
+        .offset(offset);
+      const systemsByMaintenance = await this.getSystemsByMaintenance(
+        tx,
+        rows.map((m) => m.id),
+      );
+      return {
+        total,
+        items: rows.map((m) => ({
+          ...m,
+          description: m.description ?? undefined,
+          systemIds: systemsByMaintenance.get(m.id) ?? [],
+        })),
+      };
+    });
+  }
+
+  /**
    * Which of these maintenance ids EXIST?
    *
-   * The read-permission half is applied by the contract's `listKey`
-   * post-filter, so this only establishes existence - a reference to a deleted
+   * The read-permission half is the caller's read scope, so this only establishes existence - a reference to a deleted
    * maintenance must not become a link either. See
    * `findExistingIncidentIds` in incident-backend; the two are deliberately
    * identical.
@@ -868,22 +1019,24 @@ export class MaintenanceService {
   }
 
   /**
-   * Get unique subscriber user IDs for a maintenance's systems
-   * Uses the notification system to get subscribers and deduplicate
-   */
-  async getSystemSubscribers(_systemIds: string[]): Promise<Set<string>> {
-    // This will be implemented with notification integration
-    // For now, return empty set
-    return new Set();
-  }
-
-  /**
    * Check if a system has an active maintenance with notification suppression enabled.
    * A maintenance is considered "active" if its status is "in_progress".
    */
   async hasActiveMaintenanceWithSuppression(
     systemId: string,
   ): Promise<boolean> {
+    return (await this.findSuppressingMaintenance(systemId)) !== null;
+  }
+
+  /**
+   * The in-progress maintenance with notification suppression that covers
+   * `systemId` (oldest first), or null. This is the maintenance mute source of
+   * the problems platform: problems that open during the window are silent for
+   * their whole life. Reads the shared tables, so every pod agrees.
+   */
+  async findSuppressingMaintenance(
+    systemId: string,
+  ): Promise<{ id: string; title: string } | null> {
     // Get maintenance IDs for this system
     const systemMaintenances = await this.db
       .select({ maintenanceId: maintenanceSystems.maintenanceId })
@@ -891,11 +1044,11 @@ export class MaintenanceService {
       .where(eq(maintenanceSystems.systemId, systemId));
 
     const ids = systemMaintenances.map((r) => r.maintenanceId);
-    if (ids.length === 0) return false;
+    if (ids.length === 0) return null;
 
-    // Check if any of these maintenances are in_progress with suppressNotifications enabled
+    // In-progress maintenances of this system with suppressNotifications enabled
     const [match] = await this.db
-      .select({ id: maintenances.id })
+      .select({ id: maintenances.id, title: maintenances.title })
       .from(maintenances)
       .where(
         and(
@@ -904,9 +1057,10 @@ export class MaintenanceService {
           eq(maintenances.suppressNotifications, true),
         ),
       )
+      .orderBy(asc(maintenances.startAt), asc(maintenances.id))
       .limit(1);
 
-    return !!match;
+    return match ?? null;
   }
 
   /**

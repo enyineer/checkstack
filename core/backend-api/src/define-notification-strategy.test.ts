@@ -1,0 +1,374 @@
+import { describe, expect, it } from "bun:test";
+import { z } from "zod";
+import { Versioned } from "./config-versioning";
+import {
+  defineNotificationStrategy,
+  NotificationConfigInvalidError,
+} from "./define-notification-strategy";
+import type {
+  ErasedNotificationSendContext,
+  NotificationStrategy,
+} from "./notification-strategy";
+import type { Logger } from "./types";
+
+const logger = {
+  debug() {},
+  info() {},
+  warn() {},
+  error() {},
+} as unknown as Logger;
+
+const configSchema = z.object({
+  token: z.string().max(100),
+  channel: z.string().max(100).default("#general"),
+});
+const userConfigSchema = z.object({ handle: z.string().max(100) });
+const layoutSchema = z.object({ color: z.string().max(20).default("#000") });
+
+type Config = z.infer<typeof configSchema>;
+type UserConfig = z.infer<typeof userConfigSchema>;
+type Layout = z.infer<typeof layoutSchema>;
+
+function recordingStrategy() {
+  const seen: Array<{ config: Config; user?: UserConfig; layout?: Layout }> = [];
+  const strategy: NotificationStrategy<Config, UserConfig, Layout> = {
+    id: "chat",
+    label: "Chat",
+    contactResolution: { type: "user-config", field: "handle" },
+    config: new Versioned({ version: 1, schema: configSchema }),
+    userConfig: new Versioned({ version: 1, schema: userConfigSchema }),
+    layoutConfig: new Versioned({ version: 1, schema: layoutSchema }),
+    send: async ({ strategyConfig, userConfig, layoutConfig }) => {
+      seen.push({ config: strategyConfig, user: userConfig, layout: layoutConfig });
+      return { success: true };
+    },
+    sendDigest: async ({ strategyConfig }) => {
+      seen.push({ config: strategyConfig });
+      return { success: true };
+    },
+    interactions: {
+      isEnabled: ({ strategyConfig }) => strategyConfig.token.startsWith("x"),
+      handle: async () => ({
+        kind: "respond",
+        response: { status: 200, body: "" },
+      }),
+    },
+    oauth: {
+      clientId: (config) => `id-${config.token}`,
+      clientSecret: (config) => `secret-${config.token}`,
+      authorizationUrl: (config) => `https://auth.example.test/${config.channel}`,
+      tokenUrl: () => "https://auth.example.test/token",
+      scopes: [],
+      extractExternalId: () => "ext",
+    },
+  };
+  return { strategy, seen };
+}
+
+function context(
+  overrides: Partial<ErasedNotificationSendContext> = {},
+): ErasedNotificationSendContext {
+  return {
+    user: { userId: "u1" },
+    contact: "@u1",
+    notification: { title: "Hi", importance: "info", type: "test" },
+    strategyConfig: { token: "xyz" },
+    userConfig: { handle: "@u1" },
+    layoutConfig: undefined,
+    logger,
+    ...overrides,
+  };
+}
+
+describe("defineNotificationStrategy", () => {
+  it("parses every config through the strategy's schemas before send runs", async () => {
+    const { strategy, seen } = recordingStrategy();
+    const erased = defineNotificationStrategy(strategy);
+
+    await erased.send(context({ layoutConfig: {} }));
+
+    expect(seen).toEqual([
+      {
+        config: { token: "xyz", channel: "#general" },
+        user: { handle: "@u1" },
+        layout: { color: "#000" },
+      },
+    ]);
+  });
+
+  it("keeps an absent user or layout config absent", async () => {
+    const { strategy, seen } = recordingStrategy();
+    await defineNotificationStrategy(strategy).send(
+      context({ userConfig: undefined, layoutConfig: undefined }),
+    );
+    expect(seen[0]?.user).toBeUndefined();
+    expect(seen[0]?.layout).toBeUndefined();
+  });
+
+  it("rejects an invalid config instead of handing it to the typed send", async () => {
+    const { strategy, seen } = recordingStrategy();
+    const erased = defineNotificationStrategy(strategy);
+
+    const error = await erased
+      .send(context({ strategyConfig: { token: 12345 } }))
+      .catch((caught: unknown) => caught);
+
+    expect(error).toBeInstanceOf(NotificationConfigInvalidError);
+    expect(String(error)).toContain("token");
+    expect(String(error)).not.toContain("12345");
+    expect(seen).toHaveLength(0);
+  });
+
+  it("parses the digest, interaction and OAuth configs the same way", async () => {
+    const { strategy, seen } = recordingStrategy();
+    const erased = defineNotificationStrategy(strategy);
+
+    await erased.sendDigest?.({
+      user: { userId: "u1" },
+      contact: "@u1",
+      digest: {
+        reason: "daily",
+        items: [],
+        totalCount: 0,
+        importance: "info",
+        windowStart: "2026-01-01T00:00:00Z",
+        windowEnd: "2026-01-02T00:00:00Z",
+      },
+      strategyConfig: { token: "abc" },
+      userConfig: undefined,
+      layoutConfig: undefined,
+      logger,
+    });
+    expect(seen[0]?.config).toEqual({ token: "abc", channel: "#general" });
+
+    expect(erased.interactions?.isEnabled({ strategyConfig: { token: "xy" } })).toBe(true);
+    // An unparseable (or unconfigured) channel never renders buttons.
+    expect(erased.interactions?.isEnabled({ strategyConfig: undefined })).toBe(false);
+
+    expect(erased.oauth?.clientId({ token: "t" })).toBe("id-t");
+    expect(erased.oauth?.authorizationUrl({ token: "t" })).toBe(
+      "https://auth.example.test/#general",
+    );
+    expect(() => erased.oauth?.clientSecret({})).toThrow(
+      NotificationConfigInvalidError,
+    );
+  });
+
+  it("keeps the metadata and points back at the typed definition", () => {
+    const { strategy } = recordingStrategy();
+    const erased = defineNotificationStrategy(strategy);
+    expect(erased.id).toBe("chat");
+    expect(erased.contactResolution).toEqual({
+      type: "user-config",
+      field: "handle",
+    });
+    expect(erased.definition).toBe(strategy);
+  });
+
+  it("rejects a send typed against a different shape (compile-time)", () => {
+    defineNotificationStrategy({
+      id: "mismatch",
+      label: "Mismatch",
+      contactResolution: { type: "auth-email" },
+      config: new Versioned({ version: 1, schema: configSchema }),
+      // @ts-expect-error send must take the schema's config shape, not a hand-written one.
+      send: async ({ strategyConfig }: { strategyConfig: { apiKey: number } }) => ({
+        success: strategyConfig.apiKey > 0,
+      }),
+    });
+
+    const typed: NotificationStrategy<Config> = {
+      id: "typed",
+      label: "Typed",
+      contactResolution: { type: "auth-email" },
+      config: new Versioned({ version: 1, schema: configSchema }),
+      send: async ({ strategyConfig }) => {
+        // @ts-expect-error a field the config schema does not declare is a compile error.
+        void strategyConfig.apiKey;
+        return { success: true };
+      },
+    };
+    expect(defineNotificationStrategy(typed).id).toBe("typed");
+  });
+
+  describe("personal addresses", () => {
+    const addressSchema = z.object({ ref: z.string().regex(/^user:/) });
+    type Address = z.infer<typeof addressSchema>;
+
+    function personalStrategy() {
+      const calls: string[] = [];
+      const strategy: NotificationStrategy<Config, undefined, undefined, undefined, Address> = {
+        id: "dir",
+        label: "Directory",
+        contactResolution: { type: "identity" },
+        config: new Versioned({ version: 1, schema: configSchema }),
+        personal: {
+          address: addressSchema,
+          describe: ({ address }) => address.ref,
+          contact: ({ address }) => address.ref.toUpperCase(),
+          parseInput: ({ input, config }) =>
+            input.startsWith("user:") ? { ref: `${input}@${config.channel}` } : undefined,
+          login: ({ config }) => ({
+            discoveryUrl: `https://${config.token}/.well-known/openid-configuration`,
+            client: { type: "static", clientId: "checkstack" },
+            toAddress: ({ claims }) => ({ ref: String(claims.sub) }),
+          }),
+          directory: {
+            fields: { email: "Email" },
+            emailField: "email",
+            list: async ({ config }) => {
+              calls.push(`list:${config.channel}`);
+              return { entries: [] };
+            },
+            lookup: async ({ address, config }) => {
+              calls.push(`lookup:${address.ref}:${config.channel}`);
+              return undefined;
+            },
+          },
+          legacy: {
+            fromUserConfig: ({ userConfig, config }) =>
+              typeof userConfig.entityRef === "string"
+                ? { ref: `${userConfig.entityRef}${config.channel}` }
+                : undefined,
+          },
+        },
+        send: async () => ({ success: true }),
+      };
+      return { strategy, calls };
+    }
+
+    it("parses the address and config before the typed functions run", async () => {
+      const { strategy, calls } = personalStrategy();
+      const personal = defineNotificationStrategy(strategy).personal;
+      expect(personal?.contact({ address: { ref: "user:jane" } })).toBe("USER:JANE");
+      expect(() => personal?.contact({ address: { ref: "group:x" } })).toThrow();
+      expect(personal?.parseInput({ input: "user:a", config: { token: "t" } })).toEqual({
+        ref: "user:a@#general",
+      });
+      await personal?.directory?.list({ config: { token: "t" }, fields: [], logger });
+      await personal?.directory?.lookup({
+        config: { token: "t" },
+        address: { ref: "user:b" },
+        fields: [],
+        logger,
+      });
+      expect(calls).toEqual(["list:#general", "lookup:user:b:#general"]);
+      expect(
+        personal?.login?.({ config: { token: "bs.example" } })?.discoveryUrl,
+      ).toBe("https://bs.example/.well-known/openid-configuration");
+      expect(
+        personal?.legacy?.fromUserConfig?.({
+          userConfig: { entityRef: "user:x" },
+          config: { token: "t" },
+        }),
+      ).toEqual({ ref: "user:x#general" });
+    });
+
+    it("refuses an identity strategy without a personal address", () => {
+      expect(() =>
+        defineNotificationStrategy({
+          id: "broken",
+          label: "Broken",
+          contactResolution: { type: "identity" },
+          config: new Versioned({ version: 1, schema: configSchema }),
+          send: async () => ({ success: true }),
+        }),
+      ).toThrow(/personal/);
+    });
+
+    it("types the address from the schema (compile-time)", () => {
+      const strategy: NotificationStrategy<Config, undefined, undefined, undefined, Address> = {
+        id: "typed-address",
+        label: "Typed",
+        contactResolution: { type: "identity" },
+        config: new Versioned({ version: 1, schema: configSchema }),
+        personal: {
+          address: addressSchema,
+          // @ts-expect-error the address has no `email`; it is typed from the schema.
+          describe: ({ address }) => address.email,
+          contact: ({ address }) => address.ref,
+          parseInput: () => undefined,
+        },
+        send: async () => ({ success: true }),
+      };
+      expect(strategy.id).toBe("typed-address");
+    });
+  });
+});
+
+describe("defineNotificationStrategy: team destinations", () => {
+  const addressSchema = z.object({ room: z.string().min(1).max(100) });
+  type Address = z.infer<typeof addressSchema>;
+
+  function teamStrategy() {
+    const listed: Config[] = [];
+    const strategy: NotificationStrategy<Config, UserConfig, undefined, Address> = {
+      id: "rooms",
+      label: "Rooms",
+      contactResolution: { type: "user-config", field: "handle" },
+      config: new Versioned({ version: 1, schema: configSchema }),
+      userConfig: new Versioned({ version: 1, schema: userConfigSchema }),
+      send: async () => ({ success: true }),
+      team: {
+        address: new Versioned({ version: 1, schema: addressSchema }),
+        describe: ({ address }) => `#${address.room}`,
+        toRecipient: ({ address }) => ({
+          contact: address.room,
+          userConfig: { handle: address.room },
+        }),
+        list: async ({ strategyConfig, query }) => {
+          listed.push(strategyConfig);
+          return [{ address: { room: query }, label: `#${query}` }];
+        },
+        canList: ({ strategyConfig }) => strategyConfig.token !== undefined,
+      },
+    };
+    return { strategy, listed };
+  }
+
+  it("parses the strategy config for canList", () => {
+    const erased = defineNotificationStrategy(teamStrategy().strategy);
+    expect(erased.team?.canList?.({ strategyConfig: { token: "abc" } })).toBe(true);
+  });
+
+  it("parses the stored address before the typed functions run", () => {
+    const erased = defineNotificationStrategy(teamStrategy().strategy);
+    expect(erased.team?.describe({ address: { room: "ops" } })).toBe("#ops");
+    expect(erased.team?.toRecipient({ address: { room: "ops" } })).toEqual({
+      contact: "ops",
+      userConfig: { handle: "ops" },
+    });
+    expect(() => erased.team?.describe({ address: { room: 42 } })).toThrow(
+      NotificationConfigInvalidError,
+    );
+  });
+
+  it("parses the strategy config for the picker", async () => {
+    const { strategy, listed } = teamStrategy();
+    const erased = defineNotificationStrategy(strategy);
+    const options = await erased.team?.list?.({
+      strategyConfig: { token: "abc" },
+      query: "pay",
+      logger,
+    });
+    expect(options).toEqual([{ address: { room: "pay" }, label: "#pay" }]);
+    expect(listed).toEqual([{ token: "abc", channel: "#general" }]);
+  });
+
+  it("has no team support unless the strategy declares it", () => {
+    expect(defineNotificationStrategy(recordingStrategy().strategy).team).toBeUndefined();
+  });
+
+  it("rejects a team address typed against another shape (compile-time)", () => {
+    const strategy: NotificationStrategy<Config, UserConfig, undefined, Address> = {
+      ...teamStrategy().strategy,
+      team: {
+        address: new Versioned({ version: 1, schema: addressSchema }),
+        // @ts-expect-error the address has `room`, not `channelId`.
+        describe: ({ address }: { address: { channelId: string } }) => address.channelId,
+        toRecipient: ({ address }) => ({ contact: address.room, userConfig: undefined }),
+      },
+    };
+    expect(strategy.id).toBe("rooms");
+  });
+});

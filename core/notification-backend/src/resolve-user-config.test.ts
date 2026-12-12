@@ -1,6 +1,6 @@
 import { describe, test, expect } from "bun:test";
 import { z } from "zod";
-import { Versioned } from "@checkstack/backend-api";
+import { Versioned, migrationChain } from "@checkstack/backend-api";
 import { resolveStrategyUserConfig } from "./resolve-user-config";
 
 /**
@@ -52,17 +52,12 @@ describe("resolveStrategyUserConfig", () => {
     const userConfigSchema = new Versioned({
       version: 2,
       schema: z.object({ phoneNumber: z.string() }),
-      migrations: [
-        {
-          fromVersion: 1,
-          toVersion: 2,
-          description: "rename phone -> phoneNumber",
-          migrate: (data: unknown) => {
-            const old = data as { phone?: string };
-            return { phoneNumber: old.phone ?? "" };
-          },
-        },
-      ],
+      migrations: migrationChain<{ phone?: string }>().step({
+        fromVersion: 1,
+        toVersion: 2,
+        description: "rename phone -> phoneNumber",
+        migrate: (old) => ({ phoneNumber: old.phone ?? "" }),
+      }),
     });
 
     const result = await resolveStrategyUserConfig({

@@ -1,5 +1,5 @@
 import {
-  HealthCheckStrategy,
+  HealthCheckStrategyBase,
   HealthCheckRunForAggregation,
   Versioned,
   VersionedAggregated,
@@ -14,18 +14,22 @@ import {
   type InferAggregatedResult,
   baseStrategyConfigSchema,
   defaultShellScriptRunner,
+  migrationChain,
+  type StrategyTemplate,
 } from "@checkstack/backend-api";
 import {
   healthResultBoolean,
   healthResultNumber,
   healthResultString,
   healthResultSchema,
+  COLLECTOR_ERROR_KEY,
   StrategyCategory,
 } from "@checkstack/healthcheck-common";
-import type {
-  ScriptTransportClient,
-  ScriptRequest,
-  ScriptResult as ScriptResultType,
+import {
+  scriptTransportPlugin,
+  type ScriptTransportClient,
+  type ScriptRequest,
+  type ScriptResult as ScriptResultType,
 } from "./transport-client";
 import { extractErrorMessage } from "@checkstack/common";
 
@@ -40,7 +44,6 @@ import { extractErrorMessage } from "@checkstack/common";
 export const scriptConfigSchema = baseStrategyConfigSchema.extend({});
 
 export type ScriptConfig = z.infer<typeof scriptConfigSchema>;
-export type ScriptConfigInput = z.input<typeof scriptConfigSchema>;
 
 // The migrate input is `unknown` per the versioning chain, so narrowing is
 // done with `typeof`/`in` guards (no casts).
@@ -48,6 +51,16 @@ export type ScriptConfigInput = z.input<typeof scriptConfigSchema>;
 /** Type guard: the migrate input is a plain object whose keys can be probed. */
 function isRecord(data: unknown): data is Record<string, unknown> {
   return typeof data === "object" && data !== null;
+}
+
+/** A genuine v1 config blob: still carries `command`. */
+type ScriptConfigV1 = Record<string, unknown> & { command: unknown };
+
+/** The stored v1 config: a genuine v1 blob or one already in the v2 shape. */
+type ScriptConfigStoredV1 = ScriptConfigV1 | z.input<typeof scriptConfigSchema>;
+
+function isScriptConfigV1(data: ScriptConfigStoredV1): data is ScriptConfigV1 {
+  return isRecord(data) && "command" in data;
 }
 
 /** Read a numeric `timeout` field from a legacy/current config blob. */
@@ -73,7 +86,7 @@ const scriptResultSchema = healthResultSchema({
   }),
   executionTimeMs: healthResultNumber({
     "x-chart-type": "line",
-    "x-chart-label": "Execution Time",
+    "x-chart-label": "Execution time",
     "x-chart-unit": "ms",
     "x-anomaly-enabled": true,
     "x-anomaly-direction": "lower-is-better",
@@ -85,7 +98,7 @@ const scriptResultSchema = healthResultSchema({
   }),
   exitCode: healthResultNumber({
     "x-chart-type": "counter",
-    "x-chart-label": "Exit Code",
+    "x-chart-label": "Exit code",
     // Arbitrary integer with no stable distribution; the pass/fail signal
     // it carries is already covered by `success`. Keep chartable only.
     "x-anomaly-enabled": false,
@@ -104,7 +117,7 @@ const scriptResultSchema = healthResultSchema({
   }),
   timedOut: healthResultBoolean({
     "x-chart-type": "boolean",
-    "x-chart-label": "Timed Out",
+    "x-chart-label": "Timed out",
     "x-chart-true-label": "timed out",
     "x-chart-false-label": "completed in time",
     // Always implies `success: false`; alerting here as well double-fires
@@ -139,7 +152,7 @@ const runTransportMetadataSchema = z.object({
     .record(
       z.string(),
       z.object({
-        _collectorError: z.string().nullish(),
+        [COLLECTOR_ERROR_KEY]: z.string().nullish(),
         timedOut: z.boolean().optional(),
       }),
     )
@@ -172,7 +185,7 @@ function classifyRunTransport(metadata: unknown): RunTransportOutcome {
   let hasError = isNonEmptyError(parsed.data.error);
   let hasTimeout = false;
   for (const entry of Object.values(parsed.data.collectors ?? {})) {
-    if (isNonEmptyError(entry._collectorError)) hasError = true;
+    if (isNonEmptyError(entry[COLLECTOR_ERROR_KEY])) hasError = true;
     if (entry.timedOut === true) hasTimeout = true;
   }
 
@@ -188,7 +201,7 @@ function classifyRunTransport(metadata: unknown): RunTransportOutcome {
 const scriptAggregatedFields = {
   avgExecutionTime: aggregatedAverage({
     "x-chart-type": "line",
-    "x-chart-label": "Avg Execution Time",
+    "x-chart-label": "Avg execution time",
     "x-chart-unit": "ms",
     "x-anomaly-enabled": true,
     "x-anomaly-direction": "lower-is-better",
@@ -200,7 +213,7 @@ const scriptAggregatedFields = {
   }),
   successRate: aggregatedRate({
     "x-chart-type": "gauge",
-    "x-chart-label": "Success Rate",
+    "x-chart-label": "Success rate",
     "x-chart-unit": "%",
     "x-anomaly-enabled": true,
     "x-anomaly-direction": "higher-is-better",
@@ -276,54 +289,73 @@ const defaultScriptExecutor: ScriptExecutor = {
 // STRATEGY
 // ============================================================================
 
-export class ScriptHealthCheckStrategy implements HealthCheckStrategy<
+export class ScriptHealthCheckStrategy extends HealthCheckStrategyBase<
   ScriptConfig,
   ScriptTransportClient,
   ScriptResult,
   typeof scriptAggregatedFields
 > {
   id = "script";
-  displayName = "Script Health Check";
-  description = "Execute local scripts or commands for health checking";
+  transport = scriptTransportPlugin;
+  label = "Script";
+  description = "Run a script or command and check its result";
   category = StrategyCategory.INFRASTRUCTURE;
+  /** Starting points shown as type chips in the health-check editor. */
+  templates: ReadonlyArray<StrategyTemplate> = [
+    {
+      id: "typescript",
+      label: "TypeScript script",
+      description: "Run a TypeScript snippet and check what it returns.",
+      icon: "FileCode",
+      featured: 5,
+      collectors: [{ collectorId: "healthcheck-script.inline-script" }],
+    },
+    {
+      id: "shell",
+      label: "Shell script",
+      description: "Run a shell command and check its exit code and output.",
+      icon: "Terminal",
+      featured: 6,
+      collectors: [{ collectorId: "healthcheck-script.execute" }],
+    },
+  ];
 
   private executor: ScriptExecutor;
 
   constructor(executor: ScriptExecutor = defaultScriptExecutor) {
+    super();
     this.executor = executor;
   }
 
   config: Versioned<ScriptConfig> = new Versioned({
     version: 2,
     schema: scriptConfigSchema,
-    migrations: [
-      {
-        fromVersion: 1,
-        toVersion: 2,
-        description: "Remove command/args/cwd/env (moved to ExecuteCollector)",
-        // IDEMPOTENT: only a genuine v1 blob still carries `command`. An
-        // already-v2 blob (just `{ timeout }`) passes through untouched.
-        migrate: (data: unknown): unknown => {
-          if (isRecord(data) && "command" in data) {
-            return { timeout: readTimeout(data) };
-          }
-          return data;
-        },
+    migrations: migrationChain<ScriptConfigStoredV1>({
+      examples: [{ command: "/usr/bin/check", timeout: 5000 }],
+    }).step({
+      fromVersion: 1,
+      toVersion: 2,
+      description: "Remove command/args/cwd/env (moved to ExecuteCollector)",
+      // IDEMPOTENT: only a genuine v1 blob still carries `command`. An
+      // already-v2 blob (just `{ timeout }`) passes through untouched.
+      migrate: (data) => {
+        if (isScriptConfigV1(data)) {
+          return { timeout: readTimeout(data) };
+        }
+        return data;
       },
-    ],
+    }),
   });
 
   result: Versioned<ScriptResult> = new Versioned({
     version: 2,
     schema: scriptResultSchema,
-    migrations: [
-      {
-        fromVersion: 1,
-        toVersion: 2,
-        description: "Migrate to createClient pattern (no result changes)",
-        migrate: (data: unknown) => data,
-      },
-    ],
+    migrations: migrationChain<z.input<typeof scriptResultSchema>>().step({
+      fromVersion: 1,
+      toVersion: 2,
+      description: "Migrate to createClient pattern (no result changes)",
+      migrate: (data) => data,
+    }),
   });
 
   aggregatedResult = new VersionedAggregated({
@@ -369,8 +401,8 @@ export class ScriptHealthCheckStrategy implements HealthCheckStrategy<
     return { avgExecutionTime, successRate, errorCount, timeoutCount };
   }
 
-  async createClient(
-    _config: ScriptConfigInput,
+  protected async connect(
+    _validatedConfig: ScriptConfig,
   ): Promise<ConnectedClient<ScriptTransportClient>> {
     const client: ScriptTransportClient = {
       exec: async (request: ScriptRequest): Promise<ScriptResultType> => {

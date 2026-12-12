@@ -1,0 +1,1114 @@
+{
+  "pluginId": "backstage",
+  "procedures": {
+    "acceptSuggestedLink": {
+      "input": {
+        "properties": {
+          "entityRef": {
+            "maxLength": 256,
+            "minLength": 1,
+            "type": "string"
+          },
+          "location": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "type": "string"
+          },
+          "systemId": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "entityRef",
+          "systemId",
+          "location"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "entityRef": {
+            "maxLength": 256,
+            "minLength": 1,
+            "type": "string"
+          },
+          "ignored": {
+            "type": "boolean"
+          },
+          "ignoredAt": {
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+            "type": "string"
+          },
+          "ignoredBy": {
+            "maxLength": 256,
+            "minLength": 1,
+            "type": "string"
+          },
+          "location": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "type": "string"
+          },
+          "provenance": {
+            "enum": [
+              "annotation",
+              "imported",
+              "suggestion"
+            ],
+            "type": "string"
+          },
+          "sourceUrl": {
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "systemId": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          },
+          "systemName": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "entityRef",
+          "systemId",
+          "systemName",
+          "provenance",
+          "location",
+          "ignored"
+        ],
+        "type": "object"
+      }
+    },
+    "applyTeamSync": {
+      "input": {
+        "properties": {
+          "providerId": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "providerId"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "added": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "created": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "orphanTeamIds": {
+            "items": {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "removed": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "unresolvedMembers": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "teamName": {
+                  "maxLength": 200,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "userRef": {
+                  "maxLength": 256,
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "teamName",
+                "userRef"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "updated": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "created",
+          "updated",
+          "added",
+          "removed",
+          "orphanTeamIds",
+          "unresolvedMembers"
+        ],
+        "type": "object"
+      }
+    },
+    "confirmIdentityMapping": {
+      "input": {
+        "properties": {
+          "backstageKey": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "type": "string"
+          },
+          "checkstackProvider": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          },
+          "matches": {
+            "items": {
+              "properties": {
+                "key": {
+                  "maxLength": 2000,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "userId": {
+                  "maxLength": 128,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "userRef": {
+                  "maxLength": 256,
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "userRef",
+                "userId",
+                "key"
+              ],
+              "type": "object"
+            },
+            "maxItems": 1000,
+            "minItems": 1,
+            "type": "array"
+          },
+          "method": {
+            "enum": [
+              "directory",
+              "same-idp"
+            ],
+            "type": "string"
+          },
+          "providerId": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "providerId",
+          "matches"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "confirmed": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "skipped": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "confirmed",
+          "skipped"
+        ],
+        "type": "object"
+      }
+    },
+    "getLinkReviewEntry": {
+      "input": {
+        "properties": {
+          "entityRef": {
+            "maxLength": 256,
+            "minLength": 1,
+            "type": "string"
+          },
+          "systemId": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "entityRef",
+          "systemId"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "anyOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "entityRef": {
+                "maxLength": 256,
+                "minLength": 1,
+                "type": "string"
+              },
+              "ignored": {
+                "type": "boolean"
+              },
+              "ignoredAt": {
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+                "type": "string"
+              },
+              "ignoredBy": {
+                "maxLength": 256,
+                "minLength": 1,
+                "type": "string"
+              },
+              "location": {
+                "maxLength": 2000,
+                "minLength": 1,
+                "type": "string"
+              },
+              "provenance": {
+                "enum": [
+                  "annotation",
+                  "imported",
+                  "suggestion"
+                ],
+                "type": "string"
+              },
+              "sourceUrl": {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              "systemId": {
+                "maxLength": 128,
+                "minLength": 1,
+                "type": "string"
+              },
+              "systemName": {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              }
+            },
+            "required": [
+              "entityRef",
+              "systemId",
+              "systemName",
+              "provenance",
+              "location",
+              "ignored"
+            ],
+            "type": "object"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      }
+    },
+    "listImportProviders": {
+      "input": null,
+      "operationType": "query",
+      "output": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "name": {
+              "maxLength": 200,
+              "type": "string"
+            },
+            "target": {
+              "maxLength": 2000,
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "name",
+            "target"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      }
+    },
+    "listLinkReview": {
+      "input": null,
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "claims": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "entityRef": {
+                  "maxLength": 256,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "ignored": {
+                  "type": "boolean"
+                },
+                "ignoredAt": {
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+                  "type": "string"
+                },
+                "ignoredBy": {
+                  "maxLength": 256,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "location": {
+                  "maxLength": 2000,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "provenance": {
+                  "enum": [
+                    "annotation",
+                    "imported",
+                    "suggestion"
+                  ],
+                  "type": "string"
+                },
+                "sourceUrl": {
+                  "maxLength": 2000,
+                  "type": "string"
+                },
+                "systemId": {
+                  "maxLength": 128,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "systemName": {
+                  "maxLength": 200,
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "entityRef",
+                "systemId",
+                "systemName",
+                "provenance",
+                "location",
+                "ignored"
+              ],
+              "type": "object"
+            },
+            "maxItems": 100,
+            "type": "array"
+          },
+          "ignored": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "entityRef": {
+                  "maxLength": 256,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "ignored": {
+                  "type": "boolean"
+                },
+                "ignoredAt": {
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+                  "type": "string"
+                },
+                "ignoredBy": {
+                  "maxLength": 256,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "location": {
+                  "maxLength": 2000,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "provenance": {
+                  "enum": [
+                    "annotation",
+                    "imported",
+                    "suggestion"
+                  ],
+                  "type": "string"
+                },
+                "sourceUrl": {
+                  "maxLength": 2000,
+                  "type": "string"
+                },
+                "systemId": {
+                  "maxLength": 128,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "systemName": {
+                  "maxLength": 200,
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "entityRef",
+                "systemId",
+                "systemName",
+                "provenance",
+                "location",
+                "ignored"
+              ],
+              "type": "object"
+            },
+            "maxItems": 100,
+            "type": "array"
+          },
+          "suggestions": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "entityRef": {
+                  "maxLength": 256,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "reason": {
+                  "enum": [
+                    "same-repo-url",
+                    "similar-name"
+                  ],
+                  "type": "string"
+                },
+                "systemId": {
+                  "maxLength": 128,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "systemName": {
+                  "maxLength": 200,
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "entityRef",
+                "systemId",
+                "systemName",
+                "reason"
+              ],
+              "type": "object"
+            },
+            "maxItems": 100,
+            "type": "array"
+          }
+        },
+        "required": [
+          "claims",
+          "suggestions",
+          "ignored"
+        ],
+        "type": "object"
+      }
+    },
+    "previewIdentityMapping": {
+      "input": {
+        "properties": {
+          "backstageKey": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "type": "string"
+          },
+          "checkstackProvider": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          },
+          "method": {
+            "enum": [
+              "directory",
+              "same-idp"
+            ],
+            "type": "string"
+          },
+          "providerId": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "providerId",
+          "backstageKey",
+          "checkstackProvider"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "ambiguous": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "key": {
+                  "maxLength": 2000,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "userIds": {
+                  "items": {
+                    "maxLength": 128,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "userRefs": {
+                  "items": {
+                    "maxLength": 256,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "type": "array"
+                }
+              },
+              "required": [
+                "key",
+                "userRefs",
+                "userIds"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "counts": {
+            "additionalProperties": false,
+            "properties": {
+              "ambiguous": {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              "matched": {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              "noAccount": {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "matched",
+              "ambiguous",
+              "noAccount"
+            ],
+            "type": "object"
+          },
+          "matched": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "key": {
+                  "maxLength": 2000,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "userId": {
+                  "maxLength": 128,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "userRef": {
+                  "maxLength": 256,
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "userRef",
+                "userId",
+                "key"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "method": {
+            "enum": [
+              "directory",
+              "same-idp"
+            ],
+            "type": "string"
+          },
+          "summary": {
+            "maxLength": 500,
+            "minLength": 1,
+            "type": "string"
+          },
+          "unmatchedBackstage": {
+            "items": {
+              "maxLength": 256,
+              "minLength": 1,
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "method",
+          "counts",
+          "matched",
+          "ambiguous",
+          "unmatchedBackstage",
+          "summary"
+        ],
+        "type": "object"
+      }
+    },
+    "previewImport": {
+      "input": {
+        "properties": {
+          "providerId": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "providerId"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "ok": {
+            "type": "boolean"
+          },
+          "plan": {
+            "anyOf": [
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "create": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "action": {
+                          "enum": [
+                            "create",
+                            "update"
+                          ],
+                          "type": "string"
+                        },
+                        "entityRef": {
+                          "maxLength": 256,
+                          "minLength": 1,
+                          "type": "string"
+                        },
+                        "sourceUrl": {
+                          "format": "uri",
+                          "maxLength": 2000,
+                          "type": "string"
+                        },
+                        "summary": {
+                          "maxLength": 500,
+                          "minLength": 1,
+                          "type": "string"
+                        },
+                        "systemKey": {
+                          "maxLength": 256,
+                          "minLength": 1,
+                          "type": "string"
+                        },
+                        "systemName": {
+                          "maxLength": 256,
+                          "minLength": 1,
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "entityRef",
+                        "systemName",
+                        "systemKey",
+                        "action",
+                        "summary"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "orphan": {
+                    "items": {
+                      "maxLength": 256,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
+                  "summary": {
+                    "maxLength": 500,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "update": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "action": {
+                          "enum": [
+                            "create",
+                            "update"
+                          ],
+                          "type": "string"
+                        },
+                        "entityRef": {
+                          "maxLength": 256,
+                          "minLength": 1,
+                          "type": "string"
+                        },
+                        "sourceUrl": {
+                          "format": "uri",
+                          "maxLength": 2000,
+                          "type": "string"
+                        },
+                        "summary": {
+                          "maxLength": 500,
+                          "minLength": 1,
+                          "type": "string"
+                        },
+                        "systemKey": {
+                          "maxLength": 256,
+                          "minLength": 1,
+                          "type": "string"
+                        },
+                        "systemName": {
+                          "maxLength": 256,
+                          "minLength": 1,
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "entityRef",
+                        "systemName",
+                        "systemKey",
+                        "action",
+                        "summary"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "create",
+                  "update",
+                  "orphan",
+                  "summary"
+                ],
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "ok",
+          "plan",
+          "error"
+        ],
+        "type": "object"
+      }
+    },
+    "previewTeamSync": {
+      "input": {
+        "properties": {
+          "providerId": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "providerId"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "orphanTeamIds": {
+            "items": {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "summary": {
+            "maxLength": 500,
+            "minLength": 1,
+            "type": "string"
+          },
+          "teams": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "action": {
+                  "enum": [
+                    "create",
+                    "update"
+                  ],
+                  "type": "string"
+                },
+                "addMembers": {
+                  "items": {
+                    "maxLength": 128,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "groupRef": {
+                  "maxLength": 256,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "mappedTeamId": {
+                  "maxLength": 128,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "mappingSource": {
+                  "enum": [
+                    "map",
+                    "name",
+                    "fallback",
+                    "new"
+                  ],
+                  "type": "string"
+                },
+                "removeMembers": {
+                  "items": {
+                    "maxLength": 128,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "summary": {
+                  "maxLength": 500,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "teamId": {
+                  "maxLength": 128,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "teamName": {
+                  "maxLength": 200,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "unresolvedMembers": {
+                  "items": {
+                    "maxLength": 256,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "type": "array"
+                }
+              },
+              "required": [
+                "groupRef",
+                "teamName",
+                "action",
+                "mappingSource",
+                "addMembers",
+                "removeMembers",
+                "unresolvedMembers",
+                "summary"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "teams",
+          "orphanTeamIds",
+          "summary"
+        ],
+        "type": "object"
+      }
+    },
+    "rejectEntityLink": {
+      "input": {
+        "properties": {
+          "entityRef": {
+            "maxLength": 256,
+            "minLength": 1,
+            "type": "string"
+          },
+          "reason": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "type": "string"
+          },
+          "systemId": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "entityRef",
+          "systemId"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "ignored": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ignored"
+        ],
+        "type": "object"
+      }
+    },
+    "reportEntityLink": {
+      "input": {
+        "properties": {
+          "entityRef": {
+            "maxLength": 256,
+            "minLength": 1,
+            "type": "string"
+          },
+          "location": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "type": "string"
+          },
+          "systemId": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "entityRef",
+          "systemId",
+          "location"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "stored": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "stored"
+        ],
+        "type": "object"
+      }
+    },
+    "restoreEntityLink": {
+      "input": {
+        "properties": {
+          "entityRef": {
+            "maxLength": 256,
+            "minLength": 1,
+            "type": "string"
+          },
+          "systemId": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "entityRef",
+          "systemId"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "restored": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "restored"
+        ],
+        "type": "object"
+      }
+    }
+  },
+  "version": 1
+}

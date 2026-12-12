@@ -7,14 +7,14 @@ The Jira integration can do more than file tickets: it can also watch a Jira pro
 
 ## Before you start
 
-- A Jira connection under **Settings > Integrations** (Jira Cloud or Data Center). The connection's account needs **Browse projects** permission on every project you want to watch.
+- A Jira connection under **Settings > Organization > Integrations** (Jira Cloud or Data Center). The connection's account needs **Browse projects** permission on every project you want to watch.
 - An automation service account (`runAs`) with the permissions for the actions you run, for example creating, updating and resolving incidents.
 
 ## Quick start: the "Mirror Jira issues as incidents" template
 
 1. Open **Automations**, click **New automation**, and pick **Mirror Jira issues as incidents** from the template gallery.
-2. Open the single **Jira Issue Lifecycle** trigger and choose your Jira connection and project. Adjust the label (`checkstack` by default) and, optionally, pick components. You set the filter once; the whole lifecycle uses it.
-3. On **Create Incident**, pick the affected systems and the severity.
+2. Open the single **Jira issue lifecycle** trigger and choose your Jira connection and project. Adjust the label (`checkstack` by default) and, optionally, pick components. You set the filter once; the whole lifecycle uses it.
+3. On **Create incident**, pick the affected systems and the severity.
 4. Choose the service account and save.
 
 From then on, each matching Jira issue gets exactly one incident:
@@ -28,12 +28,12 @@ From then on, each matching Jira issue gets exactly one incident:
 
 ## What happens, step by step
 
-Here is one ticket's life with the template running (project `OPS`, label `checkstack`, **Exclude Done** on):
+Here is one ticket's life with the template running (project `OPS`, label `checkstack`, **Exclude done issues** on):
 
-1. Someone creates **OPS-42** "Checkout returns 502" with the label `checkstack`. Within a minute, Checkstack sees the new issue. The **Jira Issue Lifecycle** trigger fires with `trigger.payload.lifecycle` = `opened`. The run takes the `opened` branch, and the step `open_incident` creates the incident "OPS-42: Checkout returns 502".
-2. Someone moves OPS-42 to **In Progress** and edits the summary. The next poll sees the change. The trigger fires with `lifecycle` = `updated`, and `trigger.payload.changes.fields` lists `status, summary`. The run takes the `updated` branch. `artifacts.open_incident.incident.incidentId` is the incident from step 1, so the update lands on it.
+1. Someone creates **OPS-42** "Checkout returns 502" with the label `checkstack`. Within a minute, Checkstack sees the new issue. The **Jira issue lifecycle** trigger fires with `trigger.payload.lifecycle` = `opened`. The run takes the `opened` branch, and the step `open_incident` creates the incident "OPS-42: Checkout returns 502".
+2. Someone moves OPS-42 to **In progress** and edits the summary. The next poll sees the change. The trigger fires with `lifecycle` = `updated`, and `trigger.payload.changes.fields` lists `status, summary`. Its first step `mirrored` finds the open incident step 1 created for OPS-42, so `artifacts.mirrored.incident.incidentId` is that incident and the `updated` branch posts the update to it.
 3. Someone adds a comment. Comments are not a tracked field, so nothing happens.
-4. Someone closes OPS-42. With **Exclude Done**, a closed issue no longer matches, so the trigger fires with `lifecycle` = `closed`. The run resolves the incident from step 1.
+4. Someone closes OPS-42. With **Exclude done issues**, a closed issue no longer matches, so the trigger fires with `lifecycle` = `closed`. The run resolves the incident from step 1.
 
 Each run is listed under the automation's **Runs**, with the trigger payload (including `lifecycle` and `changes`) and every step's result.
 
@@ -49,61 +49,70 @@ Checkstack **polls** Jira. Nothing has to be configured on the Jira side, and it
 
 ## The triggers
 
-All triggers live in the **Jira** category of the trigger picker and share the same filter:
+All triggers (named **Jira issue created**, **Jira issue lifecycle** and so on) live in the **Jira** category of the trigger picker and share the same filter:
 
 | Field | Meaning |
 |-------|---------|
 | Jira connection | The connection to watch through. |
-| Jira project | The project to watch. |
+| Project | The project to watch. |
 | Components | Optional. The issue must have at least one of these components. |
 | Labels | Optional. The issue must carry these labels ("Stichwörter"). Matching ignores case. |
 | Label match | With several labels: `any` (default) or `all` of them. |
-| Exclude Done | Optional. Treat issues in a Done status as not matching, so closing an issue counts as it stopping to match. |
+| Exclude done issues | Optional. Treat issues in a Done status as not matching, so closing an issue counts as it stopping to match. |
 
 | Trigger | Fires when |
 |---------|-----------|
 | `integration-jira.issue_lifecycle` | **One trigger for the whole lifecycle.** Fires whenever one of the next three would, and tells the run which through `trigger.payload.lifecycle`: `opened` (started matching), `updated` (changed while matching) or `closed` (stopped matching). Configure the filter once and branch on the phase. |
 | `integration-jira.issue_created` | A new issue is created that matches the filter. |
-| `integration-jira.issue_matched` | An issue **starts** matching: it was created matching, a label or component was added, or (with **Exclude Done**) it was reopened. |
+| `integration-jira.issue_matched` | An issue **starts** matching: it was created matching, a label or component was added, or (with **Exclude done issues**) it was reopened. |
 | `integration-jira.issue_updated` | A tracked field changes on an issue that matched before **and** still matches. Optionally only for one field (for example `status`). |
-| `integration-jira.issue_unmatched` | An issue **stops** matching: a label or component was removed, it was closed (with **Exclude Done**), it moved to another project, or it was deleted. |
+| `integration-jira.issue_unmatched` | An issue **stops** matching: a label or component was removed, it was closed (with **Exclude done issues**), it moved to another project, or it was deleted. |
 | `integration-jira.issue_status_changed` | A matching issue moves to another status. Optionally only into a status category (`new`, `indeterminate`, `done`) or an exact status name. |
 | `integration-jira.issue_deleted` | A matching issue was deleted. |
 
 > [!TIP]
-> **Started Matching**, **Updated** and **Stopped Matching** never fire for the same change. The edit that adds the label opens the incident; it does not also post an "updated" message. **Jira Issue Lifecycle** combines the three into one trigger, which is the easiest way to model an issue's lifecycle.
+> **Jira issue started matching**, **Jira issue updated** and **Jira issue stopped matching** never fire for the same change. The edit that adds the label opens the incident; it does not also post an "updated" message. **Jira issue lifecycle** combines the three into one trigger, which is the easiest way to model an issue's lifecycle.
 
-## Reference the incident an earlier run created
+## Find the incident an earlier run created
 
-Every Jira trigger runs in the context of its issue (`<connectionId>:<issueKey>`). When a run starts, `artifacts.<stepId>` already holds what that step produced **for the same issue in an earlier run** of this automation. So in the run for "OPS-42 was updated", the incident the "OPS-42 opened" run created is simply:
+Every Jira trigger runs in the context of its issue (`<connectionId>:<issueKey>`), and the incident artifact the `opened` run records is keyed by it. Each later run starts with a **Find artifact** step that looks up the open incident for THIS issue:
 
 ```yaml
-incidentId: "{{ artifacts.open_incident.incident.incidentId }}"
+- id: mirrored
+  find_artifact:
+    type: incident.incident
+    key: "{{ trigger.payload.contextKey }}"
+    state: open
 ```
 
-Read it as "the `incident` that step `open_incident` produced". You don't search for the incident or store its id anywhere, and issues never see each other's incidents. The editor helps at every point:
+The incident is then `artifacts.mirrored.incident.incidentId`. You don't search Jira or store the id anywhere, and issues never see each other's incidents. Because an incident artifact closes when the incident is resolved, an issue whose incident someone already resolved in Checkstack gets no further updates. See [Continue work across runs](/checkstack/user-guide/concepts/automations/#continue-work-across-runs).
 
-- A producing step's card shows where its output lives, for example **Create Incident · create → artifacts.open_incident**.
-- Type a field name such as `incidentId` in any field or condition and the autocomplete offers `artifacts.open_incident.incident.incidentId`. Below the list it says where the value comes from: *From step "Create Incident" in an earlier run for the same issue (empty until that step has run for it).*
-- The **fx** variable picker shows the same note on every artifact field.
+The editor helps at every point:
 
-Any step can use these references: post a Jira comment linking the incident, notify someone, or branch on whether the issue already has an incident:
+- The find step's card shows where its match lives, for example `{{ artifacts.mirrored.incident }}`.
+- Type a field name such as `incidentId` in any field or condition and the autocomplete offers `artifacts.mirrored.incident.incidentId`, marked *Found by step "mirrored"*.
+- **Explain run** shows what the find searched and which incident it matched.
+
+Any step can use the reference: post a Jira comment linking the incident, notify someone, or branch on whether the issue has an open incident:
 
 ```yaml
 - choose:
-    - when: "trigger.payload.lifecycle == 'updated' && artifacts.open_incident.incident.incidentId"
+    - when: "trigger.payload.lifecycle == 'updated' && artifacts.mirrored.incident.incidentId"
       sequence:
         - id: post_update
           action: incident.add_update
           config:
-            incidentId: "{{ artifacts.open_incident.incident.incidentId }}"
+            incidentId: "{{ artifacts.mirrored.incident.incidentId }}"
             message: "Jira {{ trigger.payload.issueKey }} changed ({{ trigger.payload.changes.fields | join(', ') }})."
 ```
 
 > [!IMPORTANT]
-> Guard with `&& artifacts.<id>...` (truthiness), not `!= null`. A reference to an artifact that does not exist yet evaluates to `undefined`, and `undefined != null` is `true` in automation expressions.
+> Guard with `&& artifacts.<id>...` (truthiness), not `!= null`. A find that matched nothing leaves the reference empty, which evaluates to `undefined`, and `undefined != null` is `true` in automation expressions.
 
 The guard also covers issues that already matched before the automation existed: they have no incident, so their updates and closing are skipped instead of failing.
+
+> [!NOTE]
+> Automations written before **Find artifact** existed reference `artifacts.open_incident.incident.incidentId` directly: a run still starts with what each step produced for the same issue in an earlier run. That keeps working; the find is clearer and skips incidents that are already resolved.
 
 ## The full automation
 
@@ -118,6 +127,11 @@ triggers:
     event: integration-jira.issue_lifecycle
     config: { connectionId: <jira-connection-id>, projectKey: OPS, labels: [{ label: checkstack }], labelMatch: any, excludeDone: true }
 actions:
+  - id: mirrored
+    find_artifact:
+      type: incident.incident
+      key: "{{ trigger.payload.contextKey }}"
+      state: open
   - choose:
       - when: "trigger.payload.lifecycle == 'opened'"
         sequence:
@@ -129,19 +143,19 @@ actions:
               severity: major
               systemIds: [<system-id>]
               initialMessage: "Opened from Jira issue {{ trigger.payload.issueKey }} ({{ trigger.payload.status }})."
-      - when: "trigger.payload.lifecycle == 'updated' && artifacts.open_incident.incident.incidentId"
+      - when: "trigger.payload.lifecycle == 'updated' && artifacts.mirrored.incident.incidentId"
         sequence:
           - id: post_update
             action: incident.add_update
             config:
-              incidentId: "{{ artifacts.open_incident.incident.incidentId }}"
+              incidentId: "{{ artifacts.mirrored.incident.incidentId }}"
               message: "Jira {{ trigger.payload.issueKey }} changed ({{ trigger.payload.changes.fields | join(', ') }}). Status: {{ trigger.payload.status }}."
-      - when: "trigger.payload.lifecycle == 'closed' && artifacts.open_incident.incident.incidentId"
+      - when: "trigger.payload.lifecycle == 'closed' && artifacts.mirrored.incident.incidentId"
         sequence:
           - id: resolve
             action: incident.resolve
             config:
-              incidentId: "{{ artifacts.open_incident.incident.incidentId }}"
+              incidentId: "{{ artifacts.mirrored.incident.incidentId }}"
               message: "Jira issue {{ trigger.payload.issueKey }} was closed, deleted, or no longer matches."
 ```
 
@@ -154,7 +168,7 @@ Use these fields in templates (`{{ trigger.payload.issueKey }}`) and conditions 
 | Field | Description |
 |-------|-------------|
 | `event` | `created`, `updated` or `deleted`. |
-| `lifecycle` | Only on **Jira Issue Lifecycle**: `opened`, `updated` or `closed` for this automation's filter. |
+| `lifecycle` | Only on **Jira issue lifecycle**: `opened`, `updated` or `closed` for this automation's filter. |
 | `issueKey`, `issueUrl`, `projectKey`, `summary`, `status` | The issue at a glance. |
 | `issue` | The full current state: `labels`, `components`, `status`, `statusCategory`, `issueType`, `priority`, `assignee`, `createdAt`, `updatedAt`. For a deleted issue, its last known state. |
 | `previous` | The same shape as of the previous poll, or `null` for a new issue. |

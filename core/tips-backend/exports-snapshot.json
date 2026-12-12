@@ -1,0 +1,12 @@
+{
+  "package": "@checkstack/tips-backend",
+  "hasExportsMap": false,
+  "entryPoints": {
+    ".": {
+      "TourChapterExtensionPoint": "interface",
+      "default": "const",
+      "tourChapterExtensionPoint": "const"
+    }
+  },
+  "patterns": []
+}

@@ -34,7 +34,7 @@ export default createBackendPlugin({
         const store = createS3BlobStore(loaded.config);
         env
           .getExtensionPoint(blobStoreExtensionPoint)
-          .registerBlobStore(store, pluginMetadata);
+          .register(store);
         logger.debug(
           `📦 Registered "${S3_BLOB_STORE_ID}" script-package blob store (bucket "${loaded.config.bucket}").`,
         );

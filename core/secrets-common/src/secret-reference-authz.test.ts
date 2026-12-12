@@ -1,11 +1,12 @@
 import { describe, it, expect } from "bun:test";
+import { flattenAccessRules } from "@checkstack/common";
 import {
   SECRET_USE_ACCESS_RULE_ID,
   authorizeSecretReferences,
   collectSecretReferenceNames,
   findAddedSecretReferences,
 } from "./secret-reference-authz";
-import { secretsAccessRules } from "./access";
+import { secretsAccess } from "./access";
 
 const teamUser = { type: "user", accessRules: ["healthcheck.healthcheck.read"] };
 const secretUser = { type: "user", accessRules: [SECRET_USE_ACCESS_RULE_ID] };
@@ -13,11 +14,12 @@ const admin = { type: "user", accessRules: ["*"] };
 const service = { type: "service" };
 
 describe("SECRET_USE_ACCESS_RULE_ID", () => {
-  it("is the qualified secrets.secret.use.manage rule and is registered, not default", () => {
-    expect(SECRET_USE_ACCESS_RULE_ID).toBe("secrets.secret.use.manage");
-    const rule = secretsAccessRules.find((r) => r.id === "secret.use.manage");
+  it("is the qualified secrets.secret-reference.operate rule and is registered and not public", () => {
+    expect(SECRET_USE_ACCESS_RULE_ID).toBe("secrets.secret-reference.operate");
+    const rule = flattenAccessRules(secretsAccess).find(
+      (r) => r.id === "secret-reference.operate",
+    );
     expect(rule).toBeDefined();
-    expect(rule?.isDefault).toBeFalsy();
     expect(rule?.isPublic).toBeFalsy();
   });
 });
@@ -91,7 +93,19 @@ describe("authorizeSecretReferences", () => {
     }
   });
 
-  it("allows a team-only caller holding secrets.secret.use.manage", () => {
+
+  it("does not let managing secrets imply using them in configuration", () => {
+    expect(
+      authorizeSecretReferences({
+        principal: { type: "user", accessRules: ["secrets.secret.manage"] },
+        holdsGlobalManage: false,
+        previous: undefined,
+        next,
+      }).allowed,
+    ).toBe(false);
+  });
+
+  it("allows a team-only caller holding secrets.secret-reference.operate", () => {
     expect(
       authorizeSecretReferences({
         principal: secretUser,

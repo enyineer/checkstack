@@ -42,7 +42,7 @@ export const WidgetPickerDialog: React.FC<{
                 "flex items-start gap-3 rounded-lg border border-border bg-card p-3 text-left hover:border-primary/60",
               )}
             >
-              <span className="rounded-md bg-primary/10 p-1.5 text-primary">
+              <span className="rounded-md bg-surface-inset p-1.5 text-foreground">
                 <Icon className="h-4 w-4" />
               </span>
               <span className="min-w-0 flex-1">

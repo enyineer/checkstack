@@ -1,14 +1,23 @@
 import { describe, expect, it } from "bun:test";
 import type { AuthUser, RpcClient } from "@checkstack/backend-api";
-import type { Dashboard } from "@checkstack/dashboards-common";
-import { ToolValidationError } from "@checkstack/ai-backend";
+import { BUILTIN_VISUALIZATION_SPECS, type Dashboard } from "@checkstack/dashboards-common";
+import { MAX_TOOL_RESULT_CHARS, ToolValidationError } from "@checkstack/ai-backend";
 import { createBuildingBlocksRegistry } from "../building-blocks";
-import { describeBuildingBlocks } from "./building-blocks-tool";
-import { createDashboardsProposeTool, type DashboardsProposeInput } from "./propose-tool";
+import {
+  describeBuildingBlockDetails,
+  describeBuildingBlocks,
+} from "./building-blocks-tool";
+import {
+  createDashboardsProposeTool,
+  publicAccessWarnings,
+  type DashboardsProposeInput,
+} from "./propose-tool";
+import { defineCapabilities } from "@checkstack/common";
 import { buildDashboardsGuidance } from "./guidance";
 import { createInspectDashboardTool } from "./inspect-tool";
 import { appBaseUrl } from "./view-links";
 import { metricPanel, testRegistry } from "./test-fixtures";
+import { stubRpcClient } from "@checkstack/test-utils-backend";
 
 const principal = { type: "user", id: "u1" } as unknown as AuthUser;
 
@@ -30,7 +39,7 @@ function clientWith({
       return dashboard;
     },
   };
-  return { forPlugin: () => api } as unknown as RpcClient;
+  return stubRpcClient({ forPlugin: () => api });
 }
 
 const existing: Dashboard = {
@@ -48,6 +57,74 @@ const existing: Dashboard = {
   settings: { timeRange: { from: "now-6h", to: "now" }, refreshSeconds: 0 },
 };
 
+describe("describeBuildingBlocks: what each data source needs", () => {
+  it("names the capabilities a viewer needs, as the data source declares them", () => {
+    const capabilities = Object.values(
+      defineCapabilities(
+        { pluginId: "metricstream" },
+        {
+          view: {
+            title: "View metric streams",
+            description: "See metrics.",
+            level: "view",
+            rules: [],
+          },
+        },
+      ),
+    );
+    const blocks = describeBuildingBlocks({
+      registry: testRegistry(),
+      capabilities,
+    });
+    expect(blocks.dataSources[0].requiredCapabilities).toEqual([
+      { id: "metricstream.view", title: "View metric streams", publicSafe: false },
+    ]);
+  });
+});
+
+describe("propose: public dashboards", () => {
+  it("warns (never blocks) about data sources a guest cannot use", async () => {
+    const api = {
+      getPublicAccessGaps: async () => ({
+        gaps: [
+          {
+            source: "metricstream.metric",
+            label: "Metrics",
+            missing: [
+              { capabilityId: "metricstream.view", title: "View metric streams", publicSafe: false },
+            ],
+          },
+        ],
+      }),
+    };
+    const warnings = await publicAccessWarnings({
+      rpcClient: stubRpcClient({ forPlugin: () => api }),
+      panels: [metricPanel({ id: "p1" })],
+    });
+    expect(warnings).toEqual([
+      {
+        path: "visibility",
+        message:
+          "Metrics: guests need View metric streams (cannot be granted to guests).",
+      },
+    ]);
+  });
+
+  it("skips the advice when the check itself fails", async () => {
+    const api = {
+      getPublicAccessGaps: async () => {
+        throw new Error("boom");
+      },
+    };
+    expect(
+      await publicAccessWarnings({
+        rpcClient: stubRpcClient({ forPlugin: () => api }),
+        panels: [metricPanel({ id: "p1" })],
+      }),
+    ).toEqual([]);
+  });
+});
+
 describe("describeBuildingBlocks", () => {
   it("lists visualizations, data sources with JSON schemas and widgets", () => {
     const blocks = describeBuildingBlocks({ registry: testRegistry() });
@@ -57,18 +134,23 @@ describe("describeBuildingBlocks", () => {
     expect(types).toContain("dashboards.section");
     const [source] = blocks.dataSources;
     expect(source.dataSourceId).toBe("metricstream.metric");
-    expect(source.querySchema).toMatchObject({ type: "object" });
+    // The query schema and how to fill it come from the detail call.
+    const [detail] =
+      describeBuildingBlockDetails({ registry: testRegistry(), dataSourceId: "metricstream.metric" })
+        .dataSources ?? [];
+    expect(detail.querySchema).toMatchObject({ type: "object" });
     // Placeholders render to the names chat and MCP clients call.
-    expect(source.howToFill).toContain("metricstream_listStreamsForSystem");
-    expect(source.howToFill).not.toContain("{{tool:");
+    expect(detail.howToFill).toContain("metricstream_listStreamsForSystem");
+    expect(detail.howToFill).not.toContain("{{tool:");
     expect(blocks.widgets?.available.map((w) => w.widgetId)).toContain(
       "dashboard.system-health",
     );
   });
 
   it("narrows to one data source", () => {
-    const blocks = describeBuildingBlocks({ registry: testRegistry(), dataSourceId: "metricstream.metric" });
+    const blocks = describeBuildingBlockDetails({ registry: testRegistry(), dataSourceId: "metricstream.metric" });
     expect(Object.keys(blocks)).toEqual(["dataSources"]);
+    expect(blocks.dataSources?.[0]?.querySchema).toMatchObject({ type: "object" });
   });
 });
 
@@ -210,6 +292,101 @@ describe("dashboards guidance", () => {
       "dashboards.inspect",
     ]) {
       expect(section.body).toContain(`{{tool:${tool}}}`);
+    }
+  });
+
+  it("describes thresholds as statuses and bar gauges as segmented", () => {
+    const [section] = buildDashboardsGuidance();
+    expect(section.body).toContain("ok = up, warn = degraded, down = down");
+    expect(section.body).toContain("segmented");
+    expect(section.body).not.toMatch(/gradient|primary|brand/i);
+  });
+});
+
+describe("building blocks colour vocabulary", () => {
+  it("explains threshold colours as statuses, with a valid example", () => {
+    const blocks = describeBuildingBlocks({ registry: testRegistry() });
+    expect(blocks.thresholds?.colours).toContain("ok = up");
+    expect(blocks.thresholds?.colours).not.toMatch(/gradient|primary|brand/i);
+    expect(blocks.thresholds?.example.base).toBe("ok");
+  });
+
+  it("calls the bar gauge segmented, never a gradient", () => {
+    const blocks = describeBuildingBlocks({ registry: testRegistry() });
+    const bargauge = blocks.visualizations?.find(
+      (v) => v.type === "dashboards.bargauge",
+    );
+    expect(bargauge?.description).toContain("segmented");
+    const detail = describeBuildingBlockDetails({
+      registry: testRegistry(),
+      visualization: "dashboards.bargauge",
+    });
+    const schema = JSON.stringify(detail.visualizations?.[0]?.optionsSchema);
+    expect(schema).toContain("segmented bars");
+    for (const viz of blocks.visualizations ?? []) {
+      expect(viz.description).not.toMatch(/gradient/i);
+    }
+  });
+});
+
+describe("describeBuildingBlocks: fits a model's result budget", () => {
+  /** The test registry with `count` copies of its data source. */
+  function registryWithSources({ count }: { count: number }) {
+    const registry = createBuildingBlocksRegistry();
+    const [source] = testRegistry().dataSources();
+    for (let i = 0; i < count; i++) {
+      registry.registerDataSource({ ...source, dataSourceId: `plugin${i}.source` });
+    }
+    for (const widget of testRegistry().widgets()) registry.registerWidget(widget);
+    return registry;
+  }
+
+  it("keeps the overview under the default budget with a dozen data sources", () => {
+    // Over MCP the client's context window is unknown, so results are clamped
+    // to MAX_TOOL_RESULT_CHARS. A clamped overview silently dropped panel
+    // types and data sources, and agents then drafted without them.
+    const blocks = describeBuildingBlocks({ registry: registryWithSources({ count: 12 }) });
+    expect(JSON.stringify(blocks).length).toBeLessThan(MAX_TOOL_RESULT_CHARS);
+    expect(blocks.visualizations?.map((v) => v.type)).toContain("dashboards.bargauge");
+  });
+
+  it("lists every panel type with its option names and allowed values", () => {
+    const blocks = describeBuildingBlocks({ registry: testRegistry() });
+    const types = blocks.visualizations?.map((v) => v.type) ?? [];
+    expect(types).toEqual(
+      Object.values(BUILTIN_VISUALIZATION_SPECS).map((s) => s.visualizationId),
+    );
+    const timeseries = blocks.visualizations?.find((v) => v.type === "dashboards.timeseries");
+    expect(timeseries?.options).toContain("style: line|area|bars");
+    expect(timeseries).not.toHaveProperty("optionsSchema");
+  });
+
+  it("describes one panel type in full on request", () => {
+    const blocks = describeBuildingBlockDetails({
+      registry: testRegistry(),
+      visualization: "dashboards.bargauge",
+    });
+    expect(Object.keys(blocks)).toEqual(["visualizations"]);
+    expect(JSON.stringify(blocks.visualizations?.[0]?.optionsSchema)).toContain("displayMode");
+  });
+
+  it("says when a requested id does not exist", () => {
+    const blocks = describeBuildingBlockDetails({
+      registry: testRegistry(),
+      visualization: "dashboards.pie",
+      dataSourceId: "nope.source",
+    });
+    expect(blocks.notFound).toContain('panel type "dashboards.pie"');
+    expect(blocks.notFound).toContain('data source "nope.source"');
+  });
+
+  it("every detail answer fits the budget too", () => {
+    for (const spec of Object.values(BUILTIN_VISUALIZATION_SPECS)) {
+      const blocks = describeBuildingBlockDetails({
+        registry: testRegistry(),
+        visualization: spec.visualizationId,
+      });
+      expect(JSON.stringify(blocks).length).toBeLessThan(MAX_TOOL_RESULT_CHARS);
     }
   });
 });

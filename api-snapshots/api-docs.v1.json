@@ -1,0 +1,639 @@
+{
+  "pluginId": "api-docs",
+  "procedures": {
+    "getEndpoint": {
+      "input": {
+        "properties": {
+          "plugin": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          },
+          "procedure": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "plugin",
+          "procedure"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "accessRules": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "authorization": {
+            "additionalProperties": false,
+            "properties": {
+              "globalRules": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "handlerNote": {
+                "type": "string"
+              },
+              "instance": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "summary": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "summary",
+              "globalRules",
+              "instance"
+            ],
+            "type": "object"
+          },
+          "effect": {
+            "enum": [
+              "read",
+              "mutate",
+              "destructive"
+            ],
+            "type": "string"
+          },
+          "errors": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "code": {
+                  "type": "string"
+                },
+                "when": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "code",
+                "when"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "exampleInput": {},
+          "exampleOutput": {},
+          "externallyAccessible": {
+            "type": "boolean"
+          },
+          "gate": {
+            "additionalProperties": false,
+            "properties": {
+              "action": {
+                "enum": [
+                  "read",
+                  "operate",
+                  "manage"
+                ],
+                "type": "string"
+              },
+              "alsoAcceptCreatorOf": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "kind": {
+                "enum": [
+                  "none",
+                  "open",
+                  "global",
+                  "idParam",
+                  "create",
+                  "typeScoped",
+                  "parentScope",
+                  "recordScoped"
+                ],
+                "type": "string"
+              },
+              "objectType": {
+                "type": "string"
+              },
+              "parentAction": {
+                "enum": [
+                  "read",
+                  "operate",
+                  "manage"
+                ],
+                "type": "string"
+              },
+              "parentRuleId": {
+                "type": "string"
+              },
+              "parentType": {
+                "type": "string"
+              },
+              "ruleId": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind"
+            ],
+            "type": "object"
+          },
+          "id": {
+            "type": "string"
+          },
+          "idempotent": {
+            "type": "boolean"
+          },
+          "inputEncoding": {
+            "enum": [
+              "query",
+              "body"
+            ],
+            "type": "string"
+          },
+          "inputSchema": {
+            "anyOf": [
+              {
+                "additionalProperties": {},
+                "propertyNames": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "method": {
+            "enum": [
+              "GET",
+              "POST"
+            ],
+            "type": "string"
+          },
+          "notes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "outputSchema": {
+            "anyOf": [
+              {
+                "additionalProperties": {},
+                "propertyNames": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "path": {
+            "type": "string"
+          },
+          "plugin": {
+            "type": "string"
+          },
+          "pluginTitle": {
+            "type": "string"
+          },
+          "procedure": {
+            "type": "string"
+          },
+          "requests": {
+            "additionalProperties": false,
+            "properties": {
+              "curl": {
+                "type": "string"
+              },
+              "fetch": {
+                "type": "string"
+              },
+              "sdk": {
+                "type": "string"
+              },
+              "url": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "url",
+              "curl",
+              "fetch",
+              "sdk"
+            ],
+            "type": "object"
+          },
+          "sdkCall": {
+            "type": "string"
+          },
+          "sideEffects": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "userType": {
+            "enum": [
+              "anonymous",
+              "public",
+              "user",
+              "service",
+              "authenticated"
+            ],
+            "type": "string"
+          },
+          "version": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "plugin",
+          "pluginTitle",
+          "procedure",
+          "version",
+          "method",
+          "path",
+          "summary",
+          "effect",
+          "userType",
+          "externallyAccessible",
+          "accessRules",
+          "gate",
+          "description",
+          "sideEffects",
+          "notes",
+          "errors",
+          "authorization",
+          "inputEncoding",
+          "inputSchema",
+          "outputSchema",
+          "examples",
+          "requests",
+          "sdkCall"
+        ],
+        "type": "object"
+      }
+    },
+    "getOverview": {
+      "input": {},
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "authentication": {
+            "additionalProperties": false,
+            "properties": {
+              "createKeyAt": {
+                "type": "string"
+              },
+              "header": {
+                "type": "string"
+              },
+              "scheme": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "scheme",
+              "header",
+              "createKeyAt"
+            ],
+            "type": "object"
+          },
+          "baseUrl": {
+            "type": "string"
+          },
+          "errorCodes": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "code": {
+                  "type": "string"
+                },
+                "meaning": {
+                  "type": "string"
+                },
+                "status": {
+                  "maximum": 9007199254740991,
+                  "minimum": -9007199254740991,
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "code",
+                "status",
+                "meaning"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "openApiUrl": {
+            "type": "string"
+          },
+          "plugins": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "endpointCount": {
+                  "maximum": 9007199254740991,
+                  "minimum": -9007199254740991,
+                  "type": "integer"
+                },
+                "externalEndpointCount": {
+                  "maximum": 9007199254740991,
+                  "minimum": -9007199254740991,
+                  "type": "integer"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "version": {
+                  "maximum": 9007199254740991,
+                  "minimum": -9007199254740991,
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "id",
+                "title",
+                "version",
+                "endpointCount",
+                "externalEndpointCount"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "restBase": {
+            "type": "string"
+          },
+          "sections": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "body": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "title",
+                "body"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "totals": {
+            "additionalProperties": false,
+            "properties": {
+              "endpoints": {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              "external": {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "endpoints",
+              "external",
+              "deprecated"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "title",
+          "baseUrl",
+          "restBase",
+          "openApiUrl",
+          "authentication",
+          "sections",
+          "errorCodes",
+          "plugins",
+          "totals"
+        ],
+        "type": "object"
+      }
+    },
+    "searchEndpoints": {
+      "input": {
+        "properties": {
+          "effect": {
+            "enum": [
+              "read",
+              "mutate",
+              "destructive"
+            ],
+            "type": "string"
+          },
+          "includeInternal": {
+            "type": "boolean"
+          },
+          "limit": {
+            "maximum": 1000,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "offset": {
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "plugin": {
+            "maxLength": 100,
+            "type": "string"
+          },
+          "query": {
+            "maxLength": 200,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "endpoints": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "accessRules": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "effect": {
+                  "enum": [
+                    "read",
+                    "mutate",
+                    "destructive"
+                  ],
+                  "type": "string"
+                },
+                "externallyAccessible": {
+                  "type": "boolean"
+                },
+                "gate": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "action": {
+                      "enum": [
+                        "read",
+                        "operate",
+                        "manage"
+                      ],
+                      "type": "string"
+                    },
+                    "alsoAcceptCreatorOf": {
+                      "items": {
+                        "type": "string"
+                      },
+                      "type": "array"
+                    },
+                    "kind": {
+                      "enum": [
+                        "none",
+                        "open",
+                        "global",
+                        "idParam",
+                        "create",
+                        "typeScoped",
+                        "parentScope",
+                        "recordScoped"
+                      ],
+                      "type": "string"
+                    },
+                    "objectType": {
+                      "type": "string"
+                    },
+                    "parentAction": {
+                      "enum": [
+                        "read",
+                        "operate",
+                        "manage"
+                      ],
+                      "type": "string"
+                    },
+                    "parentRuleId": {
+                      "type": "string"
+                    },
+                    "parentType": {
+                      "type": "string"
+                    },
+                    "ruleId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ],
+                  "type": "object"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "method": {
+                  "enum": [
+                    "GET",
+                    "POST"
+                  ],
+                  "type": "string"
+                },
+                "path": {
+                  "type": "string"
+                },
+                "plugin": {
+                  "type": "string"
+                },
+                "pluginTitle": {
+                  "type": "string"
+                },
+                "procedure": {
+                  "type": "string"
+                },
+                "summary": {
+                  "type": "string"
+                },
+                "userType": {
+                  "enum": [
+                    "anonymous",
+                    "public",
+                    "user",
+                    "service",
+                    "authenticated"
+                  ],
+                  "type": "string"
+                },
+                "version": {
+                  "maximum": 9007199254740991,
+                  "minimum": -9007199254740991,
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "id",
+                "plugin",
+                "pluginTitle",
+                "procedure",
+                "version",
+                "method",
+                "path",
+                "summary",
+                "effect",
+                "userType",
+                "externallyAccessible",
+                "accessRules",
+                "gate"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "total": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "endpoints"
+        ],
+        "type": "object"
+      }
+    }
+  },
+  "version": 1
+}

@@ -3,31 +3,44 @@ import {
   Label,
   LoadingSpinner,
   Button,
-  Checkbox,
+  FormError,
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-  useToast,
-  toastError,
 } from "@checkstack/ui";
-import { ShieldCheck, AlertCircle, Trash2, Eye, Settings } from "lucide-react";
-import { usePluginClient } from "@checkstack/frontend-api";
+import { ShieldCheck, AlertCircle, Trash2 } from "lucide-react";
+import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import { AuthApi } from "@checkstack/auth-common";
+import { extractErrorMessage, type TeamRole } from "@checkstack/common";
+import { Badge } from "@checkstack/ui";
+import { teamRoleLabel } from "../lib/team-roles.logic";
+import { grantName } from "../lib/grant-label.logic";
 import { ResourcePickerCombobox } from "./ResourcePickerCombobox";
+import { TeamRolePicker } from "./TeamRolePicker";
 
 interface Grant {
   resourceType: string;
   resourceId: string;
-  canRead: boolean;
-  canManage: boolean;
+  role: string;
+}
+
+function humanizeType({ resourceType }: { resourceType: string }): string {
+  const noun = (resourceType.split(".").at(-1) ?? resourceType).replaceAll(/[-_]/g, " ");
+  return noun.charAt(0).toUpperCase() + noun.slice(1);
 }
 
 export interface TeamResourceGrantsEditorProps {
   teamId: string;
   /** Whether the current user may change grants (server enforces too). */
   canManage: boolean;
+  /**
+   * Resource types shown elsewhere on the page (the systems the team looks
+   * after). Their grants are left out here, and they are not offered in the
+   * "add" type list.
+   */
+  excludeTypes?: readonly string[];
 }
 
 /**
@@ -44,24 +57,38 @@ const GrantTypeGroup: React.FC<{
   onChanged: () => void;
 }> = ({ teamId, resourceType, label, grants, canManage, onChanged }) => {
   const authClient = usePluginClient(AuthApi);
-  const toast = useToast();
 
-  const { data: nameData } = authClient.resolveResourceNames.useQuery({
-    resourceType,
-    resourceIds: grants.map((g) => g.resourceId),
-  });
+  // Names only label the rows (a neutral fallback: the ids).
+  const nameData = readyData(
+    authClient.resolveResourceNames.useGatedQuery({
+      resourceType,
+      resourceIds: grants.map((g) => g.resourceId),
+    }),
+  );
   const names = nameData?.names ?? {};
+  const missing = new Set(nameData?.missing);
 
   const setAccess = authClient.writeRelation.useMutation({
     onSuccess: onChanged,
-    onError: (e) => toastError(toast, "Failed to update", e),
   });
   const removeAccess = authClient.removeRelation.useMutation({
     onSuccess: onChanged,
-    onError: (e) => toastError(toast, "Failed to revoke", e),
   });
+  // A failed change or revoke is shown under the group (never toast-only).
+  const failedChange = setAccess.error ?? removeAccess.error;
+  const changeError = failedChange
+    ? extractErrorMessage(failedChange, "Could not change this access.")
+    : undefined;
 
-  const nameFor = (id: string) => names[id] ?? id;
+  const nameFor = (id: string) =>
+    grantName({
+      objectId: id,
+      names,
+      missing,
+      loaded: nameData !== undefined,
+      // The group heading is the type's singular label, e.g. "Incident".
+      typeLabel: label,
+    }).text;
 
   return (
     <div className="space-y-1">
@@ -78,22 +105,20 @@ const GrantTypeGroup: React.FC<{
                 {nameFor(g.resourceId)}
               </span>
               {canManage ? (
-                <div className="flex items-center gap-3">
-                  <label className="flex items-center gap-1 text-xs text-muted-foreground">
-                    <Checkbox
-                      checked={g.canManage}
-                      onCheckedChange={(checked) =>
-                        setAccess.mutate({
-                          objectType: resourceType,
-                          objectId: g.resourceId,
-                          teamId,
-                          relation: checked ? "editor" : "viewer",
-                        })
-                      }
-                      aria-label={`${nameFor(g.resourceId)} can change`}
-                    />
-                    <Settings className="h-3 w-3" /> Manage
-                  </label>
+                <div className="flex items-center gap-2">
+                  <TeamRolePicker
+                    value={g.role}
+                    onChange={(role) =>
+                      setAccess.mutate({
+                        objectType: resourceType,
+                        objectId: g.resourceId,
+                        teamId,
+                        relation: role,
+                      })
+                    }
+                    canShare
+                    ariaLabel={`Role on ${nameFor(g.resourceId)}`}
+                  />
                   <Button
                     type="button"
                     variant="ghost"
@@ -111,21 +136,12 @@ const GrantTypeGroup: React.FC<{
                   </Button>
                 </div>
               ) : (
-                <span className="flex items-center gap-1 text-xs text-muted-foreground">
-                  {g.canManage ? (
-                    <>
-                      <Settings className="h-3 w-3" /> Manage
-                    </>
-                  ) : (
-                    <>
-                      <Eye className="h-3 w-3" /> Read
-                    </>
-                  )}
-                </span>
+                <Badge variant="secondary">{teamRoleLabel({ role: g.role })}</Badge>
               )}
             </div>
           ))}
       </div>
+      <FormError>{changeError}</FormError>
     </div>
   );
 };
@@ -138,45 +154,33 @@ const GrantTypeGroup: React.FC<{
  */
 export const TeamResourceGrantsEditor: React.FC<
   TeamResourceGrantsEditorProps
-> = ({ teamId, canManage }) => {
+> = ({ teamId, canManage, excludeTypes = [] }) => {
   const authClient = usePluginClient(AuthApi);
-  const toast = useToast();
   const [addType, setAddType] = useState<string>("");
+  const [addRole, setAddRole] = useState<TeamRole>("editor");
 
-  const {
-    data: grantsData,
-    isLoading,
-    isError,
-    refetch,
-  } = authClient.listSubjectRelations.useQuery({ teamId });
-  const { data: kindsData } = authClient.getResourceKinds.useQuery({});
+  const grantsRead = authClient.listSubjectRelations.useGatedQuery({ teamId });
+  const { refetch } = grantsRead;
+  // Kinds only label groups and fill the type picker (neutral fallback).
+  const kindsData = readyData(authClient.getResourceKinds.useGatedQuery({}));
 
   const addGrant = authClient.writeRelation.useMutation({
-    onSuccess: () => {
-      toast.success("Access granted");
-      void refetch();
-    },
-    onError: (e) => toastError(toast, "Failed to grant access", e),
+    toast: { ok: "Access granted" },
   });
+  const addError = addGrant.error
+    ? extractErrorMessage(addGrant.error, "Could not grant access.")
+    : undefined;
 
   const header = (
     <Label className="flex items-center gap-1.5">
       <ShieldCheck className="h-3.5 w-3.5" />
-      Resource access
+      Other access
     </Label>
   );
 
-  if (isLoading) {
-    return (
-      <div className="space-y-2 border-t pt-4">
-        {header}
-        <div className="flex items-center gap-2 text-sm text-muted-foreground">
-          <LoadingSpinner /> Loading access...
-        </div>
-      </div>
-    );
-  }
-  if (isError) {
+  // A caller who may not read the team's grants sees no section.
+  if (grantsRead.state === "denied") return null;
+  if (grantsRead.state === "error") {
     return (
       <div className="space-y-2 border-t pt-4">
         {header}
@@ -186,19 +190,35 @@ export const TeamResourceGrantsEditor: React.FC<
       </div>
     );
   }
+  if (grantsRead.state !== "ready") {
+    return (
+      <div className="space-y-2 border-t pt-4">
+        {header}
+        <div className="flex items-center gap-2 text-sm text-muted-foreground">
+          <LoadingSpinner /> Loading access...
+        </div>
+      </div>
+    );
+  }
 
-  // Map the relation tuples to the local Grant shape the group rows render:
-  // objectType -> resourceType, objectId -> resourceId, and read/manage derived
-  // from the relation (any relation grants read; editor/owner also manage).
-  const grants: Grant[] = (grantsData?.grants ?? []).map((g) => ({
-    resourceType: g.objectType,
-    resourceId: g.objectId,
-    canRead: true,
-    canManage: g.relation !== "viewer",
-  }));
+  // Map the relation tuples to the local Grant shape the group rows render.
+  // Grants on the types listed in `excludeTypes` (the team's systems) have their
+  // own section above and are not repeated here.
+  const excluded = new Set(excludeTypes);
+  const grants: Grant[] = grantsRead.data.grants
+    .filter((g) => !excluded.has(g.objectType))
+    .map((g) => ({
+      resourceType: g.objectType,
+      resourceId: g.objectId,
+      role: g.relation,
+    }));
   const kinds = kindsData?.kinds ?? [];
   const labelByType = new Map(kinds.map((k) => [k.resourceType, k.label]));
-  const labelFor = (t: string) => labelByType.get(t) ?? t;
+  // Never a raw type id: a type no plugin declares a kind for is named by its
+  // last segment ("widget-thing" -> "Widget thing").
+  const labelFor = (t: string) =>
+    labelByType.get(t) ??
+    humanizeType({ resourceType: t });
 
   const groups = new Map<string, Grant[]>();
   for (const g of grants) {
@@ -213,7 +233,7 @@ export const TeamResourceGrantsEditor: React.FC<
   // Resource types you can grant: every team-scopable kind that has a resolver
   // is implicitly supported; we offer all kinds and let the picker come up empty
   // for types without a resolver.
-  const grantableKinds = kinds;
+  const grantableKinds = kinds.filter((k) => !excluded.has(k.resourceType));
   const excludeIdsForAddType = grants
     .filter((g) => g.resourceType === addType)
     .map((g) => g.resourceId);
@@ -224,7 +244,7 @@ export const TeamResourceGrantsEditor: React.FC<
 
       {groupRows.length === 0 ? (
         <p className="text-sm italic text-muted-foreground">
-          This team has no resource grants yet.
+          This team has no direct grants on other objects.
           {canManage ? " Add one below." : ""}
         </p>
       ) : (
@@ -244,7 +264,7 @@ export const TeamResourceGrantsEditor: React.FC<
       )}
 
       {canManage && (
-        <div className="space-y-2 rounded-md border border-dashed p-2">
+        <div className="space-y-2 rounded-md border border-dashed bg-card p-2">
           <p className="text-xs font-medium">Grant access to a resource</p>
           <div className="flex gap-2">
             <Select value={addType} onValueChange={setAddType}>
@@ -268,16 +288,24 @@ export const TeamResourceGrantsEditor: React.FC<
                   objectType: addType,
                   objectId: resource.id,
                   teamId,
-                  relation: "editor",
+                  relation: addRole,
                 })
               }
             />
           </div>
+          <TeamRolePicker
+            value={addRole}
+            onChange={setAddRole}
+            canShare
+            ariaLabel="Role for the new grant"
+            showSummary
+          />
+          <FormError>{addError}</FormError>
           <p className="text-[11px] text-muted-foreground">
-            Pick a type, then search for the resource. The team gets Manage
-            (members can view and change it, even without the global
-            permission); untick Manage above for read-only (view only). Anyone
-            who can already read it still can.
+            Pick a type, then search for the object, then the role the team
+            holds on it. Use this for things that are not attached to a system
+            (automations, dashboards without a system, secrets). Anyone who can
+            already read it still can.
           </p>
         </div>
       )}

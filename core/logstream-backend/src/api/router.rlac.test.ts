@@ -1,7 +1,8 @@
 import { describe, it, expect, mock } from "bun:test";
 import { call } from "@orpc/server";
-import { createMockRpcContext } from "@checkstack/backend-api";
+import { createMockRpcContext } from "@checkstack/test-utils-backend";
 import type { RpcContext } from "@checkstack/backend-api";
+import { filterIdsByReadScope, type ReadScope } from "@checkstack/common";
 import {
   DEFAULT_LOG_STREAM_CONFIG,
   bandFromSeverityNumber,
@@ -13,6 +14,22 @@ import {
 import { createLogstreamRouter } from "./router";
 import type { LogstreamService } from "./service";
 import type { SystemLinkAuthorizer } from "./system-links-auth";
+
+
+/** Applies a read scope to canned rows, as the service's query would. */
+function inScope<T extends { id: string }>({
+  scope,
+  items,
+}: {
+  scope?: ReadScope;
+  items: T[];
+}): T[] {
+  if (!scope) return items;
+  const readable = new Set(
+    filterIdsByReadScope({ scope, ids: items.map((item) => item.id) }),
+  );
+  return items.filter((item) => readable.has(item.id));
+}
 
 /**
  * RLAC partitioning tests. These exercise the FULL auth middleware (via `call`,
@@ -29,6 +46,7 @@ const stream = (id: string, name: string): LogStream => ({
   id,
   name,
   description: null,
+  environmentId: null,
   config: DEFAULT_LOG_STREAM_CONFIG,
   createdAt: new Date("2026-01-01T00:00:00Z"),
   updatedAt: new Date("2026-01-01T00:00:00Z"),
@@ -78,9 +96,11 @@ function stubService(overrides: Partial<LogstreamService> = {}): LogstreamServic
     createStream: async (input) => ({ ...stream("created-id", input.name) }),
     updateStream: notImplemented("updateStream"),
     deleteStream: async () => {},
-    listStreams: async () => ({ streams: [STREAM_1, STREAM_2] }),
-    listStreamSummaries: async () => ({
-      summaries: [
+    listStreams: async ({ scope } = {}) => ({
+      streams: inScope({ scope, items: [STREAM_1, STREAM_2] }),
+    }),
+    listStreamSummaries: async ({ scope } = {}) => ({
+      summaries: inScope({ scope, items: [
         {
           id: STREAM_1.id,
           lastReceivedAt: null,
@@ -95,16 +115,36 @@ function stubService(overrides: Partial<LogstreamService> = {}): LogstreamServic
           last24hWarnCount: 0,
           patternCount: 0,
         },
-      ],
+      ] }),
     }),
     getStream: async ({ id }) => stream(id, "Some stream"),
-    listStreamsForPicker: async () => [
+    listStreamsForPicker: async ({ scope }) => inScope({ scope, items: [
+      { id: STREAM_1.id, name: STREAM_1.name },
+      { id: STREAM_2.id, name: STREAM_2.name },
+    ] }),
+    searchEvents: async () => ({ events: [], nextCursor: null }),
+    resolveStreamScope: async () => [
       { id: STREAM_1.id, name: STREAM_1.name },
       { id: STREAM_2.id, name: STREAM_2.name },
     ],
-    searchEvents: async () => ({ events: [], nextCursor: null }),
-    findEventsByTraceId: async () => ({
-      matches: [
+    // Echo the AUTHORIZED stream ids back as one event each, so a test sees
+    // exactly which streams the handler let through to the query.
+    searchEventsInStreams: async ({ streamIds }) => ({
+      events: streamIds.map((id, i) => event(String(i + 1), id)),
+      nextCursor: null,
+    }),
+    getSeverityBucketsInStreams: async () => ({ grain: "minute", points: [] }),
+    // 10 lines (1 problem) per authorized stream, so a test sees exactly which
+    // streams the handler let through to the count.
+    countLogsInStreams: async ({ streamIds }) => ({
+      total: streamIds.length * 10,
+      problems: streamIds.length,
+      byStream: streamIds.map((streamId) => ({ streamId, count: 10 })),
+    }),
+    listPatternsInStreams: async ({ streamIds }) =>
+      streamIds.map((id) => userPattern(`p-${id}`, id)),
+    findEventsByTraceId: async ({ scope }) => ({
+      matches: inScope({ scope, items: [
         {
           id: STREAM_1.id,
           streamName: STREAM_1.name,
@@ -115,7 +155,7 @@ function stubService(overrides: Partial<LogstreamService> = {}): LogstreamServic
           streamName: STREAM_2.name,
           events: [event("2", STREAM_2.id)],
         },
-      ],
+      ] }),
     }),
     getSeverityBuckets: notImplemented("getSeverityBuckets"),
     getPatternBuckets: notImplemented("getPatternBuckets"),
@@ -149,14 +189,14 @@ function stubService(overrides: Partial<LogstreamService> = {}): LogstreamServic
     // canned to one already-linked system so tests can assert "adds only".
     getSystemLinksForUpdate: async () => ({ systemIds: ["system-1"] }),
     setSystemLinks: async () => {},
-    listStreamsForSystem: async () => ({
-      streams: [
+    listStreamsForSystem: async ({ scope }) => ({
+      streams: inScope({ scope, items: [
         { id: STREAM_1.id, name: STREAM_1.name },
         { id: STREAM_2.id, name: STREAM_2.name },
-      ],
+      ] }),
     }),
-    listLinkedStreamStatuses: async () => ({
-      matches: [
+    listLinkedStreamStatuses: async ({ scope }) => ({
+      matches: inScope({ scope, items: [
         {
           id: STREAM_1.id,
           name: STREAM_1.name,
@@ -169,7 +209,7 @@ function stubService(overrides: Partial<LogstreamService> = {}): LogstreamServic
           systemIds: ["system-1"],
           lastImportantEvent: null,
         },
-      ],
+      ] }),
     }),
     listServiceNames: async () => ({ serviceNames: ["checkout-api"] }),
     ...overrides,
@@ -183,6 +223,7 @@ const buildRouter = (
   createLogstreamRouter({
     service: stubService(overrides),
     authorizeSystemLinks,
+    findPatternAlerts: async () => [],
   });
 
 /** A team-scoped principal holding only the grants an override resolves. */
@@ -200,6 +241,10 @@ function grantAuth(grantedIds: string[]): Partial<RpcContext> {
         async ({ objectIds }: { objectIds: string[] }) =>
           objectIds.filter((id) => granted.has(id)),
       ),
+      resolveReadScope: mock(async () => ({
+        kind: "ids" as const,
+        ids: [...granted],
+      })),
       hasAnyTypeGrant: mock(async () => ({ hasGrant: granted.size > 0 })),
     } as unknown as RpcContext["auth"],
   };
@@ -221,6 +266,45 @@ describe("listStreams (listKey) partitioning", () => {
     });
     const result = await call(buildRouter().listStreams, {}, { context });
     expect(result.streams.map((s) => s.id)).toEqual(["stream-1"]);
+  });
+});
+
+describe("listStreamsForPicker (typeScoped, read-scoped rows)", () => {
+  it("a team-scoped caller sees ONLY the streams its grants reach", async () => {
+    const context = createMockRpcContext({
+      user: teamUser,
+      ...grantAuth(["stream-1"]),
+    });
+    const result = await call(buildRouter().listStreamsForPicker, {}, { context });
+    expect(result.map((s) => s.id)).toEqual(["stream-1"]);
+  });
+
+  it("a global reader does not see a team-private stream", async () => {
+    const base = createMockRpcContext({
+      user: { type: "user", id: "admin", accessRules: [READ_RULE] },
+    });
+    const context = {
+      ...base,
+      auth: {
+        ...base.auth,
+        resolveReadScope: mock(async () => ({
+          kind: "all" as const,
+          except: ["stream-2"],
+        })),
+      },
+    };
+    const result = await call(buildRouter().listStreamsForPicker, {}, { context });
+    expect(result.map((s) => s.id)).toEqual(["stream-1"]);
+  });
+
+  it("a creator-only caller (no read grant) may open the picker but sees nothing", async () => {
+    const context = createMockRpcContext({
+      user: teamUser,
+      ...grantAuth([]),
+    });
+    context.auth.hasAnyTypeGrant = mock(async () => ({ hasGrant: true }));
+    const result = await call(buildRouter().listStreamsForPicker, {}, { context });
+    expect(result).toEqual([]);
   });
 });
 
@@ -595,7 +679,7 @@ describe("system links: read/write gating + listKey post-filter", () => {
     const authorize = mock<SystemLinkAuthorizer>(async () => {});
     const context = createMockRpcContext({
       user: teamUser,
-      ...grantAuth(["stream-1"]),
+      ...grantAuth(["stream-1", "system-2"]),
     });
     // Persisted = ["system-1"] (stub). Requested adds system-2 and keeps
     // system-1, so only system-2 is authorized (added-only).
@@ -795,6 +879,217 @@ describe("testPattern/listPatternVariables gated on read (idParam streamId)", ()
         { streamId: "stream-1", body: "user logged in 42" },
         { context },
       ),
+    ).rejects.toThrow(/FORBIDDEN|Access denied/i);
+  });
+});
+
+describe("searchEventsAcrossStreams (handler-enforced scope)", () => {
+  const WINDOW = {
+    from: new Date("2026-01-01T00:00:00Z"),
+    to: new Date("2026-01-01T01:00:00Z"),
+  };
+
+  it("a global read-rule holder queries every stream in scope", async () => {
+    const context = createMockRpcContext({
+      user: { type: "user", id: "admin", accessRules: [READ_RULE] },
+    });
+    const result = await call(
+      buildRouter().searchEventsAcrossStreams,
+      { ...WINDOW, limit: 10 },
+      { context },
+    );
+    expect(result.streams.map((s) => s.id)).toEqual(["stream-1", "stream-2"]);
+    expect(result.events.map((e) => e.streamId)).toEqual([
+      "stream-1",
+      "stream-2",
+    ]);
+  });
+
+  it("a team-grant holder queries only granted streams; named others are denied", async () => {
+    const context = createMockRpcContext({
+      user: teamUser,
+      ...grantAuth(["stream-2"]),
+    });
+    const result = await call(
+      buildRouter().searchEventsAcrossStreams,
+      { ...WINDOW, streamIds: ["stream-1", "stream-2"], limit: 10 },
+      { context },
+    );
+    expect(result.events.map((e) => e.streamId)).toEqual(["stream-2"]);
+    expect(result.streams.map((s) => s.id)).toEqual(["stream-2"]);
+    expect(result.deniedStreamIds).toEqual(["stream-1"]);
+  });
+
+  it("a caller with neither a rule nor a grant is denied before any query", async () => {
+    // The listFilter middleware already refuses a caller with no grant of the
+    // type at all; the pure decision (multi-stream.test.ts) is the second
+    // line and would return an empty scope.
+    const context = createMockRpcContext({
+      user: teamUser,
+      ...grantAuth([]),
+    });
+    await expect(
+      call(
+        buildRouter().searchEventsAcrossStreams,
+        { ...WINDOW, limit: 10 },
+        { context },
+      ),
+    ).rejects.toThrow(/FORBIDDEN|Access denied|Not authorized/i);
+  });
+
+  it("a service caller queries every stream in scope", async () => {
+    const context = createMockRpcContext({
+      user: { type: "service" as const, pluginId: "ai" },
+    });
+    const result = await call(
+      buildRouter().searchEventsAcrossStreams,
+      { ...WINDOW, limit: 10 },
+      { context },
+    );
+    expect(result.events.map((e) => e.streamId)).toEqual([
+      "stream-1",
+      "stream-2",
+    ]);
+  });
+});
+
+describe("listPatternsAcrossStreams (handler-enforced scope)", () => {
+  it("a team-grant holder only sees patterns of granted streams", async () => {
+    const context = createMockRpcContext({
+      user: teamUser,
+      ...grantAuth(["stream-1"]),
+    });
+    const result = await call(
+      buildRouter().listPatternsAcrossStreams,
+      { limit: 10 },
+      { context },
+    );
+    expect(result.patterns.map((p) => p.streamId)).toEqual(["stream-1"]);
+  });
+});
+
+describe("countLogsAcrossStreams (handler-enforced scope)", () => {
+  const WINDOW = {
+    from: new Date("2026-01-01T00:00:00Z"),
+    to: new Date("2026-01-01T01:00:00Z"),
+  };
+
+  it("a global read-rule holder counts every stream in scope", async () => {
+    const context = createMockRpcContext({
+      user: { type: "user", id: "admin", accessRules: [READ_RULE] },
+    });
+    const result = await call(
+      buildRouter().countLogsAcrossStreams,
+      WINDOW,
+      { context },
+    );
+    expect(result.total).toBe(20);
+    expect(result.problems).toBe(2);
+    expect(result.byStream.map((b) => b.streamId)).toEqual([
+      "stream-1",
+      "stream-2",
+    ]);
+  });
+
+  it("a team-grant holder counts only granted streams; named others are denied", async () => {
+    const context = createMockRpcContext({
+      user: teamUser,
+      ...grantAuth(["stream-2"]),
+    });
+    const result = await call(
+      buildRouter().countLogsAcrossStreams,
+      { ...WINDOW, streamIds: ["stream-1", "stream-2"] },
+      { context },
+    );
+    expect(result.total).toBe(10);
+    expect(result.byStream.map((b) => b.streamId)).toEqual(["stream-2"]);
+    expect(result.deniedStreamIds).toEqual(["stream-1"]);
+  });
+
+  it("a caller with neither a rule nor a grant is denied before any count", async () => {
+    const context = createMockRpcContext({
+      user: teamUser,
+      ...grantAuth([]),
+    });
+    await expect(
+      call(buildRouter().countLogsAcrossStreams, WINDOW, { context }),
+    ).rejects.toThrow(/FORBIDDEN|Access denied|Not authorized/i);
+  });
+
+  it("passes the environment to the scope resolution", async () => {
+    const seen: (string | undefined)[] = [];
+    const service = stubService({
+      resolveStreamScope: async (scope) => {
+        seen.push(scope.environmentId);
+        return [{ id: STREAM_1.id, name: STREAM_1.name }];
+      },
+    });
+    const context = createMockRpcContext({
+      user: { type: "user", id: "admin", accessRules: [READ_RULE] },
+    });
+    const router = createLogstreamRouter({
+      service,
+      authorizeSystemLinks: async () => {},
+      findPatternAlerts: async () => [],
+    });
+    const result = await call(
+      router.countLogsAcrossStreams,
+      { ...WINDOW, environmentId: "env-prod" },
+      { context },
+    );
+    expect(seen).toEqual(["env-prod"]);
+    expect(result.total).toBe(10);
+  });
+});
+
+describe("listPatternAlerts (idParam on the stream)", () => {
+  const input = { streamId: "stream-1", patternId: "pat-1" };
+  const alerts = [{ id: "check-1", name: "Log alert" }];
+  const routerWith = () =>
+    createLogstreamRouter({
+      service: stubService(),
+      authorizeSystemLinks: async () => {},
+      findPatternAlerts: async () => alerts,
+    });
+
+  it("a global read-rule holder gets the alerts", async () => {
+    const context = createMockRpcContext({
+      user: { type: "user", id: "admin", accessRules: [READ_RULE] },
+    });
+    const result = await call(routerWith().listPatternAlerts, input, {
+      context,
+    });
+    expect(result.alerts).toEqual(alerts);
+  });
+
+  it("a read grant on the stream gets the alerts", async () => {
+    const context = createMockRpcContext({
+      user: teamUser,
+      ...grantAuth(["stream-1"]),
+    });
+    const result = await call(routerWith().listPatternAlerts, input, {
+      context,
+    });
+    expect(result.alerts).toEqual(alerts);
+  });
+
+  it("neither a global rule nor a grant is FORBIDDEN", async () => {
+    const context = createMockRpcContext({
+      user: teamUser,
+      ...grantAuth([]),
+    });
+    await expect(
+      call(routerWith().listPatternAlerts, input, { context }),
+    ).rejects.toThrow(/FORBIDDEN|Access denied/i);
+  });
+
+  it("a grant on another stream is FORBIDDEN", async () => {
+    const context = createMockRpcContext({
+      user: teamUser,
+      ...grantAuth(["stream-2"]),
+    });
+    await expect(
+      call(routerWith().listPatternAlerts, input, { context }),
     ).rejects.toThrow(/FORBIDDEN|Access denied/i);
   });
 });

@@ -1,0 +1,397 @@
+import React, { useEffect, useMemo, useState } from "react";
+import { Link, useSearchParams } from "react-router";
+import {
+  accessApiRef,
+  readyData,
+  useApi,
+  usePluginClient,
+  wrapInSuspense,
+} from "@checkstack/frontend-api";
+import { SloApi } from "../api";
+import { FollowButton } from "@checkstack/notification-frontend";
+import {
+  SLO_DIGEST_RESOURCE,
+  sloAccess,
+  sloDigestTarget,
+  sloResourceTypes,
+  sloRoutes,
+  pluginMetadata as sloPluginMetadata,
+  type SloObjective,
+} from "@checkstack/slo-common";
+import { CatalogApi, catalogRoutes } from "@checkstack/catalog-common";
+import {
+  APP_DOC_SLUGS,
+  docsPath,
+  readSystemFilter,
+  withoutSystemFilter,
+  resolveRoute,
+} from "@checkstack/common";
+import { TipBanner } from "@checkstack/tips-frontend";
+import {
+  Button,
+  useConfirm,
+  DataTable,
+  EmptyState,
+  ListEmptyState,
+  LoadingSpinner,
+  PageLayout,
+  RowAction,
+  RowActions,
+  SloScale,
+  StatusGlyph,
+  type DataTableColumn,
+  HIDDEN_SYSTEM_LABEL,
+  resolveSystemLabel,
+  QueryBoundary,
+} from "@checkstack/ui";
+import { Edit2, Plus, Trash2 } from "lucide-react";
+import { SloEditor } from "../components/SloEditor";
+import { MilestoneFeed } from "../components/MilestoneFeed";
+import {
+  compareSloRows,
+  sloRowView,
+  type SloRowView,
+} from "./sloIndex.logic";
+
+const DOCS_SLO = docsPath(APP_DOC_SLUGS.slo);
+
+interface SloRow {
+  objective: SloObjective;
+  view: SloRowView;
+  systemName: string;
+}
+
+/**
+ * Monitors > SLOs. One table for everyone: status, system, objective, the
+ * error budget ruler and the burn rate. Create, edit and delete render only
+ * for callers the contract authorizes (create via `createObjective`'s gate,
+ * edit/delete per row via the objective's manage grant). `?system=<id>`
+ * narrows to one system; `?action=create` opens the editor.
+ */
+const SlosPageContent: React.FC = () => {
+  const sloClient = usePluginClient(SloApi);
+  const catalogClient = usePluginClient(CatalogApi);
+  const accessApi = useApi(accessApiRef);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const systemFilter = readSystemFilter({ searchParams });
+
+  const { allowed: canCreate } = accessApi.useProcedureAccess(
+    SloApi.contract.createObjective,
+  );
+  // The weekly digest names every objective, so only global SLO readers may
+  // follow it (the backend enforces the same rule).
+  const { allowed: canFollowDigest } = accessApi.useGateAccess({
+    anyRule: [sloAccess.slo.read, sloAccess.slo.manage],
+  });
+
+  const objectivesQuery = sloClient.listObjectives.useGatedQuery({});
+  // Rows are rendered only inside the QueryBoundary's ready branch; outside it
+  // the list only feeds the per-row access check (neutral when not ready).
+  const objectivesData = readyData(objectivesQuery);
+  const objectives = useMemo(
+    () => objectivesData?.objectives ?? [],
+    [objectivesData],
+  );
+  // System names only label rows: without them a row shows the hidden-system
+  // label, so a failed or denied systems read never empties the table.
+  const systemsData = readyData(catalogClient.listSystems.useGatedQuery({}));
+  const systems = useMemo(() => systemsData?.systems ?? [], [systemsData]);
+
+  const { canAccess } = accessApi.useResourceAccess({
+    accessRule: sloAccess.slo.manage,
+    objectType: sloResourceTypes.slo,
+    resourceIds: objectives.map((item) => item.objective.id),
+  });
+
+  const rows = useMemo<SloRow[]>(() => {
+    const names = new Map(systems.map((system) => [system.id, system.name]));
+    return objectives
+      .filter(
+        (item) =>
+          systemFilter === undefined ||
+          item.objective.systemId === systemFilter,
+      )
+      .map((item) => ({
+        objective: item.objective,
+        view: sloRowView({ status: item.status }),
+        systemName: names.get(item.objective.systemId) ?? HIDDEN_SYSTEM_LABEL,
+      }))
+      .toSorted((a, b) => compareSloRows({ a, b }));
+  }, [objectives, systems, systemFilter]);
+
+  const [editorOpen, setEditorOpen] = useState(false);
+  const [editing, setEditing] = useState<SloObjective | undefined>();
+  const confirm = useConfirm();
+
+  // ?action=create (command palette, old /slos/config links).
+  useEffect(() => {
+    if (searchParams.get("action") === "create" && canCreate) {
+      setEditing(undefined);
+      setEditorOpen(true);
+      const next = new URLSearchParams(searchParams);
+      next.delete("action");
+      setSearchParams(next, { replace: true });
+    }
+  }, [searchParams, canCreate, setSearchParams]);
+
+  const deleteMutation = sloClient.deleteObjective.useMutation({
+    toast: { ok: "SLO deleted", fail: "Failed to delete SLO" },
+  });
+  const requestDelete = async (id: string) => {
+    const confirmed = await confirm({
+      title: "Delete SLO",
+      description:
+        "Delete this SLO? Its downtime events and daily snapshots are deleted too. This cannot be undone.",
+      confirmLabel: "Delete",
+      variant: "danger",
+    });
+    if (confirmed) deleteMutation.mutate({ id });
+  };
+
+  const openCreate = () => {
+    setEditing(undefined);
+    setEditorOpen(true);
+  };
+
+  const rowActions = (row: SloRow) =>
+    canAccess(row.objective.id) ? (
+      <RowActions>
+        <RowAction
+          icon={Edit2}
+          label={`Edit SLO for ${row.systemName}`}
+          onClick={() => {
+            setEditing(row.objective);
+            setEditorOpen(true);
+          }}
+        />
+        <RowAction
+          icon={Trash2}
+          label={`Delete SLO for ${row.systemName}`}
+          tone="destructive"
+          onClick={() => void requestDelete(row.objective.id)}
+        />
+      </RowActions>
+    ) : null;
+
+  const columns: DataTableColumn<SloRow>[] = [
+    {
+      id: "status",
+      header: "Status",
+      sortValue: (row) => row.view.word,
+      cell: (row) => (
+        <span className="inline-flex items-center gap-2 whitespace-nowrap">
+          <StatusGlyph status={row.view.kind} />
+          {row.view.word}
+        </span>
+      ),
+    },
+    {
+      id: "system",
+      header: "System",
+      sortValue: (row) => row.systemName,
+      searchValue: (row) => row.systemName,
+      cell: (row) => (
+        <Link
+          to={resolveRoute(catalogRoutes.routes.systemDetail, {
+            systemId: row.objective.systemId,
+          })}
+          className="font-mono text-link hover:underline"
+        >
+          {row.systemName}
+        </Link>
+      ),
+    },
+    {
+      id: "objective",
+      header: "Objective",
+      sortValue: (row) => row.objective.target,
+      cell: (row) => (
+        <Link
+          to={resolveRoute(sloRoutes.routes.detail, {
+            sloId: row.objective.id,
+          })}
+          className="font-mono numeric text-foreground hover:underline"
+        >
+          {row.objective.target}% over {row.objective.windowDays}d
+        </Link>
+      ),
+    },
+    {
+      id: "budget",
+      header: "Error budget left",
+      sortValue: (row) => row.view.remainingPercent ?? -1,
+      cell: (row) => (
+        <div className="flex min-w-40 items-center gap-3">
+          <SloScale
+            remainingPercent={row.view.remainingPercent}
+            status={row.view.kind}
+            className="flex-1"
+          />
+          <span className="w-10 text-right font-mono text-xs numeric">
+            {row.view.remainingPercent === null
+              ? "-"
+              : `${Math.round(row.view.remainingPercent)}%`}
+          </span>
+        </div>
+      ),
+    },
+    {
+      id: "burn",
+      header: "Burn rate",
+      cell: (row) => (
+        <span className="font-mono text-sm numeric">
+          {row.view.burnRateText}
+        </span>
+      ),
+    },
+    {
+      id: "actions",
+      header: "",
+      width: "6rem",
+      cell: rowActions,
+    },
+  ];
+
+  // While there are no SLOs the empty state carries the one "New SLO" button.
+  const listEmpty =
+    objectivesQuery.state === "ready" && objectives.length === 0;
+
+  return (
+    <PageLayout
+      title="SLOs"
+      subtitle="Reliability targets and how much error budget each has left"
+      actions={
+        canCreate || canFollowDigest ? (
+          <div className="flex items-center gap-2">
+            {canFollowDigest && (
+              <FollowButton
+                target={sloDigestTarget}
+                resourceKey={SLO_DIGEST_RESOURCE.key}
+                label="SLO digest"
+              />
+            )}
+            {canCreate && !listEmpty && (
+              <Button onClick={openCreate}>
+                <Plus className="mr-2 h-4 w-4" />
+                New SLO
+              </Button>
+            )}
+          </div>
+        ) : undefined
+      }
+    >
+      <TipBanner
+        plugin={sloPluginMetadata}
+        id="config.intro"
+        gate={{ open: "Explains the concept; suggests no action." }}
+        title="What an SLO does"
+        description={
+          <>
+            An SLO is a reliability target for a system, for example healthy
+            99.9% of the time over 30 days. Checkstack measures it from your
+            health check history and tracks the error budget.{" "}
+            <a
+              href={DOCS_SLO}
+              target="_blank"
+              rel="noreferrer"
+              className="text-link underline-offset-2 hover:underline"
+            >
+              Learn more
+            </a>
+          </>
+        }
+      />
+      {systemFilter && (
+        <div className="flex items-center gap-2 text-sm">
+          <span className="text-muted-foreground">System</span>
+          <span className="font-mono">
+            {resolveSystemLabel({ systems, systemId: systemFilter })}
+          </span>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              setSearchParams(withoutSystemFilter({ searchParams }), {
+                replace: true,
+              });
+            }}
+          >
+            Show all systems
+          </Button>
+        </div>
+      )}
+      <QueryBoundary
+        query={objectivesQuery}
+        resource="SLOs"
+        loading={
+          <div className="flex justify-center p-12">
+            <LoadingSpinner />
+          </div>
+        }
+      >
+        {() => (
+        <DataTable
+          data={rows}
+          columns={columns}
+          getRowId={(row) => row.objective.id}
+          searchPlaceholder="Search SLOs..."
+          emptyState={
+            <EmptyState
+              title="No SLOs yet"
+              description="An SLO turns uptime into a target you hold a system to, such as healthy 99.9% of the time over 30 days. Checkstack tracks the error budget from your health check history."
+              actions={
+                canCreate ? (
+                  <Button variant="secondary" onClick={openCreate}>
+                    <Plus className="mr-2 h-4 w-4" />
+                    New SLO
+                  </Button>
+                ) : undefined
+              }
+            />
+          }
+          noResultsState={
+            <ListEmptyState
+              resource="SLOs"
+              description="No SLOs match your search."
+            />
+          }
+          renderMobileCard={(row) => (
+            <div className="rounded-md border border-border bg-card p-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="truncate font-mono">{row.systemName}</span>
+                <span className="inline-flex items-center gap-2 text-sm">
+                  <StatusGlyph status={row.view.kind} />
+                  {row.view.word}
+                </span>
+              </div>
+              <div className="mt-2">
+                <SloScale
+                  remainingPercent={row.view.remainingPercent}
+                  status={row.view.kind}
+                />
+              </div>
+              <div className="mt-2 text-xs text-muted-foreground">
+                {row.objective.target}% over {row.objective.windowDays}d · burn{" "}
+                {row.view.burnRateText}
+              </div>
+              <div className="mt-2">{rowActions(row)}</div>
+            </div>
+          )}
+        />
+        )}
+      </QueryBoundary>
+
+      {objectives.length > 0 && <MilestoneFeed />}
+
+      <SloEditor
+        open={editorOpen}
+        onOpenChange={setEditorOpen}
+        objective={editing}
+        initialSystemId={systemFilter}
+        onSave={() => setEditorOpen(false)}
+      />
+    </PageLayout>
+  );
+};
+
+export const SlosPage = wrapInSuspense(SlosPageContent);

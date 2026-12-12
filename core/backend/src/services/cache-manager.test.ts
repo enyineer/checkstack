@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach } from "bun:test";
 import { z } from "zod";
+import { Versioned } from "@checkstack/common";
 import { CacheManagerImpl } from "./cache-manager";
 import { CachePluginRegistryImpl } from "./cache-plugin-registry";
 import type { CachePlugin, CacheProvider, CacheStats } from "@checkstack/cache-api";
@@ -48,25 +49,24 @@ const createMemoryPlugin = (
   factory: () => FakeInMemoryCache,
 ): CachePlugin<unknown> => ({
   id: "memory",
-  displayName: "Memory",
-  configVersion: 1,
-  configSchema: memoryConfigSchema,
+  label: "Memory",
+  config: new Versioned({ version: 1, schema: memoryConfigSchema }),
   createProvider: () => factory(),
 });
 
 class StubConfigService implements ConfigService {
   store = new Map<string, unknown>();
-  async set<T>(configId: string, _s: unknown, _v: number, data: T) {
-    this.store.set(configId, data);
+  async set<T>({ id, data }: { id: string; data: T }) {
+    this.store.set(id, data);
   }
-  async get<T>(configId: string): Promise<T | undefined> {
-    return this.store.get(configId) as T | undefined;
+  async get<T>({ id }: { id: string }): Promise<T | undefined> {
+    return this.store.get(id) as T | undefined;
   }
-  async getRedacted<T>(configId: string): Promise<Partial<T> | undefined> {
-    return this.store.get(configId) as Partial<T> | undefined;
+  async getRedacted<T>({ id }: { id: string }): Promise<Partial<T> | undefined> {
+    return this.store.get(id) as Partial<T> | undefined;
   }
-  async delete(configId: string): Promise<void> {
-    this.store.delete(configId);
+  async delete({ id }: { id: string }): Promise<void> {
+    this.store.delete(id);
   }
   async list(): Promise<string[]> {
     return [...this.store.keys()];
@@ -146,9 +146,8 @@ describe("CacheManagerImpl provider proxy", () => {
     // Plugin whose provider doesn't implement getStats.
     const minimalPlugin: CachePlugin<unknown> = {
       id: "noStats",
-      displayName: "No stats",
-      configVersion: 1,
-      configSchema: memoryConfigSchema,
+      label: "No stats",
+      config: new Versioned({ version: 1, schema: memoryConfigSchema }),
       createProvider: (): CacheProvider => ({
         get: async () => undefined,
         set: async () => {},

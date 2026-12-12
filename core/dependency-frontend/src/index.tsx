@@ -1,28 +1,25 @@
-import { AutomationOptionsResolverSlot } from "@checkstack/automation-common";
-import { buildDependencyAutomationResolvers } from "./automation-options-resolvers";
 import {
   createFrontendPlugin,
-  createSlotExtension,
-  NavGroups,
+  extensionScope,
 } from "@checkstack/frontend-api";
-import { GitBranch } from "lucide-react";
 import {
+  DependencyApi,
   pluginMetadata,
   dependencyRoutes,
-  dependencyAccess,
 } from "@checkstack/dependency-common";
 import { SYSTEM_STATUS_CHANGED } from "@checkstack/healthcheck-common";
 import {
-  SystemDetailsSlot,
-  SystemDetailsTopSlot,
   SystemStateBadgesSlot,
-  SystemEditorSlot,
-  SystemSignalsSlot,
   CatalogBrowseDataBoundarySlot,
 } from "@checkstack/catalog-common";
 import { DependencyBadge } from "./components/DependencyBadge";
-import { DependencyAlert } from "./components/DependencyAlert";
+import { dependencySystemHubExtensions } from "./system-hub";
+import { dependencyMapGate } from "./gates";
 import { CatalogBrowseDependencyDataFiller } from "./components/CatalogBrowseDependencyDataFiller";
+import { dependencyTourContribution } from "@checkstack/dependency-common";
+
+const ext = extensionScope(pluginMetadata);
+
 
 export default createFrontendPlugin({
   metadata: pluginMetadata,
@@ -37,60 +34,29 @@ export default createFrontendPlugin({
         import("./components/DependencyMapPage").then((m) => ({
           default: m.DependencyMapPage,
         })),
-      title: "Dependency Map",
-      accessRule: dependencyAccess.map,
-      nav: { group: NavGroups.monitoring, order: 3, icon: GitBranch },
+      gate: dependencyMapGate,
     },
   ],
-  apis: [],
+  tour: { contribution: dependencyTourContribution },
   extensions: [
-    createSlotExtension(AutomationOptionsResolverSlot, {
-      id: "dependency.automation-options-resolvers",
-      component: () => null,
-      metadata: { buildResolvers: buildDependencyAutomationResolvers },
-    }),
-    createSlotExtension(SystemStateBadgesSlot, {
-      id: "dependency.system-state-badge",
+    ext.slot(SystemStateBadgesSlot, {
+      id: "system-state-badge",
       component: DependencyBadge,
+      // Its own fallback read (the bulk provider usually supplies the data).
+      reads: [DependencyApi.contract.getWarningsForSystem],
     }),
     // Eager filler for catalog's browse-view data boundary: wraps the whole
     // browse tree in DependencyBadgeDataProvider so the per-row DependencyBadge
     // reads bulk dependency warnings from context instead of fetching per row
     // (fixes the browse N+1). Eager (not lazy) so the provider is in place
     // before the first row renders and no badge falls back to its singular RPC.
-    createSlotExtension(CatalogBrowseDataBoundarySlot, {
-      id: "dependency.catalog.browse-dependency-data",
+    ext.slot(CatalogBrowseDataBoundarySlot, {
+      id: "catalog.browse-dependency-data",
       component: CatalogBrowseDependencyDataFiller,
+      reads: [DependencyApi.contract.getBulkWarnings],
     }),
-    createSlotExtension(SystemDetailsTopSlot, {
-      id: "dependency.system-details-top.alert",
-      component: DependencyAlert,
-    }),
-    createSlotExtension(SystemDetailsSlot, {
-      id: "dependency.system-details.up-downstream",
-      // Read-only up/downstream list, gated to dependency-map readers and
-      // team managers of the system. Lazy-loaded to keep it off the initial
-      // bundle until a system detail page renders.
-      load: () =>
-        import("./components/SystemDependenciesPanel").then((m) => ({
-          default: m.SystemDependenciesPanel,
-        })),
-    }),
-    createSlotExtension(SystemEditorSlot, {
-      id: "dependency.system-editor",
-      // Heavy editor form — lazy-loaded so it stays out of the initial bundle
-      // and loads only when a system's editor slot renders.
-      load: () =>
-        import("./components/DependencyEditor").then((m) => ({
-          default: m.DependencyEditor,
-        })),
-    }),
-    createSlotExtension(SystemSignalsSlot, {
-      id: "dependency.dashboard.signals",
-      load: () =>
-        import("./components/DependencySignalsFiller").then((m) => ({
-          default: m.DependencySignalsFiller,
-        })),
-    }),
+    // System hub: Dependencies tab (inline editor for managers) and the
+    // right-rail "Depends on" list.
+    ...dependencySystemHubExtensions,
   ],
 });

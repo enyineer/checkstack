@@ -1,6 +1,11 @@
 import { describe, it, expect } from "bun:test";
 import { z } from "zod";
-import { createEntityKindRegistry } from "./kind-registry";
+import {
+  createEntityKindRegistry,
+  eraseKindDefinition,
+  eraseKindExtension,
+} from "./kind-registry";
+import type { ReconcileContext } from "@checkstack/gitops-common";
 import { CHECKSTACK_API_VERSION } from "@checkstack/gitops-common";
 
 describe("EntityKindRegistry", () => {
@@ -8,7 +13,7 @@ describe("EntityKindRegistry", () => {
     const registry = createEntityKindRegistry();
     const specSchema = z.object({ description: z.string().optional() });
 
-    registry.registerKind({
+    registry.register({
       apiVersion: CHECKSTACK_API_VERSION,
       kind: "System",
       specSchema,
@@ -23,6 +28,40 @@ describe("EntityKindRegistry", () => {
     expect(kind?.kind).toBe("System");
   });
 
+  it("answers a lookup with the v1alpha1 alias exactly like v1", () => {
+    const registry = createEntityKindRegistry();
+    registry.register({
+      apiVersion: CHECKSTACK_API_VERSION,
+      kind: "System",
+      specSchema: z.object({ description: z.string().optional() }),
+      reconcile: async () => ({ entityId: "test-id" }),
+    });
+    registry.registerKindExtension({
+      apiVersion: CHECKSTACK_API_VERSION,
+      kind: "System",
+      namespace: "healthcheck",
+      specSchema: z.array(z.object({ ref: z.string() })).optional(),
+      reconcile: async () => {},
+    });
+
+    // The same registry entry, extensions and merged schema answer to either
+    // spelling, so a sync treats the two manifests identically.
+    expect(
+      registry.getKind({ apiVersion: "checkstack.io/v1alpha1", kind: "System" }),
+    ).toBe(registry.getKind({ apiVersion: CHECKSTACK_API_VERSION, kind: "System" }));
+    expect(
+      registry.getExtensions({
+        apiVersion: "checkstack.io/v1alpha1",
+        kind: "System",
+      }),
+    ).toEqual(registry.getExtensions({ apiVersion: CHECKSTACK_API_VERSION, kind: "System" }));
+    expect(
+      registry.describeKind({ kind: "System", apiVersion: "checkstack.io/v1alpha1" }),
+    ).toEqual(
+      registry.describeKind({ kind: "System", apiVersion: CHECKSTACK_API_VERSION }),
+    );
+  });
+
   it("throws on duplicate kind registration", () => {
     const registry = createEntityKindRegistry();
     const def = {
@@ -32,14 +71,14 @@ describe("EntityKindRegistry", () => {
       reconcile: async () => ({ entityId: "test-id" }),
     };
 
-    registry.registerKind(def);
-    expect(() => registry.registerKind(def)).toThrow(/already registered/);
+    registry.register(def);
+    expect(() => registry.register(def)).toThrow(/already registered/);
   });
 
   it("registers a kind extension", () => {
     const registry = createEntityKindRegistry();
 
-    registry.registerKind({
+    registry.register({
       apiVersion: CHECKSTACK_API_VERSION,
       kind: "System",
       specSchema: z.object({ description: z.string().optional() }),
@@ -65,7 +104,7 @@ describe("EntityKindRegistry", () => {
   it("throws on duplicate extension namespace", () => {
     const registry = createEntityKindRegistry();
 
-    registry.registerKind({
+    registry.register({
       apiVersion: CHECKSTACK_API_VERSION,
       kind: "System",
       specSchema: z.object({}),
@@ -99,7 +138,7 @@ describe("EntityKindRegistry", () => {
     });
 
     // Kind after
-    registry.registerKind({
+    registry.register({
       apiVersion: CHECKSTACK_API_VERSION,
       kind: "System",
       specSchema: z.object({ description: z.string().optional() }),
@@ -122,7 +161,7 @@ describe("EntityKindRegistry", () => {
   it("builds a merged spec schema with extensions", () => {
     const registry = createEntityKindRegistry();
 
-    registry.registerKind({
+    registry.register({
       apiVersion: CHECKSTACK_API_VERSION,
       kind: "System",
       specSchema: z.object({ description: z.string().optional() }),
@@ -161,14 +200,14 @@ describe("EntityKindRegistry", () => {
   it("lists all registered kinds", () => {
     const registry = createEntityKindRegistry();
 
-    registry.registerKind({
+    registry.register({
       apiVersion: CHECKSTACK_API_VERSION,
       kind: "System",
       specSchema: z.object({}),
       reconcile: async () => ({ entityId: "test-id" }),
     });
 
-    registry.registerKind({
+    registry.register({
       apiVersion: CHECKSTACK_API_VERSION,
       kind: "Healthcheck",
       specSchema: z.object({}),
@@ -191,7 +230,7 @@ describe("EntityKindRegistry", () => {
     it("returns JSON Schema representations of registered kinds", () => {
       const registry = createEntityKindRegistry();
 
-      registry.registerKind({
+      registry.register({
         apiVersion: CHECKSTACK_API_VERSION,
         kind: "System",
         specSchema: z.object({
@@ -222,7 +261,7 @@ describe("EntityKindRegistry", () => {
     it("includes extensions in the description", () => {
       const registry = createEntityKindRegistry();
 
-      registry.registerKind({
+      registry.register({
         apiVersion: CHECKSTACK_API_VERSION,
         kind: "System",
         specSchema: z.object({ description: z.string().optional() }),
@@ -265,7 +304,7 @@ describe("EntityKindRegistry", () => {
     it("allows registering documentation for different field paths and multiple entries per path", () => {
       const registry = createEntityKindRegistry();
 
-      registry.registerKind({
+      registry.register({
         apiVersion: CHECKSTACK_API_VERSION,
         kind: "Healthcheck",
         specSchema: z.object({ config: z.unknown(), collectors: z.array(z.unknown()) }),
@@ -342,7 +381,7 @@ describe("EntityKindRegistry", () => {
       // Base kind is missing, so describeKinds should skip it
       expect(registry.describeKinds()).toHaveLength(0);
 
-      registry.registerKind({
+      registry.register({
         apiVersion: CHECKSTACK_API_VERSION,
         kind: "Healthcheck",
         specSchema: z.object({ config: z.unknown() }),
@@ -360,7 +399,7 @@ describe("EntityKindRegistry", () => {
     it("invokes providers on every describe, reflecting current state", () => {
       const registry = createEntityKindRegistry();
 
-      registry.registerKind({
+      registry.register({
         apiVersion: CHECKSTACK_API_VERSION,
         kind: "Automation",
         specSchema: z.object({ actions: z.array(z.unknown()) }),
@@ -398,7 +437,7 @@ describe("EntityKindRegistry", () => {
     it("merges provider docs with eagerly registered docs for the same kind", () => {
       const registry = createEntityKindRegistry();
 
-      registry.registerKind({
+      registry.register({
         apiVersion: CHECKSTACK_API_VERSION,
         kind: "Automation",
         specSchema: z.object({
@@ -448,5 +487,107 @@ describe("EntityKindRegistry", () => {
       // No base definition for "Unregistered" → not described.
       expect(registry.describeKinds()).toHaveLength(0);
     });
+  });
+});
+
+const reconcileContext: ReconcileContext = {
+  logger: { debug: () => {}, info: () => {}, warn: () => {}, error: () => {} },
+  resolveEntityRef: async () => undefined,
+  resolveSecretsBySchema: async ({ value }) => ({ resolved: value, warnings: [] }),
+};
+const envelope = (spec: Record<string, unknown> | undefined) => ({
+  apiVersion: CHECKSTACK_API_VERSION,
+  kind: "Widget",
+  metadata: { name: "w" },
+  spec,
+});
+
+describe("erasing kind definitions", () => {
+  const specSchema = z.object({
+    size: z.number(),
+    color: z.string().default("blue"),
+  });
+
+  it("passes the authored spec to reconcile untransformed", async () => {
+    const seen: unknown[] = [];
+    const erased = eraseKindDefinition({
+      apiVersion: CHECKSTACK_API_VERSION,
+      kind: "Widget",
+      specSchema,
+      reconcile: async ({ entity }) => {
+        seen.push(entity.spec);
+        return { entityId: "id" };
+      },
+    });
+    await erased.reconcile({
+      entity: envelope({ size: 3 }),
+      context: reconcileContext,
+    });
+    expect(seen).toEqual([{ size: 3 }]);
+  });
+
+  it("rejects a spec its schema does not accept", async () => {
+    const erased = eraseKindDefinition({
+      apiVersion: CHECKSTACK_API_VERSION,
+      kind: "Widget",
+      specSchema,
+      reconcile: async () => ({ entityId: "id" }),
+    });
+    await expect(
+      erased.reconcile({
+        entity: envelope({ size: "big" }),
+        context: reconcileContext,
+      }),
+    ).rejects.toThrow(/does not match its schema/);
+  });
+
+  it("parses an extension's value (defaults applied) before reconcile", async () => {
+    const seen: unknown[] = [];
+    const erased = eraseKindExtension({
+      apiVersion: CHECKSTACK_API_VERSION,
+      kind: "Widget",
+      namespace: "extra",
+      specSchema: z.object({ on: z.boolean().default(true) }),
+      reconcile: async ({ extensionSpec }) => {
+        seen.push(extensionSpec);
+      },
+    });
+    await erased.reconcile({
+      entity: envelope({ extra: {} }),
+      entityId: "id",
+      extensionSpec: {},
+      context: reconcileContext,
+    });
+    expect(seen).toEqual([{ on: true }]);
+  });
+
+  it("type level: reconcile reading a field the schema lacks does not compile", () => {
+    const registry = createEntityKindRegistry();
+    registry.register({
+      apiVersion: CHECKSTACK_API_VERSION,
+      kind: "Widget",
+      specSchema,
+      reconcile: async ({ entity }) => {
+        // @ts-expect-error `weight` is not a field of the spec schema
+        const weight: number = entity.spec.weight;
+        return { entityId: String(weight) };
+      },
+    });
+    registry.register({
+      apiVersion: CHECKSTACK_API_VERSION,
+      kind: "Widget2",
+      specSchema,
+      reconcile: async ({ entity }) => {
+        // @ts-expect-error `color` is optional as authored (it has a default): parse to read the default
+        const color: string = entity.spec.color;
+        return { entityId: color };
+      },
+      validate: ({ entity }) => {
+        // @ts-expect-error validate also sees schema-rejected specs: the spec may be absent
+        const size: unknown = entity.spec.size;
+        return size === undefined ? [] : [];
+      },
+    });
+    expect(true).toBe(true);
   });
 });

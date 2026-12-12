@@ -5,6 +5,9 @@
   ],
   "references": [
     {
+      "path": "../auth-frontend"
+    },
+    {
       "path": "../common"
     },
     {
@@ -12,6 +15,9 @@
     },
     {
       "path": "../secrets-common"
+    },
+    {
+      "path": "../test-utils-frontend"
     },
     {
       "path": "../ui"

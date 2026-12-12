@@ -1,26 +1,27 @@
-import React, { useEffect } from "react";
+import React from "react";
 import {
+  readyData,
   usePluginClient,
   useApi,
   accessApiRef,
   type SlotContext,
 } from "@checkstack/frontend-api";
-import { SystemDetailsSlot, CatalogApi } from "@checkstack/catalog-common";
+import { SystemTabsSlot, CatalogApi } from "@checkstack/catalog-common";
 import {
   AnomalyApi,
-  anomalyAccess,
+  anomalyRoutes,
   type AnomalyDto,
 } from "@checkstack/anomaly-common";
 import { healthcheckRoutes } from "@checkstack/healthcheck-common";
-import { resolveRoute } from "@checkstack/common";
+import { resolveRoute, systemFilterHref } from "@checkstack/common";
 import {
   DetailCard,
   CardHeader,
   CardTitle,
   CardContent,
   Button,
+  QueryErrorState,
   cn,
-  useToast,
 } from "@checkstack/ui";
 import {
   Activity,
@@ -42,80 +43,9 @@ import {
   toneForState,
   widgetTone,
 } from "./anomalyTone.logic";
+import { parseFieldPath } from "./fieldPath.logic";
 
-type Props = SlotContext<typeof SystemDetailsSlot>;
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Field Path Humanization
-// ─────────────────────────────────────────────────────────────────────────────
-
-/**
- * Parses a raw anomaly field path like
- *   `collectors.healthcheck-http.request.responseTimeMs`
- * into structured display info:
- *   { label: "Response Time", source: "HTTP Request", strategy: "healthcheck-http" }
- */
-function parseFieldPath(fieldPath: string): {
-  label: string;
-  source: string;
-  strategy: string;
-} {
-  // Field paths follow the pattern: collectors.<strategyId>.<collectorId>.<fieldName>
-  const parts = fieldPath.split(".");
-
-  if (parts[0] !== "collectors" || parts.length < 3) {
-    return { label: fieldPath, source: "", strategy: "" };
-  }
-
-  const strategyId = parts[1]; // e.g. "healthcheck-http"
-  const fieldName = parts.at(-1) ?? fieldPath; // e.g. "responseTimeMs"
-
-  // Extract collector id (everything between strategy and field)
-  const collectorParts = parts.slice(2, -1); // e.g. ["request"]
-  const collectorId = collectorParts.join(" "); // e.g. "request"
-
-  return {
-    label: humanizeFieldName(fieldName),
-    source: humanizeCollectorSource(strategyId, collectorId),
-    strategy: strategyId,
-  };
-}
-
-/** Convert camelCase/snake_case field names to human-readable labels */
-function humanizeFieldName(name: string): string {
-  // Strip common suffixes for cleaner display
-  const cleaned = name
-    .replace(/Ms$/, "")
-    .replace(/Seconds$/, "")
-    .replace(/Bytes$/, "")
-    .replace(/Count$/, "");
-
-  // camelCase → spaces
-  const spaced = cleaned.replaceAll(/([a-z])([A-Z])/g, "$1 $2");
-
-  // snake_case → spaces
-  const words = spaced.replaceAll("_", " ");
-
-  // Capitalize
-  return words
-    .split(" ")
-    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
-    .join(" ");
-}
-
-function humanizeCollectorSource(strategyId: string, collectorId: string): string {
-  const cleanStrategy = strategyId.replace(/^healthcheck-/, "").toUpperCase();
-
-  if (collectorId) {
-    const cleanCollector = collectorId
-      .split("-")
-      .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
-      .join(" ");
-    return `${cleanStrategy} · ${cleanCollector}`;
-  }
-
-  return cleanStrategy;
-}
+type Props = SlotContext<typeof SystemTabsSlot>;
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Anomaly Row Component
@@ -148,7 +78,7 @@ function AnomalyRow({
   isSuppressing: boolean;
   /** Whether the user may mute notifications (any logged-in user). */
   canMute: boolean;
-  /** Whether the user may suppress the anomaly (anomalyAccess.feed.manage). */
+  /** Whether the user may suppress the anomaly (anomalyAccess.feed.operate). */
   canManage: boolean;
 }) {
   const isSuspicious = anomaly.state === "suspicious";
@@ -161,7 +91,7 @@ function AnomalyRow({
 
   const detailLink = resolveRoute(healthcheckRoutes.routes.historyDetail, {
     systemId,
-    configurationId: anomaly.configurationId,
+    configId: anomaly.configurationId,
   });
 
   const StateIcon = isDrift
@@ -186,11 +116,11 @@ function AnomalyRow({
       {/* Status column — multi-encoded: hue + dot + icon + label. */}
       <span
         className={cn(
-          "inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium",
+          "inline-flex shrink-0 items-center gap-1.5 rounded-sm px-2.5 py-1 text-xs font-medium",
           tone.pill,
         )}
       >
-        <span className={cn("size-1.5 rounded-full", tone.dot)} aria-hidden />
+        <span className={cn("size-1.5 rounded-sm", tone.dot)} aria-hidden />
         <StateIcon className="h-3 w-3" />
         {stateLabel}
       </span>
@@ -207,7 +137,7 @@ function AnomalyRow({
             </span>
           ) : undefined}
           {environmentLabel ? (
-            <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-border/60 bg-surface-inset px-1.5 py-0.5 text-[10px] text-muted-foreground">
+            <span className="inline-flex shrink-0 items-center gap-1 rounded-sm border border-border/60 bg-surface-inset px-1.5 py-0.5 text-[10px] text-muted-foreground">
               <Layers className="h-2.5 w-2.5" />
               {environmentLabel}
             </span>
@@ -313,75 +243,77 @@ function AnomalyRow({
 
 export const SystemAnomalyWidget: React.FC<Props> = ({
   system,
-  onLoadingChange,
 }) => {
   const anomalyClient = usePluginClient(AnomalyApi);
   const catalogClient = usePluginClient(CatalogApi);
-  const toast = useToast();
   const accessApi = useApi(accessApiRef);
-  // Muting notifications is a per-user preference any LOGGED-IN user may set
-  // (contract: userType "user", access []), so it is gated on authentication,
-  // not on manage. Suppressing an anomaly is an operator action gated on
-  // anomalyAccess.feed.manage. Anonymous visitors get neither. The server
-  // enforces both regardless.
-  const { isAuthenticated: canMute } = accessApi.useIsAuthenticated();
-  const { allowed: canManage } = accessApi.useAccess(anomalyAccess.feed.manage);
+  // Muting notifications is a per-user preference (contract: userType "user"):
+  // anyone who may see this system's anomalies may mute them for themselves,
+  // so it is gated on the procedure's own verdict (anomaly read + system read),
+  // never on the operate rule. Suppressing an anomaly is an OPERATE action for
+  // everyone, derived from `suppressAnomaly` below. Anonymous visitors get
+  // neither. The server enforces both regardless.
+  const { isAuthenticated } = accessApi.useIsAuthenticated();
+  const { allowed: muteAllowed } = accessApi.useProcedureAccess(
+    AnomalyApi.contract.muteAnomalyNotification,
+    { systemId: system.id },
+  );
+  const canMute = isAuthenticated && muteAllowed;
+  // Suppress/unsuppress gate DERIVED from the procedure: a holder of the
+  // operate rule (or a manager of THIS system via a team grant) with read
+  // access to the system may suppress.
+  const { allowed: canManage } = accessApi.useProcedureAccess(
+    AnomalyApi.contract.suppressAnomaly,
+    { systemId: system.id },
+  );
 
   // Fetch only active anomalies — exclude recovered ones.
   // Two queries with React Query deduplication: confirmed anomalies + suspicious.
-  const { data: confirmedAnomalies = [], isLoading: loadingConfirmed } =
-    anomalyClient.getAnomalies.useQuery(
-      { systemId: system.id, state: "anomaly", limit: 10 },
-      { staleTime: 30_000 },
-    );
+  const confirmedRead = anomalyClient.getAnomalies.useGatedQuery(
+    { systemId: system.id, state: "anomaly", limit: 10 },
+    { staleTime: 30_000 },
+  );
+  const suspiciousRead = anomalyClient.getAnomalies.useGatedQuery(
+    { systemId: system.id, state: "suspicious", limit: 10 },
+    { staleTime: 30_000 },
+  );
 
-  const { data: suspiciousAnomalies = [], isLoading: loadingSuspicious } =
-    anomalyClient.getAnomalies.useQuery(
-      { systemId: system.id, state: "suspicious", limit: 10 },
-      { staleTime: 30_000 },
-    );
-
-  const { data: mutes = [], refetch: refetchMutes } =
-    anomalyClient.listAnomalyNotificationMutes.useQuery(
+  // The caller's own mutes (signed-in only): a missing read just shows every
+  // field as unmuted, it never hides an anomaly.
+  const mutes = readyData(
+    anomalyClient.listAnomalyNotificationMutes.useGatedQuery(
       { systemId: system.id },
       { staleTime: 30_000 },
-    );
+    ),
+  );
 
   // Resolve env names for env-scoped anomaly rows (two envs of the same field
   // now surface as two rows). Same query the healthcheck overview/drawer issue,
   // so the cache entry is shared when those surfaces mount alongside this one.
-  const { data: systemEnvironments = [] } =
-    catalogClient.getSystemEnvironments.useQuery(
+  // Environment names are a label nicety: without them the row shows the id.
+  const systemEnvironments = readyData(
+    catalogClient.listSystemEnvironments.useGatedQuery(
       { systemId: system.id },
       { staleTime: 30_000 },
-    );
+    ),
+  );
   const envNameById = React.useMemo(
-    () => new Map(systemEnvironments.map((e) => [e.id, e.name])),
+    () => new Map((systemEnvironments ?? []).map((e) => [e.id, e.name])),
     [systemEnvironments],
   );
 
   const mutedFields = React.useMemo(
-    () => new Set(mutes.map((m) => m.fieldPath)),
+    () => new Set((mutes ?? []).map((m) => m.fieldPath)),
     [mutes],
   );
   const isSystemMuted = mutedFields.has("");
 
   const muteMutation = anomalyClient.muteAnomalyNotification.useMutation({
-    onSuccess: () => {
-      void refetchMutes();
-    },
-    onError: () => {
-      toast.error("Failed to mute notifications");
-    },
+    toast: { fail: "Failed to mute notifications" },
   });
 
   const unmuteMutation = anomalyClient.unmuteAnomalyNotification.useMutation({
-    onSuccess: () => {
-      void refetchMutes();
-    },
-    onError: () => {
-      toast.error("Failed to unmute notifications");
-    },
+    toast: { fail: "Failed to unmute notifications" },
   });
 
   const handleToggleMute = (fieldPath: string, currentlyMuted: boolean) => {
@@ -396,33 +328,52 @@ export const SystemAnomalyWidget: React.FC<Props> = ({
   // the anomaly plugin's own queries on success, so the active list (which
   // defaults to the "active" suppression filter) refetches without the row.
   const suppressMutation = anomalyClient.suppressAnomaly.useMutation({
-    onError: () => {
-      toast.error("Failed to suppress anomaly");
-    },
+    toast: { fail: "Failed to suppress anomaly" },
   });
 
   const handleSuppress = (anomalyId: string) => {
     suppressMutation.mutate({ systemId: system.id, anomalyId });
   };
 
-  const isLoading = loadingConfirmed || loadingSuspicious;
+  // A caller who may not read anomalies gets no widget at all.
+  if (confirmedRead.state === "denied" || suspiciousRead.state === "denied") {
+    return <></>;
+  }
 
-  // Report load state so the detail page reveals all overview cards together
-  // instead of each popping in as its own fetch settles.
-  useEffect(() => {
-    onLoadingChange?.("anomaly.widget", isLoading);
-  }, [isLoading, onLoadingChange]);
-
-  // Confirmed anomalies first, then suspicious
-  const activeAnomalies = [...confirmedAnomalies, ...suspiciousAnomalies];
-
-  if (isLoading) {
+  // A failed read is never shown as "no anomalies" (the widget vanishing).
+  const failedRead =
+    confirmedRead.state === "error"
+      ? confirmedRead
+      : suspiciousRead.state === "error"
+        ? suspiciousRead
+        : undefined;
+  if (failedRead?.state === "error") {
     return (
       <DetailCard className="relative overflow-hidden">
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-base">
             <Activity className="h-4 w-4" />
-            System Anomalies
+            System anomalies
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <QueryErrorState
+            error={failedRead.error}
+            resource="anomalies"
+            onRetry={() => void failedRead.refetch()}
+          />
+        </CardContent>
+      </DetailCard>
+    );
+  }
+
+  if (confirmedRead.state !== "ready" || suspiciousRead.state !== "ready") {
+    return (
+      <DetailCard className="relative overflow-hidden">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2 text-base">
+            <Activity className="h-4 w-4" />
+            System anomalies
           </CardTitle>
         </CardHeader>
         <CardContent>
@@ -433,6 +384,11 @@ export const SystemAnomalyWidget: React.FC<Props> = ({
       </DetailCard>
     );
   }
+
+  const confirmedAnomalies = confirmedRead.data;
+  const suspiciousAnomalies = suspiciousRead.data;
+  // Confirmed anomalies first, then suspicious
+  const activeAnomalies = [...confirmedAnomalies, ...suspiciousAnomalies];
 
   if (activeAnomalies.length === 0) {
     return <></>;
@@ -464,7 +420,7 @@ export const SystemAnomalyWidget: React.FC<Props> = ({
             <div className="min-w-0">
               <CardTitle className="flex items-center gap-1.5 text-base">
                 <Activity className="h-4 w-4 text-status-warn" />
-                System Anomalies
+                System anomalies
               </CardTitle>
               <p className="mt-0.5 text-xs text-muted-foreground">
                 active signals
@@ -475,12 +431,12 @@ export const SystemAnomalyWidget: React.FC<Props> = ({
             {confirmedCount > 0 && (
               <span
                 className={cn(
-                  "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium",
+                  "inline-flex items-center gap-1.5 rounded-sm px-2.5 py-1 text-xs font-medium",
                   confirmedStyles.pill,
                 )}
               >
                 <span
-                  className={cn("size-1.5 rounded-full", confirmedStyles.dot)}
+                  className={cn("size-1.5 rounded-sm", confirmedStyles.dot)}
                   aria-hidden
                 />
                 <AlertTriangle className="h-3 w-3" />
@@ -490,18 +446,27 @@ export const SystemAnomalyWidget: React.FC<Props> = ({
             {suspiciousCount > 0 && (
               <span
                 className={cn(
-                  "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium",
+                  "inline-flex items-center gap-1.5 rounded-sm px-2.5 py-1 text-xs font-medium",
                   suspiciousStyles.pill,
                 )}
               >
                 <span
-                  className={cn("size-1.5 rounded-full", suspiciousStyles.dot)}
+                  className={cn("size-1.5 rounded-sm", suspiciousStyles.dot)}
                   aria-hidden
                 />
                 <HelpCircle className="h-3 w-3" />
                 {suspiciousCount}
               </span>
             )}
+            <Link
+              to={systemFilterHref({
+                route: anomalyRoutes.routes.index,
+                systemId: system.id,
+              })}
+              className="text-xs text-link hover:underline"
+            >
+              View all
+            </Link>
             {canMute && (
               <Button
                 type="button"

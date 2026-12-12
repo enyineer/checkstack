@@ -11,6 +11,9 @@
       "path": "../auth-common"
     },
     {
+      "path": "../automation-backend"
+    },
+    {
       "path": "../backend"
     },
     {
@@ -23,7 +26,13 @@
       "path": "../cache-utils"
     },
     {
+      "path": "../catalog-backend"
+    },
+    {
       "path": "../catalog-common"
+    },
+    {
+      "path": "../command-backend"
     },
     {
       "path": "../common"
@@ -47,6 +56,18 @@
       "path": "../logstream-common"
     },
     {
+      "path": "../notification-backend"
+    },
+    {
+      "path": "../notification-common"
+    },
+    {
+      "path": "../problems-backend"
+    },
+    {
+      "path": "../problems-common"
+    },
+    {
       "path": "../queue-api"
     },
     {
@@ -63,6 +84,15 @@
     },
     {
       "path": "../test-utils-backend"
+    },
+    {
+      "path": "../tips-backend"
+    },
+    {
+      "path": "../triage-backend"
+    },
+    {
+      "path": "../triage-common"
     }
   ]
 }

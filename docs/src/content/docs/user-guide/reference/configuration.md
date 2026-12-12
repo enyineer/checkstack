@@ -18,6 +18,17 @@ This page is the authoritative list. If you are just looking for the minimum req
 | `NODE_ENV` | no | `development` | Set to `production` for JSON-formatted logs and to disable the dev log files under `.dev/logs/`. Also blocks `CHECKSTACK_DEV_AUTH=true` (it throws on boot when set in production). |
 | `CHECKSTACK_FRONTEND_DIST` | no (set by Docker image) | unset | Absolute path to the built frontend `dist/` directory. The official Docker image sets it to `/app/core/frontend/dist`. If you run the backend without static assets, leave this unset and serve the frontend separately. |
 | `INTERNAL_URL` | no | falls back to `BASE_URL` or `http://localhost:3000` | URL used for backend-to-backend RPC inside the cluster. Set this to a cluster-internal address (e.g. a Kubernetes service name like `http://checkstack-svc:3000`) when running multiple replicas so internal traffic skips the external load balancer. |
+| `CHECKSTACK_RUNTIME_PLUGINS_DIR` | no | `runtime_plugins/` under the backend's working directory | Where runtime-installed plugins are unpacked. The folder is a cache: the backend rebuilds it from the database (`plugin_artifacts`) on boot, so a persistent volume only speeds up the first boot. A relative path is resolved against the working directory. |
+| `CHECKSTACK_DATA_DIR` | no (set by Docker image) | `.data/` under the backend's working directory | Root of the backend's on-disk data, such as the script-package store (`<dir>/script-packages`). The official Docker image sets it to `/app/data`. It is rebuilt from the database when empty. |
+
+## Shutdown
+
+| Variable | Required | Default | What it does |
+|----------|----------|---------|--------------|
+| `CHECKSTACK_SHUTDOWN_TIMEOUT_MS` | no | `25000` | Global budget for a graceful shutdown on `SIGTERM`/`SIGINT`. When it elapses the process exits with code `1`. Keep it below your orchestrator's grace period (Kubernetes defaults to 30 seconds). |
+| `CHECKSTACK_SHUTDOWN_READINESS_DELAY_MS` | no | `0` | Pause after readiness flips to `503` and before the listener closes, so load balancers stop routing to the pod first. Counts against the global budget. |
+
+See [Health probes](/checkstack/user-guide/reference/health-probes/#graceful-shutdown) for the full shutdown sequence.
 
 ## Database
 
@@ -59,7 +70,8 @@ These variables only apply when you are developing a plugin locally; never set t
 |----------|----------|---------|--------------|
 | `CHECKSTACK_DEV_PLUGIN_PATH` | no | unset | Absolute path to a plugin directory whose default export is a `BackendPlugin`. Setting this skips filesystem discovery and loads only that plugin plus core services. Used by the dev server (`bunx @checkstack/dev-server@latest`, or the `checkstack-dev` bin). |
 | `CHECKSTACK_DEV_EXTRA_PLUGIN_PATHS` | no | unset | JSON array of additional plugin module paths to co-load alongside the one under `CHECKSTACK_DEV_PLUGIN_PATH`. The dev script sets this automatically based on `package.json` dependencies. |
-| `CHECKSTACK_DEV_AUTH` | no | `false` | When `true`, registers a synthetic auth service that auto-grants every access rule. Strictly refused when `NODE_ENV=production` (the process throws at boot). Useful for testing plugins without going through a login flow. |
+| `CHECKSTACK_DEV_AUTH` | no | `false` | When `true`, registers the dev auth service: no login, and the default persona (`admin`) is granted every access rule. Other personas are real seeded users authorized by the production auth path. Strictly refused when `NODE_ENV=production` (the process throws at boot). Useful for testing plugins without going through a login flow. |
+| `CHECKSTACK_DEV_PERSONA` | no | `admin` | With `CHECKSTACK_DEV_AUTH=true`, the persona requests run as unless the `checkstack_dev_persona` cookie says otherwise: `admin`, `editor`, `viewer` or `guest`. Set by `checkstack-dev --as`. |
 
 > [!WARNING]
 > `CHECKSTACK_DEV_AUTH=true` disables every access guard in the platform. Never set it on an exposed instance.
@@ -71,6 +83,16 @@ These variables tune how health-check strategies run. They apply to the core bac
 | Variable | Required | Default | What it does |
 |----------|----------|---------|--------------|
 | `CHECKSTACK_CONTAINER_SOCKET_ALLOWLIST` | no | unset | Comma-separated absolute unix-socket paths the Container strategy may connect to (a `unix://` prefix is accepted). When set, a check whose endpoint is any other unix socket fails before connecting; `http(s)://` endpoints are unaffected. Unset keeps the previous behavior (any socket path). See [Monitor containers](/checkstack/user-guide/guides/monitor-containers/#restricting-which-unix-sockets-checks-may-use). |
+
+## Usage reporting
+
+These variables control the opt-in, anonymous [usage reporting](/checkstack/user-guide/reference/usage-reporting/). When one fixes the level, administrators are not asked and the settings page shows it as set by the environment.
+
+| Variable | Required | Default | What it does |
+|----------|----------|---------|--------------|
+| `CHECKSTACK_USAGE_REPORTING` | no | unset | Fixes the level: `off`, `basic`, `usage` or `errors`. Unset leaves the choice to an administrator (Settings > Platform > Usage reporting). An unrecognized value is ignored with a warning. |
+| `DO_NOT_TRACK` | no | unset | `1`, `true`, `yes` or `on` forces usage reporting `off` and wins over `CHECKSTACK_USAGE_REPORTING`. |
+| `CHECKSTACK_USAGE_REPORTING_ENDPOINT` | no | `https://usage.checkstack.dev/v1/report` | URL reports are POSTed to (`http` or `https`). For tests and staging. |
 
 ## Satellite agent
 

@@ -2,7 +2,12 @@
 export interface TeamGrant {
   teamId: string;
   canManage: boolean;
+  /** The team holds Owner (may share). Only read when `level` is "share". */
+  canShare?: boolean;
 }
+
+/** Which authority the change would remove: change the object, or share it. */
+export type LockoutLevel = "manage" | "share";
 
 /**
  * Would revoking `teamId`'s edit grant strand the CALLER?
@@ -22,20 +27,29 @@ export function isSelfRevokingChange({
   grants,
   myTeamIds,
   isGlobalTeamsAdmin,
+  level = "manage",
 }: {
   teamId: string;
   grants: readonly TeamGrant[];
   myTeamIds: ReadonlySet<string>;
   isGlobalTeamsAdmin: boolean;
+  /**
+   * `manage` (default): the change would remove the ability to change the
+   * object. `share`: it would remove the Owner role, so nobody of mine could
+   * restore other teams' access afterwards.
+   */
+  level?: LockoutLevel;
 }): boolean {
+  const holds = (g: TeamGrant): boolean =>
+    level === "share" ? g.canShare === true : g.canManage;
   if (isGlobalTeamsAdmin) return false;
   if (!myTeamIds.has(teamId)) return false;
 
   const target = grants.find((g) => g.teamId === teamId);
-  if (!target?.canManage) return false;
+  if (!target || !holds(target)) return false;
 
   // Another team of mine can still manage it - not a lockout.
   return !grants.some(
-    (g) => g.canManage && g.teamId !== teamId && myTeamIds.has(g.teamId),
+    (g) => holds(g) && g.teamId !== teamId && myTeamIds.has(g.teamId),
   );
 }

@@ -25,7 +25,10 @@
   "dependencies": {
     "@checkstack/common": "workspace:*",
     "@checkstack/frontend-api": "workspace:*",
+    "@checkstack/notification-common": "workspace:*",
+    "@checkstack/problems-common": "workspace:*",
     "@checkstack/signal-common": "workspace:*",
+    "@checkstack/tips-common": "workspace:*",
     "zod": "^4.2.1"
   },
   "devDependencies": {

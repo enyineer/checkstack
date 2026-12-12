@@ -1,10 +1,14 @@
+import { isRuleGranted } from "@checkstack/common";
+import { MCP_WRITE_TOOLS_SCOPES } from "@checkstack/auth-common";
+
 /**
  * OAuth scope narrowing (introspect-time) for the AI platform OAuth AS.
  *
  * Scope strings ARE qualified access-rule IDs (the same vocabulary
  * `autoAuthMiddleware` enforces), plus a thin two-bundle umbrella layer:
  * - `checkstack:read`  -> every registered `*.read` rule.
- * - `checkstack:write` -> every registered `*.read` + `*.manage` rule.
+ * - `checkstack:write` -> every registered `*.read`, `*.operate` and `*.manage`
+ *   rule (operate = act on existing things: acknowledge, run now, post an update).
  *
  * Bundles are expanded from the LIVE access-rule catalog (never a hand-kept
  * list) BEFORE intersection, so a bundle can still only ever narrow.
@@ -21,13 +25,27 @@ export const SCOPE_BUNDLE = {
   write: "checkstack:write",
 } as const;
 
-export type ScopeBundle = (typeof SCOPE_BUNDLE)[keyof typeof SCOPE_BUNDLE];
+/**
+ * The scopes that expand to write rules: the `all` marker
+ * (`checkstack:write`) and the `non-destructive` marker
+ * (`checkstack:write:safe`). Both grant read/operate/manage; the MCP server
+ * separately caps the EFFECT by the connection's level. The `none` marker
+ * (`checkstack:write:none`) expands to nothing.
+ */
+const WRITE_BUNDLE_SCOPES = new Set<string>([
+  SCOPE_BUNDLE.write,
+  MCP_WRITE_TOOLS_SCOPES["non-destructive"],
+]);
 
 /** The admin wildcard rule (mirrors `enrichUser`'s admin -> `["*"]`). */
 const ADMIN_WILDCARD = "*";
 
 function isReadRule(ruleId: string): boolean {
   return ruleId.endsWith(".read");
+}
+
+function isOperateRule(ruleId: string): boolean {
+  return ruleId.endsWith(".operate");
 }
 
 function isManageRule(ruleId: string): boolean {
@@ -52,12 +70,15 @@ export function expandBundles({
   for (const scope of requested) {
     if (scope === SCOPE_BUNDLE.read) {
       for (const id of catalog) if (isReadRule(id)) expanded.add(id);
-    } else if (scope === SCOPE_BUNDLE.write) {
+    } else if (WRITE_BUNDLE_SCOPES.has(scope)) {
       for (const id of catalog) {
-        if (isReadRule(id) || isManageRule(id)) expanded.add(id);
+        if (isReadRule(id) || isOperateRule(id) || isManageRule(id)) {
+          expanded.add(id);
+        }
       }
     } else {
       // Raw access-rule ID — keep verbatim (validated by the intersection).
+      // Unknown markers (e.g. `checkstack:write:none`) map to nothing here.
       expanded.add(scope);
     }
   }
@@ -65,31 +86,13 @@ export function expandBundles({
 }
 
 /**
- * The principal's EFFECTIVE rule set, used as the intersection ceiling. An
- * admin (`accessRules` contains `"*"`) is treated as holding the entire live
- * catalog, so an admin's token CAN carry any granted rule — but still only the
- * rules the token was granted, never the bare `"*"` god-scope.
- */
-function effectiveRules({
-  principalRules,
-  catalog,
-}: {
-  principalRules: readonly string[];
-  catalog: readonly string[];
-}): Set<string> {
-  if (principalRules.includes(ADMIN_WILDCARD)) {
-    return new Set(catalog);
-  }
-  return new Set(principalRules);
-}
-
-/**
  * Narrow a token's granted scopes against the principal's LIVE rules.
  *
- * `narrowed = expandBundles(requested) ∩ effectiveRules(principalRules)`.
+ * `narrowed = expandBundles(requested) ∩ effective(principalRules)`, where
+ * "effective" honours level implication (manage > operate > read).
  *
  * Guarantees (proven by the property test):
- * - `narrowed ⊆ effectiveRules(principalRules)` — never widens.
+ * - every narrowed rule is granted by the principal's rules — never widens.
  * - the result never contains the bare `"*"` wildcard (admin tokens carry the
  *   concrete expanded set, so a leaked admin token is not a god-token).
  */
@@ -103,11 +106,18 @@ export function narrowScopes({
   catalog: readonly string[];
 }): string[] {
   const expanded = expandBundles({ requested, catalog });
-  const ceiling = effectiveRules({ principalRules, catalog });
   const narrowed = new Set<string>();
   for (const rule of expanded) {
     if (rule === ADMIN_WILDCARD) continue; // never propagate the god-scope
-    if (ceiling.has(rule)) narrowed.add(rule);
+    // The ceiling is the principal's EFFECTIVE rules: the wildcard, the exact
+    // id, or a higher level of the same noun (manage implies operate and read),
+    // so a role holding only `x.y.manage` can still carry `x.y.read`. Only
+    // rules in the live catalog (or granted verbatim and held) survive.
+    if (principalRules.includes(ADMIN_WILDCARD)) {
+      if (catalog.includes(rule)) narrowed.add(rule);
+    } else if (isRuleGranted({ granted: principalRules, rule })) {
+      narrowed.add(rule);
+    }
   }
   return [...narrowed];
 }

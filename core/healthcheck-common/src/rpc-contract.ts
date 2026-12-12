@@ -1,8 +1,16 @@
-import { createClientDefinition, proc } from "@checkstack/common";
+import { catalogResourceTypes } from "@checkstack/catalog-common";
+import {
+  createClientDefinition,
+  proc,
+  ResourceIdSchema,
+  ResultEnvelopeSchema,
+} from "@checkstack/common";
+import { RunCapturesSchema } from "./run-envelope";
 import { pluginMetadata } from "./plugin-metadata";
 import { z } from "zod";
 import { projectRunHistoryForModel } from "./ai-projections";
-import { healthCheckAccess } from "./access";
+import { healthCheckAccess, healthCheckResourceTypes } from "./access";
+import { notificationDefaultsSettings } from "./notification-defaults-settings";
 import {
   HealthCheckStrategyDtoSchema,
   CollectorDtoSchema,
@@ -17,14 +25,21 @@ import {
   HealthCheckRunPublicSchema,
   HealthCheckStatusSchema,
   SystemHealthStatusSchema,
-  HealthCheckRunResultSchema,
   StateThresholdsSchema,
   RetentionConfigSchema,
   AggregatedBucketBaseSchema,
   AggregatedBucketSchema,
   RunStatsSchema,
   NotificationPolicySchema,
+  RecoverySecondsSchema,
+  TestNowInputSchema,
+  InheritableAssignmentFieldSchema,
 } from "./schemas";
+import {
+  GetBulkSystemHeartbeatInputSchema,
+  GetBulkSystemHeartbeatOutputSchema,
+} from "./heartbeat";
+import { healthcheckAiTools } from "./ai-tools";
 
 // --- Response Schemas for Evaluated Status ---
 
@@ -150,41 +165,57 @@ export type HealthStateResponse = z.infer<typeof HealthStateSchema>;
 // --- Collector script testing (in-UI) ---
 
 /**
- * Curated check/system metadata a collector script reads. Every part is
- * optional so a partial sample still runs.
+ * Curated check/system/environment metadata a collector script reads. Every
+ * part is optional so a partial sample still runs. Mirrors the real run's
+ * `CollectorRunContext`: `system.metadata` (the system's custom fields) and
+ * `environment` (id, name, custom `fields`) reach the TypeScript `context`
+ * and the shell `CHECKSTACK_SYSTEM_*` / `CHECKSTACK_ENV_*` variables.
  */
-const CollectorTestRunContextSchema = z.object({
+export const CollectorTestRunContextSchema = z.object({
   check: z
     .object({
-      id: z.string(),
-      name: z.string(),
-      intervalSeconds: z.number().int(),
+      id: ResourceIdSchema,
+      name: z.string().max(255),
+      intervalSeconds: z.number().int().min(1).max(31_536_000),
     })
     .optional(),
-  system: z.object({ id: z.string(), name: z.string() }).optional(),
+  system: z
+    .object({
+      id: ResourceIdSchema,
+      name: z.string().max(255),
+      metadata: z.record(z.string().max(200), z.unknown()).optional(),
+    })
+    .optional(),
+  environment: z
+    .object({
+      id: ResourceIdSchema,
+      name: z.string().max(255),
+      fields: z.record(z.string().max(200), z.unknown()),
+    })
+    .optional(),
 });
+export type CollectorTestRunContextDto = z.infer<
+  typeof CollectorTestRunContextSchema
+>;
 
 export const CollectorScriptTestInputSchema = z.object({
   kind: z.enum(["typescript", "shell"]),
-  script: z.string(),
+  script: z.string().max(200_000),
   config: z.record(z.string(), z.unknown()).optional(),
-  env: z.record(z.string(), z.string()).optional(),
+  env: z.record(z.string().max(200), z.string().max(10_000)).optional(),
   /**
    * The collector's declared secret -> env mapping. The test panel NEVER
    * resolves real secret values: each declared env var gets a
    * `__SECRET_<NAME>__` placeholder by default, or the user override below
    * (decision 4).
    */
-  secretEnv: z.record(z.string(), z.string()).optional(),
+  secretEnv: z.record(z.string().max(200), z.string().max(10_000)).optional(),
   /** User-supplied per-secret-NAME override values, masked out of the result. */
-  secretOverrides: z.record(z.string(), z.string()).optional(),
-  workingDirectory: z.string().optional(),
+  secretOverrides: z.record(z.string().max(200), z.string().max(10_000)).optional(),
+  workingDirectory: z.string().max(1000).optional(),
   runContext: CollectorTestRunContextSchema.optional(),
   timeoutMs: z.number().int().min(100).max(300_000).default(30_000),
 });
-export type CollectorScriptTestInputDto = z.infer<
-  typeof CollectorScriptTestInputSchema
->;
 
 export const CollectorScriptTestResultSchema = z.object({
   result: z.unknown().optional(),
@@ -195,18 +226,36 @@ export const CollectorScriptTestResultSchema = z.object({
   timedOut: z.boolean(),
   error: z.string().optional(),
 });
-export type CollectorScriptTestResultDto = z.infer<
-  typeof CollectorScriptTestResultSchema
->;
+
+/** Max systems one bulk read accepts. */
+export const MAX_BULK_SYSTEM_IDS = 1000;
 
 // Health Check RPC Contract using oRPC's contract-first pattern
+/**
+ * The handler-enforced rule of the cross-cutting status run reads
+ * (`getHistory`, `getRunStats`); exactly what `status-run-scope.test.ts` pins.
+ */
+const STATUS_RUN_ACCESS_NOTE = {
+  summary:
+    "requires the healthcheck.status rule globally or a team grant on a system " +
+    "or health check (otherwise 403). With systemId: the status rule or a team " +
+    "grant on that system, and read access to the system. Rows: a status-rule " +
+    "holder sees runs of readable systems whose check is not team-private " +
+    "without a grant; a team-grant holder sees runs of systems they hold a " +
+    "grant on, or of checks they hold a grant on (on a readable system).",
+};
+
 export const healthCheckContract = {
   // ==========================================================================
   // STRATEGY MANAGEMENT (userType: "authenticated" with read access)
   // ==========================================================================
 
   getStrategies: proc({
-    ai: { coveredBy: "healthcheck.listCapabilities" },
+    docs: {
+      summary: "List the health-check strategy types (for the editor)",
+      description: "Editor utility, readable by any team-scoped health-check manager. Agents use `healthcheck.listCapabilities`.",
+    },
+    ai: { handTool: healthcheckAiTools.listCapabilities },
     operationType: "query",
     userType: "authenticated",
     access: [healthCheckAccess.configuration.read],
@@ -214,19 +263,23 @@ export const healthCheckContract = {
     // scope on, but a team-scoped healthcheck manager (a grant on any check, or
     // create-capability) needs it to render the editor - so gate by ANY grant of
     // the healthcheck type, not the global rule alone.
-    instanceAccess: { typeScoped: {} },
+    instanceAccess: { by: "type" },
   }).output(z.array(HealthCheckStrategyDtoSchema)),
 
   getCollectors: proc({
-    ai: { coveredBy: "healthcheck.listCapabilities" },
+    docs: {
+      summary: "List the collectors available for a strategy (for the editor)",
+      description: "Editor utility, readable by any team-scoped health-check manager. Agents use `healthcheck.listCapabilities`.",
+    },
+    ai: { handTool: healthcheckAiTools.listCapabilities },
     operationType: "query",
     userType: "authenticated",
     access: [healthCheckAccess.configuration.read],
     // Editor utility: lists collectors for a strategy type. Same reasoning as
     // getStrategies - reachable by any team-scoped healthcheck manager.
-    instanceAccess: { typeScoped: {} },
+    instanceAccess: { by: "type" },
   })
-    .input(z.object({ strategyId: z.string() }))
+    .input(z.object({ strategyId: ResourceIdSchema }))
     .output(z.array(CollectorDtoSchema)),
 
   /**
@@ -235,12 +288,19 @@ export const healthCheckContract = {
    * sandboxed runner the real collector uses. Lets operators test a
    * collector script in the editor without scheduling a real execution.
    *
-   * Gated by `configuration.manage` because authoring a collector script
-   * already executes code on the central backend - same privilege. The
-   * run is central-only and time-bounded.
+   * Gated by `configuration.manage` (edit level, NOT operate) because
+   * authoring a collector script already executes code on the central
+   * backend - same privilege. The run is central-only and time-bounded.
    */
   testCollectorScript: proc({
-    ai: { coveredBy: "healthcheck.testScript" },
+    docs: {
+      summary: "Run a collector script in the sandbox against sample data without saving",
+      sideEffects: [
+        "Executes the script in the sandbox; nothing is stored.",
+      ],
+      idempotent: false,
+    },
+    ai: { handTool: healthcheckAiTools.testScript },
     operationType: "mutation",
     userType: "authenticated",
     access: [healthCheckAccess.configuration.manage],
@@ -249,10 +309,60 @@ export const healthCheckContract = {
     // grant on any check, or create-capability), so a team-scoped manager can
     // test a collector script without the global rule. Authoring a script is
     // already the same privilege as running this test.
-    instanceAccess: { typeScoped: { action: "manage" } },
+    instanceAccess: { by: "type", action: "manage" },
   })
     .input(CollectorScriptTestInputSchema)
     .output(CollectorScriptTestResultSchema),
+
+  /**
+   * "Test now": run a DRAFT check once, as it would run for real, without
+   * saving or storing anything. Works for every check type. Runs for one
+   * environment (its catalog fields reach templates) on one location: the
+   * core, or a satellite. Stored secrets of an existing check are merged
+   * server-side (the editor holds redacted config). The target passes the
+   * same SSRF guard a real run does; the call is rate limited per user.
+   * Returns the shared `ResultEnvelope` the `ResultViewer` renders.
+   */
+  testNow: proc({
+    docs: {
+      summary: "Run a draft health check once and return its result without saving",
+      sideEffects: [
+        "Probes the target once from the chosen location; nothing is stored.",
+      ],
+      idempotent: false,
+    },
+    ai: {
+      effect: "read",
+      description:
+        "Test a drafted health check now: run it once against its target and return the verdict, which rules passed or failed and the raw response. Nothing is saved. Use it to check a draft from {{tool:healthcheck.propose}} before proposing, or to debug a failing check.",
+    },
+    operationType: "mutation",
+    userType: "authenticated",
+    access: [healthCheckAccess.configuration.manage],
+    // Editor utility with no saved instance to scope on (a draft): MANAGE on
+    // any check or the create capability lets a team-scoped manager test.
+    instanceAccess: { by: "type", action: "manage" },
+  })
+    .input(TestNowInputSchema)
+    .output(ResultEnvelopeSchema),
+
+  /**
+   * The raw response captured for a run (HTTP body capped at 64 KiB, masked
+   * headers), keyed by collector entry id. Captures exist only for failing
+   * runs and the last healthy run per check, system, environment and
+   * location. Authorized like {@link getRunById}.
+   */
+  getRunCaptures: proc({
+    ai: {
+      effect: "read",
+      description:
+        "Get the raw response captured for one health-check run (response body, headers). Only failing runs and the last healthy run keep one. Run ids come from {{tool:healthcheck.getDetailedHistory}}.",
+    },
+    userType: "authenticated",
+    access: [],
+  })
+    .input(z.object({ runId: ResourceIdSchema }))
+    .output(RunCapturesSchema.optional()),
 
   // ==========================================================================
   // CONFIGURATION MANAGEMENT (userType: "authenticated")
@@ -272,12 +382,11 @@ export const healthCheckContract = {
         "List the health checks and their current status, including which are failing or unhealthy. Use this when asked what is down, failing or unhealthy.",
       core: true,
     },
-    operationType: "query",
     userType: "authenticated",
     access: [healthCheckAccess.configuration.read],
     // List post-filter: each item has a string `.id` matching the
     // `healthcheck.configuration` grant resourceId.
-    instanceAccess: { listKey: "configurations" },
+    instanceAccess: { by: "listFilter" },
   }).output(
     z.object({ configurations: z.array(HealthCheckConfigurationSchema) }),
   ),
@@ -285,7 +394,7 @@ export const healthCheckContract = {
   /**
    * Single-configuration read (the editor's loader). AUTHORIZED IN THE
    * HANDLER, not declaratively: global `configuration.read`/`.manage` (or
-   * wildcard/service), a team READ grant on the configuration, OR read access
+   * wildcard/service), a team role on the configuration (direct or inherited from an assigned system), OR read access
    * to a system the configuration is ASSIGNED to - a system's team may
    * inspect the checks that run on their system, the same exposure
    * {@link getSystemConfigurations} already allows. That OR over a parent
@@ -302,22 +411,38 @@ export const healthCheckContract = {
       description:
         "Get one health-check configuration by id with its strategy, interval, collectors, assertions and paused state. Secret values are redacted. Find the id with {{tool:healthcheck.status}}.",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [],
   })
-    .input(z.object({ id: z.string() }))
+    .input(z.object({ id: ResourceIdSchema }))
     .output(HealthCheckConfigurationSchema.optional()),
 
   createConfiguration: proc({
-    ai: { coveredBy: "healthcheck.propose" },
+    docs: {
+      summary: "Create a health check configuration (not yet assigned to any system)",
+      description: "Creates the reusable check definition. It only runs once assigned to a system with `associateSystem`, or use `createAndAssign` for both in one step.",
+      sideEffects: [
+        "Stores the configuration (secret values are kept as internal secrets, not in the config) and writes an owning-team grant for the creator's team.",
+        "Records an entry in the configuration change log.",
+        "Drops the per-system health status caches and broadcasts a realtime refresh.",
+      ],
+      notes: [
+        "A newly added `${{ secrets.NAME }}` reference needs global health-check manage or the secret-reference operate rule.",
+        "Agents use `healthcheck.propose`, which validates the draft first.",
+      ],
+      errors: [
+        { code: "CONFLICT", when: "A collector that forbids duplicates already has an identical check." },
+      ],
+      idempotent: false,
+    },
+    ai: { handTool: healthcheckAiTools.propose },
     operationType: "mutation",
     userType: "authenticated",
     access: [healthCheckAccess.configuration.manage],
     // Create-mode: an optional requested owning team (`teamId`) lets a
     // team member with a create-capability grant create the config; the
     // middleware writes the owning-team grant for the created `id`.
-    instanceAccess: { create: { teamIdParam: "teamId", idField: "id" } },
+    instanceAccess: { by: "create", teamIdParam: "teamId", idField: "id" },
     // Handler-enforced (secret-reference-access.ts + its behavioral test).
     accessNote: {
       summary:
@@ -330,7 +455,7 @@ export const healthCheckContract = {
     // Update/Validate inputs, which derive from CreateHealthCheckConfigurationSchema.
     .input(
       CreateHealthCheckConfigurationSchema.extend({
-        teamId: z.string().optional(),
+        teamId: ResourceIdSchema.optional(),
       }),
     )
     .output(HealthCheckConfigurationSchema),
@@ -354,9 +479,9 @@ export const healthCheckContract = {
     // Editor utility: validates a proposed config without persisting; no existing
     // instance id to scope on (`existingConfigurationId` is optional for create
     // drafts). A team-scoped healthcheck manager validates in the editor, so gate
-    // by MANAGE capability on the healthcheck type (typeScoped manage), not the
-    // global rule. Mirror of the already-typeScoped testCollectorScript.
-    instanceAccess: { typeScoped: { action: "manage" } },
+    // by MANAGE capability on the healthcheck type (type-scoped manage), not the
+    // global rule. Mirror of the already-type-scoped testCollectorScript.
+    instanceAccess: { by: "type", action: "manage" },
   })
     // `existingConfigurationId` marks this as validating an UPDATE to a stored
     // config: the handler restores that config's stored secrets into the
@@ -366,18 +491,36 @@ export const healthCheckContract = {
     // validate a brand-new (create) draft, where blank secrets stay required.
     .input(
       ValidateConfigurationInputSchema.extend({
-        existingConfigurationId: z.string().optional(),
+        existingConfigurationId: ResourceIdSchema.optional(),
       }),
     )
     .output(ValidateConfigurationResultSchema),
 
   updateConfiguration: proc({
-    ai: { coveredBy: "healthcheck.update" },
+    gitops: { kind: "Healthcheck", idParam: "id" },
+    docs: {
+      summary: "Change a health check configuration",
+      sideEffects: [
+        "Stores the new version; the response redacts secrets.",
+        "Records the before and after diff (secrets redacted) in the configuration change log.",
+        "Drops the per-system health status caches for every system using it and broadcasts a realtime refresh.",
+      ],
+      notes: [
+        "Changing a destination (host, url, port, proxy) while keeping a stored secret requires re-entering it unless you may use secrets.",
+        "Refused with FORBIDDEN while the entity is managed by GitOps.",
+      ],
+      errors: [
+        { code: "NOT_FOUND", when: "No configuration has this id." },
+        { code: "CONFLICT", when: "The new settings duplicate another check on a collector that forbids duplicates." },
+      ],
+      idempotent: true,
+    },
+    ai: { handTool: healthcheckAiTools.update },
     operationType: "mutation",
     userType: "authenticated",
     access: [healthCheckAccess.configuration.manage],
     // Update scoped by the configuration's own id.
-    instanceAccess: { idParam: "id" },
+    instanceAccess: { by: "id", param: "id" },
     // Handler-enforced (secret-reference-access.ts and
     // destination-secret-access.ts + their behavioral tests).
     accessNote: {
@@ -395,51 +538,107 @@ export const healthCheckContract = {
     .route({ method: "PATCH" })
     .input(
       z.object({
-        id: z.string(),
+        id: ResourceIdSchema,
         body: UpdateHealthCheckConfigurationSchema,
       }),
     )
     .output(HealthCheckConfigurationSchema),
 
   deleteConfiguration: proc({
-    ai: { coveredBy: "healthcheck.delete" },
-    operationType: "mutation",
+    gitops: { kind: "Healthcheck", idParam: "id" },
+    docs: {
+      summary: "Delete a health check configuration",
+      sideEffects: [
+        "Deletes the configuration and its stored secrets; its system assignments and dependent records are removed by cascade.",
+        "Removes the configuration's team grants.",
+        "Records the deletion in the configuration change log.",
+        "Drops the per-system health status caches and broadcasts a realtime refresh.",
+      ],
+      notes: [
+        "Refused with FORBIDDEN while the entity is managed by GitOps.",
+      ],
+      idempotent: true,
+    },
+    ai: {
+      effect: "destructive",
+      name: "healthcheck.delete",
+      description: "Delete a health-check configuration by id. Destructive and cannot be undone: it also removes the check's system assignments. Find the id with the health-check read tools first.",
+      preview: {
+        summary: "Delete health check \"{current.name}\" (strategy {current.strategyId}). This is permanent and also removes its system assignments.",
+        current: {
+          procedure: "getConfiguration",
+          args: {
+            id: "id",
+          },
+          notFound: "No health check found with that id. List health checks first to get a valid id.",
+        },
+      },
+    },
     userType: "authenticated",
     access: [healthCheckAccess.configuration.manage],
     // Scoped by the configuration's own id. Input reshaped from a bare
     // `z.string()` to `{ id }` so the middleware can read `input.id`.
-    instanceAccess: { idParam: "id" },
+    instanceAccess: { by: "id", param: "id" },
+    deletes: { resourceType: healthCheckResourceTypes.configuration, idParam: "id" },
   })
     .route({ method: "DELETE" })
-    .input(z.object({ id: z.string() }))
+    .input(z.object({ id: ResourceIdSchema }))
     .output(z.void()),
 
   pauseConfiguration: proc({
+    gitops: { kind: "Healthcheck", idParam: "id" },
+    docs: {
+      summary: "Pause a health check everywhere",
+      sideEffects: [
+        "Marks the configuration paused: scheduled runs are skipped and the check is excluded from system health.",
+        "Recomputes the rollup health of every system it is assigned to; a degraded to healthy recovery closes any SLO downtime it was holding open.",
+        "Records the action in the configuration change log, drops the status caches and broadcasts a realtime refresh.",
+      ],
+      notes: [
+        "Refused with FORBIDDEN while the entity is managed by GitOps.",
+      ],
+      idempotent: true,
+    },
     ai: {
       effect: "mutate",
       description:
         "Pause a health check so it stops running on every system it is assigned to; its assignments are kept. Resume it with {{tool:healthcheck.resumeConfiguration}}. Find the id with {{tool:healthcheck.status}}.",
     },
-    operationType: "mutation",
     userType: "authenticated",
-    access: [healthCheckAccess.configuration.manage],
-    instanceAccess: { idParam: "id" },
+    // OPERATE: acts on an existing check without changing its configuration.
+    // A team grant at the manage level (editor/owner) also passes.
+    access: [healthCheckAccess.configuration.operate],
+    instanceAccess: { by: "id", param: "id" },
   })
-    .input(z.object({ id: z.string() }))
+    .input(z.object({ id: ResourceIdSchema }))
     .output(z.void()),
 
   resumeConfiguration: proc({
+    gitops: { kind: "Healthcheck", idParam: "id" },
+    docs: {
+      summary: "Resume a paused health check",
+      sideEffects: [
+        "Clears the paused flag so runs resume on the next schedule tick.",
+        "Records the action in the configuration change log, drops the status caches and broadcasts a realtime refresh.",
+      ],
+      notes: [
+        "Health is intentionally not recomputed on resume: only a fresh run decides whether the check is still failing.",
+        "Refused with FORBIDDEN while the entity is managed by GitOps.",
+      ],
+      idempotent: true,
+    },
     ai: {
       effect: "mutate",
       description:
         "Resume a paused health check so it runs again on its assigned systems. Find the id with {{tool:healthcheck.status}}.",
     },
-    operationType: "mutation",
     userType: "authenticated",
-    access: [healthCheckAccess.configuration.manage],
-    instanceAccess: { idParam: "id" },
+    // OPERATE: acts on an existing check without changing its configuration.
+    // A team grant at the manage level (editor/owner) also passes.
+    access: [healthCheckAccess.configuration.operate],
+    instanceAccess: { by: "id", param: "id" },
   })
-    .input(z.object({ id: z.string() }))
+    .input(z.object({ id: ResourceIdSchema }))
     .output(z.void()),
 
   // ==========================================================================
@@ -453,13 +652,12 @@ export const healthCheckContract = {
       description:
         "List the health checks assigned to one system, given its systemId (resolve a system name to its id with {{tool:catalog.listSystems}}). Returns each assigned check's id, name, strategy, interval, collectors, assertions and paused state. Use this to answer which checks monitor a system, or to attribute a failing check to a system; {{tool:healthcheck.status}} lists all checks without the system mapping.",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [healthCheckAccess.configuration.read],
     // Reads all health-check configs associated with a specific system.
-    instanceAccess: { parentScope: { resourceType: "catalog.system", action: "read", idParam: "systemId" } },
+    instanceAccess: { by: "parent", type: catalogResourceTypes.system, action: "read", idParam: "systemId" },
   })
-    .input(z.object({ systemId: z.string() }))
+    .input(z.object({ systemId: ResourceIdSchema }))
     .output(z.array(HealthCheckConfigurationSchema)),
 
   getSystemAssociations: proc({
@@ -468,13 +666,15 @@ export const healthCheckContract = {
       description:
         "List the check assignments of one system, with each assignment's enabled flag, state thresholds, satellites, environments and notification policy. Resolve the system id with {{tool:catalog.listSystems}}.",
     },
-    operationType: "query",
     userType: "authenticated",
-    access: [healthCheckAccess.configuration.read],
-    // Reads association details (per-assignment config) for a specific system.
-    instanceAccess: { parentScope: { resourceType: "catalog.system", action: "read", idParam: "systemId" } },
+    // STATUS level, not configuration read: this is the assignment view a
+    // system page shows (which checks run, thresholds, where, enabled), not
+    // the check's strategy configuration payload. Signed-in callers only
+    // (satellite ids and notification policy are not guest-safe).
+    access: [healthCheckAccess.status],
+    instanceAccess: { by: "parent", type: catalogResourceTypes.system, action: "read", idParam: "systemId" },
   })
-    .input(z.object({ systemId: z.string() }))
+    .input(z.object({ systemId: ResourceIdSchema }))
     .output(
       z.array(
         z.object({
@@ -482,6 +682,8 @@ export const healthCheckContract = {
           configurationName: z.string(),
           enabled: z.boolean(),
           stateThresholds: StateThresholdsSchema.optional(),
+          /** Recovery time in seconds; null = Automatic (about two runs, 2 to 30 minutes). */
+          recoverySeconds: RecoverySecondsSchema,
           /** IDs of satellites assigned to execute this health check */
           satelliteIds: z.array(z.string()).optional(),
           /**
@@ -503,6 +705,10 @@ export const healthCheckContract = {
           includeLocal: z.boolean(),
           /** Per-association notification policy (omitted = platform defaults) */
           notificationPolicy: NotificationPolicySchema.optional(),
+          /** Retention of this assignment's run data (null = platform default). */
+          retentionConfig: RetentionConfigSchema.nullable(),
+          /** The settings that follow the check's defaults (the rest are overrides). */
+          inheritedFields: z.array(InheritableAssignmentFieldSchema),
         }),
       ),
     ),
@@ -514,7 +720,7 @@ export const healthCheckContract = {
    * {@link getSystemAssociations} (one request per row, each holding a pooled
    * connection that contends with the run executor). A system with no
    * assignments reports `0`. The output record is keyed by systemId, so
-   * `parentScope` with `recordKey` gates EACH entry on the caller's
+   * `parent` with `record` gates EACH entry on the caller's
    * `catalog.system` read grant, matching the per-system read exactly (a
    * team-scoped user only sees counts for systems they may read).
    */
@@ -524,20 +730,14 @@ export const healthCheckContract = {
       description:
         "Count the health checks assigned to each of several systems in one call, keyed by system id. Resolve system ids with {{tool:catalog.listSystems}}.",
     },
-    operationType: "query",
     userType: "authenticated",
-    access: [healthCheckAccess.configuration.read],
-    instanceAccess: {
-      parentScope: {
-        resourceType: "catalog.system",
-        action: "read",
-        recordKey: "counts",
-      },
-    },
+    // STATUS level: counts only (a system page / catalog badge shows them).
+    access: [healthCheckAccess.status],
+    instanceAccess: { by: "parentRecord", type: catalogResourceTypes.system, action: "read", key: "counts" },
   })
     // POST avoids URL-length limits when many systemIds are batched.
     .route({ method: "POST" })
-    .input(z.object({ systemIds: z.array(z.string()) }))
+    .input(z.object({ systemIds: z.array(ResourceIdSchema).max(MAX_BULK_SYSTEM_IDS) }))
     .output(z.object({ counts: z.record(z.string(), z.number()) })),
 
   /**
@@ -553,7 +753,7 @@ export const healthCheckContract = {
    * sees the assignments that run on their system); a caller with neither is
    * forbidden. That OR-with-row-filtering is not expressible with the
    * middleware's instanceAccess modes (`idParam` on the config would lock out
-   * pure system managers; `listKey` post-filters by each row's OWN id, but
+   * pure system managers; `listFilter` post-filters by each row's OWN id, but
    * rows are keyed by systemId while the grant anchors on the configuration),
    * so `access` is deliberately empty and the router enforces the rule via
    * `assignment-access.ts` (fail-closed).
@@ -564,7 +764,6 @@ export const healthCheckContract = {
       description:
         "List the systems a health check is assigned to, with each assignment's settings (enabled flag, thresholds, satellites, environments, notification policy). Find the check id with {{tool:healthcheck.status}}.",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [],
     // Handler-enforced compound authz (no declarative mode fits: one arm needs a
@@ -573,12 +772,18 @@ export const healthCheckContract = {
     // `.claude/rules/rlac.md`.
     accessNote: {
       summary:
-        "authorized by global health-check configuration read (or manage), OR a " +
-        "team grant on the configuration (sees all rows); otherwise rows are " +
-        "scoped to the assigned systems the caller's teams may read.",
+        "authorized by global health-check configuration read (or manage) on a " +
+        "configuration that is not private to other teams, OR a team role that " +
+        "manages the configuration (sees all rows); otherwise rows are scoped to " +
+        "the assigned systems the caller may read. A team role on the " +
+        "configuration is direct, or inherited from its assigned systems.",
     },
   })
-    .input(z.object({ configId: z.string() }))
+    .input(
+      z.object({
+        configurationId: ResourceIdSchema.describe("Id of the health check configuration."),
+      }),
+    )
     .output(
       z.array(
         z.object({
@@ -587,6 +792,8 @@ export const healthCheckContract = {
           systemName: z.string(),
           enabled: z.boolean(),
           stateThresholds: StateThresholdsSchema.optional(),
+          /** Recovery time in seconds; null = Automatic (about two runs, 2 to 30 minutes). */
+          recoverySeconds: RecoverySecondsSchema,
           /** IDs of satellites assigned to execute this health check */
           satelliteIds: z.array(z.string()).optional(),
           /**
@@ -608,6 +815,10 @@ export const healthCheckContract = {
           includeLocal: z.boolean(),
           /** Per-association notification policy (omitted = platform defaults) */
           notificationPolicy: NotificationPolicySchema.optional(),
+          /** Retention of this assignment's run data (null = platform default). */
+          retentionConfig: RetentionConfigSchema.nullable(),
+          /** The settings that follow the check's defaults (the rest are overrides). */
+          inheritedFields: z.array(InheritableAssignmentFieldSchema),
         }),
       ),
     ),
@@ -624,7 +835,7 @@ export const healthCheckContract = {
    *
    * A no-instance utility read reached by a team-scoped healthcheck manager (and
    * by the trusted service principal the fast-path uses), so it is gated by ANY
-   * healthcheck read capability (`typeScoped` read), matching the utility reads
+   * healthcheck read capability (`type-scoped` read), matching the utility reads
    * (`getNotificationDefaults`) rather than the global rule. Fail-open: a catalog
    * resolution failure collapses to a single env-less run.
    */
@@ -634,37 +845,56 @@ export const healthCheckContract = {
       description:
         "Resolve which environments a one-off run of a check on a system would execute for. Returns environment ids, or a single null for an environment-less run.",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [healthCheckAccess.configuration.read],
-    instanceAccess: { typeScoped: {} },
+    instanceAccess: { by: "type" },
   })
-    .input(z.object({ configId: z.string(), systemId: z.string() }))
+    .input(
+      z.object({
+        configurationId: ResourceIdSchema.describe("Id of the health check configuration."),
+        systemId: ResourceIdSchema.describe("Id of the system."),
+      }),
+    )
     .output(z.object({ environmentIds: z.array(z.string().nullable()) })),
 
   associateSystem: proc({
+    gitops: { kind: "System", idParam: "systemId" },
+    docs: {
+      summary: "Assign a health check to a system, or update the assignment",
+      description: "Upserts the assignment of one configuration to one system: enabled flag, state thresholds, satellites, environments and notification policy.",
+      sideEffects: [
+        "Creates or updates the assignment and records it in the configuration change log.",
+        "When enabled, schedules the recurring run jobs for the system immediately.",
+        "Recomputes the system's rollup health, emits the assignment-changed hook (satellite sync listens) and broadcasts a realtime refresh.",
+      ],
+      notes: [
+        "You need manage on the system and read access to the configuration.",
+        "Refused with FORBIDDEN while the entity is managed by GitOps.",
+      ],
+      idempotent: true,
+    },
     ai: {
       effect: "mutate",
       description:
         "Assign an existing health check to a system, or update an existing assignment's settings, and schedule it. Find the check id with {{tool:healthcheck.status}} and the system id with {{tool:catalog.listSystems}}. To create and assign a new check in one step use {{tool:healthcheck.propose}}.",
     },
-    operationType: "mutation",
     userType: "authenticated",
     access: [healthCheckAccess.configuration.manage],
     // Mutation that adds a check association to a system — requires manage on the system.
-    instanceAccess: { parentScope: { resourceType: "catalog.system", action: "manage", idParam: "systemId" } },
+    instanceAccess: { by: "parent", type: catalogResourceTypes.system, action: "manage", idParam: "systemId" },
     // Handler-enforced (resolveAssociateConfigurationAccess +
     // assignment-access.test.ts).
     accessNote: {
       summary:
         "attaching a configuration not yet assigned to the system additionally " +
-        "requires global health-check configuration read (or manage) OR a team " +
-        "grant on that configuration; updating an existing assignment does not.",
+        "requires read access to that configuration (global health-check read on " +
+        "a configuration that is not private to other teams, or a team role on it " +
+        "or on a system it is assigned to); updating an existing assignment does not.",
     },
   })
     .input(
       z.object({
-        systemId: z.string(),
+        systemId: ResourceIdSchema,
         body: AssociateHealthCheckSchema,
       }),
     )
@@ -686,17 +916,31 @@ export const healthCheckContract = {
    * by a specific team.
    */
   createAndAssign: proc({
-    ai: { coveredBy: "healthcheck.propose" },
+    gitops: { kind: "System", idParam: "systemId" },
+    docs: {
+      summary: "Create a health check and assign it to one system in one step",
+      sideEffects: [
+        "Creates the configuration and the system assignment atomically.",
+        "Writes an owning-team grant for the creator's team.",
+        "Records \"created\" and \"assigned\" entries in the configuration change log.",
+        "When enabled, schedules the recurring run jobs right away.",
+        "Recomputes the system's rollup health and emits the assignment-changed hook (satellite sync listens).",
+      ],
+      notes: [
+        "A newly added `${{ secrets.NAME }}` reference needs global health-check manage or the secret-reference operate rule.",
+        "Agents use `healthcheck.propose`.",
+        "Refused with FORBIDDEN while the entity is managed by GitOps.",
+      ],
+      errors: [
+        { code: "CONFLICT", when: "A collector that forbids duplicates already has an identical check." },
+      ],
+      idempotent: false,
+    },
+    ai: { handTool: healthcheckAiTools.propose },
     operationType: "mutation",
     userType: "authenticated",
     access: [healthCheckAccess.configuration.manage],
-    instanceAccess: {
-      parentScope: {
-        resourceType: "catalog.system",
-        action: "manage",
-        idParam: "systemId",
-      },
-    },
+    instanceAccess: { by: "parent", type: catalogResourceTypes.system, action: "manage", idParam: "systemId" },
     // Handler-enforced (secret-reference-access.ts + its behavioral test).
     accessNote: {
       summary:
@@ -708,66 +952,38 @@ export const healthCheckContract = {
     .input(CreateAndAssignHealthCheckSchema)
     .output(HealthCheckConfigurationSchema),
 
-  /**
-   * Read the platform-wide notification policy defaults. Per-assignment
-   * rows with no override inherit these values; admin tooling reads
-   * them to populate the defaults editor. Compile-time defaults fill
-   * in any unset fields.
-   */
-  getPlatformNotificationDefaults: proc({
-    ai: {
-      effect: "read",
-      description:
-        "Get the platform-wide default notification policy that assignments inherit when they carry no override of their own.",
-    },
-    operationType: "query",
-    userType: "authenticated",
-    access: [healthCheckAccess.configuration.read],
-    // Read-only platform default: fetched on every assignment-editor mount, which
-    // team-scoped healthcheck managers reach. Not sensitive (a fallback policy
-    // value), so gate by ANY healthcheck grant (typeScoped read), not the global
-    // rule. NOTE: the WRITE (setPlatformNotificationDefaults) stays `global: true`
-    // on purpose - it rewrites instance-wide defaults for every team, so a single
-    // team grant must NOT authorize it (that would be privilege escalation).
-    instanceAccess: { typeScoped: {} },
-  }).output(NotificationPolicySchema),
-
-  /**
-   * Update the platform-wide notification policy defaults. Per-
-   * assignment rows that inherit (notificationPolicy = null) will pick
-   * up the new values on the next read.
-   */
-  setPlatformNotificationDefaults: proc({
-    ai: {
-      effect: "mutate",
-      description:
-        "Replace the platform-wide default notification policy. This changes the notifications sent for every assignment that inherits the defaults, across all teams.",
-    },
-    operationType: "mutation",
-    userType: "authenticated",
-    access: [healthCheckAccess.configuration.manage],
-    // Global utility: updates platform-wide defaults, not scoped to any config or system instance.
-    instanceAccess: { global: true },
-  })
-    .input(NotificationPolicySchema)
-    .output(z.void()),
+  // `getPlatformNotificationDefaults` / `setPlatformNotificationDefaults` come from
+  // `notificationDefaultsSettings` (the read is type-scoped, the write global).
+  ...notificationDefaultsSettings.procedures,
 
   disassociateSystem: proc({
+    gitops: { kind: "System", idParam: "systemId" },
+    docs: {
+      summary: "Remove a health check from a system",
+      sideEffects: [
+        "Deletes the assignment and records \"unassigned\" in the configuration change log.",
+        "Drops the system's status cache, emits the assignment-changed hook and broadcasts a realtime refresh.",
+      ],
+      notes: [
+        "Refused with FORBIDDEN while the entity is managed by GitOps.",
+      ],
+      idempotent: true,
+    },
     ai: {
       effect: "destructive",
       description:
         "Remove a health check's assignment from a system so the check no longer runs there. The check itself is kept. Find ids with {{tool:healthcheck.getSystemAssociations}}.",
     },
-    operationType: "mutation",
     userType: "authenticated",
     access: [healthCheckAccess.configuration.manage],
     // Mutation that removes a check association from a system — requires manage on the system.
-    instanceAccess: { parentScope: { resourceType: "catalog.system", action: "manage", idParam: "systemId" } },
+    instanceAccess: { by: "parent", type: catalogResourceTypes.system, action: "manage", idParam: "systemId" },
   })
     .input(
       z.object({
-        systemId: z.string(),
-        configId: z.string(),
+        systemId: ResourceIdSchema.describe("Id of the system."),
+        configurationId: ResourceIdSchema
+          .describe("Id of the health check configuration to remove."),
       }),
     )
     .output(z.void()),
@@ -782,16 +998,15 @@ export const healthCheckContract = {
       description:
         "Get the run-data retention settings for one check on one system, or null when the defaults apply. Find the check id with {{tool:healthcheck.status}}.",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [healthCheckAccess.configuration.read],
     // Scoped to the health-check configuration by its own id.
-    instanceAccess: { idParam: "configurationId" },
+    instanceAccess: { by: "id", param: "configurationId" },
   })
     .input(
       z.object({
-        systemId: z.string(),
-        configurationId: z.string(),
+        systemId: ResourceIdSchema,
+        configurationId: ResourceIdSchema,
       }),
     )
     .output(
@@ -801,22 +1016,32 @@ export const healthCheckContract = {
     ),
 
   updateRetentionConfig: proc({
+    gitops: { kind: "System", idParam: "systemId" },
+    docs: {
+      summary: "Set how long raw run data is kept for one system and check",
+      sideEffects: [
+        "Stores the retention settings used by the retention job for that assignment.",
+      ],
+      notes: [
+        "Refused with FORBIDDEN while the entity is managed by GitOps.",
+      ],
+      idempotent: true,
+    },
     ai: {
       effect: "mutate",
       description:
         "Set or clear the run-data retention settings for one check on one system. Shorter retention lets older run data be pruned; pass null to return to the defaults.",
     },
-    operationType: "mutation",
     userType: "authenticated",
     access: [healthCheckAccess.configuration.manage],
     // Scoped to the health-check configuration by its own id.
-    instanceAccess: { idParam: "configurationId" },
+    instanceAccess: { by: "id", param: "configurationId" },
   })
     .route({ method: "PATCH" })
     .input(
       z.object({
-        systemId: z.string(),
-        configurationId: z.string(),
+        systemId: ResourceIdSchema,
+        configurationId: ResourceIdSchema,
         retentionConfig: RetentionConfigSchema.nullable(),
       }),
     )
@@ -834,30 +1059,23 @@ export const healthCheckContract = {
         "List individual historical health-check runs for a small window or a few specific failures. Filter by systemId, a startDate and endDate window, and statusFilter (for example unhealthy or degraded), and keep limit small because each run is a row. For a wide window or questions about how often, how much downtime or uptime over the last days, use {{tool:healthcheck.runStats}} instead, which returns counts and latency stats rather than thousands of rows. Use {{tool:healthcheck.status}} for the current state.",
       projectResult: projectRunHistoryForModel,
     },
-    operationType: "query",
     userType: "public",
-    access: [healthCheckAccess.status],
-    // Both systemId and configurationId are optional — this is a cross-cutting history query
-    // with no guaranteed single resource id to scope on; safe global fallback.
-    instanceAccess: { global: true },
-    // Handler-enforced row filter (status-run-access.ts + its test).
-    accessNote: {
-      summary:
-        "runs of a team-private system or configuration are omitted unless the " +
-        "caller holds a team grant on it; a run's system must be readable " +
-        "(global catalog.system read or a team grant).",
-    },
+    // AUTHORIZED IN THE HANDLER (status-run-scope.ts + status-run-scope.test.ts):
+    // systemId is optional, so no declarative mode scopes it, and
+    // `{ by: "global" }` refused every team-grant holder.
+    access: [],
+    accessNote: STATUS_RUN_ACCESS_NOTE,
   })
     .input(
       z.object({
-        systemId: z.string().optional(),
-        configurationId: z.string().optional(),
+        systemId: ResourceIdSchema.optional(),
+        configurationId: ResourceIdSchema.optional(),
         startDate: z.coerce.date().optional(),
         endDate: z.coerce.date().optional(),
         /** Filter by source: "local" = core only, satellite UUID = specific satellite, undefined = all */
-        sourceFilter: z.string().optional(),
+        sourceFilter: z.string().max(200).optional(),
         /** Restrict runs to the listed statuses. Omitted/empty = no filter. */
-        statusFilter: z.array(HealthCheckStatusSchema).optional(),
+        statusFilter: z.array(HealthCheckStatusSchema).max(10).optional(),
         /**
          * Restrict to runs of a single environment. `null` filters to the
          * env-less slice (the opt-out / no-membership case); omitted means
@@ -866,9 +1084,20 @@ export const healthCheckContract = {
          * clean, paginated data — not a client-side filter on top of a
          * mixed-env pool.
          */
-        environmentId: z.string().nullish(),
-        limit: z.number().optional().default(10),
-        offset: z.number().optional().default(0),
+        environmentId: ResourceIdSchema.nullish(),
+        limit: z
+          .number()
+          .int()
+          .min(1)
+          .max(100)
+          .default(10)
+          .describe("Page size (1-100, default 10)."),
+        offset: z
+          .number()
+          .int()
+          .min(0)
+          .default(0)
+          .describe("Number of runs to skip (default 0)."),
         sortOrder: z.enum(["asc", "desc"]),
       }),
     )
@@ -886,36 +1115,27 @@ export const healthCheckContract = {
       description:
         "Summarize health-check runs over a window: total and per-bucket counts by status, uptime percentage and latency stats (average, min, max, p95). Prefer this over {{tool:healthcheck.runHistory}} for any question about how often, how much downtime, uptime or latency trend over the last hours or days, because it returns compact aggregates instead of raw rows. Filter by systemId, configurationId, startDate, endDate and statusFilter, and set maxBuckets for the time-series resolution (default 24).",
     },
-    operationType: "query",
     userType: "public",
-    access: [healthCheckAccess.status],
-    // Cross-cutting aggregate: systemId/configurationId are optional so it can
-    // summarize broadly; no single guaranteed resource id to scope on.
-    instanceAccess: { global: true },
-    // Handler-enforced row filter (status-run-access.ts + its test).
-    accessNote: {
-      summary:
-        "runs of a team-private system or configuration are omitted unless the " +
-        "caller holds a team grant on it; a run's system must be readable " +
-        "(global catalog.system read or a team grant).",
-    },
+    // AUTHORIZED IN THE HANDLER, like getHistory (status-run-scope.ts).
+    access: [],
+    accessNote: STATUS_RUN_ACCESS_NOTE,
   })
     .input(
       z.object({
-        systemId: z.string().optional(),
-        configurationId: z.string().optional(),
+        systemId: ResourceIdSchema.optional(),
+        configurationId: ResourceIdSchema.optional(),
         startDate: z.coerce.date(),
         endDate: z.coerce.date(),
         /** Filter by source: "local" = core only, satellite UUID = specific satellite, undefined = all */
-        sourceFilter: z.string().optional(),
+        sourceFilter: z.string().max(200).optional(),
         /** Restrict the runs counted to the listed statuses. Omitted/empty = all. */
-        statusFilter: z.array(HealthCheckStatusSchema).optional(),
+        statusFilter: z.array(HealthCheckStatusSchema).max(10).optional(),
         /**
          * Restrict to runs of a single environment (server-side DB filter).
          * `null` → env-less slice; omitted → no env filter (all runs of
          * the (system, configuration)). Same semantics as `getHistory`.
          */
-        environmentId: z.string().nullish(),
+        environmentId: ResourceIdSchema.nullish(),
         /**
          * Restrict to runs of ANY of these environments (server-side DB
          * filter). Omitted/empty = no environment filter. Distinct from the
@@ -923,9 +1143,9 @@ export const healthCheckContract = {
          * scope uptime to a page's published environments (union of the
          * selected envs). When both are given they AND together.
          */
-        environmentIds: z.array(z.string()).optional(),
+        environmentIds: z.array(ResourceIdSchema).max(200).optional(),
         /** Max time-series buckets to return (default 24, max 100). */
-        maxBuckets: z.number().min(1).max(100).optional().default(24),
+        maxBuckets: z.number().int().min(1).max(100).default(24),
       }),
     )
     .output(RunStatsSchema),
@@ -939,7 +1159,7 @@ export const healthCheckContract = {
    * `maxBuckets`. Systems with no runs in the window are OMITTED from `stats`
    * (matching the single endpoint's zero-run semantics: nothing to report).
    *
-   * `recordKey: "stats"` mirrors {@link getBulkSystemHealthStatus} exactly (the
+   * `record: "stats"` mirrors {@link getBulkSystemHealthStatus} exactly (the
    * established bulk-by-systemIds mode on the same public `status` rule) - only
    * the record-key name differs. Each systemId key is post-filtered against the
    * caller's health-status access, so a team-scoped caller only sees stats for
@@ -951,16 +1171,15 @@ export const healthCheckContract = {
       description:
         "Get run statistics (counts, uptime percentage, latency, a small bucket series) for several systems over one window in a single call, keyed by system id. Resolve system ids with {{tool:catalog.listSystems}}.",
     },
-    operationType: "query",
     userType: "public",
     access: [healthCheckAccess.status],
-    instanceAccess: { recordKey: "stats" },
+    instanceAccess: { by: "parentRecord", type: catalogResourceTypes.system, action: "read", key: "stats" },
   })
     // POST avoids URL-length limits when many systemIds are batched.
     .route({ method: "POST" })
     .input(
       z.object({
-        systemIds: z.array(z.string()),
+        systemIds: z.array(ResourceIdSchema).max(MAX_BULK_SYSTEM_IDS),
         startDate: z.coerce.date(),
         endDate: z.coerce.date(),
         /**
@@ -969,12 +1188,42 @@ export const healthCheckContract = {
          * by the status page's `systemHealth` uptime column to scope uptime to a
          * page's published environments (union of the selected envs).
          */
-        environmentIds: z.array(z.string()).optional(),
+        environmentIds: z.array(ResourceIdSchema).max(200).optional(),
         /** Max time-series buckets per system (default 24, max 100). */
-        maxBuckets: z.number().min(1).max(100).optional().default(24),
+        maxBuckets: z.number().int().min(1).max(100).default(24),
       }),
     )
     .output(z.object({ stats: z.record(z.string(), RunStatsSchema) })),
+
+  /**
+   * Per-CHECK run statistics of ONE system over a window, in a single read: the
+   * system hub's "Health checks - last 24 hours" card draws one heartbeat strip
+   * per check from this instead of fanning out one `getAggregatedHistory` call
+   * per row. Keyed by configuration id; a check with no runs in the window is
+   * omitted. Same per-system read gate as {@link getSystemHealthStatus}.
+   */
+  getSystemCheckHeartbeats: proc({
+    ai: {
+      effect: "read",
+      description:
+        "Get the recent run history of every health check of one system in a single call: per check, the uptime percentage and a bucketed series of healthy / degraded / unhealthy run counts (96 buckets over 24 hours by default), keyed by check id. Use it to see when each check started failing. Resolve the system id with {{tool:catalog.listSystems}}.",
+    },
+    userType: "public",
+    access: [healthCheckAccess.status],
+    instanceAccess: { by: "parent", type: catalogResourceTypes.system, action: "read", idParam: "systemId" },
+  })
+    .input(
+      z.object({
+        systemId: ResourceIdSchema,
+        startDate: z.coerce.date(),
+        endDate: z.coerce.date(),
+        /** Time buckets per check (default 96, max 200). */
+        buckets: z.number().int().min(1).max(200).optional().default(96),
+        /** Restrict to one environment's runs; omitted = all environments. */
+        environmentId: ResourceIdSchema.nullish(),
+      }),
+    )
+    .output(z.object({ checks: z.record(z.string(), RunStatsSchema) })),
 
   /**
    * Global run-history feed (the History page). AUTHORIZED IN THE HANDLER,
@@ -983,7 +1232,7 @@ export const healthCheckContract = {
    * SYSTEM (a system's owning team sees ALL of its runs, whoever owns the
    * configuration) - the feed is then filtered to exactly those
    * configurations/systems. That OR-with-row-filtering on a PAGINATED list is
-   * not expressible with the middleware's instanceAccess modes (`listKey`
+   * not expressible with the middleware's instanceAccess modes (`listFilter`
    * post-filters by each row's own id and would corrupt `total`/paging; run
    * rows are keyed by run id, grants by configuration/system id), so `access`
    * is deliberately empty and the router enforces the rule via
@@ -993,9 +1242,8 @@ export const healthCheckContract = {
     ai: {
       effect: "read",
       description:
-        "Page through the global run history with full run results, filtered by system, check, window, source, environment or status. Use it to inspect why specific runs failed; keep limit small because every run carries its raw result. For counts over a wide window use {{tool:healthcheck.runStats}}.",
+        "Page through the global run history with full run results, filtered by system, check, window, source, environment, status, verdict (failed or transport failure) or failing rule. Use it to inspect why specific runs failed: each run's `explanation` says why in plain words (a headline, each check item by name, every rule in field labels attributed to its item). Keep limit small because every run carries its raw result. For counts over a wide window use {{tool:healthcheck.runStats}}.",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [],
     // Handler-enforced compound authz (no declarative mode fits). Backed by
@@ -1009,28 +1257,65 @@ export const healthCheckContract = {
   })
     .input(
       z.object({
-        systemId: z.string().optional(),
-        configurationId: z.string().optional(),
+        systemId: ResourceIdSchema.optional(),
+        configurationId: ResourceIdSchema.optional(),
         startDate: z.coerce.date().optional(),
         endDate: z.coerce.date().optional(),
         /** Filter by source: "local" = core only, satellite UUID = specific satellite, undefined = all */
-        sourceFilter: z.string().optional(),
+        sourceFilter: z.string().max(200).optional(),
         /** Restrict runs to the listed statuses. Omitted/empty = no filter. */
-        statusFilter: z.array(HealthCheckStatusSchema).optional(),
+        statusFilter: z.array(HealthCheckStatusSchema).max(10).optional(),
+        /**
+         * Split failing runs by verdict, on the server (so `total` and the
+         * pages agree): `transport` = the probe could not complete
+         * (connection, timeout, collector error), `failed` = unhealthy
+         * because a rule failed.
+         */
+        verdictFilter: z
+          .enum(["failed", "transport"])
+          .optional()
+          .describe(
+            "Only failing runs of one verdict: transport (the probe could not complete) or failed (a rule failed).",
+          ),
+        /** Only runs where the rule with this key failed (an outcome `key`). */
+        failingRuleKey: z
+          .string()
+          .min(1)
+          .max(2000)
+          .optional()
+          .describe(
+            "Only runs where this rule failed: the `key` of an assertion outcome in a run result.",
+          ),
         /**
          * Restrict to runs of a single environment (server-side DB filter).
          * `null` → env-less slice; omitted → no env filter (all runs of
          * the (system, configuration)). Same semantics as `getHistory`.
          */
-        environmentId: z.string().nullish(),
-        limit: z.number().optional().default(10),
-        offset: z.number().optional().default(0),
+        environmentId: ResourceIdSchema.nullish(),
+        limit: z
+          .number()
+          .int()
+          .min(1)
+          .max(100)
+          .default(10)
+          .describe("Page size (1-100, default 10)."),
+        offset: z
+          .number()
+          .int()
+          .min(0)
+          .default(0)
+          .describe("Number of runs to skip (default 0)."),
         sortOrder: z.enum(["asc", "desc"]),
       }),
     )
     .output(
       z.object({
-        runs: z.array(HealthCheckRunSchema),
+        runs: z.array(
+          HealthCheckRunSchema.extend({
+            /** The check's name; absent when the check was deleted. */
+            configurationName: z.string().optional(),
+          }),
+        ),
         total: z.number(),
       }),
     ),
@@ -1047,15 +1332,14 @@ export const healthCheckContract = {
     ai: {
       effect: "read",
       description:
-        "Get one health-check run with its full raw result. Run ids come from {{tool:healthcheck.getDetailedHistory}}.",
+        "Get one health-check run with its full raw result and an `explanation`: why it failed in plain words, each check item (collector) by its distinguishing name, and every rule in field labels attributed to its item. Run ids come from {{tool:healthcheck.getDetailedHistory}}.",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [],
   })
     .input(
       z.object({
-        runId: z.string(),
+        runId: ResourceIdSchema,
       }),
     )
     .output(HealthCheckRunSchema.optional()),
@@ -1066,20 +1350,34 @@ export const healthCheckContract = {
       description:
         "Get a bucketed time series of one check on one system over a window (status counts and latency per bucket). Keep targetPoints small; use it for trends instead of listing individual runs.",
     },
-    operationType: "query",
     userType: "public",
     access: [healthCheckAccess.status],
-    // Scoped to a specific health-check configuration by its own id.
-    instanceAccess: { idParam: "configurationId" },
+    // A slice of ONE system's status data: scoped on the system, like the
+    // other per-system status reads. (`by: "id"` on `configurationId` checked
+    // configuration ids against `healthcheck.healthcheck.status`, a type no
+    // grant is ever keyed on: team-grant holders were refused and a
+    // team-private system was not protected.)
+    instanceAccess: {
+      by: "parent",
+      type: catalogResourceTypes.system,
+      action: "read",
+      idParam: "systemId",
+    },
+    // Handler-enforced (status-run-scope.ts + its test).
+    accessNote: {
+      summary:
+        "a team-private configuration is denied unless the caller holds a " +
+        "team grant on it (the same row rule as runHistory).",
+    },
   })
     .input(
       z.object({
-        systemId: z.string(),
-        configurationId: z.string(),
+        systemId: ResourceIdSchema,
+        configurationId: ResourceIdSchema,
         startDate: z.coerce.date(),
         endDate: z.coerce.date(),
         /** Target number of data points (default: 500). Bucket interval is calculated as (endDate - startDate) / targetPoints */
-        targetPoints: z.number().min(10).max(2000).default(500),
+        targetPoints: z.number().int().min(10).max(2000).default(500),
         /**
          * Restrict to runs / aggregate buckets of a single environment
          * (server-side DB filter across the raw, hourly, and daily tiers
@@ -1087,7 +1385,7 @@ export const healthCheckContract = {
          * slice; omitted → no env filter (all envs of the (system,
          * configuration)).
          */
-        environmentId: z.string().nullish(),
+        environmentId: ResourceIdSchema.nullish(),
       }),
     )
     .output(
@@ -1114,26 +1412,25 @@ export const healthCheckContract = {
       description:
         "Get a bucketed time series with aggregated result data for one check on one system over a window, optionally for one source or environment. Keep targetPoints small.",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [],
   })
     .input(
       z.object({
-        systemId: z.string(),
-        configurationId: z.string(),
+        systemId: ResourceIdSchema,
+        configurationId: ResourceIdSchema,
         startDate: z.coerce.date(),
         endDate: z.coerce.date(),
         /** Filter by source: "local" = core only, satellite UUID = specific satellite, undefined = all */
-        sourceFilter: z.string().optional(),
+        sourceFilter: z.string().max(200).optional(),
         /** Target number of data points (default: 500). Bucket interval is calculated as (endDate - startDate) / targetPoints */
-        targetPoints: z.number().min(10).max(2000).default(500),
+        targetPoints: z.number().int().min(10).max(2000).default(500),
         /**
          * Restrict to runs / aggregate buckets of a single environment
          * (server-side DB filter; same semantics as
          * `getAggregatedHistory`).
          */
-        environmentId: z.string().nullish(),
+        environmentId: ResourceIdSchema.nullish(),
       }),
     )
     .output(
@@ -1150,13 +1447,12 @@ export const healthCheckContract = {
       description:
         "Get the current rolled-up health status of one system and the status of each of its checks. Resolve the system id with {{tool:catalog.listSystems}}.",
     },
-    operationType: "query",
     userType: "public",
     access: [healthCheckAccess.status],
     // Per-system status read scoped to the catalog system.
-    instanceAccess: { parentScope: { resourceType: "catalog.system", action: "read", idParam: "systemId" } },
+    instanceAccess: { by: "parent", type: catalogResourceTypes.system, action: "read", idParam: "systemId" },
   })
-    .input(z.object({ systemId: z.string() }))
+    .input(z.object({ systemId: ResourceIdSchema }))
     .output(SystemHealthStatusResponseSchema),
 
   getBulkSystemHealthStatus: proc({
@@ -1165,18 +1461,44 @@ export const healthCheckContract = {
       description:
         "Get the current health status of several systems in one call, keyed by system id. Resolve system ids with {{tool:catalog.listSystems}}.",
     },
-    operationType: "query",
     userType: "public",
     access: [healthCheckAccess.status],
-    instanceAccess: { recordKey: "statuses" },
+    instanceAccess: { by: "parentRecord", type: catalogResourceTypes.system, action: "read", key: "statuses" },
   })
     .route({ method: "POST" })
-    .input(z.object({ systemIds: z.array(z.string()) }))
+    .input(
+      z.object({
+        systemIds: z.array(ResourceIdSchema).max(MAX_BULK_SYSTEM_IDS),
+        /**
+         * Read each system's health for this ONE environment (its own checks
+         * in that environment) instead of the cross-environment rollup.
+         * Omitted = the rollup. Lets a surface that is scoped to an
+         * environment (the Systems list) show health for the same slice as
+         * its other inputs.
+         */
+        environmentId: ResourceIdSchema.optional(),
+      }),
+    )
     .output(
       z.object({
         statuses: z.record(z.string(), SystemHealthStatusResponseSchema),
       }),
     ),
+
+  getBulkSystemHeartbeat: proc({
+    ai: {
+      effect: "read",
+      description:
+        "Get a compact status strip per system over a time window: the window split into equal buckets, each the worst health-check run status in it (healthy, degraded, unhealthy or no_data). Use it to see when systems were down over the last hours or days. Resolve system ids with {{tool:catalog.listSystems}}.",
+    },
+    userType: "public",
+    access: [healthCheckAccess.status],
+    // Record keys are SYSTEM ids: filtered by read on catalog.system.
+    instanceAccess: { by: "parentRecord", type: catalogResourceTypes.system, action: "read", key: "heartbeats" },
+  })
+    .route({ method: "POST" })
+    .input(GetBulkSystemHeartbeatInputSchema)
+    .output(GetBulkSystemHeartbeatOutputSchema),
 
   getBulkSystemHealthMatrix: proc({
     ai: {
@@ -1184,13 +1506,12 @@ export const healthCheckContract = {
       description:
         "Get the current health of several systems broken down per check and per environment, keyed by system id. Use it to see whether a failure is limited to one environment.",
     },
-    operationType: "query",
     userType: "public",
     access: [healthCheckAccess.status],
-    instanceAccess: { recordKey: "statuses" },
+    instanceAccess: { by: "parentRecord", type: catalogResourceTypes.system, action: "read", key: "statuses" },
   })
     .route({ method: "POST" })
-    .input(z.object({ systemIds: z.array(z.string()) }))
+    .input(z.object({ systemIds: z.array(ResourceIdSchema).max(MAX_BULK_SYSTEM_IDS) }))
     .output(
       z.object({
         /**
@@ -1229,13 +1550,12 @@ export const healthCheckContract = {
       description:
         "Get an overview of one system's checks: each check's name, strategy, interval, enabled and paused state, and current status. Resolve the system id with {{tool:catalog.listSystems}}.",
     },
-    operationType: "query",
     userType: "public",
     access: [healthCheckAccess.status],
     // Per-system overview scoped to the catalog system.
-    instanceAccess: { parentScope: { resourceType: "catalog.system", action: "read", idParam: "systemId" } },
+    instanceAccess: { by: "parent", type: catalogResourceTypes.system, action: "read", idParam: "systemId" },
   })
-    .input(z.object({ systemId: z.string() }))
+    .input(z.object({ systemId: ResourceIdSchema }))
     .output(
       z.object({
         systemId: z.string(),
@@ -1357,88 +1677,8 @@ export const healthCheckContract = {
 
   // ==========================================================================
   // SERVICE INTERFACE (userType: "service" — backend-to-backend only)
-  // Used by satellite-backend to fetch assignments and submit results.
+  // Used by other backend plugins (e.g. automation sensing) for live state.
   // ==========================================================================
-
-  getAssignmentsForSatellite: proc({
-    operationType: "query",
-    userType: "service",
-    access: [],
-  })
-    .input(z.object({ satelliteId: z.string() }))
-    .output(
-      z.array(
-        z.object({
-          configId: z.string(),
-          systemId: z.string(),
-          strategyId: z.string(),
-          config: z.record(z.string(), z.unknown()),
-          collectors: z
-            .array(
-              z.object({
-                id: z.string(),
-                collectorId: z.string(),
-                config: z.record(z.string(), z.unknown()),
-                assertions: z
-                  .array(
-                    z.object({
-                      field: z.string(),
-                      jsonPath: z.string().optional(),
-                      operator: z.string(),
-                      value: z.unknown().optional(),
-                    }),
-                  )
-                  .optional(),
-              }),
-            )
-            .optional(),
-          intervalSeconds: z.number(),
-          configName: z.string().optional(),
-          systemName: z.string().optional(),
-          systemMetadata: z.record(z.string(), z.unknown()).optional(),
-          /**
-           * The environments this assignment fans out into, resolved against
-           * the system's current membership and the assignment's selector. The
-           * satellite runs the check once per entry. Empty/absent = one
-           * env-less run, which is what an older core sends.
-           */
-          environments: z
-            .array(
-              z.object({
-                id: z.string(),
-                name: z.string(),
-                fields: z.record(z.string(), z.unknown()).optional(),
-              }),
-            )
-            .optional(),
-        }),
-      ),
-    ),
-
-  ingestSatelliteResult: proc({
-    operationType: "mutation",
-    userType: "service",
-    access: [],
-  })
-    .input(
-      z.object({
-        configId: z.string(),
-        systemId: z.string(),
-        status: HealthCheckStatusSchema,
-        latencyMs: z.number().optional(),
-        result: HealthCheckRunResultSchema.optional(),
-        executedAt: z.string(),
-        sourceId: z.string(),
-        sourceLabel: z.string(),
-        /**
-         * The environment this run executed for. Absent/null stores the run
-         * env-less - what an older satellite, which is handed no environments,
-         * will always send.
-         */
-        environmentId: z.string().nullable().optional(),
-      }),
-    )
-    .output(z.void()),
 
   /**
    * Live health-state snapshot for a single system (Wave-2 sensing
@@ -1446,16 +1686,20 @@ export const healthCheckContract = {
    * metrics, and suppression-agnostic maintenance state.
    */
   getHealthState: proc({
+    docs: {
+      summary: "Read the current health state for a system, optionally for one check (service only)",
+      description: "Backend-to-backend read for the automation engine and other plugins. `transitionWindowMinutes` (default 60) sets the window for `transitionsInWindow`.",
+    },
     operationType: "query",
     userType: "service",
     access: [],
   })
     .input(
       z.object({
-        systemId: z.string(),
-        configurationId: z.string().optional(),
+        systemId: ResourceIdSchema,
+        configurationId: ResourceIdSchema.optional(),
         /** Trailing window (minutes) for `transitionsInWindow`. Default 60. */
-        transitionWindowMinutes: z.number().int().min(1).optional(),
+        transitionWindowMinutes: z.number().int().min(1).max(10_080).optional(),
       }),
     )
     .output(HealthStateSchema),
@@ -1466,6 +1710,14 @@ export const healthCheckContract = {
    * evaluation timestamp.
    */
   getBulkHealthState: proc({
+    docs: {
+      summary: "Read the health state of many systems at once (service only)",
+      description: "Bulk form of `getHealthState` for the automation engine.",
+      notes: [
+        "Capped at the maximum bulk system id count.",
+        "Uses POST so the id list travels in the body.",
+      ],
+    },
     operationType: "query",
     userType: "service",
     access: [],
@@ -1473,14 +1725,21 @@ export const healthCheckContract = {
     .route({ method: "POST" })
     .input(
       z.object({
-        systemIds: z.array(z.string()),
+        systemIds: z.array(ResourceIdSchema).max(MAX_BULK_SYSTEM_IDS),
         /** Trailing window (minutes) for `transitionsInWindow`. Default 60. */
-        transitionWindowMinutes: z.number().int().min(1).optional(),
+        transitionWindowMinutes: z.number().int().min(1).max(10_080).optional(),
       }),
     )
     .output(z.object({ states: z.record(z.string(), HealthStateSchema) })),
 
   getRunsForAnalysis: proc({
+    docs: {
+      summary: "Fetch recent runs per assignment for statistical analysis (service only)",
+      description: "Backend-to-backend feed for the anomaly engine.",
+      notes: [
+        "`limitPerAssignment` caps runs per assignment (default 200, max 1000).",
+      ],
+    },
     operationType: "query",
     userType: "service",
     access: [],
@@ -1488,7 +1747,7 @@ export const healthCheckContract = {
     .input(
       z.object({
         startDate: z.coerce.date(),
-        limitPerAssignment: z.number().optional().default(200),
+        limitPerAssignment: z.number().int().min(1).max(1000).default(200),
       }),
     )
     .output(
@@ -1512,8 +1771,6 @@ export const healthCheckContract = {
       ),
     ),
 };
-// Export contract type
-export type HealthCheckContract = typeof healthCheckContract;
 
 // Export client definition for type-safe forPlugin usage
 // Use: const client = rpcApi.forPlugin(HealthCheckApi);

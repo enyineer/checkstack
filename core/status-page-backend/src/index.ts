@@ -3,22 +3,28 @@ import {
   coreServices,
   publicHostResolverExtensionPoint,
   publicPathExtensionPoint,
+  containsPattern,
+  configRegistryValidatorExtensionPoint,
 } from "@checkstack/backend-api";
-import type { SafeDatabase } from "@checkstack/backend-api";
+import type { EmitHookFn, SafeDatabase } from "@checkstack/backend-api";
+import { statusPageHooks } from "./hooks";
 import { inArray, ilike } from "drizzle-orm";
 import {
   pluginMetadata,
   statusPageContract,
-  statusPageAccessRules,
+  statusPageResource,
+  statusPageCapabilities,
   statusPageAccess,
-  statusPageRoutes,
-} from "@checkstack/status-page-common";
-import { resolveRoute } from "@checkstack/common";
-import { registerSearchProvider } from "@checkstack/command-backend";
+  statusPageRoutes } from "@checkstack/status-page-common";
+import { foreignResourceType, resolveRoute } from "@checkstack/common";
+import { searchProviderExtensionPoint } from "@checkstack/command-backend";
 import { notificationAudienceExtensionPoint } from "@checkstack/notification-backend";
+import { usageMetricsExtensionPoint } from "@checkstack/usage-reporting-backend";
+import { count as usageCount } from "drizzle-orm";
 import * as schema from "./schema";
 import { statusPages } from "./schema";
 import { createStatusPageRouter } from "./router";
+import { createSystemReferenceCache } from "./system-references";
 import { StatusPageService } from "./service";
 import { SubscriberService } from "./subscriber-service";
 import { createNotificationSubscriberMailer } from "./subscriber-mailer";
@@ -28,25 +34,45 @@ import {
   statusWidgetTypeExtensionPoint,
 } from "./widget-registry";
 import { registerContentWidgets } from "./content-widgets";
+import { createWidgetConfigValidator } from "./layout-validation";
 import { buildPublicHostApiPaths } from "./public-api-paths";
-
-const STATUS_PAGE_RESOURCE_TYPE = "statuspage.page";
+import { CATALOG_SYSTEM_TYPE } from "./system-gate";
+import { tourChapterExtensionPoint } from "@checkstack/tips-backend";
+import { aiGuidanceExtensionPoint, aiToolExtensionPoint } from "@checkstack/ai-backend";
+import { createStatusPageProposeTool } from "./ai/propose-tool";
+import { buildStatusPageGuidance } from "./ai/guidance";
+import { statusPageTourContribution } from "@checkstack/status-page-common";
 
 export default createBackendPlugin({
   metadata: pluginMetadata,
 
   register(env) {
-    env.registerAccessRules(statusPageAccessRules);
+    // Team access inheritance: a status page follows the systems its
+    // widgets show. Configuration kind: a role on ANY shown system reads the
+    // page, changing it needs the Editor role on EVERY shown system, a page
+    // that only shows private systems is hidden from global readers without
+    // a team role. The catalog system type is the one literal in
+    // `system-gate.ts`: this platform package must not import the catalog
+    // (dependencies.md).
+    const pageRegistration = env.registerResource(statusPageResource, {
+      inherits: {
+        parent: foreignResourceType({ qualified: CATALOG_SYSTEM_TYPE }),
+        kind: "configuration",
+      },
+    });
+    env.registerCapabilities(Object.values(statusPageCapabilities));
 
     // The widget-type registry is created here (register phase) and seeded with
     // the built-ins, then exposed so ANY plugin can contribute widget types via
     // the extension point during its own register/init.
     const registry = createWidgetTypeRegistry();
     registerContentWidgets(registry);
-    env.registerExtensionPoint(statusWidgetTypeExtensionPoint, {
-      registerWidgetType: (definition, meta) =>
-        registry.register(definition, meta),
-    });
+    env.registerExtensionPoint(statusWidgetTypeExtensionPoint, ({ plugin }) => ({
+      register: (definition) => registry.register(definition, plugin),
+    }));
+
+    // Wired in afterPluginsReady (pod-local setup handle, not state).
+    let emitHookRef: EmitHookFn | undefined;
 
     env.registerInit({
       schema,
@@ -54,28 +80,60 @@ export default createBackendPlugin({
         rpc: coreServices.rpc,
         logger: coreServices.logger,
         rpcClient: coreServices.rpcClient,
-        resourceResolverRegistry: coreServices.resourceResolverRegistry,
+        cacheManager: coreServices.cacheManager,
       },
       init: async ({
         database,
         rpc,
         logger,
         rpcClient,
-        resourceResolverRegistry,
+        cacheManager,
       }) => {
+        // Welcome-tour chapters (shown in the UI and listed by the assistant).
+        env.getExtensionPoint(tourChapterExtensionPoint).register(statusPageTourContribution);
+        // The AI dry run of `updateStatusPage` validates every block config
+        // against its widget's schema (the `registryConfig` marker on a block).
+        env
+          .getExtensionPoint(configRegistryValidatorExtensionPoint)
+          .register(createWidgetConfigValidator({ registry }));
+        // Opt-in anonymous usage reporting: contribute bucketed sizes (see
+        // usage-reporting-backend). Inert unless an admin opted in.
+        const usageMetrics = env.getExtensionPoint(usageMetricsExtensionPoint);
+
+        usageMetrics.register({ kind: "size",
+            key: "status_pages",
+            collect: async () => {
+              const [row] = await database
+                .select({ n: usageCount() })
+                .from(schema.statusPages);
+              return Number(row?.n ?? 0);
+            },
+          },
+        );
         const db = database as SafeDatabase<typeof schema>;
 
         const primaryHost = process.env.BASE_URL
           ? new URL(process.env.BASE_URL).hostname.toLowerCase()
           : null;
         const service = new StatusPageService({
+          onSystemReferencesChanged: async (change) => {
+            // Bound after plugins are ready; a write before that is a no-op.
+            await emitHookRef?.(statusPageHooks.systemReferencesChanged, change);
+          },
           db,
           registry,
           rpcClient,
           logger,
           txtResolver: systemTxtResolver,
           primaryHost,
+          // "Which status pages show system X" index on the SHARED cache,
+          // invalidated by every page write (see system-references.ts).
+          systemRefsCache: createSystemReferenceCache({ cacheManager, logger }),
+          // A page's linked systems come from its widget configs: drop the
+          // team-access inheritance edge's derived data after every page write.
+          onLinksChanged: () => pageRegistration.linksChanged(),
         });
+
         const internalUrl =
           process.env.INTERNAL_URL || "http://localhost:3000";
         const baseUrl = process.env.BASE_URL || "http://localhost:3000";
@@ -97,21 +155,36 @@ export default createBackendPlugin({
         });
         rpc.registerRouter(router, statusPageContract);
 
+        // AI parity: agents build and edit pages through `statuspage.propose`
+        // (validated against the live widget registry, confirmed on a card),
+        // guided by the discover -> draft -> propose -> publish playbook.
+        env.getExtensionPoint(aiToolExtensionPoint).register(
+          createStatusPageProposeTool({
+            registry,
+            isSlugTaken: (args) => service.isSlugTaken(args),
+          }),
+        );
+        const aiGuidance = env.getExtensionPoint(aiGuidanceExtensionPoint);
+        for (const section of buildStatusPageGuidance()) {
+          aiGuidance.register(section);
+        }
+
         // Contribute an EXTERNAL-audience sink so every notification funnelled
-        // through notification-backend's `notifyForSubscription` (incident /
+        // through notification-backend's `notifyFollowers` (incident /
         // maintenance / health) also reaches this page's email subscribers -
         // scoped AT SEND TIME to the systems each page currently surfaces
         // (the privacy boundary). The domain plugins stay unchanged; the
         // dependency flows status-page -> notification-backend (both platform).
         env
           .getExtensionPoint(notificationAudienceExtensionPoint)
-          .registerAudienceSink(
+          .register(
             {
+              resourceType: CATALOG_SYSTEM_TYPE,
               deliver: async (audienceEvent) => {
                 await subscriberService.notifyForSystems({
                   title: audienceEvent.title,
                   body: audienceEvent.body,
-                  systemIds: audienceEvent.systemIds,
+                  systemIds: audienceEvent.resourceIds,
                   sourcePluginId: audienceEvent.sourcePluginId,
                   ...(audienceEvent.originEnvironmentId
                     ? { originEnvironmentId: audienceEvent.originEnvironmentId }
@@ -120,7 +193,6 @@ export default createBackendPlugin({
                 });
               },
             },
-            pluginMetadata,
           );
 
         // Contribute the public-host resolver so a published page with a
@@ -134,7 +206,7 @@ export default createBackendPlugin({
         });
         env
           .getExtensionPoint(publicHostResolverExtensionPoint)
-          .registerResolver(
+          .register(
             {
               resolve: async (host) => {
                 const found = await service.resolveByHost(host);
@@ -160,7 +232,6 @@ export default createBackendPlugin({
                 };
               },
             },
-            pluginMetadata,
           );
 
         // Declare the same-origin public path prefix so the SPA serves
@@ -170,35 +241,42 @@ export default createBackendPlugin({
         // server-side by `getPublishedStatusPage` regardless.
         env
           .getExtensionPoint(publicPathExtensionPoint)
-          .registerPublicPath(
+          .register(
             { pathPrefix: `/${pluginMetadata.pluginId}/view` },
-            pluginMetadata,
           );
 
-        // Let the Teams admin resolve `statuspage.page` grants by name + search.
-        resourceResolverRegistry.register(STATUS_PAGE_RESOURCE_TYPE, {
-          resolveNames: async (ids) => {
-            if (ids.length === 0) return new Map();
-            const rows = await db
-              .select({ id: statusPages.id, title: statusPages.title })
-              .from(statusPages)
-              .where(inArray(statusPages.id, ids));
-            return new Map(rows.map((r) => [r.id, r.title]));
+        // Let the Teams admin resolve `statuspage.page` grants by name + search,
+        // and expose the page -> system links for team access inheritance.
+        pageRegistration.provide({
+          resolver: {
+            resolveNames: async (ids) => {
+              if (ids.length === 0) return new Map();
+              const rows = await db
+                .select({ id: statusPages.id, title: statusPages.title })
+                .from(statusPages)
+                .where(inArray(statusPages.id, ids));
+              return new Map(rows.map((r) => [r.id, r.title]));
+            },
+            search: async (query, limit) => {
+              const rows = await db
+                .select({ id: statusPages.id, name: statusPages.title })
+                .from(statusPages)
+                .where(ilike(statusPages.title, containsPattern(query)))
+                .limit(limit);
+              return rows;
+            },
           },
-          search: async (query, limit) => {
-            const rows = await db
-              .select({ id: statusPages.id, name: statusPages.title })
-              .from(statusPages)
-              .where(ilike(statusPages.title, `%${query}%`))
-              .limit(limit);
-            return rows;
+          links: {
+            parentsOf: ({ childIds }) =>
+              service.listSystemIdsByPages({ pageIds: childIds }),
+            childrenOf: ({ parentIds }) =>
+              service.listPageIdsBySystems({ systemIds: parentIds }),
           },
         });
 
         // Register the "Status pages" navigation command in the command
         // palette so the sidebar destination is reachable from Cmd+K.
-        registerSearchProvider({
-          pluginMetadata,
+        env.getExtensionPoint(searchProviderExtensionPoint).register({
           commands: [
             {
               id: "list",
@@ -213,14 +291,20 @@ export default createBackendPlugin({
 
         logger.debug("✅ Status Pages backend initialized.");
       },
+      afterPluginsReady: async ({ emitHook }) => {
+        emitHookRef = emitHook;
+      },
     });
   },
 });
 
 export {
   statusWidgetTypeExtensionPoint,
+  defineWidgetType,
   type StatusWidgetTypeExtensionPoint,
   type WidgetTypeDefinition,
+  type WidgetTypeRegistration,
+  type WidgetTypeSpec,
   type WidgetResolveContext,
   type BoundResource,
 } from "./widget-registry";

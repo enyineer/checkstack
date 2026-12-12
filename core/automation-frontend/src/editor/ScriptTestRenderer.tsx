@@ -1,5 +1,5 @@
 import React from "react";
-import { usePluginClient } from "@checkstack/frontend-api";
+import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import {
   ScriptTestPanel,
   ContextSampleEditor,
@@ -9,8 +9,12 @@ import {
 } from "@checkstack/ui";
 import { AutomationApi } from "@checkstack/automation-common";
 import { extractErrorMessage } from "@checkstack/common";
-import { useAutomationRegistry } from "./registry-context";
+import { useAutomationRegistry, useExampleScope } from "./registry-context";
 import { RunReplayPicker } from "./RunReplayPicker";
+import {
+  SCOPE_SNAPSHOT_CLEARED_NOTE,
+  scriptSampleContextText,
+} from "./example-data.logic";
 
 /**
  * Default sample context for a freshly-opened test panel. Auto-seeded so
@@ -56,12 +60,43 @@ const AutomationScriptTestPanel: React.FC<AutomationScriptTestPanelProps> = ({
   secretEnv,
 }) => {
   const client = usePluginClient(AutomationApi);
-  const { automationId } = useAutomationRegistry();
+  const { automationId, exampleChoice } = useAutomationRegistry();
   const testMutation = client.testScript.useMutation();
-  const [sampleContext, setSampleContext] = React.useState(
-    DEFAULT_SAMPLE_CONTEXT,
+  const { scope, seedKey } = useExampleScope();
+
+  // A picked run is replayed in full (trigger, step outputs AND variables /
+  // loop state while the run's durable scope still exists). If the run is
+  // gone the replay fails and the shared example scope (the schema example,
+  // with a plain notice in the editor bar) is used instead.
+  const pickedRunId =
+    exampleChoice.kind === "run" ? exampleChoice.runId : undefined;
+  const replayQuery = client.getRunScopeForReplay.useGatedQuery(
+    { runId: pickedRunId ?? "", automationId: automationId ?? "" },
+    { enabled: Boolean(pickedRunId && automationId), gcTime: 0, retry: false },
   );
-  const [snapshotWarning, setSnapshotWarning] = React.useState(false);
+  const replay = pickedRunId ? readyData(replayQuery) : undefined;
+
+  const seeded = React.useMemo(() => {
+    if (replay) {
+      return {
+        text: JSON.stringify(replay.context, null, 2),
+        snapshotCleared: !replay.scopeSnapshotAvailable,
+      };
+    }
+    return {
+      text: scope ? scriptSampleContextText({ scope }) : DEFAULT_SAMPLE_CONTEXT,
+      snapshotCleared: false,
+    };
+  }, [replay, scope]);
+
+  // The author's edit survives only while the example data stays the same;
+  // picking other example data re-seeds the panel.
+  const [edited, setEdited] = React.useState<
+    { key: string; text: string } | undefined
+  >();
+  const sampleContext =
+    edited?.key === seedKey ? edited.text : seeded.text;
+  const snapshotWarning = edited?.key !== seedKey && seeded.snapshotCleared;
 
   const handleRun = React.useCallback(
     async ({
@@ -96,7 +131,7 @@ const AutomationScriptTestPanel: React.FC<AutomationScriptTestPanelProps> = ({
   );
 
   const note = snapshotWarning
-    ? "Loaded trigger + artifacts from the run. Variables / loop state were not available (the run's durable scope was already cleared). Runs on the central backend; real satellite runs may differ."
+    ? `${SCOPE_SNAPSHOT_CLEARED_NOTE} Runs on the central backend; real satellite runs may differ.`
     : undefined;
 
   return (
@@ -108,22 +143,8 @@ const AutomationScriptTestPanel: React.FC<AutomationScriptTestPanelProps> = ({
       contextEditor={
         <ContextSampleEditor
           value={sampleContext}
-          onChange={(next) => {
-            setSampleContext(next);
-            setSnapshotWarning(false);
-          }}
-          runPicker={
-            automationId ? (
-              <RunReplayPicker
-                automationId={automationId}
-                onLoad={(json) => {
-                  setSampleContext(json);
-                  setSnapshotWarning(false);
-                }}
-                onScopeSnapshotMissing={() => setSnapshotWarning(true)}
-              />
-            ) : undefined
-          }
+          onChange={(next) => setEdited({ key: seedKey, text: next })}
+          runPicker={automationId ? <RunReplayPicker /> : undefined}
         />
       }
     />

@@ -1,13 +1,13 @@
+import { Versioned } from "@checkstack/backend-api";
 import {
   AnnouncementApi,
-  pluginMetadata,
   ANNOUNCEMENTS_WIDGET_ID,
   AnnouncementsWidgetConfigSchema,
   AnnouncementsWidgetDtoSchema,
 } from "@checkstack/announcement-common";
-import type {
-  WidgetTypeDefinition,
-  StatusWidgetTypeExtensionPoint,
+import {
+  defineWidgetType,
+  type StatusWidgetTypeExtensionPoint,
 } from "@checkstack/status-page-backend";
 
 function iso(value: string | Date): string {
@@ -24,9 +24,9 @@ function iso(value: string | Date): string {
  * timestamps) - never `id`, `createdBy`, `visibility`, or `displayMode`. It also
  * emits no `status`, so announcements never affect the page's status rollup.
  */
-const announcements: WidgetTypeDefinition = {
+const announcements = defineWidgetType({
   id: ANNOUNCEMENTS_WIDGET_ID,
-  displayName: "Announcements",
+  label: "Announcements",
   description: "Currently active public announcements.",
   category: "Content",
   binding: "none",
@@ -36,11 +36,10 @@ const announcements: WidgetTypeDefinition = {
   // announcement block silently renders nothing on the public page. Built-in
   // widgets omit this; announcements are plugin-owned, so they must declare it.
   rendererRemote: "@checkstack/announcement-frontend",
-  configSchema: AnnouncementsWidgetConfigSchema,
+  config: new Versioned({ version: 1, schema: AnnouncementsWidgetConfigSchema }),
   dtoSchema: AnnouncementsWidgetDtoSchema,
   boundResources: () => [],
-  async resolvePublic({ config, ctx }) {
-    const c = AnnouncementsWidgetConfigSchema.parse(config);
+  async resolvePublic({ config: c, ctx }) {
     const { announcements: active } = await ctx.rpcClient
       .forPlugin(AnnouncementApi)
       .getActiveAnnouncements({});
@@ -58,13 +57,13 @@ const announcements: WidgetTypeDefinition = {
         ...(a.startsAt ? { startsAt: iso(a.startsAt) } : {}),
         createdAt: iso(a.createdAt),
       }));
-    return AnnouncementsWidgetDtoSchema.parse({ announcements: items });
+    return { announcements: items };
   },
-};
+});
 
 /** Register the announcement-owned status-page widget. */
 export function registerAnnouncementStatusWidgets(
   ext: StatusWidgetTypeExtensionPoint,
 ): void {
-  ext.registerWidgetType(announcements, pluginMetadata);
+  ext.register(announcements);
 }

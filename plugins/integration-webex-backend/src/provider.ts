@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { configSecret, Versioned } from "@checkstack/backend-api";
+import { secret, Versioned } from "@checkstack/backend-api";
 import type {
   IntegrationProvider,
   GetConnectionOptionsParams,
@@ -21,7 +21,7 @@ export const WEBEX_PROVIDER_LOCAL_ID = "webex";
  * the editor knows which integration provider backs their dropdowns, and it
  * matches the `qualifiedId` the integration provider registry assigns.
  */
-export const WEBEX_PROVIDER_QUALIFIED_ID = `${pluginMetadata.pluginId}.${WEBEX_PROVIDER_LOCAL_ID}`;
+export const WEBEX_PROVIDER_QUALIFIED_ID = `${pluginMetadata.pluginId}.${WEBEX_PROVIDER_LOCAL_ID}` as const;
 
 // ─── Resolver names ─────────────────────────────────────────────────────
 
@@ -38,9 +38,9 @@ export const WEBEX_RESOLVERS = {
 // ─── Connection schema ──────────────────────────────────────────────────
 
 export const WebexConnectionSchema = z.object({
-  botToken: configSecret({ id: "botToken" }).describe(
-    "Webex Bot Access Token from developer.webex.com",
-  ),
+  botToken: secret({ id: "botToken" })
+    .max(4096)
+    .describe("Webex bot access token from developer.webex.com"),
 });
 
 export type WebexConnectionConfig = z.infer<typeof WebexConnectionSchema>;
@@ -99,11 +99,11 @@ async function testWebexConnection(
 
 export const webexProvider: IntegrationProvider<WebexConnectionConfig> = {
   id: WEBEX_PROVIDER_LOCAL_ID,
-  displayName: "Webex",
+  label: "Webex",
   description: "Send automation messages to Webex team spaces",
   icon: "MessageSquare",
 
-  connectionSchema: new Versioned({
+  config: new Versioned({
     version: 1,
     schema: WebexConnectionSchema,
   }),
@@ -126,14 +126,13 @@ export const webexProvider: IntegrationProvider<WebexConnectionConfig> = {
   },
 
   async getConnectionOptions(
-    params: GetConnectionOptionsParams,
+    params: GetConnectionOptionsParams<WebexConnectionConfig>,
   ): Promise<ConnectionOption[]> {
     const { resolverName, connectionId, getConnectionWithCredentials } = params;
     if (resolverName !== WEBEX_RESOLVERS.ROOM_OPTIONS) return [];
     const connection = await getConnectionWithCredentials(connectionId);
     if (!connection) return [];
-    const config = connection.config as WebexConnectionConfig;
-    const result = await fetchWebexRooms(config.botToken);
+    const result = await fetchWebexRooms(connection.config.botToken);
     if (!result.success) return [];
     return result.rooms.map((room) => ({ value: room.id, label: room.title }));
   },

@@ -6,8 +6,12 @@
 export interface WsConnection {
   /** Send a string message to the client */
   send(data: string): void;
-  /** Close the connection */
-  close(): void;
+  /**
+   * Close the connection. Pass a close `code` (and `reason`) to tell the client
+   * why: use 1001 ("going away") when the server is shutting down so clients
+   * reconnect to another instance at once.
+   */
+  close(code?: number, reason?: string): void;
 }
 
 /**

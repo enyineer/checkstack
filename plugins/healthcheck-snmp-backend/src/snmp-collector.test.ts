@@ -167,7 +167,7 @@ describe("SnmpCollector", () => {
     it("exposes the expected static properties", () => {
       const collector = new SnmpCollector();
       expect(collector.id).toBe("snmp");
-      expect(collector.displayName).toBe("SNMP GET");
+      expect(collector.label).toBe("SNMP GET");
       expect(collector.allowMultiple).toBe(true);
       expect(collector.supportedPlugins).toHaveLength(1);
     });

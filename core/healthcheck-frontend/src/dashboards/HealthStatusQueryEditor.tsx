@@ -1,6 +1,6 @@
 import type { TypedQueryEditorProps } from "@checkstack/dashboards-common";
 import { Label, Toggle } from "@checkstack/ui";
-import type { HealthStatusQuery } from "./healthStatus.logic";
+import type { HealthStatusQuery } from "@checkstack/healthcheck-common";
 
 /** Query editor of the `healthcheck.status` data source. */
 export function HealthStatusQueryEditor({

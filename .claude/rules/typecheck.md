@@ -2,7 +2,7 @@
 
 Typechecking runs as a single `tsgo -b` from the repo root, driven by
 **TypeScript project references** wired up between every workspace
-package. The references arrays in each `tsconfig.json` and the root
+package, plus the root `scripts/` folder (`scripts/tsconfig.json`). The references arrays in each `tsconfig.json` and the root
 solution `tsconfig.json` are **generated** from `package.json` deps —
 they are NOT hand-edited.
 

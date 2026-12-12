@@ -1,4 +1,5 @@
-import type { ConfigService } from "../config-service";
+import { defineSettings } from "@checkstack/common";
+import type { SettingsService } from "../config-service";
 import {
   mergeSandboxPolicy,
   resolveDefaultSandboxProfile,
@@ -38,8 +39,22 @@ import {
  */
 export const GLOBAL_SANDBOX_DEFAULT_CONFIG_ID = "script-sandbox:global-default";
 
-/** Schema version for the stored policy (bump + add a migration on change). */
-export const GLOBAL_SANDBOX_DEFAULT_VERSION = 1;
+/**
+ * The stored global default as a settings definition: an INTERNAL store (no
+ * procedures: the script-packages plugin serves its own `getSandboxPolicy` /
+ * `setSandboxPolicy` because the write merges a partial layered override over
+ * the host's safe default and relays the result to satellites). `default` is
+ * the bare schema default; the EFFECTIVE default for a row that was never
+ * saved is the host profile ({@link resolveDefaultSandboxProfile}), which is
+ * why readers use `settings.find`, not `settings.get`. Version bump + a
+ * `migrations` entry on any stored-shape change.
+ */
+export const globalSandboxDefaultSettings = defineSettings({
+  id: GLOBAL_SANDBOX_DEFAULT_CONFIG_ID,
+  version: 1,
+  schema: sandboxPolicySchema,
+  default: sandboxPolicySchema.parse({}),
+});
 
 /**
  * Read the durable global default sandbox policy, falling back to the shipped
@@ -51,15 +66,11 @@ export const GLOBAL_SANDBOX_DEFAULT_VERSION = 1;
  * `mergeSandboxPolicy`.
  */
 export async function readGlobalSandboxDefault({
-  configService,
+  settings,
 }: {
-  configService: ConfigService;
+  settings: SettingsService;
 }): Promise<SandboxPolicy> {
-  const stored = await configService.get<SandboxPolicy>(
-    GLOBAL_SANDBOX_DEFAULT_CONFIG_ID,
-    sandboxPolicySchema,
-    GLOBAL_SANDBOX_DEFAULT_VERSION,
-  );
+  const stored = await settings.find(globalSandboxDefaultSettings);
   // No row yet → the shipped safe default (with the dedicated UID/GID seeded
   // from this host's env). On-by-default holds even on an empty settings table.
   return stored ?? resolveDefaultSandboxProfile();
@@ -77,10 +88,10 @@ export async function readGlobalSandboxDefault({
  * Use `{ enabled: false }` to globally opt out.
  */
 export async function writeGlobalSandboxDefault({
-  configService,
+  settings,
   policy,
 }: {
-  configService: ConfigService;
+  settings: SettingsService;
   policy: SandboxPolicyInput;
 }): Promise<SandboxPolicy> {
   // Validate the partial first (bounds + .strict), then overlay only the
@@ -90,11 +101,6 @@ export async function writeGlobalSandboxDefault({
     base: resolveDefaultSandboxProfile(),
     override: policy,
   });
-  await configService.set<SandboxPolicy>(
-    GLOBAL_SANDBOX_DEFAULT_CONFIG_ID,
-    sandboxPolicySchema,
-    GLOBAL_SANDBOX_DEFAULT_VERSION,
-    resolved,
-  );
+  await settings.set(globalSandboxDefaultSettings, resolved);
   return resolved;
 }

@@ -1,5 +1,22 @@
 export { pluginMetadata } from "./plugin-metadata";
-export { secretsAccess, secretsAccessRules } from "./access";
+export * from "./access";
+export { secretsCapabilities } from "./capabilities";
+export {
+  MAX_ROTATE_EVERY_DAYS,
+  ROTATION_DUE_FRACTION,
+  rotateEveryDaysSchema,
+  secretRotationStatusSchema,
+  computeSecretRotation,
+  type SecretRotationStatus,
+} from "./rotation";
+export {
+  secretReferenceSchema,
+  secretUsageSchema,
+  countSecretReferences,
+  type SecretReference,
+  type SecretUsage,
+} from "./usage";
+export { secretsSettingsPage } from "./settings";
 export { secretsRoutes } from "./routes";
 export {
   SECRET_NAME_REGEX,
@@ -20,20 +37,24 @@ export {
   secretEnvValueSchema,
   normalizeSecretEnvValue,
   toSecretTemplate,
-  type SecretEnvMapping,
 } from "./env-mapping";
-export { secretMetadataSchema, type SecretMetadata } from "./metadata";
 export {
-  vaultAuthMethodSchema,
-  vaultConfigMetaSchema,
+  secretMetadataSchema,
+  secretListItemSchema,
+  type SecretMetadata,
+  type SecretListItem,
+} from "./metadata";
+export {
+  secretsBackendRegistry,
+  secretsBackendInfoSchema,
+  secretsBackendConfigValuesSchema,
   backendConfigDtoSchema,
   setBackendConfigInputSchema,
+  testBackendInputSchema,
   testBackendResultSchema,
-  type VaultAuthMethod,
-  type VaultConfigMeta,
+  type SecretsBackendInfo,
+  type SecretsBackendConfigValues,
   type BackendConfigDto,
-  type SetBackendConfigInput,
-  type TestBackendResult,
 } from "./backend-config";
 export {
   maskSecrets,
@@ -55,14 +76,12 @@ export {
   isInternalSecretName,
 } from "./internal-secrets";
 export {
-  SECRETS_CHANGED_HOOK_ID,
+  secretsChangedHook,
   secretsChangedPayloadSchema,
-  type SecretsChangedPayload,
 } from "./hooks";
 export {
   secretsContract,
   SecretsApi,
-  type SecretsContract,
 } from "./rpc-contract";
 export {
   SECRET_USE_ACCESS_RULE_ID,

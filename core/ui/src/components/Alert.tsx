@@ -3,10 +3,10 @@ import { cn } from "../utils";
 
 /**
  * The single, shared alert/callout for the platform. One component, one look:
- * a depth surface (gradient + soft layered shadow) with a left status-accent
- * stripe and a toned icon chip, driven by `variant`. Body text stays in the
- * foreground so the color lands on the signal (stripe + chip + lead), not the
- * whole block. Compose with `AlertIcon` / `AlertContent` / `AlertTitle` /
+ * Porcelain: a flat opaque surface with a 1px border in the status colour and
+ * a coloured icon, driven by `variant`. No gradient, no left stripe, no tinted
+ * fill. Body text stays in the foreground so the colour lands on the signal
+ * (border + icon), not the whole block. Compose with `AlertIcon` / `AlertContent` / `AlertTitle` /
  * `AlertDescription`.
  */
 export type AlertVariant = "default" | "info" | "warning" | "success" | "error";
@@ -14,37 +14,30 @@ export type AlertVariant = "default" | "info" | "warning" | "success" | "error";
 interface AlertTone {
   /** Border tint. */
   border: string;
-  /** Left accent stripe fill. */
-  stripe: string;
   /** Icon chip background + foreground. */
   chip: string;
 }
 
 const toneByVariant: Record<AlertVariant, AlertTone> = {
   default: {
-    border: "border-border/70",
-    stripe: "bg-border",
-    chip: "bg-surface-inset text-muted-foreground",
+    border: "border-border",
+    chip: "text-muted-foreground",
   },
   info: {
-    border: "border-info/40",
-    stripe: "bg-info",
-    chip: "bg-info/10 text-info",
+    border: "border-border-strong",
+    chip: "text-muted-foreground",
   },
   warning: {
-    border: "border-status-warn/40",
-    stripe: "bg-status-warn",
-    chip: "bg-status-warn/10 text-status-warn",
+    border: "border-status-degraded",
+    chip: "text-status-degraded-text",
   },
   success: {
-    border: "border-status-ok/40",
-    stripe: "bg-status-ok",
-    chip: "bg-status-ok/10 text-status-ok",
+    border: "border-status-up",
+    chip: "text-status-up-text",
   },
   error: {
-    border: "border-status-down/40",
-    stripe: "bg-status-down",
-    chip: "bg-status-down/10 text-status-down",
+    border: "border-status-down",
+    chip: "text-status-down-text",
   },
 };
 
@@ -65,22 +58,17 @@ export const Alert = React.forwardRef<HTMLDivElement, AlertProps>(
           ref={ref}
           role="alert"
           className={cn(
-            "relative w-full overflow-hidden rounded-[var(--d-card-r)] border bg-gradient-to-b from-surface-2 to-surface p-[var(--d-pad)] shadow-[0_1px_2px_hsl(var(--foreground)/0.04),0_8px_24px_-14px_hsl(var(--foreground)/0.10)]",
+            "relative w-full overflow-hidden rounded-lg border bg-card p-[var(--d-pad)]",
             tone.border,
             className,
           )}
           {...props}
         >
-          {/* Status accent stripe: signal by hue + position, not color alone. */}
-          <span
-            className={cn("absolute inset-y-0 left-0 w-1", tone.stripe)}
-            aria-hidden
-          />
           {/* `[&>svg]:shrink-0` guards the raw-icon usage (an icon passed as a
               direct child instead of via `AlertIcon`): without it, flex shrinks
               the icon horizontally when the body text is long, squishing it.
               Icons wrapped in `AlertIcon` are already `shrink-0` and unaffected. */}
-          <div className="flex items-start gap-3 pl-2 [&>svg]:shrink-0">
+          <div className="flex items-start gap-3 [&>svg]:shrink-0">
             {children}
           </div>
         </div>
@@ -104,7 +92,7 @@ export const AlertIcon = React.forwardRef<
     <div
       ref={ref}
       className={cn(
-        "flex size-9 shrink-0 items-center justify-center rounded-full",
+        "flex size-5 shrink-0 items-center justify-center",
         toneByVariant[variant].chip,
         className,
       )}

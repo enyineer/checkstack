@@ -1,10 +1,8 @@
 import { describe, expect, it } from "bun:test";
 import type { LogEvent } from "@checkstack/logstream-common";
 import {
-  cursorFromEvent,
   defaultExploreRange,
   effectiveExploreRange,
-  EMPTY_EXPLORE_FILTERS,
   hasActiveFilters,
   mergeOlderEvents,
   toggleBand,
@@ -29,6 +27,15 @@ function event(id: string, tsMs: number): LogEvent {
     spanId: null,
   };
 }
+
+const EMPTY_EXPLORE_FILTERS: ExploreFilters = {
+  text: "",
+  severityBands: [],
+  patternId: null,
+  traceId: "",
+  from: null,
+  to: null,
+};
 
 describe("toggleBand", () => {
   it("adds a band and keeps canonical order", () => {
@@ -119,13 +126,6 @@ describe("toSearchInput", () => {
       filters: { ...EMPTY_EXPLORE_FILTERS, traceId: "   " },
     });
     expect("traceId" in input).toBe(false);
-  });
-});
-
-describe("cursorFromEvent", () => {
-  it("takes ts + id from the event", () => {
-    const e = event("7", 1_000);
-    expect(cursorFromEvent(e)).toEqual({ ts: e.ts, id: "7" });
   });
 });
 

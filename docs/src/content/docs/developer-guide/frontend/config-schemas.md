@@ -39,14 +39,11 @@ const jsonSchema = toJsonSchema(mySchema);
 When exposing plugin/strategy metadata to the frontend:
 
 ```typescript
-import { implement } from "@orpc/server";
-import { autoAuthMiddleware, type RpcContext, toJsonSchema } from "@checkstack/backend-api";
+import { implementContract, toJsonSchema } from "@checkstack/backend-api";
 import { myPluginContract } from "@checkstack/myplugin-common";
 
-// Contract-based implementation with auto auth enforcement
-const os = implement(myPluginContract)
-  .$context<RpcContext>()
-  .use(autoAuthMiddleware);
+// Contract-based implementation; correlation and auth are already applied
+const os = implementContract(myPluginContract);
 
 export const createMyPluginRouter = () => {
   return os.router({
@@ -102,7 +99,7 @@ import { PluginConfigForm } from "@checkstack/ui";
 
 ### Backend: Schema Conversion Process
 
-The `toJsonSchema()` function in [`schema-utils.ts`](/core/backend-api/src/schema-utils.ts):
+The `toJsonSchema()` function in [`schema-utils.ts`](https://github.com/enyineer/checkstack/blob/main/core/common/src/schema-utils.ts):
 
 1. Calls Zod's native `toJSONSchema()` to get the base JSON Schema
 2. Traverses the Zod schema to identify fields created with branded types (`secret()`, `color()`)
@@ -122,7 +119,7 @@ function toJsonSchema(zodSchema: z.ZodTypeAny): Record<string, unknown> {
 
 ### Frontend: Specialized Field Rendering
 
-The `DynamicForm` component in [`DynamicForm.tsx`](/core/ui/src/components/DynamicForm.tsx) detects branded fields:
+The `DynamicForm` component in [`DynamicForm.tsx`](https://github.com/enyineer/checkstack/blob/main/core/ui/src/components/DynamicForm/DynamicForm.tsx) detects branded fields:
 
 ```typescript
 // Detect secret fields from x-secret metadata
@@ -189,6 +186,49 @@ const schema = z.object({
 
 > [!IMPORTANT]
 > Because a templatable field's stored value can contain `{{ }}`, schema validation that inspects the concrete value (e.g. `z.string().url()`, `.min(1)`) cannot run at store time. Store the field as a plain `configString`, then re-validate the **rendered** value where it is consumed: a collector re-validates in `execute()` and returns a `CollectorResult` with a populated `error` (the HTTP collector re-parses its rendered `url` and returns "Rendered URL is invalid"); a strategy re-validates its rendered connection fields (host, database, user, base URL) in `createClient()` and THROWS on an empty / invalid render. Both map to a transport failure, so an empty render never reads as healthy. Optional fields (SNI, DNS nameserver) are marked templatable but left un-guarded, since an empty render is a legitimate "unset".
+
+### `{ "x-help": { ... } }` - Rich field help
+
+Use when one `.describe()` sentence is not enough to explain a field. The config form renders an **i** button (`FieldHelp` from `@checkstack/ui`) next to the label that opens a short popover with a summary, details, an example and an optional docs link. The object is part of the served JSON Schema, so AI agents read the same text.
+
+```typescript
+import { configString } from "@checkstack/backend-api";
+
+const schema = z.object({
+  channel: configString({
+    "x-help": {
+      summary: "The Slack channel the message is posted to.",
+      details: "The bot must be a member of the channel.",
+      example: "#ops-alerts",
+      docsPath: "/user-guide/guides/wire-up-slack/",
+    },
+  }).describe("Slack channel."),
+});
+```
+
+Keep `summary` to one sentence and `example` to a value an author could paste. `docsPath` is relative to the docs root. Help adds detail; it does not repeat the label or the `.describe()` text.
+
+Every field kind renders the button: text, textarea, secret, multi-type editor, picker (`x-options-resolver`, with or without the template toggle), enum, number, boolean, array and JSON record. Attach help to a non-string field with `configNumber` / `configBoolean`, or with `withConfigMeta` for an enum, array or record. Metadata set on an `.optional()` / `.default()` wrapper is merged over the inner schema's, so wrapping a helper that already returns a default (such as `requestTimeoutMs()`) keeps the help:
+
+```typescript
+import { configBoolean, requestTimeoutMs, withConfigMeta } from "@checkstack/backend-api";
+
+const schema = z.object({
+  method: withConfigMeta(z.enum(["POST", "PUT"]), {
+    "x-help": { summary: "The HTTP method the receiver expects." },
+  }).default("POST"),
+  dryRun: configBoolean({
+    "x-help": { summary: "Validate without sending anything." },
+  }).optional(),
+  timeout: withConfigMeta(requestTimeoutMs(), {
+    "x-help": { summary: "How long to wait for a response, in milliseconds." },
+  }),
+});
+```
+
+Apply `withConfigMeta` to a schema you own (a local one, or a `.describe()` copy of a shared enum), never to a shared schema instance: the metadata would then appear everywhere that instance is used.
+
+Automation actions use the same mechanism for their config fields, so the action form in the automation editor and the `automation.getCapabilitySchema` AI tool show the same help. The automation editor's own fields (triggers, conditions, templating, run as, concurrency) take their help from `AUTOMATION_FIELD_HELP` in `@checkstack/automation-common`, which is also rendered into the automation AI guidance section "Automation field reference".
 
 ### `{ "x-destination": true }` - Destination fields
 
@@ -289,29 +329,30 @@ const schema = z.object({
 **Implementation requirements:**
 The provider must implement `getConnectionOptions()` to handle resolver calls. See [Integration Providers](/checkstack/developer-guide/backend/integrations/providers/#connection-based-providers-with-dynamic-options) for details.
 
-#### Pickers over platform entities (automation configs)
+#### Pickers over platform entities
 
-A field that holds the id of a system, incident, maintenance, user, health-check configuration or dependency uses a resolver name owned by that plugin's `*-common` package, instead of a raw id input:
+A field that holds the id of a system, incident, maintenance, health check, dependency or stream is a `field.resource` (or the raw `"x-resource"` hint), not an options list. The picker searches on the server and offers only what the signed-in user may read or manage:
 
 ```typescript
-import { CATALOG_SYSTEM_OPTIONS_RESOLVER } from "@checkstack/catalog-common";
+import { field } from "@checkstack/common";
+import { catalogResourceTypes } from "@checkstack/catalog-common";
 
 const schema = z.object({
   systemIds: z
     .array(
       configString({
-        "x-options-resolver": CATALOG_SYSTEM_OPTIONS_RESOLVER,
-        "x-searchable": true,
+        "x-resource": { type: catalogResourceTypes.system, action: "read" },
       }).describe("An affected system"),
     )
     .min(1)
     .meta({ title: "Affected systems" }),
+  ownerId: field.resource({ type: catalogResourceTypes.system, action: "manage", label: "Owner" }),
 });
 ```
 
-Available names: `CATALOG_SYSTEM_OPTIONS_RESOLVER` (`catalog.systems`), `INCIDENT_OPTIONS_RESOLVER`, `MAINTENANCE_OPTIONS_RESOLVER`, `HEALTHCHECK_CONFIGURATION_OPTIONS_RESOLVER`, `DEPENDENCY_OPTIONS_RESOLVER`, `AUTH_USER_OPTIONS_RESOLVER`. Metadata on a primitive array's item (as above) is carried onto `items` in the JSON schema, so each row renders as a picker.
+A list that is not a resource (users, metric names, log patterns) is a `defineOptionsResolver` reference from the owner's `*-common`, used as `"x-options-resolver": REF.id` or `field.options(REF)`, for example `AUTH_USER_OPTIONS_RESOLVER` from `@checkstack/auth-common`. Metadata on a primitive array's item (as above) is carried onto `items` in the JSON schema, so each row renders as a picker.
 
-In a form that templates values (the automation editor), every resolver field renders as **pick or template**: a picker by default, with a **Use a template** switch for `{{ ... }}` values. A template value, an id that is not among the options, or a resolver that fails to load (e.g. no permission) opens in template mode, so the stored value is always visible. See [extending the automation platform](/checkstack/developer-guide/backend/automations/extending/#entity-pickers-in-config-automationoptionsresolverslot) for contributing a resolver.
+In a form that templates values (the automation editor), every picker renders as **pick or template**: a picker by default, with a **Template** switch for `{{ ... }}` values. A template value opens in template mode, so the stored value is always visible. See [Forms and fields](/checkstack/developer-guide/frontend/forms-and-fields/) for contributing an options list or a field renderer.
 
 ### Field labels: `title` and the humanized fallback
 
@@ -461,10 +502,15 @@ The collector test context is `{ config, check?, system? }`, auto-seeded
 from the live collector config plus placeholder check / system metadata.
 
 **Load from run (replay).** The `ContextSampleEditor` accepts an optional
-`runPicker` slot. The automation editor fills it with a "Load from run"
-dropdown that calls `getRunScopeForReplay` to seed the sample context from
-a real run (trigger + persisted artifacts, plus variables / loop state
-when the run's durable scope snapshot is still present). Health-check
+`runPicker` slot. The automation editor fills it with its shared "Example
+data" picker (the same choice every editor test tool uses, kept in the
+registry context and preselected by `?exampleRun=<runId>`). For a picked
+run the panel calls `getRunScopeForReplay` to seed the sample context
+(trigger + persisted artifacts, plus variables / loop state when the run's
+durable scope snapshot is still present); otherwise it seeds from
+`getExampleScope` (latest run, or the schema example). Both procedures
+apply the same key redaction (`redactSensitive`), so every tool shows
+identical values for one run. Health-check
 executions do **not** persist the script / config / check / system that
 produced a result, so there is no health-check replay - auto-seed is the
 only context source for collector tests.
@@ -667,9 +713,9 @@ configSchema: toJsonSchema(p.configSchema)
 ## Reference Implementations
 
 **Good examples to follow:**
-- [`auth-backend/router.ts`](/plugins/auth-backend/src/router.ts) - Uses `toJsonSchema` and `getRedacted`
-- [`queue-backend/router.ts`](/plugins/queue-backend/src/router.ts) - Uses `toJsonSchema`
-- [`auth-ldap-backend/strategy.ts`](/plugins/auth-ldap-backend/src/strategy.ts) - Uses `secret()` helper
+- [`auth-backend/router.ts`](https://github.com/enyineer/checkstack/blob/main/core/auth-backend/src/router.ts) - Uses `toJsonSchema` and `getRedacted`
+- [`queue-backend/router.ts`](https://github.com/enyineer/checkstack/blob/main/core/queue-backend/src/router.ts) - Uses `toJsonSchema`
+- [`auth-ldap-backend/index.ts`](https://github.com/enyineer/checkstack/blob/main/plugins/auth-ldap-backend/src/index.ts) - Uses `secret()` helper
 
 ## Inline validation errors
 

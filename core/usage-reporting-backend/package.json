@@ -1,0 +1,36 @@
+{
+  "name": "@checkstack/usage-reporting-backend",
+  "version": "0.0.0",
+  "license": "Elastic-2.0",
+  "type": "module",
+  "main": "src/index.ts",
+  "checkstack": {
+    "type": "backend"
+  },
+  "scripts": {
+    "typecheck": "tsgo -b",
+    "generate": "checkstack-migrate-generate",
+    "lint": "bun run lint:code",
+    "lint:code": "eslint . --max-warnings 0",
+    "test": "bun test"
+  },
+  "dependencies": {
+    "@checkstack/usage-reporting-common": "workspace:*",
+    "@checkstack/outbound-proxy-common": "workspace:*",
+    "@checkstack/backend-api": "workspace:*",
+    "@checkstack/common": "workspace:*",
+    "drizzle-orm": "^0.45.0",
+    "@orpc/server": "1.15.0"
+  },
+  "devDependencies": {
+    "@checkstack/drizzle-helper": "workspace:*",
+    "@checkstack/scripts": "workspace:*",
+    "@checkstack/tsconfig": "workspace:*",
+    "@checkstack/test-utils-backend": "workspace:*",
+    "@types/node": "^26.2.0",
+    "@types/pg": "^8.20.0",
+    "pg": "^8.21.0",
+    "drizzle-kit": "^0.31.10",
+    "typescript": "^5.0.0"
+  }
+}

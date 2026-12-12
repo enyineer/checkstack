@@ -71,6 +71,7 @@ describe("deriveAnomalySignals", () => {
   test("injects href and accessRule from caller-supplied builders", () => {
     const accessRule = {
       id: "healthcheck.details.read",
+      qualifiedId: "healthcheck.healthcheck.details.read",
       resource: "healthcheck.details",
       level: "read" as const,
       pluginId: "healthcheck",

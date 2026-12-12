@@ -1,16 +1,45 @@
+import { authStrategyRegistry } from "./config-registry";
 import {
   createClientDefinition,
   proc,
   lucideIconSchema,
+  ResourceIdSchema,
+  TEAM_ROLES,
+  registryConfig,
 } from "@checkstack/common";
 import { z } from "zod";
 import { authAccess } from "./access";
 import { projectCreatedApplicationForModel } from "./ai-projections";
 import {
-  mcpOAuthSettingsSchema,
+  mcpOAuthSettings,
   mcpWriteToolsPolicySchema,
 } from "./mcp-oauth-settings";
+import { registrationSettings } from "./registration-settings";
 import { pluginMetadata } from "./plugin-metadata";
+import {
+  AccountLinkRequestSchema,
+  BoundLinkIntentSchema,
+  ConfirmLinkCodeResultSchema,
+  IdentityAuditActionSchema,
+  IdentityAuditEventSchema,
+  LinkedSignInMethodSchema,
+  LinkRequestStatusSchema,
+  MyLinkRequestSchema,
+  PendingLinkSchema,
+  SendLinkCodeResultSchema,
+} from "./account-linking";
+import {
+  ExplainAccessInputSchema,
+  ExplainAccessOutputSchema,
+} from "./explain-access";
+import {
+  CapabilityCatalogSchema,
+  CustomRoleFieldsSchema,
+  PreviewRoleChangeInputSchema,
+  PreviewRoleChangeOutputSchema,
+  RoleDtoSchema,
+} from "./role-schemas";
+import { RoleBasePresetSchema } from "./role-model";
 import {
   accountSessionListSchema,
   revokeSessionInputSchema,
@@ -19,26 +48,40 @@ import {
   revokeAllSessionsOutputSchema,
   oauthClientSummarySchema,
 } from "./sessions";
+import {
+  createPersonalAccessTokenInputSchema,
+  createPersonalAccessTokenOutputSchema,
+  personalAccessTokenSchema,
+  revokePersonalAccessTokenInputSchema,
+  revokePersonalAccessTokenOutputSchema,
+} from "./personal-access-tokens";
+
+/**
+ * A team's role on a resource: viewer (read), responder (read + operate),
+ * editor (read + operate + manage), owner (editor + may share the resource).
+ */
+const TeamRoleSchema = z.enum(TEAM_ROLES);
+
+/** What a team grant is checked against on a resource. */
+const TeamActionSchema = z.enum(["read", "operate", "manage"]);
+
+/** {@link TeamActionSchema} plus the owner-only `share`. */
+const ObjectActionSchema = z.enum(["read", "operate", "manage", "share"]);
 
 // Zod schemas for return types
 const UserDtoSchema = z.object({
-  id: z.string(),
+  id: ResourceIdSchema,
   email: z.string(),
   name: z.string(),
   roles: z.array(z.string()),
-});
-
-const RoleDtoSchema = z.object({
-  id: z.string(),
-  name: z.string(),
-  description: z.string().optional().nullable(),
-  accessRules: z.array(z.string()),
-  isSystem: z.boolean().optional(),
-  isAssignable: z.boolean().optional(),
+  /** Whether the address is proven (IdP sign-in asserted it, or an admin marked it). */
+  emailVerified: z.boolean(),
+  /** Admin-created and never signed in (first external sign-in may link). */
+  invitedPending: z.boolean(),
 });
 
 const AccessRuleDtoSchema = z.object({
-  id: z.string(),
+  id: ResourceIdSchema,
   description: z.string().optional(),
   /**
    * Whether an anonymous caller can actually USE this rule (a `public` procedure
@@ -50,7 +93,7 @@ const AccessRuleDtoSchema = z.object({
 });
 
 const StrategyDtoSchema = z.object({
-  id: z.string(),
+  id: ResourceIdSchema,
   displayName: z.string(),
   description: z.string().optional(),
   icon: lucideIconSchema.optional(),
@@ -62,10 +105,9 @@ const StrategyDtoSchema = z.object({
 });
 
 const EnabledStrategyDtoSchema = z.object({
-  id: z.string(),
+  id: ResourceIdSchema,
   displayName: z.string(),
   description: z.string().optional(),
-  type: z.enum(["credential", "social", "ldap", "saml"]), // Kept for backward compatibility, but we should use clientFlow
   icon: lucideIconSchema.optional(),
   requiresManualRegistration: z.boolean(),
   clientFlow: z
@@ -87,62 +129,86 @@ const EnabledStrategyDtoSchema = z.object({
       z.object({ type: z.literal("credential") }),
     ])
     .optional(),
+  /**
+   * Whether a signed-in user can connect this method to their account from
+   * Settings > Profile > Sign-in methods.
+   */
+  supportsConnect: z.boolean(),
 });
 
 const RegistrationStatusSchema = z.object({
   allowRegistration: z.boolean(),
 });
 
-/** AI platform OAuth AS + MCP server settings (admin-managed). */
-const McpOAuthSettingsSchema = mcpOAuthSettingsSchema;
-
 // Service-to-service schemas
 const FindUserByEmailInputSchema = z.object({
-  email: z.string().email(),
+  email: z.string().email().max(320),
 });
 
 const FindUserByEmailOutputSchema = z.object({ id: z.string() }).optional();
 
 const UpsertExternalUserInputSchema = z.object({
-  email: z.string().email(),
-  name: z.string(),
-  providerId: z.string(),
-  accountId: z.string(),
-  password: z.string(),
+  email: z.string().email().max(320),
+  name: z.string().max(200),
+  providerId: ResourceIdSchema,
+  accountId: ResourceIdSchema,
+  password: z.string().max(1024),
   autoUpdateUser: z.boolean().optional(),
   /** Role IDs to assign based on current directory group membership */
-  syncRoles: z.array(z.string()).optional(),
+  syncRoles: z.array(z.string().max(200)).max(500).optional(),
   /** All role IDs that are managed by directory mappings (used to remove roles when user leaves groups) */
-  managedRoleIds: z.array(z.string()).optional(),
+  managedRoleIds: z.array(ResourceIdSchema).max(500).optional(),
   /**
-   * Whether a login whose email matches an EXISTING user that has no account
-   * for this provider may be linked to that user. Strategies expose this as a
-   * per-strategy setting (`linkExistingAccountsByEmail`). Omitted = `true`
-   * (the historical behavior) so third-party strategies keep working; the
-   * built-in LDAP / SAML strategies always pass their configured value.
+   * Link intent of a "Connect" the signed-in user started: the token (carried
+   * through SAML RelayState or the LDAP connect form) plus the browser binding
+   * from `bindLinkIntent`. When present the identity is linked to that user, or
+   * the call fails; it never falls back to an ordinary sign-in. A Connect never
+   * applies directory role sync or profile updates.
    */
-  linkExistingAccountsByEmail: z.boolean().optional(),
+  linkIntent: BoundLinkIntentSchema.optional(),
+  /**
+   * The strategy synthesized the email (e.g. LDAP without a mail attribute).
+   * A placeholder is never marked verified.
+   */
+  emailIsPlaceholder: z.boolean().optional(),
 });
 
-const UpsertExternalUserOutputSchema = z.object({
-  userId: z.string(),
-  created: z.boolean(),
-});
+const UpsertExternalUserOutputSchema = z.discriminatedUnion("outcome", [
+  z.object({
+    outcome: z.literal("signed-in"),
+    userId: ResourceIdSchema,
+    created: z.boolean(),
+    /** The identity was bound to the user in this call (Connect or admin invite). */
+    linked: z.boolean(),
+  }),
+  /**
+   * The identity is unknown and its email matches an existing user: a link
+   * request waits for approval. The strategy must NOT create a session; it
+   * answers with `linkPendingResponse({ linkFlowToken })` from
+   * `@checkstack/auth-backend`, which sets the link-flow cookie on the browser
+   * so the owner of the existing account can approve with a code.
+   */
+  z.object({
+    outcome: z.literal("link-pending"),
+    /** Secret of the browser flow; travels only in an HttpOnly cookie. Never log it. */
+    linkFlowToken: z.string().min(1),
+  }),
+]);
 
 const CreateSessionInputSchema = z.object({
-  userId: z.string(),
-  ipAddress: z.string().optional().nullable(),
-  userAgent: z.string().optional().nullable(),
+  userId: ResourceIdSchema,
+  ipAddress: z.string().max(100).optional().nullable(),
+  userAgent: z.string().max(1000).optional().nullable(),
 });
 
 const CreateCredentialUserInputSchema = z.object({
-  email: z.string().email(),
-  name: z.string().min(1),
-  password: z.string(),
+  email: z.string().email().max(320).describe("Email address, used to sign in."),
+  name: z.string().min(1).max(200).describe("Display name."),
+  password: z.string().min(1).max(1024).describe("Initial password."),
 });
 
 const CreateCredentialUserOutputSchema = z.object({
-  userId: z.string(),
+  userId: ResourceIdSchema,
 });
 
 // Auth RPC Contract with full metadata
@@ -152,38 +218,66 @@ export const authContract = {
   // ==========================================================================
 
   getEnabledStrategies: proc({
+    docs: {
+      summary: "List the sign-in methods enabled on this instance (public, used by the login page)",
+      description: "Anonymous so the login page can render before anyone is signed in. Returns only display metadata for each enabled strategy.",
+    },
     operationType: "query",
     userType: "anonymous",
     access: [],
   }).output(z.array(EnabledStrategyDtoSchema)),
 
   getRegistrationStatus: proc({
+    docs: {
+      summary: "Report whether self-registration is currently allowed (public, used by the login page)",
+      description: "Anonymous so the login and sign-up pages can decide whether to offer registration.",
+    },
     operationType: "query",
     userType: "anonymous",
     access: [],
   }).output(RegistrationStatusSchema),
 
   getOnboardingStatus: proc({
+    docs: {
+      summary: "Report whether the first-run admin setup is still needed (public)",
+      description: "Returns `needsOnboarding: true` until the first admin account exists. The setup wizard calls it before showing the first-admin form.",
+    },
     operationType: "query",
     userType: "anonymous",
     access: [],
   }).output(z.object({ needsOnboarding: z.boolean() })),
 
   completeOnboarding: proc({
+    docs: {
+      summary: "Create the first admin account during first-run setup (public)",
+      description: "Called once by the setup wizard on a fresh instance with the first admin's name, email and password.",
+      sideEffects: [
+        "Creates the first user with a password login and gives it the Admin role.",
+      ],
+      notes: [
+        "Refused with FORBIDDEN once any user exists.",
+        "The password must satisfy the platform password policy.",
+      ],
+      idempotent: false,
+    },
     operationType: "mutation",
     userType: "anonymous",
     access: [],
   })
     .input(
       z.object({
-        name: z.string().min(1),
-        email: z.string().email(),
-        password: z.string(),
+        name: z.string().min(1).max(200).describe("Display name of the first admin."),
+        email: z.string().email().max(320).describe("Email address of the first admin."),
+        password: z.string().min(1).max(1024).describe("Password of the first admin."),
       }),
     )
     .output(z.object({ success: z.boolean() })),
 
   validateResetToken: proc({
+    docs: {
+      summary: "Check whether a password-reset token is still valid (public)",
+      description: "Called by the reset-password page before it shows the new-password form. Returns `valid` and, when false, whether the token is `invalid` or `expired`.",
+    },
     operationType: "query",
     userType: "anonymous",
     access: [],
@@ -204,13 +298,12 @@ export const authContract = {
   // "anonymous" role's grants), not an empty set. The frontend gates nav/links
   // on these, so an anonymous visitor must see exactly what the anonymous role
   // is allowed - which an admin can change.
-  accessRules: proc({
+  getMyAccessRules: proc({
     ai: {
       effect: "read",
       description:
         "List the access rule ids the current caller holds, plus whether they belong to any team. Use this to check what the caller is allowed to do before attempting a change.",
     },
-    operationType: "query",
     userType: "public",
     access: [],
   }).output(
@@ -220,6 +313,11 @@ export const authContract = {
       // frontend reveal the (self-scoping) Teams page/nav to a team-scoped user
       // who holds no global `auth.teams.read` rule. Anonymous callers get false.
       isInAnyTeam: z.boolean(),
+      // Whether the caller MANAGES at least one team (not just a member). A
+      // plain member can read their teams but not change them, so the Teams and
+      // access settings page is revealed to managers only. Anonymous callers
+      // get false.
+      managesAnyTeam: z.boolean(),
     }),
   ),
 
@@ -229,15 +327,18 @@ export const authContract = {
       description:
         "Get the profile (id, name, email) of the user making this request.",
     },
-    operationType: "query",
     userType: "user",
     access: [],
   }).output(
     z.object({
-      id: z.string(),
+      id: ResourceIdSchema,
       name: z.string(),
       email: z.string(),
       hasCredentialAccount: z.boolean(),
+      /** Whether the email is proven (see `emailIsPlaceholder` for directory placeholders). */
+      emailVerified: z.boolean(),
+      /** The directory provided no email; the address is a synthesized placeholder. */
+      emailIsPlaceholder: z.boolean(),
     }),
   ),
 
@@ -247,15 +348,14 @@ export const authContract = {
       description:
         "Change the name or email of the user making this request. Only the caller's own profile can be changed; use {{tool:auth.updateUserRoles}} for other users' roles.",
     },
-    operationType: "mutation",
     userType: "user",
     access: [],
   })
     .route({ method: "PATCH" })
     .input(
       z.object({
-        name: z.string().min(1).optional(),
-        email: z.string().email().optional(),
+        name: z.string().min(1).max(200).optional().describe("New display name."),
+        email: z.string().email().max(320).optional().describe("New email address."),
       }),
     )
     .output(z.void()),
@@ -270,6 +370,13 @@ export const authContract = {
    * marked `current`.
    */
   listMySessions: proc({
+    docs: {
+      summary: "List the caller's own browser sessions and connected OAuth clients",
+      description: "Powers the account Sessions page. Includes IP address and device details, which is why agents do not call it.",
+      notes: [
+        "Scoped to the signed-in user; never returns another user's sessions.",
+      ],
+    },
     ai: {
       exclude:
         "Lists the caller's browser sessions with IP addresses and device details, which should not enter a model transcript. Users review their sign-ins on the Sessions page.",
@@ -290,6 +397,16 @@ export const authContract = {
    * every access / refresh token it holds for the caller.
    */
   revokeMySession: proc({
+    docs: {
+      summary: "Sign out one of the caller's own sessions or revoke one OAuth client",
+      sideEffects: [
+        "Deletes the session (or the OAuth client's tokens for this user); that device is signed out immediately.",
+      ],
+      notes: [
+        "An id that belongs to another account matches nothing and reports `revoked: false`.",
+      ],
+      idempotent: true,
+    },
     ai: {
       exclude:
         "Revokes sign-ins, possibly the very session or OAuth token the agent is running on. Users revoke sessions themselves on the Sessions page.",
@@ -311,6 +428,14 @@ export const authContract = {
    * the one making the request, and (by default) every OAuth client grant.
    */
   revokeAllMyOtherSessions: proc({
+    docs: {
+      summary: "Sign the caller out of every other session",
+      description: "Keeps the session making the request and revokes the rest, optionally including connected OAuth clients.",
+      sideEffects: [
+        "Deletes all of the caller's other browser sessions; with the OAuth option, also revokes their OAuth client tokens.",
+      ],
+      idempotent: true,
+    },
     ai: {
       exclude:
         "Revokes sign-ins, possibly the very session or OAuth token the agent is running on. Users revoke sessions themselves on the Sessions page.",
@@ -328,6 +453,76 @@ export const authContract = {
     .output(revokeAllSessionsOutputSchema),
 
   // ==========================================================================
+  // PERSONAL ACCESS TOKENS (self-service, always scoped to the caller)
+  // ==========================================================================
+
+  /**
+   * Mint a personal access token that acts as the caller with the caller's
+   * live permissions. The full token is returned once.
+   */
+  createPersonalAccessToken: proc({
+    docs: {
+      summary: "Create a personal API token for the caller (shown once)",
+      sideEffects: [
+        "Creates a token for the caller; the plaintext is returned once and cannot be read again.",
+      ],
+      notes: [
+        "Refused when the request itself is authenticated by a personal access token or an OAuth (MCP) token, so a token can never mint another token.",
+      ],
+      idempotent: false,
+    },
+    ai: {
+      exclude:
+        "Mints a long-lived credential for the user's account. An agent must never create credentials; users create API tokens themselves under Settings > Personal > API tokens.",
+    },
+    operationType: "mutation",
+    userType: "user",
+    access: [],
+    accessNote: {
+      summary:
+        "any signed-in user, for their OWN account only; refused when the " +
+        "request itself is authenticated by a personal access token or an " +
+        "OAuth (MCP) token, so a token can never mint another token.",
+    },
+  })
+    .input(createPersonalAccessTokenInputSchema)
+    .output(createPersonalAccessTokenOutputSchema),
+
+  /** The caller's own personal access tokens (metadata only, never secrets). */
+  listPersonalAccessTokens: proc({
+    ai: {
+      effect: "read",
+      description:
+        "List the signed-in user's own personal access tokens (API tokens): name, prefix, expiry, last use and whether each is active, expired or revoked. Never returns token secrets.",
+    },
+    userType: "user",
+    access: [],
+    accessNote: {
+      summary:
+        "any signed-in user; the handler scopes the result to the caller's " +
+        "own tokens (never another user's).",
+    },
+  }).output(z.object({ tokens: z.array(personalAccessTokenSchema) })),
+
+  /** Revoke one of the caller's own personal access tokens. */
+  revokePersonalAccessToken: proc({
+    ai: {
+      effect: "destructive",
+      description:
+        "Revoke one of the signed-in user's own personal access tokens (API tokens) by id from {{tool:auth.listPersonalAccessTokens}}. Anything using the token stops working immediately. Cannot be undone.",
+    },
+    userType: "user",
+    access: [],
+    accessNote: {
+      summary:
+        "any signed-in user, for their OWN tokens only: an id belonging to " +
+        "another account matches nothing and reports `revoked: false`.",
+    },
+  })
+    .input(revokePersonalAccessTokenInputSchema)
+    .output(revokePersonalAccessTokenOutputSchema),
+
+  // ==========================================================================
   // USER MANAGEMENT (userType: "user" with access)
   // ==========================================================================
 
@@ -338,7 +533,6 @@ export const authContract = {
         "List all users with their roles and account details. Use this to find a user id for {{tool:auth.updateUserRoles}}, {{tool:auth.deleteUser}} or team membership changes; needs the user-read permission.",
       core: true,
     },
-    operationType: "query",
     userType: "user",
     access: [authAccess.users.read],
   })
@@ -346,9 +540,19 @@ export const authContract = {
       z
         .object({
           /** Case-insensitive substring match on name or email. */
-          query: z.string().optional(),
+          query: z
+            .string()
+            .max(200)
+            .optional()
+            .describe("Case-insensitive match on name or email."),
           /** Maximum users to return (default: all). */
-          limit: z.number().int().min(1).max(500).optional(),
+          limit: z
+            .number()
+            .int()
+            .min(1)
+            .max(500)
+            .optional()
+            .describe("Maximum users to return. Omit for all users."),
         })
         .optional(),
     )
@@ -364,7 +568,6 @@ export const authContract = {
       description:
         "Search the user directory by name or email and return id, name and email. Use this to find a user id before adding them to a team with {{tool:auth.addUserToTeam}}; limited to team administrators.",
     },
-    operationType: "query",
     userType: "user",
     access: [], // team-scoped: handler authorizes (member/manager) - see auth-backend router
     accessNote: {
@@ -374,11 +577,18 @@ export const authContract = {
         "reachable only by team administrators).",
     },
   })
-    .input(z.object({ query: z.string() }))
+    .input(
+      z.object({
+        query: z
+          .string()
+          .max(200)
+          .describe("Name or email fragment to search for."),
+      }),
+    )
     .output(
       z.array(
         z.object({
-          id: z.string(),
+          id: ResourceIdSchema,
           name: z.string(),
           email: z.string(),
         }),
@@ -394,23 +604,39 @@ export const authContract = {
       description:
         "Resolve resource ids of one type (for example grant targets from {{tool:auth.listSubjectRelations}}) to their display names.",
     },
-    operationType: "query",
     userType: "user",
     access: [], // team-scoped: handler authorizes (member/manager) - see auth-backend router
     accessNote: {
       summary:
         "a global `auth.teams.read` holder resolves any id; anyone else only " +
         "gets names for resources granted to a team they are a member or " +
-        "manager of (other ids are omitted).",
+        "manager of (other ids are omitted). `missing` lists only ids in that " +
+        "same scope that the owning plugin confirmed no longer exist.",
     },
   })
     .input(
       z.object({
-        resourceType: z.string(),
-        resourceIds: z.array(z.string()),
+        resourceType: z
+          .string()
+          .min(1)
+          .max(200)
+          .describe("Resource type, from auth.getResourceKinds."),
+        resourceIds: z.array(ResourceIdSchema)
+          .max(500)
+          .describe("Ids of the resources."),
       }),
     )
-    .output(z.object({ names: z.record(z.string(), z.string()) })),
+    .output(
+      z.object({
+        names: z.record(z.string(), z.string()),
+        missing: z
+          .array(z.string())
+          .optional()
+          .describe(
+            "Requested ids the owning plugin confirmed no longer exist (a grant left on a deleted object). Absent when the type has no resolver or it failed.",
+          ),
+      }),
+    ),
 
   // Search an owning plugin's resources of a type, for the "grant a team access
   // to a resource" picker on the Teams page. Gated on teams.manage — granting a
@@ -421,61 +647,223 @@ export const authContract = {
       description:
         "Search resources of a type by name to find the id for a team grant. Get valid resource types from {{tool:auth.getResourceKinds}}.",
     },
-    operationType: "query",
     userType: "user",
     access: [authAccess.teams.manage],
   })
     .input(
       z.object({
-        resourceType: z.string(),
-        query: z.string(),
-        limit: z.number().int().min(1).max(50).optional(),
+        resourceType: ResourceIdSchema,
+        query: z.string().max(200).describe("Name fragment to search for."),
+        limit: z
+          .number()
+          .int()
+          .min(1)
+          .max(50)
+          .optional()
+          .describe("Maximum results to return."),
       }),
     )
     .output(
       z.object({
-        results: z.array(z.object({ id: z.string(), name: z.string() })),
+        results: z.array(z.object({ id: ResourceIdSchema, name: z.string() })),
+      }),
+    ),
+
+  // The ONE picker endpoint behind every `field.resource` in a form: search
+  // the resources of a type the CALLER may use at an action (read to point at
+  // a resource, manage to change it), with paging, and resolve an existing
+  // selection (kept visible, flagged when no longer accessible).
+  pickResources: proc({
+    ai: {
+      effect: "read",
+      description:
+        "Search the resources of one type that the current user may pick in a form (systems, health checks, streams, ...), by name, a page at a time. Use it to find the id a config field expects. `action: \"manage\"` lists only resources the user may change. Get valid resource types from {{tool:auth.getResourceKinds}}.",
+    },
+    userType: "authenticated",
+    access: [], // caller-scoped: handler authorizes per principal - see auth-backend pick-resources.ts
+    accessNote: {
+      summary:
+        "a service sees every resource; a user or application sees the " +
+        "resources its global rule for the action covers (except private ones " +
+        "without a team role) plus those its teams hold a role on; anyone else " +
+        "sees none. A `selected` id outside that scope is returned without its " +
+        "name unless the caller may read it.",
+    },
+  })
+    .input(
+      z.object({
+        resourceType: ResourceIdSchema.describe(
+          "Resource type, as the resource kinds tool lists it (e.g. catalog.system).",
+        ),
+        action: z
+          .enum(["read", "manage"])
+          .default("read")
+          .describe("read: resources the caller may view; manage: may change."),
+        query: z.string().max(200).default("").describe("Name fragment to search for."),
+        limit: z.number().int().min(1).max(50).default(20).describe("Page size."),
+        offset: z.number().int().min(0).max(1000).default(0).describe("Results to skip."),
+        selectedIds: z
+          .array(ResourceIdSchema)
+          .max(100)
+          .default([])
+          .describe("Ids already selected in the form, to resolve for display."),
+        excludeIds: z
+          .array(ResourceIdSchema)
+          .max(500)
+          .default([])
+          .describe(
+            "Ids the form rules out (the edited object itself, resources it already links); never offered.",
+          ),
+        withinParentIds: z
+          .array(ResourceIdSchema)
+          .max(100)
+          .optional()
+          .describe(
+            "Only offer resources linked to one of these parents through the type's inheritance edge (e.g. the health checks assigned to a system id). An empty list offers nothing; a type without such a parent link offers nothing.",
+          ),
+      }),
+    )
+    .output(
+      z.object({
+        items: z.array(z.object({ id: ResourceIdSchema, name: z.string() })),
+        hasMore: z.boolean(),
+        selected: z.array(
+          z.object({
+            id: ResourceIdSchema,
+            name: z.string().nullable().describe("Null when the caller may not read it."),
+            accessible: z.boolean().describe("The caller may pick it at this action."),
+          }),
+        ),
+      }),
+    ),
+
+  // Like searchResources, but for a caller who is not a platform admin: only the
+  // resources the caller may SHARE with other teams (an Owner team role, or the
+  // type's global manage rule). Backs the "add a system to this team" picker for
+  // a team Owner. An admin (`auth.teams.manage`) gets every match.
+  searchShareableResources: proc({
+    ai: {
+      effect: "read",
+      description:
+        "Search resources of a type by name, limited to the ones the caller may share with other teams (an Owner of the resource, or an administrator). Use it to find the id for {{tool:auth.writeRelation}}. Get valid resource types from {{tool:auth.getResourceKinds}}.",
+    },
+    userType: "user",
+    access: [],
+    accessNote: {
+      summary:
+        "an `auth.teams.manage` holder sees every match; everyone else only the " +
+        "matches they may share (Owner team role on the resource, or the " +
+        "resource type's global manage rule on a non-private resource).",
+    },
+  })
+    .input(
+      z.object({
+        resourceType: ResourceIdSchema,
+        query: z.string().max(200).describe("Name fragment to search for."),
+        limit: z
+          .number()
+          .int()
+          .min(1)
+          .max(50)
+          .optional()
+          .describe("Maximum results to return."),
+      }),
+    )
+    .output(
+      z.object({
+        results: z.array(z.object({ id: ResourceIdSchema, name: z.string() })),
       }),
     ),
 
   deleteUser: proc({
+    docs: {
+      summary: "Delete a user account and its sessions",
+      sideEffects: [
+        "Deletes the user, their role memberships, sessions and sign-in accounts in one transaction.",
+        "Emits the user-deleted hook so other plugins clean up their per-user data (notification preferences, theme, and so on).",
+      ],
+      notes: [
+        "Users holding the Admin role cannot be deleted (FORBIDDEN); remove the role first.",
+      ],
+      idempotent: true,
+    },
     ai: {
       effect: "destructive",
       description:
         "Permanently delete a user account and its memberships. Find the user id with {{tool:auth.getUsers}}.",
     },
-    operationType: "mutation",
     userType: "user",
     access: [authAccess.users.manage],
   })
     .route({ method: "DELETE" })
-    .input(z.string())
+    .input(
+      z.object({
+        id: ResourceIdSchema.describe("Id of the user to delete, from auth.getUsers."),
+      }),
+    )
     .output(z.void()),
 
   createCredentialUser: proc({
+    docs: {
+      summary: "Create a username and password user (admin)",
+      description: "Admin action that creates a local account with a password you supply. Use the other user tools to change roles of existing users.",
+      sideEffects: [
+        "Creates the user with a password login and the default Viewer role.",
+      ],
+      notes: [
+        "The password must satisfy the platform password policy.",
+        "Requires the credential sign-in strategy to be enabled in Authentication settings (BAD_REQUEST otherwise).",
+      ],
+      errors: [
+        { code: "CONFLICT", when: "A user with this email already exists." },
+      ],
+      idempotent: false,
+    },
     ai: {
       exclude:
         "Takes a plaintext password as input, which would place credential material in the model transcript. Create password users in the admin UI; invite or manage existing users with the other auth tools.",
     },
     operationType: "mutation",
     userType: "user",
-    access: [authAccess.users.create],
+    access: [authAccess.users.manage],
   })
     .input(CreateCredentialUserInputSchema)
     .output(CreateCredentialUserOutputSchema),
 
   updateUserRoles: proc({
+    docs: {
+      summary: "Replace the set of roles a user holds",
+      description: "Sets the complete role list: roles you leave out are removed. Find role ids with `auth.getRoles`.",
+      sideEffects: [
+        "Replaces the user's role memberships and drops their cached roles.",
+      ],
+      notes: [
+        "You cannot change your own roles.",
+        "The anonymous role cannot be assigned.",
+        "The last administrator cannot lose the Admin role.",
+        "Without full admin rights you may only add roles whose rules you hold yourself, and never strip Admin from an administrator.",
+      ],
+      idempotent: true,
+    },
     ai: {
       effect: "mutate",
       description:
         "Replace the full set of roles assigned to a user. Pass every role id the user should have afterwards; list roles with {{tool:auth.getRoles}} and users with {{tool:auth.getUsers}}. Callers cannot hand out access they do not hold themselves.",
     },
-    operationType: "mutation",
     userType: "user",
     access: [authAccess.users.manage],
   })
     .route({ method: "PATCH" })
-    .input(z.object({ userId: z.string(), roles: z.array(z.string()) }))
+    .input(
+      z.object({
+        userId: ResourceIdSchema
+          .describe("Id of the user, from auth.getUsers."),
+        roles: z
+          .array(z.string().min(1).max(200))
+          .max(200)
+          .describe("Every role id the user should have afterwards."),
+      }),
+    )
     .output(z.void()),
 
   /**
@@ -484,6 +872,10 @@ export const authContract = {
    * revoke counterparts below are account-level actions on another user.
    */
   listUserSessions: proc({
+    docs: {
+      summary: "List another user's sessions and OAuth clients (admin)",
+      description: "Admin review of a user's active sign-ins, with IP addresses and device details.",
+    },
     ai: {
       exclude:
         "Lists another user's sessions with IP addresses and device details, which should not enter a model transcript. Admins review them in the user management UI.",
@@ -492,11 +884,18 @@ export const authContract = {
     userType: "user",
     access: [authAccess.users.manage],
   })
-    .input(z.object({ userId: z.string().min(1) }))
+    .input(z.object({ userId: ResourceIdSchema }))
     .output(accountSessionListSchema),
 
   /** Admin: revoke one browser session or OAuth client of any user. */
   revokeUserSession: proc({
+    docs: {
+      summary: "Sign out one session or OAuth client of any user (admin)",
+      sideEffects: [
+        "Deletes that session or revokes that OAuth client for the user; the device is signed out immediately.",
+      ],
+      idempotent: true,
+    },
     ai: {
       exclude:
         "Signs another user out (account security action). Admins revoke sessions in the user management UI.",
@@ -505,11 +904,18 @@ export const authContract = {
     userType: "user",
     access: [authAccess.users.manage],
   })
-    .input(revokeSessionInputSchema.extend({ userId: z.string().min(1) }))
+    .input(revokeSessionInputSchema.extend({ userId: ResourceIdSchema }))
     .output(revokeSessionOutputSchema),
 
   /** Admin: sign a user out everywhere (all browser sessions, optionally all OAuth clients). */
   revokeAllUserSessions: proc({
+    docs: {
+      summary: "Sign a user out everywhere (admin)",
+      sideEffects: [
+        "Deletes all of the user's browser sessions; with the OAuth option, also revokes their OAuth client tokens.",
+      ],
+      idempotent: true,
+    },
     ai: {
       exclude:
         "Signs another user out (account security action). Admins revoke sessions in the user management UI.",
@@ -518,7 +924,7 @@ export const authContract = {
     userType: "user",
     access: [authAccess.users.manage],
   })
-    .input(revokeAllSessionsOptionsSchema.extend({ userId: z.string().min(1) }))
+    .input(revokeAllSessionsOptionsSchema.extend({ userId: ResourceIdSchema }))
     .output(revokeAllSessionsOutputSchema),
 
   // ==========================================================================
@@ -529,12 +935,52 @@ export const authContract = {
     ai: {
       effect: "read",
       description:
-        "List all roles with their descriptions and the access rules each grants. Use this to find role ids for {{tool:auth.updateUserRoles}} or {{tool:auth.updateRole}}.",
+        "List all roles with their kind (preset, custom or anonymous), base preset, capabilities (added, removed and effective) and the access rules each grants. Presets (Viewer, Responder, Editor, Admin) are built in and read-only. Use this to find role ids for {{tool:auth.updateUserRoles}} or {{tool:auth.updateCustomRole}}.",
     },
-    operationType: "query",
     userType: "user",
     access: [authAccess.roles.read],
   }).output(z.array(RoleDtoSchema)),
+
+  getCapabilities: proc({
+    ai: {
+      effect: "read",
+      description:
+        "List every capability on this instance, grouped by feature, with its level (view, operate, edit, admin), what it requires, whether guests may hold it, and the access rules it grants. Also returns the presets (Viewer, Responder, Editor, Admin) with their computed capability ids and the guest presets (for example Status overview). Use the ids to design a role with {{tool:auth.previewRoleChange}} and the role proposal tool.",
+    },
+    userType: "user",
+    access: [authAccess.roles.read],
+  }).output(CapabilityCatalogSchema),
+
+  explainAccess: proc({
+    ai: {
+      effect: "read",
+      description:
+        "Explain why a user, application, guest, role or team can or cannot do something. The target is a capability (from {{tool:auth.getCapabilities}}), a procedure (<plugin id>.<procedure name>) with its input, or an object (type, id and action read, operate, manage or share). Returns allowed or denied with every source (role, the team's role on the object, the team's role on a system the object is attached to, public) and every blocker (private marker, missing rule, missing role), and when denied the smallest fix. Ids come from {{tool:auth.getUsers}}, {{tool:auth.getRoles}}, {{tool:auth.getTeams}} and {{tool:auth.getApplications}}. Use it before changing a role or a team grant.",
+    },
+    userType: "user",
+    access: [],
+    accessNote: {
+      summary:
+        "a caller may always explain THEMSELVES (their own user or application); " +
+        "explaining anyone else needs `auth.roles.read` plus the read rule of that " +
+        "principal type (`auth.users.read` for a user or application, " +
+        "`auth.teams.read` for a team); a role or the guest needs `auth.roles.read` only.",
+    },
+  })
+    .input(ExplainAccessInputSchema)
+    .output(ExplainAccessOutputSchema),
+
+  previewRoleChange: proc({
+    ai: {
+      effect: "read",
+      description:
+        "Dry run of creating or changing a role. Pass roleId (from {{tool:auth.getRoles}}) to change a role, or omit it for a new custom role, plus the draft: basePreset, addedCapabilities, removedCapabilities, extraRules. Returns every validation issue at once (each with a path and a fix), the capabilities and rules gained and lost, how many users and applications are affected, and warnings (admin-level capabilities, guest role). Nothing is saved.",
+    },
+    userType: "user",
+    access: [authAccess.roles.read],
+  })
+    .input(PreviewRoleChangeInputSchema)
+    .output(PreviewRoleChangeOutputSchema),
 
   getAccessRules: proc({
     ai: {
@@ -542,64 +988,441 @@ export const authContract = {
       description:
         "List every access rule that can be granted to a role, with descriptions. Use the ids when creating or updating a role.",
     },
-    operationType: "query",
     userType: "user",
     access: [authAccess.roles.read],
   }).output(z.array(AccessRuleDtoSchema)),
 
-  createRole: proc({
+  createCustomRole: proc({
+    docs: {
+      summary: "Create a custom role from a preset plus capability changes",
+      description: "Starts from a base preset, adds and removes capabilities and optionally adds raw access rules. Find presets and capabilities with `auth.getCapabilities`.",
+      sideEffects: [
+        "Stores the role and returns its id.",
+      ],
+      notes: [
+        "You cannot grant authority you do not hold yourself.",
+      ],
+      idempotent: false,
+    },
     ai: {
       effect: "mutate",
       description:
-        "Create a role with a name, optional description and a list of access rule ids from {{tool:auth.getAccessRules}}. Callers cannot grant rules they do not hold themselves.",
+        "Create a custom role from a base preset (none, viewer, responder, editor) plus added and removed capabilities from {{tool:auth.getCapabilities}}. Callers can only grant capabilities they hold themselves. Check the draft first with {{tool:auth.previewRoleChange}}.",
     },
-    operationType: "mutation",
     userType: "user",
-    access: [authAccess.roles.create],
+    access: [authAccess.roles.manage],
   })
     .input(
-      z.object({
-        name: z.string(),
-        description: z.string().optional(),
-        accessRules: z.array(z.string()),
+      CustomRoleFieldsSchema.extend({
+        name: z.string().min(1).max(100).describe("Role name."),
+        description: z.string().max(500).optional().describe("What the role is for."),
       }),
     )
-    .output(z.void()),
+    .output(z.object({ id: ResourceIdSchema })),
 
-  updateRole: proc({
+  updateCustomRole: proc({
+    docs: {
+      summary: "Change a custom role's name, description or capabilities",
+      sideEffects: [
+        "Merges the capability changes into the role definition; users holding the role get the new rules.",
+      ],
+      notes: [
+        "Fields you omit are left unchanged.",
+        "You cannot grant authority you do not hold yourself.",
+      ],
+      idempotent: true,
+    },
     ai: {
       effect: "mutate",
       description:
-        "Change a role's name, description or access rules. The accessRules list replaces the existing set, so read the role first with {{tool:auth.getRoles}}. Callers cannot grant rules they do not hold themselves.",
+        "Change a custom role (or the Anonymous role): name, description, base preset, added and removed capabilities, extra rules. Fields you leave out keep their value; lists you send replace the current list. Presets (Viewer, Responder, Editor, Admin) are read-only. Read the role with {{tool:auth.getRoles}} and check the change with {{tool:auth.previewRoleChange}} first. Callers can only grant capabilities they hold themselves.",
     },
-    operationType: "mutation",
     userType: "user",
-    access: [authAccess.roles.update],
+    access: [authAccess.roles.manage],
   })
     .route({ method: "PATCH" })
     .input(
       z.object({
-        id: z.string(),
-        name: z.string().optional(),
-        description: z.string().optional(),
-        accessRules: z.array(z.string()),
+        id: ResourceIdSchema.describe("Id of the role, from auth.getRoles."),
+        name: z.string().min(1).max(100).optional().describe("New role name."),
+        description: z.string().max(500).optional().describe("New description."),
+        basePreset: RoleBasePresetSchema.optional(),
+        addedCapabilities: CustomRoleFieldsSchema.shape.addedCapabilities.unwrap().optional(),
+        removedCapabilities: CustomRoleFieldsSchema.shape.removedCapabilities.unwrap().optional(),
+        extraRules: CustomRoleFieldsSchema.shape.extraRules.unwrap().optional(),
       }),
     )
     .output(z.void()),
 
   deleteRole: proc({
+    docs: {
+      summary: "Delete a custom role",
+      sideEffects: [
+        "Deletes the role, its rule mappings and every user's membership of it in one transaction, then clears the cached roles.",
+      ],
+      notes: [
+        "System roles cannot be deleted.",
+        "You cannot delete a role you currently hold (platform administrators are exempt).",
+      ],
+      errors: [
+        { code: "NOT_FOUND", when: "No role has this id." },
+      ],
+      idempotent: false,
+    },
     ai: {
       effect: "destructive",
       description:
         "Permanently delete a role. Users holding it lose the access it granted. Find the role id with {{tool:auth.getRoles}}.",
     },
-    operationType: "mutation",
     userType: "user",
-    access: [authAccess.roles.delete],
+    access: [authAccess.roles.manage],
   })
     .route({ method: "DELETE" })
-    .input(z.string())
+    .input(
+      z.object({
+        id: ResourceIdSchema.describe("Id of the role to delete, from auth.getRoles."),
+      }),
+    )
     .output(z.void()),
+
+  // ==========================================================================
+  // ACCOUNT LINKING & EMAIL VERIFICATION
+  // ==========================================================================
+
+  listMySignInMethods: proc({
+    ai: {
+      effect: "read",
+      description:
+        "List the sign-in methods (password, GitHub, LDAP, SAML, ...) connected to the caller's own account and when each was connected.",
+    },
+    userType: "user",
+    access: [],
+  }).output(z.object({ methods: z.array(LinkedSignInMethodSchema) })),
+
+  createLinkIntent: proc({
+    docs: {
+      summary: "Start connecting a sign-in method to the caller's account",
+      description:
+        "Mints a short-lived, single-use token bound to the caller's session. The browser carries it through the external flow (SAML RelayState, the LDAP connect form); the strategy presents it to `upsertExternalUser`, which then links that identity to the caller.",
+      sideEffects: ["Stores the SHA-256 of the token for 10 minutes."],
+      idempotent: false,
+    },
+    ai: {
+      exclude:
+        "Browser-only step of the Connect flow: the token must travel through the identity provider in the user's browser, so an agent cannot complete it.",
+    },
+    operationType: "mutation",
+    userType: "user",
+    access: [],
+  })
+    .input(
+      z.object({
+        providerId: ResourceIdSchema.describe(
+          "Sign-in strategy id to connect (e.g. saml, ldap).",
+        ),
+      }),
+    )
+    .output(z.object({ token: z.string(), expiresAt: z.coerce.date() })),
+
+  markEmailVerified: proc({
+    docs: {
+      summary: "Mark users' email addresses verified (admin, audited)",
+      description:
+        "For administrators who trust their directory: records the addresses as verified without waiting for each user's next company sign-in. Placeholders such as `name@ldap.local` are never verified. Each change is written to the identity audit log.",
+      sideEffects: [
+        "Sets the verified flag of each listed user and appends one audit event per user.",
+      ],
+      idempotent: true,
+    },
+    ai: {
+      effect: "mutate",
+      description:
+        "Mark one or more users' email addresses as verified (only when you trust the address, e.g. it comes from your company directory). Find user ids and their current verified state with {{tool:auth.getUsers}}. Placeholders like name@ldap.local are skipped. Audited.",
+    },
+    userType: "user",
+    access: [authAccess.users.manage],
+  })
+    .route({ method: "POST" })
+    .input(
+      z.object({
+        userIds: z
+          .array(ResourceIdSchema)
+          .min(1)
+          .max(500)
+          .describe("Ids of the users to mark verified, from auth.getUsers."),
+      }),
+    )
+    .output(
+      z.object({
+        results: z.array(
+          z.object({
+            userId: ResourceIdSchema,
+            outcome: z.enum([
+              "verified",
+              "already-verified",
+              "placeholder",
+              "not-found",
+              "forbidden",
+            ]),
+          }),
+        ),
+      }),
+    ),
+
+  listAccountLinkRequests: proc({
+    ai: {
+      effect: "read",
+      description:
+        "List account link requests: an external sign-in (LDAP, SAML, GitHub) whose email matches an existing user is never linked automatically; it waits here for an administrator to approve or deny with {{tool:auth.decideAccountLinkRequests}}.",
+    },
+    userType: "user",
+    access: [authAccess.users.manage],
+  })
+    .input(
+      z
+        .object({
+          status: LinkRequestStatusSchema.optional().describe(
+            "Only requests in this state (default: all).",
+          ),
+          limit: z
+            .number()
+            .int()
+            .min(1)
+            .max(500)
+            .optional()
+            .describe("Maximum requests to return (default 200)."),
+        })
+        .optional(),
+    )
+    .output(z.object({ requests: z.array(AccountLinkRequestSchema) })),
+
+  decideAccountLinkRequests: proc({
+    docs: {
+      summary: "Approve or deny account link requests (admin, audited)",
+      description:
+        "Approving links the external identity to the existing user, so it signs straight in from then on. Only approve when you know the person behind the external account is that user: the email alone proves nothing.",
+      sideEffects: [
+        "Approve: creates the account link and marks the request approved.",
+        "Deny: marks the request denied; the same identity cannot re-open it until it expires.",
+        "Appends one identity audit event per decided request.",
+      ],
+      notes: [
+        "Per-id results: an expired, already decided or missing request is reported, not fatal.",
+        "An administrator may approve a request that targets their own account.",
+        "A caller without full administrator access cannot approve a request whose target user holds access rules the caller does not hold (outcome `forbidden`): approving would let whoever controls the external identity sign in as a more privileged user.",
+      ],
+      idempotent: false,
+    },
+    ai: {
+      effect: "mutate",
+      description:
+        "Approve or deny pending account link requests from {{tool:auth.listAccountLinkRequests}}. Approve only when the operator confirms the external account belongs to the target user; a matching email is not proof. Returns a result per request.",
+    },
+    userType: "user",
+    access: [authAccess.users.manage],
+  })
+    .route({ method: "POST" })
+    .input(
+      z.object({
+        ids: z
+          .array(ResourceIdSchema)
+          .min(1)
+          .max(200)
+          .describe("Request ids from auth.listAccountLinkRequests."),
+        decision: z
+          .enum(["approve", "deny"])
+          .describe("approve links the identity; deny rejects it."),
+      }),
+    )
+    .output(
+      z.object({
+        results: z.array(
+          z.object({
+            id: ResourceIdSchema,
+            outcome: z.enum([
+              "approved",
+              "denied",
+              "not-found",
+              "not-pending",
+              "expired",
+              "identity-owned-by-other-user",
+              "forbidden",
+            ]),
+          }),
+        ),
+      }),
+    ),
+
+  getIdentityAuditLog: proc({
+    ai: {
+      effect: "read",
+      description:
+        "Recent identity changes made by administrators or the break-glass CLI: emails marked verified, link requests approved or denied, sign-in methods connected.",
+    },
+    userType: "user",
+    access: [authAccess.users.manage],
+  })
+    .input(
+      z
+        .object({
+          limit: z
+            .number()
+            .int()
+            .min(1)
+            .max(500)
+            .optional()
+            .describe("Maximum events to return, newest first (default 100)."),
+        })
+        .optional(),
+    )
+    .output(z.object({ events: z.array(IdentityAuditEventSchema) })),
+
+  /**
+   * Record an identity audit event (service only). A plugin that changes an
+   * identity through its own store (for example a Backstage admin-mapped link)
+   * writes the same audit trail here, so it shows up in
+   * `getIdentityAuditLog` with everything else.
+   */
+  recordIdentityAuditEvent: proc({
+    docs: {
+      summary: "Record an identity audit event (service only)",
+      description:
+        "Backend-to-backend call that appends one identity change to the durable audit trail: the actor, the action, the target user and free-form details.",
+    },
+    operationType: "mutation",
+    userType: "service",
+    access: [],
+  })
+    .input(
+      z.object({
+        actorId: z.string().min(1).max(256),
+        action: IdentityAuditActionSchema,
+        targetUserId: z.string().min(1).max(255).optional(),
+        details: z.record(z.string(), z.unknown()),
+      }),
+    )
+    .output(z.object({ recorded: z.boolean() })),
+
+  // --------------------------------------------------------------------------
+  // Approve a link request yourself with a code (browser flow of the waiting
+  // page). The pending sign-in is identified by an HttpOnly cookie that only
+  // the browser that made the external sign-in holds; nothing in the input
+  // names a request, a user or an address. These three are anonymous (the
+  // person is not signed in yet), so they carry no AI exposure: an agent can
+  // never hold the cookie, and the code is for the account owner alone.
+  // --------------------------------------------------------------------------
+
+  getPendingLinkByCode: proc({
+    docs: {
+      summary: "Show the pending sign-in of this browser (waiting page)",
+      description:
+        "Reads the link-flow cookie the external sign-in set and returns the sign-in method, the identity it asserted and the confirmed channels of the existing account a code can be sent to (masked). Returns `none` without the cookie or once the request is decided or expired; `none` with `denied: true` when the request was denied (\"This wasn't me\" or an administrator) while this browser was waiting. The waiting page polls it.",
+      idempotent: true,
+    },
+    operationType: "query",
+    userType: "anonymous",
+    access: [],
+  }).output(PendingLinkSchema),
+
+  sendLinkCode: proc({
+    docs: {
+      summary: "Send a 6-digit code to a confirmed channel of the existing account",
+      description:
+        "Issues a verification code bound to the existing user the link request targets and delivers it to one of that account's confirmed channels (a verified email or a linked chat account), never to an address supplied by the new sign-in. The message names who is signing in, says not to share the code and links to the This wasn't me page.",
+      sideEffects: [
+        "Issues a code through coreServices.verification (purpose `auth.link-identity`), replacing an earlier code of this request.",
+        "Delivers one message to the chosen channel.",
+      ],
+      notes: [
+        "Rate limits come from the verification service: 5 codes per account and 3 per request per hour.",
+      ],
+      idempotent: false,
+    },
+    operationType: "mutation",
+    userType: "anonymous",
+    access: [],
+  })
+    .input(
+      z.object({
+        channelId: z
+          .string()
+          .min(1)
+          .max(300)
+          .describe("Channel id from getPendingLinkByCode."),
+      }),
+    )
+    .output(SendLinkCodeResultSchema),
+
+  confirmLinkCode: proc({
+    docs: {
+      summary: "Enter the code: link the sign-in to the existing account and sign in",
+      description:
+        "Confirms the code sent by sendLinkCode for the pending sign-in of this browser. A correct code connects the external identity to the existing account, marks the request approved by its owner, writes an identity audit event and signs the browser in.",
+      sideEffects: [
+        "Creates the account link and marks the link request approved (decided by `owner`).",
+        "Appends a `link-request-approved-by-owner` identity audit event.",
+        "Creates a session and sets its cookies; clears the link-flow cookie.",
+      ],
+      notes: [
+        "Wrong codes, expiry and the guess lock come from the verification service.",
+      ],
+      idempotent: false,
+    },
+    operationType: "mutation",
+    userType: "anonymous",
+    access: [],
+  })
+    .input(
+      z.object({
+        code: z.string().min(1).max(32).describe("The 6-digit code."),
+      }),
+    )
+    .output(ConfirmLinkCodeResultSchema),
+
+  getMyLinkRequest: proc({
+    docs: {
+      summary: "Show a link request that targets the caller's own account",
+      description:
+        "Used by the This wasn't me page a link code message links to. Only the account the request targets can read it; any other caller gets NOT_FOUND.",
+      idempotent: true,
+    },
+    ai: {
+      exclude:
+        "Part of the This wasn't me page a code message links to; the owner reviews and reports it in the browser.",
+    },
+    operationType: "query",
+    userType: "user",
+    access: [],
+  })
+    .input(z.object({ requestId: ResourceIdSchema }))
+    .output(MyLinkRequestSchema),
+
+  reportLinkRequestNotMe: proc({
+    docs: {
+      summary: "This wasn't me: deny a link request that targets your account",
+      description:
+        "Denies a pending link request for the caller's own account, invalidates every pending browser flow of it (so an open code can no longer be entered) and records the report in the identity audit log. The same identity cannot re-open the request until it expires. Any other caller gets NOT_FOUND.",
+      sideEffects: [
+        "Marks the request denied (decided by the caller).",
+        "Deletes the pending browser flows of the request.",
+        "Appends a `link-request-reported-not-me` identity audit event.",
+      ],
+      idempotent: true,
+    },
+    ai: {
+      exclude:
+        "Security report the account owner makes from a code message in the browser; an agent must not decide it on their behalf.",
+    },
+    operationType: "mutation",
+    userType: "user",
+    access: [],
+  })
+    .input(z.object({ requestId: ResourceIdSchema }))
+    .output(
+      z.object({
+        outcome: z.enum(["denied", "already-denied", "not-pending"]),
+      }),
+    ),
 
   // ==========================================================================
   // STRATEGY MANAGEMENT (userType: "user" with access)
@@ -611,32 +1434,58 @@ export const authContract = {
       description:
         "List the authentication strategies (credential login, OAuth, LDAP, SAML and so on) with their enabled state, config schema and redacted config. Secret values are never returned.",
     },
-    operationType: "query",
     userType: "user",
     access: [authAccess.strategies],
   }).output(z.array(StrategyDtoSchema)),
 
   updateStrategy: proc({
+    docs: {
+      summary: "Enable, disable or configure a sign-in strategy",
+      sideEffects: [
+        "Saves the strategy configuration (when provided) and its enabled flag, then reloads the authentication stack.",
+      ],
+      errors: [
+        { code: "NOT_FOUND", when: "No strategy has this id." },
+        {
+          code: "PRECONDITION_FAILED",
+          when: "Disabling would leave no administrator with a connected, enabled sign-in method (lockout guard). Connect another method first, or use the break-glass CLI.",
+        },
+      ],
+      idempotent: true,
+    },
     ai: {
       effect: "mutate",
       description:
-        "Enable or disable an authentication strategy and optionally replace its configuration. Read the current state and schema with {{tool:auth.getStrategies}} first; disabling the wrong strategy can lock users out.",
+        "Enable or disable an authentication strategy and optionally replace its configuration. Read the current state and schema with {{tool:auth.getStrategies}} first. Disabling is refused when no administrator would still have a connected, enabled sign-in method afterwards.",
     },
-    operationType: "mutation",
     userType: "user",
     access: [authAccess.strategies],
   })
     .route({ method: "PATCH" })
     .input(
       z.object({
-        id: z.string(),
-        enabled: z.boolean(),
-        config: z.record(z.string(), z.unknown()).optional(),
+        id: ResourceIdSchema.describe("Strategy id, from auth.getStrategies."),
+        enabled: z.boolean().describe("Whether users can sign in with the strategy."),
+        config: registryConfig({
+          registry: authStrategyRegistry,
+          typeField: "id",
+          secretsKept: true,
+        })
+          .optional()
+          .describe("Replacement configuration, shaped by the strategy's config schema."),
       }),
     )
     .output(z.object({ success: z.boolean() })),
 
   reloadAuth: proc({
+    docs: {
+      summary: "Re-initialize the authentication stack from the stored settings",
+      description: "Plumbing call that rebuilds the auth strategies from configuration. Updating strategies or registration settings already triggers a reload, so you rarely call it directly.",
+      sideEffects: [
+        "Reloads the sign-in strategies; in-flight sign-ins may need to restart.",
+      ],
+      idempotent: true,
+    },
     ai: {
       exclude:
         "Pure plumbing that re-initializes the authentication stack; the settings and strategy updates already trigger a reload themselves, so there is nothing for an agent to decide.",
@@ -650,62 +1499,23 @@ export const authContract = {
   // REGISTRATION MANAGEMENT (userType: "user" with access)
   // ==========================================================================
 
-  getRegistrationSchema: proc({
-    ai: {
-      effect: "read",
-      description:
-        "Get the JSON schema describing the registration settings that can be set with {{tool:auth.setRegistrationStatus}}.",
-    },
-    operationType: "query",
-    userType: "user",
-    access: [authAccess.registration],
-  }).output(z.record(z.string(), z.unknown())),
-
-  setRegistrationStatus: proc({
-    ai: {
-      effect: "mutate",
-      description:
-        "Change the platform registration settings, for example whether new users may sign up.",
-    },
-    operationType: "mutation",
-    userType: "user",
-    access: [authAccess.registration],
-  })
-    .input(RegistrationStatusSchema)
-    .output(z.object({ success: z.boolean() })),
+  // The get / update procedures of the registration settings (`getRegistrationSettings`,
+  // `setRegistrationStatus`) come from `registrationSettings`.
+  ...registrationSettings.procedures,
 
   // ==========================================================================
   // AI PLATFORM: OAuth AS + MCP server settings (admin-gated)
   // ==========================================================================
 
-  /** Current OAuth-AS / MCP server settings (enable, DCR toggle, rate-limit). */
-  getMcpOAuthSettings: proc({
-    ai: {
-      effect: "read",
-      description:
-        "Get the OAuth and MCP server settings: whether the MCP server is enabled, dynamic client registration and its rate limit.",
-    },
-    operationType: "query",
-    userType: "user",
-    access: [authAccess.strategies],
-  }).output(McpOAuthSettingsSchema),
-
-  /** Update the OAuth-AS / MCP server settings; reloads better-auth to apply. */
-  setMcpOAuthSettings: proc({
-    ai: {
-      effect: "mutate",
-      description:
-        "Update the OAuth and MCP server settings and reload authentication to apply them. Read the current values with {{tool:auth.getMcpOAuthSettings}} first and send the complete settings object.",
-    },
-    operationType: "mutation",
-    userType: "user",
-    access: [authAccess.strategies],
-  })
-    .input(McpOAuthSettingsSchema)
-    .output(z.object({ success: z.boolean() })),
+  // `getMcpOAuthSettings` / `setMcpOAuthSettings` come from `mcpOAuthSettings`.
+  ...mcpOAuthSettings.procedures,
 
   /** Admin: every OAuth client registered with the Authorization Server. */
   listOAuthClients: proc({
+    docs: {
+      summary: "List the OAuth clients registered against the MCP server (admin)",
+      description: "Admin review of connected AI clients, each with its connected user count and last activity.",
+    },
     ai: {
       exclude:
         "Admin security surface for OAuth client registrations. Admins review connected clients in the MCP server settings.",
@@ -720,6 +1530,17 @@ export const authContract = {
    * then the registration. The client must register again to reconnect.
    */
   deleteOAuthClient: proc({
+    docs: {
+      summary: "Delete an OAuth client with every user's consents and tokens (admin)",
+      description: "Removes the client registration entirely; the client must register again to reconnect.",
+      sideEffects: [
+        "Revokes every token and consent the client holds for all users, then deletes the registration.",
+      ],
+      notes: [
+        "Deleting the client the calling agent is connected through cuts off that agent.",
+      ],
+      idempotent: true,
+    },
     ai: {
       exclude:
         "Deletes an OAuth client and every token it holds, which could cut off the agent's own connection. Admins delete clients in the MCP server settings.",
@@ -729,7 +1550,7 @@ export const authContract = {
     access: [authAccess.strategies],
   })
     .route({ method: "DELETE" })
-    .input(z.object({ clientId: z.string().min(1) }))
+    .input(z.object({ clientId: ResourceIdSchema }))
     .output(z.object({ deleted: z.boolean() })),
 
   /**
@@ -742,12 +1563,16 @@ export const authContract = {
     ai: {
       effect: "read",
       description:
-        "Check whether the Checkstack MCP server is enabled, so external agents such as Claude Code can connect to it. The user finds setup instructions under Profile, Connect an AI agent.",
+        "Check whether the Checkstack MCP server is enabled, so external agents such as Claude Code can connect to it, and read the admin ceiling on write tools (the most any connection may change). The user finds setup instructions under Profile, Connect an AI agent.",
     },
-    operationType: "query",
     userType: "user",
     access: [],
-  }).output(z.object({ enabled: z.boolean() })),
+  }).output(
+    z.object({
+      enabled: z.boolean(),
+      writeToolsCeiling: mcpWriteToolsPolicySchema,
+    }),
+  ),
 
   // ==========================================================================
   // INTERNAL SERVICE ENDPOINTS (userType: "service")
@@ -759,6 +1584,10 @@ export const authContract = {
    * enforced from the shared config on every pod.
    */
   getMcpWriteToolsPolicy: proc({
+    docs: {
+      summary: "Read the admin cap on write tools exposed over MCP (service only)",
+      description: "Service-to-service read for the AI backend, which enforces the cap on every MCP tool listing and tool call so it holds on all pods.",
+    },
     operationType: "query",
     userType: "service",
     access: [],
@@ -766,12 +1595,20 @@ export const authContract = {
   }).output(z.object({ writeTools: mcpWriteToolsPolicySchema })),
 
   getAnonymousAccessRules: proc({
+    docs: {
+      summary: "List the access rules granted to anonymous callers (service only)",
+      description: "Service-to-service read used when authorizing a public (anonymous) request.",
+    },
     operationType: "query",
     userType: "service",
     access: [],
   }).output(z.array(z.string())),
 
   findUserByEmail: proc({
+    docs: {
+      summary: "Look up a user by email address (auth strategies only)",
+      description: "Identity lookup for external sign-in strategies, restricted by service scope to `auth-*` plugins.",
+    },
     operationType: "query",
     userType: "service",
     access: [],
@@ -782,6 +1619,16 @@ export const authContract = {
     .output(FindUserByEmailOutputSchema),
 
   upsertExternalUser: proc({
+    docs: {
+      summary: "Create or update a user from an external identity provider (auth strategies only)",
+      description: "Called by SSO and directory strategies after a successful external sign-in to create the user or refresh its profile. An unknown identity whose email matches an existing user is never linked by email: it creates a link request and returns `outcome: link-pending` with a browser-flow token (the account owner approves with a code, or an administrator approves), unless a link intent (Connect) is presented or the user is an admin invite that never signed in.",
+      sideEffects: [
+        "Creates the user or updates the existing profile.",
+        "Marks the stored email verified when the IdP asserted exactly that address (never for placeholders).",
+        "Records a link request and a pending browser flow (`link-pending`) for an unknown identity matching an existing user's email.",
+      ],
+      idempotent: true,
+    },
     operationType: "mutation",
     userType: "service",
     access: [],
@@ -790,7 +1637,45 @@ export const authContract = {
     .input(UpsertExternalUserInputSchema)
     .output(UpsertExternalUserOutputSchema),
 
+  bindLinkIntent: proc({
+    docs: {
+      summary: "Bind a Connect to the browser that started it (auth strategies only)",
+      description:
+        "Called by a sign-in strategy when the browser first hands it a link intent (SAML `/saml/login`, the LDAP connect form). Verifies that the request carries the live browser session that minted the intent and returns a one-time binding secret; `upsertExternalUser` refuses a link intent without it. The strategy keeps the binding in the same request (LDAP) or in an HttpOnly cookie for the identity provider's answer (SAML ACS). A link intent read from a URL, a log or a forwarded link is therefore useless in any other browser.",
+      sideEffects: [
+        "Stores the SHA-256 of the binding on the intent. An intent can be bound once.",
+      ],
+      idempotent: false,
+    },
+    operationType: "mutation",
+    userType: "service",
+    access: [],
+    serviceScope: ["auth-*"],
+  })
+    .input(
+      z.object({
+        token: z.string().min(1).max(200),
+        providerId: ResourceIdSchema,
+        /** The `Cookie` header of the browser request that carried the intent. */
+        cookieHeader: z.string().max(16_384),
+      }),
+    )
+    .output(
+      z.discriminatedUnion("outcome", [
+        z.object({ outcome: z.literal("bound"), binding: z.string() }),
+        z.object({ outcome: z.literal("refused") }),
+      ]),
+    ),
+
   createSession: proc({
+    docs: {
+      summary: "Mint a login session for a user (auth strategies only)",
+      description: "Called by a sign-in strategy once it has authenticated someone. It can mint a session for any user id, so it is restricted by service scope to `auth-*` plugins.",
+      sideEffects: [
+        "Creates a session and returns the cookies to set.",
+      ],
+      idempotent: false,
+    },
     operationType: "mutation",
     userType: "service",
     access: [],
@@ -799,10 +1684,14 @@ export const authContract = {
   })
     .input(CreateSessionInputSchema)
     .output(
-      z.object({ sessionId: z.string(), setCookies: z.array(z.string()) }),
+      z.object({ sessionId: ResourceIdSchema, setCookies: z.array(z.string()) }),
     ),
 
   getUserById: proc({
+    docs: {
+      summary: "Resolve a user's name and contact details by id (allowlisted backend plugins only)",
+      description: "Used by notification delivery, catalog contacts, incident and maintenance notifications and auth strategies to turn a user id into a name and email.",
+    },
     operationType: "query",
     userType: "service",
     access: [],
@@ -818,29 +1707,111 @@ export const authContract = {
       "notification",
     ],
   })
-    .input(z.object({ userId: z.string() }))
+    .input(z.object({ userId: ResourceIdSchema.describe("User id, from auth.searchUsers.") }))
     .output(
       z
         .object({
-          id: z.string(),
+          id: ResourceIdSchema,
           email: z.string(),
           name: z.string().nullable(),
         })
         .optional(),
     ),
 
+  listUserIdentityFacts: proc({
+    docs: {
+      summary: "List users with their email trust and sign-in account ids (notification only)",
+      description:
+        "Used by personal notification channels to match people to an outside directory: only a VERIFIED, non-placeholder email or a sign-in account id is ever matched. Keyset-paginated by user id.",
+    },
+    operationType: "query",
+    userType: "service",
+    access: [],
+    // `notification` resolves channel recipients; `backstage` reads the
+    // Checkstack side of the directory/same-IdP identity mapping (plan v2,
+    // decision 10). Both are pinned by a test (`auth-service-scope.test.ts`),
+    // because a mocked RPC client bypasses this allowlist.
+    serviceScope: ["notification", "backstage"],
+  })
+    .input(
+      z.object({
+        /** Include the account id of this sign-in provider (e.g. `ldap`). */
+        providerId: z.string().min(1).max(100).optional(),
+        /** Only these users (omit for everyone). */
+        userIds: z.array(ResourceIdSchema).max(1000).optional(),
+        /** Keyset cursor: return users with an id greater than this. */
+        afterId: ResourceIdSchema.optional(),
+        limit: z.number().int().min(1).max(1000).default(500),
+      }),
+    )
+    .output(
+      z.object({
+        users: z.array(
+          z.object({
+            id: ResourceIdSchema,
+            name: z.string(),
+            email: z.string(),
+            emailVerified: z.boolean(),
+            emailIsPlaceholder: z.boolean(),
+            /** Account id at `providerId`, when the user has one. */
+            accountId: z.string().optional(),
+          }),
+        ),
+        nextAfterId: ResourceIdSchema.optional(),
+      }),
+    ),
+
   filterUsersByAccessRule: proc({
+    docs: {
+      summary: "Filter a list of user ids to those holding an access rule (service only)",
+      description: "Service-to-service helper, for example to narrow notification recipients to users who may see a resource.",
+    },
     operationType: "query",
     userType: "service",
     access: [],
   })
     .input(
       z.object({
-        userIds: z.array(z.string()),
-        accessRule: z.string(),
+        userIds: z.array(ResourceIdSchema).max(1000),
+        accessRule: ResourceIdSchema,
       }),
     )
     .output(z.array(z.string())),
+
+  listUsersWithAccessRule: proc({
+    docs: {
+      summary: "List the users whose roles grant an access rule (service only)",
+      description: "Service-to-service helper, for example to notify the holders of an admin rule about a platform problem without a follow. Team grants do not count; at most `limit` user ids.",
+    },
+    operationType: "query",
+    userType: "service",
+    access: [],
+  })
+    .input(
+      z.object({
+        accessRule: ResourceIdSchema,
+        limit: z.number().int().min(1).max(1000).default(500),
+      }),
+    )
+    .output(z.array(z.string())),
+
+  /**
+   * Roles the 1.0 conversion replaced by another role (the uncustomized "users"
+   * role became Viewer). Plugins that store role ids in their own tables (a
+   * dashboard's visible roles) rewrite them with this; empty once nothing was
+   * replaced.
+   */
+  getReplacedRoles: proc({
+    docs: {
+      summary: "List roles replaced by another role in the 1.0 access conversion (service only)",
+      description: "Lets other plugins remap stored references from a retired role id to its replacement.",
+    },
+    operationType: "query",
+    userType: "service",
+    access: [],
+  }).output(
+    z.array(z.object({ fromRoleId: ResourceIdSchema, toRoleId: ResourceIdSchema })),
+  ),
 
   // ==========================================================================
   // APPLICATION MANAGEMENT (userType: "user" with access)
@@ -852,17 +1823,16 @@ export const authContract = {
       description:
         "List service-account applications with their roles, creator and last-used time. Secrets are never returned. Use this to find an application id.",
     },
-    operationType: "query",
     userType: "user",
     access: [authAccess.applications],
   }).output(
     z.array(
       z.object({
-        id: z.string(),
+        id: ResourceIdSchema,
         name: z.string(),
         description: z.string().optional().nullable(),
         roles: z.array(z.string()),
-        createdById: z.string(),
+        createdById: ResourceIdSchema,
         createdAt: z.coerce.date(),
         lastUsedAt: z.coerce.date().optional().nullable(),
       }),
@@ -870,30 +1840,39 @@ export const authContract = {
   ),
 
   createApplication: proc({
+    docs: {
+      summary: "Create an application (API client) with a one-time secret",
+      sideEffects: [
+        "Creates the application with the default Applications role.",
+      ],
+      notes: [
+        "The full secret is returned once and cannot be read again; use `regenerateApplicationSecret` to rotate it.",
+      ],
+      idempotent: false,
+    },
     ai: {
       effect: "mutate",
       description:
         "Create an application (a service account with its own roles). The generated secret is redacted from the result; the operator reveals or regenerates it in the admin UI. Give the roles afterwards with {{tool:auth.updateApplication}}; find existing ones with {{tool:auth.getApplications}}.",
       projectResult: projectCreatedApplicationForModel,
     },
-    operationType: "mutation",
     userType: "user",
     access: [authAccess.applications],
   })
     .input(
       z.object({
-        name: z.string().min(1).max(100),
-        description: z.string().max(500).optional(),
+        name: z.string().min(1).max(100).describe("Application name."),
+        description: z.string().max(500).optional().describe("What the application is for."),
       }),
     )
     .output(
       z.object({
         application: z.object({
-          id: z.string(),
+          id: ResourceIdSchema,
           name: z.string(),
           description: z.string().optional().nullable(),
           roles: z.array(z.string()),
-          createdById: z.string(),
+          createdById: ResourceIdSchema,
           createdAt: z.coerce.date(),
         }),
         secret: z.string(),
@@ -901,41 +1880,83 @@ export const authContract = {
     ),
 
   updateApplication: proc({
+    docs: {
+      summary: "Rename an application or replace its roles",
+      sideEffects: [
+        "Updates the fields you send; when `roles` is sent, the application's role list is replaced.",
+      ],
+      notes: [
+        "You may only modify an application whose authority you already hold, and only grant roles whose rules you hold.",
+      ],
+      errors: [
+        { code: "NOT_FOUND", when: "No application has this id." },
+      ],
+      idempotent: true,
+    },
     ai: {
       effect: "mutate",
       description:
         "Change an application's name, description or roles. Find the id with {{tool:auth.getApplications}}; the roles list replaces the existing set.",
     },
-    operationType: "mutation",
     userType: "user",
     access: [authAccess.applications],
   })
     .route({ method: "PATCH" })
     .input(
       z.object({
-        id: z.string(),
-        name: z.string().optional(),
-        description: z.string().optional().nullable(),
-        roles: z.array(z.string()).optional(),
+        id: ResourceIdSchema.describe("Application id, from auth.getApplications."),
+        name: z.string().min(1).max(100).optional().describe("New name."),
+        description: z.string().max(500).optional().nullable().describe("New description; null clears it."),
+        roles: z
+          .array(z.string().min(1).max(200))
+          .max(200)
+          .optional()
+          .describe("Complete set of role ids; replaces the current set."),
       }),
     )
     .output(z.void()),
 
   deleteApplication: proc({
+    docs: {
+      summary: "Delete an application and its role mappings",
+      sideEffects: [
+        "Deletes the application; its role mappings are removed by cascade and its secret stops working.",
+      ],
+      errors: [
+        { code: "NOT_FOUND", when: "No application has this id." },
+      ],
+      idempotent: false,
+    },
     ai: {
       effect: "destructive",
       description:
         "Permanently delete an application; automations and clients using its secret stop working. Find the id with {{tool:auth.getApplications}}.",
     },
-    operationType: "mutation",
     userType: "user",
     access: [authAccess.applications],
   })
     .route({ method: "DELETE" })
-    .input(z.string())
+    .input(
+      z.object({
+        id: ResourceIdSchema.describe("Id of the application to delete, from auth.getApplications."),
+      }),
+    )
     .output(z.void()),
 
   regenerateApplicationSecret: proc({
+    docs: {
+      summary: "Generate a new secret for an application and invalidate the old one",
+      sideEffects: [
+        "Replaces the stored secret hash; the previous secret stops working immediately.",
+      ],
+      notes: [
+        "The new secret is returned once in plaintext and cannot be read again.",
+      ],
+      errors: [
+        { code: "NOT_FOUND", when: "No application has this id." },
+      ],
+      idempotent: false,
+    },
     ai: {
       exclude:
         "Returns a freshly generated application secret in plain text, which would place credential material in the model transcript. Rotate secrets in the admin UI.",
@@ -944,8 +1965,40 @@ export const authContract = {
     userType: "user",
     access: [authAccess.applications],
   })
-    .input(z.string())
+    .input(
+      z.object({
+        id: ResourceIdSchema.describe("Id of the application whose secret is regenerated."),
+      }),
+    )
     .output(z.object({ secret: z.string() })),
+
+  /**
+   * S2S: resolve a user's CURRENT roles, access rules, and team memberships
+   * (the same enrichment a live session gets). Lets a plugin re-check what a
+   * stored creator can see NOW, e.g. triage narrowing an anonymous wall link to
+   * its creator's present view. Returns `null` when the user no longer exists.
+   */
+  enrichUserPrincipal: proc({
+    docs: {
+      summary: "Resolve a user's roles, access rules and team ids (service only)",
+      description: "Service-to-service call that builds the full principal for a user id, used when a backend needs to authorize on behalf of that user.",
+    },
+    operationType: "query",
+    userType: "service",
+    access: [],
+  })
+    .input(z.object({ userId: ResourceIdSchema.describe("User id, from auth.searchUsers.") }))
+    .output(
+      z
+        .object({
+          id: ResourceIdSchema,
+          name: z.string(),
+          roles: z.array(z.string()),
+          accessRules: z.array(z.string()),
+          teamIds: z.array(ResourceIdSchema),
+        })
+        .nullable(),
+    ),
 
   /**
    * S2S: resolve an application's CURRENT roles, access rules, and team
@@ -955,19 +2008,23 @@ export const authContract = {
    * Returns `null` when the application no longer exists.
    */
   enrichApplicationPrincipal: proc({
+    docs: {
+      summary: "Resolve an application's roles, access rules and team ids (service only)",
+      description: "Service-to-service call that builds the full principal for an application id.",
+    },
     operationType: "query",
     userType: "service",
     access: [],
   })
-    .input(z.object({ applicationId: z.string() }))
+    .input(z.object({ applicationId: ResourceIdSchema }))
     .output(
       z
         .object({
-          id: z.string(),
+          id: ResourceIdSchema,
           name: z.string(),
           roles: z.array(z.string()),
           accessRules: z.array(z.string()),
-          teamIds: z.array(z.string()),
+          teamIds: z.array(ResourceIdSchema),
         })
         .nullable(),
     ),
@@ -985,7 +2042,6 @@ export const authContract = {
       description:
         "List the applications the caller may bind as an automation service account (those whose access is a subset of the caller's). Set includeAccessRules to also return each application's effective rules.",
     },
-    operationType: "query",
     userType: "user",
     access: [],
   })
@@ -1004,7 +2060,7 @@ export const authContract = {
     .output(
       z.array(
         z.object({
-          id: z.string(),
+          id: ResourceIdSchema,
           name: z.string(),
           description: z.string().nullable().optional(),
           // The app's resolved effective access rules, present only when
@@ -1025,10 +2081,9 @@ export const authContract = {
     ai: {
       effect: "read",
       description:
-        "List the teams the caller can see with member counts and whether the caller manages each. Use this to find team ids.",
+        "List the teams the caller can see with member counts, how many systems each looks after and whether the caller manages each. Use this to find team ids.",
       core: true,
     },
-    operationType: "query",
     userType: "authenticated",
     access: [], // team-scoped: handler authorizes (member/manager) - see auth-backend router
     accessNote: {
@@ -1039,11 +2094,16 @@ export const authContract = {
   }).output(
     z.array(
       z.object({
-        id: z.string(),
+        id: ResourceIdSchema,
         name: z.string(),
         description: z.string().optional().nullable(),
         memberCount: z.number(),
         isManager: z.boolean(),
+        systemCount: z
+          .number()
+          .describe(
+            "How many systems the team looks after (holds a role on).",
+          ),
       }),
     ),
   ),
@@ -1054,7 +2114,6 @@ export const authContract = {
       description:
         "Get one team with its members and managers. Find the team id with {{tool:auth.getTeams}}.",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [], // team-scoped: handler authorizes (member/manager) - see auth-backend router
     accessNote: {
@@ -1064,48 +2123,60 @@ export const authContract = {
         "existence leak).",
     },
   })
-    .input(z.object({ teamId: z.string() }))
+    .input(z.object({ teamId: ResourceIdSchema.describe("Team id, from auth.getTeams.") }))
     .output(
       z
         .object({
-          id: z.string(),
+          id: ResourceIdSchema,
           name: z.string(),
           description: z.string().optional().nullable(),
           members: z.array(
-            z.object({ id: z.string(), name: z.string(), email: z.string() }),
+            z.object({ id: ResourceIdSchema, name: z.string(), email: z.string() }),
           ),
           managers: z.array(
-            z.object({ id: z.string(), name: z.string(), email: z.string() }),
+            z.object({ id: ResourceIdSchema, name: z.string(), email: z.string() }),
           ),
         })
         .optional(),
     ),
 
   createTeam: proc({
+    docs: {
+      summary: "Create a team",
+      sideEffects: [
+        "Stores the team; add people with `addUserToTeam` and grant it resources with `writeRelation`.",
+      ],
+      idempotent: false,
+    },
     ai: {
       effect: "mutate",
       description:
         "Create a team with a name and optional description and return its id. Add members with {{tool:auth.addUserToTeam}}.",
     },
-    operationType: "mutation",
     userType: "authenticated",
     access: [authAccess.teams.manage],
   })
     .input(
       z.object({
-        name: z.string().min(1).max(100),
-        description: z.string().max(500).optional(),
+        name: z.string().min(1).max(100).describe("Team name."),
+        description: z.string().max(500).optional().describe("What the team is for."),
       }),
     )
     .output(z.object({ id: z.string() })),
 
   updateTeam: proc({
+    docs: {
+      summary: "Rename a team or change its description",
+      notes: [
+        "Needs the global team manage rule or being a manager of this team.",
+      ],
+      idempotent: true,
+    },
     ai: {
       effect: "mutate",
       description:
         "Change a team's name or description. Find the team id with {{tool:auth.getTeams}}.",
     },
-    operationType: "mutation",
     userType: "authenticated",
     access: [], // team-scoped: handler authorizes (member/manager) - see auth-backend router
     accessNote: {
@@ -1117,25 +2188,39 @@ export const authContract = {
     .route({ method: "PATCH" })
     .input(
       z.object({
-        id: z.string(),
-        name: z.string().optional(),
-        description: z.string().optional().nullable(),
+        id: ResourceIdSchema.describe("Team id, from auth.getTeams."),
+        name: z.string().min(1).max(100).optional().describe("New team name."),
+        description: z.string().max(500).optional().nullable().describe("New description; null clears it."),
       }),
     )
     .output(z.void()),
 
   deleteTeam: proc({
+    docs: {
+      summary: "Delete a team and every grant it holds",
+      sideEffects: [
+        "Deletes the team's members, managers, application memberships and all of its access grants and create capabilities in one transaction.",
+      ],
+      notes: [
+        "Resources the team owned lose that owner relation.",
+        "Needs the global team manage rule or being a manager of this team.",
+      ],
+      idempotent: true,
+    },
     ai: {
       effect: "destructive",
       description:
         "Permanently delete a team, including its members, managers and resource grants. Find the team id with {{tool:auth.getTeams}}.",
     },
-    operationType: "mutation",
     userType: "authenticated",
     access: [authAccess.teams.manage],
   })
     .route({ method: "DELETE" })
-    .input(z.string())
+    .input(
+      z.object({
+        id: ResourceIdSchema.describe("Id of the team to delete, from auth.getTeams."),
+      }),
+    )
     .output(z.void()),
 
   // Membership & manager mutations are gated at `teams.read` (NOT
@@ -1146,12 +2231,21 @@ export const authContract = {
   // handler runs, so a team manager could never manage their own team's
   // membership. Team CREATE/DELETE stay at `teams.manage` (admin-only).
   addUserToTeam: proc({
+    docs: {
+      summary: "Add a user to a team",
+      sideEffects: [
+        "Adds the membership; the user inherits the team's grants.",
+      ],
+      notes: [
+        "Needs the global team manage rule or being a manager of this team.",
+      ],
+      idempotent: true,
+    },
     ai: {
       effect: "mutate",
       description:
         "Add a user to a team as a member. Find the user id with {{tool:auth.searchUsers}} and the team id with {{tool:auth.getTeams}}.",
     },
-    operationType: "mutation",
     userType: "authenticated",
     access: [], // team-scoped: handler authorizes (member/manager) - see auth-backend router
     accessNote: {
@@ -1160,16 +2254,26 @@ export const authContract = {
         "in `teamId`. Enforced by `assertTeamManagementAccess`.",
     },
   })
-    .input(z.object({ teamId: z.string(), userId: z.string() }))
+    .input(z.object({ teamId: ResourceIdSchema
+          .describe("Team id, from auth.getTeams."), userId: ResourceIdSchema.describe("User id, from auth.searchUsers.") }))
     .output(z.void()),
 
   removeUserFromTeam: proc({
+    docs: {
+      summary: "Remove a user from a team",
+      sideEffects: [
+        "Removes the membership; the user loses the team's grants.",
+      ],
+      notes: [
+        "Needs the global team manage rule or being a manager of this team.",
+      ],
+      idempotent: true,
+    },
     ai: {
       effect: "destructive",
       description:
         "Remove a user from a team, revoking the access the team grants them. Find members with {{tool:auth.getTeam}}.",
     },
-    operationType: "mutation",
     userType: "authenticated",
     access: [], // team-scoped: handler authorizes (member/manager) - see auth-backend router
     accessNote: {
@@ -1179,16 +2283,26 @@ export const authContract = {
     },
   })
     .route({ method: "DELETE" })
-    .input(z.object({ teamId: z.string(), userId: z.string() }))
+    .input(z.object({ teamId: ResourceIdSchema
+          .describe("Team id, from auth.getTeams."), userId: ResourceIdSchema.describe("User id, from auth.searchUsers.") }))
     .output(z.void()),
 
   addTeamManager: proc({
+    docs: {
+      summary: "Make a user a manager of a team",
+      sideEffects: [
+        "Adds the user as a team manager, who can then manage the team's membership.",
+      ],
+      notes: [
+        "Needs the global team manage rule or being a manager of this team.",
+      ],
+      idempotent: true,
+    },
     ai: {
       effect: "mutate",
       description:
         "Make a team member a manager of the team so they can administer it. Find ids with {{tool:auth.getTeam}}.",
     },
-    operationType: "mutation",
     userType: "authenticated",
     access: [], // team-scoped: handler authorizes (member/manager) - see auth-backend router
     accessNote: {
@@ -1197,16 +2311,26 @@ export const authContract = {
         "in `teamId`. Enforced by `assertTeamManagementAccess`.",
     },
   })
-    .input(z.object({ teamId: z.string(), userId: z.string() }))
+    .input(z.object({ teamId: ResourceIdSchema
+          .describe("Team id, from auth.getTeams."), userId: ResourceIdSchema.describe("User id, from auth.searchUsers.") }))
     .output(z.void()),
 
   removeTeamManager: proc({
+    docs: {
+      summary: "Remove a user as a manager of a team",
+      sideEffects: [
+        "Removes the manager role; the user stays a member if they were one.",
+      ],
+      notes: [
+        "Needs the global team manage rule or being a manager of this team.",
+      ],
+      idempotent: true,
+    },
     ai: {
       effect: "destructive",
       description:
         "Remove a user's manager role on a team. Find managers with {{tool:auth.getTeam}}.",
     },
-    operationType: "mutation",
     userType: "authenticated",
     access: [], // team-scoped: handler authorizes (member/manager) - see auth-backend router
     accessNote: {
@@ -1216,7 +2340,8 @@ export const authContract = {
     },
   })
     .route({ method: "DELETE" })
-    .input(z.object({ teamId: z.string(), userId: z.string() }))
+    .input(z.object({ teamId: ResourceIdSchema
+          .describe("Team id, from auth.getTeams."), userId: ResourceIdSchema.describe("User id, from auth.searchUsers.") }))
     .output(z.void()),
 
   // --- Generic relation-tuple API (Target B) ---------------------------------
@@ -1234,7 +2359,6 @@ export const authContract = {
       description:
         "List which teams hold viewer, editor or owner access on one resource and whether it is public. Resource types come from {{tool:auth.getResourceKinds}}; the object id comes from the owning plugin's list tool.",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [], // team-scoped: handler authorizes (member/manager) - see auth-backend router
     accessNote: {
@@ -1245,14 +2369,19 @@ export const authContract = {
         "returned.",
     },
   })
-    .input(z.object({ objectType: z.string(), objectId: z.string() }))
+    .input(z.object({ objectType: z
+          .string()
+          .min(1)
+          .max(200)
+          .describe("Resource type, from auth.getResourceKinds."), objectId: ResourceIdSchema }))
     .output(
       z.object({
         teams: z.array(
           z.object({
-            teamId: z.string(),
+            teamId: ResourceIdSchema
+          .describe("Team id, from auth.getTeams."),
             teamName: z.string(),
-            relation: z.enum(["viewer", "editor", "owner"]),
+            relation: TeamRoleSchema,
           }),
         ),
         isPublic: z.boolean(),
@@ -1268,7 +2397,6 @@ export const authContract = {
       description:
         "Like {{tool:auth.listObjectRelations}} but for many resources of one type in a single call. Use this to show owners across a list.",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [], // team-scoped: handler authorizes (member/manager) - see auth-backend router
     accessNote: {
@@ -1281,20 +2409,28 @@ export const authContract = {
   })
     .input(
       z.object({
-        objectType: z.string(),
-        objectIds: z.array(z.string()),
+        objectType: z
+          .string()
+          .min(1)
+          .max(200)
+          .describe("Resource type, from auth.getResourceKinds."),
+        objectIds: z.array(ResourceIdSchema)
+          .max(500)
+          .describe("Ids of the resources."),
       }),
     )
     .output(
       z.object({
         objects: z.array(
           z.object({
-            objectId: z.string(),
+            objectId: ResourceIdSchema
+          .describe("Id of the resource, from the owning plugin's list tool."),
             teams: z.array(
               z.object({
-                teamId: z.string(),
+                teamId: ResourceIdSchema
+          .describe("Team id, from auth.getTeams."),
                 teamName: z.string(),
-                relation: z.enum(["viewer", "editor", "owner"]),
+                relation: TeamRoleSchema,
               }),
             ),
             isPublic: z.boolean(),
@@ -1312,28 +2448,41 @@ export const authContract = {
   // rule on a non-private object, or a team editor/owner grant on it). A
   // viewer-only team cannot reach this and so cannot elevate any team's access.
   writeRelation: proc({
+    docs: {
+      summary: "Grant a team viewer or editor access on one resource",
+      sideEffects: [
+        "Sets the team's relation on the resource, replacing any relation the team already had there.",
+      ],
+      notes: [
+        "Find the resource type with `auth.getResourceKinds` and the team with `auth.getTeams`.",
+      ],
+      idempotent: true,
+    },
     ai: {
       effect: "mutate",
       description:
         "Grant a team viewer or editor access on a resource, replacing any relation the team already has there. Teams come from {{tool:auth.getTeams}}; requires manage rights on the resource.",
     },
-    operationType: "mutation",
     userType: "authenticated",
     access: [authAccess.teams.manage],
-    instanceAccess: {
-      objectRef: {
-        typeParam: "objectType",
-        idParam: "objectId",
-        action: "manage",
-      },
-    },
+    // Sharing a resource with other teams is the OWNER's act (an editor
+    // changes the resource, an owner decides who else sees it).
+    instanceAccess: { by: "object", typeParam: "objectType", idParam: "objectId", action: "share" },
   })
     .input(
       z.object({
-        objectType: z.string(),
-        objectId: z.string(),
-        teamId: z.string(),
-        relation: z.enum(["viewer", "editor"]),
+        objectType: z
+          .string()
+          .min(1)
+          .max(200)
+          .describe("Resource type, from auth.getResourceKinds."),
+        objectId: ResourceIdSchema
+          .describe("Id of the resource, from the owning plugin's list tool."),
+        teamId: ResourceIdSchema
+          .describe("Team id, from auth.getTeams."),
+        relation: TeamRoleSchema.describe(
+          "The team's role on the resource: viewer can read; responder can also operate (acknowledge, respond, run); editor can also change and delete; owner is an editor that may also share the resource with other teams (one owning team per resource: making a team the owner moves the previous owner to editor).",
+        ),
       }),
     )
     .output(z.void()),
@@ -1341,28 +2490,36 @@ export const authContract = {
   // Remove all of a team's access relations on an object. Same per-object
   // delegation authz as writeRelation, declared via `objectRef`.
   removeRelation: proc({
+    docs: {
+      summary: "Remove a team's access to one resource",
+      sideEffects: [
+        "Deletes all of the team's relations on the resource.",
+      ],
+      idempotent: true,
+    },
     ai: {
       effect: "destructive",
       description:
         "Remove all of a team's access relations on a resource, revoking the team's access to it. Inspect current grants with {{tool:auth.listObjectRelations}}; requires manage rights on the resource.",
     },
-    operationType: "mutation",
     userType: "authenticated",
     access: [authAccess.teams.manage],
-    instanceAccess: {
-      objectRef: {
-        typeParam: "objectType",
-        idParam: "objectId",
-        action: "manage",
-      },
-    },
+    // Sharing a resource with other teams is the OWNER's act (an editor
+    // changes the resource, an owner decides who else sees it).
+    instanceAccess: { by: "object", typeParam: "objectType", idParam: "objectId", action: "share" },
   })
     .route({ method: "DELETE" })
     .input(
       z.object({
-        objectType: z.string(),
-        objectId: z.string(),
-        teamId: z.string(),
+        objectType: z
+          .string()
+          .min(1)
+          .max(200)
+          .describe("Resource type, from auth.getResourceKinds."),
+        objectId: ResourceIdSchema
+          .describe("Id of the resource, from the owning plugin's list tool."),
+        teamId: ResourceIdSchema
+          .describe("Team id, from auth.getTeams."),
       }),
     )
     .output(z.void()),
@@ -1370,27 +2527,40 @@ export const authContract = {
   // Toggle the public marker (privacy). Same per-object delegation authz as
   // writeRelation, declared via `objectRef`.
   setObjectPublic: proc({
+    docs: {
+      summary: "Mark a resource public or private",
+      sideEffects: [
+        "Sets the public marker, so the resource is visible by global permissions or only to teams with a grant.",
+        "Clears the cached private-object list that the anonymous privacy filter uses.",
+      ],
+      notes: [
+        "Changing who else sees a resource is the owner's act: you need the share level on it.",
+      ],
+      idempotent: true,
+    },
     ai: {
       effect: "mutate",
       description:
         "Mark a resource as public (visible by global permissions) or private (visible only to teams with a grant). Check the current state with {{tool:auth.listObjectRelations}}; requires manage rights on the resource.",
     },
-    operationType: "mutation",
     userType: "authenticated",
     access: [authAccess.teams.manage],
-    instanceAccess: {
-      objectRef: {
-        typeParam: "objectType",
-        idParam: "objectId",
-        action: "manage",
-      },
-    },
+    // Sharing a resource with other teams is the OWNER's act (an editor
+    // changes the resource, an owner decides who else sees it).
+    instanceAccess: { by: "object", typeParam: "objectType", idParam: "objectId", action: "share" },
   })
     .input(
       z.object({
-        objectType: z.string(),
-        objectId: z.string(),
-        isPublic: z.boolean(),
+        objectType: z
+          .string()
+          .min(1)
+          .max(200)
+          .describe("Resource type, from auth.getResourceKinds."),
+        objectId: ResourceIdSchema
+          .describe("Id of the resource, from the owning plugin's list tool."),
+        isPublic: z
+          .boolean()
+          .describe("true makes the resource visible by global permissions; false limits it to teams with a grant."),
       }),
     )
     .output(z.void()),
@@ -1405,11 +2575,14 @@ export const authContract = {
       description:
         "Check whether the caller may change the team access of a resource, that is whether {{tool:auth.writeRelation}} would be accepted.",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [],
   })
-    .input(z.object({ objectType: z.string(), objectId: z.string() }))
+    .input(z.object({ objectType: z
+          .string()
+          .min(1)
+          .max(200)
+          .describe("Resource type, from auth.getResourceKinds."), objectId: ResourceIdSchema }))
     .output(z.object({ allowed: z.boolean() })),
 
   // The teams the CALLER belongs to. No access rule: a caller may always read
@@ -1417,14 +2590,19 @@ export const authContract = {
   getMyTeams: proc({
     ai: {
       effect: "read",
-      description: "List the teams the caller belongs to.",
+      description:
+        "List the teams the caller belongs to, and the teams the caller manages (a manager is not necessarily a member).",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [],
   }).output(
     z.object({
-      teams: z.array(z.object({ id: z.string(), name: z.string() })),
+      teams: z.array(z.object({ id: ResourceIdSchema, name: z.string() })),
+      // Teams the caller MANAGES (can change members of). Read-only "Your teams"
+      // on Profile shows the caller's role in each team from `teams` + this list.
+      managedTeams: z.array(
+        z.object({ id: ResourceIdSchema, name: z.string() }),
+      ),
     }),
   ),
 
@@ -1437,7 +2615,6 @@ export const authContract = {
       description:
         "List every resource grant a team holds, with object type, id and relation. Find the team with {{tool:auth.getTeams}}; resolve grant names with {{tool:auth.resolveResourceNames}}.",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [], // team-scoped: handler authorizes (member/manager) - see auth-backend router
     accessNote: {
@@ -1446,14 +2623,57 @@ export const authContract = {
         "the team in `teamId`; otherwise forbidden.",
     },
   })
-    .input(z.object({ teamId: z.string() }))
+    .input(z.object({ teamId: ResourceIdSchema.describe("Team id, from auth.getTeams.") }))
     .output(
       z.object({
         grants: z.array(
           z.object({
-            objectType: z.string(),
-            objectId: z.string(),
-            relation: z.enum(["viewer", "editor", "owner"]),
+            objectType: z
+          .string()
+          .min(1)
+          .max(200)
+          .describe("Resource type, from auth.getResourceKinds."),
+            objectId: ResourceIdSchema
+          .describe("Id of the resource, from the owning plugin's list tool."),
+            relation: TeamRoleSchema,
+          }),
+        ),
+      }),
+    ),
+
+  // What a team "also covers": counts of the things attached to the systems the
+  // team has a role on (incidents, checks, SLOs, ...), per resource type. Same
+  // visibility rule as listSubjectRelations. Drives the Teams page.
+  getTeamCoverage: proc({
+    ai: {
+      effect: "read",
+      description:
+        "Count the things a team also covers through its systems: for each resource type that follows a system (incidents, maintenances, health checks, SLOs, streams, dashboards, status pages, dependencies) how many are attached to the systems the team holds a role on. Find the team with {{tool:auth.getTeams}}; list the systems themselves with {{tool:auth.listSubjectRelations}}.",
+    },
+    userType: "authenticated",
+    access: [], // team-scoped: handler authorizes (member/manager) - see auth-backend router
+    accessNote: {
+      summary:
+        "a global `auth.teams.read` holder (or service), or a member/manager of " +
+        "the team in `teamId`; otherwise forbidden.",
+    },
+  })
+    .input(z.object({ teamId: ResourceIdSchema.describe("Team id, from auth.getTeams.") }))
+    .output(
+      z.object({
+        parentTypes: z
+          .array(z.string().min(1).max(200))
+          .describe(
+            "Resource types the others follow (the platform's systems), from auth.getResourceKinds.",
+          ),
+        covers: z.array(
+          z.object({
+            resourceType: z
+              .string()
+              .min(1)
+              .max(200)
+              .describe("Resource type that follows a system, from auth.getResourceKinds."),
+            count: z.number().int().min(1),
           }),
         ),
       }),
@@ -1467,16 +2687,21 @@ export const authContract = {
       description:
         "List the resource types that can be granted to teams, with labels and whether teams can hold a create capability for them.",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [], // team-scoped: handler authorizes (member/manager) - see auth-backend router
   }).output(
     z.object({
       kinds: z.array(
         z.object({
-          resourceType: z.string(),
-          label: z.string(),
-          pluginId: z.string(),
+          resourceType: ResourceIdSchema,
+          label: z
+            .string()
+            .describe("Singular sentence-case name, e.g. \"Health check\"."),
+          labelPlural: z
+            .string()
+            .optional()
+            .describe("Plural of the label, e.g. \"Health checks\"."),
+          pluginId: ResourceIdSchema,
           createCapable: z.boolean(),
         }),
       ),
@@ -1493,17 +2718,22 @@ export const authContract = {
       description:
         "Given a resource type and ids, return the ids of the teams the caller manages that hold a grant on them.",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [],
   })
     .input(
       z.object({
-        resourceType: z.string(),
-        resourceIds: z.array(z.string()),
+        resourceType: z
+          .string()
+          .min(1)
+          .max(200)
+          .describe("Resource type, from auth.getResourceKinds."),
+        resourceIds: z.array(ResourceIdSchema)
+          .max(500)
+          .describe("Ids of the resources."),
       }),
     )
-    .output(z.object({ teamIds: z.array(z.string()) })),
+    .output(z.object({ teamIds: z.array(ResourceIdSchema) })),
 
   // --- Create-capability grants: which teams may CREATE a resource type ---
   // Distinct from membership: an admin grants a team the authority to create
@@ -1514,20 +2744,31 @@ export const authContract = {
   // authority to CREATE resources of a type). Replaces grantResourceCreate +
   // revokeResourceCreate with one toggle.
   setCreateGrant: proc({
+    docs: {
+      summary: "Allow or forbid a team from creating resources of a type",
+      sideEffects: [
+        "Sets or clears the team's type-level creator grant.",
+      ],
+      idempotent: true,
+    },
     ai: {
       effect: "mutate",
       description:
         "Allow or forbid a team from creating resources of a type (the create capability). Types come from {{tool:auth.getResourceKinds}}; teams from {{tool:auth.getTeams}}.",
     },
-    operationType: "mutation",
     userType: "authenticated",
     access: [authAccess.teams.manage],
   })
     .input(
       z.object({
-        objectType: z.string(),
-        teamId: z.string(),
-        allowed: z.boolean(),
+        objectType: z
+          .string()
+          .min(1)
+          .max(200)
+          .describe("Resource type, from auth.getResourceKinds."),
+        teamId: ResourceIdSchema
+          .describe("Team id, from auth.getTeams."),
+        allowed: z.boolean().describe("true grants the create capability, false revokes it."),
       }),
     )
     .output(z.void()),
@@ -1540,7 +2781,6 @@ export const authContract = {
       description:
         "List the resource types a team may create. Find the team with {{tool:auth.getTeams}}.",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [], // team-scoped: handler authorizes (member/manager) - see auth-backend router
     accessNote: {
@@ -1549,7 +2789,7 @@ export const authContract = {
         "the team in `teamId`; otherwise forbidden.",
     },
   })
-    .input(z.object({ teamId: z.string() }))
+    .input(z.object({ teamId: ResourceIdSchema.describe("Team id, from auth.getTeams.") }))
     .output(z.object({ resourceTypes: z.array(z.string()) })),
 
   // Can the CURRENT caller create an object of `objectType` via a TEAM grant?
@@ -1571,19 +2811,39 @@ export const authContract = {
       description:
         "Check whether the caller may create resources of a type, optionally under a parent type.",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [],
   })
     .input(
       z.object({
-        objectType: z.string(),
-        parentType: z.string().optional(),
+        objectType: z
+          .string()
+          .min(1)
+          .max(200)
+          .describe("Resource type, from auth.getResourceKinds."),
+        parentType: z
+          .string()
+          .min(1)
+          .max(200)
+          .optional()
+          .describe("Resource type of the parent the object is created under."),
+        /**
+         * The role the caller needs on `parentType`: the create rule's own level
+         * (`operate` when responders may create, `manage` for configuration).
+         * Defaults to `manage`, the pre-responder behaviour.
+         */
+        parentAction: TeamActionSchema.optional().describe(
+          "Role level needed on the parent type. Defaults to manage.",
+        ),
         // Sibling self-service: also allow when the caller holds a `creator`
         // grant on any of these types (mirrors the backend
         // `instanceAccess.create.alsoAcceptCreatorOf`). Supplied by the caller
         // from the plugin's own contract so auth stays domain-agnostic.
-        alsoAcceptCreatorOf: z.array(z.string()).optional(),
+        alsoAcceptCreatorOf: z
+          .array(z.string().min(1).max(200))
+          .max(50)
+          .optional()
+          .describe("Sibling resource types whose create capability also counts."),
       }),
     )
     .output(z.object({ allowed: z.boolean() })),
@@ -1600,10 +2860,57 @@ export const authContract = {
       description:
         "List the resource types the caller can manage through team grants.",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [],
   }).output(z.object({ types: z.array(z.string()) })),
+
+  // The set of resource types the CURRENT caller holds a TEAM grant on, at a
+  // chosen level. Sibling of `myManageableTypes` (whose shape is frozen in v1):
+  // `action: "read"` counts viewer/editor/owner grants on concrete objects, so a
+  // read-only team member is included; `objectGrantsOnly` drops the type-wide
+  // `creator` grant, mirroring the server's bulk-by-parent post-filter (a parent
+  // is kept only when a team grant covers that parent object). Drives the
+  // `recordScoped` surface gate.
+  myAccessibleTypes: proc({
+    ai: {
+      effect: "read",
+      description:
+        "List the resource types the caller holds team grants on, at read, operate or manage level. Includes types that follow a system (incidents, maintenances, ...) when the caller's team has the role on any system.",
+    },
+    userType: "authenticated",
+    access: [],
+  })
+    .input(
+      z.object({
+        /**
+         * `manage` (default): types the caller can create or manage any object
+         * of. `operate`: any responder-or-higher grant. `read`: types the caller
+         * holds ANY team grant on (viewer, responder, editor or owner on a
+         * concrete object), so read-only team members are counted. Types that
+         * inherit through a system (incidents, ...) are included when the
+         * caller holds a role satisfying the action on any system.
+         */
+        action: TeamActionSchema.optional(),
+        /**
+         * Count only grants on concrete objects (not the type-wide `creator`
+         * grant).
+         */
+        objectGrantsOnly: z.boolean().optional(),
+        /**
+         * Also answer for each of these levels in ONE call (`byAction`), for a
+         * caller that needs several levels at once (the tour's access
+         * fingerprint) instead of one request per level.
+         */
+        actions: z.array(TeamActionSchema).max(3).optional(),
+      }),
+    )
+    .output(
+      z.object({
+        types: z.array(z.string()),
+        /** Present when `actions` was given: the types per requested level. */
+        byAction: z.partialRecord(TeamActionSchema, z.array(z.string())).optional(),
+      }),
+    ),
 
   // Which of the given `resourceIds` (of `objectType`) may the CURRENT caller
   // act on at `action` level via a TEAM grant? The frontend-facing mirror of
@@ -1617,58 +2924,191 @@ export const authContract = {
     ai: {
       effect: "read",
       description:
-        "Given a resource type, ids and an action (read or manage), return which of those ids the caller can access.",
+        "Given a resource type, ids and an action (read, operate, manage or share), return which of those ids the caller can access through a team role, directly or inherited from the systems they are attached to.",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [],
   })
     .input(
       z.object({
-        objectType: z.string(),
-        resourceIds: z.array(z.string()),
-        action: z.enum(["read", "manage"]),
+        objectType: z
+          .string()
+          .min(1)
+          .max(200)
+          .describe("Resource type, from auth.getResourceKinds."),
+        resourceIds: z.array(ResourceIdSchema)
+          .max(500)
+          .describe("Ids of the resources."),
+        action: ObjectActionSchema.describe("Access level to check (share = may share it with other teams)."),
       }),
     )
-    .output(z.object({ accessibleIds: z.array(z.string()) })),
+    .output(z.object({ accessibleIds: z.array(ResourceIdSchema) })),
 
   // ==========================================================================
   // S2S ENDPOINTS FOR TEAM ACCESS (userType: "service")
   // ==========================================================================
 
   check: proc({
+    docs: {
+      summary: "Ask whether a principal holds a team grant on one object (service only)",
+      description: "Core of per-resource (ReBAC) authorization: answers one user-or-application, object type, object id and action question.",
+    },
     operationType: "query",
     userType: "service",
     access: [],
   })
     .input(
       z.object({
-        userId: z.string(),
+        userId: ResourceIdSchema,
         userType: z.enum(["user", "application"]),
-        objectType: z.string(),
-        objectId: z.string(),
-        action: z.enum(["read", "manage"]),
+        objectType: z
+          .string()
+          .min(1)
+          .max(200)
+          .describe("Resource type, from auth.getResourceKinds."),
+        objectId: ResourceIdSchema
+          .describe("Id of the resource, from the owning plugin's list tool."),
+        action: ObjectActionSchema,
         hasGlobalAccess: z.boolean(),
       }),
     )
     .output(z.object({ hasAccess: z.boolean() })),
 
   listAccessibleObjectIds: proc({
+    docs: {
+      summary: "Filter object ids to those a principal can access (service only)",
+      description: "Batch form of `check` used by list post-filters. `hasGlobalAccess` short-circuits to all ids.",
+      notes: [
+        "At most 500 ids per call.",
+      ],
+    },
     operationType: "query",
     userType: "service",
     access: [],
   })
     .input(
       z.object({
-        userId: z.string(),
+        userId: ResourceIdSchema,
         userType: z.enum(["user", "application"]),
-        objectType: z.string(),
-        objectIds: z.array(z.string()),
-        action: z.enum(["read", "manage"]),
+        objectType: z
+          .string()
+          .min(1)
+          .max(200)
+          .describe("Resource type, from auth.getResourceKinds."),
+        objectIds: z.array(ResourceIdSchema)
+          .max(500)
+          .describe("Ids of the resources."),
+        action: ObjectActionSchema,
         hasGlobalAccess: z.boolean(),
       }),
     )
     .output(z.array(z.string())),
+
+  // The caller's READ SCOPE over one type, for a list endpoint that filters in
+  // its own database (`instanceAccess: { by: "listFilter" }`). A caller with the
+  // global rule gets `all` minus the team-private objects they hold no team grant
+  // on; a caller without it gets exactly the ids their team grants reach (direct,
+  // or inherited through a parent system). Omit `userId` for an anonymous caller.
+  resolveReadScope: proc({
+    docs: {
+      summary: "Resolve a principal's read scope over an object type (service only)",
+      description: "Backs the `listFilter` instance-access mode: returns either every object except some (`all` + `except`) or an explicit id list, which the owning plugin turns into a database filter before pagination. `hasGlobalAccess` is the caller's verdict on the type's global rule.",
+    },
+    operationType: "query",
+    userType: "service",
+    access: [],
+  })
+    .input(
+      z.object({
+        userId: ResourceIdSchema.optional(),
+        userType: z.enum(["user", "application"]).optional(),
+        objectType: z
+          .string()
+          .min(1)
+          .max(200)
+          .describe("Resource type, from auth.getResourceKinds."),
+        action: TeamActionSchema,
+        hasGlobalAccess: z.boolean(),
+      }),
+    )
+    .output(
+      z.discriminatedUnion("kind", [
+        z.object({ kind: z.literal("all"), except: z.array(z.string()) }),
+        z.object({ kind: z.literal("ids"), ids: z.array(z.string()) }),
+      ]),
+    ),
+
+  // Every object id of `objectType` on which one of `teamIds` holds one of
+  // `relations` (type-level `*` creator rows are never returned). Backs
+  // per-team scopes such as the triage "My teams" Home scope: the caller
+  // passes the principal's team ids (already on the authenticated user).
+  // One query on the `relation_tuple_by_subject` index.
+  listObjectsForTeams: proc({
+    docs: {
+      summary: "List object ids of a type that given teams hold a relation on (service only)",
+      description: "Backs per-team scopes such as the Home \"My teams\" view. Optionally includes children that inherit through a system.",
+    },
+    operationType: "query",
+    userType: "service",
+    access: [],
+  })
+    .input(
+      z.object({
+        objectType: z
+          .string()
+          .min(1)
+          .max(200)
+          .describe("Resource type, from auth.getResourceKinds."),
+        teamIds: z.array(ResourceIdSchema).max(500),
+        relations: z.array(TeamRoleSchema).min(1).max(20),
+        /**
+         * Also return children of a type that inherits through a system (the
+         * ids reachable through the teams' roles on their systems), resolved at
+         * this action. Omitted: direct grants only (the pre-inheritance result).
+         */
+        inheritedAction: TeamActionSchema.optional(),
+      }),
+    )
+    .output(z.object({ objectIds: z.array(ResourceIdSchema) })),
+
+  // The OWNING team (relation `owner`) of each of `objectIds`, with the team's
+  // display name. Objects without an owner are omitted. Backs owner labels on
+  // cross-plugin surfaces (triage Home groups) without a per-object lookup.
+  getObjectOwners: proc({
+    docs: {
+      summary: "Return the owning team of each given object (service only)",
+      description: "Backs owner labels on cross-plugin lists. Objects without an owner are omitted.",
+      notes: [
+        "At most 2000 ids per call.",
+      ],
+    },
+    operationType: "query",
+    userType: "service",
+    access: [],
+  })
+    .input(
+      z.object({
+        objectType: z
+          .string()
+          .min(1)
+          .max(200)
+          .describe("Resource type, from auth.getResourceKinds."),
+        objectIds: z.array(ResourceIdSchema).max(2000),
+      }),
+    )
+    .output(
+      z.object({
+        owners: z.array(
+          z.object({
+            objectId: ResourceIdSchema
+          .describe("Id of the resource, from the owning plugin's list tool."),
+            teamId: ResourceIdSchema
+          .describe("Team id, from auth.getTeams."),
+            teamName: z.string(),
+          }),
+        ),
+      }),
+    ),
 
   // Every TEAM-PRIVATE object id of one type (objects carrying the privacy
   // marker). Backs the anonymous privacy filter (`AuthService.
@@ -1676,40 +3116,64 @@ export const authContract = {
   // private object is never visible to it. Cached per type on the shared
   // platform cache and invalidated on every privacy change.
   listPrivateObjectIds: proc({
+    docs: {
+      summary: "List the team-private object ids of one type (service only)",
+      description: "Backs the anonymous privacy filter: an anonymous caller holds no team grants, so private objects are never visible to it. Cached on the shared platform cache.",
+    },
     operationType: "query",
     userType: "service",
     access: [],
   })
-    .input(z.object({ objectType: z.string() }))
+    .input(z.object({ objectType: ResourceIdSchema }))
     .output(z.array(z.string())),
 
   // Delete every tuple for an object (called when a resource is deleted, to
   // clean up its grants). Replaces deleteResourceGrants.
   deleteObjectRelations: proc({
+    docs: {
+      summary: "Delete every access tuple of an object (service only)",
+      description: "Called when a resource is deleted so its team grants are cleaned up.",
+      sideEffects: [
+        "Removes all relation tuples (owner, editor, viewer, public marker) for the object.",
+      ],
+      idempotent: true,
+    },
     operationType: "mutation",
     userType: "service",
     access: [],
   })
     .route({ method: "DELETE" })
-    .input(z.object({ objectType: z.string(), objectId: z.string() }))
+    .input(z.object({ objectType: z
+          .string()
+          .min(1)
+          .max(200)
+          .describe("Resource type, from auth.getResourceKinds."), objectId: ResourceIdSchema }))
     .output(z.void()),
 
   // Does the caller hold ANY team grant of the given level on a concrete object
   // of this TYPE? Lets the list/record post-filter tell a categorically
   // unauthorized caller (-> 403) from one legitimately scoped to empty (-> 200).
   hasAnyTypeGrant: proc({
+    docs: {
+      summary: "Ask whether a principal holds any team grant of a level on an object type (service only)",
+      description: "Lets list and record post-filters tell a caller who has no access at all (403) from one legitimately scoped to an empty result (200).",
+    },
     operationType: "query",
     userType: "service",
     access: [],
   })
     .input(
       z.object({
-        userId: z.string(),
+        userId: ResourceIdSchema,
         userType: z.enum(["user", "application"]),
-        objectType: z.string(),
-        action: z.enum(["read", "manage"]),
+        objectType: z
+          .string()
+          .min(1)
+          .max(200)
+          .describe("Resource type, from auth.getResourceKinds."),
+        action: TeamActionSchema,
         /**
-         * Also count a type-level `creator` grant (for the `typeScoped` gate, so
+         * Also count a type-level `creator` grant (for the `type-scoped` gate, so
          * a team member who may create the type is authorized before owning any
          * instance). Optional; defaults to false to preserve the list/record
          * post-filter semantics.
@@ -1718,6 +3182,102 @@ export const authContract = {
       }),
     )
     .output(z.object({ hasGrant: z.boolean() })),
+
+  // Does the user manage at least one team? Lets the command palette and the
+  // `findSettings` agent tool reveal Teams and access to a team manager with no
+  // global rule, exactly as the settings UI does (`getMyAccessRules`).
+  isTeamManager: proc({
+    docs: {
+      summary: "Ask whether a user manages at least one team (service only)",
+      description: "Lets the settings search tools evaluate the same team-manager gate the settings UI uses.",
+    },
+    operationType: "query",
+    userType: "service",
+    access: [],
+  })
+    .input(z.object({ userId: ResourceIdSchema }))
+    .output(z.object({ isTeamManager: z.boolean() })),
+
+  // Is the user a manager of THIS team? Backs handler-enforced checks of other
+  // plugins that let a team's managers configure something for the team (team
+  // notification channels).
+  isManagerOfTeam: proc({
+    docs: {
+      summary: "Ask whether a user manages or belongs to one team (service only)",
+      description: "Backs handler-enforced checks in other plugins that let a team's managers configure something for their team, such as team notification channels, and its members see it.",
+    },
+    operationType: "query",
+    userType: "service",
+    access: [],
+  })
+    .input(
+      z.object({
+        userId: ResourceIdSchema,
+        teamId: ResourceIdSchema.describe("Team id, from auth.getTeams."),
+      }),
+    )
+    .output(
+      z.object({
+        isManager: z.boolean(),
+        /** A member of the team (a manager counts as one). */
+        isMember: z.boolean(),
+        teamExists: z.boolean(),
+        /** The team's name, when it exists (for messages naming the team). */
+        teamName: z.string().optional(),
+      }),
+    ),
+
+  // What may a TEAM (not a person) read? The team principal behind team
+  // notification channels: its own grants (direct, or inherited through the
+  // systems it holds a role on) plus objects a guest may read (the anonymous
+  // role holds `readRule` and the object is not team-private). Teams hold no
+  // global rules, so none apply. Fails closed for an unknown team.
+  filterTeamReadable: proc({
+    docs: {
+      summary: "Filter object ids to those a team may read (service only)",
+      description: "The team principal: ids the team holds a read-satisfying role on (directly or inherited through a system), plus public objects (the anonymous role holds `readRule` and the object is not team-private). Teams hold no global rules. Served from the shared cache, invalidated by grant and link changes.",
+      notes: ["At most 500 ids per call.", "An unknown team reads nothing."],
+    },
+    operationType: "query",
+    userType: "service",
+    access: [],
+  })
+    .input(
+      z.object({
+        teamId: ResourceIdSchema.describe("Team id, from auth.getTeams."),
+        objectType: z
+          .string()
+          .min(1)
+          .max(200)
+          .describe("Resource type, from auth.getResourceKinds."),
+        objectIds: z.array(ResourceIdSchema).max(500).describe("Ids of the resources."),
+        readRule: ResourceIdSchema.optional().describe(
+          "Qualified read rule of the type. When the anonymous role holds it, objects that are not team-private count as readable (public).",
+        ),
+      }),
+    )
+    .output(z.object({ readableIds: z.array(z.string()) })),
+
+  // Which teams have at least one CURRENT manager holding `accessRule`? A rule
+  // leaf (anomaly, satellite) reaches a team only while a manager of the team
+  // can see that kind of object ("a manager vouches"). Evaluated live, so a
+  // manager losing the rule or leaving the team stops delivery.
+  filterTeamsVouchedByManagers: proc({
+    docs: {
+      summary: "Filter teams to those with a manager holding an access rule (service only)",
+      description: "Rule-gated notifications (anomalies, satellites) reach a team channel only while at least one current manager of the team holds the rule. Team grants do not count; the manager's roles do.",
+    },
+    operationType: "query",
+    userType: "service",
+    access: [],
+  })
+    .input(
+      z.object({
+        teamIds: z.array(ResourceIdSchema).max(500),
+        accessRule: ResourceIdSchema,
+      }),
+    )
+    .output(z.object({ teamIds: z.array(z.string()) })),
 
   // Decide whether a caller may CREATE an object of `objectType`, and which team
   // (if any) should own it. Resolves the create-authorization matrix:
@@ -1728,16 +3288,27 @@ export const authContract = {
   //  - member, no team, >1 eligible    -> BAD_REQUEST OWNER_TEAM_REQUIRED
   //  - otherwise                        -> FORBIDDEN
   authorizeCreate: proc({
+    docs: {
+      summary: "Decide whether a principal may create an object of a type and which team owns it (service only)",
+      description: "Resolves the create-authorization matrix: global manage, team creator grant, or neither, and picks the owning team.",
+      errors: [
+        { code: "BAD_REQUEST", when: "The caller can create for several teams and did not name one (OWNER_TEAM_REQUIRED)." },
+      ],
+    },
     operationType: "query",
     userType: "service",
     access: [],
   })
     .input(
       z.object({
-        userId: z.string(),
+        userId: ResourceIdSchema,
         userType: z.enum(["user", "application"]),
-        objectType: z.string(),
-        requestedTeamId: z.string().optional(),
+        objectType: z
+          .string()
+          .min(1)
+          .max(200)
+          .describe("Resource type, from auth.getResourceKinds."),
+        requestedTeamId: ResourceIdSchema.optional(),
         hasGlobalManage: z.boolean(),
         // When the caller was already authorized to create by another gate
         // (e.g. manage on a parent object), skip the per-type creator
@@ -1747,7 +3318,7 @@ export const authContract = {
     )
     .output(
       z.object({
-        ownerTeamId: z.string().nullable(),
+        ownerTeamId: ResourceIdSchema.nullable(),
         // Whether the new object should default to private. True when a team
         // member (without global manage) creates for their team; false for
         // admin/global creates (which stay globally readable).
@@ -1760,15 +3331,23 @@ export const authContract = {
   // grant does NOT count. Backs the `create.alsoAcceptCreatorOf` sibling gate so
   // a caller who may create type A is authorized to create type B.
   hasCreateCapability: proc({
+    docs: {
+      summary: "Ask whether a principal holds a type-level creator grant on an object type (service only)",
+      description: "Strictly the `creator` grant; an instance editor or owner grant does not count. Backs the sibling-create gate.",
+    },
     operationType: "query",
     userType: "service",
     access: [],
   })
     .input(
       z.object({
-        userId: z.string(),
+        userId: ResourceIdSchema,
         userType: z.enum(["user", "application"]),
-        objectType: z.string(),
+        objectType: z
+          .string()
+          .min(1)
+          .max(200)
+          .describe("Resource type, from auth.getResourceKinds."),
       }),
     )
     .output(z.object({ hasCapability: z.boolean() })),
@@ -1777,21 +3356,39 @@ export const authContract = {
   // relation and, unless isPrivate, the `public` viewer marker. Called by create
   // handlers after the object row is persisted.
   setOwner: proc({
+    docs: {
+      summary: "Record the owning team of a freshly created object (service only)",
+      description: "Called by create handlers after persisting the object.",
+      sideEffects: [
+        "Writes the `owner` relation for the team and, unless private, the `public` viewer marker.",
+      ],
+      idempotent: true,
+    },
     operationType: "mutation",
     userType: "service",
     access: [],
   })
     .input(
       z.object({
-        objectType: z.string(),
-        objectId: z.string(),
-        teamId: z.string(),
+        objectType: z
+          .string()
+          .min(1)
+          .max(200)
+          .describe("Resource type, from auth.getResourceKinds."),
+        objectId: ResourceIdSchema
+          .describe("Id of the resource, from the owning plugin's list tool."),
+        teamId: ResourceIdSchema
+          .describe("Team id, from auth.getTeams."),
         isPrivate: z.boolean().optional(),
       }),
     )
     .output(z.void()),
 
   getOwnStrategyConfig: proc({
+    docs: {
+      summary: "Read the calling auth strategy's own configuration (service only)",
+      description: "Lets a strategy plugin load its saved settings and check whether the admin enabled it; a strategy must refuse to mint sessions when disabled.",
+    },
     operationType: "query",
     userType: "service",
     access: [],
@@ -1813,6 +3410,10 @@ export const authContract = {
    * counter is shared (Postgres), so the cap holds across every pod.
    */
   checkLoginThrottle: proc({
+    docs: {
+      summary: "Check whether a login subject is locked out (auth strategies only)",
+      description: "Read-only throttle check for strategies that verify credentials themselves (for example LDAP). The counter is shared in Postgres so the cap holds across pods.",
+    },
     operationType: "query",
     userType: "service",
     access: [],
@@ -1823,6 +3424,13 @@ export const authContract = {
 
   /** Record one FAILED login attempt for a subject (see `checkLoginThrottle`). */
   recordLoginFailure: proc({
+    docs: {
+      summary: "Record one failed login attempt for a subject (auth strategies only)",
+      sideEffects: [
+        "Increments the shared failed-attempt counter for the subject and may start a lockout.",
+      ],
+      idempotent: false,
+    },
     operationType: "mutation",
     userType: "service",
     access: [],
@@ -1839,6 +3447,14 @@ export const authContract = {
    * namespaced per calling plugin.
    */
   consumeOneTimeId: proc({
+    docs: {
+      summary: "Atomically mark a one-time id (such as a SAML assertion) as used (auth strategies only)",
+      description: "Returns `firstUse: false` on a replay. Backed by a shared table so a replay is caught on every pod; ids are namespaced per calling plugin.",
+      sideEffects: [
+        "Stores the id until `expiresAt`.",
+      ],
+      idempotent: false,
+    },
     operationType: "mutation",
     userType: "service",
     access: [],
@@ -1846,16 +3462,28 @@ export const authContract = {
   })
     .input(
       z.object({
-        id: z.string().min(1).max(512),
+        id: ResourceIdSchema,
         expiresAt: z.coerce.date(),
       }),
     )
     .output(z.object({ firstUse: z.boolean() })),
 };
 
-// Export contract type
-export type AuthContract = typeof authContract;
-
 // Export client definition for type-safe forPlugin usage
 // Use: const client = rpcApi.forPlugin(AuthApi);
 export const AuthApi = createClientDefinition(authContract, pluginMetadata);
+
+/**
+ * The caller's own access facts: what the frontend gate evaluator
+ * (`core.access`) reads to decide every other read. They are the ONLY
+ * procedures read with the ungated `useAccessFactQuery` (a gate cannot gate
+ * the facts it is computed from); `scripts/gated-query-usage.test.ts` fails on
+ * any other ungated read.
+ */
+export const ACCESS_FACT_PROCEDURES = [
+  "getMyAccessRules",
+  "myManageableTypes",
+  "myAccessibleTypes",
+  "canCreate",
+  "listMyAccessibleResources",
+] as const satisfies readonly (keyof typeof authContract)[];

@@ -1,25 +1,36 @@
 import type {
   CacheManager,
+  CachePlugin,
   CacheProvider,
   CacheStats,
   ListEntriesOptions,
   ListEntriesResult,
 } from "@checkstack/cache-api";
 import type { CachePluginRegistryImpl } from "./cache-plugin-registry";
-import type { Logger, ConfigService } from "@checkstack/backend-api";
+import {
+  createSettingsService,
+  type Logger,
+  type ConfigService,
+  type SettingsService,
+} from "@checkstack/backend-api";
 import { z } from "zod";
-import { extractErrorMessage } from "@checkstack/common";
+import { defineSettings, extractErrorMessage } from "@checkstack/common";
 
 /**
- * Schema for the active cache plugin pointer.
- * Stored in the ConfigService for persistence and multi-instance coordination.
+ * The active cache plugin pointer, with a version for multi-instance
+ * coordination. An INTERNAL settings store: a row that was never saved means
+ * "no backend chosen yet" (the in-memory default), so it is read with `find`.
+ * The id is the PERSISTED config id.
  */
-const activeCachePointerSchema = z.object({
-  activePluginId: z.string(),
-  version: z.number(),
+const activeCachePointerSettings = defineSettings({
+  id: "cache:active",
+  version: 1,
+  schema: z.object({
+    activePluginId: z.string(),
+    version: z.number(),
+  }),
+  default: { activePluginId: "memory", version: 0 },
 });
-
-type ActiveCachePointer = z.infer<typeof activeCachePointerSchema>;
 
 /**
  * A no-op CacheProvider used before any backend is configured.
@@ -63,12 +74,15 @@ export class CacheManagerImpl implements CacheManager {
   private configVersion: number = 0;
   private activeProvider: CacheProvider = nullProvider;
   private readonly providerProxy: CacheProvider;
+  /** Typed reads of the pointer over the same config store. */
+  private readonly settings: SettingsService;
 
   constructor(
     private registry: CachePluginRegistryImpl,
     private configService: ConfigService,
     private logger: Logger,
   ) {
+    this.settings = createSettingsService({ config: configService });
     this.providerProxy = this.createProviderProxy();
   }
 
@@ -108,11 +122,7 @@ export class CacheManagerImpl implements CacheManager {
 
   async loadConfiguration(): Promise<void> {
     try {
-      const pointer = await this.configService.get<ActiveCachePointer>(
-        "cache:active",
-        activeCachePointerSchema,
-        1,
-      );
+      const pointer = await this.settings.find(activeCachePointerSettings);
 
       if (pointer) {
         this.activePluginId = pointer.activePluginId;
@@ -120,11 +130,7 @@ export class CacheManagerImpl implements CacheManager {
 
         const plugin = this.registry.getPlugin(this.activePluginId);
         if (plugin) {
-          const config = await this.configService.get(
-            this.activePluginId,
-            plugin.configSchema,
-            plugin.configVersion,
-          );
+          const config = await this.configService.get({ id: this.activePluginId, config: plugin.config });
 
           if (config) {
             this.activeConfig = config;
@@ -181,6 +187,14 @@ export class CacheManagerImpl implements CacheManager {
     return this.activePluginId;
   }
 
+  getPlugins(): CachePlugin<unknown>[] {
+    return this.registry.getPlugins();
+  }
+
+  getPlugin(id: string): CachePlugin<unknown> | undefined {
+    return this.registry.getPlugin(id);
+  }
+
   getActiveConfig(): unknown {
     return this.activeConfig;
   }
@@ -191,7 +205,7 @@ export class CacheManagerImpl implements CacheManager {
       throw new Error(`Cache plugin '${pluginId}' not found`);
     }
 
-    newPlugin.configSchema.parse(config);
+    newPlugin.config.validate(config);
 
     this.logger.info("🔍 Testing new cache provider...");
     let newProvider: CacheProvider;
@@ -217,14 +231,9 @@ export class CacheManagerImpl implements CacheManager {
     this.configVersion++;
     this.activeProvider = newProvider;
 
-    await this.configService.set(
-      pluginId,
-      newPlugin.configSchema,
-      newPlugin.configVersion,
-      config,
-    );
+    await this.configService.set({ id: pluginId, config: newPlugin.config, data: config });
 
-    await this.configService.set("cache:active", activeCachePointerSchema, 1, {
+    await this.settings.set(activeCachePointerSettings, {
       activePluginId: pluginId,
       version: this.configVersion,
     });

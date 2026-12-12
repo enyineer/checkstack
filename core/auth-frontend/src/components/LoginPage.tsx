@@ -1,7 +1,15 @@
 import React, { useState } from "react";
 import { Link, useNavigate } from "react-router";
-import { LogIn, LogOut, AlertCircle, ArrowLeft, Lock } from "lucide-react";
 import {
+  LogIn,
+  LogOut,
+  AlertCircle,
+  ArrowLeft,
+  Lock,
+  Settings,
+} from "lucide-react";
+import {
+  readyData,
   useApi,
   ExtensionSlot,
   usePluginClient,
@@ -9,7 +17,7 @@ import {
   UserMenuItemsContext,
 } from "@checkstack/frontend-api";
 import { AuthApi, authRoutes } from "@checkstack/auth-common";
-import { resolveRoute } from "@checkstack/common";
+import { SETTINGS_ROOT_PATH, resolveRoute } from "@checkstack/common";
 import {
   hasSignedOAuthQuery,
   resolveOAuthRedirect,
@@ -33,14 +41,13 @@ import {
   usePerformance,
   cn,
 } from "@checkstack/ui";
-import { useToast, toastError } from "@checkstack/ui";
+import { useToast, withToast } from "@checkstack/ui";
 import { authApiRef, EnabledAuthStrategy } from "../api";
 import { useEnabledStrategies } from "../hooks/useEnabledStrategies";
 import { useAccessRules } from "../hooks/useAccessRules";
 import { getAuthClientLazy } from "../lib/auth-client";
 import { SocialProviderButton } from "./SocialProviderButton";
 import { AuthLandingCard } from "./AuthLandingCard";
-import { useEffect } from "react";
 import { safeReturnPath } from "./return-to.logic";
 
 export const LoginPage = () => {
@@ -56,13 +63,19 @@ export const LoginPage = () => {
   const navigate = useNavigate();
   const authApi = useApi(authApiRef);
   const authClient = usePluginClient(AuthApi);
-  const { strategies, loading: strategiesLoading } = useEnabledStrategies();
+  const {
+    strategies,
+    loading: strategiesLoading,
+    error: strategiesError,
+  } = useEnabledStrategies();
   const toast = useToast();
   const { isLowPower } = usePerformance();
 
-  // Query: Registration status
-  const { data: registrationData } = authClient.getRegistrationStatus.useQuery(
-    {},
+  // Query: Registration status. Only decides whether to offer the sign-up
+  // link; until it is read (or when it fails) the link stays (the register
+  // page itself checks again).
+  const registrationData = readyData(
+    authClient.getRegistrationStatus.useGatedQuery({}),
   );
   const registrationAllowed = registrationData?.allowRegistration ?? true;
 
@@ -103,12 +116,12 @@ export const LoginPage = () => {
 
     // Use default OAuth flow if no clientFlow provided (backward compat)
     if (!flow || flow.type === "oauth") {
-      try {
-        await authApi.signInWithSocial(strategy.id);
-      } catch (error) {
-        setError("Failed to initialize social login");
-        toastError(toast, "Failed to initialize social login", error);
-      }
+      const started = await withToast(
+        toast,
+        authApi.signInWithSocial(strategy.id),
+        { fail: "Failed to initialize social login" },
+      );
+      if (!started.ok) setError("Failed to initialize social login");
       return;
     }
 
@@ -131,34 +144,36 @@ export const LoginPage = () => {
 
     setLoading(true);
     setError(undefined);
-    try {
-      const response = await fetch(flow.target, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(formValues),
-      });
+    await withToast(
+      toast,
+      (async () => {
+        const response = await fetch(flow.target, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(formValues),
+        });
 
-      if (response.redirected) {
-        globalThis.location.href = response.url;
-        return;
-      }
-
-      if (response.ok) {
-        const data = await response.json().catch(() => ({ success: true }));
-        if (data.success) {
-          globalThis.location.href = safeReturnPath({
-            search: globalThis.location.search,
-          });
+        if (response.redirected) {
+          globalThis.location.href = response.url;
           return;
         }
-        setError(data.error?.message || "Authentication failed");
-      } else {
-        const data = await response.json().catch(() => ({}));
-        setError(data.error?.message || "Authentication failed");
-      }
-    } catch (error) {
-      toastError(toast, "Social login failed", error);
-    }
+
+        if (response.ok) {
+          const data = await response.json().catch(() => ({ success: true }));
+          if (data.success) {
+            globalThis.location.href = safeReturnPath({
+              search: globalThis.location.search,
+            });
+            return;
+          }
+          setError(data.error?.message || "Authentication failed");
+        } else {
+          const data = await response.json().catch(() => ({}));
+          setError(data.error?.message || "Authentication failed");
+        }
+      })(),
+      { fail: "Social login failed" },
+    );
   };
 
   const credentialStrategy = strategies.find(
@@ -210,16 +225,43 @@ export const LoginPage = () => {
     );
   }
 
+  // The sign-in methods could not be read: never claim none are enabled.
+  if (strategiesError) {
+    return (
+      <div className="min-h-[80vh] flex items-center justify-center">
+        <AuthLandingCard>
+          <CardHeader className="flex flex-col space-y-1 items-center">
+            <div className="grid size-12 place-items-center rounded-lg bg-surface-inset">
+              <Lock className="h-5 w-5 text-muted-foreground" />
+            </div>
+            <CardTitle as="h1">Sign in to your account</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <Alert variant="error">
+              <AlertIcon>
+                <AlertCircle className="h-4 w-4" />
+              </AlertIcon>
+              <AlertContent>
+                <AlertTitle>Sign-in methods could not be loaded</AlertTitle>
+                <AlertDescription>{strategiesError.message}</AlertDescription>
+              </AlertContent>
+            </Alert>
+          </CardContent>
+        </AuthLandingCard>
+      </div>
+    );
+  }
+
   // No strategies enabled
   if (strategies.length === 0) {
     return (
       <div className="min-h-[80vh] flex items-center justify-center">
         <AuthLandingCard>
           <CardHeader className="flex flex-col space-y-1 items-center">
-            <div className="grid size-12 place-items-center rounded-full bg-surface-inset">
+            <div className="grid size-12 place-items-center rounded-lg bg-surface-inset">
               <Lock className="h-5 w-5 text-muted-foreground" />
             </div>
-            <CardTitle>Authentication Unavailable</CardTitle>
+            <CardTitle as="h1">Authentication unavailable</CardTitle>
           </CardHeader>
           <CardContent>
             <Alert variant="warning">
@@ -244,10 +286,10 @@ export const LoginPage = () => {
     <div className="min-h-[80vh] flex items-center justify-center">
       <AuthLandingCard>
         <CardHeader className="flex flex-col space-y-1 items-center">
-          <div className="grid size-12 place-items-center rounded-full bg-surface-inset">
+          <div className="grid size-12 place-items-center rounded-lg bg-surface-inset">
             <Lock className="h-5 w-5 text-muted-foreground" />
           </div>
-          <CardTitle>Sign in to your account</CardTitle>
+          <CardTitle as="h1">Sign in to your account</CardTitle>
           <CardDescription>
             {hasCredential && hasProviders
               ? "Choose your preferred sign-in method"
@@ -265,7 +307,7 @@ export const LoginPage = () => {
                   <AlertCircle className="h-4 w-4" />
                 </AlertIcon>
                 <AlertContent>
-                  <AlertTitle>Registration Disabled</AlertTitle>
+                  <AlertTitle>Registration disabled</AlertTitle>
                   <AlertDescription>
                     New user registration is currently disabled. Please contact
                     an administrator if you need access.
@@ -322,7 +364,7 @@ export const LoginPage = () => {
                       </div>
                     </div>
                     <Button type="submit" className="w-full" disabled={loading}>
-                      {loading ? "Signing In..." : "Sign In"}
+                      {loading ? "Signing In..." : "Sign in"}
                     </Button>
                   </form>
                 )}
@@ -333,8 +375,8 @@ export const LoginPage = () => {
                     <div className="absolute inset-0 flex items-center">
                       <span className="w-full border-t border-border/60" />
                     </div>
-                    <div className="relative flex justify-center text-xs uppercase">
-                      <span className="bg-surface-2 px-2 text-muted-foreground">
+                    <div className="relative flex justify-center text-xs">
+                      <span className="bg-surface px-2 text-muted-foreground">
                         Or continue with
                       </span>
                     </div>
@@ -453,7 +495,24 @@ export const LogoutMenuItem = (_props: UserMenuItemsContext) => {
       onClick={() => authApi.signOut()}
       icon={<LogOut className="h-4 w-4" />}
     >
-      Logout
+      Sign out
+    </DropdownMenuItem>
+  );
+};
+
+/**
+ * Account menu link to Settings (SPA navigation). One entry for every
+ * personal page (profile, notifications, appearance, API tokens): the menu
+ * header already links the profile itself.
+ */
+export const SettingsMenuItem = (_props: UserMenuItemsContext) => {
+  const navigate = useNavigate();
+  return (
+    <DropdownMenuItem
+      onClick={() => void navigate(SETTINGS_ROOT_PATH)}
+      icon={<Settings className="h-4 w-4" />}
+    >
+      Settings
     </DropdownMenuItem>
   );
 };
@@ -462,32 +521,28 @@ export const LoginNavbarAction = () => {
   const authApi = useApi(authApiRef);
   const { data: session, isPending } = authApi.useSession();
   const { accessRules, loading: accessRulesLoading } = useAccessRules();
-  const [hasCredentialAccount, setHasCredentialAccount] =
-    useState<boolean>(false);
-  const [credentialLoading, setCredentialLoading] = useState(true);
   const { isLowPower } = usePerformance();
-
-  useEffect(() => {
-    if (!session?.user) {
-      setCredentialLoading(false);
-      return;
-    }
-    getAuthClientLazy().listAccounts().then((result) => {
-      if (result.data) {
-        const hasCredential = result.data.some(
-          (account) => account.providerId === "credential",
-        );
-        setHasCredentialAccount(hasCredential);
-      }
-      setCredentialLoading(false);
-    });
-  }, [session?.user]);
+  const userId = session?.user?.id;
+  // A cached read, not an effect: the effect re-ran on every remount (the
+  // app's remount when the auth plugin loads, StrictMode), so each page load
+  // listed the accounts twice (UX re-check M13). The profile read (shared with
+  // the profile page) says whether the user has a password account; it only
+  // decides whether "Change password" is offered, so a failed read hides it.
+  const authClient = usePluginClient(AuthApi);
+  const profileRead = authClient.getCurrentUserProfile.useGatedQuery(
+    {},
+    { enabled: userId !== undefined },
+  );
+  const hasCredentialAccount =
+    readyData(profileRead)?.hasCredentialAccount ?? false;
+  const credentialLoading =
+    userId !== undefined && profileRead.state === "loading";
 
   if (isPending || accessRulesLoading || credentialLoading) {
     return (
       <div
         className={cn(
-          "w-20 h-9 bg-muted rounded-full",
+          "w-20 h-8 bg-muted rounded-md",
           !isLowPower && "animate-pulse",
         )}
       />
@@ -495,9 +550,9 @@ export const LoginNavbarAction = () => {
   }
 
   if (session?.user) {
-    // The user menu is account-only: profile header (rendered by UserMenu) plus
-    // the item slot (help, theme, low-power, density, about, logout), ordered by
-    // each extension's `priority`. Feature navigation lives in the left sidebar
+    // The account menu: profile header (rendered by UserMenu) plus the item
+    // slot (profile, notification preferences, appearance, help, about, sign
+    // out), ordered by each extension's `priority`. Feature navigation lives in the left sidebar
     // (routes that declare `nav` metadata).
     const menuContext: UserMenuItemsContext = {
       accessRules,
@@ -516,9 +571,9 @@ export const LoginNavbarAction = () => {
 
   return (
     <Link to={resolveRoute(authRoutes.routes.login)}>
-      <Button variant="outline" className="flex items-center rounded-full px-5">
+      <Button variant="secondary" size="sm" className="flex items-center">
         <LogIn className="mr-2 h-4 w-4" />
-        Login
+        Sign in
       </Button>
     </Link>
   );

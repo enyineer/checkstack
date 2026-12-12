@@ -1,8 +1,10 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, it, test } from "bun:test";
 import {
   buildReplayArtifacts,
   buildReplayContext,
+  redactReplayContext,
 } from "./script-test-replay";
+import { resolveExampleScope } from "./example-scope-source";
 
 describe("buildReplayArtifacts", () => {
   test("keys by artifact type and by action id", () => {
@@ -84,5 +86,45 @@ describe("buildReplayContext", () => {
       scopeSnapshot: { vars: "nope" },
     });
     expect(ctx.var).toEqual({});
+  });
+});
+
+describe("redactReplayContext", () => {
+  it("masks sensitive keys with the same function getExampleScope uses", () => {
+    const payload = { id: "INC-1", Authorization: "Bearer x" };
+    const artifactRows = [
+      { artifactType: "t", actionId: "a", data: { apiKey: "k", ok: 1 } },
+    ];
+    const replay = redactReplayContext({
+      context: buildReplayContext({
+        run: { triggerEventId: "e", triggerPayload: payload },
+        artifacts: artifactRows,
+        scopeSnapshot: { vars: { password: "p" }, repeat: { index: 0, item: { token: "t" } } },
+      }),
+    });
+    const example = resolveExampleScope({
+      requestedRunId: "r",
+      run: {
+        id: "r",
+        triggerEventId: "e",
+        triggerPayload: payload,
+        startedAt: new Date(),
+        status: "success",
+      },
+      artifactRows,
+      sample: { event: undefined, payload: undefined },
+    });
+    expect(replay.trigger?.payload).toEqual({ id: "INC-1", Authorization: "[redacted]" });
+    expect(replay.trigger?.payload).toEqual(example.trigger.payload);
+    expect(replay.artifacts).toEqual(example.artifacts);
+    expect(replay.var).toEqual({ password: "[redacted]" });
+    expect(replay.repeat).toEqual({ index: 0, item: { token: "[redacted]" } });
+  });
+
+  it("keeps a context without a trigger or repeat as is", () => {
+    expect(redactReplayContext({ context: { artifacts: {}, var: {} } })).toEqual({
+      artifacts: {},
+      var: {},
+    });
   });
 });

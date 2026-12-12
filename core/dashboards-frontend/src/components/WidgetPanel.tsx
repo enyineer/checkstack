@@ -19,7 +19,7 @@ import {
   type PanelActions,
 } from "./DashboardPanel";
 import { PanelMessage } from "./option-fields";
-import { widgetHeightMode } from "../lib/home";
+import { widgetHeightMode } from "../lib/widget-panels";
 
 /** Resolve a widget panel's `DashboardSlot` section, if installed. */
 export function widgetForPanel({

@@ -1,8 +1,7 @@
 import { describe, expect, it, beforeEach } from "bun:test";
-import type { z } from "zod";
 import {
   type ConfigService,
-  type Migration,
+  createSettingsService,
   resolveActiveSandboxPolicy,
   resetSandboxPolicyProvider,
   FAIL_CLOSED_SANDBOX_PROFILE,
@@ -21,28 +20,17 @@ import {
  */
 function fakeConfigService(store: Map<string, unknown>): ConfigService {
   return {
-    async set<T>(
-      configId: string,
-      _schema: z.ZodType<T>,
-      _version: number,
-      data: T,
-      _migrations?: Migration<unknown, unknown>[],
-    ): Promise<void> {
-      store.set(configId, data);
+    async set<T>({ id, data }: { id: string; data: T }): Promise<void> {
+      store.set(id, data);
     },
-    async get<T>(
-      configId: string,
-      _schema: z.ZodType<T>,
-      _version: number,
-      _migrations?: Migration<unknown, unknown>[],
-    ): Promise<T | undefined> {
-      return store.has(configId) ? (store.get(configId) as T) : undefined;
+    async get<T>({ id }: { id: string }): Promise<T | undefined> {
+      return store.has(id) ? (store.get(id) as T) : undefined;
     },
     async getRedacted<T>(): Promise<Partial<T> | undefined> {
       throw new Error("not used in these tests");
     },
-    async delete(configId: string): Promise<void> {
-      store.delete(configId);
+    async delete({ id }: { id: string }): Promise<void> {
+      store.delete(id);
     },
     async list(): Promise<string[]> {
       return [...store.keys()];
@@ -50,10 +38,15 @@ function fakeConfigService(store: Map<string, unknown>): ConfigService {
   };
 }
 
+/** The settings service over a fake store. */
+function fakeSettings(store: Map<string, unknown>) {
+  return createSettingsService({ config: fakeConfigService(store) });
+}
+
 describe("createSandboxPolicyService", () => {
   it("read falls back to the shipped safe default when nothing is stored", async () => {
     const service = createSandboxPolicyService({
-      configService: fakeConfigService(new Map()),
+      settings: fakeSettings(new Map()),
     });
     const policy = await service.read();
     expect(policy).toEqual(resolveDefaultSandboxProfile());
@@ -62,7 +55,7 @@ describe("createSandboxPolicyService", () => {
   it("write persists a partial over the safe default and read returns it", async () => {
     const store = new Map<string, unknown>();
     const service = createSandboxPolicyService({
-      configService: fakeConfigService(store),
+      settings: fakeSettings(store),
     });
     const written = await service.write({ network: { mode: "deny" } });
     expect(written.network.mode).toBe("deny");
@@ -83,7 +76,7 @@ describe("single source of truth across both script plugins", () => {
     // ONE shared store = the single durable row owned by script-packages.
     const store = new Map<string, unknown>();
     const service = createSandboxPolicyService({
-      configService: fakeConfigService(store),
+      settings: fakeSettings(store),
     });
 
     // Admin sets a distinctive policy through the (single) write path.

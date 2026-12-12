@@ -1,0 +1,11 @@
+{
+  "package": "@checkstack/announcement-frontend",
+  "hasExportsMap": false,
+  "entryPoints": {
+    ".": {
+      "AnnouncementBanner": "const",
+      "default": "const"
+    }
+  },
+  "patterns": []
+}

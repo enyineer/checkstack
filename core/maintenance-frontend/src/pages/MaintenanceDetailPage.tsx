@@ -12,6 +12,8 @@ import {
   useApi,
   ExtensionSlot,
   useMentionResolution,
+  useBreadcrumbLabel,
+  readyData,
 } from "@checkstack/frontend-api";
 import { resolveRoute } from "@checkstack/common";
 import { MaintenanceApi } from "../api";
@@ -21,11 +23,16 @@ import {
   maintenanceResourceTypes,
   MaintenanceDetailsSlot,
   MaintenanceVisibilityEnum,
+  maintenanceTarget,
 } from "@checkstack/maintenance-common";
 import {
+  catalogResourceTypes,
   catalogRoutes,
+  catalogSystemTarget,
+  SystemTabIds,
   CatalogApi,
   safeLinkHref,
+  readFromSystemParam,
 } from "@checkstack/catalog-common";
 import {
   Card,
@@ -39,13 +46,16 @@ import {
   PageLayout,
   BackLink,
   Button,
-  useToast,
-  toastError,
   MarkdownBlock,
   ReferencedItems,
   LinksEditor,
+  resolveSystemLabel,
+  VisibilityBadge,
+  QueryErrorState,
 } from "@checkstack/ui";
-import { TeamAccessEditor } from "@checkstack/auth-frontend";
+import { MissingAccessNotice, TeamAccessEditor } from "@checkstack/auth-frontend";
+import { FollowButton } from "@checkstack/notification-frontend";
+import { followRef } from "@checkstack/notification-common";
 import { MAINTENANCE_VISIBILITY_OPTIONS } from "../utils/visibilityOptions";
 import {
   Calendar,
@@ -55,15 +65,11 @@ import {
   CheckCircle2,
   ExternalLink,
 } from "lucide-react";
-import { VisibilityBadge } from "../utils/visibilityBadge";
-import { cn } from "@checkstack/ui";
 import { format } from "date-fns";
 import { MaintenanceUpdatesSection } from "../components/MaintenanceUpdatesSection";
 import { MaintenanceWindowHero } from "../components/MaintenanceWindowHero";
 import {
   getMaintenanceStatusBadge,
-  getMaintenanceStatusTone,
-  getMaintenanceToneAccentClass,
 } from "../utils/badges";
 
 const MaintenanceDetailPageContent: React.FC = () => {
@@ -73,33 +79,41 @@ const MaintenanceDetailPageContent: React.FC = () => {
   const maintenanceClient = usePluginClient(MaintenanceApi);
   const catalogClient = usePluginClient(CatalogApi);
   const accessApi = useApi(accessApiRef);
-  const toast = useToast();
 
   // Per-resource gate: ORs the global rule with a team grant on THIS
   // maintenance (global-manage users pass automatically). Gates the
-  // "Complete" and "Add Update" actions.
+  // "Complete" and "Add update" actions.
   const { canAccess } = accessApi.useResourceAccess({
+    accessRule: maintenanceAccess.maintenance.operate,
+    objectType: maintenanceResourceTypes.maintenance,
+    resourceIds: [maintenanceId ?? ""],
+  });
+  const { canAccess: canManageMaintenance } = accessApi.useResourceAccess({
     accessRule: maintenanceAccess.maintenance.manage,
     objectType: maintenanceResourceTypes.maintenance,
     resourceIds: [maintenanceId ?? ""],
   });
 
-  // Fetch maintenance with useQuery
-  const {
-    data: maintenance,
-    isLoading: maintenanceLoading,
-    refetch: refetchMaintenance,
-  } = maintenanceClient.getMaintenance.useQuery(
+  const maintenanceRead = maintenanceClient.getMaintenance.useGatedQuery(
     { id: maintenanceId ?? "" },
     { enabled: !!maintenanceId },
   );
+  const maintenance = readyData(maintenanceRead) ?? undefined;
+  const refetchMaintenance = maintenanceRead.refetch;
+  useBreadcrumbLabel({
+    routeId: maintenanceRoutes.routes.detail.id,
+    label: maintenance?.title,
+  });
 
-  // Fetch systems with useQuery
-  const { data: systemsData, isLoading: systemsLoading } =
-    catalogClient.getSystems.useQuery({});
-
-  const systems = systemsData?.systems ?? [];
-  const loading = maintenanceLoading || systemsLoading;
+  // Only labels the affected systems (a failed or denied read falls back to
+  // the raw id), never an empty state.
+  // false-all-clear-safe: this read only turns system ids into names (a
+  // failed or denied read falls back to the raw id); no empty state on the
+  // page is computed from it.
+  const systemsRead = catalogClient.listSystems.useGatedQuery({});
+  const systems = readyData(systemsRead)?.systems ?? [];
+  const loading =
+    maintenanceRead.state === "loading" || systemsRead.state === "loading";
 
   // Every authored document on this page, so mention viewability is resolved
   // in ONE batched request before anything renders. Also feeds
@@ -118,43 +132,22 @@ const MaintenanceDetailPageContent: React.FC = () => {
 
   // Complete mutation
   const completeMutation = maintenanceClient.closeMaintenance.useMutation({
-    onSuccess: () => {
-      toast.success("Maintenance completed");
-      void refetchMaintenance();
-    },
-    onError: (error) => {
-      toastError(toast, "Failed to complete", error);
-    },
+    toast: { ok: "Maintenance completed", fail: "Failed to complete" },
   });
 
   // Hotlink mutations - self-persisting on this detail page (moved off the edit
   // dialog). Each refetches the maintenance so the links list reflects the
   // change.
   const addLinkMutation = maintenanceClient.addLink.useMutation({
-    onSuccess: () => {
-      void refetchMaintenance();
-    },
-    onError: (error) => {
-      toastError(toast, "Failed to add link", error);
-    },
+    toast: { fail: "Failed to add link" },
   });
 
   const updateLinkMutation = maintenanceClient.updateLink.useMutation({
-    onSuccess: () => {
-      void refetchMaintenance();
-    },
-    onError: (error) => {
-      toastError(toast, "Failed to update link", error);
-    },
+    toast: { fail: "Failed to update link" },
   });
 
   const removeLinkMutation = maintenanceClient.removeLink.useMutation({
-    onSuccess: () => {
-      void refetchMaintenance();
-    },
-    onError: (error) => {
-      toastError(toast, "Failed to remove link", error);
-    },
+    toast: { fail: "Failed to remove link" },
   });
 
   // Called by the shared updates section after an add / edit / delete.
@@ -168,7 +161,7 @@ const MaintenanceDetailPageContent: React.FC = () => {
   };
 
   const getSystemName = (systemId: string): string => {
-    return systems.find((s) => s.id === systemId)?.name ?? systemId;
+    return resolveSystemLabel({ systems, systemId });
   };
 
   if (!maintenanceId) {
@@ -188,6 +181,28 @@ const MaintenanceDetailPageContent: React.FC = () => {
     );
   }
 
+  if (maintenanceRead.state === "error") {
+    return (
+      <div className="p-12">
+        <QueryErrorState
+          error={maintenanceRead.error}
+          resource="the maintenance"
+          onRetry={() => void maintenanceRead.refetch()}
+        />
+      </div>
+    );
+  }
+
+  if (maintenanceRead.state === "denied") {
+    return (
+      <div className="p-12 text-center">
+        <p className="text-muted-foreground">
+          You do not have access to this maintenance.
+        </p>
+      </div>
+    );
+  }
+
   if (!maintenance) {
     return (
       <EmptyState
@@ -198,8 +213,12 @@ const MaintenanceDetailPageContent: React.FC = () => {
   }
 
   // Use 'from' query param for back navigation, fallback to first affected system
-  const sourceSystemId = searchParams.get("from") ?? maintenance.systemIds[0];
+  const sourceSystemId = readFromSystemParam({ params: searchParams }) ??
+    maintenance.systemIds[0];
+  // `canManage` = may respond (operate): complete, post updates, links.
   const canManage = canAccess(maintenanceId);
+  // The team access editor needs Manage.
+  const canAdminister = canManageMaintenance(maintenanceId);
   const canComplete =
     canManage &&
     maintenance.status !== "completed" &&
@@ -209,51 +228,64 @@ const MaintenanceDetailPageContent: React.FC = () => {
     <PageLayout
       title={maintenance.title}
       subtitle="Maintenance details and status history"
-      icon={Wrench}
       loading={false}
       allowed={true}
       actions={
-        sourceSystemId ? (
-          <BackLink
-            onClick={() =>
-              navigate(
-                resolveRoute(maintenanceRoutes.routes.systemHistory, {
-                  systemId: sourceSystemId,
-                }),
-              )
-            }
-          >
-            Back to History
-          </BackLink>
-        ) : undefined
+        <div className="flex flex-wrap items-center gap-2">
+          <FollowButton
+            target={maintenanceTarget}
+            resourceKey={maintenance.id}
+            label={maintenance.title}
+            parents={maintenance.systemIds.map((id) =>
+              followRef(catalogSystemTarget, id),
+            )}
+          />
+          {sourceSystemId && (
+            <BackLink
+              onClick={() =>
+                navigate(
+                  resolveRoute(catalogRoutes.routes.systemTab, {
+                    systemId: sourceSystemId,
+                    tab: SystemTabIds.incidents,
+                  }),
+                )
+              }
+            >
+              Back to system
+            </BackLink>
+          )}
+        </div>
       }
     >
       <div className="space-y-6">
-        {/* Maintenance Info Card */}
-        <Card className="relative overflow-hidden border-border/70 bg-gradient-to-b from-surface-2 to-surface shadow-[0_1px_2px_hsl(var(--foreground)/0.04),0_10px_30px_-14px_hsl(var(--foreground)/0.12)]">
-          {/* Status accent stripe: the panel itself encodes status by hue +
-              position, not color alone (the pill in the header carries the
-              text label). */}
-          <span
-            className={cn(
-              "absolute inset-y-0 left-0 w-1",
-              getMaintenanceToneAccentClass(
-                getMaintenanceStatusTone(maintenance.status),
-              ),
-            )}
-            aria-hidden
+        {/* A viewer who cannot respond or edit gets the reason and who to ask,
+            not a page with controls silently missing. */}
+        {(!canManage || !canAdminister) && (
+          <MissingAccessNotice
+            subject="this maintenance"
+            action={canManage ? "edit" : "operate"}
+            resourceType={maintenanceResourceTypes.maintenance}
+            resourceId={maintenance.id}
+            inheritedFrom={{
+              parentType: catalogResourceTypes.system,
+              parentIds: maintenance.systemIds,
+              kind: "operational",
+            }}
           />
+        )}
+        {/* Maintenance Info Card */}
+        <Card className="relative overflow-hidden border-border/70 bg-card">
           <CardHeader className="border-b border-border">
             <CardHeaderRow>
               <div className="flex items-center gap-2">
                 <Wrench className="h-5 w-5 text-muted-foreground" />
-                <CardTitle>Maintenance Details</CardTitle>
+                <CardTitle>Maintenance details</CardTitle>
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 {getMaintenanceStatusBadge(maintenance.status)}
                 {canComplete && (
                   <Button
-                    variant="outline"
+                    variant="secondary"
                     size="sm"
                     onClick={handleComplete}
                     disabled={completeMutation.isPending}
@@ -309,7 +341,7 @@ const MaintenanceDetailPageContent: React.FC = () => {
               renderLink={(reference) => (
                 <Link
                   to={reference.url}
-                  className="inline-flex items-center rounded-full border border-border/70 bg-surface-inset px-2.5 py-0.5 text-xs font-medium text-foreground hover:border-primary/40"
+                  className="inline-flex items-center rounded-sm border border-border/70 bg-surface-inset px-2.5 py-0.5 text-xs font-medium text-foreground hover:border-primary/40"
                 >
                   {reference.label}
                 </Link>
@@ -323,7 +355,7 @@ const MaintenanceDetailPageContent: React.FC = () => {
                   <span>{format(new Date(maintenance.startAt), "PPpp")}</span>
                 </div>
                 <h4 className="mt-1 text-xs text-muted-foreground">
-                  Start Time
+                  Start time
                 </h4>
               </div>
               <div>
@@ -331,13 +363,13 @@ const MaintenanceDetailPageContent: React.FC = () => {
                   <Clock className="h-4 w-4 text-muted-foreground" />
                   <span>{format(new Date(maintenance.endAt), "PPpp")}</span>
                 </div>
-                <h4 className="mt-1 text-xs text-muted-foreground">End Time</h4>
+                <h4 className="mt-1 text-xs text-muted-foreground">End time</h4>
               </div>
             </div>
 
             <div>
               <h4 className="text-sm font-medium text-muted-foreground mb-2">
-                Affected Systems
+                Affected systems
               </h4>
               <div className="flex flex-wrap gap-2">
                 {maintenance.systemIds.map((systemId) => (
@@ -452,7 +484,7 @@ const MaintenanceDetailPageContent: React.FC = () => {
 
         {/* Team access editor - self-persisting, managers only. Renders its own
             card (nothing when the maintenance is not team-scopable). */}
-        {canManage && (
+        {canAdminister && (
           <TeamAccessEditor
             resourceType="maintenance.maintenance"
             resourceId={maintenanceId}

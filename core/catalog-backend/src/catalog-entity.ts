@@ -10,27 +10,28 @@
  * the REAL `systems`/`groups` write via the catalog `EntityService` (the
  * plugin's own db/tx) and returns the resulting reactive subset. The
  * framework snapshots `prev` via `read`, appends the transition log (its own
- * db), and emits `ENTITY_CHANGED`. The change → trigger-event derivers
- * reproduce `catalog.created/.updated/.deleted` +
- * `catalog.group.created/.deleted` so automations keep firing.
+ * db), and emits `ENTITY_CHANGED`. The `catalog-system` entity declares the
+ * `catalog.created/.updated/.deleted` triggers (see `automations.ts`); the
+ * group entity has no triggers.
  */
 import { z } from "zod";
+import { entityKind } from "@checkstack/common";
 import type {
-  EntityChangeDeriver,
-  EntityChangePayloadMapper,
+  EntityChangeOf,
   EntityHandle,
   EntityMutationOpts,
   EntityRead,
 } from "@checkstack/automation-backend";
 import {
+  defineEntityType,
   withEntityRemove,
   withEntityWrite,
 } from "@checkstack/automation-backend";
 
 import type { EntityService } from "./services/entity-service";
 
-export const CATALOG_SYSTEM_ENTITY_KIND = "catalog-system";
-export const CATALOG_GROUP_ENTITY_KIND = "catalog-group";
+export const CATALOG_SYSTEM_ENTITY_KIND = entityKind("catalog-system");
+export const CATALOG_GROUP_ENTITY_KIND = entityKind("catalog-group");
 
 /** Reactive state for a catalog system. */
 export const CatalogSystemStateSchema = z.object({
@@ -47,70 +48,29 @@ export const CatalogGroupStateSchema = z.object({
 });
 export type CatalogGroupState = z.infer<typeof CatalogGroupStateSchema>;
 
-/**
- * Qualified TRIGGER event ids (`${pluginId}.${trigger.id}`) that automations
- * store in `trigger.event` and Stage-1 routing matches on — NOT the dotted
- * hook ids. The catalog system triggers use ids `created`/`updated`/`deleted`
- * (pluginId `catalog`), so the deriver emits `catalog.created` etc., not the
- * hook id `catalog.system.created`. (Verified against `automations.ts`.)
- *
- * There are NO registered catalog GROUP triggers today, so the group deriver
- * fires nothing that any automation matches — kept for forward-compat + so
- * group changes still drive scope/wake resolution as a known reactive kind.
- */
-export const CATALOG_SYSTEM_TRIGGER_EVENTS = {
-  created: "catalog.created",
-  updated: "catalog.updated",
-  deleted: "catalog.deleted",
-} as const;
+/** The reactive `catalog-system` entity: its kind and state schema. */
+export const catalogSystemEntity = defineEntityType({
+  kind: CATALOG_SYSTEM_ENTITY_KIND,
+  state: CatalogSystemStateSchema,
+});
 
-export const CATALOG_GROUP_TRIGGER_EVENTS = {
-  created: "catalog.group.created",
-  deleted: "catalog.group.deleted",
-} as const;
-
-/**
- * `catalog-system` change → trigger events. Create (`prev === null`),
- * tombstone (`next === null`), or a field update map to the matching
- * lifecycle event. A no-op diff never reaches a deriver (the handle
- * suppresses it), so an update always carries a real change.
- */
-export const deriveCatalogSystemTriggerEvents: EntityChangeDeriver = (
-  changed,
-) => {
-  if (changed.prev === null && changed.next !== null) {
-    return [CATALOG_SYSTEM_TRIGGER_EVENTS.created];
-  }
-  if (changed.next === null) {
-    return [CATALOG_SYSTEM_TRIGGER_EVENTS.deleted];
-  }
-  return [CATALOG_SYSTEM_TRIGGER_EVENTS.updated];
-};
-
-/**
- * `catalog-group` change → trigger events. Only create + delete have
- * matching hooks today (there is no `catalog.group.updated`), so a pure
- * update diff fires nothing.
- */
-export const deriveCatalogGroupTriggerEvents: EntityChangeDeriver = (
-  changed,
-) => {
-  if (changed.prev === null && changed.next !== null) {
-    return [CATALOG_GROUP_TRIGGER_EVENTS.created];
-  }
-  if (changed.next === null) {
-    return [CATALOG_GROUP_TRIGGER_EVENTS.deleted];
-  }
-  return [];
-};
+/** The reactive `catalog-group` entity: its kind and state schema. */
+export const catalogGroupEntity = defineEntityType({
+  kind: CATALOG_GROUP_ENTITY_KIND,
+  state: CatalogGroupStateSchema,
+});
 
 /** The catalog `system.updated` trigger's `changedFields` enum members. */
 const CATALOG_SYSTEM_CHANGED_FIELDS = ["name", "description", "metadata"] as const;
 
-function readName(state: Record<string, unknown> | null): string | undefined {
-  if (state === null) return undefined;
-  const name = state["name"];
-  return typeof name === "string" ? name : undefined;
+type CatalogSystemChangedField = (typeof CATALOG_SYSTEM_CHANGED_FIELDS)[number];
+
+function systemChangedFields(
+  changed: EntityChangeOf<CatalogSystemState>,
+): CatalogSystemChangedField[] {
+  return changed.changedFields.filter((f): f is CatalogSystemChangedField =>
+    (CATALOG_SYSTEM_CHANGED_FIELDS as readonly string[]).includes(f),
+  );
 }
 
 /**
@@ -125,20 +85,40 @@ function readName(state: Record<string, unknown> | null): string | undefined {
  * the change's `changedFields` intersected with the system trigger enum
  * (`name` / `description` / `metadata`).
  */
-export const catalogSystemChangeToPayload: EntityChangePayloadMapper = (
-  changed,
-) => {
-  const changedFields = changed.changedFields.filter(
-    (f): f is (typeof CATALOG_SYSTEM_CHANGED_FIELDS)[number] =>
-      (CATALOG_SYSTEM_CHANGED_FIELDS as readonly string[]).includes(f),
-  );
-  const systemName = readName(changed.next);
+export function catalogSystemChangeToPayload(
+  changed: EntityChangeOf<CatalogSystemState>,
+): {
+  systemId: string;
+  systemName?: string;
+  changedFields: CatalogSystemChangedField[];
+} {
   return {
     systemId: changed.id,
-    ...(systemName === undefined ? {} : { systemName }),
-    changedFields,
+    ...(changed.next === null ? {} : { systemName: changed.next.name }),
+    changedFields: systemChangedFields(changed),
   };
-};
+}
+
+/**
+ * The payload of a change that keeps the system (create / update): like
+ * {@link catalogSystemChangeToPayload}, with `systemName` always present.
+ */
+export function catalogLiveSystemChangeToPayload(
+  changed: EntityChangeOf<CatalogSystemState>,
+): {
+  systemId: string;
+  systemName: string;
+  changedFields: CatalogSystemChangedField[];
+} {
+  if (changed.next === null) {
+    throw new Error(`catalog-system change ${changed.id} is a tombstone`);
+  }
+  return {
+    systemId: changed.id,
+    systemName: changed.next.name,
+    changedFields: systemChangedFields(changed),
+  };
+}
 
 /**
  * Map a `catalog-group` change to a domain-named `trigger.payload`
@@ -147,15 +127,14 @@ export const catalogSystemChangeToPayload: EntityChangePayloadMapper = (
  * compatibility + parity so a group change carries the same domain shape the
  * other kinds do when group triggers are added.
  */
-export const catalogGroupChangeToPayload: EntityChangePayloadMapper = (
-  changed,
-) => {
-  const groupName = readName(changed.next);
+export function catalogGroupChangeToPayload(
+  changed: EntityChangeOf<CatalogGroupState>,
+): { groupId: string; groupName?: string } {
   return {
     groupId: changed.id,
-    ...(groupName === undefined ? {} : { groupName }),
+    ...(changed.next === null ? {} : { groupName: changed.next.name }),
   };
-};
+}
 
 /**
  * Build the PLUGIN-BACKED `read` accessor for the `catalog-system` entity.

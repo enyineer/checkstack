@@ -1,26 +1,36 @@
+import { traceErrorSpikeEvidence } from "./problem-evidence";
 import {
   createFrontendPlugin,
-  createSlotExtension,
-  NavGroups,
+  defineFieldRenderer,
+  extensionScope,
+  FieldRendererSlot,
+  IaLandingStatSlot,
+  OptionsResolverSlot,
 } from "@checkstack/frontend-api";
-import { Waypoints } from "lucide-react";
+import { SamplingPolicyField } from "./components/SamplingPolicyField";
 import { LogEventDetailSlot } from "@checkstack/logstream-common";
 import { RunDetailExtrasSlot } from "@checkstack/healthcheck-common";
-import { HealthCheckConfigOptionsResolverSlot } from "@checkstack/healthcheck-frontend";
-import { SystemDetailsSlot, SystemSignalsSlot } from "@checkstack/catalog-common";
+import { catalogContract } from "@checkstack/catalog-common";
+import { tracestreamSystemHubExtensions } from "./system-hub";
 import {
   tracestreamRoutes,
+  tracestreamContract,
   pluginMetadata,
   tracestreamAccess,
-  tracestreamResourceTypes,
-  TRACESTREAM_ACTIVITY,
-  TRACESTREAM_IMPORTANT_EVENT,
-  TRACESTREAM_STRATEGY_ID,
+  tracestreamSettingsSection,
+  traceSamplingPolicyKind,
 } from "@checkstack/tracestream-common";
-import { buildTracestreamOptionsResolvers } from "./health-options-resolvers";
+import { tracestreamOptionsResolverExtensions } from "./health-options-resolvers";
+import { SignalsExplorerTabSlot } from "@checkstack/telemetry-common";
+import { useTracesTabCount } from "./lib/use-signals-tab-count";
+import { TRACES_SIGNALS_FILTERS } from "./lib/signals-tab.logic";
 import { ViewTraceForLogEvent } from "./components/ViewTraceForLogEvent";
 import { ViewTraceForRun } from "./components/ViewTraceForRun";
 import { tracesDashboardDataSource } from "./dashboards/traces-data-source";
+import { tracestreamTourContribution } from "@checkstack/tracestream-common";
+
+const ext = extensionScope(pluginMetadata);
+
 
 /**
  * Trace stream frontend plugin. Wires the list + detail routes under the
@@ -34,94 +44,123 @@ import { tracesDashboardDataSource } from "./dashboards/traces-data-source";
  * NOTE: the Settings tab now embeds the telemetry `StreamSourcesSection`
  * (signal "traces"), so telemetry sources can bind a trace stream. The
  * healthcheck strategy picker is wired below via the
- * `HealthCheckConfigOptionsResolverSlot` fill (stream / service / operation
+ * `OptionsResolverSlot` (`@checkstack/frontend-api`) contributions (stream / service / operation
  * dropdown resolvers for the `tracestream` strategy's config + collector forms).
  */
 export default createFrontendPlugin({
   metadata: pluginMetadata,
-  signals: [TRACESTREAM_ACTIVITY, TRACESTREAM_IMPORTANT_EVENT],
   // Cross-plugin "View trace" jumps: tracestream fills the log-event detail and
   // health-check run-detail slots. Each filler gates on a present trace id
   // before querying and self-hides when the id resolves to no readable trace.
+  tour: { contribution: tracestreamTourContribution },
   extensions: [
-    createSlotExtension(LogEventDetailSlot, {
-      id: "tracestream.log-event-view-trace",
+    traceErrorSpikeEvidence,
+    // The tail-sampling policy of the stream settings form.
+    ext.slot(FieldRendererSlot, {
+      id: "field-renderer.sampling-policy",
+      ...defineFieldRenderer({ kind: traceSamplingPolicyKind, component: SamplingPolicyField }),
+    }),
+    // The Traces tab of Explore > Signals (multi-stream reads).
+    // "N trace streams" on the Explore > Signals landing card.
+    ext.slot(IaLandingStatSlot, {
+      id: "signals-landing-stat",
+      metadata: { routeIds: ["telemetry.signals"] },
+      reads: [tracestreamContract.listStreams],
+      load: () =>
+        import("./components/signals/TraceStreamsLandingStat").then((m) => ({
+          default: m.TraceStreamsLandingStat,
+        })),
+    }),
+    ext.slot(SignalsExplorerTabSlot, {
+      id: "signals-tab",
+      metadata: {
+        kind: "traces",
+        label: "Traces",
+        order: 20,
+        supportedFilters: TRACES_SIGNALS_FILTERS,
+        useTabCount: useTracesTabCount,
+        gate: { procedure: tracestreamContract.searchTracesAcrossStreams },
+      },
+      reads: [tracestreamContract.searchTracesAcrossStreams],
+      // Filter options, the tab count and the opened trace's waterfall.
+      optionalReads: [
+        tracestreamContract.countTracesAcrossStreams,
+        tracestreamContract.listServicesAcrossStreams,
+        tracestreamContract.listStreams,
+        tracestreamContract.getTrace,
+        catalogContract.listSystems,
+      ],
+      load: () =>
+        import("./components/signals/TracesSignalsTab").then((m) => ({
+          default: m.TracesSignalsTab,
+        })),
+    }),
+    ext.slot(LogEventDetailSlot, {
+      id: "log-event-view-trace",
+      reads: [
+        tracestreamContract.listStreamsForPicker,
+        tracestreamContract.findTraceById,
+      ],
       component: ViewTraceForLogEvent,
     }),
-    createSlotExtension(RunDetailExtrasSlot, {
-      id: "tracestream.run-view-trace",
+    ext.slot(RunDetailExtrasSlot, {
+      id: "run-view-trace",
+      reads: [
+        tracestreamContract.listStreamsForPicker,
+        tracestreamContract.findTraceById,
+      ],
       component: ViewTraceForRun,
     }),
     // Contribute the stream / service / operation dropdown resolvers for the
     // `tracestream` health-check strategy's config + collector fields. The
     // editor reads the metadata; the component is never rendered (metadata-only
     // contribution).
-    createSlotExtension(HealthCheckConfigOptionsResolverSlot, {
-      id: "tracestream.health-config-options-resolvers",
-      component: () => null,
-      metadata: {
-        strategyId: TRACESTREAM_STRATEGY_ID,
-        buildResolvers: buildTracestreamOptionsResolvers,
-      },
-    }),
+    // Options lists of this plugin's health-check collector fields.
+    ...tracestreamOptionsResolverExtensions().map((metadata) =>
+      ext.metadata(OptionsResolverSlot, {
+        // `<plugin>.<list>` -> `options.<list>` (the scope adds the plugin id).
+        id: `options.${metadata.resolver.slice(metadata.resolver.indexOf(".") + 1)}`,
+        metadata,
+      }),
+    ),
     // Catalog system detail: a compact "Traces" card of the streams linked to
     // the system (self-hides when none). Lazy so it stays out of the initial
     // bundle and loads when a system-detail page renders.
-    createSlotExtension(SystemDetailsSlot, {
-      id: "tracestream.system-details.traces",
-      load: () =>
-        import("./components/TraceSystemLinksCard").then((m) => ({
-          default: m.TraceSystemLinksCard,
-        })),
-    }),
-    // Dashboard "needs attention" overview: report linked streams' recent
-    // error-spike / silence events as per-system signals. Lazy: only loads when
-    // the dashboard overview mounts the slot.
-    createSlotExtension(SystemSignalsSlot, {
-      id: "tracestream.dashboard.signals",
-      load: () =>
-        import("./components/TraceSignalsFiller").then((m) => ({
-          default: m.TraceSignalsFiller,
-        })),
-    }),
+    // System hub: traces section of the Signals tab.
+    ...tracestreamSystemHubExtensions,
     // System dashboards data source (`tracestream.traces`): throughput, errors,
     // error rate, latency and trace lists. The query editor is lazy.
     tracesDashboardDataSource,
   ],
-  routes: [
-    {
-      route: tracestreamRoutes.routes.home,
-      load: () =>
+  // Settings > Organization > Telemetry > streams: the section is served on its
+  // own page (`tracestreamRoutes.routes.home`), gated by the section's gate. The list
+  // opens for `manage` (or a team owner/editor/creator grant); create, tokens
+  // and settings stay gated per-action inside. Read-only callers use the
+  // stream detail pages and the Signals explorer.
+  settings: {
+    sections: [
+      {
+        contribution: tracestreamSettingsSection,
+        load: () =>
         import("./pages/TraceStreamListPage").then((m) => ({
           default: m.TraceStreamListPage,
         })),
-      title: "Trace Streams",
-      // A READ surface (create/tokens/settings are gated per-action inside the
-      // pages). Streams are team-scopable, so a team read grant (no global rule)
-      // must reveal the route: manageCapability admits grant-holders of
-      // `tracestream.stream`. The objectType MUST be the team-scopable type -
-      // the CI guard checks it.
-      accessRule: tracestreamAccess.read,
-      manageCapability: {
-        objectType: tracestreamResourceTypes.stream,
       },
-      nav: {
-        group: NavGroups.telemetry,
-        order: 2,
-        icon: Waypoints,
-        accessRule: tracestreamAccess.read,
-      },
-    },
+    ],
+  },
+  routes: [
     {
       route: tracestreamRoutes.routes.detail,
       load: () =>
         import("./pages/TraceStreamDetailPage").then((m) => ({
           default: m.TraceStreamDetailPage,
         })),
-      title: "Trace Stream",
-      accessRule: tracestreamAccess.read,
-      manageCapability: {
-        objectType: tracestreamResourceTypes.stream,
+      // Read, or a team grant on streams (what the detail page needs).
+      gate: {
+        any: [
+          { anyRule: [tracestreamAccess.read] },
+          { procedure: tracestreamContract.createStream },
+        ],
       },
     },
   ],

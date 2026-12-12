@@ -155,6 +155,48 @@
       "when": 1784736274302,
       "tag": "0021_amazing_wolf_cub",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1796686599315,
+      "tag": "0022_clear_veda",
+      "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1796712051469,
+      "tag": "0023_neat_paper_doll",
+      "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1796738561787,
+      "tag": "0024_quick_black_crow",
+      "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1796968511037,
+      "tag": "0025_crazy_robbie_robertson",
+      "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1796972459987,
+      "tag": "0026_abnormal_tag",
+      "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1796981249060,
+      "tag": "0027_little_sinister_six",
+      "breakpoints": true
     }
   ]
 }

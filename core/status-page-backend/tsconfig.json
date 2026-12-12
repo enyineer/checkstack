@@ -5,7 +5,19 @@
   ],
   "references": [
     {
+      "path": "../ai-backend"
+    },
+    {
+      "path": "../ai-common"
+    },
+    {
       "path": "../backend-api"
+    },
+    {
+      "path": "../cache-api"
+    },
+    {
+      "path": "../cache-utils"
     },
     {
       "path": "../command-backend"
@@ -27,6 +39,12 @@
     },
     {
       "path": "../test-utils-backend"
+    },
+    {
+      "path": "../tips-backend"
+    },
+    {
+      "path": "../usage-reporting-backend"
     }
   ]
 }

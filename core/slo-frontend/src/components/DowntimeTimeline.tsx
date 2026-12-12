@@ -52,12 +52,12 @@ export const DowntimeTimeline: React.FC<DowntimeTimelineProps> = ({
             <div key={event.id} className="flex gap-3 relative">
               {/* Timeline dot */}
               <div
-                className={`mt-1.5 w-[9px] h-[9px] rounded-full border-2 z-10 shrink-0 ${
+                className={`mt-1.5 w-[9px] h-[9px] rounded-sm border-2 z-10 shrink-0 ${
                   isOngoing
                     ? `bg-destructive border-destructive${isLowPower ? "" : " animate-pulse"}`
                     : isSelf
                       ? "bg-destructive/60 border-destructive/60"
-                      : "bg-amber-500/60 border-amber-500/60"
+                      : "bg-status-degraded border-status-degraded"
                 }`}
               />
 
@@ -65,7 +65,7 @@ export const DowntimeTimeline: React.FC<DowntimeTimelineProps> = ({
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
                   <Badge
-                    variant={isSelf ? "destructive" : "warning"}
+                    variant={isSelf ? "destructive" : "outline"}
                   >
                     {isSelf
                       ? "Self"

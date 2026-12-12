@@ -3,7 +3,7 @@ import { Copy } from "lucide-react";
 import { Button } from "./Button";
 import { Alert, AlertDescription } from "./Alert";
 import { useToast } from "./ToastProvider";
-import { cn } from "../utils";
+import { cn, focusRing } from "../utils";
 
 export interface CopyableValueProps {
   /** The value to display and copy to the clipboard. */
@@ -88,7 +88,10 @@ export const CopyableValue: React.FC<CopyableValueProps> = ({
       >
         <code
           ref={valueRef}
+          // A horizontally scrollable region must be reachable by keyboard.
+          tabIndex={multiline ? 0 : undefined}
           className={cn(
+            multiline && focusRing,
             "min-w-0 flex-1 rounded bg-muted px-2 py-1 font-mono text-sm text-foreground",
             // `anywhere` (not `break-all`): wrap at spaces first, so a command
             // keeps its URL on one line, and split inside a word only when that
@@ -102,7 +105,7 @@ export const CopyableValue: React.FC<CopyableValueProps> = ({
         </code>
         <Button
           size="sm"
-          variant="outline"
+          variant="secondary"
           onClick={() => void copy()}
           aria-label={`Copy ${label}`}
           className="shrink-0"

@@ -1,6 +1,6 @@
 ---
 title: "Retention and limits"
-description: "How long Checkstack keeps health check data, what an operator can tune per system, and the hardcoded platform limits you cannot exceed."
+description: "How long Checkstack keeps health check data and automation runs, what you can tune, and the hardcoded platform limits you cannot exceed."
 ---
 
 Checkstack stores health check runs at three resolution tiers and rolls them up automatically. This page tells you what the defaults are, what you can change from the UI, and the platform-wide ceilings you cannot exceed.
@@ -42,6 +42,28 @@ const RetentionConfigSchema = z.object({
 
 To reset an override back to the defaults, clear the retention block on the assignment (the RPC accepts `null`).
 
+## Automation run retention
+
+Checkstack deletes finished automation runs, together with their steps and the artifacts they produced, once they are older than the run retention. Configure it on **Settings > Organization > Automations** (it needs the *Manage automation settings* capability, which admins hold):
+
+| Setting | Min | Max | Default |
+|---------|-----|-----|---------|
+| Delete old runs (`enabled`) | - | - | on |
+| Retention days (`retentionDays`) | 1 | 3650 | 90 |
+
+A daily job applies it on one instance of the cluster. It never deletes:
+
+- a run that is still pending, running or waiting (for example on a delay or a wait step);
+- a run that holds the newest artifact an automation produced for a context (a system, an incident, a Jira issue). A later run for the same context reads that artifact, so a "close the incident when the issue closes" automation keeps working however long the issue stays open;
+- a run that holds the newest open artifact of a type for a key (what the artifact is about, usually a system), so a **Find artifact** step still finds it;
+- a run that holds an open artifact that closes on its own, such as an incident or a maintenance window artifact. It is kept until the incident is resolved or the window ends, then the retention applies as usual.
+
+The assistant and API clients read and change the setting with `automation.getRunRetentionSettings` and `automation.setRunRetentionSettings`:
+
+```json
+{ "enabled": true, "retentionDays": 30 }
+```
+
 ## Script health check limits
 
 The Script plugin (shell scripts and inline TypeScript/JS run on the satellite) enforces a hardcoded execution-time ceiling per run:
@@ -54,7 +76,7 @@ The timeout applies to both shell and inline collectors. The platform kills the 
 
 ## Plugin install limits
 
-Plugin tarballs uploaded through the Plugin Manager (or fetched from npm/GitHub) are size-capped:
+Plugin tarballs uploaded on **Settings > Platform > Plugins > Install plugin** (or fetched from npm/GitHub) are size-capped:
 
 | Limit | Value |
 |-------|-------|
@@ -78,9 +100,9 @@ The following ceilings are hardcoded in the platform and there is no env var or 
 | Setting | Where to change it |
 |---------|--------------------|
 | Logging verbosity | `LOG_LEVEL` env var (see [Configuration reference](/checkstack/user-guide/reference/configuration/)) |
-| Queue backend (in-memory vs BullMQ) | Infrastructure settings UI |
-| Cache backend | Infrastructure settings UI |
-| Auth strategies | Authentication settings UI |
+| Queue backend (in-memory vs BullMQ) | **Settings > Platform > Queue and cache** (`/settings/queue-and-cache`) |
+| Cache backend | **Settings > Platform > Queue and cache** (`/settings/queue-and-cache/cache`) |
+| Sign-in strategies | **Settings > Organization > Sign-in** (`/settings/sign-in/strategies`) |
 | Per-check schedule cadence | Health check editor per assignment |
 | Per-check retention | Health check editor per assignment (see above) |
 

@@ -1,46 +1,44 @@
 import {
   toJsonSchema,
   ConfigService,
-  RpcContext,
-  autoAuthMiddleware,
-  correlationMiddleware,
+  implementContract,
 } from "@checkstack/backend-api";
 import { cacheContract } from "@checkstack/cache-common";
-import { implement, ORPCError } from "@orpc/server";
-import { extractErrorMessage } from "@checkstack/common";
+import { ORPCError } from "@orpc/server";
+import {
+  extractErrorMessage,
+  resolveOptionalText,
+  resolveText,
+} from "@checkstack/common";
 
-const os = implement(cacheContract)
-  .$context<RpcContext>()
-  .use(correlationMiddleware)
-  .use(autoAuthMiddleware);
+const os = implementContract(cacheContract);
 
 export const createCacheRouter = (configService: ConfigService) => {
   return os.router({
     getPlugins: os.getPlugins.handler(async ({ context }) => {
-      const plugins = context.cachePluginRegistry.getPlugins().map((p) => ({
+      const plugins = context.cacheManager.getPlugins().map((p) => ({
         id: p.id,
-        displayName: p.displayName,
-        description: p.description,
-        configVersion: p.configVersion,
-        configSchema: toJsonSchema(p.configSchema),
+        displayName: resolveText(p.label),
+        description: resolveOptionalText(p.description),
+        configVersion: p.config.version,
+        configSchema: toJsonSchema(p.config.schema),
       }));
       return plugins;
     }),
 
     getConfiguration: os.getConfiguration.handler(async ({ context }) => {
       const activePluginId = context.cacheManager.getActivePlugin();
-      const plugin = context.cachePluginRegistry.getPlugin(activePluginId);
+      const plugin = context.cacheManager.getPlugin(activePluginId);
 
       if (!plugin) {
         throw new Error("Active cache plugin not found");
       }
 
       // Get redacted config from ConfigService using plugin's schema
-      const config = await configService.getRedacted(
-        activePluginId,
-        plugin.configSchema,
-        plugin.configVersion,
-      );
+      const config = await configService.getRedacted({
+        id: activePluginId,
+        config: plugin.config,
+      });
 
       return {
         pluginId: activePluginId,

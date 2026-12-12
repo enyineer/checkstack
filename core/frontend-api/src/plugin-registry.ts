@@ -1,6 +1,24 @@
 import type { ComponentType, ReactNode } from "react";
-import type { AccessRule } from "@checkstack/common";
-import { FrontendPlugin, Extension } from "./plugin";
+import {
+  fillRoutePath,
+  isNodePlacement,
+  routeFullPath,
+  type Gate,
+  type IaNodeId,
+  type IaPlacement,
+  type LucideIconName,
+  type Text,
+} from "@checkstack/common";
+import type { FrontendPlugin, Extension, PluginRoute } from "./plugin";
+import { resolvePluginRoutes } from "./resolve-plugin-routes";
+import { buildIaTree, type IaTree } from "./ia-tree";
+import { buildRedirectRules, type RedirectRule } from "./legacy-redirects";
+import { normalizePattern } from "./route-match";
+import { registerMentionRoutes } from "./mentions";
+import {
+  setSettingsRegistrySource,
+  type RegisteredSettings,
+} from "./settings";
 
 /** Lazy page loader, as declared on a {@link PluginRoute}. */
 type RouteLoader = () => Promise<{ default: ComponentType }>;
@@ -11,24 +29,171 @@ type RouteLoader = () => Promise<{ default: ComponentType }>;
 type RegistryListener = () => void;
 
 /**
- * Resolved route information for runtime access.
+ * Effective sidebar entry of a LISTED route: placement and icon from the IA
+ * (`route.ia`), visibility from the route's own gate (one gate, so the entry
+ * and the page can never disagree).
  */
-interface ResolvedRoute {
+export interface ResolvedNavEntry {
+  /** The IA node the entry sits under (`ia.parent`). */
+  group: IaNodeId;
+  /** From `ia.label`. */
+  label: Text;
+  /** From `ia.order` (default 0). */
+  order: number;
+  /** From `ia.icon`. */
+  icon: LucideIconName;
+  /** The route's gate. */
+  gate: Gate;
+}
+
+/** A registered route as the shell renders it. */
+export interface AppRoute {
+  /** Route id (`<pluginId>.<name>`). */
   id: string;
+  /** Absolute canonical path (same as `fullPath`). */
   path: string;
+  fullPath: string;
   pluginId: string;
   /** Exactly one of `load` (lazy) / `element` (eager) is set. */
   load?: RouteLoader;
   element?: ReactNode;
-  title?: string;
-  /**
-   * The FULL access rule (not just its id) so the route guard can qualify it
-   * (`{pluginId}.{id}`) against the user's granted ids AND apply manage->read
-   * escalation. A bare id string could do neither.
-   */
-  accessRule?: AccessRule;
-  /** Render outside the app chrome (public/standalone surfaces). */
-  standalone?: boolean;
+  /** Who may reach the route (guard, sidebar entry and palette share it). */
+  gate: Gate;
+  chrome: "app" | "minimal" | "none";
+  /** Effective IA placement . */
+  ia?: IaPlacement;
+  legacy?: readonly string[];
+  /** Effective scope controls (defaults applied: environment on, time off). */
+  scope: { environment: boolean; time: boolean };
+  /** Supports `?kiosk` wall mode. */
+  kiosk: boolean;
+  recent?: PluginRoute["recent"];
+  /** Set only for LISTED routes (`ia.parent` and `ia.listed !== false`). */
+  nav?: ResolvedNavEntry;
+}
+
+/** Thrown when a plugin's routes collide with already-registered ones. */
+export class RouteConflictError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "RouteConflictError";
+  }
+}
+
+/** The route's IA placement (declared on its `RouteSpec` in `*-common`). */
+function effectiveIa(route: PluginRoute): IaPlacement | undefined {
+  return route.route.ia;
+}
+
+/** Resolve a route registration into the shape the shell renders. */
+export function resolveAppRoute(route: PluginRoute): AppRoute {
+  const fullPath = routeFullPath(route.route);
+  const ia = effectiveIa(route);
+  const chrome = route.chrome ?? "app";
+  const listedIn = isNodePlacement(ia) && ia.listed !== false ? ia : undefined;
+  return {
+    id: route.route.id,
+    path: fullPath,
+    fullPath,
+    pluginId: route.route.pluginId,
+    load: route.load,
+    element: route.element,
+    gate: route.gate,
+    chrome,
+    ia,
+    legacy: route.route.legacy,
+    scope: {
+      environment: route.scope?.environment ?? true,
+      time: route.scope?.time ?? false,
+    },
+    kiosk: route.kiosk === true,
+    recent: route.recent,
+    nav: listedIn
+      ? {
+          group: listedIn.parent,
+          label: listedIn.label,
+          order: listedIn.order ?? 0,
+          icon: listedIn.icon,
+          gate: route.gate,
+        }
+      : undefined,
+  };
+}
+
+/**
+ * Every way a plugin's routes could collide with the registered ones: two
+ * routes at the same canonical path, a legacy path equal to a canonical path
+ * (the redirect would shadow a live page, or vice versa), or one legacy path
+ * claimed twice. Paths compare by shape (`/a/:x` equals `/a/:y`).
+ */
+export interface RouteConflict {
+  kind: "duplicate-path" | "legacy-shadows-canonical" | "duplicate-legacy";
+  routeId: string;
+  message: string;
+}
+
+export function findRouteConflicts({
+  existing,
+  incoming,
+}: {
+  existing: readonly AppRoute[];
+  incoming: readonly AppRoute[];
+}): RouteConflict[] {
+  const conflicts: RouteConflict[] = [];
+  const canonical = new Map<string, string>();
+  const legacy = new Map<string, string>();
+  const claim = ({
+    map,
+    key,
+    owner,
+    describe,
+  }: {
+    map: Map<string, string>;
+    key: string;
+    owner: string;
+    describe: (other: string) => RouteConflict;
+  }) => {
+    const other = map.get(key);
+    if (other === undefined) map.set(key, owner);
+    else conflicts.push(describe(other));
+  };
+  for (const route of [...existing, ...incoming]) {
+    claim({
+      map: canonical,
+      key: normalizePattern(route.fullPath),
+      owner: route.id,
+      describe: (other) => ({
+        kind: "duplicate-path",
+        routeId: route.id,
+        message: `"${route.id}" and "${other}" both resolve to "${route.fullPath}"`,
+      }),
+    });
+  }
+  for (const route of [...existing, ...incoming]) {
+    for (const old of route.legacy ?? []) {
+      const key = normalizePattern(old);
+      const shadowed = canonical.get(key);
+      if (shadowed !== undefined) {
+        conflicts.push({
+          kind: "legacy-shadows-canonical",
+          routeId: route.id,
+          message: `legacy path "${old}" of "${route.id}" equals the canonical path of "${shadowed}"`,
+        });
+        continue;
+      }
+      claim({
+        map: legacy,
+        key,
+        owner: route.id,
+        describe: (other) => ({
+          kind: "duplicate-legacy",
+          routeId: route.id,
+          message: `legacy path "${old}" is claimed by "${route.id}" and "${other}"`,
+        }),
+      });
+    }
+  }
+  return conflicts;
 }
 
 class PluginRegistry {
@@ -39,7 +204,6 @@ class PluginRegistry {
   // `plugins` itself is mutated in place, so its reference never changes.
   private pluginsSnapshot: readonly FrontendPlugin[] = [];
   private extensions = new Map<string, Extension[]>();
-  private routeMap = new Map<string, ResolvedRoute>();
 
   /**
    * Version counter that increments on every registry change.
@@ -48,56 +212,84 @@ class PluginRegistry {
   private version = 0;
   private listeners: Set<RegistryListener> = new Set();
 
+  // Per-version memos (rebuilt lazily after a change).
+  private routesMemo: { version: number; value: AppRoute[] } | undefined;
+  private routeIndexMemo:
+    | { version: number; value: ReadonlyMap<string, AppRoute> }
+    | undefined;
+  private treeMemo: { version: number; value: IaTree } | undefined;
+  private redirectsMemo: { version: number; value: RedirectRule[] } | undefined;
+  private settingsMemo: { version: number; value: RegisteredSettings } | undefined;
+
   /**
-   * Validate and register routes from a plugin.
+   * Validate a plugin's routes against the registered ones. Throws BEFORE any
+   * state is mutated, so a conflicting plugin is rejected as a whole.
    */
-  private registerRoutes(plugin: FrontendPlugin) {
-    if (!plugin.routes) return;
-
+  /**
+   * A plugin registers only ITS OWN settings pages and contributions, and a
+   * page id is unique across plugins.
+   */
+  private validateSettings(plugin: FrontendPlugin): void {
     const pluginId = plugin.metadata.pluginId;
+    const taken = new Set(
+      this.getSettings().pages.map((page) => page.descriptor.id),
+    );
+    for (const { descriptor } of plugin.settings?.pages ?? []) {
+      if (descriptor.pluginId !== pluginId) {
+        throw new Error(
+          `Plugin "${pluginId}" may not register the settings page "${descriptor.id}" owned by "${descriptor.pluginId}".`,
+        );
+      }
+      if (taken.has(descriptor.id)) {
+        throw new Error(
+          `Settings page id "${descriptor.id}" is registered twice (plugin "${pluginId}").`,
+        );
+      }
+      taken.add(descriptor.id);
+    }
+    for (const { contribution } of plugin.settings?.sections ?? []) {
+      if (contribution.pluginId !== pluginId) {
+        throw new Error(
+          `Plugin "${pluginId}" may not register the settings section "${contribution.pageId}/${contribution.section.id}" contributed by "${contribution.pluginId}".`,
+        );
+      }
+    }
+  }
 
-    for (const route of plugin.routes) {
+  private validateRoutes(plugin: FrontendPlugin): AppRoute[] {
+    const pluginId = plugin.metadata.pluginId;
+    const incoming: AppRoute[] = [];
+    const routes = resolvePluginRoutes({
+      plugin,
+      plugins: [...this.plugins, plugin],
+    });
+    for (const route of routes) {
       // Validate that route's pluginId matches the frontend plugin
       if (route.route.pluginId !== pluginId) {
         console.error(
           `❌ Route pluginId mismatch: route "${route.route.id}" has pluginId "${route.route.pluginId}" ` +
-            `but plugin is "${pluginId}"`
+            `but plugin is "${pluginId}"`,
         );
         throw new Error(
-          `Route pluginId "${route.route.pluginId}" doesn't match plugin "${pluginId}"`
+          `Route pluginId "${route.route.pluginId}" doesn't match plugin "${pluginId}"`,
         );
       }
-
-      const fullPath = `/${route.route.pluginId}${
-        route.route.path.startsWith("/")
-          ? route.route.path
-          : `/${route.route.path}`
-      }`;
-
-      const resolvedRoute: ResolvedRoute = {
-        id: route.route.id,
-        path: fullPath,
-        pluginId: route.route.pluginId,
-        load: route.load,
-        element: route.element,
-        title: route.title,
-        accessRule: route.accessRule,
-      };
-
-      // Add to route map for resolution
-      this.routeMap.set(route.route.id, resolvedRoute);
+      incoming.push(resolveAppRoute(route));
     }
-  }
-
-  /**
-   * Unregister routes from a plugin.
-   */
-  private unregisterRoutes(plugin: FrontendPlugin) {
-    if (!plugin.routes) return;
-
-    for (const route of plugin.routes) {
-      this.routeMap.delete(route.route.id);
+    const conflicts = findRouteConflicts({
+      existing: this.getAllRoutes(),
+      incoming,
+    });
+    if (conflicts.length > 0) {
+      const lines = conflicts.map((c) => `${c.kind}: ${c.message}`);
+      console.error(
+        `❌ Plugin "${pluginId}" has conflicting routes:\n  ${lines.join("\n  ")}`,
+      );
+      throw new RouteConflictError(
+        `Plugin "${pluginId}" has conflicting routes: ${lines.join("; ")}`,
+      );
     }
+    return incoming;
   }
 
   register(plugin: FrontendPlugin) {
@@ -109,19 +301,27 @@ class PluginRegistry {
       return;
     }
 
+    this.validateSettings(plugin);
+    this.validateRoutes(plugin);
+
     console.log(`🔌 Registering frontend plugin: ${pluginId}`);
     this.plugins.push(plugin);
 
     if (plugin.extensions) {
       for (const extension of plugin.extensions) {
-        if (!this.extensions.has(extension.slot.id)) {
-          this.extensions.set(extension.slot.id, []);
-        }
-        this.extensions.get(extension.slot.id)!.push(extension);
+        // Replace, never mutate: consumers memoize on the array identity
+        // (`useSlotExtensions` + `useMemo`), so an in-place push would leave
+        // them on a stale list when plugins register in a different order.
+        this.extensions.set(extension.slot.id, [
+          ...(this.extensions.get(extension.slot.id) ?? []),
+          extension,
+        ]);
       }
     }
 
-    this.registerRoutes(plugin);
+    // The routing half of the plugin's mention providers, so already-written
+    // mentions resolve as soon as the plugin loads (no module-scope call).
+    for (const mention of plugin.mentions ?? []) registerMentionRoutes(mention);
     this.incrementVersion();
   }
 
@@ -131,7 +331,7 @@ class PluginRegistry {
    */
   unregister(pluginId: string): boolean {
     const pluginIndex = this.plugins.findIndex(
-      (p) => p.metadata.pluginId === pluginId
+      (p) => p.metadata.pluginId === pluginId,
     );
     if (pluginIndex === -1) {
       console.warn(`⚠️ Plugin ${pluginId} not found for unregistration`);
@@ -149,17 +349,14 @@ class PluginRegistry {
       for (const extension of plugin.extensions) {
         const slotExtensions = this.extensions.get(extension.slot.id);
         if (slotExtensions) {
-          const extIndex = slotExtensions.findIndex(
-            (e) => e.id === extension.id
+          this.extensions.set(
+            extension.slot.id,
+            slotExtensions.filter((e) => e.id !== extension.id),
           );
-          if (extIndex !== -1) {
-            slotExtensions.splice(extIndex, 1);
-          }
         }
       }
     }
 
-    this.unregisterRoutes(plugin);
     this.incrementVersion();
     return true;
   }
@@ -180,54 +377,99 @@ class PluginRegistry {
   }
 
   /**
-   * Get all routes for rendering in the router.
+   * Get all routes for rendering in the router. The array is memoized per
+   * registry version, so it is referentially stable between changes.
    */
-  getAllRoutes() {
-    return this.plugins.flatMap((plugin) => {
-      return (plugin.routes || []).map((route) => {
-        const fullPath = `/${route.route.pluginId}${
-          route.route.path.startsWith("/")
-            ? route.route.path
-            : `/${route.route.path}`
-        }`;
+  getAllRoutes(): AppRoute[] {
+    if (this.routesMemo?.version !== this.version) {
+      this.routesMemo = {
+        version: this.version,
+        value: this.plugins.flatMap((plugin) =>
+          resolvePluginRoutes({ plugin, plugins: this.plugins }).map((route) =>
+            resolveAppRoute(route),
+          ),
+        ),
+      };
+    }
+    return this.routesMemo.value;
+  }
 
-        return {
-          path: fullPath,
-          pluginId: route.route.pluginId,
-          load: route.load,
-          element: route.element,
-          title: route.title,
-          accessRule: route.accessRule,
-          manageCapability: route.manageCapability,
-          standalone: route.standalone,
-          // Resolved sidebar entry (defaults applied) for routes that opt in.
-          // `accessRule` here is the EFFECTIVE rule object (nav override, else
-          // the route's own rule) the sidebar gates visibility on.
-          nav: route.nav
-            ? {
-                group: route.nav.group,
-                icon: route.nav.icon,
-                label: route.nav.label ?? route.title ?? route.route.id,
-                order: route.nav.order ?? 0,
-                accessRule: route.nav.accessRule ?? route.accessRule,
-                // Effective team-capability gate (nav override, else the route's
-                // own) so the sidebar can OR team-derived access on top of the
-                // global rule for management surfaces.
-                manageCapability:
-                  route.nav.manageCapability ?? route.manageCapability,
-                // Dynamic visibility predicate (e.g. Infrastructure: any
-                // readable tab; per-user entries: authenticated) — passed
-                // through so the sidebar can evaluate it.
-                isVisible: route.nav.isVisible,
-              }
-            : undefined,
-        };
-      });
-    });
+  private getRouteIndex(): ReadonlyMap<string, AppRoute> {
+    if (this.routeIndexMemo?.version !== this.version) {
+      this.routeIndexMemo = {
+        version: this.version,
+        value: new Map(this.getAllRoutes().map((route) => [route.id, route])),
+      };
+    }
+    return this.routeIndexMemo.value;
+  }
+
+  /** The IA tree of every registered route, memoized per registry version. */
+  getIaTree(): IaTree {
+    if (this.treeMemo?.version !== this.version) {
+      this.treeMemo = {
+        version: this.version,
+        value: buildIaTree({
+          routes: this.getAllRoutes().map((route) => ({
+            id: route.id,
+            path: route.fullPath,
+            ia: route.ia,
+          })),
+        }),
+      };
+    }
+    return this.treeMemo.value;
   }
 
   /**
-   * Resolve a route by its ID to get the full path.
+   * Redirect rules for every old URL: each route's `legacy` paths plus every
+   * plugin's `redirects`. Memoized per registry version.
+   */
+  getRedirects(): RedirectRule[] {
+    if (this.redirectsMemo?.version !== this.version) {
+      this.redirectsMemo = {
+        version: this.version,
+        value: buildRedirectRules({
+          routes: this.getAllRoutes().map((route) => ({
+            id: route.id,
+            pluginId: route.pluginId,
+            path: route.fullPath,
+            legacy: route.legacy,
+          })),
+          pluginRedirects: this.plugins.flatMap((plugin) =>
+            (plugin.redirects ?? []).map((redirect) => ({
+              pluginId: plugin.metadata.pluginId,
+              redirect,
+            })),
+          ),
+        }),
+      };
+    }
+    return this.redirectsMemo.value;
+  }
+
+  /**
+   * Every settings page and contributed section registered through
+   * `FrontendPlugin.settings`, memoized per registry version (a stable
+   * snapshot for `useSyncExternalStore`).
+   */
+  getSettings(): RegisteredSettings {
+    if (this.settingsMemo?.version !== this.version) {
+      this.settingsMemo = {
+        version: this.version,
+        value: {
+          pages: this.plugins.flatMap((plugin) => plugin.settings?.pages ?? []),
+          sections: this.plugins.flatMap(
+            (plugin) => plugin.settings?.sections ?? [],
+          ),
+        },
+      };
+    }
+    return this.settingsMemo.value;
+  }
+
+  /**
+   * Resolve a route by its ID to get the full (mounted) path.
    *
    * @param routeId - Route ID in format "{pluginId}.{routeName}"
    * @param params - Optional path parameters to substitute
@@ -235,24 +477,14 @@ class PluginRegistry {
    */
   resolveRoute(
     routeId: string,
-    params?: Record<string, string>
+    params?: Record<string, string>,
   ): string | undefined {
-    const route = this.routeMap.get(routeId);
+    const route = this.getRouteIndex().get(routeId);
     if (!route) {
       console.warn(`⚠️ Route "${routeId}" not found in registry`);
       return undefined;
     }
-
-    if (!params) {
-      return route.path;
-    }
-
-    // Substitute path parameters
-    let result = route.path;
-    for (const [key, value] of Object.entries(params)) {
-      result = result.replace(`:${key}`, value);
-    }
-    return result;
+    return fillRoutePath({ path: route.fullPath, params });
   }
 
   /**
@@ -285,9 +517,13 @@ class PluginRegistry {
   reset() {
     this.plugins = [];
     this.extensions.clear();
-    this.routeMap.clear();
     this.incrementVersion();
   }
 }
 
 export const pluginRegistry = new PluginRegistry();
+
+setSettingsRegistrySource({
+  subscribe: (listener) => pluginRegistry.subscribe(listener),
+  getSettings: () => pluginRegistry.getSettings(),
+});

@@ -1,5 +1,6 @@
 import { describe, test, expect, mock } from "bun:test";
 import { z } from "zod";
+import { Versioned } from "@checkstack/common";
 import type {
   Queue,
   QueuePlugin,
@@ -86,9 +87,11 @@ function fakePlugin(
   const created: FakeQueue[] = [];
   return {
     id,
-    displayName: id,
-    configVersion: 1,
-    configSchema: opts?.configSchema ?? z.object({}).passthrough(),
+    label: id,
+    config: new Versioned({
+      version: 1,
+      schema: opts?.configSchema ?? z.object({}).passthrough(),
+    }),
     created,
     createQueue: () => {
       const q = opts?.queueFactory?.() ?? new FakeQueue();
@@ -105,13 +108,13 @@ function memoryConfigService(): ConfigService & {
   const store = new Map<string, unknown>();
   return {
     store,
-    set: async (configId, _schema, _version, data) => {
-      store.set(configId, data);
+    set: async ({ id, data }) => {
+      store.set(id, data);
     },
-    get: async (configId) => store.get(configId) as never,
+    get: async ({ id }) => store.get(id) as never,
     getRedacted: async () => undefined,
-    delete: async (configId) => {
-      store.delete(configId);
+    delete: async ({ id }) => {
+      store.delete(id);
     },
     list: async () => [...store.keys()],
   };
@@ -184,7 +187,7 @@ describe("QueueManagerImpl — setActiveBackend (provider selection + lifecycle)
 
   test("rejects a config that fails the plugin's schema", async () => {
     const strict = fakePlugin("redis", {
-      configSchema: z.object({ host: z.string() }),
+      configSchema: z.object({ host: z.string().max(200).describe("Host") }),
     });
     const { manager } = makeManager([fakePlugin("memory"), strict]);
     await expect(

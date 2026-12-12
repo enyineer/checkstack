@@ -14,15 +14,45 @@ import { sql } from "drizzle-orm";
 
 // --- Better Auth Schema ---
 // Tables use pgTable (schemaless) - runtime schema is set via search_path
-export const user = pgTable("user", {
-  id: text("id").primaryKey(),
-  name: text("name").notNull(),
-  email: text("email").notNull().unique(),
-  emailVerified: boolean("email_verified").notNull(),
-  image: text("image"),
-  createdAt: timestamp("created_at").notNull(),
-  updatedAt: timestamp("updated_at").notNull(),
-});
+export const user = pgTable(
+  "user",
+  {
+    id: text("id").primaryKey(),
+    name: text("name").notNull(),
+    email: text("email").notNull().unique(),
+    emailVerified: boolean("email_verified").notNull(),
+    image: text("image"),
+    createdAt: timestamp("created_at").notNull(),
+    updatedAt: timestamp("updated_at").notNull(),
+    /**
+     * True only for a user an administrator created who has never signed in.
+     * The admin vouched for the address, so the FIRST external sign-in whose
+     * asserted email matches may link to this user without an approval
+     * (account linking case (c)). Cleared on the first session.
+     */
+    invitedPending: boolean("invited_pending").notNull().default(false),
+    /**
+     * True while the account still runs on the password an administrator set
+     * (`createCredentialUser`): everything done through it (sessions, a
+     * changed password, personal access tokens, OAuth grants) may have been
+     * done by whoever knew that bootstrap password. A password change does NOT
+     * clear it (the session that changes it descends from the bootstrap
+     * password). It is cleared by the TAKEOVER (`takeOverBootstrapAccount`):
+     * the first external identity linked without a session of this account
+     * (invite auto-link, an approved link request) or directory role sync
+     * adding roles. The takeover revokes every credential the account had.
+     * While it is set, the account cannot Connect another sign-in method.
+     */
+    adminSetPassword: boolean("admin_set_password").notNull().default(false),
+  },
+  (t) => ({
+    // Email is unique regardless of case: external sign-ins and invites match
+    // case-insensitively, so two case variants of one address are ambiguous.
+    emailLowerUnique: uniqueIndex("user_email_lower_uidx").on(
+      sql`lower(${t.email})`,
+    ),
+  }),
+);
 
 export const session = pgTable("session", {
   id: text("id").primaryKey(),
@@ -81,10 +111,50 @@ export const verification = pgTable("verification", {
 
 // --- RBAC Schema ---
 export const role = pgTable("role", {
-  id: text("id").primaryKey(), // 'admin', 'user', 'anonymous'
+  id: text("id").primaryKey(), // 'admin', 'viewer', 'responder', 'editor', 'anonymous', ...
   name: text("name").notNull(),
   description: text("description"),
   isSystem: boolean("is_system").default(false), // Prevent deletion of core roles
+  /**
+   * The preset a custom role starts from: 'none' | 'viewer' | 'responder' |
+   * 'editor'. Preset roles (admin, viewer, responder, editor) compute their
+   * contents live from the capability registry and ignore this column.
+   */
+  basePreset: text("base_preset").notNull().default("none"),
+});
+
+/**
+ * Capabilities a role holds, relative to its base preset: `effect = 'add'`
+ * grants a capability on top of the preset, `effect = 'remove'` takes one of the
+ * preset's capabilities away. The effective set is
+ * `closure(preset(base) + added - removed)`, computed from the in-code
+ * capability registry (identical on every pod for one version), never stored.
+ * `capability_id` is deliberately NOT a foreign key: the registry lives in code
+ * and an id whose plugin is not loaded is ignored, not deleted.
+ */
+export const roleCapability = pgTable(
+  "role_capability",
+  {
+    roleId: text("role_id")
+      .notNull()
+      .references(() => role.id),
+    capabilityId: text("capability_id").notNull(),
+    effect: text("effect").notNull().default("add"),
+  },
+  (t) => ({
+    pk: primaryKey({ columns: [t.roleId, t.capabilityId] }),
+  }),
+);
+
+/**
+ * Durable markers of one-time, boot-time data conversions that need the
+ * in-code registry (so they cannot be plain SQL): a row means "this conversion
+ * ran". Written inside the same transaction as the conversion itself, under an
+ * advisory lock, so exactly one pod converts.
+ */
+export const accessModelMigration = pgTable("access_model_migration", {
+  key: text("key").primaryKey(),
+  appliedAt: timestamp("applied_at").notNull().defaultNow(),
 });
 
 export const accessRule = pgTable("access_rule", {
@@ -123,9 +193,11 @@ export const userRole = pgTable(
 );
 
 /**
- * Tracks authenticated default access rules that have been disabled by admins.
- * When a plugin registers an access rule with isAuthenticatedDefault=true, it gets assigned
- * to the "users" role unless it's in this table.
+ * LEGACY (pre-1.0 "Users" role): authenticated default rules an admin had
+ * removed from the old default role. Nothing writes it any more; the one-time
+ * role conversion reads it to decide whether the old "Users" role was
+ * customized. Kept (not dropped) so a rolling deploy with pods still on the old
+ * release keeps working; a later release can drop it.
  */
 export const disabledDefaultAccessRule = pgTable(
   "disabled_default_access_rule",
@@ -191,6 +263,33 @@ export const applicationRole = pgTable(
   (t) => ({
     pk: primaryKey({ columns: [t.applicationId, t.roleId] }),
   })
+);
+
+/**
+ * Personal access tokens: bearer credentials that act as their user with the
+ * user's LIVE permissions (resolved per request, never snapshotted). Only a
+ * SHA-256 hash of the high-entropy secret is stored.
+ */
+export const personalAccessToken = pgTable(
+  "personal_access_token",
+  {
+    id: text("id").primaryKey(), // UUID, also embedded in the token
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    /** Display prefix shown in lists (never enough to authenticate). */
+    prefix: text("prefix").notNull(),
+    /** Hex SHA-256 of the token secret. */
+    tokenHash: text("token_hash").notNull(),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    expiresAt: timestamp("expires_at").notNull(),
+    lastUsedAt: timestamp("last_used_at"),
+    revokedAt: timestamp("revoked_at"),
+  },
+  (t) => ({
+    userIdx: index("personal_access_token_user_idx").on(t.userId),
+  }),
 );
 
 // --- Teams Schema ---
@@ -292,7 +391,7 @@ export const relationTuple = pgTable(
   {
     objectType: text("object_type").notNull(), // e.g. "catalog.system"
     objectId: text("object_id").notNull(), // resource id, or "*" for type-level
-    relation: text("relation").notNull(), // viewer | editor | owner | creator
+    relation: text("relation").notNull(), // viewer | responder | editor | owner | creator
     subjectType: text("subject_type").notNull(), // team | public
     subjectId: text("subject_id").notNull(), // teamId, or "*" for public
     createdAt: timestamp("created_at").notNull().defaultNow(),
@@ -608,5 +707,126 @@ export const consumedOneTimeId = pgTable(
   },
   (t) => ({
     expiresAtIdx: index("consumed_one_time_id_expires_at_idx").on(t.expiresAt),
+  }),
+);
+
+// --- Account linking (no implicit / email-based linking) ---
+//
+// An external sign-in (LDAP, SAML, GitHub, ...) whose identity is unknown but
+// whose asserted email matches an EXISTING user is never linked on its own:
+// it becomes a link request an administrator approves or denies. One row per
+// (provider, external account, target user); a repeat sign-in refreshes the
+// pending row instead of piling up duplicates.
+export const accountLinkRequest = pgTable(
+  "auth_account_link_requests",
+  {
+    id: text("id").primaryKey(),
+    providerId: text("provider_id").notNull(),
+    accountId: text("account_id").notNull(),
+    assertedEmail: text("asserted_email").notNull(),
+    assertedName: text("asserted_name"),
+    targetUserId: text("target_user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    /** `pending` | `approved` | `denied` (see `LinkRequestStatusSchema`). */
+    status: text("status").notNull(),
+    createdAt: timestamp("created_at").notNull(),
+    updatedAt: timestamp("updated_at").notNull(),
+    /** A pending request no longer counts after this; a new sign-in re-opens it. */
+    expiresAt: timestamp("expires_at").notNull(),
+    decidedAt: timestamp("decided_at"),
+    /** User id of the deciding admin, or `cli` for the break-glass script. */
+    decidedBy: text("decided_by"),
+  },
+  (t) => ({
+    identityTargetUnique: uniqueIndex(
+      "auth_account_link_requests_identity_target_uidx",
+    ).on(t.providerId, t.accountId, t.targetUserId),
+    statusIdx: index("auth_account_link_requests_status_idx").on(
+      t.status,
+      t.createdAt,
+    ),
+  }),
+);
+
+// Session-bound "Connect a sign-in method" intents. Minted by a signed-in user
+// (Settings > Profile > Sign-in methods), carried through the external flow
+// (SAML RelayState, the LDAP connect form) and consumed exactly once by
+// `upsertExternalUser`, which then links the external identity to the minting
+// user (account linking case (a)). Only the SHA-256 of the token is stored.
+export const accountLinkIntent = pgTable(
+  "auth_account_link_intents",
+  {
+    tokenHash: text("token_hash").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    /** The session that minted the intent; the link fails once it is gone. */
+    sessionId: text("session_id"),
+    /**
+     * SHA-256 of the browser binding (`bindLinkIntent`): set once, by a
+     * request that carried the minting session. Consumption requires the
+     * matching binding, so the token alone (it travels in URLs and the SAML
+     * RelayState) never completes a Connect.
+     */
+    bindingHash: text("binding_hash"),
+    providerId: text("provider_id").notNull(),
+    createdAt: timestamp("created_at").notNull(),
+    expiresAt: timestamp("expires_at").notNull(),
+  },
+  (t) => ({
+    expiresAtIdx: index("auth_account_link_intents_expires_at_idx").on(
+      t.expiresAt,
+    ),
+  }),
+);
+
+// The browser that made an external sign-in which became a link request
+// ("Waiting for approval"). Its secret travels only in an HttpOnly cookie, so
+// only that browser can ask for a code to the existing account's confirmed
+// channel and enter it (account linking case (d)). Only the SHA-256 of the
+// token is stored. `challengeId` is the open verification challenge of THIS
+// browser; the code itself is never stored here.
+export const accountLinkFlow = pgTable(
+  "auth_account_link_flows",
+  {
+    tokenHash: text("token_hash").primaryKey(),
+    requestId: text("request_id")
+      .notNull()
+      .references(() => accountLinkRequest.id, { onDelete: "cascade" }),
+    /** Open `coreServices.verification` challenge (purpose `auth.link-identity`). */
+    challengeId: text("challenge_id"),
+    /** Channel the open code went to (a `LinkCodeChannel` id). */
+    channelId: text("channel_id"),
+    createdAt: timestamp("created_at").notNull(),
+    expiresAt: timestamp("expires_at").notNull(),
+  },
+  (t) => ({
+    requestIdx: index("auth_account_link_flows_request_idx").on(t.requestId),
+    expiresAtIdx: index("auth_account_link_flows_expires_at_idx").on(
+      t.expiresAt,
+    ),
+  }),
+);
+
+// Durable audit trail for identity changes an administrator (or the
+// break-glass CLI) made: marking an email verified, approving or denying a
+// link request, linking a sign-in method. Append-only.
+export const identityAuditEvent = pgTable(
+  "auth_identity_audit_events",
+  {
+    id: text("id").primaryKey(),
+    createdAt: timestamp("created_at").notNull(),
+    /** User id of the actor, `cli` for the break-glass script, `system` otherwise. */
+    actorId: text("actor_id").notNull(),
+    /** See `IdentityAuditActionSchema`. */
+    action: text("action").notNull(),
+    targetUserId: text("target_user_id"),
+    details: jsonb("details").$type<Record<string, unknown>>().notNull(),
+  },
+  (t) => ({
+    createdAtIdx: index("auth_identity_audit_events_created_at_idx").on(
+      t.createdAt,
+    ),
   }),
 );

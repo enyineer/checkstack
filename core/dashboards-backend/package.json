@@ -9,7 +9,7 @@
   },
   "scripts": {
     "typecheck": "tsgo -b",
-    "generate": "drizzle-kit generate",
+    "generate": "checkstack-migrate-generate",
     "lint": "bun run lint:code",
     "lint:code": "eslint . --max-warnings 0",
     "test": "bun test"
@@ -20,12 +20,17 @@
     "@checkstack/auth-common": "workspace:*",
     "@checkstack/automation-backend": "workspace:*",
     "@checkstack/backend-api": "workspace:*",
+    "@checkstack/cache-utils": "workspace:*",
     "@checkstack/catalog-backend": "workspace:*",
     "@checkstack/catalog-common": "workspace:*",
     "@checkstack/command-backend": "workspace:*",
     "@checkstack/common": "workspace:*",
     "@checkstack/dashboards-common": "workspace:*",
-    "@orpc/contract": "^1.15.7",
+    "@checkstack/embed-backend": "workspace:*",
+    "@checkstack/tips-backend": "workspace:*",
+    "@checkstack/triage-backend": "workspace:*",
+    "@checkstack/triage-common": "workspace:*",
+    "@checkstack/usage-reporting-backend": "workspace:*",
     "@orpc/server": "1.15.0",
     "drizzle-orm": "^0.45.0",
     "zod": "^4.2.1"

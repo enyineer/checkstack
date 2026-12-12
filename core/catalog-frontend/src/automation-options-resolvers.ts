@@ -1,19 +1,17 @@
-import type {
-  AutomationOptionsResolver,
-  AutomationOptionsResolverContext,
-} from "@checkstack/automation-common";
-import { CatalogApi, CATALOG_SYSTEM_OPTIONS_RESOLVER } from "@checkstack/catalog-common";
+import type { ContributedOption, OptionsResolverArgs } from "@checkstack/frontend-api";
+import { CatalogApi } from "@checkstack/catalog-common";
 
-/** Automation-editor picker over the systems the signed-in user can read. */
-export function buildCatalogAutomationResolvers({
+/**
+ * Options of the automation `state` condition's entity picker: the systems the
+ * signed-in user can read (systems are the entities whose live health state a
+ * `state` condition reads). Config fields holding a system id use
+ * `field.resource` instead and need no list here.
+ */
+export async function resolveStateEntityOptions({
   rpcApi,
-}: AutomationOptionsResolverContext): Record<string, AutomationOptionsResolver> {
-  return {
-    [CATALOG_SYSTEM_OPTIONS_RESOLVER]: async () => {
-      const { systems } = await rpcApi.forPlugin(CatalogApi).getSystems({});
-      return systems
-        .map((system) => ({ value: system.id, label: system.name }))
-        .toSorted((a, b) => a.label.localeCompare(b.label));
-    },
-  };
+}: OptionsResolverArgs): Promise<ContributedOption[]> {
+  const { systems } = await rpcApi.forPlugin(CatalogApi).listSystems({});
+  return systems
+    .map((system) => ({ value: system.id, label: system.name, description: system.id }))
+    .toSorted((a, b) => a.label.localeCompare(b.label));
 }

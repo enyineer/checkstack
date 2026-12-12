@@ -1,15 +1,13 @@
 // Access rules + resource types
-export {
-  telemetryAccess,
-  telemetryAccessRules,
-  telemetryResourceTypes,
-} from "./access";
+export * from "./access";
+export { telemetryCapabilities } from "./capabilities";
 
 // Plugin metadata
 export * from "./plugin-metadata";
 
 // Routes
 export { telemetryRoutes } from "./routes";
+export { telemetrySettingsPage } from "./settings";
 
 // Signal model (logs/metrics/traces) + normalized records
 export * from "./signal-model";
@@ -26,11 +24,8 @@ export * from "./signals";
 // satellite-side scheduler; browser-safe pure zod + converters)
 export * from "./satellite/pull-capability";
 
-// Frontend slots
-export * from "./slots";
-
 // Built-in derive source type ids (shared by the platform backend registration
-// and the frontend config-slot fillers)
+// and the source descriptors)
 export * from "./derive-types";
 
 // Shared schemas for explicit stream -> catalog-system links
@@ -40,5 +35,20 @@ export * from "./system-links";
 export {
   telemetryContract,
   TelemetryApi,
-  type TelemetryContract,
 } from "./rpc-contract";
+export * from "./status-kind";
+
+// Multi-stream reads (Signals explorer): shared scope schema + the pure,
+// handler-enforced read authorization decision.
+export * from "./multi-stream";
+
+// Signals explorer (/signals/:kind): tab slot + URL filter codec.
+export * from "./signals-explorer";
+export * from "./tour";
+
+// Problems: "Telemetry source failing" kind + its follow target and alert type.
+export * from "./problems";
+
+// Stream settings forms: shared details fields, the sample-rate field kind and
+// the stream <-> form value mapping used by the log, metric and trace streams.
+export * from "./stream-settings-form";

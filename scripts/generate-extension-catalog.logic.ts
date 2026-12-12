@@ -1,0 +1,863 @@
+/**
+ * Pure logic of the extension catalog generator
+ * (`scripts/generate-extension-catalog.ts`).
+ *
+ * Discovers every frontend slot (`createSlot(...)`) and every backend extension
+ * point (`createExtensionPoint(...)`) bound to an exported const, statically,
+ * with the TypeScript compiler API, and renders the reference pages plugin
+ * authors (and the AI assistant, through the docs index) read.
+ *
+ * Everything here is deterministic: sorted output, no timestamps, no I/O.
+ */
+
+import ts from "typescript";
+
+export type DefinitionKind = "slot" | "extension-point";
+
+/** One source file handed to the extractor. */
+export interface CatalogSourceFile {
+  /** Repo-relative path with forward slashes, e.g. `core/catalog-common/src/slots.ts`. */
+  path: string;
+  /** Owning package name, e.g. `@checkstack/catalog-common`. */
+  packageName: string;
+  text: string;
+}
+
+/** A member of an interface or object type (a context prop, a method, ...). */
+export interface CatalogMember {
+  name: string;
+  /** The member as written, whitespace collapsed, without the trailing separator. */
+  signature: string;
+  /** First paragraph of the member's JSDoc, if it has one. */
+  description?: string;
+  /** True for a method or a property with a function type. */
+  isMethod: boolean;
+}
+
+/** The members of a referenced or inline type, and where they came from. */
+export interface CatalogTypeInfo {
+  /** The type as written at the call site, whitespace collapsed. */
+  text: string;
+  /** Name of the interface / type alias the members come from. */
+  declaredAs?: string;
+  /** Package the declaration lives in. */
+  declaredIn?: string;
+  /** `extends` clause text of an interface, if any. */
+  extendsText?: string;
+  members: CatalogMember[];
+}
+
+export interface CatalogEntry {
+  kind: DefinitionKind;
+  /** The exported const's name. */
+  name: string;
+  /** The string id argument. */
+  id: string;
+  packageName: string;
+  file: string;
+  /** 1-based line, for error messages only: never rendered, so unrelated edits do not stale the catalog. */
+  line: number;
+  /** First paragraph of the const's JSDoc. */
+  description: string;
+  /** Slot context type, or the extension point interface. */
+  type?: CatalogTypeInfo;
+  /** Slot metadata type (second type argument). */
+  metadataType?: CatalogTypeInfo;
+}
+
+/** Something that makes the catalog unbuildable. */
+export interface CatalogProblem {
+  file: string;
+  line: number;
+  message: string;
+}
+
+export interface ExtractResult {
+  entries: CatalogEntry[];
+  problems: CatalogProblem[];
+}
+
+const CALL_KINDS: Readonly<Record<string, DefinitionKind>> = {
+  createSlot: "slot",
+  createExtensionPoint: "extension-point",
+};
+
+const DEFINITION_CALL_PATTERN = /\bcreate(?:Slot|ExtensionPoint)\b\s*[<(]/;
+
+const collapse = (text: string): string => text.replaceAll(/\s+/g, " ").trim();
+
+/** Collapse whitespace and tidy the gaps a multi-line signature leaves behind. */
+const tidySignature = (text: string): string =>
+  collapse(text)
+    .replaceAll(/([(<[]) /g, "$1")
+    .replaceAll(/,? ([)\]])/g, "$1")
+    .replace(/[;,]$/, "");
+
+function scriptKindOf(path: string): ts.ScriptKind {
+  return path.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
+}
+
+function lineOf({
+  sourceFile,
+  node,
+}: {
+  sourceFile: ts.SourceFile;
+  node: ts.Node;
+}): number {
+  return (
+    sourceFile.getLineAndCharacterOfPosition(node.getStart(sourceFile)).line + 1
+  );
+}
+
+/**
+ * Text of the last `/** ... *\/` comment directly in front of `node`, as
+ * paragraphs (blank-line separated), `@tags` and everything after them dropped.
+ */
+export function leadingJsDocParagraphs({
+  sourceFile,
+  node,
+}: {
+  sourceFile: ts.SourceFile;
+  node: ts.Node;
+}): string[] {
+  const text = sourceFile.text;
+  const ranges = ts.getLeadingCommentRanges(text, node.getFullStart()) ?? [];
+  const jsDocRanges = ranges.filter((range) =>
+    text.startsWith("/**", range.pos),
+  );
+  const range = jsDocRanges.at(-1);
+  if (range === undefined) return [];
+
+  const raw = text.slice(range.pos + 3, range.end - 2);
+  const lines = raw
+    .split("\n")
+    .map((line) => line.replace(/^\s*\*? ?/, "").trimEnd());
+  const body: string[] = [];
+  let inFence = false;
+  for (const line of lines) {
+    if (line.trimStart().startsWith("```")) inFence = !inFence;
+    if (!inFence && line.trimStart().startsWith("@")) break;
+    body.push(line);
+  }
+
+  const paragraphs: string[] = [];
+  let current: string[] = [];
+  for (const line of body) {
+    if (line.trim() === "") {
+      if (current.length > 0) paragraphs.push(current.join(" "));
+      current = [];
+    } else {
+      current.push(line.trim());
+    }
+  }
+  if (current.length > 0) paragraphs.push(current.join(" "));
+  return paragraphs.map((p) => renderLinks({ text: collapse(p) }));
+}
+
+/** `{@link Foo}` / `{@link Foo | label}` -> `` `Foo` `` / `` `label` ``. */
+export function renderLinks({ text }: { text: string }): string {
+  // The target ends at its run's end, so the rest (`[|\s][^}]*`) cannot
+  // overlap it; the label is the rest without its `\s*\|?\s*` separator.
+  return text.replaceAll(
+    /\{@link\s+([^}|\s]+)((?:[|\s][^}]*)?)\}/g,
+    (_match, target: string, rest: string) => {
+      const afterSpace = rest.trimStart();
+      const label = (afterSpace.startsWith("|") ? afterSpace.slice(1) : afterSpace).trim();
+      return `\`${label === "" ? target : label}\``;
+    },
+  );
+}
+
+/** First sentence of a paragraph (protects `e.g.` / `i.e.`). */
+export function firstSentence({ text }: { text: string }): string {
+  const protectedText = text
+    .replaceAll("e.g.", "e\u0000g\u0000")
+    .replaceAll("i.e.", "i\u0000e\u0000");
+  const match = /^(.*?[.!?])(?=\s+[A-Z`]|$)/.exec(protectedText);
+  const sentence = match?.[1] ?? protectedText;
+  return sentence.replaceAll("\u0000", ".");
+}
+
+function exportedLocalNames({
+  sourceFile,
+}: {
+  sourceFile: ts.SourceFile;
+}): Set<string> {
+  const names = new Set<string>();
+  for (const statement of sourceFile.statements) {
+    if (
+      ts.isExportDeclaration(statement) &&
+      statement.moduleSpecifier === undefined &&
+      statement.exportClause !== undefined &&
+      ts.isNamedExports(statement.exportClause)
+    ) {
+      for (const element of statement.exportClause.elements) {
+        names.add((element.propertyName ?? element.name).text);
+      }
+    }
+  }
+  return names;
+}
+
+function hasExportModifier({ node }: { node: ts.Node }): boolean {
+  return (
+    ts.canHaveModifiers(node) &&
+    (ts.getModifiers(node) ?? []).some(
+      (modifier) => modifier.kind === ts.SyntaxKind.ExportKeyword,
+    )
+  );
+}
+
+function stringLiteralValue({
+  node,
+}: {
+  node: ts.Node | undefined;
+}): string | undefined {
+  if (
+    node !== undefined &&
+    (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node))
+  ) {
+    return node.text;
+  }
+  return undefined;
+}
+
+/**
+ * Value of `const NAME = "literal"` (exported or not): looked up in the
+ * defining file, then its package, then everywhere. Lets a slot id live in a
+ * shared constant (`createSlot(TOUR_CHAPTERS_SLOT_ID)`).
+ */
+function resolveStringConst({
+  name,
+  file,
+  files,
+}: {
+  name: string;
+  file: CatalogSourceFile;
+  files: readonly CatalogSourceFile[];
+}): string | undefined {
+  const pattern = new RegExp(
+    String.raw`\bconst\s+${name}\s*(?::\s*string\s*)?=\s*["'\x60]([^"'\x60$]+)["'\x60]\s*(?:as const)?\s*;`,
+  );
+  const ordered = [
+    file,
+    ...files.filter((f) => f !== file && f.packageName === file.packageName),
+    ...files.filter((f) => f.packageName !== file.packageName),
+  ];
+  for (const candidate of ordered) {
+    const match = pattern.exec(candidate.text);
+    if (match?.[1] !== undefined) return match[1];
+  }
+  return;
+}
+
+/** Index of interface / type alias declarations by name, across all files. */
+interface TypeIndex {
+  find(args: {
+    name: string;
+    fromPath: string;
+    fromPackage: string;
+  }): { node: ts.InterfaceDeclaration | ts.TypeAliasDeclaration; file: CatalogSourceFile; sourceFile: ts.SourceFile } | undefined;
+}
+
+function createTypeIndex({
+  files,
+}: {
+  files: readonly CatalogSourceFile[];
+}): TypeIndex {
+  const pathsByName = new Map<string, CatalogSourceFile[]>();
+  for (const file of files) {
+    for (const match of file.text.matchAll(
+      /\b(?:interface|type)\s+([A-Z]\w*)/g,
+    )) {
+      const name = match[1];
+      if (name === undefined) continue;
+      const list = pathsByName.get(name) ?? [];
+      if (!list.includes(file)) list.push(file);
+      pathsByName.set(name, list);
+    }
+  }
+  const parsed = new Map<string, ts.SourceFile>();
+  const parse = (file: CatalogSourceFile): ts.SourceFile => {
+    const cached = parsed.get(file.path);
+    if (cached !== undefined) return cached;
+    const sourceFile = ts.createSourceFile(
+      file.path,
+      file.text,
+      ts.ScriptTarget.Latest,
+      true,
+      scriptKindOf(file.path),
+    );
+    parsed.set(file.path, sourceFile);
+    return sourceFile;
+  };
+
+  const declarationIn = ({
+    file,
+    name,
+  }: {
+    file: CatalogSourceFile;
+    name: string;
+  }) => {
+    const sourceFile = parse(file);
+    for (const statement of sourceFile.statements) {
+      if (
+        (ts.isInterfaceDeclaration(statement) ||
+          ts.isTypeAliasDeclaration(statement)) &&
+        statement.name.text === name
+      ) {
+        return { node: statement, file, sourceFile };
+      }
+    }
+    return;
+  };
+
+  return {
+    find({ name, fromPath, fromPackage }) {
+      const candidates = (pathsByName.get(name) ?? []).toSorted((a, b) =>
+        a.path.localeCompare(b.path),
+      );
+      const ordered = [
+        ...candidates.filter((file) => file.path === fromPath),
+        ...candidates.filter(
+          (file) => file.path !== fromPath && file.packageName === fromPackage,
+        ),
+        ...candidates.filter((file) => file.packageName !== fromPackage),
+      ];
+      for (const file of ordered) {
+        const declaration = declarationIn({ file, name });
+        if (declaration !== undefined) return declaration;
+      }
+      return;
+    },
+  };
+}
+
+function memberOf({
+  member,
+  sourceFile,
+}: {
+  member: ts.TypeElement;
+  sourceFile: ts.SourceFile;
+}): CatalogMember | undefined {
+  if (member.name === undefined) return undefined;
+  const name = member.name.getText(sourceFile);
+  const isMethod =
+    ts.isMethodSignature(member) ||
+    (ts.isPropertySignature(member) &&
+      member.type !== undefined &&
+      ts.isFunctionTypeNode(member.type));
+  const signature = tidySignature(member.getText(sourceFile));
+  const description = leadingJsDocParagraphs({ sourceFile, node: member })[0];
+  return {
+    name,
+    signature,
+    isMethod,
+    ...(description === undefined ? {} : { description }),
+  };
+}
+
+function membersOfTypeElements({
+  elements,
+  sourceFile,
+}: {
+  elements: ts.NodeArray<ts.TypeElement>;
+  sourceFile: ts.SourceFile;
+}): CatalogMember[] {
+  return elements
+    .map((member) => memberOf({ member, sourceFile }))
+    .filter((member): member is CatalogMember => member !== undefined);
+}
+
+function describeType({
+  typeNode,
+  sourceFile,
+  file,
+  index,
+}: {
+  typeNode: ts.TypeNode;
+  sourceFile: ts.SourceFile;
+  file: CatalogSourceFile;
+  index: TypeIndex;
+}): CatalogTypeInfo {
+  const text = collapse(typeNode.getText(sourceFile));
+  if (ts.isTypeLiteralNode(typeNode)) {
+    return {
+      text,
+      members: membersOfTypeElements({
+        elements: typeNode.members,
+        sourceFile,
+      }),
+    };
+  }
+  if (
+    ts.isTypeReferenceNode(typeNode) &&
+    ts.isIdentifier(typeNode.typeName)
+  ) {
+    const found = index.find({
+      name: typeNode.typeName.text,
+      fromPath: file.path,
+      fromPackage: file.packageName,
+    });
+    if (found !== undefined) {
+      const { node, sourceFile: declarationFile } = found;
+      const base = {
+        text,
+        declaredAs: node.name.text,
+        declaredIn: found.file.packageName,
+      };
+      if (ts.isInterfaceDeclaration(node)) {
+        const extendsText = node.heritageClauses
+          ?.map((clause) => collapse(clause.getText(declarationFile)))
+          .join(" ");
+        return {
+          ...base,
+          ...(extendsText === undefined || extendsText === ""
+            ? {}
+            : { extendsText }),
+          members: membersOfTypeElements({
+            elements: node.members,
+            sourceFile: declarationFile,
+          }),
+        };
+      }
+      if (ts.isTypeLiteralNode(node.type)) {
+        return {
+          ...base,
+          members: membersOfTypeElements({
+            elements: node.type.members,
+            sourceFile: declarationFile,
+          }),
+        };
+      }
+      return { ...base, members: [] };
+    }
+  }
+  return { text, members: [] };
+}
+
+/**
+ * Finds every `createSlot` / `createExtensionPoint` definition bound to an
+ * exported const. A definition without JSDoc, or with an id that is not a
+ * string literal, is a problem: the catalog never renders a blank description.
+ * A definition re-exported elsewhere (`export { X } from`) is reported once,
+ * at the file that defines it.
+ */
+export function extractCatalog({
+  files,
+}: {
+  files: readonly CatalogSourceFile[];
+}): ExtractResult {
+  const index = createTypeIndex({ files });
+  const entries: CatalogEntry[] = [];
+  const problems: CatalogProblem[] = [];
+
+  for (const file of files) {
+    if (!DEFINITION_CALL_PATTERN.test(file.text)) continue;
+    const sourceFile = ts.createSourceFile(
+      file.path,
+      file.text,
+      ts.ScriptTarget.Latest,
+      true,
+      scriptKindOf(file.path),
+    );
+    const exportedByList = exportedLocalNames({ sourceFile });
+
+    for (const statement of sourceFile.statements) {
+      if (!ts.isVariableStatement(statement)) continue;
+      const statementExported = hasExportModifier({ node: statement });
+      for (const declaration of statement.declarationList.declarations) {
+        if (
+          !ts.isIdentifier(declaration.name) ||
+          declaration.initializer === undefined ||
+          !ts.isCallExpression(declaration.initializer) ||
+          !ts.isIdentifier(declaration.initializer.expression)
+        ) {
+          continue;
+        }
+        const kind = CALL_KINDS[declaration.initializer.expression.text];
+        if (kind === undefined) continue;
+        const name = declaration.name.text;
+        if (!statementExported && !exportedByList.has(name)) continue;
+
+        const call = declaration.initializer;
+        const line = lineOf({ sourceFile, node: declaration });
+        const idArgument = call.arguments[0];
+        const id =
+          stringLiteralValue({ node: idArgument }) ??
+          (idArgument !== undefined && ts.isIdentifier(idArgument)
+            ? resolveStringConst({ name: idArgument.text, file, files })
+            : undefined);
+        if (id === undefined) {
+          problems.push({
+            file: file.path,
+            line,
+            message: `${name}: the id passed to ${declaration.initializer.expression.text}() must be a string literal or a const bound to one`,
+          });
+          continue;
+        }
+        const paragraphs = leadingJsDocParagraphs({
+          sourceFile,
+          node: statement,
+        });
+        const description = paragraphs[0];
+        if (description === undefined || description === "") {
+          problems.push({
+            file: file.path,
+            line,
+            message: `${name} ("${id}") has no JSDoc: describe what it is for in one sentence`,
+          });
+          continue;
+        }
+
+        const typeArguments = call.typeArguments ?? [];
+        const [typeNode, metadataNode] = typeArguments;
+        entries.push({
+          kind,
+          name,
+          id,
+          packageName: file.packageName,
+          file: file.path,
+          line,
+          description,
+          ...(typeNode === undefined
+            ? {}
+            : {
+                type: describeType({ typeNode, sourceFile, file, index }),
+              }),
+          ...(metadataNode === undefined
+            ? {}
+            : {
+                metadataType: describeType({
+                  typeNode: metadataNode,
+                  sourceFile,
+                  file,
+                  index,
+                }),
+              }),
+        });
+      }
+    }
+  }
+
+  const seen = new Map<string, CatalogEntry>();
+  for (const entry of entries) {
+    const key = `${entry.kind}:${entry.id}`;
+    const previous = seen.get(key);
+    if (previous !== undefined) {
+      problems.push({
+        file: entry.file,
+        line: entry.line,
+        message: `${entry.name}: ${entry.kind} id "${entry.id}" is already defined by ${previous.name} at ${previous.file}:${previous.line}`,
+      });
+    }
+    seen.set(key, entry);
+  }
+
+  return {
+    entries: entries.toSorted(compareEntries),
+    problems: problems.toSorted(
+      (a, b) => a.file.localeCompare(b.file) || a.line - b.line,
+    ),
+  };
+}
+
+/** Plugin a package belongs to: `@checkstack/catalog-common` -> `catalog`. */
+export function groupOfPackage({ packageName }: { packageName: string }): string {
+  const bare = packageName.replace(/^@checkstack\//, "");
+  return bare.replace(/-(common|frontend|backend)$/, "");
+}
+
+function compareEntries(a: CatalogEntry, b: CatalogEntry): number {
+  const groupA = groupOfPackage({ packageName: a.packageName });
+  const groupB = groupOfPackage({ packageName: b.packageName });
+  return (
+    groupA.localeCompare(groupB) ||
+    a.kind.localeCompare(b.kind) ||
+    a.id.localeCompare(b.id) ||
+    a.name.localeCompare(b.name)
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Rendering
+// ---------------------------------------------------------------------------
+
+/** Generated pages live here, relative to `docs/src/content/docs/`. */
+export const CATALOG_INDEX_PAGE = "developer-guide/reference/extension-catalog.md";
+export const CATALOG_PAGE_DIR = "developer-guide/reference/extension-catalog";
+
+/**
+ * Per-page budget: the docs index truncates a page at 24 KB (see
+ * `DOCS_CONTENT_MAX_BYTES` in `scripts/generate-docs-index.ts`). A catalog page
+ * over this would be cut off for the AI assistant, so the generator fails.
+ */
+export const CATALOG_PAGE_MAX_BYTES = 22 * 1024;
+
+/** Escape prose for a Markdown (not MDX) page: `<`, `|` and `*`-free text outside code spans. */
+export function escapeProse({ text }: { text: string }): string {
+  return text
+    .split(/(`[^`]*`)/)
+    .map((part, i) =>
+      i % 2 === 1
+        ? part
+        : part
+            .replaceAll("<", "&lt;")
+            .replaceAll(">", "&gt;")
+            .replaceAll("|", String.raw`\|`),
+    )
+    .join("");
+}
+
+const PAGE_PATH = "/checkstack/developer-guide/reference/extension-catalog";
+
+function pageSlug({ group }: { group: string }): string {
+  return group.replaceAll(/[^a-z0-9-]/gi, "-").toLowerCase();
+}
+
+function frontmatter({
+  title,
+  description,
+}: {
+  title: string;
+  description: string;
+}): string {
+  return `---\ntitle: ${JSON.stringify(title)}\ndescription: ${JSON.stringify(description)}\n---\n`;
+}
+
+function renderMembersBlock({
+  info,
+  label,
+}: {
+  info: CatalogTypeInfo;
+  label: string;
+}): string[] {
+  if (info.members.length === 0) return [];
+  const heading =
+    info.declaredAs === undefined
+      ? label
+      : `${label} (\`${info.declaredAs}\`${
+          info.extendsText === undefined ? "" : `, ${info.extendsText}`
+        })`;
+  const lines = ["", `${heading}:`, "", "```ts"];
+  for (const member of info.members) {
+    if (member.description !== undefined) {
+      lines.push(`/** ${member.description} */`);
+    }
+    lines.push(`${member.signature};`);
+  }
+  lines.push("```");
+  return lines;
+}
+
+/** The `// props:` hint of a slot example, derived from the context type. */
+function contextHint({ entry }: { entry: CatalogEntry }): string {
+  const text = entry.type?.text;
+  if (text === undefined || text === "undefined") {
+    return "renders without props";
+  }
+  if (text.length <= 70 && !text.includes("\n")) return `props: ${text}`;
+  return "props: the context type above";
+}
+
+export function renderUsageExample({ entry }: { entry: CatalogEntry }): string {
+  if (entry.kind === "slot") {
+    const hasMetadata =
+      entry.metadataType !== undefined && entry.metadataType.text !== "undefined";
+    const lines = [
+      "```tsx",
+      `import { createSlotExtension } from "@checkstack/frontend-api";`,
+      `import { ${entry.name} } from "${entry.packageName}";`,
+      "",
+      "// in createFrontendPlugin({ extensions: [...] })",
+      `createSlotExtension(${entry.name}, {`,
+      `  id: "<your-plugin>.<what-it-adds>",`,
+      `  component: MyComponent, // ${contextHint({ entry })}`,
+    ];
+    if (hasMetadata) {
+      lines.push(
+        `  metadata: { /* ${entry.metadataType?.text.length !== undefined && entry.metadataType.text.length <= 60 ? entry.metadataType.text : "the metadata type above"} */ },`,
+      );
+    }
+    lines.push("});", "```");
+    return lines.join("\n");
+  }
+
+  const method = entry.type?.members.find((member) => member.isMethod);
+  const lines = [
+    "```ts",
+    `import { ${entry.name} } from "${entry.packageName}";`,
+    "",
+    // Contributions go in `init`: the loader refuses `getExtensionPoint` while
+    // `register()` itself runs (see plugin-loader.ts).
+    "// in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })",
+    "// (never in register() itself: getExtensionPoint is refused there)",
+  ];
+  if (method === undefined) {
+    lines.push(
+      `const point = env.getExtensionPoint(${entry.name});`,
+      "// read the interface above for what to call on it",
+    );
+  } else {
+    lines.push(
+      `env.getExtensionPoint(${entry.name}).${method.name}(/* ${paramsHint({ method })} */);`,
+    );
+  }
+  lines.push("```");
+  return lines.join("\n");
+}
+
+function paramsHint({ method }: { method: CatalogMember }): string {
+  const open = method.signature.indexOf("(");
+  if (open === -1) return "see the interface above";
+  let depth = 0;
+  for (let i = open; i < method.signature.length; i += 1) {
+    const char = method.signature[i];
+    if (char === "(") depth += 1;
+    if (char === ")") {
+      depth -= 1;
+      if (depth === 0) {
+        const params = method.signature.slice(open + 1, i).trim();
+        return params === "" || params.length > 90
+          ? "see the signature above"
+          : params;
+      }
+    }
+  }
+  return "see the signature above";
+}
+
+function renderEntry({ entry }: { entry: CatalogEntry }): string {
+  const lines = [
+    `### \`${entry.id}\``,
+    "",
+    escapeProse({ text: entry.description }),
+    "",
+    `- Export: \`${entry.name}\` from \`${entry.packageName}\``,
+    `- Defined in: \`${entry.file}\``,
+  ];
+  if (entry.type !== undefined) {
+    lines.push(
+      `- ${entry.kind === "slot" ? "Context" : "Interface"}: \`${entry.type.text}\``,
+    );
+  }
+  if (entry.metadataType !== undefined && entry.metadataType.text !== "undefined") {
+    lines.push(`- Metadata: \`${entry.metadataType.text}\``);
+  }
+  if (entry.type !== undefined) {
+    lines.push(
+      ...renderMembersBlock({
+        info: entry.type,
+        label: entry.kind === "slot" ? "Context" : "Interface",
+      }),
+    );
+  }
+  if (entry.metadataType !== undefined && entry.metadataType.text !== "undefined") {
+    lines.push(
+      ...renderMembersBlock({ info: entry.metadataType, label: "Metadata" }),
+    );
+  }
+  lines.push("", "Usage:", "", renderUsageExample({ entry }));
+  return lines.join("\n");
+}
+
+/** Rendered pages keyed by path relative to `docs/src/content/docs/`. */
+export function renderCatalogPages({
+  entries,
+}: {
+  entries: readonly CatalogEntry[];
+}): Map<string, string> {
+  const pages = new Map<string, string>();
+  const groups = new Map<string, CatalogEntry[]>();
+  for (const entry of entries) {
+    const group = groupOfPackage({ packageName: entry.packageName });
+    const list = groups.get(group) ?? [];
+    list.push(entry);
+    groups.set(group, list);
+  }
+  const sortedGroups = [...groups.keys()].toSorted();
+
+  for (const group of sortedGroups) {
+    const groupEntries = groups.get(group) ?? [];
+    const slots = groupEntries.filter((e) => e.kind === "slot");
+    const points = groupEntries.filter((e) => e.kind === "extension-point");
+    const packages = [
+      ...new Set(groupEntries.map((e) => e.packageName)),
+    ].toSorted();
+    const body = [
+      frontmatter({
+        title: `Extension catalog: ${group}`,
+        description: `Slots and extension points defined by the ${group} plugin: ids, contexts, interfaces and usage examples.`,
+      }),
+      `Slots and extension points owned by ${packages.map((p) => `\`${p}\``).join(", ")}. This page is generated from the source; see the [extension catalog](${PAGE_PATH}/) for all plugins.`,
+    ];
+    if (slots.length > 0) {
+      body.push(
+        "",
+        "## Frontend slots",
+        "",
+        slots.map((entry) => renderEntry({ entry })).join("\n\n"),
+      );
+    }
+    if (points.length > 0) {
+      body.push(
+        "",
+        "## Backend extension points",
+        "",
+        points.map((entry) => renderEntry({ entry })).join("\n\n"),
+      );
+    }
+    pages.set(`${CATALOG_PAGE_DIR}/${pageSlug({ group })}.md`, `${body.join("\n")}\n`);
+  }
+
+  const indexLines = [
+    frontmatter({
+      title: "Extension catalog",
+      description:
+        "Every frontend slot and backend extension point in Checkstack: id, owning package, context or interface, and where to find a usage example.",
+    }),
+    "Every place a plugin can plug into Checkstack. Frontend **slots** are filled with React components (`createSlotExtension`); backend **extension points** are filled in a plugin's `register(env)` (`env.getExtensionPoint(...)`). This catalog is generated from the source by `bun run generate:extension-catalog`, so it always matches the code. Each plugin has its own page with the full context or interface, the owning file and a usage example.",
+    "",
+    "See [Frontend plugins](/checkstack/developer-guide/frontend/plugins/) and [Backend plugins](/checkstack/developer-guide/backend/plugins/) for how plugins are structured.",
+  ];
+  const slotEntries = entries.filter((e) => e.kind === "slot");
+  const pointEntries = entries.filter((e) => e.kind === "extension-point");
+  for (const [title, list] of [
+    ["Frontend slots", slotEntries],
+    ["Backend extension points", pointEntries],
+  ] as const) {
+    indexLines.push("", `## ${title}`);
+    let currentGroup = "";
+    for (const entry of list) {
+      const group = groupOfPackage({ packageName: entry.packageName });
+      if (group !== currentGroup) {
+        currentGroup = group;
+        indexLines.push(
+          "",
+          `### [${group}](${PAGE_PATH}/${pageSlug({ group })}/)`,
+          "",
+        );
+      }
+      indexLines.push(
+        `- \`${entry.id}\` (\`${entry.packageName}\`): ${escapeProse({ text: firstSentence({ text: entry.description }) })}`,
+      );
+    }
+  }
+  pages.set(CATALOG_INDEX_PAGE, `${indexLines.join("\n")}\n`);
+  return pages;
+}
+
+/** Pages whose bytes exceed the docs-index per-page budget. */
+export function oversizedPages({
+  pages,
+}: {
+  pages: ReadonlyMap<string, string>;
+}): { path: string; bytes: number }[] {
+  return [...pages.entries()]
+    .map(([path, content]) => ({
+      path,
+      bytes: new TextEncoder().encode(content).length,
+    }))
+    .filter((page) => page.bytes > CATALOG_PAGE_MAX_BYTES)
+    .toSorted((a, b) => a.path.localeCompare(b.path));
+}

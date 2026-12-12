@@ -14,12 +14,6 @@ describe("auditProcedureAiExposure", () => {
     ).toEqual([]);
   });
 
-  it("flags missing ai on exposed user types", () => {
-    for (const userType of ["public", "authenticated", "user"] as const) {
-      expect(auditProcedureAiExposure({ meta: { userType } })).toHaveLength(1);
-    }
-  });
-
   it("accepts a valid exposure", () => {
     expect(
       auditProcedureAiExposure({
@@ -45,7 +39,7 @@ describe("auditProcedureAiExposure", () => {
     expect(problems).toHaveLength(2);
   });
 
-  it("requires a non-empty exclude reason and coveredBy", () => {
+  it("requires a non-empty exclude reason and a handTool ref", () => {
     expect(
       auditProcedureAiExposure({
         meta: { userType: "user", ai: { exclude: "" } },
@@ -58,7 +52,7 @@ describe("auditProcedureAiExposure", () => {
     ).toEqual([]);
     expect(
       auditProcedureAiExposure({
-        meta: { userType: "user", ai: { coveredBy: "" } },
+        meta: { userType: "user", ai: { handTool: {} as never } },
       }),
     ).toHaveLength(1);
   });
@@ -79,7 +73,14 @@ describe("auditContractAiExposure", () => {
   it("reports one gap per offending procedure", () => {
     const gaps = auditContractAiExposure({
       procedures: new Map([
-        ["a", { userType: "user", operationType: "query" }],
+        [
+          "a",
+          {
+            userType: "user",
+            operationType: "query",
+            ai: { effect: "read", description: "" },
+          },
+        ],
         [
           "b",
           {

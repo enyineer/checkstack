@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { RefreshIntervalSchema, ResourceIdSchema, TimeRangeSchema } from "@checkstack/common";
 
 // =============================================================================
 // LIMITS
@@ -12,34 +13,6 @@ export const DASHBOARD_MAX_PANELS = 100;
 export const DASHBOARD_MAX_QUERIES_PER_PANEL = 10;
 /** Max panel height in grid rows. */
 export const DASHBOARD_MAX_PANEL_HEIGHT = 60;
-
-// =============================================================================
-// TIME RANGE
-// =============================================================================
-
-/**
- * A time expression: either an absolute ISO timestamp or a Grafana-style
- * relative expression anchored at `now`, e.g. `now`, `now-6h`, `now-7d`.
- * Supported units: s, m, h, d, w.
- */
-export const TimeExpressionSchema = z
-  .string()
-  .trim()
-  .min(1)
-  .max(64)
-  .refine(
-    (v) => /^now(-\d+[smhdw])?$/.test(v) || !Number.isNaN(Date.parse(v)),
-    { message: "Must be 'now', 'now-<n><s|m|h|d|w>' or an ISO timestamp" },
-  );
-
-export const TimeRangeSchema = z.object({
-  from: TimeExpressionSchema,
-  to: TimeExpressionSchema,
-});
-export type TimeRange = z.infer<typeof TimeRangeSchema>;
-
-/** Auto-refresh interval in seconds; 0 disables auto-refresh. */
-export const RefreshIntervalSchema = z.number().int().min(0).max(86_400);
 
 // =============================================================================
 // PANELS
@@ -63,7 +36,7 @@ export type GridPos = z.infer<typeof GridPosSchema>;
 export const PanelQuerySchema = z.object({
   /** Stable id within the panel (A, B, C, ... by convention). */
   refId: z.string().trim().min(1).max(16),
-  dataSourceId: z.string().trim().min(1).max(128),
+  dataSourceId: ResourceIdSchema,
   query: z.record(z.string(), z.unknown()).default({}),
   /** Optional legend/series name override for this query's series. */
   legend: z.string().trim().max(200).optional(),
@@ -74,7 +47,7 @@ export const PanelQuerySchema = z.object({
    * (it defaults to the dashboard's system); required in practice on a global
    * dashboard, which has no system of its own.
    */
-  systemId: z.string().trim().min(1).max(128).optional(),
+  systemId: ResourceIdSchema.optional(),
 });
 export type PanelQuery = z.infer<typeof PanelQuerySchema>;
 
@@ -131,7 +104,7 @@ export const PanelListSchema = z
 export const DashboardVisibilitySchema = z.enum(["team", "authenticated", "roles", "public"]);
 export type DashboardVisibility = z.infer<typeof DashboardVisibilitySchema>;
 
-const VisibleRoleIdsSchema = z.array(z.string().trim().min(1).max(128)).max(50);
+const VisibleRoleIdsSchema = z.array(ResourceIdSchema).max(50);
 
 export const DashboardSummarySchema = z.object({
   id: z.string(),
@@ -165,14 +138,17 @@ export const CreateDashboardInputSchema = z.object({
   systemId: z
     .string()
     .min(1)
+    .max(200)
     .optional()
     .describe(
-      "The catalog system the dashboard belongs to. Omit for a global dashboard (for example a home dashboard) whose panels each pick their own system.",
+      "The catalog system the dashboard belongs to. Omit for a global dashboard (for example an overview pinned to Home) whose panels each pick their own system.",
     ),
   title: TitleSchema.describe("Dashboard title"),
-  description: DescriptionSchema.optional(),
-  tags: TagsSchema.default([]),
-  panels: PanelListSchema.default([]),
+  description: DescriptionSchema.optional().describe("What the dashboard shows"),
+  tags: TagsSchema.default([]).describe("Short labels for filtering"),
+  panels: PanelListSchema.default([]).describe(
+    "The panels of the dashboard, placed on the 24-column grid",
+  ),
   visibility: DashboardVisibilitySchema.default("authenticated").describe(
     "Who can view it besides its teams: team, authenticated, roles or public",
   ),
@@ -187,19 +163,36 @@ export const CreateDashboardInputSchema = z.object({
    * Optional owning team for the create-mode team-ownership middleware
    * (`instanceAccess.create.teamIdParam`). Not persisted by the handler.
    */
-  teamId: z.string().optional(),
+  teamId: z
+    .string()
+    .min(1)
+    .max(200)
+    .optional()
+    .describe(
+      "Id of the team that owns the new dashboard. Required for callers who hold a team grant instead of the global rule.",
+    ),
 });
 export type CreateDashboardInput = z.infer<typeof CreateDashboardInputSchema>;
 
 export const UpdateDashboardInputSchema = z.object({
-  id: z.string().min(1),
-  title: TitleSchema.optional(),
-  description: DescriptionSchema.nullable().optional(),
-  tags: TagsSchema.optional(),
-  panels: PanelListSchema.optional(),
-  settings: DashboardSettingsSchema.optional(),
-  visibility: DashboardVisibilitySchema.optional(),
-  visibleRoleIds: VisibleRoleIdsSchema.optional(),
+  id: ResourceIdSchema.describe("Id of the dashboard to change."),
+  title: TitleSchema.optional().describe("New dashboard title"),
+  description: DescriptionSchema.nullable()
+    .optional()
+    .describe("New description, or null to clear it"),
+  tags: TagsSchema.optional().describe("New tags (replace the old ones)"),
+  panels: PanelListSchema.optional().describe(
+    "New panels (replace the whole layout)",
+  ),
+  settings: DashboardSettingsSchema.optional().describe(
+    "New default time range and refresh interval",
+  ),
+  visibility: DashboardVisibilitySchema.optional().describe(
+    "Who can view it besides its teams: team, authenticated, roles or public",
+  ),
+  visibleRoleIds: VisibleRoleIdsSchema.optional().describe(
+    "Role ids that may view it when visibility is roles",
+  ),
 });
 export type UpdateDashboardInput = z.infer<typeof UpdateDashboardInputSchema>;
 
@@ -237,26 +230,40 @@ export function toDashboardExport({
 }
 
 // =============================================================================
-// HOME DASHBOARD
+// HOME PINS
 // =============================================================================
 
-/**
- * Where the caller's home dashboard came from: their own choice, the
- * organization-wide default, or neither (the built-in default layout).
- */
-export const HomeDashboardSourceSchema = z.enum(["user", "global", "default"]);
-export type HomeDashboardSource = z.infer<typeof HomeDashboardSourceSchema>;
+/** Hard cap on dashboards pinned to Home per list (yours or the default). */
+export const HOME_MAX_PINS = 20;
 
-export const HomeDashboardSchema = z.object({
-  source: HomeDashboardSourceSchema,
-  /** The caller's personal choice, if any (even when it is not readable). */
-  userDashboardId: z.string().nullable(),
-  /** The organization-wide home dashboard, if any. */
-  globalDashboardId: z.string().nullable(),
-  /** The resolved, readable home dashboard; null means the built-in default. */
-  dashboard: DashboardSchema.nullable(),
+/**
+ * Where the dashboards on the caller's Home come from: their own pin list
+ * (even an empty one), the organization's default pins (they never made their
+ * own), or neither (Home shows no dashboard).
+ */
+export const HomePinsSourceSchema = z.enum(["user", "global", "none"]);
+export type HomePinsSource = z.infer<typeof HomePinsSourceSchema>;
+
+export const HomePinsSchema = z.object({
+  source: HomePinsSourceSchema,
+  /**
+   * The dashboards Home shows below the triage list, in order. Pins the caller
+   * cannot open (any more) are left out.
+   */
+  dashboards: z.array(DashboardSummarySchema),
+  /** The organization's default pins the caller can open, in order. */
+  globalDashboards: z.array(DashboardSummarySchema),
 });
-export type HomeDashboard = z.infer<typeof HomeDashboardSchema>;
+export type HomePins = z.infer<typeof HomePinsSchema>;
+
+export const SetHomePinsInputSchema = z.object({
+  dashboardIds: z
+    .array(ResourceIdSchema)
+    .max(HOME_MAX_PINS)
+    .describe(
+      "Ids of the dashboards to pin, in the order Home shows them. Replaces the whole list; an empty list pins nothing.",
+    ),
+});
 
 // =============================================================================
 // WIDGET PANELS
@@ -280,4 +287,3 @@ export const WidgetPanelOptionsSchema = z.object({
    */
   height: z.enum(["auto", "fixed"]).default("auto"),
 });
-export type WidgetPanelOptions = z.infer<typeof WidgetPanelOptionsSchema>;

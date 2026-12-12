@@ -1,10 +1,16 @@
 import React from "react";
-import { usePluginClient, type SlotContext } from "@checkstack/frontend-api";
-import { SystemStateBadgesSlot } from "@checkstack/catalog-common";
+import {
+  readyData,
+  usePluginClient,
+  type SlotContext,
+} from "@checkstack/frontend-api";
+import {
+  SystemStateBadgesSlot,
+  systemBadgeOrderClass,
+} from "@checkstack/catalog-common";
 import { MaintenanceApi } from "../api";
 import { type MaintenanceWithSystems } from "@checkstack/maintenance-common";
 import { StatusBadge } from "@checkstack/ui";
-import { Wrench } from "lucide-react";
 import { useSystemBadgeDataOptional } from "@checkstack/dashboard-frontend";
 
 type Props = SlotContext<typeof SystemStateBadgesSlot>;
@@ -35,11 +41,12 @@ export const SystemMaintenanceBadge: React.FC<Props> = ({ system }) => {
     ? hasActiveMaintenance(providerData.maintenances)
     : false;
 
-  const { data: maintenances } =
-    maintenanceClient.getMaintenancesForSystem.useQuery(
-      { systemId: system?.id ?? "" },
-      { enabled: !badgeData && !!system?.id }
-    );
+  const read = maintenanceClient.getMaintenancesForSystem.useGatedQuery(
+    { systemId: system?.id ?? "" },
+    { enabled: !badgeData && !!system?.id }
+  );
+  // A badge only signals a present window; no badge for a failed read.
+  const maintenances = readyData(read);
 
   const localHasActive = maintenances
     ? hasActiveMaintenance(maintenances)
@@ -48,5 +55,12 @@ export const SystemMaintenanceBadge: React.FC<Props> = ({ system }) => {
   const hasActive = badgeData ? providerHasActive : localHasActive;
 
   if (!hasActive) return;
-  return <StatusBadge tone="info" icon={Wrench} label="Under maintenance" />;
+  return (
+    <StatusBadge
+      status="maintenance"
+      size="sm"
+      label="Under maintenance"
+      className={systemBadgeOrderClass({ status: "maintenance" })}
+    />
+  );
 };

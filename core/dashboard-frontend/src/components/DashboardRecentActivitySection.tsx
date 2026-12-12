@@ -1,11 +1,15 @@
 import React, { useState } from "react";
-import { usePluginClient } from "@checkstack/frontend-api";
+import { accessApiRef, useApi, usePluginClient } from "@checkstack/frontend-api";
 import { CatalogApi } from "@checkstack/catalog-common";
 import { SectionHeader, TerminalFeed, type TerminalEntry } from "@checkstack/ui";
 import { Terminal } from "lucide-react";
-import { HEALTH_CHECK_RUN_COMPLETED } from "@checkstack/healthcheck-common";
+import {
+  HEALTH_CHECK_RUN_COMPLETED,
+  HealthCheckApi,
+} from "@checkstack/healthcheck-common";
 import { useSignal } from "@checkstack/signal-frontend";
 import { buildRunActivityContent } from "../logic/recentActivity";
+import { sectionAccess } from "../logic/sectionAccess";
 
 const MAX_TERMINAL_ENTRIES = 8;
 
@@ -38,13 +42,24 @@ const statusToVariant = (
  */
 export const DashboardRecentActivitySection: React.FC = () => {
   const catalogClient = usePluginClient(CatalogApi);
+  const accessApi = useApi(accessApiRef);
+  // The feed shows health-check results: hidden from a visitor (e.g. an
+  // anonymous one) whose role lacks the health check status rule.
+  // Derived from the status procedure (keyed by system), so a team-scoped
+  // user with a grant on some systems sees their systems' results too.
+  const statusAccess = accessApi.useProcedureAccess(
+    HealthCheckApi.contract.getBulkSystemHealthStatus,
+  );
   const [terminalEntries, setTerminalEntries] = useState<TerminalEntry[]>([]);
 
-  const { data: entitiesData } = catalogClient.getEntities.useQuery(
+  // Only decides whether the feed is worth showing (no systems: no feed). It
+  // renders no empty state, so a read that is not ready just hides the feed.
+  const entities = catalogClient.getEntities.useGatedQuery(
     {},
     { staleTime: 30_000 },
   );
-  const systemsCount = entitiesData?.systems.length ?? 0;
+  const systemsCount =
+    entities.state === "ready" ? entities.data.systems.length : 0;
 
   useSignal(
     HEALTH_CHECK_RUN_COMPLETED,
@@ -76,6 +91,7 @@ export const DashboardRecentActivitySection: React.FC = () => {
     },
   );
 
+  if (sectionAccess(statusAccess) !== "shown") return null;
   if (systemsCount === 0) return null;
 
   return (

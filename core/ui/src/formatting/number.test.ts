@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { formatBytes, formatNumber, formatPercent } from "./number";
+import { formatBytes, formatNumber, formatPercent, formatShare } from "./number";
 
 describe("formatNumber", () => {
   test("adds thousands separators for large numbers", () => {
@@ -99,5 +99,32 @@ describe("formatPercent", () => {
   test("returns empty string for non-finite input", () => {
     expect(formatPercent(Number.NaN)).toBe("");
     expect(formatPercent(Number.POSITIVE_INFINITY)).toBe("");
+  });
+});
+
+describe("formatShare", () => {
+  test("never shows 0% for a non-zero share", () => {
+    expect(formatShare({ fraction: 132 / 262_000 })).toBe("<0.1%");
+    expect(formatShare({ fraction: 0.00001 })).toBe("<0.1%");
+    expect(formatShare({ fraction: 0 })).toBe("0%");
+  });
+
+  test("keeps one decimal for small shares and whole numbers above 10%", () => {
+    expect(formatShare({ fraction: 0.004 })).toBe("0.4%");
+    expect(formatShare({ fraction: 0.053 })).toBe("5.3%");
+    expect(formatShare({ fraction: 0.05 })).toBe("5%");
+    expect(formatShare({ fraction: 0.5 })).toBe("50%");
+    expect(formatShare({ fraction: 0.987 })).toBe("99%");
+  });
+
+  test("never rounds a partial share up to 100%", () => {
+    expect(formatShare({ fraction: 0.99996 })).toBe(">99.9%");
+    expect(formatShare({ fraction: 1 })).toBe("100%");
+  });
+
+  test("clamps and handles non-finite input", () => {
+    expect(formatShare({ fraction: 1.4 })).toBe("100%");
+    expect(formatShare({ fraction: -1 })).toBe("0%");
+    expect(formatShare({ fraction: Number.NaN })).toBe("");
   });
 });

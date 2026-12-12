@@ -80,11 +80,9 @@ import {
   usePluginClient,
   useQueryClient,
 } from "@checkstack/frontend-api";
-import { toastError, useToast } from "@checkstack/ui";
 import { NotificationApi } from "@checkstack/notification-common";
 
 const queryClient = useQueryClient();
-const toast = useToast();
 const notificationClient = usePluginClient(NotificationApi);
 
 // Same query key the loader uses below.
@@ -94,8 +92,10 @@ const notificationsKey = [
 ] as const;
 
 const markAsRead = notificationClient.markAsRead.useMutation({
+  // The rollback below explains the UI; the toast explains why.
+  toast: { fail: "Failed to mark as read" },
   // 1. Cancel + snapshot + patch.
-  onMutate: async ({ notificationId }) => {
+  onMutate: async ({ id }) => {
     await queryClient.cancelQueries({ queryKey: notificationsKey });
     const previous = queryClient.getQueryData<NotificationsPage>(
       notificationsKey,
@@ -104,18 +104,17 @@ const markAsRead = notificationClient.markAsRead.useMutation({
       queryClient.setQueryData<NotificationsPage>(notificationsKey, {
         ...previous,
         notifications: previous.notifications.map((n) =>
-          n.id === notificationId ? { ...n, isRead: true } : n,
+          n.id === id ? { ...n, isRead: true } : n,
         ),
       });
     }
     return { previous };
   },
   // 2. Roll back from the snapshot.
-  onError: (error, _vars, ctx) => {
+  onError: (_error, _vars, ctx) => {
     if (ctx?.previous) {
       queryClient.setQueryData(notificationsKey, ctx.previous);
     }
-    toastError(toast, "Failed to mark as read", error);
   },
   // 3. Reconcile with server truth either way.
   onSettled: () => {
@@ -149,9 +148,9 @@ const markAsRead = notificationClient.markAsRead.useMutation({
 - **Suppress success toasts.** The user clicked "mark as read" and
   the row faded - that's the feedback. A toast on top is noise.
 - **Keep error toasts.** The rollback alone tells the user "the UI
-  is back where it was" but not why. `toastError(toast, "...", err)`
-  is the right shape (see [List & Query States](/checkstack/developer-guide/frontend/list-states/)
-  for the `toastError` helper).
+  is back where it was" but not why. `toast: { fail: "..." }`
+  is the right shape: set `toast: { fail }` on the mutation (see
+  [Plugin UX hooks](/checkstack/developer-guide/frontend/plugin-ux-hooks/)).
 
 ## The query-key gotcha
 
@@ -188,13 +187,13 @@ input `{ limit: 20, offset: 0, unreadOnly: false }`, the key is:
 > a filter), the query key changes too. Either capture the live
 > input in the same component as the mutation (so both sides agree)
 > or compose the key once via a `useMemo` and share it between the
-> `useQuery` call and the mutation.
+> `useGatedQuery` call and the mutation.
 
 When the loader uses paging/filter state, build the key from the
-same state variables the `useQuery` reads, in the same render. The
+same state variables the `useGatedQuery` reads, in the same render. The
 two call sites currently using this pattern do exactly that - see
 `core/notification-frontend/src/pages/NotificationsPage.tsx` and
-`core/healthcheck-frontend/src/pages/HealthCheckConfigPage.tsx`.
+`core/healthcheck-frontend/src/pages/HealthChecksPage.tsx`.
 
 ## What auto-invalidation still does
 

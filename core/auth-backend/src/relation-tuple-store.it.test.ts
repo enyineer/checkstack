@@ -2,7 +2,7 @@
  * Integration tests for RelationTupleStore.hasAnyTypeGrant against a REAL
  * Postgres, exercising the actual SQL WHERE clause (which the mocked-DB unit
  * tests in teams.test.ts cannot). This is the coverage that proves a real team
- * grant authorizes the `typeScoped` utility endpoints: a viewer/editor/owner
+ * grant authorizes the `type-scoped` utility endpoints: a viewer/editor/owner
  * grant on a concrete object satisfies read; a type-level `creator` grant
  * satisfies the gate only when `includeCreator` is set (the create-first path);
  * and an unrelated team is denied.
@@ -11,22 +11,28 @@
  * skipped in the default `bun test` run, matching the other *.it.test.ts here.
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "bun:test";
-import { drizzle } from "drizzle-orm/node-postgres";
-import { Pool } from "pg";
-import type { SafeDatabase } from "@checkstack/backend-api";
+import { fileURLToPath } from "node:url";
+import { dirname, resolve } from "node:path";
+import {
+  isIntegrationEnabled,
+  withTestDb,
+  type TestDb,
+} from "@checkstack/test-utils-backend";
+import type { Pool } from "pg";
 import * as schema from "./schema";
 import { RelationTupleStore } from "./relation-tuple-store";
 
-const PG_URL =
-  process.env.CHECKSTACK_IT_PG_URL ??
-  "postgres://postgres:postgres@localhost:5432/postgres";
-const SCHEMA = "rts_it_hasanytypegrant";
+const migrationsFolder = resolve(
+  dirname(fileURLToPath(import.meta.url)),
+  "..",
+  "drizzle",
+);
 
 const TYPE = "healthcheck.healthcheck";
 const TEAM = "team-1";
 const OTHER_TEAM = "team-2";
 
-let admin: Pool;
+let testDb: TestDb<typeof schema>;
 let pool: Pool;
 let store: RelationTupleStore;
 
@@ -40,49 +46,29 @@ interface TupleRow {
 
 async function insertTuple(row: TupleRow): Promise<void> {
   await pool.query(
-    `INSERT INTO "${SCHEMA}".relation_tuple
+    `INSERT INTO relation_tuple
        (object_type, object_id, relation, subject_type, subject_id)
      VALUES ($1, $2, $3, $4, $5)`,
     [row.objectType, row.objectId, row.relation, row.subjectType, row.subjectId],
   );
 }
 
-describe.skipIf(!process.env.CHECKSTACK_IT)(
+describe.skipIf(!isIntegrationEnabled())(
   "RelationTupleStore.hasAnyTypeGrant (shared Postgres)",
   () => {
     beforeAll(async () => {
-      admin = new Pool({ connectionString: PG_URL });
-      await admin.query(`DROP SCHEMA IF EXISTS "${SCHEMA}" CASCADE`);
-      await admin.query(`CREATE SCHEMA "${SCHEMA}"`);
-      await admin.query(
-        `CREATE TABLE "${SCHEMA}".relation_tuple (
-          object_type text NOT NULL,
-          object_id text NOT NULL,
-          relation text NOT NULL,
-          subject_type text NOT NULL,
-          subject_id text NOT NULL,
-          created_at timestamp NOT NULL DEFAULT now(),
-          PRIMARY KEY (object_type, object_id, relation, subject_type, subject_id)
-        )`,
-      );
-      pool = new Pool({
-        connectionString: PG_URL,
-        options: `-c search_path=${SCHEMA}`,
-      });
-      const db = drizzle(pool, {
-        schema,
-      }) as unknown as SafeDatabase<typeof schema>;
+      testDb = await withTestDb({ schema, migrationsFolder });
+      pool = testDb.pool;
+      const db = testDb.db;
       store = new RelationTupleStore(db);
     });
 
     afterAll(async () => {
-      await pool?.end();
-      await admin.query(`DROP SCHEMA IF EXISTS "${SCHEMA}" CASCADE`);
-      await admin.end();
+      await testDb?.dispose();
     });
 
     beforeEach(async () => {
-      await pool.query(`TRUNCATE "${SCHEMA}".relation_tuple`);
+      await pool.query(`TRUNCATE relation_tuple`);
     });
 
     it("denies when the caller belongs to no teams", async () => {
@@ -165,7 +151,7 @@ describe.skipIf(!process.env.CHECKSTACK_IT)(
         }),
       ).toBe(false);
 
-      // typeScoped gate: the create-first path must be authorized.
+      // type-scoped gate: the create-first path must be authorized.
       expect(
         await store.hasAnyTypeGrant({
           objectType: TYPE,
@@ -229,52 +215,31 @@ describe.skipIf(!process.env.CHECKSTACK_IT)(
  * count, or the sibling gate would leak create authority to mere instance
  * managers.
  */
-describe.skipIf(!process.env.CHECKSTACK_IT)(
+describe.skipIf(!isIntegrationEnabled())(
   "RelationTupleStore.creatorTeamIds (shared Postgres)",
   () => {
-    let admin2: Pool;
+    let testDb2: TestDb<typeof schema>;
     let pool2: Pool;
     let store2: RelationTupleStore;
-    const SCHEMA2 = "rts_it_creatorteamids";
 
     beforeAll(async () => {
-      admin2 = new Pool({ connectionString: PG_URL });
-      await admin2.query(`DROP SCHEMA IF EXISTS "${SCHEMA2}" CASCADE`);
-      await admin2.query(`CREATE SCHEMA "${SCHEMA2}"`);
-      await admin2.query(
-        `CREATE TABLE "${SCHEMA2}".relation_tuple (
-          object_type text NOT NULL,
-          object_id text NOT NULL,
-          relation text NOT NULL,
-          subject_type text NOT NULL,
-          subject_id text NOT NULL,
-          created_at timestamp NOT NULL DEFAULT now(),
-          PRIMARY KEY (object_type, object_id, relation, subject_type, subject_id)
-        )`,
-      );
-      pool2 = new Pool({
-        connectionString: PG_URL,
-        options: `-c search_path=${SCHEMA2}`,
-      });
-      const db = drizzle(pool2, {
-        schema,
-      }) as unknown as SafeDatabase<typeof schema>;
+      testDb2 = await withTestDb({ schema, migrationsFolder });
+      pool2 = testDb2.pool;
+      const db = testDb2.db;
       store2 = new RelationTupleStore(db);
     });
 
     afterAll(async () => {
-      await pool2?.end();
-      await admin2.query(`DROP SCHEMA IF EXISTS "${SCHEMA2}" CASCADE`);
-      await admin2.end();
+      await testDb2?.dispose();
     });
 
     beforeEach(async () => {
-      await pool2.query(`TRUNCATE "${SCHEMA2}".relation_tuple`);
+      await pool2.query(`TRUNCATE relation_tuple`);
     });
 
     const insert2 = (row: TupleRow) =>
       pool2.query(
-        `INSERT INTO "${SCHEMA2}".relation_tuple
+        `INSERT INTO relation_tuple
            (object_type, object_id, relation, subject_type, subject_id)
          VALUES ($1, $2, $3, $4, $5)`,
         [
@@ -357,53 +322,32 @@ describe.skipIf(!process.env.CHECKSTACK_IT)(
  * team read-grants (never `creator`/type-level tuples), and read the privacy
  * marker per object.
  */
-describe.skipIf(!process.env.CHECKSTACK_IT)(
+describe.skipIf(!isIntegrationEnabled())(
   "RelationTupleStore.listObjectRelationsBulk (shared Postgres)",
   () => {
-    let admin3: Pool;
+    let testDb3: TestDb<typeof schema>;
     let pool3: Pool;
     let store3: RelationTupleStore;
-    const SCHEMA3 = "rts_it_objectrelationsbulk";
     const OTYPE = "catalog.group";
 
     beforeAll(async () => {
-      admin3 = new Pool({ connectionString: PG_URL });
-      await admin3.query(`DROP SCHEMA IF EXISTS "${SCHEMA3}" CASCADE`);
-      await admin3.query(`CREATE SCHEMA "${SCHEMA3}"`);
-      await admin3.query(
-        `CREATE TABLE "${SCHEMA3}".relation_tuple (
-          object_type text NOT NULL,
-          object_id text NOT NULL,
-          relation text NOT NULL,
-          subject_type text NOT NULL,
-          subject_id text NOT NULL,
-          created_at timestamp NOT NULL DEFAULT now(),
-          PRIMARY KEY (object_type, object_id, relation, subject_type, subject_id)
-        )`,
-      );
-      pool3 = new Pool({
-        connectionString: PG_URL,
-        options: `-c search_path=${SCHEMA3}`,
-      });
-      const db = drizzle(pool3, {
-        schema,
-      }) as unknown as SafeDatabase<typeof schema>;
+      testDb3 = await withTestDb({ schema, migrationsFolder });
+      pool3 = testDb3.pool;
+      const db = testDb3.db;
       store3 = new RelationTupleStore(db);
     });
 
     afterAll(async () => {
-      await pool3?.end();
-      await admin3.query(`DROP SCHEMA IF EXISTS "${SCHEMA3}" CASCADE`);
-      await admin3.end();
+      await testDb3?.dispose();
     });
 
     beforeEach(async () => {
-      await pool3.query(`TRUNCATE "${SCHEMA3}".relation_tuple`);
+      await pool3.query(`TRUNCATE relation_tuple`);
     });
 
     const insert3 = (row: TupleRow) =>
       pool3.query(
-        `INSERT INTO "${SCHEMA3}".relation_tuple
+        `INSERT INTO relation_tuple
            (object_type, object_id, relation, subject_type, subject_id)
          VALUES ($1, $2, $3, $4, $5)`,
         [

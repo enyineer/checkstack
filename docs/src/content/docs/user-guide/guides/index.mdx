@@ -17,13 +17,38 @@ If you are looking for the mental model behind these workflows, read the [Concep
   />
   <LinkCard
     title="Connect a satellite"
-    description="Mint a token, boot the satellite container, and pin checks to a remote vantage point."
+    description="Mint a token, boot the satellite container, and run checks from a remote location."
     href="/checkstack/user-guide/guides/connect-a-satellite/"
   />
   <LinkCard
     title="Wire up Slack notifications"
-    description="Install the Slack plugin, register a webhook, and subscribe a system to it."
+    description="Install the Slack plugin, register a webhook, and follow a system."
     href="/checkstack/user-guide/guides/wire-up-slack/"
+  />
+  <LinkCard
+    title="Set quiet hours and digests"
+    description="Hold non-critical notifications overnight and get one summary when quiet hours end."
+    href="/checkstack/user-guide/guides/quiet-hours-and-digests/"
+  />
+  <LinkCard
+    title="Send a team's alerts to a shared channel"
+    description="Add a Slack, Discord or Telegram channel, a webhook, a mailbox or a Backstage group to a team and choose what the team follows."
+    href="/checkstack/user-guide/guides/team-channels/"
+  />
+  <LinkCard
+    title="Send alerts to Backstage"
+    description="Deliver alerts to people's Backstage inbox and let them connect their Backstage user by sign-in or code."
+    href="/checkstack/user-guide/guides/send-alerts-to-backstage/"
+  />
+  <LinkCard
+    title="Acknowledge incidents from chat"
+    description="Acknowledge buttons and threaded incident updates in Slack, Discord and Telegram."
+    href="/checkstack/user-guide/guides/acknowledge-from-chat/"
+  />
+  <LinkCard
+    title="Connect sign-in methods"
+    description="Connect GitHub, SSO or LDAP to your account, approve link requests and recover from a sign-in lockout."
+    href="/checkstack/user-guide/guides/connect-sign-in-methods/"
   />
   <LinkCard
     title="Configure SAML SSO"
@@ -51,6 +76,16 @@ If you are looking for the mental model behind these workflows, read the [Concep
     href="/checkstack/user-guide/guides/build-your-first-automation/"
   />
   <LinkCard
+    title="Targets and outcomes"
+    description="Start an automation when something happens to a set of systems, and suppress noise with outcome conditions."
+    href="/checkstack/user-guide/guides/targets-and-outcomes/"
+  />
+  <LinkCard
+    title="Open problems from automations"
+    description="Track trouble an automation detects as a problem with the Open problem and Close problem steps."
+    href="/checkstack/user-guide/guides/open-problems-from-automations/"
+  />
+  <LinkCard
     title="React to Jira issues"
     description="Trigger automations on Jira issue changes and mirror a ticket's lifecycle as an incident."
     href="/checkstack/user-guide/guides/react-to-jira-issues/"
@@ -62,7 +97,7 @@ If you are looking for the mental model behind these workflows, read the [Concep
   />
   <LinkCard
     title="Install a plugin"
-    description="Install a plugin from npm, GitHub release, or a tarball upload via the Plugin Manager."
+    description="Install a plugin from npm, GitHub release, or a tarball upload from Settings > Platform > Plugins."
     href="/checkstack/user-guide/guides/install-a-plugin/"
   />
   <LinkCard
@@ -72,7 +107,7 @@ If you are looking for the mental model behind these workflows, read the [Concep
   />
   <LinkCard
     title="Silence alerts during an incident"
-    description="Three ways to silence: incident suppression, maintenance windows, per-subscription mute."
+    description="Three ways to silence: incident suppression, maintenance windows, and muting what you follow."
     href="/checkstack/user-guide/guides/silence-alerts/"
   />
   <LinkCard
@@ -87,8 +122,13 @@ If you are looking for the mental model behind these workflows, read the [Concep
   />
   <LinkCard
     title="Alert on an error rate from Prometheus counters"
-    description="Divide 5xx by all requests (or _sum by _count) in a Metric Window ratio check."
+    description="Divide 5xx by all requests (or _sum by _count) in a Metric window ratio check."
     href="/checkstack/user-guide/guides/alert-on-an-error-rate/"
+  />
+  <LinkCard
+    title="Alert when a log pattern appears"
+    description="Create a health check on a log pattern from the Signals Logs tab or a stream's Patterns tab."
+    href="/checkstack/user-guide/guides/alert-on-a-log-pattern/"
   />
   <LinkCard
     title="Manage sessions and connected apps"

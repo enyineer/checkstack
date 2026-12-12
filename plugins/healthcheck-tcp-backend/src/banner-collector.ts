@@ -1,3 +1,4 @@
+import { defineCollectorResult } from "@checkstack/common";
 import {
   Versioned,
   z,
@@ -10,6 +11,7 @@ import {
   aggregatedAverage,
   aggregatedRate,
   type InferAggregatedResult,
+  MAX_TIMEOUT_MS,
 } from "@checkstack/backend-api";
 import {
   healthResultNumber,
@@ -17,8 +19,10 @@ import {
   healthResultBoolean,
   healthResultSchema,
 } from "@checkstack/healthcheck-common";
-import { pluginMetadata } from "./plugin-metadata";
-import type { TcpTransportClient } from "./transport-client";
+import {
+  tcpTransportPlugin,
+  type TcpTransportClient,
+} from "./transport-client";
 
 // ============================================================================
 // CONFIGURATION SCHEMA
@@ -27,9 +31,14 @@ import type { TcpTransportClient } from "./transport-client";
 const bannerConfigSchema = z.object({
   timeout: z
     .number()
+    .int()
     .min(100)
+    .max(MAX_TIMEOUT_MS)
     .default(5000)
-    .describe("Timeout for banner read in milliseconds"),
+    .describe(
+      "How long to wait for the server's greeting (banner), in milliseconds (100 to 600000)",
+    )
+    .meta({ title: "Greeting timeout" }),
 });
 
 export type BannerConfig = z.infer<typeof bannerConfigSchema>;
@@ -46,7 +55,7 @@ const bannerResultSchema = healthResultSchema({
   }).optional(),
   hasBanner: healthResultBoolean({
     "x-chart-type": "boolean",
-    "x-chart-label": "Has Banner",
+    "x-chart-label": "Has banner",
     "x-chart-true-label": "present",
     "x-chart-false-label": "absent",
     // Whether a server emits a banner is protocol/configuration dependent and
@@ -58,7 +67,7 @@ const bannerResultSchema = healthResultSchema({
   }),
   readTimeMs: healthResultNumber({
     "x-chart-type": "line",
-    "x-chart-label": "Read Time",
+    "x-chart-label": "Read time",
     "x-chart-unit": "ms",
     "x-anomaly-enabled": true,
     "x-anomaly-direction": "lower-is-better",
@@ -76,7 +85,7 @@ export type BannerResult = z.infer<typeof bannerResultSchema>;
 const bannerAggregatedFields = {
   avgReadTimeMs: aggregatedAverage({
     "x-chart-type": "line",
-    "x-chart-label": "Avg Read Time",
+    "x-chart-label": "Avg read time",
     "x-chart-unit": "ms",
     "x-anomaly-enabled": true,
     "x-anomaly-direction": "lower-is-better",
@@ -90,7 +99,7 @@ const bannerAggregatedFields = {
   }),
   bannerRate: aggregatedRate({
     "x-chart-type": "gauge",
-    "x-chart-label": "Banner Rate",
+    "x-chart-label": "Banner rate",
     "x-chart-unit": "%",
     // Banner presence is protocol/configuration dependent and varies legitimately
     // run-to-run; its rate is not a real health signal and would alert on benign
@@ -108,6 +117,16 @@ export type BannerAggregatedResult = InferAggregatedResult<
 // BANNER COLLECTOR
 // ============================================================================
 
+/** What this result means to a user: assertable fields, default rules. */
+export const bannerResultContract = defineCollectorResult({
+  schema: bannerResultSchema,
+  assertable: {
+    banner: { label: "Banner", kind: "string" },
+    hasBanner: { label: "Has banner", kind: "boolean" },
+    readTimeMs: { label: "Read time", kind: "duration", unit: "ms" },
+  },
+});
+
 /**
  * Built-in TCP banner collector.
  * Reads the initial banner/greeting from a TCP server.
@@ -116,18 +135,19 @@ export class BannerCollector implements CollectorStrategy<
   TcpTransportClient,
   BannerConfig,
   BannerResult,
-  BannerAggregatedResult
+  typeof bannerAggregatedFields
 > {
   id = "banner";
-  displayName = "TCP Banner";
+  label = "TCP banner";
   description = "Read the initial banner/greeting from the server";
 
-  supportedPlugins = [pluginMetadata];
+  supportedPlugins = [tcpTransportPlugin];
 
   allowMultiple = false;
 
   config = new Versioned({ version: 1, schema: bannerConfigSchema });
   result = new Versioned({ version: 1, schema: bannerResultSchema });
+  resultContract = bannerResultContract;
   aggregatedResult = new VersionedAggregated({
     version: 1,
     fields: bannerAggregatedFields,

@@ -1,6 +1,8 @@
-import React, { useEffect, useRef, useState } from "react";
-import { cn } from "../utils";
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import { cn, focusRing } from "../utils";
 import { usePerformance } from "./PerformanceProvider";
+import { CountPill } from "./status/CountPill";
 
 /** How long the click-flash ring stays applied before fading back out. */
 const FLASH_MS = 250;
@@ -9,6 +11,34 @@ export interface TabItem {
   id: string;
   label: string;
   icon?: React.ReactNode;
+  /** Count shown after the label via `CountPill` ("1/4" in red when there are problems). */
+  count?: { problems?: number; total?: number };
+  /** `"end"` pins the tab (and every tab after it) to the right, e.g. Settings. */
+  align?: "end";
+  /**
+   * Makes the tab a real link (`<a role="tab">`) so it is deep-linkable and
+   * supports open-in-new-tab. A plain left click still calls `onTabChange`
+   * (with the default navigation suppressed) so the host can route client-side;
+   * modified clicks fall through to the browser.
+   */
+  href?: string;
+}
+
+/** True for a plain primary-button click with no modifier keys. */
+function isPlainLeftClick(event: {
+  button: number;
+  metaKey: boolean;
+  ctrlKey: boolean;
+  shiftKey: boolean;
+  altKey: boolean;
+}): boolean {
+  return (
+    event.button === 0 &&
+    !event.metaKey &&
+    !event.ctrlKey &&
+    !event.shiftKey &&
+    !event.altKey
+  );
 }
 
 export interface TabsProps {
@@ -18,13 +48,77 @@ export interface TabsProps {
   className?: string;
 }
 
+/**
+ * The scroll offset that brings an item fully into a horizontally scrolling
+ * view, moving as little as possible. Pure.
+ */
+export function scrollLeftToReveal({
+  scrollLeft,
+  viewWidth,
+  itemStart,
+  itemWidth,
+}: {
+  scrollLeft: number;
+  viewWidth: number;
+  itemStart: number;
+  itemWidth: number;
+}): number {
+  if (itemStart < scrollLeft) return itemStart;
+  const itemEnd = itemStart + itemWidth;
+  if (itemEnd > scrollLeft + viewWidth) return itemEnd - viewWidth;
+  return scrollLeft;
+}
+
+/**
+ * Which ends of a horizontally scrolling strip have hidden content. A 1px
+ * tolerance absorbs sub-pixel layout rounding. Pure.
+ */
+export function scrollEdges({
+  scrollLeft,
+  scrollWidth,
+  clientWidth,
+}: {
+  scrollLeft: number;
+  scrollWidth: number;
+  clientWidth: number;
+}): { start: boolean; end: boolean } {
+  return {
+    start: scrollLeft > 1,
+    end: scrollLeft + clientWidth < scrollWidth - 1,
+  };
+}
+
+/**
+ * The horizontal scroll a mouse wheel turn should apply to the strip, or
+ * `undefined` to leave the event to the page: a trackpad's own sideways swipe
+ * already scrolls the strip, and a vertical turn only scrolls it while there
+ * is room in that direction (so the page scrolls once the strip hits its end).
+ * Pure.
+ */
+export function wheelToStripScroll({
+  deltaX,
+  deltaY,
+  edges,
+}: {
+  deltaX: number;
+  deltaY: number;
+  edges: { start: boolean; end: boolean };
+}): number | undefined {
+  if (Math.abs(deltaX) >= Math.abs(deltaY) || deltaY === 0) return undefined;
+  if (deltaY > 0 ? !edges.end : !edges.start) return undefined;
+  return deltaY;
+}
+
+/** How far one press of a strip chevron moves: most of the visible width. */
+const STRIP_PAGE_FRACTION = 0.8;
+
 export const Tabs: React.FC<TabsProps> = ({
   items,
   activeTab,
   onTabChange,
   className = "",
 }) => {
-  const tabRefs = useRef<Map<string, HTMLButtonElement>>(new Map());
+  const tabRefs = useRef<Map<string, HTMLElement>>(new Map());
   const { isLowPower } = usePerformance();
 
   // Deliberate activation feedback: a short-lived ring on the tab that was
@@ -40,6 +134,92 @@ export const Tabs: React.FC<TabsProps> = ({
     },
     [],
   );
+
+  // `aria-controls` must reference an element that exists. Hosts that use the
+  // tabs as plain navigation or a filter bar render no `TabPanel`, so the
+  // active tab only advertises its panel once that panel is actually mounted.
+  // Written to the DOM (not React state) because the panel is a sibling this
+  // component cannot see; runs after every commit so a late-mounting panel is
+  // picked up on the next render.
+  useEffect(() => {
+    for (const [tabId, element] of tabRefs.current) {
+      const panelId = `tabpanel-${tabId}`;
+      const mounted =
+        tabId === activeTab &&
+        document.querySelector(`#${CSS.escape(panelId)}`) !== null;
+      if (mounted) element.setAttribute("aria-controls", panelId);
+      else element.removeAttribute("aria-controls");
+    }
+  });
+
+  // Keep the active tab in view inside the scrolling strip. Scrolls the
+  // strip itself, never `scrollIntoView` (that would also scroll the page).
+  const listRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const list = listRef.current;
+    const tab = tabRefs.current.get(activeTab);
+    if (!list || !tab) return;
+    list.scrollLeft = scrollLeftToReveal({
+      scrollLeft: list.scrollLeft,
+      viewWidth: list.clientWidth,
+      itemStart: tab.offsetLeft - list.offsetLeft,
+      itemWidth: tab.offsetWidth,
+    });
+  }, [activeTab]);
+
+  // Overflow: chevrons at a hidden end, and a vertical wheel scrolls the strip
+  // sideways (the scrollbar is hidden, so a mouse had no way to reach the
+  // tabs past the edge).
+  const [edges, setEdges] = useState({ start: false, end: false });
+  const updateEdges = useCallback(() => {
+    const list = listRef.current;
+    if (!list) return;
+    const next = scrollEdges({
+      scrollLeft: list.scrollLeft,
+      scrollWidth: list.scrollWidth,
+      clientWidth: list.clientWidth,
+    });
+    setEdges((previous) =>
+      previous.start === next.start && previous.end === next.end ? previous : next,
+    );
+  }, []);
+  useEffect(() => {
+    const list = listRef.current;
+    if (!list) return;
+    updateEdges();
+    const observer =
+      typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(updateEdges);
+    observer?.observe(list);
+    // A non-passive listener: `preventDefault` keeps the page from also
+    // scrolling while the wheel moves the strip.
+    const onWheel = (event: WheelEvent) => {
+      const delta = wheelToStripScroll({
+        deltaX: event.deltaX,
+        deltaY: event.deltaY,
+        edges: scrollEdges({
+          scrollLeft: list.scrollLeft,
+          scrollWidth: list.scrollWidth,
+          clientWidth: list.clientWidth,
+        }),
+      });
+      if (delta === undefined) return;
+      event.preventDefault();
+      list.scrollLeft += delta;
+    };
+    list.addEventListener("wheel", onWheel, { passive: false });
+    return () => {
+      observer?.disconnect();
+      list.removeEventListener("wheel", onWheel);
+    };
+  }, [updateEdges, items.length]);
+  const scrollStrip = (direction: -1 | 1) => {
+    const list = listRef.current;
+    if (!list) return;
+    list.scrollBy({
+      left: direction * list.clientWidth * STRIP_PAGE_FRACTION,
+      behavior: isLowPower ? "auto" : "smooth",
+    });
+  };
 
   const selectTab = (tabId: string) => {
     if (!isLowPower) {
@@ -87,26 +267,48 @@ export const Tabs: React.FC<TabsProps> = ({
   };
 
   return (
-    <div className={`relative ${className}`}>
+    <div className={cn("relative flex min-w-0 items-stretch", className)}>
+      {/* One horizontal strip at every width: it scrolls sideways on a
+          narrow screen instead of stacking into a vertical list that pushes
+          the page down (UX critic M14). The baseline is a separate 1px line
+          under the strip, so the strip can scroll without clipping the
+          active underline (the positioned tabs paint over the line). */}
       <div
-        className="flex flex-col md:flex-row gap-1 p-1 bg-muted/30 rounded-lg"
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 bottom-0 h-px bg-border"
+      />
+      {edges.start && (
+        <StripScrollButton direction={-1} onClick={() => scrollStrip(-1)} />
+      )}
+      <div
+        ref={listRef}
+        onScroll={updateEdges}
+        className="flex min-w-0 flex-1 gap-4 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         role="tablist"
         aria-label="Tabs"
       >
         {items.map((item, index) => {
           const isActive = activeTab === item.id;
+          const Tag = item.href === undefined ? "button" : "a";
           return (
-            <button
+            <Tag
               key={item.id}
-              type="button"
-              ref={(el) => {
+              {...(item.href === undefined
+                ? { type: "button" as const }
+                : { href: item.href })}
+              ref={(el: HTMLElement | null) => {
                 if (el) {
                   tabRefs.current.set(item.id, el);
                 } else {
                   tabRefs.current.delete(item.id);
                 }
               }}
-              onClick={() => {
+              onClick={(event: React.MouseEvent) => {
+                if (item.href !== undefined) {
+                  // Let the browser handle modified clicks (new tab/window).
+                  if (!isPlainLeftClick(event)) return;
+                  event.preventDefault();
+                }
                 selectTab(item.id);
                 // Mouse-down focus is prevented below; restore focus here so
                 // arrow-key navigation continues from the clicked tab.
@@ -116,23 +318,28 @@ export const Tabs: React.FC<TabsProps> = ({
               // focus ring already on press, before the click commits. The
               // deliberate flash in `selectTab` replaces it, and keyboard
               // focus (focus-visible) is unaffected.
-              onMouseDown={(e) => e.preventDefault()}
+              onMouseDown={(e: React.MouseEvent) => {
+                // Links keep their native mouse behaviour (middle-click etc.).
+                if (item.href === undefined) e.preventDefault();
+              }}
               onKeyDown={(e) => handleKeyDown(e, index)}
-              className={`
-                relative px-4 py-2.5 flex items-center justify-center md:justify-start gap-2 rounded-md
-                text-sm font-medium transition-all duration-200
-                [-webkit-tap-highlight-color:transparent]
-                focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/20 focus-visible:ring-offset-0
-                ${
-                  isActive
-                    ? "bg-primary text-primary-foreground shadow-md shadow-primary/30"
-                    : "text-muted-foreground hover:text-foreground hover:bg-background/50"
-                }
-                ${flashId === item.id ? "ring-2 ring-primary/40" : ""}
-              `}
+              // Porcelain underline tabs: the active tab is ink 700 with a
+              // 2px cobalt underline (cobalt = selection), inactive tabs are
+              // muted. No pill, no fill, no shadow.
+              className={cn(
+                "relative flex shrink-0 items-center justify-start gap-2 whitespace-nowrap border-b-2 px-1 py-2 text-sm transition-colors",
+                "[-webkit-tap-highlight-color:transparent]",
+                focusRing,
+                "focus-visible:ring-offset-0",
+                isActive
+                  ? "border-link font-bold text-foreground"
+                  : "border-transparent font-medium text-muted-foreground hover:text-foreground",
+                item.align === "end" && "ml-auto",
+                flashId === item.id && "ring-2 ring-ring/40",
+              )}
               role="tab"
+              id={`tab-${item.id}`}
               aria-selected={isActive}
-              aria-controls={`tabpanel-${item.id}`}
               tabIndex={isActive ? 0 : -1}
             >
               {item.icon && (
@@ -141,22 +348,53 @@ export const Tabs: React.FC<TabsProps> = ({
                 // is itself mid-transition), so the icon visibly lags the
                 // label - most noticeably in Safari. The transform (active
                 // scale) is the only property this span animates itself.
-                <span
-                  className={`transition-transform duration-200 ${
-                    isActive ? "scale-110" : ""
-                  }`}
-                >
+                <span className="transition-transform duration-200">
                   {item.icon}
                 </span>
               )}
               <span>{item.label}</span>
-            </button>
+              {item.count && (
+                <CountPill
+                  problems={item.count.problems}
+                  total={item.count.total}
+                />
+              )}
+            </Tag>
           );
         })}
       </div>
+      {edges.end && (
+        <StripScrollButton direction={1} onClick={() => scrollStrip(1)} />
+      )}
     </div>
   );
 };
+
+/**
+ * A chevron at a hidden end of the tab strip. Outside the tab list (it is not
+ * a tab) and out of the tab order: the arrow keys already move between tabs.
+ */
+const StripScrollButton: React.FC<{ direction: -1 | 1; onClick: () => void }> = ({
+  direction,
+  onClick,
+}) => (
+  <button
+    type="button"
+    tabIndex={-1}
+    onClick={onClick}
+    aria-label={direction < 0 ? "Scroll tabs left" : "Scroll tabs right"}
+    className={cn(
+      "relative z-10 flex shrink-0 items-center px-1 text-muted-foreground hover:text-foreground",
+      direction < 0 ? "border-r border-border" : "border-l border-border",
+    )}
+  >
+    {direction < 0 ? (
+      <ChevronLeft className="size-4" aria-hidden="true" />
+    ) : (
+      <ChevronRight className="size-4" aria-hidden="true" />
+    )}
+  </button>
+);
 
 export interface TabPanelProps {
   id: string;

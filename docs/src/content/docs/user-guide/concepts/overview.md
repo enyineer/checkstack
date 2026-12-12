@@ -13,7 +13,7 @@ Checkstack covers three jobs that often live in three separate tools:
 - **Incident tracking.** When something breaks, your team opens an incident, attaches the affected systems, writes updates as the situation evolves, and resolves it. The full timeline stays in Checkstack.
 - **Notifications and integrations.** In-app notifications keep operators informed. Outbound integrations forward events to Slack, Microsoft Teams, Discord, Webex, Telegram, Pushover, Gotify, SMTP, Backstage, Jira, or any HTTP webhook.
 
-It is not an APM, a log aggregator, or a metrics database. It does not auto-discover your infrastructure. Checkstack is deliberately small and opinionated: you tell it what to watch, and it tells you when something is off.
+Checkstack also accepts log, metric and trace **streams** (see [Log streams](/checkstack/user-guide/concepts/log-streams/), [Metric streams](/checkstack/user-guide/concepts/metric-streams/) and the [Signals explorer](/checkstack/user-guide/concepts/signals-explorer/)). They exist so you can alert on what your applications emit and follow a problem from a log line to its trace. They are capped, aggregated and sampled for monitoring: Checkstack is not a general-purpose APM, log archive or long-term metrics database, and it does not auto-discover your infrastructure. It is deliberately opinionated: you tell it what to watch, and it tells you when something is off.
 
 ## The deployment shape
 
@@ -46,22 +46,22 @@ flowchart LR
 ```
 
 The chain is linear, but notice the dotted edge: a health check that flips
-state notifies subscribers **directly**. It does not open an incident on its
+state notifies the people who follow it **directly**. It does not open an incident on its
 own. Incidents are the separate, human-driven record described below.
 
 - A **System** is the unit of "thing you monitor". It has a name, optional description, contacts, groups, and links.
 - A **Health check** is a scheduled probe attached to one or more Systems. Each run produces a result (healthy, degraded, or unhealthy) plus strategy-specific metrics.
 - An **Incident** is a manual record of a real-world disruption. Operators open it, attach the affected Systems, post updates as they investigate, and resolve it. **Checkstack does not auto-open incidents from failing checks.**
-- A **Notification** is the delivery channel. In-app notifications appear in the bell icon for subscribed users; external notifications go to Slack, email, and so on via plugins.
+- A **Notification** is the delivery channel. In-app notifications appear in the bell icon for users who follow the affected thing (see [Notifications](/checkstack/user-guide/concepts/notifications/#who-gets-what-following)); external notifications go to Slack, email, and so on via plugins.
 
 Read [Systems and groups](/checkstack/user-guide/concepts/systems-and-groups/) next to see how the catalog is organised, then [Health checks](/checkstack/user-guide/concepts/health-checks/) to learn how probes are configured.
 
 ## Plugins, in one paragraph
 
-Almost every capability in Checkstack ships as a plugin. The platform itself is a thin host that loads plugins at runtime. That includes authentication strategies (LDAP, SAML, GitHub OAuth, credential), health check strategies (HTTP, SSH, Postgres, ...), notification strategies (Slack, Discord, SMTP, ...), and integration providers. You can install or remove plugins from the UI without restarting the container in most cases. If you want to extend Checkstack with your own check or notification type, see the [Developer Guide](/checkstack/developer-guide/).
+Almost every capability in Checkstack ships as a plugin. The platform itself is a thin host that loads plugins at runtime. That includes authentication strategies (LDAP, SAML, GitHub OAuth, credential), health check strategies (HTTP, SSH, Postgres, ...), notification strategies (Slack, Discord, SMTP, ...), and integration providers. You can install or remove plugins under **Settings > Platform > Plugins** without restarting the container in most cases. If you want to extend Checkstack with your own check or notification type, see the [Developer Guide](/checkstack/developer-guide/).
 
 > [!TIP]
-> If a feature you want is missing, check the Plugin Manager in the UI first. There is a good chance a plugin already exists for it.
+> If a feature you want is missing, check **Settings > Platform > Plugins** in the UI first. There is a good chance a plugin already exists for it.
 
 ## What you bring vs what Checkstack brings
 
@@ -75,10 +75,10 @@ Almost every capability in Checkstack ships as a plugin. The platform itself is 
 
 ## Self-hosting trade-offs
 
-Checkstack is BETA software at the time of writing. A few things you should know up front:
+A few things you should know up front:
 
-- **Versioning policy.** While in BETA, breaking changes ship as minor version bumps, not majors. Always pin your image tag and read the release notes before upgrading. See [Upgrading](/checkstack/user-guide/installation/upgrading/).
-- **Single-replica today.** The recommended deployment is one Checkstack container plus one Postgres. Horizontal scaling is on the roadmap but not yet supported as a general path.
+- **Versioning policy.** Checkstack follows semantic versioning from 1.0: a breaking change is a major bump, and API contracts are versioned and deprecated before removal. Always pin your image tag and read the release notes before upgrading. See [Upgrading](/checkstack/user-guide/installation/upgrading/) and [API versioning and stability](/checkstack/developer-guide/architecture/api-versioning/).
+- **One pod to start, more when you need them.** The simplest deployment is one Checkstack container plus one Postgres. The platform also runs as several identical pods sharing one database, once the queue and cache use distributed backends. See [Can I run multiple replicas?](/checkstack/user-guide/troubleshooting/faq/#can-i-run-multiple-replicas).
 - **Backups are your problem.** Checkstack does not back itself up. Snapshot Postgres on whatever schedule your data sensitivity demands.
 
 > [!IMPORTANT]

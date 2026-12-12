@@ -17,11 +17,11 @@
     "@checkstack/backend-api": "workspace:*",
     "@checkstack/common": "workspace:*",
     "@checkstack/healthcheck-common": "workspace:*",
+    "@types/pg": "^8.11.0",
     "pg": "^8.11.0"
   },
   "devDependencies": {
     "@types/bun": "^1.0.0",
-    "@types/pg": "^8.11.0",
     "typescript": "^5.0.0",
     "@checkstack/tsconfig": "workspace:*",
     "@checkstack/scripts": "workspace:*"

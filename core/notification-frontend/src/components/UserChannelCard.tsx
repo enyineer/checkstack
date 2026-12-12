@@ -7,30 +7,27 @@ import {
   ChevronDown,
   ChevronUp,
   Send,
-  AlertCircle,
 } from "lucide-react";
 import {
   Card,
   Button,
-  Badge,
   DynamicForm,
-  cn,
   DynamicIcon,
   MarkdownBlock,
   Spinner,
-  Alert,
-  AlertIcon,
-  AlertContent,
-  AlertTitle,
-  AlertDescription,
   CopyableValue,
-  StatusPill,
+  ResultVerdictLine,
+  StatusBadge,
   type LucideIconName,
+  formatDate,
 } from "@checkstack/ui";
+import type { MyChannelIdentity } from "@checkstack/notification-common";
+import { simpleTestEnvelope } from "@checkstack/common";
 import {
   deriveTestErrorMessage,
   deriveTestRejectionMessage,
 } from "./userChannelCard.logic";
+import { ChannelIdentityPanel } from "./ChannelIdentityPanel";
 
 /**
  * User channel data from getUserDeliveryChannels endpoint
@@ -41,7 +38,7 @@ export interface UserDeliveryChannel {
   description?: string;
   icon?: LucideIconName;
   contactResolution: {
-    type: "auth-email" | "auth-provider" | "user-config" | "oauth-link";
+    type: "auth-email" | "auth-provider" | "user-config" | "oauth-link" | "identity";
   };
   enabled: boolean;
   isConfigured: boolean;
@@ -65,6 +62,10 @@ export interface UserChannelCardProps {
   saving?: boolean;
   connecting?: boolean;
   testing?: boolean;
+  /** The person's address on a personal channel (`identity` resolution). */
+  identity?: MyChannelIdentity;
+  /** "Email not verified" notice for channels that use the account email. */
+  emailNotice?: string;
 }
 
 /**
@@ -81,6 +82,8 @@ export function UserChannelCard({
   saving,
   connecting,
   testing,
+  identity,
+  emailNotice,
 }: UserChannelCardProps) {
   const [expanded, setExpanded] = useState(false);
   const [userConfig, setUserConfig] = useState<Record<string, unknown>>(
@@ -95,6 +98,10 @@ export function UserChannelCard({
 
   const requiresOAuth = channel.contactResolution.type === "oauth-link";
   const requiresUserConfig = channel.contactResolution.type === "user-config";
+  const requiresIdentity = channel.contactResolution.type === "identity";
+  const usesAccountEmail =
+    channel.contactResolution.type === "auth-email" ||
+    channel.contactResolution.type === "auth-provider";
   const isLinked = !!channel.linkedAt;
   const hasUserConfigSchema =
     channel.userConfigSchema &&
@@ -104,6 +111,7 @@ export function UserChannelCard({
   const canEnable = () => {
     if (requiresOAuth && !isLinked) return false;
     if (requiresUserConfig && !channel.isConfigured) return false;
+    if (requiresIdentity && !channel.isConfigured) return false;
     return true;
   };
 
@@ -146,41 +154,35 @@ export function UserChannelCard({
     }
   };
 
-  // Get status badge. Connection state is a status signal, so it uses the
-  // colorblind-safe status triad and is multi-encoded with a dot + label.
+  // Connection state is a status signal: glyph + word (Porcelain
+  // StatusBadge). Needing a connection / setup step reads as degraded,
+  // active as up, merely disabled as a neutral word.
   const getStatusBadge = () => {
     if (requiresOAuth && !isLinked) {
-      return <StatusPill tone="warn">Not Connected</StatusPill>;
+      return <StatusBadge size="sm" status="degraded" label="Not connected" />;
     }
     if (requiresUserConfig && !channel.isConfigured) {
-      return <StatusPill tone="warn">Setup Required</StatusPill>;
+      return <StatusBadge size="sm" status="degraded" label="Setup required" />;
+    }
+    if (requiresIdentity && !channel.isConfigured) {
+      const label =
+        identity?.status === "paused"
+          ? "Paused"
+          : identity?.status === "suggested"
+            ? "Waiting for you"
+            : "Not connected";
+      return <StatusBadge size="sm" status="degraded" label={label} />;
     }
     if (localEnabled) {
-      return <StatusPill tone="ok">Active</StatusPill>;
+      return <StatusBadge size="sm" status="up" label="Active" />;
     }
-    return <Badge variant="outline">Disabled</Badge>;
+    return <StatusBadge size="sm" status="neutral" label="Disabled" />;
   };
 
-  // Left accent-stripe tone, agreeing with the status pill above: ok when
-  // active + configured, warn when a connection / setup step is required,
-  // and a neutral border otherwise (merely disabled).
-  const accentStripe =
-    (requiresOAuth && !isLinked) ||
-    (requiresUserConfig && !channel.isConfigured)
-      ? "bg-status-warn"
-      : localEnabled && channel.isConfigured
-        ? "bg-status-ok"
-        : "bg-border";
-
   return (
-    <Card className="group relative overflow-hidden rounded-[var(--d-card-r)] border border-border/70 bg-gradient-to-b from-surface-2 to-surface shadow-[0_1px_2px_hsl(var(--foreground)/0.04),0_10px_30px_-14px_hsl(var(--foreground)/0.12)] transition-all group-hover:-translate-y-0.5 group-hover:border-primary/40 group-hover:shadow-xl">
-      {/* Status accent stripe: connection state by position + hue. */}
-      <span
-        className={cn("absolute inset-y-0 left-0 w-1", accentStripe)}
-        aria-hidden
-      />
+    <Card className="relative overflow-hidden">
       {/* Header */}
-      <div className="flex items-center justify-between p-4 pl-5">
+      <div className="flex items-center justify-between p-4">
         <div className="flex items-center gap-3">
           <div className="rounded-lg bg-surface-inset p-2">
             <DynamicIcon
@@ -198,15 +200,18 @@ export function UserChannelCard({
                 {channel.description}
               </p>
             )}
+            {usesAccountEmail && emailNotice && (
+              <p className="text-xs text-warning mt-1">{emailNotice}</p>
+            )}
             {isLinked && channel.linkedAt && (
               <p className="text-xs text-muted-foreground mt-1">
-                Connected {new Date(channel.linkedAt).toLocaleDateString()}
+                Connected {formatDate(channel.linkedAt)}
               </p>
             )}
             {/* Warning for OAuth strategies about shared targets */}
             {requiresOAuth && isLinked && (
               <p className="text-xs text-warning mt-1">
-                ⚠️ Avoid shared targets (group chats) - transactional messages
+                Avoid shared targets (group chats) - transactional messages
                 (e.g., password resets) may also be sent here.
               </p>
             )}
@@ -218,7 +223,7 @@ export function UserChannelCard({
           {requiresOAuth &&
             (isLinked ? (
               <Button
-                variant="outline"
+                variant="secondary"
                 size="sm"
                 onClick={() => void handleDisconnect()}
                 disabled={saving || connecting}
@@ -250,7 +255,7 @@ export function UserChannelCard({
           {/* Enable/Disable toggle */}
           {canEnable() && (
             <Button
-              variant={localEnabled ? "primary" : "outline"}
+              variant={localEnabled ? "primary" : "secondary"}
               size="sm"
               onClick={() => void handleToggle()}
               disabled={saving}
@@ -307,35 +312,26 @@ export function UserChannelCard({
       {/* Test-notification failure: full, copyable error so operators can
           diagnose a misconfigured channel without opening the network console. */}
       {testError && (
-        <div className="border-t p-4 pl-5">
-          <Alert variant="error">
-            <AlertIcon>
-              <AlertCircle className="h-4 w-4" />
-            </AlertIcon>
-            <AlertContent>
-              <div className="flex items-start justify-between gap-2">
-                <AlertTitle>Test notification failed</AlertTitle>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => setTestError(null)}
-                  aria-label="Dismiss error"
-                  className="-mr-1 -mt-1 h-6 w-6 shrink-0 p-0"
-                >
-                  <X className="h-4 w-4" />
-                </Button>
-              </div>
-              <AlertDescription>
-                The channel could not deliver the test notification. Copy the
-                error below when reporting the problem.
-              </AlertDescription>
-              <CopyableValue
-                value={testError}
-                label="Error message"
-                className="pt-1"
-              />
-            </AlertContent>
-          </Alert>
+        <div className="space-y-2 border-t bg-card p-4">
+          <div className="flex items-start justify-between gap-2">
+            <ResultVerdictLine
+              subject="Test notification"
+              result={simpleTestEnvelope({
+                success: false,
+                message: "the channel could not deliver it",
+              })}
+            />
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setTestError(null)}
+              aria-label="Dismiss error"
+              className="-mr-1 -mt-1 h-6 w-6 shrink-0 p-0"
+            >
+              <X className="h-4 w-4" />
+            </Button>
+          </div>
+          <CopyableValue value={testError} label="Error message" />
         </div>
       )}
 
@@ -344,7 +340,7 @@ export function UserChannelCard({
         <div className="border-t p-4 bg-surface-inset space-y-4">
           {/* User instructions block */}
           {channel.userInstructions && (
-            <div className="p-4 bg-surface-2 rounded-lg border border-border/50">
+            <div className="p-4 bg-surface rounded-lg border border-border/50">
               <MarkdownBlock size="sm">
                 {channel.userInstructions}
               </MarkdownBlock>
@@ -363,11 +359,14 @@ export function UserChannelCard({
               disabled={saving || !configValid}
               size="sm"
             >
-              {saving ? "Saving..." : "Save Settings"}
+              {saving ? "Saving..." : "Save settings"}
             </Button>
           </div>
         </div>
       )}
+
+      {/* Personal channels: connect, confirm a suggestion, or see the address. */}
+      {requiresIdentity && identity && <ChannelIdentityPanel identity={identity} />}
 
       {/* User instructions when not connected (for oauth-link channels) */}
       {!isLinked && channel.userInstructions && requiresOAuth && (

@@ -1,0 +1,302 @@
+{
+  "pluginId": "command",
+  "procedures": {
+    "findSettings": {
+      "input": {
+        "properties": {
+          "group": {
+            "enum": [
+              "personal",
+              "organization",
+              "platform"
+            ],
+            "type": "string"
+          },
+          "limit": {
+            "maximum": 50,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "query": {
+            "maxLength": 200,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "pages": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "breadcrumb": {
+                  "type": "string"
+                },
+                "group": {
+                  "enum": [
+                    "personal",
+                    "organization",
+                    "platform"
+                  ],
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "path": {
+                  "type": "string"
+                },
+                "sections": {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "fields": {
+                        "items": {
+                          "type": "string"
+                        },
+                        "type": "array"
+                      },
+                      "id": {
+                        "type": "string"
+                      },
+                      "label": {
+                        "type": "string"
+                      },
+                      "path": {
+                        "type": "string"
+                      },
+                      "tools": {
+                        "items": {
+                          "type": "string"
+                        },
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "label",
+                      "path",
+                      "fields",
+                      "tools"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                }
+              },
+              "required": [
+                "id",
+                "group",
+                "label",
+                "description",
+                "path",
+                "breadcrumb",
+                "sections"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "pages"
+        ],
+        "type": "object"
+      }
+    },
+    "getCommands": {
+      "input": null,
+      "operationType": "query",
+      "output": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "category": {
+              "type": "string"
+            },
+            "iconName": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            },
+            "manageCapability": {
+              "additionalProperties": false,
+              "properties": {
+                "objectType": {
+                  "type": "string"
+                },
+                "parentType": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "objectType"
+              ],
+              "type": "object"
+            },
+            "requiredAccessRules": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "route": {
+              "type": "string"
+            },
+            "shortcuts": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "subtitle": {
+              "type": "string"
+            },
+            "type": {
+              "enum": [
+                "entity",
+                "command",
+                "setting"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "type",
+            "title",
+            "category"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      }
+    },
+    "getSettingsKeywords": {
+      "input": null,
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "keywords": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "keywords": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "pageId": {
+                  "type": "string"
+                },
+                "sectionId": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "pageId",
+                "keywords"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "keywords"
+        ],
+        "type": "object"
+      }
+    },
+    "search": {
+      "input": {
+        "properties": {
+          "query": {
+            "maxLength": 200,
+            "type": "string"
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "category": {
+              "type": "string"
+            },
+            "iconName": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            },
+            "manageCapability": {
+              "additionalProperties": false,
+              "properties": {
+                "objectType": {
+                  "type": "string"
+                },
+                "parentType": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "objectType"
+              ],
+              "type": "object"
+            },
+            "requiredAccessRules": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "route": {
+              "type": "string"
+            },
+            "shortcuts": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "subtitle": {
+              "type": "string"
+            },
+            "type": {
+              "enum": [
+                "entity",
+                "command",
+                "setting"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "type",
+            "title",
+            "category"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      }
+    }
+  },
+  "version": 1
+}

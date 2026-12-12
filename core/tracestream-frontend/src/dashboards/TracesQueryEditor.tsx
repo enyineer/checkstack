@@ -1,8 +1,8 @@
-import { useEffect, useState } from "react";
-import { usePluginClient } from "@checkstack/frontend-api";
+import { useEffect } from "react";
+import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import {
-  Input,
   Label,
+  NumberInput,
   Select,
   SelectContent,
   SelectItem,
@@ -23,11 +23,6 @@ import {
 /** Radix Select forbids an empty item value - stands in for "any". */
 const ALL = "__all__";
 
-function clampLimit(raw: string, fallback: number): number {
-  const n = Math.round(Number(raw));
-  if (!Number.isFinite(n)) return fallback;
-  return Math.min(TRACES_MAX_LIMIT, Math.max(1, n));
-}
 
 /**
  * Query editor of the `tracestream.traces` data source: a stream picker scoped
@@ -40,21 +35,36 @@ export function TracesQueryEditor({
   onChange,
 }: TypedQueryEditorProps<TracesQuery>) {
   const client = usePluginClient(TracestreamApi);
-  const { data: streamData, isLoading: streamsLoading } =
-    client.listStreamsForSystem.useQuery({ systemId });
-  const streams = streamData?.streams ?? [];
+  const streamsRead = client.listStreamsForSystem.useGatedQuery({ systemId });
+  const streamsLoading = streamsRead.state === "loading";
+  const streams = readyData(streamsRead)?.streams ?? [];
+  // The stream picker's placeholder names WHY it is empty: a failed or denied
+  // read is never shown as "no streams linked".
+  const streamsPlaceholder =
+    streamsRead.state === "loading"
+      ? "Loading streams..."
+      : streamsRead.state === "error"
+        ? "Trace streams could not be loaded."
+        : streamsRead.state === "denied"
+          ? "You cannot view trace streams"
+          : streams.length > 0
+            ? "Select a stream"
+            : streamsRead.state === "ready" && streamsRead.scope === "visible"
+              ? "No trace streams you can see are linked to this system"
+              : "No trace streams linked to this system";
 
-  const { data: serviceData } = client.listServices.useQuery(
+  // Picker options: an unloaded list falls back to no options.
+  const servicesRead = client.listServices.useGatedQuery(
     { streamId: query.streamId },
     { enabled: query.streamId.length > 0 },
   );
-  const services = serviceData?.services ?? [];
+  const services = readyData(servicesRead)?.services ?? [];
 
-  const { data: operationData } = client.listOperations.useQuery(
+  const operationsRead = client.listOperations.useGatedQuery(
     { streamId: query.streamId, serviceName: query.serviceName },
     { enabled: query.streamId.length > 0 && query.serviceName.length > 0 },
   );
-  const operations = operationData?.operations ?? [];
+  const operations = readyData(operationsRead)?.operations ?? [];
 
   // Auto-select the only linked stream for a fresh query.
   const onlyStreamId = streams.length === 1 ? streams[0].id : null;
@@ -64,13 +74,6 @@ export function TracesQueryEditor({
     }
   }, [query, onlyStreamId, onChange]);
 
-  const [limit, setLimit] = useState(String(query.limit));
-  useEffect(() => setLimit(String(query.limit)), [query.limit]);
-  const commitLimit = () => {
-    const next = clampLimit(limit, query.limit);
-    setLimit(String(next));
-    if (next !== query.limit) onChange({ ...query, limit: next });
-  };
 
   // Keep a stored selection visible even if it fell out of the lists.
   const serviceNames = services.map((s) => s.serviceName);
@@ -95,13 +98,7 @@ export function TracesQueryEditor({
         >
           <SelectTrigger aria-label="Trace stream">
             <SelectValue
-              placeholder={
-                streamsLoading
-                  ? "Loading streams..."
-                  : streams.length === 0
-                    ? "No trace streams linked to this system"
-                    : "Select a stream"
-              }
+              placeholder={streamsPlaceholder}
             />
           </SelectTrigger>
           <SelectContent>
@@ -198,17 +195,16 @@ export function TracesQueryEditor({
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="traces-query-limit">Max traces</Label>
-            <Input
+            <NumberInput
               id="traces-query-limit"
-              type="number"
+              value={query.limit}
+              onChange={(next) => {
+                if (next !== undefined && next !== query.limit) onChange({ ...query, limit: next });
+              }}
               min={1}
               max={TRACES_MAX_LIMIT}
-              value={limit}
-              onChange={(e) => setLimit(e.target.value)}
-              onBlur={commitLimit}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") commitLimit();
-              }}
+              integer
+              unit="traces"
             />
           </div>
         </>

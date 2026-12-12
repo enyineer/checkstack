@@ -14,19 +14,7 @@ import { automationContract } from "./rpc-contract";
 import { automationResourceTypes } from "./access";
 
 type ProcMeta = {
-  instanceAccess?: {
-    idParam?: string;
-    listKey?: string;
-    recordKey?: string;
-    global?: boolean;
-    create?: { teamIdParam?: string; idField?: string };
-    typeScoped?: { action?: string };
-    parentScope?: {
-      resourceType?: string;
-      action?: string;
-      idParam?: string;
-    };
-  };
+  instanceAccess?: { by: string } & Record<string, unknown>;
   userType?: string;
 };
 
@@ -40,9 +28,7 @@ function metaFor(procName: keyof typeof automationContract): ProcMeta {
 
 describe("listAutomations instanceAccess", () => {
   test("uses listKey 'items' (PaginatedResult wraps items under that key)", () => {
-    expect(metaFor("listAutomations").instanceAccess).toEqual({
-      listKey: "items",
-    });
+    expect(metaFor("listAutomations").instanceAccess).toEqual({ by: "listFilter" });
   });
 });
 
@@ -50,7 +36,7 @@ describe("listAutomations instanceAccess", () => {
 
 describe("getAutomation instanceAccess", () => {
   test("uses idParam 'id'", () => {
-    expect(metaFor("getAutomation").instanceAccess).toEqual({ idParam: "id" });
+    expect(metaFor("getAutomation").instanceAccess).toEqual({ by: "id", param: "id" });
   });
 });
 
@@ -58,33 +44,25 @@ describe("getAutomation instanceAccess", () => {
 
 describe("updateAutomation instanceAccess", () => {
   test("uses idParam 'id' (UpdateAutomationInputSchema.id)", () => {
-    expect(metaFor("updateAutomation").instanceAccess).toEqual({
-      idParam: "id",
-    });
+    expect(metaFor("updateAutomation").instanceAccess).toEqual({ by: "id", param: "id" });
   });
 });
 
 describe("deleteAutomation instanceAccess", () => {
   test("uses idParam 'id'", () => {
-    expect(metaFor("deleteAutomation").instanceAccess).toEqual({
-      idParam: "id",
-    });
+    expect(metaFor("deleteAutomation").instanceAccess).toEqual({ by: "id", param: "id" });
   });
 });
 
 describe("toggleAutomation instanceAccess", () => {
   test("uses idParam 'id'", () => {
-    expect(metaFor("toggleAutomation").instanceAccess).toEqual({
-      idParam: "id",
-    });
+    expect(metaFor("toggleAutomation").instanceAccess).toEqual({ by: "id", param: "id" });
   });
 });
 
 describe("manualRun instanceAccess", () => {
   test("uses idParam 'automationId' (ManualRunInputSchema field)", () => {
-    expect(metaFor("manualRun").instanceAccess).toEqual({
-      idParam: "automationId",
-    });
+    expect(metaFor("manualRun").instanceAccess).toEqual({ by: "id", param: "automationId" });
   });
 });
 
@@ -93,7 +71,9 @@ describe("manualRun instanceAccess", () => {
 describe("createAutomation instanceAccess.create", () => {
   test("carries create mode with teamIdParam 'teamId' and idField 'id'", () => {
     expect(metaFor("createAutomation").instanceAccess).toEqual({
-      create: { teamIdParam: "teamId", idField: "id" },
+      by: "create",
+      teamIdParam: "teamId",
+      idField: "id",
     });
   });
 
@@ -101,12 +81,12 @@ describe("createAutomation instanceAccess.create", () => {
     // AutomationSchema.shape.id is a z.string() — the middleware reads
     // response.id to key the owning-team grant after a successful create.
     const meta = metaFor("createAutomation").instanceAccess;
-    expect(meta?.create?.idField).toBe("id");
+    expect(meta).toMatchObject({ by: "create", idField: "id" });
   });
 
   test("teamIdParam 'teamId' matches the optional input field added to CreateAutomationInputSchema", () => {
     const meta = metaFor("createAutomation").instanceAccess;
-    expect(meta?.create?.teamIdParam).toBe("teamId");
+    expect(meta).toMatchObject({ by: "create", teamIdParam: "teamId" });
   });
 });
 
@@ -116,7 +96,7 @@ describe("run procs are parentScoped on the owning automation", () => {
   /**
    * Runs are sub-resources: grants are keyed per-automation id, not per-run id.
    * Each of these carries the owning `automationId` in its input, so the correct
-   * gate is `parentScope` on `automation.automation` - a team-scoped caller may
+   * gate is `parent` on `automation.automation` - a team-scoped caller may
    * touch a run iff they hold the matching grant on its automation. `read` for
    * the read paths; `manage` for the cancel mutation. (A bare `global` here would
    * wrongly exclude team-scoped managers who lack a global rule.)
@@ -130,33 +110,31 @@ describe("run procs are parentScoped on the owning automation", () => {
   for (const procName of readParentScoped) {
     test(`${procName} is parentScoped (read) on the automation via 'automationId'`, () => {
       expect(metaFor(procName).instanceAccess).toEqual({
-        parentScope: {
-          resourceType: automationResourceTypes.automation,
-          action: "read",
-          idParam: "automationId",
-        },
+        by: "parent",
+        type: automationResourceTypes.automation,
+        action: "read",
+        idParam: "automationId",
       });
     });
   }
 
   test("cancelRun is parentScoped (manage) on the automation via 'automationId'", () => {
     expect(metaFor("cancelRun").instanceAccess).toEqual({
-      parentScope: {
-        resourceType: automationResourceTypes.automation,
+      by: "parent",
+        type: automationResourceTypes.automation,
         action: "manage",
         idParam: "automationId",
-      },
     });
   });
 });
 
-// ─── No-instance utilities / catalogues — typeScoped ──────────────────────────
+// ─── No-instance utilities / catalogues — type-scoped ──────────────────────────
 
 describe("no-instance utility & catalogue procs are typeScoped", () => {
   /**
    * These have no reliable automation id to scope on but ARE reached by a
    * team-scoped manager (registry reads for the editor, the stateless
-   * validate/render tools, template/group catalogues). `typeScoped` authorizes a
+   * validate/render tools, template/group catalogues). `type-scoped` authorizes a
    * caller holding the global rule OR ANY automation grant, so a team member can
    * open the authoring UI before owning an instance - the correct fix over the
    * old `global: true`, which excluded team-scoped callers.
@@ -164,6 +142,7 @@ describe("no-instance utility & catalogue procs are typeScoped", () => {
   const typeScoped: Array<keyof typeof automationContract> = [
     "listAutomationGroups",
     "listAutomationTemplates",
+    "getAutomationTemplate",
     "validateDefinition",
     "listTriggers",
     "listActions",
@@ -173,7 +152,7 @@ describe("no-instance utility & catalogue procs are typeScoped", () => {
 
   for (const procName of typeScoped) {
     test(`${procName} is marked instanceAccess.typeScoped`, () => {
-      expect(metaFor(procName).instanceAccess).toEqual({ typeScoped: {} });
+      expect(metaFor(procName).instanceAccess).toEqual({ by: "type" });
     });
   }
 
@@ -181,7 +160,7 @@ describe("no-instance utility & catalogue procs are typeScoped", () => {
     // Running an arbitrary script is a manage-level capability, so the utility
     // gate requires a manage-level automation grant, not merely read.
     expect(metaFor("testScript").instanceAccess).toEqual({
-      typeScoped: { action: "manage" },
+      by: "type", action: "manage",
     });
   });
 });
@@ -201,7 +180,7 @@ describe("admin-only endpoints stay global", () => {
 
   for (const procName of global) {
     test(`${procName} is marked instanceAccess.global === true`, () => {
-      expect(metaFor(procName).instanceAccess?.global).toBe(true);
+      expect(metaFor(procName).instanceAccess).toEqual({ by: "global" });
     });
   }
 });

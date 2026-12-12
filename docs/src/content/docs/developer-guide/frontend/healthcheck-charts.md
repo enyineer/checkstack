@@ -5,15 +5,12 @@ description: "The auto-generated metric tile grid, the @checkstack/ui chart prim
 
 Health check charts are generated automatically from the chart annotations on a strategy or collector result schema, and rendered with the shared chart kit in `@checkstack/ui`. This page covers the auto tile grid the platform builds for every check, the primitives you can reuse, and the diagram slot for shipping a strategy-specific visualization.
 
-> [!NOTE]
-> The earlier Recharts-based auto-chart renderers have been removed. All health check visualizations now render through the token-driven SVG primitives in `@checkstack/ui`. If you maintained a custom diagram that imported `recharts`, migrate it to those primitives.
-
 ## The auto tile grid
 
 Every check gets an auto-generated visualization with no per-strategy code: `AutoChartGrid` reads the strategy's aggregated result schema, extracts the chart annotations (`x-chart-*`), and renders one compact tile per annotated field. Fields are grouped by collector instance, and each group is a prioritized two-up grid (single column on mobile).
 
 - **Ordering.** Tiles sort by the field's `x-chart-priority` (lower renders first, default `100`), so a headline metric leads its group without every field needing a weight. See the [chart metadata keys](/checkstack/developer-guide/backend/healthchecks/collectors/#chart-metadata-keys) for the annotation contract.
-- **Density first, depth on demand.** Each tile is a `StatTile`: a muted label over a bold `tabular-nums` value, with a word-sized sparkline (numeric) or a ribbon footer (boolean/categorical). Clicking a tile expands it in place to a full chart that spans the row - a `TimeSeriesChart` with the anomaly Expected band for numeric metrics, a `RadialGauge` for gauges, a `DistributionBar` for distributions, or an `UptimeRibbon` / `CategoryRibbon` for boolean and categorical history.
+- **Density first, depth on demand.** Each tile is a `StatTile`: a muted label over a bold `tabular-nums` value, with a word-sized sparkline (numeric) or a ribbon footer (boolean/categorical). Clicking a tile expands it in place to a full chart that spans the row - a `TimeSeriesChart` with the anomaly Expected band for numeric metrics, a `KpiValue` over a `GraduatedScale` for gauges, a `DistributionBar` for distributions, or a `HeartbeatStrip` / `CategoryRibbon` for boolean and categorical history.
 - **Assertion tiles lead each group.** Before the metric tiles, each collector group renders one pass-rate tile per configured assertion (see [Assertion tiles](#assertion-tiles) below).
 - **Collector identity.** The qualified collector id (for example `collector-hardware-backend.cpu`) is demoted to a hover title on the group header and tiles; the group heading shows the clean collector name.
 
@@ -25,19 +22,63 @@ The chart kit is exported from `@checkstack/ui`. Build any custom diagram on the
 
 | Primitive | Use for |
 |-----------|---------|
-| `TimeSeriesChart` | A numeric metric over time, with an optional healthy band, reference line, and a hover tooltip (`useBandHover` + `ChartTooltip`). |
+| `TimeSeriesChart` | One metric over time (p50 with an optional p95 line): round y ticks, a time axis in the user's time zone, healthy band, reference line, and a hover tooltip (`useBandHover` + `ChartTooltip`). |
+| `MultiSeriesChart` + `SeriesLegend` | Any number of series (lines, areas, bars, stacked): shared palette, keyboard-operable legend with a swatch per series, threshold lines and bands, a hover crosshair whose tooltip lists the series sorted by value, drag-to-zoom. The dashboard time series panel is built on it. |
 | `Sparkline` | A word-sized inline trend, with a `tone`. |
-| `RadialGauge` | A single 0-1 fraction (rates, percentages) as a semicircle gauge. |
+| `GraduatedScale` | A single 0-100 value (rates, percentages) as a flat graduated ruler with a bar in the status colour. |
 | `StackedTimeline` | Stacked status counts per bucket (healthy/degraded/unhealthy), status-triad tokens. |
-| `UptimeRibbon` | A per-cell status history strip (boolean up/down). |
+| `HeartbeatStrip` | A per-bucket status history strip; status is encoded as tick height (boolean up/down). |
 | `CategoryRibbon` | A categorical history strip - a changed value shows in the warn tone. |
-| `DistributionBar` | A horizontal stacked distribution with a legend. |
-| `RequestWaterfall` | Per-phase request timings (DNS, connect, TLS, ...). |
+| `DistributionBar` | A horizontal stacked distribution with a legend (`showLegend={false}` gives the bare bar used by collapsed tiles). Shares use `formatShare`: a non-zero share is never "0%" (it reads "<0.1%"). |
 | `StatTile` | A metric tile: label, value, delta chip, sparkline/ribbon footer, click-to-expand disclosure. |
-| `ChartCard` | Premium card chrome (`chartCardChromeClass`) with an `isLowPower` fallback. |
+| `ChartCard` | Flat card chrome with a number-led header (`chartCardChromeClass()` returns the same skin as a class string). |
 | `ChartTooltip` | The single shared chart tooltip. |
 
 All are presentational and framework-free at the math layer (the `chart-math` helpers are exported too, handy when you shape your own data).
+
+### Axes, units and edge cases
+
+`TimeSeriesChart` picks round tick values (0 / 100 / 200 / 300, never 147 / 221 / 285) and labels the time axis on round times of the user's display time zone (see below); the tick count follows the measured width. Pass `formatY` to format both the axis and the tooltip, `formatTooltipY` when the tooltip needs more precision than the axis, `integerTicks` for counts, and `zeroFloor={false}` for values that live far from zero (an availability percentage). Straight segments are the only mode, a lone sample between gaps draws as a dot, and the chart has no animation, so there is no low-power variant to maintain.
+
+Format values for a unit with `formatMetricUnitValue({ value, unit })` from `@checkstack/ui`. It scales `ms` and `s` into readable magnitudes (125000 ms is 2.1min), `bytes` in 1024 steps, keeps two decimals for percentages near 100 (99.95% is never shown as 100%), spaces word units ("5 days") and compacts large counts (12.5K). The health-check tiles and the metric, log and SLO charts all use it.
+
+```tsx
+import { TimeSeriesChart, formatMetricUnitValue } from "@checkstack/ui";
+
+<TimeSeriesChart
+  primary={{ id: "latency", label: "Latency", points }}
+  formatY={(value) => formatMetricUnitValue({ value, unit: "ms" })}
+/>;
+```
+
+### Many series
+
+`MultiSeriesChart` takes already-styled series. Assign colours with `assignSeriesStyles({ ids })` (ten categorical hues from the `--chart-1..10` tokens, none of them a status colour, validated for contrast in light and dark; past ten series the hues repeat with a dash pattern) and wire the legend with `SeriesLegend` and `nextHiddenSet`:
+
+```tsx
+import {
+  MultiSeriesChart,
+  SeriesLegend,
+  assignSeriesStyles,
+  nextHiddenSet,
+} from "@checkstack/ui";
+
+const styles = assignSeriesStyles({ ids: all.map((s) => s.id) });
+<MultiSeriesChart
+  series={visible.map((s) => ({ ...s, color: styles.get(s.id)!.color, dash: styles.get(s.id)!.dash }))}
+  from={from}
+  to={to}
+  formatY={(v) => formatMetricUnitValue({ value: v, unit: "ms" })}
+/>;
+```
+
+Each series is one `<path>` (bars too) and a series far denser than the plot is decimated per pixel column (M4: spikes survive), so cost does not grow with the data. Legend entries are buttons: Enter or Space shows only that series, Shift+Enter (or Ctrl/Command-click) toggles it, and "Show all" restores the rest.
+
+### Time zone
+
+Charts, tooltips and the shared formatters (`formatDate`, `formatDateTime`, `formatTime`, `formatChartTimestamp`) render in the user's display time zone: local time (default), UTC or a named zone, set on **Settings > Personal > Appearance** and stored with the user's other interface preferences (`theme.setUiPreferences`, field `timeZone`). Time axes put their ticks on round times of that zone and name it (bottom left of the axis, and in the tooltip). Read it with `useTimeZonePreference()` and format with `formatChartTimestamp({ t })`; do not call `toLocaleString` for a timestamp.
+
+`StackedTimeline` shows a legend of the layers present (turn it off with `showLegend={false}`) and titles day-long buckets with dates only.
 
 ### Example: a distribution over buckets
 
@@ -110,36 +151,33 @@ type TypedAggregatedBucket<TAggregatedResult> = AggregatedBucketBase & {
 
 ### Register a diagram extension
 
-Create a pre-typed helper once in your strategy's common package, then register a single aggregated component in the frontend package.
-
-```ts
-// @checkstack/healthcheck-http-common/src/slots.ts
-import { createDiagramExtensionFactory } from "@checkstack/healthcheck-frontend";
-import { httpCheckMetadata } from "./plugin-metadata";
-import type { HttpAggregatedResult } from "./types";
-
-export const createHttpDiagramExtension =
-  createDiagramExtensionFactory<HttpAggregatedResult>(httpCheckMetadata);
-```
+Create a pre-typed helper with `createDiagramExtensionFactory` in your strategy's FRONTEND package and register one aggregated component with it. The factory comes from `@checkstack/healthcheck-frontend`, so it never belongs in a `*-common` package (a `*-common` package must not depend on a frontend). Keep only the metadata and the result types in the common package. The names below are placeholders for your own plugin:
 
 ```tsx
-// @checkstack/healthcheck-http-frontend/src/index.tsx
+// @checkstack/healthcheck-myproto-frontend/src/index.tsx
 import { createFrontendPlugin } from "@checkstack/frontend-api";
-import { createHttpDiagramExtension } from "@checkstack/healthcheck-http-common";
-import { HttpStatusDistribution } from "./charts/HttpStatusDistribution";
+import { createDiagramExtensionFactory } from "@checkstack/healthcheck-frontend";
+import {
+  pluginMetadata,
+  type MyProtoAggregatedResult,
+} from "@checkstack/healthcheck-myproto-common";
+import { MyProtoStatusDistribution } from "./charts/MyProtoStatusDistribution";
 
-const httpStatusDiagram = createHttpDiagramExtension({
-  id: "http-check.status-distribution",
-  component: HttpStatusDistribution,
+const createMyProtoDiagramExtension =
+  createDiagramExtensionFactory<MyProtoAggregatedResult>(pluginMetadata);
+
+const statusDiagram = createMyProtoDiagramExtension({
+  id: "healthcheck-myproto.status-distribution",
+  component: MyProtoStatusDistribution,
 });
 
 export default createFrontendPlugin({
-  name: "healthcheck-http-frontend",
-  extensions: [httpStatusDiagram],
+  metadata: pluginMetadata,
+  extensions: [statusDiagram],
 });
 ```
 
-The factory only renders the component when `ctx.strategyId` matches the strategy metadata, so an extension never leaks into another strategy's charts.
+The factory only renders the component for checks of your plugin's strategies (`ctx.strategyId` is qualified, `<pluginId>.<strategy id>`), so an extension never leaks into another plugin's charts. When your plugin owns several strategies and the diagram fits only one, pass its unqualified id as the second argument: `createDiagramExtensionFactory<MyProtoAggregatedResult>(pluginMetadata, "myproto")`.
 
 ### Accessing the data directly
 
@@ -163,6 +201,10 @@ function MyVisualization({ systemId, configurationId, strategyId, dateRange }) {
   return <MyChart buckets={context.buckets} />;
 }
 ```
+
+## Seeing every chart in Storybook
+
+Every primitive has stories with edge cases (empty, a single point, all zero, gaps, very large and very small values, many categories, long labels, light and dark, reduced motion) under **Charts** and **Status** in the `@checkstack/ui` Storybook. The automatic tile kinds (one tile per `x-chart-type`, built from a real result schema through `buildTileModels`) are under **Health checks / Auto chart tiles**. Storybook also loads `core/*-frontend/stories/**/*.stories.tsx`, so a feature package can ship stories for charts that depend on its own models.
 
 ## Assertion tiles
 

@@ -3,7 +3,7 @@ import { z } from "zod";
 import { ORPCError } from "@orpc/server";
 import {
   configNumber,
-  configSecret,
+  secret,
   configString,
   type AuthUser,
 } from "@checkstack/backend-api";
@@ -18,14 +18,14 @@ import {
 /**
  * Behavioral drift guard for the handler-enforced "re-enter the secret when
  * changing the destination" rule on updateConfiguration: a caller without
- * global configuration manage / `secrets.secret.use.manage` (and not a
+ * global configuration manage / `secrets.secret-reference.operate` (and not a
  * service) may not change an `x-destination` field while a stored `x-secret`
  * value is silently kept, because the platform would then send that stored
  * credential to the new destination.
  */
 
 const GLOBAL_MANAGE = "healthcheck.healthcheck.manage";
-const SECRET_USE = "secrets.secret.use.manage";
+const SECRET_USE = "secrets.secret-reference.operate";
 
 const user = (accessRules: string[]): AuthUser => ({
   type: "user",
@@ -40,7 +40,7 @@ const strategySchema = z.object({
   port: configNumber({ "x-destination": true }).int().default(22),
   username: configString({}),
   timeout: z.number().default(5000),
-  password: configSecret({ id: "password" }).optional(),
+  password: secret({ id: "password" }).optional(),
   proxyUrl: configString({ "x-destination": true }).optional(),
 });
 
@@ -261,7 +261,7 @@ describe("resolveDestinationSecretAccess", () => {
     ).toBe(true);
   });
 
-  test("secrets.secret.use.manage holder may change the destination and keep the secret", () => {
+  test("secrets.secret-reference.operate holder may change the destination and keep the secret", () => {
     expect(
       resolve({
         caller: user(["healthcheck.healthcheck.read", SECRET_USE]),

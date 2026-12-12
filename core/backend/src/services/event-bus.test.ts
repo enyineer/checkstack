@@ -1,13 +1,40 @@
+import { z } from "zod";
 import { describe, it, expect, beforeEach } from "bun:test";
-import { EventBus } from "./event-bus";
-import type { QueueManager } from "@checkstack/queue-api";
+import { EventBus, bindHookListener } from "./event-bus";
+import {
+  isUnrecoverableJobError,
+  type QueueManager,
+} from "@checkstack/queue-api";
 import type { Logger, Hook } from "@checkstack/backend-api";
-import { createHook } from "@checkstack/backend-api";
+import { defineHook } from "@checkstack/backend-api";
 import { SYSTEM_ACTOR } from "@checkstack/common";
 import {
   createMockLogger,
   createMockQueueManager,
 } from "@checkstack/test-utils-backend";
+
+/** An event bus whose queue always fails to enqueue, with one listener subscribed. */
+async function failingBus({ bestEffort }: { bestEffort: boolean }) {
+  const queueManager = createMockQueueManager();
+  const realGetQueue = queueManager.getQueue.bind(queueManager);
+  queueManager.getQueue = ((name: string) => ({
+    ...realGetQueue(name),
+    enqueue: async () => {
+      throw new Error("queue down");
+    },
+  })) as typeof queueManager.getQueue;
+  const logger = createMockLogger();
+  const bus = new EventBus(queueManager, logger);
+  const hook = defineHook({
+    id: "test.best.effort",
+    payload: z.object({ value: z.number() }),
+    bestEffort,
+  });
+  await bus.subscribe("test-plugin", hook, async () => {}, {
+    mode: "instance-local",
+  });
+  return { bus, hook, logger };
+}
 
 describe("EventBus", () => {
   let eventBus: EventBus;
@@ -22,7 +49,7 @@ describe("EventBus", () => {
 
   describe("Validation", () => {
     it("should require workerGroup for work-queue mode", async () => {
-      const testHook = createHook<{ test: string }>("test.hook");
+      const testHook = defineHook({ id: "test.hook", payload: z.custom<{ test: string }>() });
 
       await expect(
         eventBus.subscribe(
@@ -35,7 +62,7 @@ describe("EventBus", () => {
     });
 
     it("should detect duplicate workerGroups in same plugin", async () => {
-      const testHook = createHook<{ test: string }>("test.hook");
+      const testHook = defineHook({ id: "test.hook", payload: z.custom<{ test: string }>() });
 
       // First subscription: OK
       await eventBus.subscribe("test-plugin", testHook, async () => {}, {
@@ -53,7 +80,7 @@ describe("EventBus", () => {
     });
 
     it("should allow same workerGroup name in different plugins", async () => {
-      const testHook = createHook<{ test: string }>("test.hook");
+      const testHook = defineHook({ id: "test.hook", payload: z.custom<{ test: string }>() });
 
       // Both should succeed (different plugins)
       await eventBus.subscribe("plugin-a", testHook, async () => {}, {
@@ -73,7 +100,7 @@ describe("EventBus", () => {
 
   describe("Plugin Namespacing", () => {
     it("should namespace workerGroup by plugin ID", async () => {
-      const testHook = createHook<{ test: string }>("test.hook");
+      const testHook = defineHook({ id: "test.hook", payload: z.custom<{ test: string }>() });
       const calls: string[] = [];
 
       await eventBus.subscribe(
@@ -111,7 +138,7 @@ describe("EventBus", () => {
     });
 
     it("should create unique consumer groups for broadcast mode", async () => {
-      const testHook = createHook<{ test: string }>("test.hook");
+      const testHook = defineHook({ id: "test.hook", payload: z.custom<{ test: string }>() });
       const calls: number[] = [];
 
       // Two broadcast subscribers from same plugin
@@ -137,7 +164,7 @@ describe("EventBus", () => {
 
   describe("Unsubscribe", () => {
     it("should unsubscribe and stop receiving events", async () => {
-      const testHook = createHook<{ test: string }>("test.hook");
+      const testHook = defineHook({ id: "test.hook", payload: z.custom<{ test: string }>() });
       const calls: number[] = [];
 
       const unsubscribe = await eventBus.subscribe(
@@ -164,7 +191,7 @@ describe("EventBus", () => {
     });
 
     it("should remove workerGroup from tracking on unsubscribe", async () => {
-      const testHook = createHook<{ test: string }>("test.hook");
+      const testHook = defineHook({ id: "test.hook", payload: z.custom<{ test: string }>() });
 
       const unsubscribe = await eventBus.subscribe(
         "test-plugin",
@@ -190,7 +217,7 @@ describe("EventBus", () => {
     });
 
     it("should stop queue when all listeners unsubscribe", async () => {
-      const testHook = createHook<{ test: string }>("test.hook");
+      const testHook = defineHook({ id: "test.hook", payload: z.custom<{ test: string }>() });
 
       const unsubscribe1 = await eventBus.subscribe(
         "test-plugin",
@@ -215,7 +242,7 @@ describe("EventBus", () => {
 
   describe("Error Handling", () => {
     it("should log listener errors", async () => {
-      const testHook = createHook<{ test: string }>("test.hook");
+      const testHook = defineHook({ id: "test.hook", payload: z.custom<{ test: string }>() });
 
       await eventBus.subscribe(
         "test-plugin",
@@ -243,7 +270,7 @@ describe("EventBus", () => {
 
   describe("Hook Emission", () => {
     it("should create queue channel lazily on first emit", async () => {
-      const testHook = createHook<{ test: string }>("test.hook");
+      const testHook = defineHook({ id: "test.hook", payload: z.custom<{ test: string }>() });
 
       // Emit creates the queue lazily
       await eventBus.emit(testHook, { test: "data" });
@@ -253,7 +280,7 @@ describe("EventBus", () => {
     });
 
     it("should deliver payload to all subscribers", async () => {
-      const testHook = createHook<{ value: number }>("test.hook");
+      const testHook = defineHook({ id: "test.hook", payload: z.custom<{ value: number }>() });
       const received: number[] = [];
 
       await eventBus.subscribe("plugin-1", testHook, async (payload) => {
@@ -275,7 +302,7 @@ describe("EventBus", () => {
 
   describe("Actor metadata", () => {
     it("delivers the system actor by default when no meta is provided", async () => {
-      const testHook = createHook<{ value: number }>("test.actor.hook");
+      const testHook = defineHook({ id: "test.actor.hook", payload: z.custom<{ value: number }>() });
       let receivedActor: unknown;
 
       await eventBus.subscribe("plugin-1", testHook, async (_payload, meta) => {
@@ -289,7 +316,7 @@ describe("EventBus", () => {
     });
 
     it("delivers the provided actor alongside the payload", async () => {
-      const testHook = createHook<{ value: number }>("test.actor.hook");
+      const testHook = defineHook({ id: "test.actor.hook", payload: z.custom<{ value: number }>() });
       let received: { value: number } | undefined;
       let receivedActor: unknown;
 
@@ -307,7 +334,7 @@ describe("EventBus", () => {
     });
 
     it("delivers actor meta on instance-local emit", async () => {
-      const testHook = createHook<{ value: number }>("test.actor.local");
+      const testHook = defineHook({ id: "test.actor.local", payload: z.custom<{ value: number }>() });
       let receivedActor: unknown;
 
       await eventBus.subscribe(
@@ -332,8 +359,8 @@ describe("EventBus", () => {
 
   describe("Shutdown", () => {
     it("should stop all queue channels", async () => {
-      const hook1 = createHook<{ test: string }>("hook1");
-      const hook2 = createHook<{ test: string }>("hook2");
+      const hook1 = defineHook({ id: "hook1", payload: z.custom<{ test: string }>() });
+      const hook2 = defineHook({ id: "hook2", payload: z.custom<{ test: string }>() });
 
       await eventBus.subscribe("test-plugin", hook1, async () => {});
       await eventBus.subscribe("test-plugin", hook2, async () => {});
@@ -347,7 +374,7 @@ describe("EventBus", () => {
 
   describe("Instance-Local Hooks", () => {
     it("should subscribe via instance-local mode", async () => {
-      const testHook = createHook<{ value: number }>("test.local.hook");
+      const testHook = defineHook({ id: "test.local.hook", payload: z.custom<{ value: number }>() });
       const received: number[] = [];
 
       await eventBus.subscribe(
@@ -366,7 +393,7 @@ describe("EventBus", () => {
     });
 
     it("should call all local listeners on emitLocal", async () => {
-      const testHook = createHook<{ value: string }>("test.local.hook");
+      const testHook = defineHook({ id: "test.local.hook", payload: z.custom<{ value: string }>() });
       const calls: string[] = [];
 
       await eventBus.subscribe(
@@ -395,7 +422,7 @@ describe("EventBus", () => {
     });
 
     it("should isolate failures via Promise.allSettled - one listener error does not block others", async () => {
-      const testHook = createHook<{ value: number }>("test.local.hook");
+      const testHook = defineHook({ id: "test.local.hook", payload: z.custom<{ value: number }>() });
       const successfulCalls: number[] = [];
 
       await eventBus.subscribe(
@@ -439,7 +466,7 @@ describe("EventBus", () => {
     });
 
     it("should unsubscribe local listeners correctly", async () => {
-      const testHook = createHook<{ value: number }>("test.local.hook");
+      const testHook = defineHook({ id: "test.local.hook", payload: z.custom<{ value: number }>() });
       const calls: number[] = [];
 
       const unsubscribe = await eventBus.subscribe(
@@ -463,7 +490,7 @@ describe("EventBus", () => {
     });
 
     it("should not trigger local listeners on distributed emit", async () => {
-      const testHook = createHook<{ value: number }>("test.local.hook");
+      const testHook = defineHook({ id: "test.local.hook", payload: z.custom<{ value: number }>() });
       const localCalls: number[] = [];
       const distributedCalls: number[] = [];
 
@@ -489,7 +516,7 @@ describe("EventBus", () => {
     });
 
     it("should not trigger distributed listeners on emitLocal", async () => {
-      const testHook = createHook<{ value: number }>("test.local.hook");
+      const testHook = defineHook({ id: "test.local.hook", payload: z.custom<{ value: number }>() });
       const localCalls: number[] = [];
       const distributedCalls: number[] = [];
 
@@ -514,7 +541,7 @@ describe("EventBus", () => {
     });
 
     it("should handle emitLocal with no listeners gracefully", async () => {
-      const testHook = createHook<{ value: number }>("test.no.listeners");
+      const testHook = defineHook({ id: "test.no.listeners", payload: z.custom<{ value: number }>() });
 
       // Should not throw
       await eventBus.emitLocal(testHook, { value: 42 });
@@ -525,9 +552,7 @@ describe("EventBus", () => {
     });
 
     it("should drop emit (not enqueue) when no listeners are registered", async () => {
-      const testHook = createHook<{ value: number }>(
-        "test.emit.no.listeners",
-      );
+      const testHook = defineHook({ id: "test.emit.no.listeners", payload: z.custom<{ value: number }>() });
 
       // Capture queue creation: getQueue is invoked lazily on enqueue.
       const before = (mockQueueManager as any).getQueue?.mock?.calls?.length ?? 0;
@@ -546,9 +571,7 @@ describe("EventBus", () => {
     });
 
     it("should enqueue when at least one distributed listener is registered", async () => {
-      const testHook = createHook<{ value: number }>(
-        "test.emit.with.listener",
-      );
+      const testHook = defineHook({ id: "test.emit.with.listener", payload: z.custom<{ value: number }>() });
       const received: number[] = [];
       await eventBus.subscribe("test-plugin", testHook, async (payload) => {
         received.push(payload.value);
@@ -560,10 +583,19 @@ describe("EventBus", () => {
       expect(received).toContain(7);
     });
 
+    it("logs and swallows a delivery failure of a best-effort hook", async () => {
+      const { bus, hook, logger } = await failingBus({ bestEffort: true });
+      await bus.emit(hook, { value: 1 });
+      expect(logger.warn).toHaveBeenCalled();
+    });
+
+    it("throws a delivery failure of a regular hook at the emitter", async () => {
+      const { bus, hook } = await failingBus({ bestEffort: false });
+      await expect(bus.emit(hook, { value: 1 })).rejects.toThrow("queue down");
+    });
+
     it("should enqueue when at least one instance-local listener is registered", async () => {
-      const testHook = createHook<{ value: number }>(
-        "test.emit.with.local.listener",
-      );
+      const testHook = defineHook({ id: "test.emit.with.local.listener", payload: z.custom<{ value: number }>() });
       await eventBus.subscribe("test-plugin", testHook, async () => {}, {
         mode: "instance-local",
       });
@@ -574,6 +606,48 @@ describe("EventBus", () => {
       expect(mockLogger.debug).not.toHaveBeenCalledWith(
         `Dropped hook ${testHook.id}: no listeners registered`,
       );
+    });
+  });
+
+  describe("Payload parsing", () => {
+    const hook = defineHook({
+      id: "test.parsed",
+      payload: z.object({ value: z.number(), label: z.string().default("x") }),
+    });
+
+    it("delivers the payload parsed by the hook's schema", async () => {
+      const received: unknown[] = [];
+      const deliver = bindHookListener({
+        hook,
+        listener: async (payload) => {
+          received.push(payload);
+        },
+      });
+      await deliver({ value: 1, stale: true }, { actor: SYSTEM_ACTOR });
+      expect(received).toEqual([{ value: 1, label: "x" }]);
+    });
+
+    it("rejects a payload the schema refuses as unrecoverable (no retry)", async () => {
+      const listener = async () => {};
+      const deliver = bindHookListener({ hook, listener });
+      let thrown: unknown;
+      try {
+        await deliver({ value: "nope" }, { actor: SYSTEM_ACTOR });
+      } catch (error) {
+        thrown = error;
+      }
+      expect(isUnrecoverableJobError(thrown)).toBe(true);
+      expect(String(thrown)).toContain("test.parsed");
+    });
+
+    it("does not compile a listener that disagrees with the hook", () => {
+      bindHookListener({
+        // @ts-expect-error -- the hook's payload has no `count`.
+        hook,
+        listener: async (payload: { count: number }) => {
+          void payload;
+        },
+      });
     });
   });
 });

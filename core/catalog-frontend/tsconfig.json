@@ -5,6 +5,12 @@
   ],
   "references": [
     {
+      "path": "../ai-common"
+    },
+    {
+      "path": "../ai-frontend"
+    },
+    {
       "path": "../auth-common"
     },
     {
@@ -12,6 +18,9 @@
     },
     {
       "path": "../automation-common"
+    },
+    {
+      "path": "../automation-frontend"
     },
     {
       "path": "../catalog-common"
@@ -26,16 +35,37 @@
       "path": "../gitops-frontend"
     },
     {
+      "path": "../navigation-common"
+    },
+    {
       "path": "../notification-common"
     },
     {
       "path": "../notification-frontend"
     },
     {
+      "path": "../problems-common"
+    },
+    {
+      "path": "../problems-frontend"
+    },
+    {
+      "path": "../status-page-common"
+    },
+    {
       "path": "../test-utils-frontend"
     },
     {
+      "path": "../tips-common"
+    },
+    {
       "path": "../tips-frontend"
+    },
+    {
+      "path": "../triage-common"
+    },
+    {
+      "path": "../triage-frontend"
     },
     {
       "path": "../ui"

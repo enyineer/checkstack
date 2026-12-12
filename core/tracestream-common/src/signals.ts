@@ -20,7 +20,7 @@ export const TRACESTREAM_ACTIVITY = createSignal({
     /** Approximate spans committed since the last broadcast (per pod). */
     spansDelta: z.number(),
   }),
-  resourceKey: (payload) => payload.streamId,
+  scope: { resourceKey: (payload) => payload.streamId },
 });
 
 /**
@@ -37,5 +37,5 @@ export const TRACESTREAM_IMPORTANT_EVENT = createSignal({
     title: z.string(),
   }),
   // Same per-stream scoping as TRACESTREAM_ACTIVITY.
-  resourceKey: (payload) => payload.streamId,
+  scope: { resourceKey: (payload) => payload.streamId },
 });

@@ -1,19 +1,17 @@
-import { useState } from "react";
+import { resolveRoute } from "@checkstack/common";
 import { useNavigate } from "react-router";
 import { usePluginClient } from "@checkstack/frontend-api";
 import {
-  Card,
-  CardHeader,
-  CardTitle,
-  CardDescription,
-  CardContent,
   Button,
-  ConfirmationModal,
-  useToast,
-  toastError,
+  useConfirm,
+  SettingsSection,
 } from "@checkstack/ui";
 import { Trash2 } from "lucide-react";
-import { MetricstreamApi, type MetricStream } from "@checkstack/metricstream-common";
+import {
+  MetricstreamApi,
+  type MetricStream,
+  metricstreamRoutes,
+} from "@checkstack/metricstream-common";
 
 export interface DangerZoneSectionProps {
   stream: MetricStream;
@@ -30,64 +28,64 @@ export interface DangerZoneSectionProps {
 export function DangerZoneSection({ stream }: DangerZoneSectionProps) {
   const client = usePluginClient(MetricstreamApi);
   const navigate = useNavigate();
-  const toast = useToast();
-  const [confirmOpen, setConfirmOpen] = useState(false);
+  const confirm = useConfirm();
 
   const deleteMutation = client.deleteStream.useGatedMutation({
+    toast: { ok: "Stream deleted", fail: "Failed to delete stream" },
     gateInput: { id: stream.id },
     onSuccess: () => {
-      toast.success("Stream deleted");
-      navigate("/metricstream");
+      navigate(resolveRoute(metricstreamRoutes.routes.home));
     },
-    onError: (error) => toastError(toast, "Failed to delete stream", error),
   });
+
+  const requestDelete = async () => {
+    const confirmed = await confirm({
+      title: `Delete ${stream.name}`,
+      description: (
+        <>
+          This permanently deletes <strong>{stream.name}</strong> and every
+          metric, series, aggregate, scrape target and source token it owns.
+          This action cannot be undone.
+        </>
+      ),
+      confirmPhrase: stream.name,
+      confirmPhraseLabel: (
+        <>
+          Type <strong>{stream.name}</strong> to confirm:
+        </>
+      ),
+      confirmLabel: "Delete stream",
+      variant: "danger",
+    });
+    if (confirmed) deleteMutation.mutate({ id: stream.id });
+  };
 
   // Hide the whole section from anyone who cannot delete this stream.
   if (!deleteMutation.allowed) return null;
 
   return (
-    <Card className="border-destructive/40 bg-card">
-      <CardHeader>
-        <CardTitle className="text-destructive">Danger zone</CardTitle>
-        <CardDescription>
+    <SettingsSection
+      id="danger-zone"
+      title="Danger zone"
+      description={
+        <>
           Deleting a stream permanently removes its metrics, series, aggregates,
           scrape targets and source tokens. Shippers using its tokens stop being
           authorized. This cannot be undone.
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
+        </>
+      }
+      className="border-destructive/40"
+    >
+      <div>
         <Button
           variant="destructive"
-          onClick={() => setConfirmOpen(true)}
+          onClick={() => void requestDelete()}
           disabled={deleteMutation.isPending}
         >
           <Trash2 className="size-4" />
           Delete stream
         </Button>
-      </CardContent>
-
-      <ConfirmationModal
-        isOpen={confirmOpen}
-        onClose={() => setConfirmOpen(false)}
-        onConfirm={() => deleteMutation.mutate({ id: stream.id })}
-        title={`Delete ${stream.name}`}
-        message={
-          <>
-            This permanently deletes <strong>{stream.name}</strong> and every
-            metric, series, aggregate, scrape target and source token it owns.
-            This action cannot be undone.
-          </>
-        }
-        confirmPhrase={stream.name}
-        confirmPhraseLabel={
-          <>
-            Type <strong>{stream.name}</strong> to confirm:
-          </>
-        }
-        confirmText="Delete stream"
-        variant="danger"
-        isLoading={deleteMutation.isPending}
-      />
-    </Card>
+      </div>
+    </SettingsSection>
   );
 }

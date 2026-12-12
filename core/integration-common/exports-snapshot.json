@@ -1,0 +1,32 @@
+{
+  "package": "@checkstack/integration-common",
+  "hasExportsMap": true,
+  "entryPoints": {
+    ".": {
+      "ConnectionOptionOutput": "type",
+      "ConnectionOptionSchema": "const",
+      "ConnectionSummarySchema": "const",
+      "CreateConnectionInputSchema": "const",
+      "GetConnectionOptionsInput": "type",
+      "GetConnectionOptionsInputSchema": "const",
+      "IntegrationApi": "const",
+      "IntegrationProviderInfo": "type",
+      "IntegrationProviderInfoSchema": "const",
+      "ProviderConnection": "type",
+      "ProviderConnectionRedacted": "type",
+      "ProviderConnectionRedactedSchema": "const",
+      "ProviderConnectionSchema": "const",
+      "TestConnectionResult": "type",
+      "TestConnectionResultSchema": "const",
+      "UpdateConnectionInputSchema": "const",
+      "integrationAccess": "const",
+      "integrationCapabilities": "const",
+      "integrationContract": "const",
+      "integrationProviderRegistry": "const",
+      "integrationRoutes": "const",
+      "integrationSettingsPage": "const",
+      "pluginMetadata": "const"
+    }
+  },
+  "patterns": []
+}

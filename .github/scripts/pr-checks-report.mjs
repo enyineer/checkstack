@@ -1,0 +1,239 @@
+/**
+ * Builds the PR Checks report from the `needs` results of every gating job,
+ * writes it to the job summary and keeps ONE report comment on the PR: the
+ * previous report comment is deleted and a fresh one is posted, so the PR
+ * shows only the latest result while the mention still notifies.
+ *
+ * The number of consecutive failed runs is carried in a hidden marker inside
+ * the comment, so the escalation note survives the delete-and-repost.
+ *
+ * Imported from `actions/github-script` in `.github/workflows/pr-checks.yml`:
+ *   NEEDS       - `toJSON(needs)` of the report job
+ *   ARTIFACTS   - directory holding one sub-directory per `*-output*` artifact
+ */
+import fs from "node:fs";
+import path from "node:path";
+import process from "node:process";
+
+const MAINTAINER = "@enyineer";
+const MARKER = "<!-- pr-checks-report";
+const STREAK_RE = /<!-- pr-checks-failures: (\d+) -->/;
+
+/**
+ * Report rows. `jobs` lists every job whose result decides the row (the E2E
+ * row also depends on its matrix and build jobs, which skip the shards when
+ * they fail). `artifact` is the prefix of the uploaded output artifact(s).
+ */
+const CHECKS = [
+  {
+    label: "Workflow lint",
+    jobs: ["workflows"],
+    artifact: "workflows-output",
+    fix: "Run `actionlint` and `zizmor .github` locally (`brew install actionlint zizmor`). Pin every action to a full commit SHA with the tag in a trailing comment, pass `${{ }}` values to scripts through `env:`, and give each job only the permissions it needs.",
+  },
+  {
+    label: "Repository checks",
+    jobs: ["checks"],
+    artifact: "checks-output",
+    fix: "Each failed guard is named in the output above. Run the same `bun run check:*` / `bun run generate:*:check` script locally; a `generate:*:check` failure is fixed by running the matching `generate:*` script and committing the result.",
+  },
+  {
+    label: "Typecheck",
+    jobs: ["typecheck"],
+    artifact: "typecheck-output",
+    fix: "Run `bun run typecheck` locally to reproduce these errors and fix every reported type error. Do not use `any` as an explicit type or `@ts-ignore` to suppress errors.",
+  },
+  {
+    label: "Lint",
+    jobs: ["lint"],
+    artifact: "lint-output",
+    fix: "Run `bun run lint` locally and fix every ESLint violation. For `checkstack/porcelain-visual-rules` errors, `bunx eslint <path>` shows each one with the token to use instead. Never add `eslint-disable` comments; fix the root cause.",
+  },
+  {
+    label: "Deps",
+    jobs: ["deps"],
+    artifact: "deps-output",
+    fix: "Run `bun run deps:fix` to align divergent ranges (then `bun install` and commit), or `bun run deps:check` to see the mismatches; the enforced set lives in `.syncpackrc.json`. For override drift run `bun run audit:overrides:check`.",
+  },
+  {
+    label: "Test",
+    jobs: ["test"],
+    artifact: "test-output",
+    fix: "Run `bun run test` locally (never a bare `bun test`) and fix the implementation so the failing assertions pass. Do not change test expectations unless the test itself is wrong.",
+  },
+  {
+    label: "Storybook",
+    jobs: ["storybook"],
+    artifact: "storybook-output",
+    fix: "Reproduce with `bun run playwright:install`, then in `core/ui`: `bun run storybook:build && bun run storybook:test` (`-- --filter=<story-id-part>` narrows it). A render error means the story throws; an accessibility violation names the axe rule.",
+  },
+  {
+    label: "Integration",
+    jobs: ["integration"],
+    artifact: "integration-output",
+    fix: "Start Postgres and Redis with `docker compose -f docker-compose-dev.yml up -d postgres redis`, then run `CHECKSTACK_IT=1 bun test it.test`. Fix the implementation; do not weaken or skip the tests.",
+  },
+  {
+    label: "Security (deps)",
+    jobs: ["security_deps"],
+    artifact: "security-deps-output",
+    fix: "Only findings with an upgrade path fail. Run `bun run audit:security` locally, then bump the affected direct dependency, or add a documented entry to `security/managed-overrides.json` plus matching `overrides`/`resolutions` in `package.json` (then `bun install` and `bun run audit:overrides:check`).",
+  },
+  {
+    label: "Security (container)",
+    jobs: ["security"],
+    artifact: "security-output",
+    fix: "Only fixable OS/container findings fail. Run `bun run audit:image` to reproduce, then bump the base image or the `apk add` set in the `Dockerfile`.",
+  },
+  {
+    label: "E2E",
+    jobs: ["e2e_matrix", "e2e_build", "e2e"],
+    artifact: "e2e-output",
+    fix: "Reproduce with `bun run --filter @checkstack/e2e test:e2e` (Docker must be running for the ephemeral Postgres). Read the failing assertions and the uploaded traces, then fix the implementation or selectors. Do not weaken or skip the tests.",
+  },
+];
+
+/** @param {string} result */
+const isOk = (result) => result === "success" || result === "skipped";
+
+/** @param {string[]} results */
+function rowStatus(results) {
+  if (results.some((r) => !isOk(r))) return "fail";
+  if (results.every((r) => r === "skipped")) return "skipped";
+  return "pass";
+}
+
+const ICONS = { pass: "✅ Passed", fail: "❌ Failed", skipped: "⏭️ Skipped" };
+
+/**
+ * Concatenate every `.txt` of every artifact directory whose name starts with
+ * `prefix`, keeping the last 100 lines so the comment stays readable.
+ * @param {string} root
+ * @param {string} prefix
+ */
+function readOutput(root, prefix) {
+  try {
+    const dirs = fs
+      .readdirSync(root)
+      .filter((d) => d.startsWith(prefix))
+      .toSorted();
+    const content = dirs
+      .flatMap((d) =>
+        fs
+          .readdirSync(path.join(root, d))
+          .filter((f) => f.endsWith(".txt"))
+          .toSorted()
+          .map((f) => fs.readFileSync(path.join(root, d, f), "utf8")),
+      )
+      .join("\n");
+    if (!content) return "Output not available.";
+    const lines = content.split("\n");
+    if (lines.length <= 100) return content;
+    return `... (truncated ${lines.length - 100} lines)\n${lines.slice(-100).join("\n")}`;
+  } catch {
+    return "Output not available.";
+  }
+}
+
+/**
+ * @param {{ needs: Record<string, { result: string }>, artifactsDir: string, previousStreak: number }} props
+ */
+export function buildReport({ needs, artifactsDir, previousStreak }) {
+  const rows = CHECKS.map((check) => ({
+    ...check,
+    status: rowStatus(check.jobs.map((job) => needs[job]?.result ?? "skipped")),
+  }));
+  const allPassed = rows.every((row) => row.status !== "fail");
+  const streak = allPassed ? 0 : previousStreak + 1;
+  const escalate = !allPassed && previousStreak >= 3;
+
+  const table = [
+    "| Check | Status |",
+    "|-------|--------|",
+    ...rows.map((row) => `| ${row.label} | ${ICONS[row.status]} |`),
+  ];
+
+  if (allPassed) {
+    return {
+      allPassed,
+      body: [
+        `${MARKER}: pass -->`,
+        "## ✅ All PR Checks Passed",
+        "",
+        ...table,
+        "",
+        `${MAINTAINER} All quality checks have passed. This PR is ready for your review.`,
+      ].join("\n"),
+    };
+  }
+
+  const sections = rows
+    .filter((row) => row.status === "fail")
+    .map((row) =>
+      [
+        "<details>",
+        `<summary>❌ ${row.label}</summary>`,
+        "",
+        "```",
+        readOutput(artifactsDir, row.artifact),
+        "```",
+        "",
+        `**How to fix:** ${row.fix}`,
+        "",
+        "</details>",
+      ].join("\n"),
+    );
+
+  return {
+    allPassed,
+    body: [
+      `${MARKER}: fail -->`,
+      `<!-- pr-checks-failures: ${streak} -->`,
+      "## ❌ PR Checks Failed",
+      "",
+      escalate
+        ? "> ⚠️ **Escalation**: the checks have failed 4 runs in a row. Manual intervention is required.\n"
+        : "",
+      ...table,
+      "",
+      ...sections,
+      "",
+      escalate
+        ? `${MAINTAINER} The checks above keep failing on this PR. Manual intervention is required.`
+        : `${MAINTAINER} The checks above failed on this PR. Please fix them before merging.`,
+    ].join("\n"),
+  };
+}
+
+/**
+ * @param {{ github: object, context: object, core: object }} props - the actions/github-script globals
+ */
+export default async function report({ github, context, core }) {
+  const needs = JSON.parse(process.env.NEEDS ?? "{}");
+  const artifactsDir = process.env.ARTIFACTS ?? "/tmp/artifacts";
+  const pr = context.payload.pull_request;
+  // A fork PR's token is read-only: report through the job summary only.
+  const canComment = pr.head.repo?.full_name === context.payload.repository.full_name;
+
+  const issue = { owner: context.repo.owner, repo: context.repo.repo, issue_number: pr.number };
+  const comments = canComment ? await github.paginate(github.rest.issues.listComments, issue) : [];
+  const previous = comments.filter((c) => c.body?.includes(MARKER));
+  const latest = previous.at(-1);
+  const previousStreak = Number(latest?.body?.match(STREAK_RE)?.[1] ?? 0);
+
+  const { allPassed, body } = buildReport({ needs, artifactsDir, previousStreak });
+  await core.summary.addRaw(body).write();
+
+  if (canComment) {
+    for (const comment of previous) {
+      await github.rest.issues.deleteComment({
+        owner: context.repo.owner,
+        repo: context.repo.repo,
+        comment_id: comment.id,
+      });
+    }
+    await github.rest.issues.createComment({ ...issue, body });
+  }
+
+  if (!allPassed) core.setFailed("One or more PR checks failed. See the report for details.");
+}

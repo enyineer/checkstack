@@ -1,5 +1,6 @@
 import { test, expect } from "@checkstack/test-utils-frontend/playwright";
 import type { Page } from "@playwright/test";
+import { addMemberToOpenTeam, createTeamAndOpen } from "./support/teams";
 
 /**
  * RLAC / team-scoped access for the AUTOMATION create/edit flow, end to end
@@ -12,7 +13,7 @@ import type { Page } from "@playwright/test";
  * CREATE capability (or a per-automation MANAGE grant) - but no global rule -
  * was locked out of the whole flow, even though the backend authorizes them
  * (`createAutomation` = create-capability, `updateAutomation`/`getAutomation` =
- * idParam, `listAutomations` = listKey). The pages now gate on
+ * idParam, `listAutomations` = listFilter). The pages now gate on
  * `useCanAccessType` and the routes declare `manageCapability`, so the full
  * flow is available to team creators/managers.
  *
@@ -25,7 +26,7 @@ import type { Page } from "@playwright/test";
  *    `getBindableApplications` query resolves for them (it is not gated on a
  *    global rule), and a seeded service account with no access rules is bindable
  *    by a team creator (its rules are a subset of the caller's), so it appears
- *    in the "Run as (Service Account)" picker and can be chosen (no 403);
+ *    in the "Run as (service account)" picker and can be chosen (no 403);
  *  - can SAVE the new automation (`createAutomation` = create-capability): the
  *    owning team auto-resolves to their one team, so the created automation is
  *    owned by that team;
@@ -60,16 +61,16 @@ const NAV = 60_000;
  * automation editor's "Run as" picker for that member.
  */
 async function createServiceAccount(page: Page, name: string): Promise<void> {
-  await page.goto("/auth/settings", { timeout: NAV });
+  await page.goto("/settings/access", { timeout: NAV });
   await page.getByRole("tab", { name: "Applications" }).click();
   await page
-    .getByRole("button", { name: "Create Application" })
+    .getByRole("button", { name: "New application" })
     .click();
   const dialog = page.getByRole("dialog");
   await expect(
-    dialog.getByRole("heading", { name: "Create Application" }),
+    dialog.getByRole("heading", { name: "New application" }),
   ).toBeVisible();
-  await dialog.getByPlaceholder("My Application").fill(name);
+  await dialog.getByPlaceholder("My application").fill(name);
   await dialog.getByRole("button", { name: "Create", exact: true }).click();
   // The one-time secret is shown in a follow-up dialog; dismiss it.
   await page.getByRole("button", { name: "Done" }).click();
@@ -81,12 +82,12 @@ async function createServiceAccount(page: Page, name: string): Promise<void> {
 async function registerMember(page: Page): Promise<void> {
   await page.goto("/auth/register", { timeout: NAV });
   await expect(
-    page.getByRole("heading", { name: "Create your account" }),
+    page.getByRole("heading", { name: "Sign up" }),
   ).toBeVisible({ timeout: NAV });
   await page.locator("#name").fill(MEMBER.name);
   await page.locator("#email").fill(MEMBER.email);
   await page.locator("#password").fill(MEMBER.password);
-  await page.getByRole("button", { name: "Create Account" }).click();
+  await page.getByRole("button", { name: "Create account" }).click();
   await page.waitForURL((url) => url.pathname === "/", { timeout: NAV });
   await expect(
     page.getByRole("button", { name: MEMBER.name }),
@@ -110,58 +111,22 @@ test("a team with automation-create rights gets the full create flow incl. servi
 
     // Baseline NEGATIVE: with no grant and no global rule, the member cannot
     // reach the automation create surface.
-    await memberPage.goto("/automation/new", { timeout: NAV });
-    await expect(memberPage.getByText("Access Denied")).toBeVisible({
+    await memberPage.goto("/automations/templates", { timeout: NAV });
+    await expect(memberPage.getByText("Access denied")).toBeVisible({
       timeout: NAV,
     });
 
     // --- ADMIN: create a team, add the member, grant CREATE rights ---------
-    await page.goto("/auth/teams", { timeout: NAV });
+    await page.goto("/settings/access/teams", { timeout: NAV });
     await expect(page.getByRole("heading", { name: "Teams" })).toBeVisible({
       timeout: NAV,
     });
-    await page.getByRole("button", { name: "Create Team" }).click();
-    const createDialog = page.getByRole("dialog");
-    await expect(
-      createDialog.getByRole("heading", { name: "Create Team" }),
-    ).toBeVisible();
-    await createDialog.getByLabel("Name").fill(TEAM_NAME);
-    await createDialog
-      .getByRole("button", { name: "Create", exact: true })
-      .click();
-
-    // The success toast fires BEFORE the teams list has refetched, so the new
-    // row can lag behind it. Under full-suite load that lag has exceeded the
-    // test timeout, which then reads as "the Manage button does not exist".
-    // Reload if the row has not appeared rather than waiting indefinitely on a
-    // refetch that may already have settled elsewhere.
-    const manage = page.getByRole("dialog");
-    await expect(async () => {
-      const row = page.getByRole("row", { name: new RegExp(TEAM_NAME) });
-      if (!(await row.isVisible().catch(() => false))) {
-        await page.reload();
-      }
-      await row.getByRole("button", { name: /Manage/i }).click();
-      // SHORT: inside a `toPass` loop, so it must fail fast enough to retry.
-      await expect(
-        manage.getByRole("heading", { name: new RegExp(`Manage ${TEAM_NAME}`) }),
-      ).toBeVisible({ timeout: 5000 });
-    }).toPass({ timeout: NAV });
-
-    // Add the member.
-    await manage
-      .getByPlaceholder("Add a user by name or email")
-      .fill(MEMBER.email);
-    await page.getByRole("button", { name: new RegExp(MEMBER.name) }).click();
-    // Durable outcome, not the auto-dismissing toast: the member is now listed
-    // in the team's manage dialog.
-    await expect(
-      manage.getByText(MEMBER.email, { exact: false }),
-    ).toBeVisible({ timeout: NAV });
+    await createTeamAndOpen({ page, teamName: TEAM_NAME });
+    await addMemberToOpenTeam({ page, member: MEMBER });
 
     // Grant the team the automation CREATE capability (a per-type switch,
     // label humanized from the access-rule resource "automation").
-    const createSwitch = manage.getByRole("switch", {
+    const createSwitch = page.getByRole("switch", {
       name: "Allow Automation creation",
     });
     await expect(createSwitch).toBeVisible({ timeout: NAV });
@@ -170,29 +135,31 @@ test("a team with automation-create rights gets the full create flow incl. servi
 
     // --- MEMBER: the full create flow is now available ---------------------
     // The list is reachable (was global-only before).
-    await memberPage.goto("/automation", { timeout: NAV });
+    await memberPage.goto("/automations", { timeout: NAV });
     await expect(
       memberPage.getByRole("heading", { name: "Automations", exact: true }),
     ).toBeVisible({ timeout: NAV });
-    await expect(memberPage.getByText("Access Denied")).toHaveCount(0);
+    await expect(memberPage.getByText("Access denied")).toHaveCount(0);
 
-    // The template picker is reachable.
-    await memberPage.goto("/automation/new", { timeout: NAV });
-    await expect(memberPage.getByText("Access Denied")).toHaveCount(0);
+    // The template picker (the Automations page's Templates tab) is reachable.
+    await memberPage.goto("/automations/templates", { timeout: NAV });
+    await expect(memberPage.getByText("Access denied")).toHaveCount(0);
     await expect(
-      memberPage.getByRole("heading", { name: "New automation" }),
+      memberPage.getByRole("tab", { name: "Templates", selected: true }),
     ).toBeVisible({ timeout: NAV });
 
     // The blank editor is reachable and interactive (the create/edit page
     // component - shared with edit - renders for a team creator).
     await memberPage.getByRole("button", { name: "Start blank" }).click();
-    await expect(memberPage.getByLabel("Name")).toBeEnabled({ timeout: NAV });
+    await expect(memberPage.getByRole("textbox", { name: "Name", exact: true })).toBeEnabled({ timeout: NAV });
 
     // POSITIVE "select a service account": the Run-as picker resolves under the
     // team grant (getBindableApplications is not global-gated), lists the seeded
-    // service account, and it can be selected - no 403.
+    // service account, and it can be selected - no 403. The picker lives in
+    // the collapsed "Advanced" card.
+    await memberPage.getByRole("button", { name: /^Advanced/ }).click();
     await expect(
-      memberPage.getByText("Run as (Service Account)"),
+      memberPage.getByText("Run as (service account)"),
     ).toBeVisible({ timeout: NAV });
     await memberPage.locator("#runAs").click();
     const option = memberPage.getByRole("option", { name: SA_NAME });
@@ -209,25 +176,21 @@ test("a team with automation-create rights gets the full create flow incl. servi
     // auto-resolves to their single team (a global resource would be uneditable
     // by them afterwards). `createAutomation` authorizes via the team's create
     // capability - no 403.
-    await memberPage.getByLabel("Name").fill(AUTOMATION_NAME);
+    await memberPage.getByRole("textbox", { name: "Name", exact: true }).fill(AUTOMATION_NAME);
 
     // Add an Interval trigger via the Add-trigger picker, then fill its required
     // interval in the trigger sheet (mirrors the core automation create flow).
     await memberPage.getByRole("button", { name: "Add trigger" }).click();
-    const triggerPicker = memberPage.getByRole("dialog");
-    await expect(triggerPicker.getByText("Add trigger")).toBeVisible();
-    await triggerPicker.getByText("Interval", { exact: true }).click();
-    const triggerCard = memberPage.getByRole("button", { name: /Interval/ });
-    await expect(triggerCard.first()).toBeVisible();
-    await triggerCard.first().click();
-    const triggerSheet = memberPage.getByRole("dialog", { name: "Interval" });
+    const triggerPicker = memberPage.getByRole("dialog", { name: "Add trigger" });
+    await expect(triggerPicker).toBeVisible();
+    await triggerPicker.getByRole("tab", { name: "Advanced: events" }).click();
+    await triggerPicker.getByRole("option", { name: /Interval/ }).first().click();
+    const triggerSheet = memberPage.getByRole("complementary", { name: /Edit Interval/ });
+    await expect(triggerSheet).toBeVisible({ timeout: NAV });
     const intervalField = triggerSheet.getByLabel("Interval seconds");
     await expect(intervalField).toBeVisible({ timeout: NAV });
     await intervalField.fill("60");
-    // Close the trigger sheet via its Close button (Escape can miss when focus
-    // sits in the spinbutton), then wait for it to detach so the editor's Save
-    // control is no longer behind an aria-hidden overlay.
-    await triggerSheet.getByRole("button", { name: "Close" }).click();
+    await triggerSheet.getByRole("button", { name: "Close editor" }).click();
     await expect(triggerSheet).toBeHidden({ timeout: NAV });
 
     const save = memberPage.getByRole("button", { name: "Save" });
@@ -239,7 +202,7 @@ test("a team with automation-create rights gets the full create flow incl. servi
     ).toBeVisible({ timeout: NAV });
     await memberPage.waitForURL(
       (url) =>
-        /^\/automation\/[^/]+$/.test(url.pathname) &&
+        /^\/automations\/[^/]+$/.test(url.pathname) &&
         !url.pathname.endsWith("/new") &&
         !url.pathname.endsWith("/blank"),
       { timeout: NAV },
@@ -250,7 +213,7 @@ test("a team with automation-create rights gets the full create flow incl. servi
     // control resolve under the owning-team grant written at create time).
     // Rename and save - `updateAutomation` (idParam) authorizes via that grant.
     const renamed = `${AUTOMATION_NAME} (edited)`;
-    const nameField = memberPage.getByLabel("Name");
+    const nameField = memberPage.getByRole("textbox", { name: "Name", exact: true });
     await expect(nameField).toHaveValue(AUTOMATION_NAME, { timeout: NAV });
     await expect(nameField).toBeEnabled();
     await nameField.fill(renamed);

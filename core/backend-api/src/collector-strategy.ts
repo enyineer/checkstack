@@ -1,11 +1,27 @@
-import type { PluginMetadata } from "@checkstack/common";
+import type {
+  CollectorResultContract,
+  RegistryDefinition,
+  TransportPluginRef,
+} from "@checkstack/common";
 import type { TransportClient } from "./transport-client";
 import type { Versioned } from "./config-versioning";
 import type { HealthCheckRunForAggregation } from "./health-check";
 import type {
   VersionedAggregated,
   AggregatedResultShape,
+  InferAggregatedResult,
 } from "./aggregated-result";
+
+/**
+ * The aggregate a collector folds runs into: inferred from its
+ * `aggregatedResult` fields, or a plain record for the erased registry form
+ * (`AggregatedResultShape`, an index signature), where the aggregate is stored
+ * JSON the platform hands back verbatim.
+ */
+export type CollectorAggregate<TFields extends AggregatedResultShape> =
+  string extends keyof TFields
+    ? Record<string, unknown>
+    : InferAggregatedResult<TFields>;
 
 /**
  * Result from a collector execution.
@@ -43,6 +59,63 @@ export interface CollectorRunContext {
 }
 
 /**
+ * A value quoted for a collector instance name ({@link CollectorStrategy.describeInstance}):
+ * one line, clipped to `max` characters, in typographic quotes. Returns
+ * `undefined` for an empty value so a caller can fall back.
+ */
+export function quoteInstanceValue({
+  value,
+  max = 48,
+}: {
+  value: string | undefined;
+  max?: number;
+}): string | undefined {
+  const oneLine = value?.replaceAll(/\s+/g, " ").trim();
+  if (!oneLine) return undefined;
+  const clipped = oneLine.length > max ? `${oneLine.slice(0, max - 1)}…` : oneLine;
+  return `“${clipped}”`;
+}
+
+/** Line-comment openers, longest first (shell / SQL / JS / block comments). */
+const COMMENT_MARKERS = ["/*", "//", "--", "#", "*"] as const;
+
+/**
+ * The line of a script or query that best names it, for
+ * {@link CollectorStrategy.describeInstance}: the first comment's text
+ * (`# check the disk` -> `check the disk`), else the first line of code.
+ * Skips blank lines, a shebang and `import` lines.
+ */
+export function firstScriptLine({ script }: { script: string | undefined }): string | undefined {
+  for (const raw of script?.split("\n") ?? []) {
+    const line = raw.trim();
+    if (line.length === 0 || line.startsWith("#!") || /^import\s/.test(line)) continue;
+    const marker = COMMENT_MARKERS.find((candidate) => line.startsWith(candidate));
+    if (marker === undefined) return line;
+    let text = line.slice(marker.length);
+    if (text.endsWith("*/")) text = text.slice(0, -2);
+    text = text.replace(/^\*+/, "").trim();
+    if (text.length > 0) return text;
+  }
+  return undefined;
+}
+
+/**
+ * A URL for an instance name: no credentials, no query string (either can
+ * carry a secret), no trailing slash on a bare host. A value that is not a URL
+ * (e.g. a `{{ template }}`) is returned with only its query string dropped.
+ */
+export function urlForInstanceName({ url }: { url: string | undefined }): string | undefined {
+  if (!url) return undefined;
+  try {
+    const parsed = new URL(url);
+    const path = parsed.pathname === "/" ? "" : parsed.pathname;
+    return `${parsed.protocol}//${parsed.host}${path}`;
+  } catch {
+    return url.split("?")[0];
+  }
+}
+
+/**
  * A semantic config problem found by {@link CollectorStrategy.validateConfig}.
  * `path` is relative to the collector's own config (e.g. `["numeratorField"]`).
  */
@@ -58,31 +131,31 @@ export interface CollectorConfigIssue {
  * collection capabilities. They receive a connected transport client and
  * produce typed results with chart metadata.
  *
+ * The generics tie every part of a collector together, so a mismatch is a
+ * compile error: `execute` returns `TResult` (the `result` schema's type),
+ * `mergeResult` folds `TResult` runs into the aggregate inferred from
+ * `aggregatedResult`'s fields, and `supportedPlugins` only accepts strategy
+ * plugins whose transport client is a `TClient`.
+ *
  * @template TClient - Transport client type (e.g., SshTransportClient)
  * @template TConfig - Collector configuration schema
  * @template TResult - Per-execution result type
- * @template TAggregated - Aggregated result for buckets
+ * @template TAggregatedFields - Aggregated field definitions of `aggregatedResult`
  */
 export interface CollectorStrategy<
   TClient extends TransportClient<unknown, unknown>,
   TConfig = unknown,
   TResult = Record<string, unknown>,
-  TAggregated = Record<string, unknown>,
-> {
-  /** Unique identifier for this collector */
-  id: string;
-
-  /** Human-readable name */
-  displayName: string;
-
-  /** Optional description */
-  description?: string;
-
+  TAggregatedFields extends AggregatedResultShape = AggregatedResultShape,
+> extends RegistryDefinition<TConfig> {
   /**
-   * PluginMetadata of transport strategies this collector supports.
-   * The registry uses this to match collectors to compatible strategies.
+   * The transport strategy plugins this collector runs inside, as
+   * {@link TransportPluginRef}s (`defineTransportPlugin`). Typed by the
+   * strategy's transport client, so listing a strategy whose client is not a
+   * `TClient` does not compile. The registry matches collectors to strategies
+   * by `pluginId`.
    */
-  supportedPlugins: PluginMetadata[];
+  supportedPlugins: ReadonlyArray<TransportPluginRef<TClient>>;
 
   /**
    * Whether multiple instances of this collector can be added to one config.
@@ -90,14 +163,20 @@ export interface CollectorStrategy<
    */
   allowMultiple?: boolean;
 
-  /** Collector configuration schema with versioning */
-  config: Versioned<TConfig>;
-
   /** Per-execution result schema (with x-chart-* metadata) */
   result: Versioned<TResult>;
 
+  /**
+   * What the result looks like to a user: the fields rules may read (labels,
+   * units, kinds), the default rules a new check starts with, how the result
+   * is captured for the runs viewer, and optionally which result viewer
+   * renders it. Declared with `defineCollectorResult` from the SAME schema as
+   * `result`, so a path that is not a result field does not compile.
+   */
+  resultContract: CollectorResultContract<TResult>;
+
   /** Aggregated result schema for bucket storage with merge function */
-  aggregatedResult: VersionedAggregated<AggregatedResultShape>;
+  aggregatedResult: VersionedAggregated<TAggregatedFields>;
 
   /**
    * Execute the collector using the provided transport client.
@@ -148,6 +227,78 @@ export interface CollectorStrategy<
   }): Promise<CollectorConfigIssue[]>;
 
   /**
+   * Optional DUPLICATE guard for collectors whose configuration identifies one
+   * watched thing (e.g. "alert on this log pattern"). Returns an issue when an
+   * equivalent health check already exists, `undefined` when it does not.
+   *
+   * Unlike `validateConfig`, a duplicate is enforced on the server: it is
+   * reported by `validateConfiguration` (so the editor and the AI propose dry
+   * run show it) AND rejects `createConfiguration` / `createAndAssign` with a
+   * CONFLICT. `existingConfigurationId` is set when validating an edit, so a
+   * check never collides with itself. A THROW is not a verdict (the lookup
+   * failed): the caller treats it as "no duplicate".
+   */
+  checkDuplicate?(params: {
+    config: TConfig;
+    strategyConfig: Record<string, unknown>;
+    existingConfigurationId?: string;
+  }): Promise<CollectorConfigIssue | undefined>;
+
+  /**
+   * The identity `checkDuplicate` guards (e.g. stream + pattern), or
+   * `undefined` when the config has none. A collector that implements
+   * `checkDuplicate` SHOULD implement this too: create and update take a
+   * database advisory lock per key around "check, then write", so two
+   * concurrent requests for the same thing cannot both pass the check.
+   */
+  duplicateKey?(params: {
+    config: TConfig;
+    strategyConfig: Record<string, unknown>;
+  }): string | undefined;
+
+  /**
+   * The name of ONE instance of this collector inside a check, from its
+   * config and, when it completed, its result: `GET https://api/health`,
+   * `“Player <*> was kicked from the game” pattern`. Every surface that
+   * names a check item reads it (run detail tabs, the rule groups, the
+   * failure headline, the AI run tools), so two instances of the same
+   * collector never read alike. Implement it on every `allowMultiple`
+   * collector (`scripts/run-explanation.test.ts` enforces it).
+   *
+   * Pure and cheap: no IO. `config` and `result` were parsed against this
+   * collector's schemas, but either can be absent (a stored run of an older
+   * shape, a transport failure without a result). Return `undefined` when
+   * nothing identifies the instance; the platform then falls back to the
+   * collector label and numbers duplicates.
+   *
+   * `instanceText` is the value resolved from the CURRENT config in one batch
+   * by {@link CollectorStrategy.resolveInstanceText}, for a stored run whose
+   * result does not carry it (a run recorded before the field existed). Use it
+   * as a fallback when `result` is silent, so an old run reads by its real
+   * pattern instead of "Pattern occurrence #2".
+   */
+  describeInstance?(params: {
+    config: TConfig | undefined;
+    result: TResult | undefined;
+    instanceText?: string;
+  }): string | undefined;
+
+  /**
+   * Resolve, for SEVERAL instances at once, the identifying text that
+   * `describeInstance` reads from a result but an OLD stored result lacks,
+   * from the CURRENT config (a log pattern id to its template). The platform
+   * calls it ONCE per explanation with every instance's parsed config, so a
+   * plugin does a single lookup for many instances (never one query per
+   * instance). Return one entry per config, in order: the text, or
+   * `undefined` when it cannot be resolved. Optional: a collector whose config
+   * already names the instance (a URL, a service, a script line) does not need
+   * it.
+   */
+  resolveInstanceText?(params: {
+    configs: ReadonlyArray<TConfig | undefined>;
+  }): Promise<ReadonlyArray<string | undefined>>;
+
+  /**
    * Incrementally merge new run data into an existing aggregate.
    * Called after each health check run for real-time aggregation.
    *
@@ -156,7 +307,7 @@ export interface CollectorStrategy<
    * @returns Updated aggregated result
    */
   mergeResult(
-    existing: TAggregated | undefined,
+    existing: CollectorAggregate<TAggregatedFields> | undefined,
     newRun: HealthCheckRunForAggregation<TResult>,
-  ): TAggregated;
+  ): CollectorAggregate<TAggregatedFields>;
 }

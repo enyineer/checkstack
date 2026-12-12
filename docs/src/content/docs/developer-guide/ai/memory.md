@@ -36,7 +36,7 @@ Three tools are registered through `aiToolExtensionPoint` and offered to both th
 
 Recall is on-demand, which is the wrong fit for an always-apply preference (a writing-style rule the model should follow every turn, not look up). So a memory carries an `alwaysInject` flag: when set, it is prepended to the chat system prompt on every turn (and folded into the unattended agent's baseline), so it shapes generation directly rather than waiting to be recalled. The model proposes the value (true for style/tone/formatting/default preferences, false for facts), it is shown on the confirm card, and the operator can flip it later from the Memories UI (the `setMemoryAlwaysInject` mutation). Injection respects the same visibility rule and is bounded by a per-turn cap.
 
-A human can also view and delete memories from the **Assistant memory** settings page and from a system's detail page, which shows a permission-gated **Assistant Memories** button in the About sidebar (contributed to catalog's `SystemMetaSlot`). The button opens a Sheet listing that system's saved memories; it is hidden entirely, and fires no `listMemories` request, for users without `ai.memory.read`.
+A human can also view and delete memories from the **Assistant memory** page (**Automations > Assistant memory**, `/automations/assistant/memory`) and from a system's page, whose **Settings** tab shows a permission-gated **Assistant memory** section (`/systems/<id>/settings`). `ai-frontend` exports the button as `loadSystemMemoryButton` and the catalog mounts it in its own `SystemSettingsSectionsSlot`, so the AI platform never imports the catalog. The button opens a Sheet listing that system's saved memories; it is hidden entirely, and fires no `listMemories` request, for users without `ai.memory.read`.
 
 ## Access and scoping
 
@@ -44,7 +44,7 @@ Scoping is enforced in the store and the tool/handler layer, not assumed:
 
 - `user` memories filter by `ownerId` - one principal can never read another's.
 - `system` memories are gated by the same per-system team grants the catalog's own list endpoints apply, via the system access resolver (`listAccessibleObjectIds`). Saving a `system` memory requires read access to the system; saving one with `alwaysInject: true` (which shapes every reader's turns) requires manage; deleting one requires manage.
-- The tools are gated by dedicated rules `ai.memory.read` and `ai.memory.manage` (both default-on, admin-revocable), so an admin can disable recall or writes per role. The automation agent uses memory only if its service account holds these rules.
+- The tools are gated by dedicated rules `ai.memory.read` and `ai.memory.manage` (`ai.memory.read` is granted to signed-in users by default as part of "Use the AI assistant"; `ai.memory.manage` is the "Manage AI memory" capability and is not), so an admin can disable recall or writes per role. The automation agent uses memory only if its service account holds these rules.
 
 ## Safety
 

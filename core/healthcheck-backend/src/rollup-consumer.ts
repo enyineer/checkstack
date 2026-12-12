@@ -36,8 +36,11 @@
  * advisory lock serializes concurrent recomputes, so every pod converges to the
  * same rollup regardless of which one ran it.
  */
-import type { Logger, AdvisoryLockService } from "@checkstack/backend-api";
-import type { QueueManager } from "@checkstack/queue-api";
+import type {
+  Logger,
+  AdvisoryLockService,
+  WorkerRegistrar,
+} from "@checkstack/backend-api";
 import type { SignalService } from "@checkstack/signal-common";
 import type {
   OnEntityChanged,
@@ -46,17 +49,15 @@ import type {
 } from "@checkstack/automation-backend";
 import { HEALTH_ENTITY_KIND, type HealthEntityState } from "./health-entity";
 import { parseHealthEntityId } from "./health-entity-id";
+import { healthRollupWorker } from "./jobs";
 import { recomputeSystemRollupHealth } from "./queue-executor";
 import type { HealthCheckService } from "./service";
 import type { HealthCheckCache } from "./cache";
-
-/** The dedicated queue the debounced rollup recomputes run on. */
-export const HEALTH_ROLLUP_QUEUE = "health-rollup";
+import { z } from "zod";
 
 /** Payload for a debounced rollup recompute job. */
-export interface HealthRollupJobPayload {
-  systemId: string;
-}
+export const HealthRollupJobPayloadSchema = z.object({ systemId: z.string() });
+export type HealthRollupJobPayload = z.infer<typeof HealthRollupJobPayloadSchema>;
 
 /** Default debounce window (ms) a burst of per-env changes coalesces into. */
 export const DEFAULT_ROLLUP_DEBOUNCE_MS = 2000;
@@ -78,7 +79,7 @@ export function encodeRollupDebounceJobId(props: {
 }
 
 export interface RollupConsumerDeps {
-  queueManager: QueueManager;
+  registerWorker: WorkerRegistrar;
   onEntityChanged: OnEntityChanged;
   service: HealthCheckService;
   advisoryLock: AdvisoryLockService;
@@ -100,7 +101,7 @@ export async function setupRollupConsumer(
   deps: RollupConsumerDeps,
 ): Promise<() => Promise<void>> {
   const {
-    queueManager,
+    registerWorker,
     onEntityChanged,
     service,
     advisoryLock,
@@ -112,14 +113,13 @@ export async function setupRollupConsumer(
     now = () => Date.now(),
   } = deps;
 
-  const rollupQueue =
-    queueManager.getQueue<HealthRollupJobPayload>(HEALTH_ROLLUP_QUEUE);
-
   // Consumer: recompute the bare-system rollup entity for the job's system.
-  await rollupQueue.consume(
-    async (job) => {
+  const rollup = registerWorker({
+    ...healthRollupWorker,
+    payload: HealthRollupJobPayloadSchema,
+    handler: async (data) => {
       await recomputeSystemRollupHealth({
-        systemId: job.data.systemId,
+        systemId: data.systemId,
         service,
         getHealthEntity,
         advisoryLock,
@@ -128,8 +128,7 @@ export async function setupRollupConsumer(
         logger,
       });
     },
-    { consumerGroup: "health-rollup" },
-  );
+  });
 
   // Subscription: a per-env `health` change debounces a rollup recompute for
   // its system. Bare-rollup changes are ignored (feedback-loop guard).
@@ -148,7 +147,7 @@ export async function setupRollupConsumer(
         now: now(),
         windowMs: debounceMs,
       });
-      await rollupQueue.enqueue(
+      await rollup.enqueue(
         { systemId },
         { jobId, startDelay: Math.ceil(debounceMs / 1000) },
       );

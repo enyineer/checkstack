@@ -1,4 +1,4 @@
-import type { SafeDatabase } from "@checkstack/backend-api";
+import { readScopeSql, type SafeDatabase } from "@checkstack/backend-api";
 import { eq } from "drizzle-orm";
 import {
   TraceStreamConfigSchema,
@@ -17,6 +17,7 @@ function mapRow(row: StreamRow): TraceStream {
     id: row.id,
     name: row.name,
     description: row.description,
+    environmentId: row.environmentId,
     config: TraceStreamConfigSchema.parse(row.config ?? {}),
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
@@ -35,14 +36,28 @@ export function createStreamStore({ db }: { db: Db }): StreamStore {
       }));
     },
 
-    async list() {
-      const rows = await db.select().from(traceStreams);
+    async list({ scope } = {}) {
+      const rows = await db
+        .select()
+        .from(traceStreams)
+        .where(scope ? readScopeSql({ scope, column: traceStreams.id }) : undefined);
       return rows.map((row) => mapRow(row));
     },
 
-    async listForPicker() {
+    async listForPicker({ scope } = {}) {
       return db
         .select({ id: traceStreams.id, name: traceStreams.name })
+        .from(traceStreams)
+        .where(scope ? readScopeSql({ scope, column: traceStreams.id }) : undefined);
+    },
+
+    async listForScope() {
+      return db
+        .select({
+          id: traceStreams.id,
+          name: traceStreams.name,
+          environmentId: traceStreams.environmentId,
+        })
         .from(traceStreams);
     },
 
@@ -55,7 +70,7 @@ export function createStreamStore({ db }: { db: Db }): StreamStore {
       return row ? mapRow(row) : null;
     },
 
-    async create({ name, description, config }) {
+    async create({ name, description, environmentId, config }) {
       const id = crypto.randomUUID();
       const now = new Date();
       const parsed = TraceStreamConfigSchema.parse(config ?? {});
@@ -65,6 +80,7 @@ export function createStreamStore({ db }: { db: Db }): StreamStore {
           id,
           name,
           description: description ?? null,
+          environmentId: environmentId ?? null,
           config: parsed,
           createdAt: now,
           updatedAt: now,
@@ -73,7 +89,7 @@ export function createStreamStore({ db }: { db: Db }): StreamStore {
       return mapRow(row);
     },
 
-    async update({ id, name, description, config }) {
+    async update({ id, name, description, environmentId, config }) {
       const [existing] = await db
         .select()
         .from(traceStreams)
@@ -92,6 +108,9 @@ export function createStreamStore({ db }: { db: Db }): StreamStore {
           ...(description === undefined
             ? {}
             : { description: description ?? null }),
+          ...(environmentId === undefined
+            ? {}
+            : { environmentId: environmentId ?? null }),
           config: nextConfig,
           updatedAt: new Date(),
         })

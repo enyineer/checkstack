@@ -1,0 +1,15 @@
+{
+  "package": "@checkstack/queue-frontend",
+  "hasExportsMap": true,
+  "entryPoints": {
+    ".": {
+      "QueueApi": "const",
+      "QueueConfigurationDto": "type",
+      "QueueLagAlert": "const",
+      "QueuePluginDto": "type",
+      "UpdateQueueConfiguration": "type",
+      "queuePlugin": "const"
+    }
+  },
+  "patterns": []
+}

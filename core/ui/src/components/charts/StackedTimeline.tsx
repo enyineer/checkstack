@@ -1,5 +1,6 @@
 import React, { useMemo } from "react";
 import { format } from "date-fns";
+import { countLabel } from "@checkstack/common";
 import { cn } from "../../utils";
 import { usePerformance } from "../PerformanceProvider";
 import {
@@ -21,9 +22,9 @@ const toneFill: Record<StackTone, string> = {
 };
 
 const DEFAULT_TONE_LABELS: Record<StackTone, string> = {
-  ok: "Healthy",
+  ok: "Passed",
   warn: "Degraded",
-  down: "Unhealthy",
+  down: "Failed",
   unknown: "Unknown",
 };
 
@@ -44,9 +45,38 @@ export interface StackedTimelineProps {
   toneLabels?: Partial<Record<StackTone, string>>;
   /** Override the hover tooltip content for a bar. */
   buildTooltip?: (bar: StackedBar) => StackedTimelineTooltipContent;
+  /**
+   * Show a legend of the layers present in the data (colour alone must not
+   * carry the meaning). Defaults to true; it only renders when more than one
+   * layer has data, since a single layer is named by the chart's own label.
+   */
+  showLegend?: boolean;
   /** Accessible label describing what the timeline shows. */
   ariaLabel: string;
   className?: string;
+}
+
+/**
+ * Tooltip title for a bar: day-or-longer buckets show dates only (an
+ * "00:00 – 00:00" time span is noise), shorter ones show the time span.
+ */
+export function formatBucketSpan({
+  start,
+  end,
+}: {
+  start: number;
+  end: number;
+}): string {
+  if (end - start >= 86_400_000) {
+    const first = format(new Date(start), "MMM d");
+    const last = format(new Date(end - 1), "MMM d");
+    return first === last ? first : `${first} – ${last}`;
+  }
+  const sameDay =
+    format(new Date(start), "yyyy-MM-dd") === format(new Date(end), "yyyy-MM-dd");
+  return sameDay
+    ? `${format(new Date(start), "MMM d, HH:mm")} – ${format(new Date(end), "HH:mm")}`
+    : `${format(new Date(start), "MMM d, HH:mm")} – ${format(new Date(end), "MMM d, HH:mm")}`;
 }
 
 const BAR_W = 6;
@@ -66,6 +96,7 @@ export const StackedTimeline: React.FC<StackedTimelineProps> = ({
   maxBars = 60,
   toneLabels,
   buildTooltip,
+  showLegend = true,
   ariaLabel,
   className,
 }) => {
@@ -98,17 +129,25 @@ export const StackedTimeline: React.FC<StackedTimelineProps> = ({
   }, [bars]);
 
   const defaultTooltip = (bar: StackedBar): StackedTimelineTooltipContent => ({
-    title: `${format(new Date(bar.start), "MMM d, HH:mm")} – ${format(new Date(bar.end), "HH:mm")}`,
+    title: formatBucketSpan({ start: bar.start, end: bar.end }),
     rows: (Object.keys(toneFill) as StackTone[])
       .filter((tone) => (bar.counts[tone] ?? 0) > 0)
       .map((tone) => ({
         id: tone,
         label: labels[tone],
-        value: String(bar.counts[tone]),
+        value: String(bar.counts[tone] ?? 0),
         tone,
       })),
-    footer: `${bar.total} runs`,
+    footer: countLabel({ count: bar.total, singular: "run" }),
   });
+
+  const presentTones = useMemo(
+    () =>
+      (Object.keys(toneFill) as StackTone[]).filter((tone) =>
+        bars.some((bar) => (bar.counts[tone] ?? 0) > 0),
+      ),
+    [bars],
+  );
 
   if (bars.length === 0 || maxTotal === 0) {
     return (
@@ -116,7 +155,7 @@ export const StackedTimeline: React.FC<StackedTimelineProps> = ({
         role="img"
         aria-label={`${ariaLabel}: no data`}
         className={cn(
-          "flex items-center justify-center rounded-[var(--d-card-r)] bg-[hsl(var(--surface-inset))] text-sm text-muted-foreground",
+          "flex items-center justify-center rounded-lg bg-[hsl(var(--surface-inset))] text-sm text-muted-foreground",
           className,
         )}
         style={{ height }}
@@ -205,6 +244,21 @@ export const StackedTimeline: React.FC<StackedTimelineProps> = ({
         )}
         <span>{format(new Date(bars.at(-1)?.end ?? bars[0].end), tickFormat)}</span>
       </div>
+
+      {showLegend && presentTones.length > 1 && (
+        <ul className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
+          {presentTones.map((tone) => (
+            <li key={tone} className="flex items-center gap-1.5">
+              <span
+                aria-hidden="true"
+                className="h-2 w-2 shrink-0 rounded-sm"
+                style={{ backgroundColor: toneFill[tone] }}
+              />
+              {labels[tone]}
+            </li>
+          ))}
+        </ul>
+      )}
 
       {tooltipContent && (
         <div

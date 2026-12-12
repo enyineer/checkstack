@@ -17,13 +17,10 @@
       "path": "../../core/common"
     },
     {
+      "path": "../../core/drizzle-helper"
+    },
+    {
       "path": "../../core/integration-backend"
-    },
-    {
-      "path": "../../core/integration-common"
-    },
-    {
-      "path": "../../core/queue-api"
     },
     {
       "path": "../../core/test-utils-backend"

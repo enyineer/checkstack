@@ -1,3 +1,4 @@
+import { defineCollectorResult } from "@checkstack/common";
 import {
   Versioned,
   z,
@@ -10,13 +11,14 @@ import {
   aggregatedAverage,
   aggregatedMinMax,
   type InferAggregatedResult,
+  MAX_PATH_CHARS,
 } from "@checkstack/backend-api";
 import {
   healthResultNumber,
   healthResultString,
 } from "@checkstack/healthcheck-common";
 import {
-  pluginMetadata as sshPluginMetadata,
+  sshTransportPlugin,
   type SshTransportClient,
 } from "@checkstack/healthcheck-ssh-common";
 
@@ -27,6 +29,8 @@ import {
 const diskConfigSchema = z.object({
   mountPoint: z
     .string()
+    .min(1)
+    .max(MAX_PATH_CHARS)
     .regex(/^[\w/.:-]+$/, "Mount point contains invalid characters")
     .default("/")
     .describe("Mount point to monitor (e.g., /, /home, /var)"),
@@ -46,14 +50,14 @@ const diskResultSchema = z.object({
   }),
   totalGb: healthResultNumber({
     "x-chart-type": "counter",
-    "x-chart-label": "Total Disk",
+    "x-chart-label": "Total disk",
     "x-chart-unit": "GB",
     "x-anomaly-enabled": false,
     "x-chart-priority": 90,
   }),
   usedGb: healthResultNumber({
     "x-chart-type": "line",
-    "x-chart-label": "Used Disk",
+    "x-chart-label": "Used disk",
     "x-chart-unit": "GB",
     // Off by default: absolute twin of usedPercent. Saturation is tracked via
     // the percent form; the absolute GB value drifts with normal growth
@@ -64,7 +68,7 @@ const diskResultSchema = z.object({
   }),
   availableGb: healthResultNumber({
     "x-chart-type": "line",
-    "x-chart-label": "Available Disk",
+    "x-chart-label": "Available disk",
     "x-chart-unit": "GB",
     // Off by default: inverse of usedGb and therefore the same absolute twin
     // of usedPercent. Tracked via the percent form instead.
@@ -74,7 +78,7 @@ const diskResultSchema = z.object({
   }),
   usedPercent: healthResultNumber({
     "x-chart-type": "gauge",
-    "x-chart-label": "Disk Usage",
+    "x-chart-label": "Disk usage",
     "x-chart-unit": "%",
     // Percent saturation signal: the canonical disk-fill metric. Disk usage
     // is slow-moving and the best-behaved of the saturation signals, so a
@@ -88,7 +92,7 @@ const diskResultSchema = z.object({
   }),
   mountPoint: healthResultString({
     "x-chart-type": "text",
-    "x-chart-label": "Mount Point",
+    "x-chart-label": "Mount point",
     "x-anomaly-enabled": false,
   }),
 });
@@ -99,7 +103,7 @@ export type DiskResult = z.infer<typeof diskResultSchema>;
 const diskAggregatedFields = {
   avgUsedPercent: aggregatedAverage({
     "x-chart-type": "line",
-    "x-chart-label": "Avg Disk Usage",
+    "x-chart-label": "Avg disk usage",
     "x-chart-unit": "%",
     "x-anomaly-enabled": true,
     "x-anomaly-direction": "lower-is-better",
@@ -107,7 +111,7 @@ const diskAggregatedFields = {
   }),
   maxUsedPercent: aggregatedMinMax({
     "x-chart-type": "line",
-    "x-chart-label": "Max Disk Usage",
+    "x-chart-label": "Max disk usage",
     "x-chart-unit": "%",
     // Off by default: a max rollup alerts on the single peak sample per
     // window. The avg rollup is the stable signal; this stays chartable.
@@ -126,20 +130,37 @@ export type DiskAggregatedResult = InferAggregatedResult<
 // DISK COLLECTOR
 // ============================================================================
 
+/** What this result means to a user: assertable fields, default rules. */
+export const diskResultContract = defineCollectorResult({
+  schema: diskResultSchema,
+  assertable: {
+    filesystem: { label: "Filesystem", kind: "string" },
+    totalGb: { label: "Total disk space", kind: "number", unit: "GB" },
+    usedGb: { label: "Used disk space", kind: "number", unit: "GB" },
+    availableGb: { label: "Available disk space", kind: "number", unit: "GB" },
+    usedPercent: { label: "Disk usage", kind: "percent", unit: "%" },
+    mountPoint: { label: "Mount point", kind: "string" },
+  },
+  defaults: [
+    { field: "usedPercent", operator: "lessThan", value: 90, expectedType: "number", severity: "degraded" },
+  ],
+});
+
 export class DiskCollector implements CollectorStrategy<
   SshTransportClient,
   DiskConfig,
   DiskResult,
-  DiskAggregatedResult
+  typeof diskAggregatedFields
 > {
   id = "disk";
-  displayName = "Disk Metrics";
+  label = "Disk metrics";
   description = "Collects disk usage for a specific mount point via SSH";
 
-  supportedPlugins = [sshPluginMetadata];
+  supportedPlugins = [sshTransportPlugin];
 
   config = new Versioned({ version: 1, schema: diskConfigSchema });
   result = new Versioned({ version: 1, schema: diskResultSchema });
+  resultContract = diskResultContract;
   aggregatedResult = new VersionedAggregated({
     version: 1,
     fields: diskAggregatedFields,

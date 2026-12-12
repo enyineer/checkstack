@@ -1,3 +1,4 @@
+import { TableScroller } from "./TableScroller";
 import type { ComponentProps } from "react";
 import ReactMarkdown, { defaultUrlTransform } from "react-markdown";
 import type { Components } from "react-markdown";
@@ -189,6 +190,12 @@ export function Markdown({
     // Italic text
     em: ({ children }) => <em className="italic">{children}</em>,
 
+    // Images without alt text are decorative: expose an empty alt so assistive
+    // tech skips them instead of reading the file name.
+    img: ({ alt, src, title }) => (
+      <img alt={alt ?? ""} {...(src ? { src } : {})} {...(title ? { title } : {})} />
+    ),
+
     // Links (including cross-entity mentions)
     a: makeAnchorRenderer({
       ...(resolveMention ? { resolveMention } : {}),
@@ -265,8 +272,10 @@ export function MarkdownBlock({
     p: ({ children }) => <p className="mb-4 last:mb-0">{children}</p>,
 
     // Headers
+    // Markdown renders inside a page whose title is the page's one h1, so a
+    // "# heading" in content is an h2 that looks like a top-level heading.
     h1: ({ children }) => (
-      <h1 className="text-2xl font-bold mb-4 text-foreground">{children}</h1>
+      <h2 className="text-2xl font-bold mb-4 text-foreground">{children}</h2>
     ),
     h2: ({ children }) => (
       <h2 className="text-xl font-semibold mb-3 text-foreground">{children}</h2>
@@ -282,6 +291,12 @@ export function MarkdownBlock({
 
     // Italic text
     em: ({ children }) => <em className="italic">{children}</em>,
+
+    // Images without alt text are decorative: expose an empty alt so assistive
+    // tech skips them instead of reading the file name.
+    img: ({ alt, src, title }) => (
+      <img alt={alt ?? ""} {...(src ? { src } : {})} {...(title ? { title } : {})} />
+    ),
 
     // Links (including cross-entity mentions)
     a: makeAnchorRenderer({
@@ -299,7 +314,7 @@ export function MarkdownBlock({
 
     // Blockquotes
     blockquote: ({ children }) => (
-      <blockquote className="border-l-4 border-muted pl-4 italic text-muted-foreground mb-4">
+      <blockquote className="border-l border-border-strong pl-4 italic text-muted-foreground mb-4">
         {children}
       </blockquote>
     ),
@@ -334,8 +349,10 @@ export function MarkdownBlock({
     // GFM tables (enabled via remark-gfm). Styled to the design tokens; the
     // wrapper scrolls horizontally so a wide table never overflows its bubble.
     table: ({ children }) => (
-      <div className="mb-4 overflow-x-auto">
-        <table className="w-full border-collapse text-sm">{children}</table>
+      <div className="mb-4">
+        <TableScroller>
+          <table className="w-full border-collapse text-sm">{children}</table>
+        </TableScroller>
       </div>
     ),
     thead: ({ children }) => <thead className="bg-muted">{children}</thead>,

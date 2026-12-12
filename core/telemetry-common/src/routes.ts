@@ -1,10 +1,45 @@
-import { createRoutes } from "@checkstack/common";
+import {
+  createRoutes,
+  IaNodes,
+  mergeRoutes,
+  settingsRouteMap,
+} from "@checkstack/common";
+import { telemetrySettingsPage } from "./settings";
 
 /**
- * Route definitions for the telemetry plugin. Use these for type-safe route
- * generation with resolveRoute().
+ * Settings > Organization > Telemetry, derived from the settings page
+ * descriptor: `sources` is `/settings/telemetry` (opens on the Sources
+ * section), `telemetrySection` its `/settings/telemetry/:section`. The log,
+ * metric and trace stream lists are sections contributed by the stream
+ * plugins, each on its own route (`/settings/telemetry/<kind>-streams`).
  */
-export const telemetryRoutes = createRoutes("telemetry", {
-  /** Global sources management page (all instances, all types). */
-  sources: "/sources",
-});
+const settingsRoutes = settingsRouteMap(telemetrySettingsPage);
+
+/**
+ * The Signals explorer (Explore > Signals). `/signals` opens the first tab;
+ * `/signals/<kind>` a specific one (each tab is contributed through
+ * `SignalsExplorerTabSlot`). Filters live in the query string.
+ */
+const explorerRoutes = createRoutes(
+  "telemetry",
+  {
+    signals: {
+      path: "/",
+      ia: {
+        parent: IaNodes.explore,
+        label: "Signals",
+        icon: "Radio",
+        order: 10,
+        keywords: ["logs", "metrics", "traces", "explore", "search"],
+      },
+    },
+    signalsKind: {
+      path: "/:kind",
+      ia: { parentRoute: "signals", label: "Signals" },
+    },
+  },
+  { mount: "/signals" },
+);
+
+/** Route definitions for the telemetry plugin. */
+export const telemetryRoutes = mergeRoutes(settingsRoutes, explorerRoutes);

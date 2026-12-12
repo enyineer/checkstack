@@ -1,12 +1,12 @@
-import { useEffect } from "react";
 import { resolveRoute } from "@checkstack/common";
 import { usePluginClient, type SlotContext } from "@checkstack/frontend-api";
-import { SystemDetailsSlot } from "@checkstack/catalog-common";
+import type { SystemTabSectionsSlot } from "@checkstack/catalog-common";
 import { LinkedStreamsCard } from "@checkstack/catalog-frontend";
+import { QueryErrorState } from "@checkstack/ui";
 import { ScrollText } from "lucide-react";
 import { LogstreamApi, logstreamRoutes } from "@checkstack/logstream-common";
 
-type SlotProps = SlotContext<typeof SystemDetailsSlot>;
+type SlotProps = SlotContext<typeof SystemTabSectionsSlot>;
 
 /**
  * Compact "Logs" card on the catalog system detail page: the log streams
@@ -16,23 +16,30 @@ type SlotProps = SlotContext<typeof SystemDetailsSlot>;
  * `listStreamsForSystem` (RLAC post-filtered to readable streams) and supplies
  * the route builder.
  */
-export function LogsSystemCard({ system, onLoadingChange }: SlotProps) {
+export function LogsSystemCard({ system }: SlotProps) {
   const client = usePluginClient(LogstreamApi);
-  const { data, isLoading } = client.listStreamsForSystem.useQuery({
+  const read = client.listStreamsForSystem.useGatedQuery({
     systemId: system.id,
   });
 
-  // Report load state so the detail page reveals all overview cards together
-  // instead of each popping in as its own fetch settles.
-  useEffect(() => {
-    onLoadingChange?.("logstream.card", isLoading);
-  }, [isLoading, onLoadingChange]);
+  // A failed read says so (the card would otherwise self-hide as if nothing
+  // were linked); denied / loading render nothing.
+  if (read.state === "error") {
+    return (
+      <QueryErrorState
+        error={read.error}
+        resource="linked log streams"
+        onRetry={() => void read.refetch()}
+      />
+    );
+  }
+  if (read.state !== "ready") return null;
 
   return (
     <LinkedStreamsCard
       title="Logs"
       icon={ScrollText}
-      streams={data?.streams ?? []}
+      streams={read.data.streams}
       buildHref={(streamId) =>
         resolveRoute(logstreamRoutes.routes.detail, { streamId })
       }

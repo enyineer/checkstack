@@ -1,8 +1,9 @@
+import { defineOptionsResolver } from "@checkstack/common";
+
 /**
- * Name of the automation-editor picker over users. Action / trigger config
- * fields holding the id of a user declare `"x-options-resolver": AUTH_USER_OPTIONS_RESOLVER` (via
- * `configString`), and the owning frontend contributes the resolver through
- * `AutomationOptionsResolverSlot`, so the field renders as a picker with a
- * template fallback instead of a raw id input.
+ * The picker over users. Users are not a team-scopable resource, so a config
+ * field holding a user id is a `field.options(AUTH_USER_OPTIONS_RESOLVER)` (or
+ * declares `"x-options-resolver": AUTH_USER_OPTIONS_RESOLVER.id`), and
+ * auth-frontend contributes the list through `OptionsResolverSlot`.
  */
-export const AUTH_USER_OPTIONS_RESOLVER = "auth.users";
+export const AUTH_USER_OPTIONS_RESOLVER = defineOptionsResolver({ id: "auth.users" });

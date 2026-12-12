@@ -11,8 +11,8 @@
  * Story: an issue gets the `checkstack` label -> an incident opens; the issue
  * changes -> the SAME incident gets an update; the issue is deleted -> the
  * SAME incident is resolved. A second issue runs alongside and is closed in
- * Jira. Every later run finds "its" incident via
- * `artifacts.incident.incident.incidentId` - no search, no ids typed by hand.
+ * Jira. Every later run finds "its" incident with the template's
+ * `find_artifact` step (keyed by the issue) - no ids typed by hand.
  */
 import { describe, it, expect } from "bun:test";
 import { z } from "zod";
@@ -24,10 +24,14 @@ import {
 } from "@checkstack/automation-common";
 import { createMockLogger } from "@checkstack/test-utils-backend";
 import { pluginMetadata } from "@checkstack/integration-jira-common";
-import type { ActionDefinition } from "@checkstack/automation-backend";
+import {
+  defineArtifactType,
+  defineAction,
+} from "@checkstack/automation-backend";
 // Engine internals (not part of the package API) - test-only deep imports.
 import { createActionRegistry } from "@checkstack/automation-backend/src/action-registry";
 import { createTriggerRegistry } from "@checkstack/automation-backend/src/trigger-registry";
+import { createArtifactTypeRegistry } from "@checkstack/automation-backend/src/artifact-type-registry";
 import { setupTriggerSubscriptions } from "@checkstack/automation-backend/src/dispatch/trigger-subscriber";
 import { makeDispatchDeps } from "@checkstack/automation-backend/src/dispatch/test-fixtures";
 import { validateTemplates } from "@checkstack/automation-backend/src/validate-templates";
@@ -51,25 +55,37 @@ interface FakeIncident {
   updates: string[];
 }
 
+const incidentArtifact = defineArtifactType({
+  id: "incident",
+  label: "Incident",
+  schema: z.object({
+    incidentId: z.string(),
+    status: z.string(),
+    severity: z.string(),
+    systemIds: z.array(z.string()),
+  }),
+});
+
 function createIncidentPlugin() {
   const incidents: FakeIncident[] = [];
   const byId = (id: string | undefined) => incidents.find((i) => i.id === id);
 
-  const create: ActionDefinition<
-    { title: string; description?: string; severity: string; systemIds: string[]; initialMessage?: string },
-    { incidentId: string; status: string; severity: string; systemIds: string[] }
-  > = {
+  const create = defineAction({
     id: "create",
-    displayName: "Create Incident",
-    produces: "incident",
+    label: "Create incident",
+    produces: incidentArtifact,
     config: new Versioned({
       version: 1,
       schema: z.object({
-        title: z.string().min(1),
-        description: z.string().optional(),
-        severity: z.enum(["minor", "major", "critical"]),
-        systemIds: z.array(z.string()).min(1),
-        initialMessage: z.string().optional(),
+        title: z.string().min(1).max(200).describe("Title"),
+        description: z.string().max(1000).optional().describe("Description"),
+        severity: z.enum(["minor", "major", "critical"]).describe("Severity"),
+        systemIds: z
+          .array(z.string().max(100).describe("A system"))
+          .min(1)
+          .max(100)
+          .describe("Systems"),
+        initialMessage: z.string().max(1000).optional().describe("Message"),
       }),
     }),
     execute: async ({ config }) => {
@@ -90,15 +106,18 @@ function createIncidentPlugin() {
         },
       };
     },
-  };
+  });
 
-  const addUpdate: ActionDefinition<{ incidentId?: string; message: string }> = {
+  const addUpdate = defineAction({
     id: "add_update",
-    displayName: "Add Incident Update",
-    consumes: ["incident"],
+    label: "Add incident update",
+    consumes: [incidentArtifact],
     config: new Versioned({
       version: 1,
-      schema: z.object({ incidentId: z.string().optional(), message: z.string().min(1) }),
+      schema: z.object({
+        incidentId: z.string().max(100).optional().describe("Incident"),
+        message: z.string().min(1).max(1000).describe("Message"),
+      }),
     }),
     execute: async ({ config }) => {
       const incident = byId(config.incidentId);
@@ -106,15 +125,18 @@ function createIncidentPlugin() {
       incident.updates.push(config.message);
       return { success: true };
     },
-  };
+  });
 
-  const resolve: ActionDefinition<{ incidentId?: string; message?: string }> = {
+  const resolve = defineAction({
     id: "resolve",
-    displayName: "Resolve Incident",
-    consumes: ["incident"],
+    label: "Resolve incident",
+    consumes: [incidentArtifact],
     config: new Versioned({
       version: 1,
-      schema: z.object({ incidentId: z.string().optional(), message: z.string().optional() }),
+      schema: z.object({
+        incidentId: z.string().max(100).optional().describe("Incident"),
+        message: z.string().max(1000).optional().describe("Message"),
+      }),
     }),
     execute: async ({ config }) => {
       const incident = byId(config.incidentId);
@@ -123,11 +145,11 @@ function createIncidentPlugin() {
       if (config.message) incident.updates.push(config.message);
       return { success: true };
     },
-  };
+  });
 
   return {
     incidents,
-    actions: [create, addUpdate, resolve] as ActionDefinition<unknown, unknown>[],
+    actions: [create, addUpdate, resolve],
   };
 }
 
@@ -221,8 +243,11 @@ async function setupWorld() {
   const incidentPlugin = createIncidentPlugin();
   const actions = createActionRegistry();
   for (const a of incidentPlugin.actions) actions.register(a, { pluginId: "incident" });
+  // The engine validates every produced artifact against its registered type.
+  const artifactTypes = createArtifactTypeRegistry();
+  artifactTypes.register(incidentArtifact, { pluginId: "incident" });
 
-  const { deps, runs } = makeDispatchDeps({ actions, triggers });
+  const { deps, runs } = makeDispatchDeps({ actions, triggers, artifactTypes });
   const automation = automationFromTemplate();
 
   // In-memory hook bus standing in for the platform event bus.

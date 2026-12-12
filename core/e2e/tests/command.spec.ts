@@ -4,7 +4,7 @@ import { test, expect } from "@checkstack/test-utils-frontend/playwright";
  * Command palette (global search) E2E.
  *
  * The palette is a slot-registered navbar affordance (`command.navbar.search`,
- * mounted into `NavbarCenterSlot` by command-frontend). It renders a trigger
+ * mounted into `TopBarSearchSlot` by command-frontend). It renders a trigger
  * button (`aria-label="Open search"`) and a Radix `Dialog` overlay holding a
  * search `<input>` with placeholder "Search commands and systems...". The
  * dialog opens via the trigger or the global ⌘K / Ctrl+K listener registered in
@@ -12,11 +12,11 @@ import { test, expect } from "@checkstack/test-utils-frontend/playwright";
  * tests use Control+K.
  *
  * Typing debounces (300ms) and queries the backend `command.search` provider
- * aggregation. The always-present "Manage Incidents" command is contributed by
- * core incident-backend (`registerSearchProvider`, title "Manage Incidents",
- * route `/incident/config`) and is visible to the admin (it requires
+ * aggregation. The always-present "Manage incidents" command is contributed by
+ * core incident-backend (`registerSearchProvider`, title "Manage incidents",
+ * route `/incidents`) and is visible to the admin (it requires
  * `incident.manage`, which the wildcard admin holds). Selecting it navigates to
- * the incident config page; Escape closes the overlay.
+ * the Incidents page; Escape closes the overlay.
  *
  * Runs in the authenticated `chromium` project (admin session) at the default
  * desktop viewport so the navbar trigger is mounted. No data prerequisites - the
@@ -28,7 +28,7 @@ test.describe.configure({ mode: "serial" });
 const NAV_TIMEOUT = 30_000;
 
 // A command always registered by core incident-backend, visible to the admin.
-const KNOWN_COMMAND = "Manage Incidents";
+const KNOWN_COMMAND = "Manage incidents";
 
 test.describe("command palette", () => {
   test("the navbar exposes the search trigger", async ({ page }) => {
@@ -37,7 +37,7 @@ test.describe("command palette", () => {
     // Wait for the app shell to be ready before asserting the slot-mounted
     // trigger - the navbar renders after the SPA boots.
     await expect(
-      page.getByRole("heading", { name: "Checkstack", level: 1 }),
+      page.getByRole("banner"),
     ).toBeVisible({ timeout: NAV_TIMEOUT });
 
     const trigger = page.getByRole("button", { name: "Open search" });
@@ -97,7 +97,7 @@ test.describe("command palette", () => {
     // a distinctive term surfaces the incident command without ambiguity.
     await dialog
       .getByPlaceholder("Search commands and systems...")
-      .fill("Manage Incidents");
+      .fill("Manage incidents");
 
     // The result renders as a button with the exact command title. Scope to the
     // dialog and use an exact match so the substring/case-insensitive default
@@ -121,15 +121,15 @@ test.describe("command palette", () => {
 
     await dialog
       .getByPlaceholder("Search commands and systems...")
-      .fill("Manage Incidents");
+      .fill("Manage incidents");
 
     const result = dialog.getByText(KNOWN_COMMAND, { exact: true });
     await expect(result).toBeVisible({ timeout: NAV_TIMEOUT });
     await result.click();
 
-    // The command's route is `/incident/config` (incident-backend registration).
+    // The command's route is `/incidents` (incident-backend registration).
     // Selecting navigates there and the overlay closes.
-    await expect(page).toHaveURL(/\/incident\/config$/, {
+    await expect(page).toHaveURL(/\/incidents$/, {
       timeout: NAV_TIMEOUT,
     });
     await expect(page.getByRole("dialog")).toHaveCount(0);

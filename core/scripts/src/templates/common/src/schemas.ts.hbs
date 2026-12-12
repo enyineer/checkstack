@@ -13,8 +13,8 @@ export type {{pluginNamePascal}}Item = z.infer<typeof {{pluginNamePascal}}ItemSc
 
 // Input schema for creating items (omit id and timestamps)
 export const Create{{pluginNamePascal}}ItemSchema = z.object({
-  name: z.string().min(1).max(255),
-  description: z.string().optional(),
+  name: z.string().min(1).max(255).describe("Display name of the item."),
+  description: z.string().max(2000).optional().describe("Optional free-text description."),
 });
 
 export type Create{{pluginNamePascal}}Item = z.infer<typeof Create{{pluginNamePascal}}ItemSchema>;

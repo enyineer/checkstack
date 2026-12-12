@@ -4,6 +4,7 @@ import {
   isAiExposureRequired,
   type ProcedureMetadata,
 } from "@checkstack/common";
+import { dashboardsAiTools } from "./ai-tools";
 import { dashboardsContract } from "./rpc-contract";
 
 const PLUGIN_ID = "dashboards";
@@ -68,8 +69,9 @@ describe("dashboards-common AI exposure", () => {
   });
 
   it("routes create and update through the validating propose tool", () => {
-    expect(metaOf("createDashboard").ai).toEqual({ coveredBy: "dashboards.propose" });
-    expect(metaOf("updateDashboard").ai).toEqual({ coveredBy: "dashboards.propose" });
+    expect(metaOf("createDashboard").ai).toEqual({ handTool: dashboardsAiTools.propose });
+    expect(metaOf("updateDashboard").ai).toEqual({ handTool: dashboardsAiTools.propose });
+    expect(dashboardsAiTools.propose.name).toBe("dashboards.propose");
   });
 
   it("excludes nothing", () => {

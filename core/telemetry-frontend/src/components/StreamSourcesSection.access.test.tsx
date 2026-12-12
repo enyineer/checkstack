@@ -1,0 +1,156 @@
+import "@checkstack/test-utils-frontend/setup";
+import { describe, expect, it } from "bun:test";
+import {
+  mockApi,
+  renderPlugin,
+  userPersona,
+} from "@checkstack/test-utils-frontend";
+import {
+  TelemetryApi,
+  telemetryAccess,
+  type SourceTypeDescriptor,
+  type TelemetrySource,
+} from "@checkstack/telemetry-common";
+import { StreamSourcesSection } from "./StreamSourcesSection";
+
+const ruleId = (rule: { pluginId: string; id: string }) =>
+  `${rule.pluginId}.${rule.id}`;
+const OPERATE = ruleId(telemetryAccess.operate);
+const MANAGE = ruleId(telemetryAccess.manage);
+const CREDENTIAL = ruleId(telemetryAccess.credential.manage);
+
+const descriptor = {
+  id: "demo.poller",
+  ownerPluginId: "demo",
+  displayName: "Poller",
+  description: "",
+  signals: ["metrics"],
+  modes: ["pull", "webhook"],
+  configSchema: { type: "object", properties: {} },
+  supportsSatellite: false,
+  pull: { defaultIntervalSeconds: 60, minIntervalSeconds: 10 },
+} satisfies SourceTypeDescriptor;
+
+const source = {
+  id: "src-1",
+  sourceTypeId: "demo.poller",
+  name: "Prod poller",
+  description: null,
+  config: {},
+  storedSecretFields: [],
+  bindings: [],
+  bindingStreamNames: {},
+  enabled: true,
+  intervalSeconds: null,
+  createdAt: new Date("2026-07-01T00:00:00Z"),
+  updatedAt: new Date("2026-07-01T00:00:00Z"),
+  lastRunAt: null,
+  lastError: null,
+  consecutiveFailures: 0,
+  satelliteId: null,
+} satisfies TelemetrySource;
+
+/** The section as a persona holding exactly `rules`, with the source loaded. */
+async function renderSection({ rules }: { rules: string[] }) {
+  const view = await renderPlugin({
+    ui: <StreamSourcesSection signal="metrics" streamId="stream-1" />,
+    as: userPersona({ rules }),
+    apis: [
+      mockApi(TelemetryApi, {
+        listSourceTypes: async () => ({ sourceTypes: [descriptor] }),
+        listSources: async () => ({ sources: [source] }),
+      }),
+    ],
+  });
+  await view.findByText("Prod poller");
+  return view;
+}
+
+describe("StreamSourcesSection: no false all-clear", () => {
+  const READ = ruleId(telemetryAccess.read);
+
+  it("shows the error, not 'No sources', when the sources read fails", async () => {
+    const view = await renderPlugin({
+      ui: <StreamSourcesSection signal="metrics" streamId="stream-1" />,
+      as: userPersona({ rules: [READ] }),
+      apis: [
+        mockApi(TelemetryApi, {
+          listSourceTypes: async () => ({ sourceTypes: [descriptor] }),
+          listSources: async () => {
+            throw new Error("backend down");
+          },
+        }),
+      ],
+    });
+    expect(await view.findByText("Could not load sources")).toBeTruthy();
+    expect(view.queryByText(/^No sources/)).toBeNull();
+  });
+
+  it("words an empty ready result for what the caller can see", async () => {
+    const view = await renderPlugin({
+      ui: <StreamSourcesSection signal="metrics" streamId="stream-1" />,
+      as: userPersona({ rules: [READ] }),
+      apis: [
+        mockApi(TelemetryApi, {
+          listSourceTypes: async () => ({ sourceTypes: [descriptor] }),
+          listSources: async () => ({ sources: [] }),
+        }),
+      ],
+    });
+    expect(await view.findByText("No sources yet")).toBeTruthy();
+  });
+
+  it("renders nothing and calls nothing for a caller without the read rule", async () => {
+    const view = await renderPlugin({
+      ui: <StreamSourcesSection signal="metrics" streamId="stream-1" />,
+      as: userPersona({ rules: [] }),
+      apis: [
+        mockApi(TelemetryApi, {
+          listSourceTypes: async () => ({ sourceTypes: [descriptor] }),
+          listSources: async () => ({ sources: [source] }),
+        }),
+      ],
+    });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(view.calls).toEqual([]);
+    expect(view.container.textContent).toBe("");
+  });
+});
+
+describe("StreamSourcesSection: test and rotate controls", () => {
+  it("shows neither test nor rotate to a reader", async () => {
+    const { queryByText, queryByLabelText } = await renderSection({
+      rules: ["telemetry.source.read"],
+    });
+    expect(queryByText("Test connection")).toBeNull();
+    expect(queryByLabelText("Rotate webhook secret")).toBeNull();
+    expect(queryByLabelText("Edit source")).toBeNull();
+  });
+
+  it("lets an operator test the connection without editing or rotating", async () => {
+    const { queryByText, queryByLabelText } = await renderSection({
+      rules: [OPERATE],
+    });
+    expect(queryByText("Test connection")).not.toBeNull();
+    expect(queryByLabelText("Edit source")).toBeNull();
+    expect(queryByLabelText("Rotate webhook secret")).toBeNull();
+  });
+
+  it("does not let a source manager rotate a credential without the admin rule", async () => {
+    const { queryByText, queryByLabelText } = await renderSection({
+      rules: [MANAGE],
+    });
+    expect(queryByLabelText("Edit source")).not.toBeNull();
+    expect(queryByText("Test connection")).not.toBeNull();
+    expect(queryByLabelText("Rotate webhook secret")).toBeNull();
+  });
+
+  it("shows rotate to the holder of the credential rule", async () => {
+    // The source types list is type-scoped (read rule or a grant of the type),
+    // so the credential admin also reads sources, as every real role does.
+    const { queryByLabelText } = await renderSection({
+      rules: [ruleId(telemetryAccess.read), CREDENTIAL],
+    });
+    expect(queryByLabelText("Rotate webhook secret")).not.toBeNull();
+  });
+});

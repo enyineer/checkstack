@@ -1,3 +1,4 @@
+import { REFRESH_INTERVALS } from "@checkstack/common";
 import React, { useId, useState } from "react";
 import { Copy, Download, Trash2 } from "lucide-react";
 import {
@@ -14,15 +15,10 @@ import {
   useToast,
   toastSuccess,
 } from "@checkstack/ui";
-import {
-  REFRESH_INTERVALS,
-  toDashboardExport,
-  type Dashboard,
-  type DashboardSettings,
-  type DashboardVisibility,
-} from "@checkstack/dashboards-common";
+import { toDashboardExport, type Dashboard, type DashboardSettings, type DashboardVisibility } from "@checkstack/dashboards-common";
 import { SelectField } from "./option-fields";
 import { SharingSection } from "./SharingSection";
+import { panelDataSourceIds } from "../lib/public-access";
 import {
   parseTimeRangeKey,
   timeRangeKey,
@@ -150,6 +146,7 @@ const SettingsForm: React.FC<Omit<DashboardSettingsDialogProps, "open">> = ({
         visibility={sharing.visibility}
         visibleRoleIds={sharing.visibleRoleIds}
         onChange={setSharing}
+        dataSourceIds={panelDataSourceIds({ panels: dashboard.panels })}
       />
 
       <div className="space-y-2 rounded-lg border border-border bg-surface-inset p-3">
@@ -160,7 +157,7 @@ const SettingsForm: React.FC<Omit<DashboardSettingsDialogProps, "open">> = ({
         <div className="flex gap-2">
           <Button
             type="button"
-            variant="outline"
+            variant="secondary"
             size="sm"
             className="gap-1.5"
             onClick={() => {
@@ -174,7 +171,7 @@ const SettingsForm: React.FC<Omit<DashboardSettingsDialogProps, "open">> = ({
           </Button>
           <Button
             type="button"
-            variant="outline"
+            variant="secondary"
             size="sm"
             className="gap-1.5"
             onClick={() => {

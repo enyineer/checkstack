@@ -1,29 +1,43 @@
 import path from "node:path";
-import { createBackendPlugin, coreServices } from "@checkstack/backend-api";
-import { internalSecretsRef } from "@checkstack/secrets-backend";
+import {
+  createBackendPlugin,
+  coreServices,
+  notificationResourceAccessExtensionPoint,
+} from "@checkstack/backend-api";
+import { AuthApi } from "@checkstack/auth-common";
+import { createScriptPackagesNotificationAccessResolver } from "./notification-access";
 import {
   createRegistryTokenStore,
   migrateRegistryTokenToPlatform,
-  type RegistryTokenStore,
 } from "./registry-token";
 import {
   pluginMetadata,
   scriptPackagesAccess,
-  scriptPackagesAccessRules,
+  scriptPackagesCapabilities,
   scriptSandboxAccess,
   scriptPackagesRoutes,
   scriptPackagesContract,
   SCRIPT_PACKAGES_AUDIT_COMPLETED_SIGNAL,
-  type AuditRunSummary,
-  type BlobGcSummary,
+  scriptPackagesSettingsPage,
 } from "@checkstack/script-packages-common";
-import { registerSearchProvider } from "@checkstack/command-backend";
+import { searchProviderExtensionPoint } from "@checkstack/command-backend";
 import { resolveRoute } from "@checkstack/common";
 import type { SandboxPolicy } from "@checkstack/common";
-import { AuthApi } from "@checkstack/auth-common";
-import { NotificationApi } from "@checkstack/notification-common";
-import type { PluginMetadata } from "@checkstack/common";
+import {
+  alertTypeToRecord,
+  NotificationApi,
+  targetToRegistration,
+} from "@checkstack/notification-common";
+import type { InferClient } from "@checkstack/common";
+import { deferProblemKind, problemsExtensionPoint } from "@checkstack/problems-backend";
+import {
+  scriptPackagesTarget,
+  scriptPackageVulnerabilityAlertType,
+  scriptPackageVulnerabilityProblem,
+} from "@checkstack/script-packages-common";
+import { buildVulnerabilityProblemDispatch, reportVulnerabilityProblems } from "./problems";
 import { extractErrorMessage } from "@checkstack/common";
+import { auditJob, blobGcJob } from "./jobs";
 import { blobStoreExtensionPoint, type BlobStore } from "./blob-store";
 import { createBlobStoreRegistry } from "./blob-store-registry";
 import { resolveScriptPackagesDir, storePaths } from "./data-dir";
@@ -53,7 +67,12 @@ import { createCentralResolver } from "./resolver";
 import { resolveRegistryRequestConfig } from "./registry-request-config";
 import { createReconcileFsDeps } from "./reconcile-fs";
 import { reconcileToHash } from "./reconciler";
-import { scriptPackagesChangedHook, sandboxPolicyChangedHook } from "./hooks";
+import { serializeCalls } from "./serialize";
+import { convergeOnStartup } from "./reconcile-self-heal";
+import {
+  scriptPackagesChangedHook,
+  sandboxPolicyChangedHook,
+} from "@checkstack/script-packages-common";
 import {
   createSandboxPolicyService,
   registerScriptPackagesSandboxProvider,
@@ -72,9 +91,10 @@ import {
 } from "@checkstack/sdk/editor-bundle";
 import * as schema from "./schema";
 
-// Module-scoped holders bridge register() -> init() -> afterPluginsReady().
-// They hold pod-local setup closures/handles, never queryable current state, so
-// they are scale-safe (mirrors healthcheck-backend's `storedEmitHook`).
+// Late-bound hook emitters. `emitHook` only exists from afterPluginsReady on,
+// while the installer / policy handler are wired earlier in init. Pod-local
+// closures, never queryable current state, so they are scale-safe (mirrors
+// healthcheck-backend's `storedEmitHook`).
 //
 // Set in `afterPluginsReady` (the only phase where `emitHook` exists) and
 // called by the installer (wired in `init`) after a successful install.
@@ -86,15 +106,6 @@ let storedEmitChanged: ((lockfileHash: string) => Promise<void>) | undefined;
 let storedEmitSandboxPolicyChanged:
   | ((policy: SandboxPolicy) => Promise<void>)
   | undefined;
-// Registry token store (internal secrets), set in `init`.
-let storedRegistryToken: RegistryTokenStore | undefined;
-// Blob-GC trigger built in `init` (wires stores + the installer lock). Reused
-// by the scheduled recurring job registered in `afterPluginsReady`.
-let storedTriggerBlobGc: (() => Promise<BlobGcSummary>) | undefined;
-// Vulnerability-audit trigger built in `init` (wires the scanner, stores,
-// installer lock, and notification path). Reused by the scheduled recurring job
-// registered in `afterPluginsReady`.
-let storedTriggerAudit: (() => Promise<AuditRunSummary>) | undefined;
 
 export default createBackendPlugin({
   metadata: pluginMetadata,
@@ -102,38 +113,64 @@ export default createBackendPlugin({
   register(env) {
     const blobStores = createBlobStoreRegistry();
 
-    env.registerAccessRules(scriptPackagesAccessRules);
+    // ─── Problems: "Script package vulnerability" ───────────────────────────
+    // Every audit pass reports its findings; the problems platform owns the
+    // lifecycle and the de-dup, and calls `notify` from its outbox (managers
+    // hear about it without a follow). notification-backend depends on this
+    // plugin, so the follow target and alert type are registered over RPC.
+    let problemNotifications: InferClient<typeof NotificationApi> | undefined;
+    const vulnerabilityProblems = deferProblemKind(scriptPackageVulnerabilityProblem, {
+        notify: async (context) => {
+          if (!problemNotifications) {
+            throw new Error("Notification client not ready yet; the outbox retries");
+          }
+          await problemNotifications.notifyFollowers(
+            buildVulnerabilityProblemDispatch({ context }),
+          );
+        },
+      });
 
-    env.registerExtensionPoint(blobStoreExtensionPoint, {
-      registerBlobStore: (store: BlobStore, _metadata: PluginMetadata) => {
+    env.registerCapabilities(Object.values(scriptPackagesCapabilities));
+
+    env.registerExtensionPoint(blobStoreExtensionPoint, () => ({
+      register: (store: BlobStore) => {
         blobStores.register(store);
       },
-    });
+    }));
 
     env.registerInit({
+      clients: { notification: NotificationApi, auth: AuthApi },
       schema,
       deps: {
         logger: coreServices.logger,
         rpc: coreServices.rpc,
-        rpcClient: coreServices.rpcClient,
         signalService: coreServices.signalService,
         auth: coreServices.auth,
         advisoryLock: coreServices.advisoryLock,
-        queueManager: coreServices.queueManager,
-        config: coreServices.config,
-        internalSecrets: internalSecretsRef,
+        settings: coreServices.settings,
+        secrets: coreServices.secrets,
       },
       init: async ({
+        clients: { auth: authClient },
         logger,
         database,
         rpc,
-        rpcClient,
         signalService,
         auth,
         advisoryLock,
-        config,
-        internalSecrets,
+        settings,
+        secrets,
       }) => {
+        // Problem kinds are contributed from init (register() only declares).
+        vulnerabilityProblems.registerOn(env.getExtensionPoint(problemsExtensionPoint), { logger });
+        // The installed tree is one resource with no per-object grants: a
+        // person hears about it with the script-packages read rule (audit
+        // findings are read-level), a team channel while a current manager of
+        // the team holds it.
+        env.getExtensionPoint(notificationResourceAccessExtensionPoint).register(
+          createScriptPackagesNotificationAccessResolver({ authClient }),
+        );
+        const { internal: internalSecrets } = secrets;
         logger.debug("📦 Initializing Script Packages Backend...");
 
         const storeRoot = resolveScriptPackagesDir();
@@ -141,7 +178,6 @@ export default createBackendPlugin({
         const registry = createRegistryConfigStore(database);
         const storage = createStorageConfigStore(database);
         const registryToken = createRegistryTokenStore({ internalSecrets });
-        storedRegistryToken = registryToken;
         const sizeCap = createSizeCapStore(database);
         const blobIndex = createBlobIndexStore(database);
         const lockfileHistory = createLockfileHistoryStore(database);
@@ -181,7 +217,6 @@ export default createBackendPlugin({
           recordRun: (r) => blobGcState.recordRun(r),
           logger,
         });
-        storedTriggerBlobGc = triggerBlobGc;
 
         // Vulnerability-audit trigger: shared by the admin `auditNow` RPC and
         // the scheduled recurring job. Holds the installer lock for the pass
@@ -190,8 +225,6 @@ export default createBackendPlugin({
         // drift, and records advisories to the plugin's own Postgres tables
         // (cluster-wide source of truth; the on-disk tree is pod-local).
         const auditStore = createAuditStore(database);
-        const authClient = rpcClient.forPlugin(AuthApi);
-        const notificationClient = rpcClient.forPlugin(NotificationApi);
         const triggerAudit = createAuditRunner({
           installerLock,
           auditStore,
@@ -236,26 +269,8 @@ export default createBackendPlugin({
               ignoreScripts,
             });
           },
-          getUserIds: async () => {
-            const users = await authClient.getUsers();
-            return users.map((u) => u.id);
-          },
-          filterManagers: (userIds) =>
-            authClient.filterUsersByAccessRule({
-              userIds,
-              accessRule: scriptPackagesAccess.manage.id,
-            }),
-          notifyUser: async ({ userId, title, body, importance, action }) => {
-            // sendTransactional's importance vocabulary is info|warning|critical.
-            const notification: {
-              title: string;
-              body: string;
-              importance: "info" | "warning" | "critical";
-              action?: { label: string; url: string };
-            } = { title, body, importance };
-            if (action) notification.action = action;
-            await notificationClient.sendTransactional({ userId, notification });
-          },
+          reportFindings: (input) =>
+            reportVulnerabilityProblems({ handle: vulnerabilityProblems, ...input }),
           emitCompleted: async ({ lockfileHash, total }) => {
             await signalService.broadcast(
               SCRIPT_PACKAGES_AUDIT_COMPLETED_SIGNAL,
@@ -264,7 +279,6 @@ export default createBackendPlugin({
           },
           logger,
         });
-        storedTriggerAudit = triggerAudit;
 
         // Build the install orchestration. The resolver + active blob store
         // are resolved lazily at install time so config/registry changes
@@ -306,6 +320,7 @@ export default createBackendPlugin({
               id: store.id,
               has: (i) => store.has(i),
               put: (i) => store.put(i),
+              get: (i) => store.get(i),
             },
             blobIndex,
             loadInstallInputs: async () => ({
@@ -373,14 +388,14 @@ export default createBackendPlugin({
         };
 
         // GLOBAL sandbox policy: the single owning row lives in THIS plugin's
-        // ConfigService (shared Postgres, NOT pod-local). script-packages is
+        // settings store (shared Postgres, NOT pod-local). script-packages is
         // the single source of truth — it registers the one process-wide policy
         // provider that every script runner on this pod resolves through, so
         // both script plugins read the identical value (no more last-writer-wins
         // across two plugin-scoped rows). The runners FAIL CLOSED if this read
         // throws, so a transient DB error never widens the sandbox.
         const sandboxPolicy = createSandboxPolicyService({
-          configService: config,
+          settings,
         });
         registerScriptPackagesSandboxProvider({ service: sandboxPolicy });
 
@@ -449,15 +464,15 @@ export default createBackendPlugin({
           SDK_TYPES_PATH_PREFIX,
         );
 
-        // Register the "Script Packages" and "Script Sandbox" navigation
+        // Register the "Script packages" and "Script sandbox" navigation
         // commands in the command palette so both sidebar destinations are
         // reachable from Cmd+K.
-        registerSearchProvider({
-          pluginMetadata,
+        env.getExtensionPoint(searchProviderExtensionPoint).register({
+          settings: { pages: [scriptPackagesSettingsPage] },
           commands: [
             {
               id: "settings",
-              title: "Script Packages",
+              title: "Script packages",
               subtitle: "Manage the package allowlist, registry, and storage",
               iconName: "Package",
               route: resolveRoute(scriptPackagesRoutes.routes.settings),
@@ -465,7 +480,7 @@ export default createBackendPlugin({
             },
             {
               id: "sandbox",
-              title: "Script Sandbox",
+              title: "Script sandbox",
               subtitle: "Edit the global script-sandbox policy",
               iconName: "ShieldCheck",
               route: resolveRoute(scriptPackagesRoutes.routes.sandbox),
@@ -475,16 +490,33 @@ export default createBackendPlugin({
         });
 
         logger.debug("✅ Script Packages Backend initialized.");
+        return { registryToken, triggerBlobGc, triggerInstall, triggerAudit };
       },
 
       afterPluginsReady: async ({
+        clients: { notification },
         logger,
         database,
         onHook,
         emitHook,
         advisoryLock,
-        queueManager,
+        initResult,
       }) => {
+        const { registryToken, triggerBlobGc, triggerInstall, triggerAudit } =
+          initResult;
+        problemNotifications = notification;
+        try {
+          await notification.registerNotificationTarget(
+            targetToRegistration(scriptPackagesTarget),
+          );
+          await notification.registerAlertType(
+            alertTypeToRecord(scriptPackageVulnerabilityAlertType),
+          );
+        } catch (error) {
+          logger.warn(
+            `Script packages: registering the vulnerability alert type failed: ${extractErrorMessage(error)}`,
+          );
+        }
         const storeRoot = resolveScriptPackagesDir();
         const installState = createInstallStateStore(database);
         const installerLock = createInstallerLock(advisoryLock);
@@ -496,7 +528,6 @@ export default createBackendPlugin({
         // internal secrets. No-op once migrated (column holds the marker)
         // or when no token is set. Never drops the legacy value until the
         // platform copy reads back identically.
-        const registryToken = storedRegistryToken;
         if (registryToken) {
           try {
             const registry = createRegistryConfigStore(database);
@@ -578,7 +609,7 @@ export default createBackendPlugin({
 
         // Reconcile this instance to a desired hash using the shared blob
         // store (delta pull from whichever backend holds each blob).
-        const reconcileLocal = async (input: {
+        const reconcileLocal = serializeCalls(async (input: {
           lockfileHash: string;
           manifest: Awaited<ReturnType<typeof installState.load>>["manifest"];
         }) => {
@@ -605,7 +636,7 @@ export default createBackendPlugin({
             manifest: input.manifest,
             deps,
           });
-        };
+        });
 
         // Broadcast subscription: EVERY core instance reconciles on change
         // (the deliberate inverse of installer-election). Best-effort
@@ -625,13 +656,28 @@ export default createBackendPlugin({
         // of whether this pod ever saw the broadcast. Idempotent (no-op when
         // already at the hash).
         try {
-          const state = await installState.load();
-          if (state.lockfileHash && state.status === "ready") {
-            await reconcileLocal({
-              lockfileHash: state.lockfileHash,
-              manifest: state.manifest,
-            });
-          }
+          const reconcileFromState = async () => {
+            const state = await installState.load();
+            if (state.lockfileHash && state.status === "ready") {
+              await reconcileLocal({
+                lockfileHash: state.lockfileHash,
+                manifest: state.manifest,
+              });
+            }
+          };
+          await convergeOnStartup({
+            loadStatus: async () => {
+              const state = await installState.load();
+              return {
+                status: state.status,
+                hasLockfile: Boolean(state.lockfileHash),
+              };
+            },
+            reconcile: reconcileFromState,
+            reinstall: async () =>
+              await triggerInstall(),
+            logger,
+          });
         } catch (error) {
           logger.error(
             `Startup script-package reconcile failed: ${extractErrorMessage(error)}`,
@@ -644,40 +690,22 @@ export default createBackendPlugin({
         // advisory lock for the pass, so exactly one pod GCs at a time and it
         // is mutually exclusive with installs / migrations. Runs daily; the
         // grace window (default 24h) makes a once-a-day cadence safe.
-        const triggerBlobGc = storedTriggerBlobGc;
         if (triggerBlobGc) {
-          try {
-            const gcQueue = queueManager.getQueue<Record<string, never>>(
-              "script-packages-blob-gc",
-            );
-            await gcQueue.consume(
-              async () => {
-                const summary = await triggerBlobGc();
-                if (summary.ran) {
-                  logger.debug(
-                    `Scheduled blob GC: ${summary.deleted} deleted (${summary.bytesReclaimed} bytes), ${summary.keptWithinGrace} kept within grace.`,
-                  );
-                } else {
-                  logger.debug(
-                    `Scheduled blob GC skipped: ${summary.reason ?? "unknown"}.`,
-                  );
-                }
-              },
-              { consumerGroup: "script-packages-blob-gc-worker", maxRetries: 0 },
-            );
-            await gcQueue.scheduleRecurring(
-              {},
-              {
-                jobId: "script-packages-blob-gc-daily",
-                intervalSeconds: 24 * 60 * 60,
-              },
-            );
-            logger.debug("🧹 Script-packages blob GC scheduled (daily).");
-          } catch (error) {
-            logger.error(
-              `Failed to schedule blob GC: ${extractErrorMessage(error)}`,
-            );
-          }
+          env.registerJob({
+            ...blobGcJob,
+            run: async ({ logger: jobLogger }) => {
+              const summary = await triggerBlobGc();
+              if (summary.ran) {
+                jobLogger.debug(
+                  `Scheduled blob GC: ${summary.deleted} deleted (${summary.bytesReclaimed} bytes), ${summary.keptWithinGrace} kept within grace.`,
+                );
+              } else {
+                jobLogger.debug(
+                  `Scheduled blob GC skipped: ${summary.reason ?? "unknown"}.`,
+                );
+              }
+            },
+          });
         }
 
         // Scheduled recurring vulnerability audit: run `bun audit` against the
@@ -687,40 +715,22 @@ export default createBackendPlugin({
         // installer advisory lock for the pass, so exactly one pod audits at a
         // time and it is mutually exclusive with installs / migrations / GC.
         // Runs daily (an admin-configurable interval is a follow-up).
-        const triggerAudit = storedTriggerAudit;
         if (triggerAudit) {
-          try {
-            const auditQueue = queueManager.getQueue<Record<string, never>>(
-              "script-packages-audit",
-            );
-            await auditQueue.consume(
-              async () => {
-                const summary = await triggerAudit();
-                if (summary.ran) {
-                  logger.debug(
-                    `Scheduled audit: ${summary.total} advisor(ies), ${summary.notified} notified.`,
-                  );
-                } else {
-                  logger.debug(
-                    `Scheduled audit skipped: ${summary.reason ?? "unknown"}.`,
-                  );
-                }
-              },
-              { consumerGroup: "script-packages-audit-worker", maxRetries: 0 },
-            );
-            await auditQueue.scheduleRecurring(
-              {},
-              {
-                jobId: "script-packages-audit-daily",
-                intervalSeconds: 24 * 60 * 60,
-              },
-            );
-            logger.debug("🛡️ Script-packages vulnerability audit scheduled (daily).");
-          } catch (error) {
-            logger.error(
-              `Failed to schedule vulnerability audit: ${extractErrorMessage(error)}`,
-            );
-          }
+          env.registerJob({
+            ...auditJob,
+            run: async ({ logger: jobLogger }) => {
+              const summary = await triggerAudit();
+              if (summary.ran) {
+                jobLogger.debug(
+                  `Scheduled audit: ${summary.total} advisor(ies), ${summary.notified} notified.`,
+                );
+              } else {
+                jobLogger.debug(
+                  `Scheduled audit skipped: ${summary.reason ?? "unknown"}.`,
+                );
+              }
+            },
+          });
         }
 
         logger.debug("✅ Script Packages Backend afterPluginsReady complete.");
@@ -788,7 +798,6 @@ export {
   type ReconcileDeps,
   type ReconcileResult,
 } from "./reconciler";
-export { scriptPackagesChangedHook, sandboxPolicyChangedHook } from "./hooks";
 export {
   createSandboxPolicyService,
   registerScriptPackagesSandboxProvider,
@@ -816,7 +825,6 @@ export {
 } from "./sdk-types-route";
 export {
   resolveResolutionRoot,
-  resolveResolutionRootForHost,
   resolveResolutionRootFromStore,
   type ResolutionRootStatus,
 } from "./resolution-root";
@@ -853,11 +861,10 @@ export {
   type ParseAuditResult,
 } from "./audit-parse";
 export {
-  computeAuditDelta,
   advisoryKey,
-  type AuditDeltaInput,
-  type AuditDeltaResult,
-} from "./audit-delta";
+  reportVulnerabilityProblems,
+  type VulnerabilityReportSummary,
+} from "./problems";
 export {
   createAuditScanner,
   type AuditScanner,

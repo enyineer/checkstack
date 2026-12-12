@@ -37,6 +37,8 @@ import {
   DEFAULT_REGISTRY_URL,
   buildVerdaccioConfig,
   buildNpmrc,
+  ciRegistryToken,
+  createRegistryUser,
   discoverWorkspacePackages,
   publishWorkspacePackages,
   findMonorepoRoot,
@@ -92,7 +94,7 @@ function run({
  *
  * Why a full rewrite (not a surgical insert): the scaffold page gates its body
  * behind `<PageLayout loading={isLoading}>` and an early error-return, so an
- * editor placed inside it only renders once the plugin's `getItems` query
+ * editor placed inside it only renders once the plugin's `listItems` query
  * resolves - coupling the editor assertion to query timing. Rendering the
  * editor unconditionally tests exactly what we care about: a runtime plugin
  * resolving the host's shared editor. If the host failed to provide it, the
@@ -121,10 +123,9 @@ function injectCodeEditor({
   }
   const page = [
     'import { PageLayout, CodeEditor } from "@checkstack/ui";',
-    'import { Boxes } from "lucide-react";',
     "",
     `export const ${pascalName}ListPage = () => (`,
-    `  <PageLayout title="${pascalName}" icon={Boxes}>`,
+    `  <PageLayout title="${pascalName}">`,
     '    <div data-testid="plugin-code-editor">',
     '      <CodeEditor',
     '        value="const probe = 1;"',
@@ -245,16 +246,19 @@ describe.skipIf(!process.env.CHECKSTACK_E2E_INSTALL)(
       fs.mkdirSync(cacheDir, { recursive: true });
       registryUrl = process.env.CHECKSTACK_SCAFFOLD_REGISTRY ?? DEFAULT_REGISTRY_URL;
       npmrcPath = path.join(tmpRoot, ".npmrc");
-      fs.writeFileSync(npmrcPath, buildNpmrc({ registryUrl }));
 
       // 1. Verdaccio + publish the workspace (so both the scaffold AND the
       //    instance's plugin-install resolve the current versions).
-      if (!process.env.CHECKSTACK_SCAFFOLD_REGISTRY) {
+      if (process.env.CHECKSTACK_SCAFFOLD_REGISTRY) {
+        fs.writeFileSync(npmrcPath, buildNpmrc({ registryUrl, token: ciRegistryToken() }));
+      } else {
         const storageDir = path.join(tmpRoot, "verdaccio-storage");
         const configPath = path.join(tmpRoot, "verdaccio.yaml");
         fs.mkdirSync(storageDir, { recursive: true });
         fs.writeFileSync(configPath, buildVerdaccioConfig({ storageDir }));
         ownedRegistry = await startVerdaccio({ configPath, url: registryUrl });
+        const token = await createRegistryUser({ url: registryUrl });
+        fs.writeFileSync(npmrcPath, buildNpmrc({ registryUrl, token }));
         const packages = discoverWorkspacePackages({ monorepoRoot });
         const outcomes = publishWorkspacePackages({
           packages,
@@ -273,13 +277,14 @@ describe.skipIf(!process.env.CHECKSTACK_E2E_INSTALL)(
       const workspaceDir = path.join(tmpRoot, BASE_NAME);
       const resolveVersion = createNpmViewResolver({
         registry: registryUrl,
-        localSiblings: localSiblingNames({ baseName: BASE_NAME, packageScope: PACKAGE_SCOPE }),
+        localSiblings: localSiblingNames({ baseName: BASE_NAME, packageScope: PACKAGE_SCOPE, layout: "packages" }),
       });
       await scaffoldStandaloneWorkspace({
         rootDir: workspaceDir,
         baseName: BASE_NAME,
         description: "Widget e2e plugin",
         packageScope: PACKAGE_SCOPE,
+        layout: "packages",
         resolveVersion,
       });
       const backendDir = path.join(workspaceDir, "packages", `${BASE_NAME}-backend`);
@@ -292,7 +297,7 @@ describe.skipIf(!process.env.CHECKSTACK_E2E_INSTALL)(
         BUN_CONFIG_REGISTRY: registryUrl,
         BUN_INSTALL_CACHE_DIR: cacheDir,
       };
-      const install = run({ command: "bun", args: ["install"], cwd: workspaceDir, env: installEnv });
+      const install = run({ command: "bun", args: ["install", "--ignore-scripts"], cwd: workspaceDir, env: installEnv });
       expect(install.status, install.stderr).toBe(0);
       const bundle = run({
         command: "bun",
@@ -300,7 +305,7 @@ describe.skipIf(!process.env.CHECKSTACK_E2E_INSTALL)(
         cwd: backendDir,
         env: installEnv,
       });
-      expect(bundle.status, bundle.stderr || bundle.stdout).toBe(0);
+      expect(bundle.status, `${bundle.stdout}\n${bundle.stderr}`).toBe(0);
       if (process.env.CHECKSTACK_E2E_KEEP) {
         console.log("[e2e] bundle pack stdout:\n" + bundle.stdout);
         console.log("[e2e] bundle pack stderr:\n" + bundle.stderr);
@@ -409,12 +414,12 @@ describe.skipIf(!process.env.CHECKSTACK_E2E_INSTALL)(
       await page.locator("#email").fill(ADMIN.email);
       await page.locator("#password").fill(ADMIN.password);
       await page.locator("#confirmPassword").fill(ADMIN.password);
-      await page.getByRole("button", { name: "Complete Setup" }).click();
+      await page.getByRole("button", { name: "Complete setup" }).click();
       await page.waitForURL((url) => url.pathname === "/", { timeout: 30_000 });
       await expect(page.getByRole("button", { name: ADMIN.name })).toBeVisible({ timeout: 15_000 });
 
       // --- Install the bundle via the Plugin Manager UI ---
-      await page.goto("/pluginmanager/install");
+      await page.goto("/settings/plugins/install");
       await expect(page.getByRole("heading", { name: "Install plugin" })).toBeVisible();
       await page.getByRole("tab", { name: "Tarball Upload" }).click();
       await page.locator("#tarball-file").setInputFiles(bundleTarball);
@@ -429,13 +434,13 @@ describe.skipIf(!process.env.CHECKSTACK_E2E_INSTALL)(
 
       // Install lands on the installed list with a success toast.
       await expect(page.getByText(/Installed \d+ package/)).toBeVisible({ timeout: 180_000 });
-      // The installed route is "/" in the pluginmanager namespace, so the page
-      // navigates to `/pluginmanager/` (trailing slash) on success.
-      await page.waitForURL(/\/pluginmanager\/?$/, { timeout: 30_000 });
-      await expect(page.getByRole("cell", { name: primaryName })).toBeVisible({ timeout: 15_000 });
+      // On success the page navigates to the installed list, the Plugins
+      // settings page (`/settings/plugins`).
+      await page.waitForURL(/\/settings\/plugins\/?$/, { timeout: 30_000 });
+      await expect(page.getByRole("cell", { name: primaryName, exact: true })).toBeVisible({ timeout: 15_000 });
 
       // --- (backend) the plugin's API responds ---
-      // `getItems` is access-gated (widgetAccess.read), so call it through the
+      // `listItems` is access-gated (widgetAccess.read), so call it through the
       // authenticated browser context (page.request shares the session cookie),
       // not a bare node fetch. Poll because the install broadcast loads the
       // backend module asynchronously after the install RPC returns.
@@ -443,7 +448,7 @@ describe.skipIf(!process.env.CHECKSTACK_E2E_INSTALL)(
         timeoutMs: 60_000,
         fn: async () => {
           const res = await page.request.post(
-            `${INSTANCE_URL}/api/${PLUGIN_ID}/getItems`,
+            `${INSTANCE_URL}/api/${PLUGIN_ID}/listItems`,
             { data: { json: {} } },
           );
           return res.status() === 200 ? true : undefined;
@@ -451,11 +456,18 @@ describe.skipIf(!process.env.CHECKSTACK_E2E_INSTALL)(
       });
       expect(apiOk, `plugin backend API never returned 200.\n${instanceLog}`).toBe(true);
 
-      // --- (frontend) the plugin's route/nav entry + page render ---
-      await page.goto("/");
-      const widgetNav = page.getByRole("link", { name: "Widget" });
-      await expect(widgetNav).toBeVisible({ timeout: 30_000 });
-      await widgetNav.click();
+      // --- (frontend) the plugin's landing card + route + page render ---
+      // The scaffold places its page under Explore, so the Explore landing
+      // shows its card after a runtime install, like a build-time plugin's.
+      await page.goto("/explore");
+      const widgetEntry = page
+        .getByRole("main")
+        .getByRole("link", { name: "Widget", exact: true });
+      await expect(widgetEntry).toBeVisible({ timeout: 30_000 });
+      await widgetEntry.click();
+      await expect(page).toHaveURL(/\/widget/, { timeout: 15_000 });
+      // A direct visit resolves the runtime-registered route too.
+      await page.goto(`/${PLUGIN_ID}`);
       await expect(page).toHaveURL(/\/widget/, { timeout: 15_000 });
       // The plugin's page rendered (not a 404/error boundary).
       await expect(page.getByText(/not found|something went wrong/i)).toHaveCount(0);
@@ -490,7 +502,7 @@ describe.skipIf(!process.env.CHECKSTACK_E2E_INSTALL)(
       );
       expect(catalogRes.status(), `catalog API status ${catalogRes.status()}`).toBe(200);
       // Core nav entries are still present (the external plugin didn't break the shell).
-      await expect(page.getByRole("link", { name: "Catalog" })).toBeVisible();
+      await expect(page.getByRole("link", { name: "Systems", exact: true })).toBeVisible();
     }, 300_000);
   },
 );

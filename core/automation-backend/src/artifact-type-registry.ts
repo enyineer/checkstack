@@ -8,7 +8,7 @@ import type {
 /**
  * Registry for artifact types — typed payloads that actions produce and
  * consume. Used by the dispatch engine to validate artifact `data` against
- * the declaring plugin's schema, and by the editor to surface field-aware
+ * the declaring plugin's schema (see `dispatch/artifact-validation.ts`), and by the editor to surface field-aware
  * intellisense for `artifacts.<type>.*` references.
  */
 export interface ArtifactTypeRegistry {
@@ -38,6 +38,16 @@ export function createArtifactTypeRegistry(): ArtifactTypeRegistry {
       }
 
       const jsonSchema = toJsonSchema(definition.schema);
+      // An artifact is read as `artifacts.<actionId>.<name>.<field>` and
+      // stored as a JSON object, and the engine validates every produced
+      // artifact against this schema before recording it. A non-object
+      // schema (`z.unknown()`, a scalar) would make that check meaningless,
+      // so it fails boot rather than silently accepting anything.
+      if (jsonSchema.type !== "object") {
+        throw new Error(
+          `Artifact type ${qualifiedId} must declare a zod object schema (z.object(...)); got JSON schema type ${JSON.stringify(jsonSchema.type ?? "unknown")}.`,
+        );
+      }
 
       const registered: RegisteredArtifactType<T> = {
         ...definition,

@@ -1,0 +1,16 @@
+{
+  "package": "@checkstack/healthcheck-container-common",
+  "hasExportsMap": false,
+  "entryPoints": {
+    ".": {
+      "ContainerCommand": "type",
+      "ContainerCommandResult": "type",
+      "ContainerInspectData": "interface",
+      "ContainerStatsData": "interface",
+      "ContainerTransportClient": "type",
+      "containerTransportPlugin": "const",
+      "pluginMetadata": "const"
+    }
+  },
+  "patterns": []
+}

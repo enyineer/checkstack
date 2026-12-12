@@ -1,7 +1,24 @@
 import { describe, expect, it, mock } from "bun:test";
-import { evaluateAssertions } from "@checkstack/backend-api";
 import { RequestCollector, type RequestConfig } from "./request-collector";
 import type { HttpRequest, HttpTransportClient } from "./transport-client";
+import { evaluateAssertionSet, normalizeAssertionSet } from "@checkstack/common";
+/** First failing rule's message (v2 engine), or null when every rule passes. */
+function firstRuleFailure({
+  rules,
+  result,
+}: {
+  rules: unknown;
+  result: Record<string, unknown>;
+}): string | null {
+  const evaluation = evaluateAssertionSet({
+    set: normalizeAssertionSet(rules),
+    result,
+  });
+  return evaluation.verdict === "healthy"
+    ? null
+    : (evaluation.summary ?? "Rule failed");
+}
+
 
 describe("RequestCollector", () => {
   const createMockClient = (
@@ -134,18 +151,12 @@ describe("RequestCollector", () => {
 
       // A "status code equals 404" assertion passes against the result, so a
       // check that WANTS a 404 can be green.
-      const failed = evaluateAssertions(
-        [{ field: "statusCode", operator: "equals", value: 404 }],
-        result.result as Record<string, unknown>,
-      );
+      const failed = firstRuleFailure({ rules: [{ field: "statusCode", operator: "equals", value: 404 }], result: result.result });
       expect(failed).toBeNull();
 
       // A "status code equals 200" assertion fails - the user, not the
       // collector, decides this is unhealthy.
-      const failed200 = evaluateAssertions(
-        [{ field: "statusCode", operator: "equals", value: 200 }],
-        result.result as Record<string, unknown>,
-      );
+      const failed200 = firstRuleFailure({ rules: [{ field: "statusCode", operator: "equals", value: 200 }], result: result.result });
       expect(failed200).not.toBeNull();
     });
 
@@ -242,7 +253,11 @@ describe("RequestCollector", () => {
         timeout: 5000,
       });
 
-      const result = await collector.execute({ config, client, pluginId: "test" });
+      const result = await collector.execute({
+        config,
+        client,
+        pluginId: "test",
+      });
 
       const traceparent = lastRequest()?.headers?.traceparent;
       expect(traceparent).toMatch(TRACEPARENT_RE);
@@ -309,8 +324,16 @@ describe("RequestCollector", () => {
         timeout: 5000,
       });
 
-      const first = await collector.execute({ config, client, pluginId: "test" });
-      const second = await collector.execute({ config, client, pluginId: "test" });
+      const first = await collector.execute({
+        config,
+        client,
+        pluginId: "test",
+      });
+      const second = await collector.execute({
+        config,
+        client,
+        pluginId: "test",
+      });
 
       expect(first.result.traceId).toMatch(/^[0-9a-f]{32}$/);
       expect(second.result.traceId).toMatch(/^[0-9a-f]{32}$/);
@@ -332,7 +355,11 @@ describe("RequestCollector", () => {
         timeout: 5000,
       });
 
-      const result = await collector.execute({ config, client, pluginId: "test" });
+      const result = await collector.execute({
+        config,
+        client,
+        pluginId: "test",
+      });
 
       expect(result.result.statusCode).toBe(500);
       expect(result.error).toBeUndefined();
@@ -432,9 +459,82 @@ describe("RequestCollector", () => {
       const collector = new RequestCollector();
 
       expect(collector.id).toBe("request");
-      expect(collector.displayName).toBe("HTTP Request");
+      expect(collector.label).toBe("HTTP request");
       expect(collector.allowMultiple).toBe(true);
       expect(collector.supportedPlugins).toHaveLength(1);
+    });
+  });
+
+  describe("body size and headers", () => {
+    const execWith = async (response: {
+      body: string;
+      headers: Record<string, string>;
+      bodyBytes?: number;
+      bodyTruncated?: boolean;
+    }) => {
+      const collector = new RequestCollector();
+      const client: HttpTransportClient = {
+        exec: mock(() =>
+          Promise.resolve({ statusCode: 200, statusText: "OK", ...response }),
+        ),
+      };
+      return collector.execute({
+        config: {
+          url: "https://example.com",
+          method: "GET",
+          timeout: 5000,
+          emitTraceparent: false,
+        },
+        client,
+        pluginId: "test",
+      });
+    };
+
+    it("exposes the response headers as an ephemeral result field", async () => {
+      const result = await execWith({
+        body: "{}",
+        headers: { "content-type": "application/json", "x-request-id": "abc" },
+      });
+      expect(result.result.headers).toEqual({
+        "content-type": "application/json",
+        "x-request-id": "abc",
+      });
+      const passes = firstRuleFailure({
+        rules: [
+          {
+            field: "headers",
+            jsonPath: '$["content-type"]',
+            operator: "contains",
+            value: "json",
+          },
+        ],
+        result: result.result,
+      });
+      expect(passes).toBeNull();
+    });
+
+    it("reports the body size in UTF-8 bytes, not UTF-16 units", async () => {
+      const result = await execWith({ body: "✓✓", headers: {} });
+      expect(result.result.bodyLength).toBe(6);
+      expect(result.result.bodyTruncated).toBeUndefined();
+    });
+
+    it("keeps the exact byte count of a body cut at the memory cap", async () => {
+      const result = await execWith({
+        body: "a".repeat(10),
+        headers: {},
+        bodyBytes: 12 * 1024 * 1024,
+        bodyTruncated: true,
+      });
+      expect(result.result.bodyLength).toBe(12 * 1024 * 1024);
+      expect(result.result.bodyTruncated).toBe(true);
+    });
+
+    it("declares statusCode < 400 as the default rule", () => {
+      const collector = new RequestCollector();
+      expect(collector.resultContract.toDto().defaults).toMatchObject([
+        { field: "statusCode", operator: "lessThan", value: 400 },
+      ]);
     });
   });
 });

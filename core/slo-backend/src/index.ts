@@ -1,66 +1,123 @@
-import { dashboardBuildingBlocksExtensionPoint } from "@checkstack/dashboards-backend";
+import {
+  dashboardBlockExtensionPoint,
+} from "@checkstack/dashboards-backend";
+import { sloObjectivesSnapshotReader } from "./dashboard-snapshot-readers";
 import * as schema from "./schema";
 import type { SafeDatabase } from "@checkstack/backend-api";
 import { z } from "zod";
 import {
-  systemSignalsExtensionPoint,
-  createSystemAccessResolver,
-} from "@checkstack/ai-backend";
+  createTriageChangeNotifier,
+  triageIssuesExtensionPoint,
+  withTriageNotify,
+} from "@checkstack/triage-backend";
+import { catalogSystemResource } from "@checkstack/catalog-common";
 import {
-  sloAccessRules,
+  sloResource,
+  sloCapabilities,
   sloAccess,
   pluginMetadata,
   sloContract,
+  SloApi,
   sloRoutes,
   AchievementTypeSchema,
   sloObjectivesDataSourceSpec,
+  SLO_STATUS_CHANGED,
 } from "@checkstack/slo-common";
 import {
   createBackendPlugin,
   coreServices,
-  createHook,
+  containsPattern,
 } from "@checkstack/backend-api";
 import { inArray, ilike } from "drizzle-orm";
 import {
+  automationTemplateExtensionPoint,
+  automationOutcomeExtensionPoint,
   automationTriggerExtensionPoint,
+  defineTrigger,
   entityExtensionPoint,
+  entityRef,
   type EntityHandle,
 } from "@checkstack/automation-backend";
+import { sloAutomationTemplates } from "./automation-templates";
+import { SLO_TRIGGER_IDS } from "./trigger-ids";
 import { SloService } from "./service";
 import { SloEngine } from "./slo-engine";
 import { createRouter } from "./router";
 import { createSloCache } from "./cache";
+import { setLinksChangedHook } from "./links-changed";
+import { setObjectiveDeletedHook } from "./objective-deleted";
+import { buildSloBreachProblemDispatch, sloBreachProblemReport } from "./problems";
+import { problemsExtensionPoint } from "@checkstack/problems-backend";
 import { DependencyApi } from "@checkstack/dependency-common";
 import { HealthCheckApi } from "@checkstack/healthcheck-common";
 import { MaintenanceApi } from "@checkstack/maintenance-common";
 import {
   IncidentApi,
-  INCIDENT_LIFECYCLE_CHANGED_HOOK_ID,
-  type IncidentLifecycleChangedPayload,
+  incidentLifecycleChangedHook,
 } from "@checkstack/incident-common";
 import {
   CATALOG_SYSTEM_ENTITY_KIND,
+  situationRelay,
+  systemHubExtensionPoint,
+  withSystemSituationRelay,
 } from "@checkstack/catalog-backend";
+import { createSloHubContributor, SLO_HUB_SOURCE_ID } from "./system-hub";
 import {
   HEALTH_ENTITY_KIND,
   classifyHealthChange,
 } from "@checkstack/healthcheck-backend";
-import { registerSearchProvider } from "@checkstack/command-backend";
+import { searchProviderExtensionPoint } from "@checkstack/command-backend";
 import { resolveRoute } from "@checkstack/common";
 import { sloHooks } from "./hooks";
 import {
-  SLO_ENTITY_KIND,
-  SloEntityStateSchema,
+  sloEntity as sloEntityType,
+  createSloBudgetWriter,
   createSloEntityRead,
-  deriveSloTriggerEvents,
+  reevaluateOpenDowntimeBudgets,
+  sloEntityLockKey,
+  type SloEntitySerializer,
   type SloEntityState,
 } from "./slo-entity";
-import { setupDailySnapshotJob } from "./streak-calculator";
-import { setupWeeklyDigestJob } from "./weekly-digest";
+import { runDailySnapshotJob } from "./streak-calculator";
+import {
+  dailySnapshotJob,
+  openDowntimeBudgetJob,
+  weeklyDigestJob,
+} from "./jobs";
+import { runWeeklyDigest } from "./weekly-digest";
+import { registerSloOutcomes } from "./automation-outcomes";
+import { AuthApi } from "@checkstack/auth-common";
+import type { InferClient } from "@checkstack/common";
+import { CatalogApi } from "@checkstack/catalog-common";
+import {
+  NotificationApi,
+  targetToRegistration,
+} from "@checkstack/notification-common";
+import {
+  notificationFollowExtensionPoint,
+  notificationResourceAccessExtensionPoint,
+} from "@checkstack/notification-backend";
+import {
+  SLO_DIGEST_RESOURCE,
+  sloDigestAlertType,
+  sloBreachAlertType,
+  sloBreachProblem,
+  sloDigestTarget,
+} from "@checkstack/slo-common";
+import {
+  createSloDigestAccessResolver,
+  deliverSloDigest,
+} from "./digest-notification";
 import { evaluateAchievements } from "./achievement-evaluator";
 import { entityKindExtensionPoint } from "@checkstack/gitops-backend";
 import { registerSloGitOpsKinds } from "./slo-gitops-kinds";
-import { createSloSignalsContributor } from "./signals-contributor";
+import { createSloObjectiveWrites } from "./objective-writes";
+import { assignedChecksFromHealthCheckApi } from "./check-assignment";
+import { createSloTriageSource } from "./triage-source";
+import { tourChapterExtensionPoint } from "@checkstack/tips-backend";
+import { sloTourContribution } from "@checkstack/slo-common";
+import { widgetExtensionPoint } from "@checkstack/embed-backend";
+import { registerSloEmbedWidgets } from "./embed-widget";
 
 // =============================================================================
 // Integration Event Payload Schemas
@@ -75,7 +132,7 @@ import { createSloSignalsContributor } from "./signals-contributor";
 // preserving.
 
 const sloAchievementUnlockedPayloadSchema = z.object({
-  systemId: z.string(),
+  systemId: entityRef("catalog.system"),
   achievement: AchievementTypeSchema,
 });
 
@@ -100,171 +157,156 @@ const sloWeeklyDigestPayloadSchema = z.object({
   ),
 });
 
-// Distributed hook fired by incident-backend on EVERY incident lifecycle change
-// (create/update/resolve/delete, incl. override added/changed/cleared). The id +
-// payload contract live in the incident-common LEAF, so subscribing here needs
-// no dependency on incident-backend. Consumed with `work-queue` delivery so the
-// downtime reconcile runs exactly once per cluster (like the health handlers).
-const incidentLifecycleChangedHook = createHook<IncidentLifecycleChangedPayload>(
-  INCIDENT_LIFECYCLE_CHANGED_HOOK_ID,
-);
+// `incidentLifecycleChangedHook` (incident-common) fires on EVERY incident
+// lifecycle change (create/update/resolve/delete, incl. override changes).
+// Consumed with `work-queue` delivery so the downtime reconcile runs exactly
+// once per cluster (like the health handlers).
 
 // =============================================================================
 // Plugin Definition
 // =============================================================================
 
-// Reactive `slo` entity handle (§10.7). Defined in register() via the
-// entity extension point; mutated from the daily snapshot job onward.
-let sloEntity: EntityHandle<SloEntityState> | undefined;
-
-// The SLO service + engine are created in afterPluginsReady (they need the
-// resolved database + RPC clients), but the PLUGIN-BACKED + COMPUTED entity
-// `read` accessor must be supplied at `defineEntity` time in register(). These
-// holders bridge the two: the `read` closure resolves them lazily, and
-// afterPluginsReady sets them before any mutation runs (the daily job — the
-// only mutation site — runs from afterPluginsReady onward).
-let sloEntityServiceRef: SloService | undefined;
-let sloEntityEngineRef: SloEngine | undefined;
-
 export default createBackendPlugin({
   metadata: pluginMetadata,
   register(env) {
-    // Describe this plugin's dashboard building blocks to AI agents.
-    const dashboardBlocks = env.getExtensionPoint(dashboardBuildingBlocksExtensionPoint);
-    dashboardBlocks.registerDataSource(sloObjectivesDataSourceSpec, pluginMetadata);
-
-    env.registerAccessRules(sloAccessRules);
-
-    // Register hooks as automation triggers
-    const automationTriggers = env.getExtensionPoint(
-      automationTriggerExtensionPoint,
-    );
-
-    // ─── Reactive `slo` entity (§10.7, §9.2) ───────────────────────────
-    // The SLO budget IS the entity. The former `budget.warning/.critical/
-    // .exhausted` + `streak.broken` triggers are removed — those thresholds
-    // are now authored as `numeric_state` conditions over
-    // `state.slo.<objectiveId>.budgetRemainingPercent` / `currentStreak`.
-    // The deriver fires no legacy events; it exists so `slo` is a known
-    // reactive kind (scope + wake resolution).
-    //
-    // PLUGIN-BACKED + COMPUTED (Model B): there is NO framework `entity_state`
-    // row. `read` assembles each objective's view by reading `slo_streaks` +
-    // `slo_objectives` and COMPUTING `budgetRemainingPercent` via the engine
-    // (see `createSloEntityRead`). No `indexes` — those only apply to
-    // store-backed kinds, and a plugin-backed kind keeps its state in its own
-    // tables. The `read` closure resolves the service + engine set by
-    // afterPluginsReady (the daily job is the only mutation site).
-    const entityPoint = env.getExtensionPoint(entityExtensionPoint);
-    sloEntity = entityPoint.defineEntity<SloEntityState>({
-      kind: SLO_ENTITY_KIND,
-      state: SloEntityStateSchema,
-      read: (ids) => {
-        const service = sloEntityServiceRef;
-        const engine = sloEntityEngineRef;
-        if (!service || !engine) {
-          throw new Error(
-            "slo entity read before init: service/engine not yet resolved",
-          );
-        }
-        return createSloEntityRead({ service, engine })(ids);
-      },
+    // Team access inheritance: an SLO follows its system. Configuration kind
+    // (an objective has exactly one system, so any/every coincide): a Viewer on
+    // the system reads it, an Editor changes it, and an objective of a private
+    // system is hidden from global readers without a team role.
+    const sloRegistration = env.registerResource(sloResource, {
+      inherits: { parent: catalogSystemResource, kind: "configuration" },
     });
-    entityPoint.registerChangeDeriver({
-      kind: SLO_ENTITY_KIND,
-      derive: deriveSloTriggerEvents,
-    });
-    // Event-sourced history is NOT the live entity (§5): downtime events +
-    // daily snapshots are append-only records, the budget/streak is the
-    // reactive entity.
-    entityPoint.declareNonReactiveState({
-      table: "slo_downtime_events",
-      reason: "bookkeeping",
-      note: "Append-only downtime history. The live budget/streak is the `slo` entity.",
-    });
-    entityPoint.declareNonReactiveState({
-      table: "slo_daily_snapshots",
-      reason: "bookkeeping",
-      note: "Append-only daily trend snapshots. The live budget/streak is the `slo` entity.",
-    });
+    env.registerCapabilities(Object.values(sloCapabilities));
 
-    automationTriggers.registerTrigger(
-      {
-        id: "achievement.unlocked",
-        displayName: "SLO Achievement Unlocked",
-        description:
-          "Fired when a system unlocks a new reliability achievement",
-        category: "SLO",
-        payloadSchema: sloAchievementUnlockedPayloadSchema,
-        hook: sloHooks.sloAchievementUnlocked,
-        contextKey: (p) => p.systemId,
-      },
-      pluginMetadata,
-    );
+    // ─── Problems: "SLO breached" ─────────────────────────────────────────
+    // Every published budget evaluation reports the objective's condition;
+    // the problems platform owns the lifecycle and calls `notify` from its
+    // outbox for the messages that are due.
+    let problemNotifications: InferClient<typeof NotificationApi> | undefined;
+    // The kind is registered in init (register() only declares).
 
-    automationTriggers.registerTrigger(
-      {
-        id: "weekly.digest",
-        displayName: "SLO Weekly Digest",
-        description:
-          "Weekly summary of SLO performance across all systems (Monday 09:00 UTC)",
-        category: "SLO",
-        payloadSchema: sloWeeklyDigestPayloadSchema,
-        hook: sloHooks.sloWeeklyDigest,
-      },
-      pluginMetadata,
-    );
-
-    // System-signals contributor for the `system.issues` AI tool. Registered
-    // (contribute) synchronously in init with the resolved service + engine;
-    // ai-backend reads the live contributor array at the tool's execute time.
-    const systemSignalsExt = env.getExtensionPoint(systemSignalsExtensionPoint);
-
-    // Shared references across init/afterPluginsReady (maintenance-backend pattern)
-    let sharedEngine: SloEngine;
-    let gitopsService: SloService | undefined;
-    // Reactive `slo` entity handle (§10.7), defined just above in register().
-    const onEntityChanged = entityPoint.onEntityChanged;
-
-    // ─── GitOps Entity Kind Registration ─────────────────────────────
-    const kindRegistry = env.getExtensionPoint(entityKindExtensionPoint);
-    registerSloGitOpsKinds({
-      kindRegistry,
-      getService: () => {
-        if (!gitopsService) throw new Error("SloService not initialized");
-        return gitopsService;
-      },
-    });
-
+    const triageNotifier = createTriageChangeNotifier();
+    // The same broadcast also re-announces the system hub situation of the
+    // objective's system, so an open system page refreshes its SLO section.
+    const notifyingSignals = (
+      signalService: Parameters<typeof withTriageNotify>[0]["signalService"],
+    ) =>
+      withSystemSituationRelay({
+        signalService: withTriageNotify({
+          signalService,
+          signals: [SLO_STATUS_CHANGED],
+          notifier: triageNotifier,
+        }),
+        relays: [
+          situationRelay({
+            signal: SLO_STATUS_CHANGED,
+            sourceId: SLO_HUB_SOURCE_ID,
+            systemIds: (payload) => [payload.systemId],
+          }),
+        ],
+      });
 
     env.registerInit({
+      clients: { dependency: DependencyApi, healthCheck: HealthCheckApi, incident: IncidentApi, maintenance: MaintenanceApi, auth: AuthApi, notification: NotificationApi, catalog: CatalogApi },
       schema,
       deps: {
         logger: coreServices.logger,
         rpc: coreServices.rpc,
         signalService: coreServices.signalService,
         rpcClient: coreServices.rpcClient,
-        queueManager: coreServices.queueManager,
         cacheManager: coreServices.cacheManager,
         eventBus: coreServices.eventBus,
         advisoryLock: coreServices.advisoryLock,
-        resourceResolverRegistry: coreServices.resourceResolverRegistry,
       },
       init: async ({
+        clients: { auth: authClient },
         logger,
         database,
         rpc,
-        signalService,
+        signalService: rawSignalService,
         rpcClient,
         cacheManager,
         advisoryLock,
-        resourceResolverRegistry,
       }) => {
         logger.debug("🔧 Initializing SLO Backend...");
+        const breachProblems = env
+          .getExtensionPoint(problemsExtensionPoint)
+          .register(sloBreachProblem, {
+            notify: async (context) => {
+              if (!problemNotifications) {
+                throw new Error("Notification client not ready yet; the outbox retries");
+              }
+              await problemNotifications.notifyFollowers(
+                buildSloBreachProblemDispatch({ context }),
+              );
+            },
+          });
+        // Welcome-tour chapters (shown in the UI and listed by the assistant).
+        env.getExtensionPoint(tourChapterExtensionPoint).register(sloTourContribution);
+        // Describe this plugin's dashboard building blocks to AI agents.
+        // ... with its wall-screen snapshot reader, so a dashboard wall link can show it.
+        env.getExtensionPoint(dashboardBlockExtensionPoint).register({
+          ...sloObjectivesDataSourceSpec,
+          snapshot: sloObjectivesSnapshotReader,
+        });
+
+        const automationTriggers = env.getExtensionPoint(
+          automationTriggerExtensionPoint,
+        );
+
+        automationTriggers.register(
+          defineTrigger({
+            id: SLO_TRIGGER_IDS.achievementUnlocked,
+            label: "SLO achievement unlocked",
+            description:
+              "Fired when a system unlocks a new reliability achievement",
+            category: "SLO",
+            payloadSchema: sloAchievementUnlockedPayloadSchema,
+            hook: sloHooks.sloAchievementUnlocked,
+            contextKey: (p) => p.systemId,
+          }),
+        );
+
+        automationTriggers.register(
+          defineTrigger({
+            id: SLO_TRIGGER_IDS.weeklyDigest,
+            label: "SLO weekly digest",
+            description:
+              "Weekly summary of SLO performance across all systems (Monday 09:00 UTC)",
+            category: "SLO",
+            payloadSchema: sloWeeklyDigestPayloadSchema,
+            hook: sloHooks.sloWeeklyDigest,
+          }),
+        );
+
+        // Ready-made automations for the template gallery.
+        const automationTemplates = env.getExtensionPoint(
+          automationTemplateExtensionPoint,
+        );
+        for (const template of sloAutomationTemplates) {
+          automationTemplates.register(template);
+        }
+
+        // The weekly digest is the "SLO digest" alert type about the single
+        // "All SLOs" resource; only global SLO readers may follow and receive
+        // it (it names systems across every objective).
+        const follows = env.getExtensionPoint(notificationFollowExtensionPoint);
+        follows.registerTarget(sloDigestTarget);
+        follows.registerAlertType(sloDigestAlertType);
+        follows.registerAlertType(sloBreachAlertType);
+        env
+          .getExtensionPoint(notificationResourceAccessExtensionPoint)
+          .register(createSloDigestAccessResolver({ authClient }));
+
+        // Triage issue source (Home + the AI `system.issues` tool). Every
+        // SLO_STATUS_CHANGED broadcast (router edits and the engine's breach /
+        // budget transitions, in init AND afterPluginsReady) also tells triage
+        // its SLO issues may have changed.
+        const triageIssuesExt = env.getExtensionPoint(triageIssuesExtensionPoint);
+        const signalService = notifyingSignals(rawSignalService);
 
         const typedDb = database as SafeDatabase<typeof schema>;
         const service = new SloService(typedDb);
-        gitopsService = service;
         const engine = new SloEngine({
           service,
           signalService,
@@ -272,24 +314,102 @@ export default createBackendPlugin({
           advisoryLock,
         });
 
-        // Store for afterPluginsReady
-        sharedEngine = engine;
-
+        // ─── Reactive `slo` entity (§10.7, §9.2) ───────────────────────────
+        // The SLO budget IS the entity. The former `budget.warning/.critical/
+        // .exhausted` + `streak.broken` triggers are removed — those thresholds
+        // are now authored as `numeric_state` conditions over
+        // `state.slo.<objectiveId>.budgetRemainingPercent` / `currentStreak`.
+        // The deriver fires no legacy events; it exists so `slo` is a known
+        // reactive kind (scope + wake resolution).
+        //
+        // PLUGIN-BACKED + COMPUTED (Model B): there is NO framework `entity_state`
+        // row. `read` assembles each objective's view by reading `slo_streaks` +
+        // `slo_objectives` and COMPUTING `budgetRemainingPercent` via the engine
+        // (see `createSloEntityRead`). No `indexes` — those only apply to
+        // store-backed kinds, and a plugin-backed kind keeps its state in its own
+        // tables. The `read` closure resolves the service + engine set by
+        // afterPluginsReady (the daily job is the only mutation site).
+        const entityPoint = env.getExtensionPoint(entityExtensionPoint);
+        const sloEntity: EntityHandle<SloEntityState> =
+          entityPoint.defineEntity({
+          ...sloEntityType,
+          read: (ids) => createSloEntityRead({ service, engine })(ids),
+        });
+        // Outcome trigger / condition over the `slo` entity ("Error budget
+        // drops below X%").
+        registerSloOutcomes({
+          outcomes: env.getExtensionPoint(automationOutcomeExtensionPoint),
+          deps: {
+            listObjectiveIdsBySystems: (systemIds) =>
+              service.listObjectiveIdsBySystems(systemIds),
+          },
+        });
+        // Event-sourced history is NOT the live entity (§5): downtime events +
+        // daily snapshots are append-only records, the budget/streak is the
+        // reactive entity.
+        entityPoint.declareNonReactiveState({
+          table: "slo_downtime_events",
+          reason: "bookkeeping",
+          note: "Append-only downtime history. The live budget/streak is the `slo` entity.",
+        });
+        entityPoint.declareNonReactiveState({
+          table: "slo_daily_snapshots",
+          reason: "bookkeeping",
+          note: "Append-only daily trend snapshots. The live budget/streak is the `slo` entity.",
+        });
+        // ─── GitOps Entity Kind Registration ─────────────────────────────
+        const kindRegistry = env.getExtensionPoint(entityKindExtensionPoint);
+        // ONE objective write path for the router AND the GitOps kind, so
+        // validation and side effects (reconcile, cache, broadcast) match.
         const cache = createSloCache({ cacheManager, logger });
+        const objectiveWrites = createSloObjectiveWrites({
+          service,
+          engine,
+          cache,
+          signalService,
+          listAssignedCheckIds: assignedChecksFromHealthCheckApi({ rpcClient }),
+        });
+        registerSloGitOpsKinds({
+          kindRegistry,
+          getWrites: () => objectiveWrites,
+        });
+
+
+        // Team access inheritance: an SLO follows its system. Configuration
+        // kind (an objective has exactly one system, so any/every coincide): a
+        // Viewer on the system reads it, an Editor changes it, and an objective
+        // of a private system is hidden from global readers without a team
+        // role. Every service instance (router, GitOps, system deletion)
+        // announces committed link changes through the hook.
+        sloRegistration.provide({
+          links: {
+            parentsOf: ({ childIds }) =>
+              service.listSystemIdsByObjective(childIds),
+            childrenOf: ({ parentIds }) =>
+              service.listObjectiveIdsBySystems(parentIds),
+          },
+        });
+        setLinksChangedHook(() => sloRegistration.linksChanged());
+        setObjectiveDeletedHook(async ({ objectiveId }) => {
+          await breachProblems.deleteForSubject({ objectiveId });
+        });
+
         const router = createRouter({
           service,
           engine,
-          signalService,
           rpcClient,
           cache,
+          writes: objectiveWrites,
         });
         rpc.registerRouter(router, sloContract);
+        registerSloEmbedWidgets(env.getExtensionPoint(widgetExtensionPoint));
 
         // Resolve/search SLO objectives by name for the Teams admin UI (team
         // grants are stored as opaque slo.slo:<objectiveId> rows). The
         // objectives table has no human label column, so the owning system id
         // is used as the display name.
-        resourceResolverRegistry.register("slo.slo", {
+        sloRegistration.provide({
+          resolver: {
           resolveNames: async (ids) => {
             if (ids.length === 0) return new Map();
             const rows = await typedDb
@@ -308,34 +428,42 @@ export default createBackendPlugin({
                 name: schema.sloObjectives.systemId,
               })
               .from(schema.sloObjectives)
-              .where(ilike(schema.sloObjectives.systemId, `%${query}%`))
+              .where(ilike(schema.sloObjectives.systemId, containsPattern(query)))
               .limit(limit);
             return rows;
           },
+          },
         });
 
-        // Contribute breaching/degraded/at-risk SLOs to the `system.issues` AI
-        // tool. `read` enforces this source's read access on the originating
-        // principal, queries every objective globally from `slo_objectives`, and
-        // derives signals via the same shared deriver the frontend filler uses.
-        systemSignalsExt.contribute(
-          createSloSignalsContributor({
-            service,
-            engine,
-            resolver: createSystemAccessResolver(rpcClient),
+        // Contribute breaching/degraded/at-risk SLOs to triage. Triage gates
+        // them on `slo.read` (global rule or a team grant on the objective),
+        // reads every objective globally from `slo_objectives`, and derives
+        // issues via the same shared deriver the frontend filler uses.
+        triageIssuesExt.register(
+          createSloTriageSource({ service, engine, notifier: triageNotifier }),
+        );
+
+        // System hub: breaching / at-risk SLOs of one system, served by the
+        // SAME cached per-system read as `slo.getObjectivesForSystem` (a
+        // trusted self-call; the hub already enforced system readability,
+        // which is exactly that endpoint's parent gate).
+        const sloSelfClient = rpcClient.forPlugin(SloApi);
+        env.getExtensionPoint(systemHubExtensionPoint).register(
+          createSloHubContributor({
+            getObjectivesForSystem: (systemId) =>
+              sloSelfClient.getObjectivesForSystem({ systemId }),
           }),
         );
 
         // Register command palette entries
-        registerSearchProvider({
-          pluginMetadata,
+        env.getExtensionPoint(searchProviderExtensionPoint).register({
           commands: [
             {
               id: "create-slo",
-              title: "Create SLO",
+              title: "New SLO",
               subtitle: "Define a new Service Level Objective",
               iconName: "Target",
-              route: resolveRoute(sloRoutes.routes.config) + "?action=create",
+              route: resolveRoute(sloRoutes.routes.overview) + "?action=create",
               requiredAccessRules: [sloAccess.slo.manage],
             },
             {
@@ -345,24 +473,29 @@ export default createBackendPlugin({
               iconName: "Target",
               shortcuts: ["meta+shift+l", "ctrl+shift+l"],
               route: resolveRoute(sloRoutes.routes.overview),
+              requiredAccessRules: [sloAccess.slo.read],
             },
           ],
         });
 
         logger.debug("✅ SLO Backend initialized.");
+        return { sloEntity, sharedEngine: engine, breachProblems };
       },
 
-      afterPluginsReady: async ({
+      afterPluginsReady: async ({ clients: { dependency: dependencyClient, healthCheck: healthCheckClient, maintenance: maintenanceClient, incident: incidentClient, notification: notificationClient, catalog: catalogClient },
         database,
         logger,
         emitHook,
-        rpcClient,
-        signalService,
-        queueManager,
+        signalService: rawSignalService,
         eventBus,
         advisoryLock,
+        initResult,
       }) => {
+        const { sloEntity, sharedEngine, breachProblems } = initResult;
+        problemNotifications = notificationClient;
+        const { onEntityChanged } = env.getExtensionPoint(entityExtensionPoint);
         const typedDb = database as SafeDatabase<typeof schema>;
+        const signalService = notifyingSignals(rawSignalService);
         const service = new SloService(typedDb);
         const engine = new SloEngine({
           service,
@@ -370,17 +503,7 @@ export default createBackendPlugin({
           logger,
           advisoryLock,
         });
-        // Publish the service + engine for the PLUGIN-BACKED + COMPUTED entity
-        // `read` accessor (defined in register()). The daily snapshot job — the
-        // only `slo` mutation site — runs from here onward, so the refs are set
-        // before any `read`/`mutate` can fire.
-        sloEntityServiceRef = service;
-        sloEntityEngineRef = engine;
 
-        const dependencyClient = rpcClient.forPlugin(DependencyApi);
-        const healthCheckClient = rpcClient.forPlugin(HealthCheckApi);
-        const maintenanceClient = rpcClient.forPlugin(MaintenanceApi);
-        const incidentClient = rpcClient.forPlugin(IncidentApi);
 
         /**
          * Resolve a system's planned maintenance windows for SLO error-budget
@@ -531,6 +654,65 @@ export default createBackendPlugin({
         sharedEngine.setRecoveryTimeResolver(resolveRecoveryTime);
         engine.setRecoveryTimeResolver(resolveRecoveryTime);
 
+        // The `slo` entity reports the PUBLISHED budget. Every downtime write
+        // (open / close / split / orphan close), the open-downtime job below
+        // and the daily snapshot re-evaluate the live budget and publish it
+        // through `handle.mutate`, so "Error budget drops below X%" sees the
+        // crossing. The live budget is computed outside the lock (it issues
+        // RPCs); only the publish (prev snapshot, write, diff, emit) is
+        // serialized per objective, so two evaluations emit one transition.
+        const serializeSloEntity: SloEntitySerializer = ({ objectiveId, fn }) =>
+          advisoryLock.withXactLock({ key: sloEntityLockKey(objectiveId), fn });
+        const budgetWriter = createSloBudgetWriter({
+          getHandle: () => sloEntity,
+          service,
+          computeLiveBudget: async ({ objectiveId }) => {
+            const objective = await service.getObjective({ id: objectiveId });
+            if (!objective) return;
+            const status = await sharedEngine.computeStatus({ objective });
+            return {
+              budgetRemainingPercent: status.errorBudgetRemainingPercent,
+              availability: status.currentAvailability,
+            };
+          },
+          serialize: serializeSloEntity,
+          onPublished: async ({ objectiveId, budgetRemainingPercent, availability, evaluatedAt }) => {
+            const objective = await service.getObjective({ id: objectiveId });
+            if (!objective) return;
+            const system = await catalogClient.getSystem({ systemId: objective.systemId });
+            await breachProblems.report(
+              sloBreachProblemReport({
+                objective,
+                systemName: system?.name ?? objective.systemId,
+                budgetRemainingPercent,
+                availability,
+                evaluatedAt,
+              }),
+            );
+          },
+          onError: (error) =>
+            logger.warn("SLO: failed to publish the error budget to the slo entity", {
+              error,
+            }),
+        });
+        sharedEngine.setBudgetWriter(budgetWriter.write);
+        engine.setBudgetWriter(budgetWriter.write);
+
+        env.registerJob({
+          ...openDowntimeBudgetJob,
+          run: async ({ logger: jobLogger }) => {
+            await reevaluateOpenDowntimeBudgets({
+              listObjectiveIds: () => service.listObjectiveIdsWithOpenDowntime(),
+              publish: budgetWriter.publish,
+              onError: ({ objectiveId, error }) =>
+                jobLogger.warn(
+                  `SLO ${objectiveId}: open-downtime budget re-evaluation failed`,
+                  { error },
+                ),
+            });
+          },
+        });
+
         /**
          * Helper: check upstream health status via RPC loopback.
          * Injected as a callback into the engine for testability.
@@ -561,7 +743,7 @@ export default createBackendPlugin({
           systemId: string,
         ): Promise<string[]> => {
           try {
-            const result = await dependencyClient.getDependencies({
+            const result = await dependencyClient.listSystemDependencies({
               systemId,
               direction: "downstream",
             });
@@ -699,23 +881,63 @@ export default createBackendPlugin({
         // =====================================================================
         // Daily snapshot + streak calculation cron job
         // =====================================================================
-        await setupDailySnapshotJob({
-          service,
-          engine,
-          logger,
-          queueManager,
-          getSloEntity: () => sloEntity,
+        env.registerJob({
+          ...dailySnapshotJob,
+          run: async ({ logger: jobLogger }) => {
+            await runDailySnapshotJob({
+              service,
+              engine,
+              logger: jobLogger,
+              getSloEntity: () => sloEntity,
+              serialize: serializeSloEntity,
+            });
+          },
         });
+
+        // The "SLO digest" notification target and its single resource, so a
+        // user can follow the digest (also registered on the follow extension
+        // point; this idempotent call keeps the resource upsert below from
+        // racing that flush). Best-effort: a digest nobody can follow is far
+        // less bad than an SLO plugin that will not boot.
+        try {
+          await notificationClient.registerNotificationTarget(
+            targetToRegistration(sloDigestTarget),
+          );
+          await notificationClient.upsertNotificationResources({
+            targetTypeId: sloDigestTarget.targetTypeId,
+            resources: [
+              {
+                resourceKey: SLO_DIGEST_RESOURCE.key,
+                displayLabel: SLO_DIGEST_RESOURCE.label,
+              },
+            ],
+          });
+        } catch (error) {
+          logger.warn(
+            `Failed to register the SLO digest notification target: ${String(error)}`,
+          );
+        }
 
         // =====================================================================
         // Weekly digest cron job
         // =====================================================================
-        await setupWeeklyDigestJob({
-          service,
-          engine,
-          logger,
-          queueManager,
-          emitHook,
+        env.registerJob({
+          ...weeklyDigestJob,
+          run: async ({ logger: jobLogger }) => {
+            await runWeeklyDigest({
+              service,
+              engine,
+              logger: jobLogger,
+              emitHook,
+              deliver: (digest) =>
+                deliverSloDigest({
+                  digest,
+                  notificationClient,
+                  resolveSystemNames: (systemIds) =>
+                    resolveDigestSystemNames({ systemIds, catalogClient }),
+                }),
+            });
+          },
         });
 
         logger.debug("✅ SLO Backend afterPluginsReady complete.");
@@ -726,3 +948,21 @@ export default createBackendPlugin({
 
 // Re-export hooks for other plugins to use
 export { sloHooks } from "./hooks";
+
+/** Display names of the systems a digest names; unknown ids are left out. */
+async function resolveDigestSystemNames({
+  systemIds,
+  catalogClient,
+}: {
+  systemIds: string[];
+  catalogClient: Pick<InferClient<typeof CatalogApi>, "getSystem">;
+}): Promise<Map<string, string>> {
+  const names = new Map<string, string>();
+  await Promise.all(
+    systemIds.map(async (systemId) => {
+      const system = await catalogClient.getSystem({ systemId }).catch(() => null);
+      if (system?.name) names.set(systemId, system.name);
+    }),
+  );
+  return names;
+}

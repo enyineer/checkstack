@@ -15,6 +15,43 @@ import { TelemetrySignalSchema } from "./signal-model";
 
 export const MAX_SOURCE_NAME_CHARS = 255;
 export const MAX_SOURCE_DESCRIPTION_CHARS = 2000;
+/** Upper bound on a pull interval override (one day). */
+export const MAX_SOURCE_INTERVAL_SECONDS = 86_400;
+/** Upper bound on the characters of a qualified source type id. */
+export const MAX_SOURCE_TYPE_ID_CHARS = 255;
+
+// =============================================================================
+// RESOURCE IDS
+// =============================================================================
+
+import {
+  ResourceIdSchema,
+  defineConfigRegistry,
+  registryConfig,
+} from "@checkstack/common";
+
+/**
+ * Optional owning team for a create call. A team member with a create-capability
+ * grant passes the team that should own the new object; omit it when the caller
+ * holds the global manage rule and the object needs no owning team.
+ */
+export const OwningTeamIdSchema = ResourceIdSchema.optional().describe(
+  "Id of the team that will own the new object. Required for a team-scoped creator; find your teams with the list my managing teams tool.",
+);
+
+/** Id of a telemetry source instance, as returned by `telemetry.listSources`. */
+export const SourceIdSchema = ResourceIdSchema.describe(
+  "Id of the telemetry source. Find it with the list sources tool.",
+);
+
+/** Qualified source type id (`<ownerPluginId>.<typeId>`). */
+export const SourceTypeIdSchema = z
+  .string()
+  .min(1)
+  .max(MAX_SOURCE_TYPE_ID_CHARS)
+  .describe(
+    "Qualified source type id, as listed by the list source types tool.",
+  );
 
 // =============================================================================
 // BINDINGS
@@ -24,7 +61,9 @@ export const MAX_SOURCE_DESCRIPTION_CHARS = 2000;
 export const SourceBindingSchema = z.object({
   signal: TelemetrySignalSchema,
   /** The target stream's id in the signal-owning plugin (opaque here). */
-  streamId: z.string().min(1),
+  streamId: ResourceIdSchema.describe(
+    "Id of the target stream in the plugin that owns the signal. Find it with the list bindable streams tool.",
+  ),
 });
 export type SourceBinding = z.infer<typeof SourceBindingSchema>;
 
@@ -32,6 +71,7 @@ export type SourceBinding = z.infer<typeof SourceBindingSchema>;
 export const SourceBindingsSchema = z
   .array(SourceBindingSchema)
   .min(1)
+  .max(10)
   .refine(
     (bindings) =>
       new Set(bindings.map((b) => b.signal)).size === bindings.length,
@@ -86,15 +126,52 @@ export const TelemetrySourceSchema = z.object({
 });
 export type TelemetrySource = z.infer<typeof TelemetrySourceSchema>;
 
+/**
+ * The telemetry source types, whose config a contract carries opaquely.
+ * telemetry-backend validates it for the AI dry run.
+ */
+export const telemetrySourceTypeRegistry = defineConfigRegistry({
+  id: "telemetry.source-types",
+  label: "Telemetry source type",
+});
+
 export const CreateTelemetrySourceSchema = z.object({
-  sourceTypeId: z.string().min(1),
-  name: z.string().min(1).max(MAX_SOURCE_NAME_CHARS),
-  description: z.string().max(MAX_SOURCE_DESCRIPTION_CHARS).optional(),
-  config: z.record(z.string(), z.unknown()),
-  bindings: SourceBindingsSchema,
-  enabled: z.boolean().default(true),
-  intervalSeconds: z.number().int().positive().optional(),
-  satelliteId: z.string().optional(),
+  sourceTypeId: SourceTypeIdSchema,
+  name: z
+    .string()
+    .min(1)
+    .max(MAX_SOURCE_NAME_CHARS)
+    .describe("Display name of the source."),
+  description: z
+    .string()
+    .max(MAX_SOURCE_DESCRIPTION_CHARS)
+    .optional()
+    .describe("Optional free-text description."),
+  config: registryConfig({
+    registry: telemetrySourceTypeRegistry,
+    typeField: "sourceTypeId",
+  }).describe(
+    "Type-specific configuration; its shape is the configSchema of the source type (from the list source types tool).",
+  ),
+  bindings: SourceBindingsSchema.describe(
+    "Where the source delivers its data: at most one target stream per signal.",
+  ),
+  enabled: z
+    .boolean()
+    .default(true)
+    .describe("Whether the source ingests data. Defaults to true."),
+  intervalSeconds: z
+    .number()
+    .int()
+    .min(1)
+    .max(MAX_SOURCE_INTERVAL_SECONDS)
+    .optional()
+    .describe(
+      "Pull interval in seconds. Omit to use the source type's default; clamped to the type's minimum. Ignored for webhook, push and listener types.",
+    ),
+  satelliteId: ResourceIdSchema.optional().describe(
+    "Run a pull source on this satellite (edge execution) instead of core. Only for types that support satellites.",
+  ),
 });
 export type CreateTelemetrySource = z.infer<typeof CreateTelemetrySourceSchema>;
 
@@ -106,17 +183,43 @@ export type CreateTelemetrySource = z.infer<typeof CreateTelemetrySourceSchema>;
  * `sourceTypeId` is immutable - delete and recreate to change the type.
  */
 export const UpdateTelemetrySourceSchema = z.object({
-  name: z.string().min(1).max(MAX_SOURCE_NAME_CHARS).optional(),
+  name: z
+    .string()
+    .min(1)
+    .max(MAX_SOURCE_NAME_CHARS)
+    .optional()
+    .describe("New display name."),
   description: z
     .string()
     .max(MAX_SOURCE_DESCRIPTION_CHARS)
     .nullable()
-    .optional(),
-  config: z.record(z.string(), z.unknown()).optional(),
-  bindings: SourceBindingsSchema.optional(),
-  enabled: z.boolean().optional(),
-  intervalSeconds: z.number().int().positive().nullable().optional(),
-  satelliteId: z.string().nullable().optional(),
+    .optional()
+    .describe("New description; null clears it."),
+  // Paths are from the procedure input root (`{ id, body }`).
+  config: registryConfig({
+    registry: telemetrySourceTypeRegistry,
+    objectIdField: "id",
+    secretsKept: true,
+  })
+    .optional()
+    .describe(
+      "Replacement configuration. An omitted secret key keeps its stored value.",
+    ),
+  bindings: SourceBindingsSchema.optional().describe(
+    "Replacement bindings: at most one target stream per signal.",
+  ),
+  enabled: z.boolean().optional().describe("Enable or disable ingestion."),
+  intervalSeconds: z
+    .number()
+    .int()
+    .min(1)
+    .max(MAX_SOURCE_INTERVAL_SECONDS)
+    .nullable()
+    .optional()
+    .describe("New pull interval in seconds; null restores the type default."),
+  satelliteId: ResourceIdSchema.nullable()
+    .optional()
+    .describe("Move a pull source to this satellite; null runs it in core."),
 });
 export type UpdateTelemetrySource = z.infer<typeof UpdateTelemetrySourceSchema>;
 
@@ -245,7 +348,7 @@ export type PushInfo = z.infer<typeof PushInfoSchema>;
 // =============================================================================
 
 export const TestSourceConfigSchema = z.object({
-  sourceTypeId: z.string().min(1),
+  sourceTypeId: SourceTypeIdSchema,
   config: z.record(z.string(), z.unknown()),
   /**
    * When testing an EXISTING source whose secrets read back omitted, pass the
@@ -255,20 +358,21 @@ export const TestSourceConfigSchema = z.object({
    * because the SERVICE (`runConfigTest`) accepts both the inline and the
    * secret-reuse cases.
    */
-  sourceId: z.string().optional(),
+  sourceId: ResourceIdSchema.optional(),
 });
 export type TestSourceConfig = z.infer<typeof TestSourceConfigSchema>;
 
 /**
  * Inline "test connection" input: a fresh-editor dry run with NO stored secrets
- * to reuse. `testSourceConfig` uses this; authorized `typeScoped` (any source
+ * to reuse. `testSourceConfig` uses this; authorized `type-scoped` (any source
  * manager may run it before an instance exists).
  */
 export const TestSourceConfigInlineSchema = z.object({
-  sourceTypeId: z.string().min(1),
-  config: z.record(z.string(), z.unknown()),
+  sourceTypeId: SourceTypeIdSchema,
+  config: z
+    .record(z.string(), z.unknown())
+    .describe("The candidate configuration to test (the source type's configSchema)."),
 });
-export type TestSourceConfigInline = z.infer<typeof TestSourceConfigInlineSchema>;
 
 /**
  * Secret-reuse "test connection" input: dry-runs an EXISTING source, filling
@@ -277,9 +381,10 @@ export type TestSourceConfigInline = z.infer<typeof TestSourceConfigInlineSchema
  * (MANAGE on that source), so the handler never re-checks the grant.
  */
 export const TestExistingSourceSchema = TestSourceConfigInlineSchema.extend({
-  sourceId: z.string().min(1),
+  sourceId: ResourceIdSchema.describe(
+    "Id of the existing source whose stored secrets fill omitted secret keys. Find it with the list sources tool.",
+  ),
 });
-export type TestExistingSource = z.infer<typeof TestExistingSourceSchema>;
 
 export const TestSourceConfigResultSchema = z.object({
   /** False when the type has no pull seam (webhook/listener types). */

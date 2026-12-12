@@ -1,12 +1,5 @@
 import React from "react";
-import {
-  Play,
-  ChevronDown,
-  ChevronRight,
-  CheckCircle2,
-  XCircle,
-  FlaskConical,
-} from "lucide-react";
+import { Play, ChevronDown, ChevronRight, FlaskConical } from "lucide-react";
 import { Button } from "./Button";
 import { Badge } from "./Badge";
 import { Input } from "./Input";
@@ -16,16 +9,18 @@ import { Label } from "./Label";
 import { CodeEditor } from "@checkstack/ui/code-editor";
 import { cn } from "../utils";
 import { usePerformance } from "./PerformanceProvider";
+import type { ResultEnvelope } from "@checkstack/common";
 import {
   type ScriptTestPanelResult,
   buildSecretOverrides,
+  collapsedRunLabel,
+  collapsedRunTone,
   distinctSecretNames,
-  formatReturnValue,
-  hasNoOutput,
-  isFailedResult,
   rejectionResult,
+  scriptTestEnvelope,
   validateSampleContextJson,
 } from "./ScriptTestPanel.logic";
+import { ResultViewer, type ResultPick } from "./ResultViewer";
 
 /**
  * Result of a single in-UI script test run. Plugin-agnostic shape mirroring
@@ -84,15 +79,34 @@ export interface ScriptTestPanelProps {
    * A successful/failed run auto-expands regardless of this.
    */
   defaultOpen?: boolean;
+  /**
+   * Map a run to the envelope the panel renders. Defaults to
+   * {@link scriptTestEnvelope} (an error or timeout fails the run). A host
+   * with its own result semantics supplies its own mapping, e.g. the
+   * health-check script collectors, where a non-zero exit code is a graded
+   * result and only a crash or timeout fails the run.
+   */
+  toEnvelope?: (result: ScriptTestPanelResult) => ResultEnvelope;
+  /**
+   * One line above the result explaining how to read it (e.g. what fails a
+   * run versus what the rules grade). Omit for none.
+   */
+  outcomeNote?: React.ReactNode;
+  /**
+   * Makes the result's values pickable (`ResultViewer` pick mode). Called
+   * with the picked value; the host turns it into a rule. Omit to inspect
+   * only.
+   */
+  onPick?: (pick: ResultPick) => void;
   className?: string;
 }
 
 const DEFAULT_NOTE =
-  "Runs on the central backend. Real satellite runs may differ.";
+  "Runs on the Checkstack server. A check that runs on a satellite may get a different result there.";
 
 /**
- * Inline script test panel: a Run button plus collapsible results
- * (return value / stdout / stderr / exit code / duration / error).
+ * Inline script test panel: a Run button plus the result in the shared
+ * `ResultViewer` (verdict, error, return value, stdout, stderr).
  *
  * Purely presentational - it owns no RPC. The owning page wires `onRun`
  * to the appropriate `testScript` mutation. Appears beneath any
@@ -105,6 +119,9 @@ export const ScriptTestPanel: React.FC<ScriptTestPanelProps> = ({
   contextEditor,
   note = DEFAULT_NOTE,
   defaultOpen = false,
+  toEnvelope = scriptTestEnvelope,
+  outcomeNote,
+  onPick,
   className,
 }) => {
   const { isLowPower } = usePerformance();
@@ -113,7 +130,6 @@ export const ScriptTestPanel: React.FC<ScriptTestPanelProps> = ({
   // only a compact "Test script" affordance and the sample-context editor +
   // results mount on demand. A run forces it open.
   const [panelOpen, setPanelOpen] = React.useState(defaultOpen);
-  const [resultExpanded, setResultExpanded] = React.useState(true);
   const [result, setResult] = React.useState<ScriptTestPanelResult | null>(null);
   // Draft override values keyed by secret NAME. Kept client-side until an
   // explicit run; an empty draft means "use the placeholder".
@@ -136,21 +152,23 @@ export const ScriptTestPanel: React.FC<ScriptTestPanelProps> = ({
         }),
       });
       setResult(res);
-      setResultExpanded(true);
     } catch (error) {
       setResult(rejectionResult(error));
-      setResultExpanded(true);
     } finally {
       setRunning(false);
     }
   }, [onRun, secretEnv, overrideDrafts]);
 
-  const failed = result !== null && isFailedResult(result);
+  const envelope = React.useMemo(
+    () => (result === null ? null : toEnvelope(result)),
+    [result, toEnvelope],
+  );
 
   return (
     <div
       className={cn(
-        "rounded-lg border border-border/60 bg-muted/20",
+        // Opaque: the panel mounts on pages with decorative backdrops.
+        "rounded-lg border border-border/60 bg-surface-inset",
         className,
       )}
     >
@@ -160,16 +178,16 @@ export const ScriptTestPanel: React.FC<ScriptTestPanelProps> = ({
         className="flex w-full items-center justify-between gap-3 px-3 py-2 text-left"
         aria-expanded={panelOpen}
       >
-        <span className="flex items-center gap-2 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+        <span className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
           <FlaskConical className="h-3.5 w-3.5" />
           Test script
           {/* When collapsed, surface the last run's outcome as a hint. */}
-          {!panelOpen && result !== null && (
+          {!panelOpen && envelope !== null && (
             <Badge
-              variant={failed ? "destructive" : "secondary"}
+              variant={collapsedRunTone(envelope)}
               className="font-normal normal-case"
             >
-              {failed ? "Failed" : "Success"}
+              {collapsedRunLabel(envelope)}
             </Badge>
           )}
         </span>
@@ -205,7 +223,7 @@ export const ScriptTestPanel: React.FC<ScriptTestPanelProps> = ({
           {secretNames.length > 0 && (
             <div className="space-y-2 rounded-md border border-border/60 bg-card p-3">
               <div className="space-y-0.5">
-                <span className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+                <span className="text-xs font-medium text-muted-foreground">
                   Secret test overrides
                 </span>
                 <p className="text-xs text-muted-foreground">
@@ -245,95 +263,25 @@ export const ScriptTestPanel: React.FC<ScriptTestPanelProps> = ({
             <p className="text-xs text-muted-foreground">{note}</p>
           )}
 
-          {result !== null && (
-            <div className="rounded-md border border-border bg-card">
-              <button
-                type="button"
-                onClick={() => setResultExpanded((prev) => !prev)}
-                className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left"
-              >
-                <span className="flex items-center gap-2 text-sm font-medium">
-                  {failed ? (
-                    <XCircle className="h-4 w-4 text-destructive" />
-                  ) : (
-                    <CheckCircle2 className="h-4 w-4 text-success" />
-                  )}
-                  {failed ? "Failed" : "Success"}
-                  <Badge variant="secondary" className="font-normal">
-                    {result.durationMs}ms
-                  </Badge>
-                  {result.exitCode !== undefined && (
-                    <Badge variant="secondary" className="font-normal">
-                      exit {result.exitCode}
-                    </Badge>
-                  )}
-                </span>
-                {resultExpanded ? (
-                  <ChevronDown className="h-4 w-4 text-muted-foreground" />
-                ) : (
-                  <ChevronRight className="h-4 w-4 text-muted-foreground" />
-                )}
-              </button>
+          {outcomeNote !== undefined && outcomeNote !== null && (
+            <p className="text-xs text-muted-foreground">{outcomeNote}</p>
+          )}
 
-              {resultExpanded && (
-                <div className="space-y-3 border-t border-border px-3 py-3">
-                  {result.error !== undefined && (
-                    <ResultBlock
-                      label="Error"
-                      tone="error"
-                      value={result.error}
-                    />
-                  )}
-                  {result.result !== undefined && (
-                    <ResultBlock
-                      label="Return value"
-                      value={formatReturnValue(result.result)}
-                    />
-                  )}
-                  {result.stdout.length > 0 && (
-                    <ResultBlock label="stdout" value={result.stdout} />
-                  )}
-                  {result.stderr.length > 0 && (
-                    <ResultBlock
-                      label="stderr"
-                      tone="error"
-                      value={result.stderr}
-                    />
-                  )}
-                  {hasNoOutput(result) && (
-                    <p className="text-xs italic text-muted-foreground">
-                      No output.
-                    </p>
-                  )}
-                </div>
-              )}
-            </div>
+          {envelope !== null && (
+            <ResultViewer
+              result={envelope}
+              density="compact"
+              mode={onPick ? "pick" : "inspect"}
+              onPick={onPick}
+              onRunAgain={() => void handleRun()}
+              running={running}
+            />
           )}
         </div>
       )}
     </div>
   );
 };
-
-const ResultBlock: React.FC<{
-  label: string;
-  value: string;
-  tone?: "error";
-}> = ({ label, value, tone }) => (
-  <div className="space-y-1">
-    <span className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
-      {label}
-    </span>
-    <pre
-      className={cn(
-        "max-h-48 overflow-auto rounded-md bg-muted/40 p-2 font-mono text-xs whitespace-pre-wrap break-words",
-        tone === "error" && "text-destructive",
-      )}
-    >
-      {value}
-    </pre>
-  </div>
-);
 
 // ─── Context sample editor ──────────────────────────────────────────────────
 
@@ -376,7 +324,7 @@ export const ContextSampleEditor: React.FC<ContextSampleEditorProps> = ({
   return (
     <div className="space-y-1.5">
       <div className="flex items-center justify-between gap-3">
-        <span className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+        <span className="text-xs font-medium text-muted-foreground">
           {label}
         </span>
         {runPicker}

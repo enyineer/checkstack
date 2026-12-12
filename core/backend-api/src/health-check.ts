@@ -1,8 +1,16 @@
+import type {
+  LucideIconName,
+  RegistryDefinition,
+  Text,
+  TransportPluginRef,
+} from "@checkstack/common";
 import { Versioned } from "./config-versioning";
+import { createExtensionPoint } from "./extension-point";
 import type { TransportClient } from "./transport-client";
 import type {
   VersionedAggregated,
   AggregatedResultShape,
+  InferAggregatedResult,
 } from "./aggregated-result";
 import type { BaseStrategyConfig } from "./base-strategy-config";
 
@@ -101,10 +109,7 @@ export interface HealthCheckStrategy<
   >,
   TResult = unknown,
   TAggregatedFields extends AggregatedResultShape = AggregatedResultShape,
-> {
-  id: string;
-  displayName: string;
-  description?: string;
+> extends RegistryDefinition<TConfig> {
   /** Strategy category for UI grouping in the strategy picker */
   category?: string;
   /**
@@ -116,8 +121,13 @@ export interface HealthCheckStrategy<
    */
   setupInstructions?: string;
 
-  /** Configuration schema with versioning and migrations */
-  config: Versioned<TConfig>;
+  /**
+   * Starting points the health-check editor offers as "What to check" type
+   * chips (and under "More types"): a label plus the check items (collectors)
+   * a new check of this strategy starts with. Declared here, served by
+   * `getStrategies`, never hard-coded in a frontend.
+   */
+  templates?: ReadonlyArray<StrategyTemplate>;
 
   /** Optional result schema with versioning and migrations */
   result?: Versioned<TResult>;
@@ -129,7 +139,11 @@ export interface HealthCheckStrategy<
    * Create a connected transport client from the configuration.
    * The platform will use this client to execute collectors.
    *
-   * @param config - Strategy configuration (use config.validate() to narrow type)
+   * Implement strategies by extending {@link HealthCheckStrategyBase}: its
+   * `createClient` validates the raw config against `config` and hands the
+   * typed value to your `connect`, so no strategy can forget the validation.
+   *
+   * @param config - Strategy configuration as stored (validated by the base)
    * @param options.signal - Optional abort signal. The executor aborts it when
    *   the run's hard timeout fires, so a strategy that honours it can tear its
    *   connection down early. Optional: strategies may ignore it (the executor
@@ -159,6 +173,36 @@ export interface HealthCheckStrategy<
 }
 
 /**
+ * A starting point a strategy offers in the health-check editor (see
+ * {@link HealthCheckStrategy.templates}).
+ */
+export interface StrategyTemplate {
+  /** Unique within the strategy, e.g. `"website"`. */
+  id: string;
+  /** Sentence case, e.g. "Website or API". */
+  label: Text;
+  description?: Text;
+  icon?: LucideIconName;
+  /**
+   * Position among the editor's featured type chips (lower first, unique
+   * across every strategy). Absent: the template is listed only under "More
+   * types".
+   */
+  featured?: number;
+  /** Starting strategy config, merged over the config schema's defaults. */
+  config?: Record<string, unknown>;
+  /**
+   * The check items the template starts with. `collectorId` is FULLY
+   * QUALIFIED (`<plugin>.<collector>`, e.g. `healthcheck-http.request`) and
+   * must be a collector registered for this strategy.
+   */
+  collectors: ReadonlyArray<{
+    collectorId: string;
+    config?: Record<string, unknown>;
+  }>;
+}
+
+/**
  * A registered strategy with its owning plugin metadata and qualified ID.
  */
 export interface RegisteredStrategy {
@@ -167,12 +211,110 @@ export interface RegisteredStrategy {
   qualifiedId: string;
 }
 
+/**
+ * Read side of the registered health-check strategies. Contribute a strategy
+ * with {@link healthCheckStrategyExtensionPoint}, never through this service.
+ */
 export interface HealthCheckRegistry {
-  register<S extends HealthCheckStrategy>(strategy: S): void;
   getStrategy(id: string): HealthCheckStrategy | undefined;
   getStrategies(): HealthCheckStrategy[];
   /**
    * Get all registered strategies with their metadata (qualified ID, owner plugin).
    */
   getStrategiesWithMeta(): RegisteredStrategy[];
+}
+
+/**
+ * Contribute a health-check strategy: `register(strategy)`. Its qualified id is
+ * `<contributing plugin id>.<strategy id>` and is stored in every health check
+ * of that kind, so a registered id never changes.
+ */
+export interface HealthCheckStrategyExtensionPoint {
+  register<S extends HealthCheckStrategy>(strategy: S): void;
+}
+
+/**
+ * Register a health-check strategy, a kind of check (HTTP, TCP, SQL, ...)
+ * with its config schema and transport.
+ */
+export const healthCheckStrategyExtensionPoint =
+  createExtensionPoint<HealthCheckStrategyExtensionPoint>(
+    "healthcheck.strategy",
+  );
+
+/**
+ * Base class every health-check strategy extends (template method).
+ *
+ * The registry and the executor only know the erased strategy, so
+ * `createClient` necessarily receives the config as `unknown`. This base owns
+ * that boundary ONCE: `createClient` validates the raw value with the
+ * strategy's own `config` (`Versioned.validate`) and passes the typed result to
+ * the subclass's {@link HealthCheckStrategyBase.connect}. A strategy therefore
+ * never sees an unvalidated config and never repeats `this.config.validate`.
+ *
+ * `transport` is the strategy plugin's {@link TransportPluginRef}, typed by
+ * `TClient`; collectors list the same ref in `supportedPlugins`, which is how
+ * the compiler checks a collector accepts this strategy's client.
+ *
+ * ```ts
+ * export class MyStrategy extends HealthCheckStrategyBase<MyConfig, MyClient, MyResult, typeof myAggregatedFields> {
+ *   id = "my";
+ *   label = "My check";
+ *   transport = myTransportPlugin;
+ *   config = new Versioned({ version: 1, schema: myConfigSchema });
+ *   aggregatedResult = new VersionedAggregated({ version: 1, fields: myAggregatedFields });
+ *   protected async connect(config: MyConfig) {
+ *     const connection = await open(config.host);
+ *     return { client: wrap(connection), close: () => connection.end() };
+ *   }
+ *   mergeResult(existing, run) { ... }
+ * }
+ * ```
+ */
+export abstract class HealthCheckStrategyBase<
+  TConfig extends BaseStrategyConfig,
+  TClient extends TransportClient<never, unknown>,
+  TResult = unknown,
+  TAggregatedFields extends AggregatedResultShape = AggregatedResultShape,
+> implements HealthCheckStrategy<TConfig, TClient, TResult, TAggregatedFields>
+{
+  abstract id: string;
+  abstract label: Text;
+  // `declare`: typed for subclasses, never emitted, so the base defines no own
+  // `undefined` properties that would shadow nothing but still show up on the
+  // instance.
+  declare description?: Text;
+  declare icon?: LucideIconName;
+  declare category?: string;
+  declare setupInstructions?: string;
+  declare templates?: ReadonlyArray<StrategyTemplate>;
+  abstract config: Versioned<TConfig>;
+  declare result?: Versioned<TResult>;
+  abstract aggregatedResult: VersionedAggregated<TAggregatedFields>;
+  /** The strategy plugin's transport ref (see {@link TransportPluginRef}). */
+  abstract transport: TransportPluginRef<TClient>;
+
+  /**
+   * Validate the stored (already migrated and rendered) config against
+   * `config`, then connect. Do not override: implement {@link connect}. An
+   * invalid config rejects the returned promise.
+   */
+  async createClient(
+    config: unknown,
+    options?: HealthCheckClientOptions,
+  ): Promise<ConnectedClient<TClient>> {
+    return this.connect(this.config.validate(config), options);
+  }
+
+  /** Establish the connection from a VALIDATED config. */
+  protected abstract connect(
+    config: TConfig,
+    options?: HealthCheckClientOptions,
+  ): Promise<ConnectedClient<TClient>>;
+
+  /** Fold one run into the aggregate inferred from `aggregatedResult`. */
+  abstract mergeResult(
+    existing: InferAggregatedResult<TAggregatedFields> | undefined,
+    newRun: HealthCheckRunForAggregation<TResult>,
+  ): InferAggregatedResult<TAggregatedFields>;
 }

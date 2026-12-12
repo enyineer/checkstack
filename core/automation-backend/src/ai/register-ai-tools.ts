@@ -1,7 +1,6 @@
 import type { RegisteredAiTool } from "@checkstack/ai-backend";
 import { createAutomationProposeTool } from "./automation-propose";
 import { createAutomationUpdateTool } from "./automation-update";
-import { createAutomationDeleteTool } from "./automation-delete";
 import {
   createAutomationListCapabilitiesTool,
   createAutomationGetCapabilitySchemaTool,
@@ -22,12 +21,13 @@ export { buildAutomationGuidance } from "./guidance";
  * ai-backend. This is the canonical pattern any plugin (first- or third-party)
  * uses to contribute AI tools without ai-backend depending on it.
  *
- * The propose/update/delete tools are propose/apply-gated mutating tools
- * (create/update are `mutate`; delete is `destructive`, so always confirm-gated).
- * They use the USER-SCOPED client passed at call time, so handler-side
- * authorization (access rules AND per-resource/team scope) applies; the resolver
- * gate + the propose/apply re-check at propose AND apply time add further
- * authority. The capability tools are `read`-effect introspection of the
+ * Only cross-procedure workflows are hand-written here: `propose` (draft
+ * validated against the live trigger/action registries) and `update`. Plain
+ * single-procedure mutations such as delete are generated from the contract's
+ * `ai` declaration. The tools use the USER-SCOPED client passed at call time, so
+ * handler-side authorization (access rules AND per-resource/team scope) applies;
+ * the resolver gate + the propose/apply re-check at propose AND apply time add
+ * further authority. The capability tools are `read`-effect introspection of the
  * automation registries, gated by the automation read rule.
  *
  * The script-context tools (`automation.getScriptContext`,
@@ -57,7 +57,6 @@ export function buildAutomationAiTools(): RegisteredAiTool[] {
   return [
     createAutomationProposeTool(),
     createAutomationUpdateTool(),
-    createAutomationDeleteTool(),
     createAutomationListCapabilitiesTool(),
     createAutomationGetCapabilitySchemaTool(),
     createAutomationGetScriptContextTool(),

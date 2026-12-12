@@ -15,7 +15,11 @@
  * cancels the pending fire even if no explicit inverse event arrived —
  * this is the HA semantic and why Phase 13 is a hard prerequisite.
  */
-import { extractErrorMessage, type Actor } from "@checkstack/common";
+import {
+  extractErrorMessage,
+  type Actor,
+  toRecord,
+} from "@checkstack/common";
 import {
   durationToMs,
   type Duration,
@@ -25,6 +29,7 @@ import {
 import type { AutomationStore } from "../automation-store";
 import type { DispatchDeps, LoadedAutomation, LoadedDwell } from "./types";
 import { parseActorSnapshot } from "./snapshots";
+import { OUTCOME_ARMED_STATUS, reconfirmOutcomeDwell } from "./outcome-gate";
 
 /** Queue carrying dwell wake-up jobs. */
 export const DWELL_QUEUE_NAME = "automation-dwell";
@@ -43,6 +48,11 @@ export interface ArmDwellArgs {
   contextKey: string | null;
   triggerPayload: Record<string, unknown>;
   actor: Actor;
+  /**
+   * Status to store instead of resolving the system's health status. Outcome
+   * triggers pass `OUTCOME_ARMED_STATUS` so expiry re-confirms the outcome.
+   */
+  armedStatus?: string;
 }
 
 /**
@@ -66,10 +76,12 @@ export async function armDwell(args: ArmDwellArgs): Promise<void> {
   // Snapshot the current status so the expiry re-confirm has something to
   // gate on. Best-effort: a missing client / unresolvable system leaves
   // armedStatus null and re-confirm proceeds without a status gate.
-  const armedStatus = await resolveArmedStatus({
-    deps,
-    contextKey,
-  });
+  const armedStatus =
+    args.armedStatus ??
+    (await resolveArmedStatus({
+      deps,
+      contextKey,
+    }));
 
   const fireAt = new Date(Date.now() + forMs);
   const { id: dwellId, created } = await deps.dwellStore.arm({
@@ -79,7 +91,7 @@ export async function armDwell(args: ArmDwellArgs): Promise<void> {
     contextKey,
     armedStatus,
     payloadSnapshot: args.triggerPayload,
-    actorSnapshot: args.actor as unknown as Record<string, unknown>,
+    actorSnapshot: toRecord(args.actor),
     fireAt,
   });
 
@@ -116,9 +128,9 @@ async function resolveArmedStatus(args: {
   contextKey: string | null;
 }): Promise<string | null> {
   const { deps, contextKey } = args;
-  if (!deps.healthCheckClient || !contextKey) return null;
+  if (!deps.healthStateProvider || !contextKey) return null;
   try {
-    const state = await deps.healthCheckClient.getHealthState({
+    const state = await deps.healthStateProvider.getHealthState({
       systemId: contextKey,
     });
     return state.status;
@@ -195,8 +207,20 @@ export async function fireDwell(args: FireDwellArgs): Promise<void> {
     return;
   }
 
-  // Re-confirm: only proceed if the system is STILL in the armed status.
-  if (!(await reconfirmStatus({ deps, dwell }))) {
+  const loaded: LoadedAutomation = {
+    id: automation.id,
+    name: automation.name,
+    status: automation.status,
+    definition: automation.definition,
+    runAs: automation.runAs ?? null,
+  };
+
+  // Outcome triggers re-confirm through the outcome (re-read the instance /
+  // re-evaluate the aggregate) instead of the health status.
+  if (dwell.armedStatus === OUTCOME_ARMED_STATUS) {
+    const confirmed = await reconfirmOutcome({ deps, dwell, automation: loaded, trigger });
+    if (!confirmed) return;
+  } else if (!(await reconfirmStatus({ deps, dwell }))) {
     deps.logger.debug(
       `Dwell ${dwell.id} re-confirm failed (system left status "${dwell.armedStatus}"); not firing`,
     );
@@ -205,13 +229,7 @@ export async function fireDwell(args: FireDwellArgs): Promise<void> {
 
   await startRun({
     deps,
-    automation: {
-      id: automation.id,
-      name: automation.name,
-      status: automation.status,
-      definition: automation.definition,
-      runAs: automation.runAs ?? null,
-    },
+    automation: loaded,
     trigger,
     triggerId: dwell.triggerId,
     eventId: dwell.eventId,
@@ -228,6 +246,37 @@ export async function fireDwell(args: FireDwellArgs): Promise<void> {
   });
 }
 
+async function reconfirmOutcome(args: {
+  deps: DispatchDeps;
+  dwell: LoadedDwell;
+  automation: LoadedAutomation;
+  trigger: Trigger;
+}): Promise<boolean> {
+  const { deps, dwell } = args;
+  try {
+    const result = await reconfirmOutcomeDwell({
+      deps,
+      automation: args.automation,
+      trigger: args.trigger,
+      contextKey: dwell.contextKey,
+    });
+    if (!result.holds) {
+      deps.logger.debug(
+        `Dwell ${dwell.id} outcome re-confirm failed (${result.reason}); not firing`,
+      );
+    }
+    return result.holds;
+  } catch (error) {
+    // Same posture as the health re-confirm: an outage at expiry should not
+    // silently drop a legitimate alert. Membership + readability were
+    // checked when the dwell armed; downstream conditions still apply.
+    deps.logger.warn(
+      `Dwell ${dwell.id} outcome re-confirm errored; proceeding (fail-open): ${extractErrorMessage(error)}`,
+    );
+    return true;
+  }
+}
+
 async function reconfirmStatus(args: {
   deps: DispatchDeps;
   dwell: LoadedDwell;
@@ -236,9 +285,9 @@ async function reconfirmStatus(args: {
   // No status was captured at arm time (no client / unresolvable system):
   // proceed without a gate — the pre-run conditions still apply downstream.
   if (dwell.armedStatus === null) return true;
-  if (!deps.healthCheckClient || !dwell.contextKey) return true;
+  if (!deps.healthStateProvider || !dwell.contextKey) return true;
   try {
-    const state = await deps.healthCheckClient.getHealthState({
+    const state = await deps.healthStateProvider.getHealthState({
       systemId: dwell.contextKey,
     });
     return state.status === dwell.armedStatus;

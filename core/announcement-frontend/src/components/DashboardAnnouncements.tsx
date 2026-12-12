@@ -1,7 +1,21 @@
 import React, { useState } from "react";
-import { usePluginClient } from "@checkstack/frontend-api";
-import { AnnouncementApi, type Announcement } from "@checkstack/announcement-common";
-import { MarkdownBlock, cn, usePerformance } from "@checkstack/ui";
+import {
+  readyData,
+  usePluginClient,
+} from "@checkstack/frontend-api";
+import {
+  AnnouncementApi,
+  announcementSeverityToKind,
+  type Announcement,
+} from "@checkstack/announcement-common";
+import {
+  cn,
+  MarkdownBlock,
+  QueryErrorState,
+  StatusBadge,
+  statusKindStyles,
+  usePerformance,
+} from "@checkstack/ui";
 import {
   Info,
   AlertTriangle,
@@ -10,8 +24,6 @@ import {
   ChevronUp,
   Megaphone,
 } from "lucide-react";
-import { severityToTone } from "./announcementStatus.logic";
-import { toneStyles } from "./StatusPill";
 
 /**
  * Returns the right icon for a severity level.
@@ -44,50 +56,42 @@ const SEVERITY_LABELS: Record<Announcement["severity"], string> = {
 };
 
 /**
- * A single compact announcement card with expand/collapse. The collapsed row is
- * multi-encoded: a left accent stripe (hue + position), a leading severity icon,
- * and a severity pill (hue + dot + label) - so severity reads at a glance, not
- * as an afterthought.
+ * A single compact announcement card with expand/collapse. Severity reads from
+ * the leading icon (in its status colour) and a `StatusBadge` (glyph + word).
  */
 function AnnouncementCard({ announcement }: { announcement: Announcement }) {
   const { isLowPower } = usePerformance();
   const [expanded, setExpanded] = useState(false);
-  const tone = severityToTone(announcement.severity);
-  const styles = toneStyles[tone];
+  const kind = announcementSeverityToKind({ severity: announcement.severity });
 
   return (
     <div
       className={cn(
-        "group relative overflow-hidden rounded-[var(--d-card-r)] border border-border/70 @container bg-gradient-to-b from-surface-2 to-surface shadow-[0_1px_2px_hsl(var(--foreground)/0.04),0_10px_30px_-14px_hsl(var(--foreground)/0.12)]",
-        !isLowPower &&
-          "transition-all duration-200 group-hover:-translate-y-0.5 group-hover:border-primary/40 group-hover:shadow-xl",
+        "group relative overflow-hidden rounded-lg border border-border bg-card @container hover:border-border-strong",
+        !isLowPower && "transition-colors duration-200",
       )}
     >
-      <span
-        className={cn("absolute inset-y-0 left-0 w-1", styles.accent)}
-        aria-hidden
-      />
       <button
         type="button"
         onClick={() => setExpanded(!expanded)}
-        className="flex w-full items-center gap-3 rounded-[var(--d-card-r)] py-3 pl-5 pr-4 text-left transition-colors hover:bg-surface-inset/60"
+        className={cn(
+          "flex w-full items-center gap-3 rounded-lg px-4 py-3 text-left hover:bg-surface-inset",
+          !isLowPower && "transition-colors",
+        )}
       >
         <SeverityIcon
           severity={announcement.severity}
-          className={cn("h-4 w-4 flex-shrink-0", styles.text)}
+          className={cn("h-4 w-4 flex-shrink-0", statusKindStyles[kind].text)}
         />
         <span className="flex-1 truncate text-sm font-medium text-foreground">
           {announcement.title}
         </span>
-        <span
-          className={cn(
-            "hidden shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium @sm:inline-flex",
-            styles.pill,
-          )}
-        >
-          <span className={cn("size-1.5 rounded-full", styles.dot)} aria-hidden />
-          {SEVERITY_LABELS[announcement.severity]}
-        </span>
+        <StatusBadge
+          size="sm"
+          status={kind}
+          label={SEVERITY_LABELS[announcement.severity]}
+          className="hidden @sm:inline-flex"
+        />
         {expanded ? (
           <ChevronUp className="h-4 w-4 flex-shrink-0 text-muted-foreground" />
         ) : (
@@ -98,7 +102,7 @@ function AnnouncementCard({ announcement }: { announcement: Announcement }) {
       {expanded && (
         <div
           className={cn(
-            "pb-3 pl-5 pr-4",
+            "px-4 pb-3",
             !isLowPower && "animate-in slide-in-from-top-1 duration-200",
           )}
         >
@@ -112,30 +116,68 @@ function AnnouncementCard({ announcement }: { announcement: Announcement }) {
 }
 
 /**
+ * The announcements shown as cards. On Home the banner already shows "both"
+ * announcements at the top of every page, so Home lists only the
+ * dashboard-only ones: one announcement, one placement (UX critic L9). Pure.
+ */
+export function selectCardAnnouncements<T extends { displayMode: string }>({
+  announcements,
+  skipShownAsBanner,
+}: {
+  announcements: readonly T[];
+  skipShownAsBanner: boolean;
+}): T[] {
+  return announcements.filter(
+    (a) =>
+      a.displayMode === "dashboard" ||
+      (a.displayMode === "both" && !skipShownAsBanner),
+  );
+}
+
+/**
  * Dashboard announcement section.
  * Renders inside the Overview section as compact, expandable cards.
  * Only shows when there are active dashboard-mode announcements.
  */
-export const DashboardAnnouncements: React.FC = () => {
+export const DashboardAnnouncements: React.FC<{
+  /** Leave out announcements the banner shows (Home: the banner is above). */
+  skipShownAsBanner?: boolean;
+}> = ({ skipShownAsBanner = false }) => {
   const { isLowPower } = usePerformance();
   const announcementClient = usePluginClient(AnnouncementApi);
 
-  // Always refetch on mount so the dashboard shows fresh data when navigated to.
-  // Realtime updates arrive via SignalAutoInvalidator on `[["announcement"]]`.
-  const { data, isLoading } = announcementClient.getActiveAnnouncements.useQuery(
+  // Realtime updates arrive via SignalAutoInvalidator on `[["announcement"]]`,
+  // so the cached read stays fresh. It does not refetch on every mount: the app
+  // remounts once when the auth plugin replaces the access placeholder, and
+  // refetching on mount sent this read a second time on every page load.
+  const announcementsRead = announcementClient.getActiveAnnouncements.useGatedQuery(
     { includeDismissed: true },
-    { refetchOnMount: "always" },
   );
+  const announcements = readyData(announcementsRead)?.announcements;
 
   const dashboardAnnouncements = React.useMemo(() => {
-    if (!data?.announcements) return [];
+    if (!announcements) return [];
 
-    return data.announcements.filter(
-      (a) => a.displayMode === "dashboard" || a.displayMode === "both",
+    return selectCardAnnouncements({
+      announcements,
+      skipShownAsBanner,
+    });
+  }, [announcements, skipShownAsBanner]);
+
+  // A failed read must not look like "no announcements": an operator may have
+  // posted a critical one, so say it could not be loaded.
+  if (announcementsRead.state === "error") {
+    return (
+      <QueryErrorState
+        error={announcementsRead.error}
+        resource="announcements"
+        onRetry={() => void announcementsRead.refetch()}
+      />
     );
-  }, [data?.announcements]);
+  }
 
-  if (isLoading || dashboardAnnouncements.length === 0) {
+  // Denied, loading or none to show: the section does not show up.
+  if (announcementsRead.state !== "ready" || dashboardAnnouncements.length === 0) {
     return <></>;
   }
 

@@ -38,9 +38,6 @@
       "path": "../gitops-common"
     },
     {
-      "path": "../healthcheck-common"
-    },
-    {
       "path": "../integration-backend"
     },
     {
@@ -48,6 +45,12 @@
     },
     {
       "path": "../notification-common"
+    },
+    {
+      "path": "../problems-backend"
+    },
+    {
+      "path": "../problems-common"
     },
     {
       "path": "../queue-api"
@@ -72,6 +75,18 @@
     },
     {
       "path": "../test-utils-backend"
+    },
+    {
+      "path": "../tips-backend"
+    },
+    {
+      "path": "../triage-backend"
+    },
+    {
+      "path": "../triage-common"
+    },
+    {
+      "path": "../usage-reporting-backend"
     }
   ]
 }

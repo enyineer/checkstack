@@ -1,15 +1,16 @@
 import { createBackendPlugin, coreServices } from "@checkstack/backend-api";
 import {
-  cacheAccessRules,
+  cacheCapabilities,
   pluginMetadata,
   cacheContract,
-} from "@checkstack/cache-common";
+  cacheSettingsSection } from "@checkstack/cache-common";
+import { searchProviderExtensionPoint } from "@checkstack/command-backend";
 import { createCacheRouter } from "./router";
 
 export default createBackendPlugin({
   metadata: pluginMetadata,
   register(env) {
-    env.registerAccessRules(cacheAccessRules);
+    env.registerCapabilities(Object.values(cacheCapabilities));
 
     env.registerInit({
       deps: {
@@ -22,6 +23,10 @@ export default createBackendPlugin({
 
         const cacheRouter = createCacheRouter(config);
         rpc.registerRouter(cacheRouter, cacheContract);
+        // Settings > Queue and cache > Cache (palette, findSettings).
+        env.getExtensionPoint(searchProviderExtensionPoint).register({
+          settings: { sections: [cacheSettingsSection] },
+        });
       },
     });
   },

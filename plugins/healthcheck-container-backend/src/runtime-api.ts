@@ -4,6 +4,7 @@ import type {
   ContainerInspectData,
   ContainerStatsData,
 } from "@checkstack/healthcheck-container-common";
+import { trimTrailingSlashes } from "@checkstack/common";
 
 // ============================================================================
 // CONTAINER RUNTIME REST API CLIENT
@@ -51,7 +52,7 @@ export function resolveEndpoint(endpoint: string): {
 } {
   const trimmed = endpoint.trim();
   if (/^https?:\/\//i.test(trimmed)) {
-    return { baseUrl: trimmed.replace(/\/+$/, "") };
+    return { baseUrl: trimTrailingSlashes(trimmed) };
   }
   const socketPath = trimmed.startsWith("unix://")
     ? trimmed.slice("unix://".length)

@@ -1,4 +1,9 @@
-import { createBackendPlugin, coreServices } from "@checkstack/backend-api";
+import {
+  createBackendPlugin,
+  coreServices,
+  healthCheckStrategyExtensionPoint,
+  healthCheckCollectorExtensionPoint,
+} from "@checkstack/backend-api";
 import { MysqlHealthCheckStrategy } from "./strategy";
 import { pluginMetadata } from "./plugin-metadata";
 import { QueryCollector } from "./query-collector";
@@ -8,15 +13,15 @@ export default createBackendPlugin({
   register(env) {
     env.registerInit({
       deps: {
-        healthCheckRegistry: coreServices.healthCheckRegistry,
-        collectorRegistry: coreServices.collectorRegistry,
         logger: coreServices.logger,
       },
-      init: async ({ healthCheckRegistry, collectorRegistry, logger }) => {
+      init: async ({ logger }) => {
+        const strategies = env.getExtensionPoint(healthCheckStrategyExtensionPoint);
+        const collectors = env.getExtensionPoint(healthCheckCollectorExtensionPoint);
         logger.debug("🔌 Registering MySQL Health Check Strategy...");
         const strategy = new MysqlHealthCheckStrategy();
-        healthCheckRegistry.register(strategy);
-        collectorRegistry.register(new QueryCollector());
+        strategies.register(strategy);
+        collectors.register(new QueryCollector());
       },
     });
   },

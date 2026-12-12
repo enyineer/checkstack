@@ -1,18 +1,27 @@
 import { stringify as toYaml } from "yaml";
-import { qualifyAccessRuleId } from "@checkstack/common";
 import type { RpcClient, AuthUser } from "@checkstack/backend-api";
 import {
   AutomationApi,
   AutomationDefinitionSchema,
   AutomationGroupSchema,
-  pluginMetadata as automationPluginMetadata,
   automationAccess,
   type Automation,
+  automationAiTools,
 } from "@checkstack/automation-common";
 import { z } from "zod";
 import type { AiProposalPreview } from "@checkstack/ai-common";
 import { ToolValidationError, type RegisteredAiTool } from "@checkstack/ai-backend";
 import { collectProposeIssues } from "./automation-propose-validate";
+import { describeOutcomes } from "./outcome-summary";
+
+/** "path: message" lines for the confirm card. */
+function formatWarnings(
+  warnings: ReadonlyArray<{ path: Array<string | number>; message: string }>,
+): string {
+  return warnings
+    .map((w) => (w.path.length > 0 ? `${w.path.join(".")}: ${w.message}` : w.message))
+    .join(" ");
+}
 
 /**
  * Input for the flagship `automation.propose` composite tool.
@@ -107,8 +116,19 @@ export function createAutomationProposeTool(): RegisteredAiTool<
       definition: input.definition,
     });
 
+    // Outcome triggers / conditions read as sentences with the target's names
+    // and counts as the user sees them; target warnings do not block.
+    const sentences = await describeOutcomes({
+      definition: input.definition,
+      rpcClient,
+    });
+    const warnings = validation.warnings ?? [];
     return {
-      summary: `Create automation "${input.name}" with ${input.definition.triggers.length} trigger(s) and ${input.definition.actions.length} action(s).`,
+      summary: [
+        `Create automation "${input.name}" with ${input.definition.triggers.length} trigger(s) and ${input.definition.actions.length} action(s).`,
+        ...sentences,
+        ...(warnings.length > 0 ? [`Warnings: ${formatWarnings(warnings)}`] : []),
+      ].join(" "),
       // The validated, ready-to-apply payload captured at propose time. The
       // chat confirm card / editor seeds from this; the YAML is for display.
       payload: { ...input, yaml } as AutomationProposeInput & { yaml: string },
@@ -116,13 +136,13 @@ export function createAutomationProposeTool(): RegisteredAiTool<
   };
 
   return {
-    name: "automation.propose",
+    name: automationAiTools.propose.name,
     description:
       "Create an automation from a drafted definition (triggers, conditions, actions). The draft is validated first and an invalid one is rejected with the reasons. Use this to turn a natural-language automation request into a concrete, validated automation.",
     effect: "mutate",
     input: AutomationProposeInputSchema,
     requiredAccessRules: [
-      qualifyAccessRuleId(automationPluginMetadata, automationAccess.manage),
+      automationAccess.manage.qualifiedId,
     ],
     dryRun,
     async execute({ input, rpcClient }) {

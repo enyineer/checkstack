@@ -45,6 +45,18 @@ export const webhookPayloadSchema = z.object({
     .optional(),
   /** Affected entities (systems, checks, ...). */
   subjects: z.array(webhookSubjectSchema),
+  /** Human-readable origin of the notification, e.g. "Incidents". Added additively in v1. */
+  source: z.string().optional(),
+  /** Structured facts such as `Status: Investigating`. Added additively in v1. */
+  fields: z
+    .array(
+      z.object({ name: z.string(), value: z.string(), inline: z.boolean().optional() }),
+    )
+    .optional(),
+  /** ISO-8601 time the event happened, when it differs from `timestamp` (the dispatch time). */
+  occurredAt: z.string().optional(),
+  /** Optional http(s) image or chart URL. Added additively in v1. */
+  imageUrl: z.string().optional(),
 });
 
 export type WebhookPayload = z.infer<typeof webhookPayloadSchema>;
@@ -75,5 +87,17 @@ export function buildWebhookPayload({
       ...(subject.url ? { url: subject.url } : {}),
       ...(subject.status ? { status: subject.status } : {}),
     })),
+    ...(notification.source ? { source: notification.source } : {}),
+    ...(notification.fields && notification.fields.length > 0
+      ? {
+          fields: notification.fields.map((f) => ({
+            name: f.name,
+            value: f.value,
+            ...(f.inline === undefined ? {} : { inline: f.inline }),
+          })),
+        }
+      : {}),
+    ...(notification.timestamp ? { occurredAt: notification.timestamp } : {}),
+    ...(notification.imageUrl ? { imageUrl: notification.imageUrl } : {}),
   };
 }

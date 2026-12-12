@@ -11,16 +11,25 @@
       "path": "../frontend-api"
     },
     {
-      "path": "../gitops-common"
+      "path": "../gitops-frontend"
     },
     {
-      "path": "../gitops-frontend"
+      "path": "../notification-common"
+    },
+    {
+      "path": "../notification-frontend"
+    },
+    {
+      "path": "../problems-common"
+    },
+    {
+      "path": "../problems-frontend"
     },
     {
       "path": "../satellite-common"
     },
     {
-      "path": "../signal-frontend"
+      "path": "../test-utils-frontend"
     },
     {
       "path": "../tips-frontend"

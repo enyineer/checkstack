@@ -1,60 +1,68 @@
 import {
   createFrontendPlugin,
-  NavbarRightSlot,
-  UserMenuItemsSlot,
+  extensionScope,
+  TopBarActionsSlot,
 } from "@checkstack/frontend-api";
-import { pluginMetadata } from "@checkstack/theme-common";
-import { ThemeToggleMenuItem } from "./components/ThemeToggleMenuItem";
-import { PerformanceToggleMenuItem } from "./components/PerformanceToggleMenuItem";
-import { DensityToggleMenuItem } from "./components/DensityToggleMenuItem";
+import {
+  appearanceSettingsPage,
+  pluginMetadata,
+  themeContract,
+} from "@checkstack/theme-common";
 import { ThemeSynchronizer } from "./components/ThemeSynchronizer";
 import { NavbarThemeToggle } from "./components/NavbarThemeToggle";
 import { NavbarPerformanceToggle } from "./components/NavbarPerformanceToggle";
+import { UiPreferencesSynchronizer } from "./components/UiPreferencesSynchronizer";
+
+const ext = extensionScope(pluginMetadata);
+
+export {
+  useUiPreferences,
+  type UseUiPreferencesResult,
+} from "./hooks/useUiPreferences";
+
 
 export const themePlugin = createFrontendPlugin({
   metadata: pluginMetadata,
-  routes: [],
+  settings: {
+    pages: [
+      {
+        descriptor: appearanceSettingsPage,
+        sectionLayout: "stack",
+        load: () =>
+          import("./components/AppearancePage").then((m) => ({
+            default: m.AppearancePage,
+          })),
+      },
+    ],
+  },
   extensions: [
-    // Appearance toggles in the user menu (for logged-in users). The explicit
-    // priorities keep the trio together and in a stable order, between the Help
-    // section (-10) and About (40).
-    {
-      id: "theme.user-menu.theme.toggle",
-      slot: UserMenuItemsSlot,
-      metadata: { priority: 10 },
-      component: ThemeToggleMenuItem,
-    },
-    // Performance toggle in user menu
-    {
-      id: "theme.user-menu.performance.toggle",
-      slot: UserMenuItemsSlot,
-      metadata: { priority: 20 },
-      component: PerformanceToggleMenuItem,
-    },
-    // Density toggle in user menu (comfortable vs compact)
-    {
-      id: "theme.user-menu.density.toggle",
-      slot: UserMenuItemsSlot,
-      metadata: { priority: 30 },
-      component: DensityToggleMenuItem,
-    },
     // Theme synchronizer - headless component that syncs theme from backend on load
-    {
-      id: "theme.navbar.synchronizer",
-      slot: NavbarRightSlot,
+    ext.headless({
+      id: "shell.synchronizer",
       component: ThemeSynchronizer,
-    },
-    // Theme toggle button in navbar (for non-logged-in users)
-    {
-      id: "theme.navbar.toggle",
-      slot: NavbarRightSlot,
+      // Signed-out visitors keep the locally stored theme.
+      optionalReads: [themeContract.getTheme],
+    }),
+    // UI preferences synchronizer - headless; applies the signed-in user's
+    // server-stored density / reduce motion (one-time import of the old
+    // localStorage values on first load)
+    ext.headless({
+      id: "shell.ui-preferences.synchronizer",
+      component: UiPreferencesSynchronizer,
+      optionalReads: [themeContract.getUiPreferences],
+    }),
+    // Signed-out visitors have no account menu or settings page, so they keep
+    // a compact theme / reduce-motion control in the top bar. Both render
+    // nothing for signed-in users.
+    ext.slot(TopBarActionsSlot, {
+      id: "topbar.toggle",
+      metadata: { position: "account", priority: -20 },
       component: NavbarThemeToggle,
-    },
-    // Performance toggle button in navbar (for non-logged-in users)
-    {
-      id: "theme.navbar.performance.toggle",
-      slot: NavbarRightSlot,
+    }),
+    ext.slot(TopBarActionsSlot, {
+      id: "topbar.performance.toggle",
+      metadata: { position: "account", priority: -10 },
       component: NavbarPerformanceToggle,
-    },
+    }),
   ],
 });

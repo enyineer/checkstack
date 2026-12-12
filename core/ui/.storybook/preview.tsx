@@ -9,8 +9,10 @@ import {
 } from "@checkstack/frontend-api";
 import { ThemeProvider } from "../src/components/ThemeProvider";
 import { ToastProvider } from "../src/components/ToastProvider";
+import { ConfirmProvider } from "../src/components/ConfirmProvider";
 import { PerformanceProvider } from "../src/components/PerformanceProvider";
 import { mockAccessApi } from "./mock-access-api";
+import { porcelainTokens } from "../src/tokens/porcelain";
 import "./preview.css";
 
 const apiRegistry = new ApiRegistryBuilder()
@@ -28,11 +30,16 @@ const preview: Preview = {
     backgrounds: {
       default: "app",
       values: [
-        { name: "app", value: "hsl(0 0% 100%)" },
-        { name: "app-dark", value: "hsl(240 10% 4%)" },
+        // Porcelain ground (light / dark), from src/tokens/porcelain.ts.
+        { name: "app", value: porcelainTokens.light.ground },
+        { name: "app-dark", value: porcelainTokens.dark.ground },
       ],
     },
     layout: "padded",
+    // Accessibility violations fail `bun run storybook:test` (the addon's own
+    // default only reports them). There is no per-story opt-out: fix the
+    // component or the story instead.
+    a11y: { test: "error" },
     options: {
       storySort: {
         order: [
@@ -58,9 +65,12 @@ const preview: Preview = {
           <ThemeProvider defaultTheme="light" storageKey="checkstack-storybook-theme">
             <ToastProvider>
               <PerformanceProvider>
-                <div className="bg-background text-foreground p-4">
-                  <Story />
-                </div>
+                {/* Mounted once by the app shell; components call useConfirm(). */}
+                <ConfirmProvider>
+                  <div className="bg-background text-foreground p-4">
+                    <Story />
+                  </div>
+                </ConfirmProvider>
               </PerformanceProvider>
             </ToastProvider>
           </ThemeProvider>

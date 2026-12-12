@@ -9,7 +9,7 @@ interface Props {
 }
 
 /**
- * Source picker — NPM / Tarball Upload / GitHub / Catalog (coming soon).
+ * Source picker — NPM / Tarball upload / GitHub / Catalog (coming soon).
  *
  * Catalog tab is intentionally disabled until the catalog backend ships.
  * Tarball upload posts to the multipart endpoint at
@@ -42,9 +42,9 @@ export const SourceForm: React.FC<Props> = ({ onSubmit, isLoading }) => {
       <Tabs
         items={[
           { id: "npm", label: "NPM" },
-          { id: "tarball", label: "Tarball Upload" },
-          { id: "github", label: "GitHub Release" },
-          { id: "catalog", label: "Catalog (Coming Soon)" },
+          { id: "tarball", label: "Tarball upload" },
+          { id: "github", label: "GitHub release" },
+          { id: "catalog", label: "Catalog (coming soon)" },
         ]}
         activeTab={tab}
         onTabChange={(id) => {
@@ -244,7 +244,7 @@ export const SourceForm: React.FC<Props> = ({ onSubmit, isLoading }) => {
         <div>
           <p className="text-sm text-muted-foreground">
             <Badge variant="secondary" className="mr-2">
-              Coming Soon
+              Coming soon
             </Badge>
             The Checkstack plugin catalog is coming soon.
           </p>

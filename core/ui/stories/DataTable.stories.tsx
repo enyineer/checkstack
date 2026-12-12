@@ -43,8 +43,8 @@ const services: Service[] = [
 ];
 
 const statusVariant = {
-  healthy: "success",
-  degraded: "warning",
+  healthy: "secondary",
+  degraded: "outline",
   down: "destructive",
 } as const;
 
@@ -112,7 +112,7 @@ function SelectionExample(): ReactElement {
   const columns: DataTableColumn<Service>[] = [
     {
       id: "select",
-      headClassName: "w-10",
+      width: "2.5rem",
       header: (
         <Checkbox
           checked={allSelected}

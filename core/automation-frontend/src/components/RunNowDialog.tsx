@@ -1,4 +1,5 @@
 import React from "react";
+import { HelpLabel } from "../editor/HelpLabel";
 import { Play } from "lucide-react";
 import {
   Button,
@@ -16,7 +17,7 @@ import {
   SelectValue,
   Textarea,
 } from "@checkstack/ui";
-import { usePluginClient } from "@checkstack/frontend-api";
+import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import { AutomationApi, type Trigger } from "@checkstack/automation-common";
 import { initialRunNowPayload, parseRunNowPayload } from "../pages/run-now.logic";
 
@@ -46,11 +47,17 @@ export const RunNowDialog: React.FC<RunNowDialogProps> = ({
   onRun,
 }) => {
   const client = usePluginClient(AutomationApi);
-  const triggerInfos = client.listTriggers.useQuery({}, { enabled: open });
-  const recentRuns = client.listRuns.useQuery(
+  // Prefill only: a denied or failed read falls back to the schema skeleton
+  // (or the raw trigger id as its name).
+  const triggerInfosRead = client.listTriggers.useGatedQuery({}, { enabled: open });
+  const recentRunsRead = client.listRuns.useGatedQuery(
     { automationId, limit: 50, offset: 0 },
     { enabled: open },
   );
+  const triggerInfos = readyData(triggerInfosRead);
+  const recentRuns = readyData(recentRunsRead);
+  const examplesLoading =
+    triggerInfosRead.state === "loading" || recentRunsRead.state === "loading";
 
   const [triggerId, setTriggerId] = React.useState<string | undefined>();
   const [payloadText, setPayloadText] = React.useState("{}");
@@ -58,7 +65,7 @@ export const RunNowDialog: React.FC<RunNowDialogProps> = ({
 
   const selected = triggers.find((t) => (t.id ?? t.event) === triggerId) ?? triggers[0];
   const selectedKey = selected ? (selected.id ?? selected.event) : undefined;
-  const info = triggerInfos.data?.items.find((t) => t.qualifiedId === selected?.event);
+  const info = triggerInfos?.items.find((t) => t.qualifiedId === selected?.event);
 
   // (Re)seed the payload whenever the dialog opens or the trigger changes,
   // once the example data is available.
@@ -68,17 +75,17 @@ export const RunNowDialog: React.FC<RunNowDialogProps> = ({
       seededFor.current = undefined;
       return;
     }
-    if (!selectedKey || recentRuns.isLoading || triggerInfos.isLoading) return;
+    if (!selectedKey || examplesLoading) return;
     if (seededFor.current === selectedKey) return;
     seededFor.current = selectedKey;
     const initial = initialRunNowPayload({
       triggerId: selectedKey,
-      recentRuns: recentRuns.data?.items ?? [],
+      recentRuns: recentRuns?.items ?? [],
       payloadSchema: info?.payloadSchema,
     });
     setPayloadText(JSON.stringify(initial.payload, undefined, 2));
     setSource(initial.source);
-  }, [open, selectedKey, recentRuns.isLoading, recentRuns.data, triggerInfos.isLoading, info]);
+  }, [open, selectedKey, examplesLoading, recentRuns, info]);
 
   const parsed = parseRunNowPayload(payloadText);
 
@@ -104,7 +111,7 @@ export const RunNowDialog: React.FC<RunNowDialogProps> = ({
                   {triggers.map((t) => {
                     const key = t.id ?? t.event;
                     const name =
-                      triggerInfos.data?.items.find((i) => i.qualifiedId === t.event)?.displayName ??
+                      triggerInfos?.items.find((i) => i.qualifiedId === t.event)?.displayName ??
                       t.event;
                     return (
                       <SelectItem key={key} value={key}>
@@ -117,7 +124,9 @@ export const RunNowDialog: React.FC<RunNowDialogProps> = ({
             </div>
           )}
           <div className="space-y-1">
-            <Label htmlFor="run-now-payload">Event payload (JSON)</Label>
+            <HelpLabel helpId="test.runNow" htmlFor="run-now-payload" className="text-sm" subject="Run now">
+              Event payload (JSON)
+            </HelpLabel>
             <p className="text-xs text-muted-foreground">
               {source === "last-run"
                 ? "Pre-filled from this trigger's most recent run."
@@ -134,7 +143,7 @@ export const RunNowDialog: React.FC<RunNowDialogProps> = ({
           </div>
         </div>
         <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
+          <Button variant="secondary" onClick={() => onOpenChange(false)}>
             Cancel
           </Button>
           <Button

@@ -2,6 +2,8 @@ import { describe, it, expect, mock, beforeEach } from "bun:test";
 import type { ReconcileContext } from "@checkstack/gitops-common";
 import type { Dependency } from "@checkstack/dependency-common";
 import type { DependencyService } from "./services/dependency-service";
+import { createMockLogger } from "@checkstack/test-utils-backend";
+import { createDependencyLifecycle } from "./services/dependency-lifecycle";
 import { buildSystemDependenciesExtension } from "./dependency-gitops-kinds";
 
 const noopLogger = {
@@ -110,6 +112,9 @@ const stubService = (existing: Dependency[] = []) => {
       return store.find((d) => d.id === input.id);
     },
   );
+  const getDependencyById = mock(async (id: string) =>
+    store.find((d) => d.id === id),
+  );
   const deleteDependency = mock(async (id: string) => {
     const before = store.length;
     store = store.filter((d) => d.id !== id);
@@ -125,6 +130,7 @@ const stubService = (existing: Dependency[] = []) => {
       createDependency,
       updateDependency,
       deleteDependency,
+      getDependencyById,
     } as unknown as DependencyService,
     get current() {
       return store;
@@ -132,15 +138,27 @@ const stubService = (existing: Dependency[] = []) => {
   };
 };
 
+/** The extension over the REAL shared lifecycle, backed by the stub store. */
+const extensionOver = (stub: ReturnType<typeof stubService>) =>
+  buildSystemDependenciesExtension({
+    getService: () => stub.service,
+    getLifecycle: () =>
+      createDependencyLifecycle({
+        service: stub.service,
+        signalService: { broadcast: async () => {} },
+        auth: undefined,
+        logger: createMockLogger(),
+        getDependencyEntity: () => undefined,
+      }),
+  });
+
 describe("buildSystemDependenciesExtension", () => {
   let stub: ReturnType<typeof stubService>;
   let extension: ReturnType<typeof buildSystemDependenciesExtension>;
 
   beforeEach(() => {
     stub = stubService();
-    extension = buildSystemDependenciesExtension({
-      getService: () => stub.service,
-    });
+    extension = extensionOver(stub);
   });
 
   it("registers under System kind, namespace 'dependencies'", () => {
@@ -178,7 +196,7 @@ describe("buildSystemDependenciesExtension", () => {
       transitive: false,
       label: undefined,
       healthCheckRules: [],
-    });
+    }, expect.any(String));
     expect(stub.createDependency).toHaveBeenNthCalledWith(2, {
       sourceSystemId: "sys-payments",
       targetSystemId: "sys-cache",
@@ -186,7 +204,7 @@ describe("buildSystemDependenciesExtension", () => {
       transitive: true,
       label: "fast path",
       healthCheckRules: [],
-    });
+    }, expect.any(String));
   });
 
   it("removes dependencies that are no longer declared", async () => {
@@ -194,9 +212,7 @@ describe("buildSystemDependenciesExtension", () => {
       dep("d1", "sys-payments", "sys-db"),
       dep("d2", "sys-payments", "sys-cache"),
     ]);
-    extension = buildSystemDependenciesExtension({
-      getService: () => stub.service,
-    });
+    extension = extensionOver(stub);
 
     await extension.reconcile({
       entity: {} as never,
@@ -226,9 +242,7 @@ describe("buildSystemDependenciesExtension", () => {
         label: null,
       }),
     ]);
-    extension = buildSystemDependenciesExtension({
-      getService: () => stub.service,
-    });
+    extension = extensionOver(stub);
 
     await extension.reconcile({
       entity: {} as never,
@@ -263,9 +277,7 @@ describe("buildSystemDependenciesExtension", () => {
         label: null,
       }),
     ]);
-    extension = buildSystemDependenciesExtension({
-      getService: () => stub.service,
-    });
+    extension = extensionOver(stub);
 
     await extension.reconcile({
       entity: {} as never,
@@ -292,9 +304,7 @@ describe("buildSystemDependenciesExtension", () => {
       dep("d1", "sys-payments", "sys-db"),
       dep("d2", "sys-other", "sys-payments"), // downstream — must NOT be touched
     ]);
-    extension = buildSystemDependenciesExtension({
-      getService: () => stub.service,
-    });
+    extension = extensionOver(stub);
 
     await extension.reconcile({
       entity: {} as never,
@@ -328,9 +338,7 @@ describe("buildSystemDependenciesExtension", () => {
 
   it("aborts the diff when a ref cannot be resolved (no mutations)", async () => {
     stub = stubService([dep("d1", "sys-payments", "sys-db")]);
-    extension = buildSystemDependenciesExtension({
-      getService: () => stub.service,
-    });
+    extension = extensionOver(stub);
 
     await expect(
       extension.reconcile({

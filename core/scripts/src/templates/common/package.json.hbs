@@ -11,13 +11,14 @@
   },
   "checkstack": {
     "type": "common",
-    "pluginId": "{{pluginBaseName}}"
+    "engines": "{{hostEngines}}"
   },
   "scripts": {
     "pack": "checkstack-scripts plugin-pack",
     "typecheck": "tsgo -b",
     "lint": "bun run lint:code",
-    "lint:code": "eslint . --max-warnings 0"
+    "lint:code": "eslint . --max-warnings 0",
+    "test": "bun test"
   },
   "dependencies": {
     "@checkstack/common": "workspace:*",
@@ -27,6 +28,7 @@
   "devDependencies": {
     "@checkstack/scripts": "workspace:*",
     "@checkstack/tsconfig": "workspace:*",
+    "@types/bun": "^1.4.4",
     "typescript": "^5.7.2"
   }
 }

@@ -1,6 +1,6 @@
 import { describe, it, expect } from "bun:test";
 import { z } from "zod";
-import { configString } from "@checkstack/backend-api";
+import { secret } from "@checkstack/backend-api";
 import { resolveSecretsBySchema, type SecretStore } from "./secret-resolver";
 
 const mockSecretStore: SecretStore = {
@@ -21,7 +21,7 @@ describe("resolveSecretsBySchema (promoted from gitops)", () => {
   it("resolves a field marked with x-secret", async () => {
     const schema = z.object({
       host: z.string(),
-      password: configString({ "x-secret": true }),
+      password: secret(),
     });
     const { resolved, warnings } = await resolveSecretsBySchema({
       value: { host: "localhost", password: "${{ secrets.DB_PASS }}" },
@@ -35,7 +35,7 @@ describe("resolveSecretsBySchema (promoted from gitops)", () => {
   it("leaves non-secret fields untouched and emits warnings", async () => {
     const schema = z.object({
       description: z.string(),
-      password: configString({ "x-secret": true }),
+      password: secret(),
     });
     const { resolved, warnings } = await resolveSecretsBySchema({
       value: {
@@ -55,7 +55,7 @@ describe("resolveSecretsBySchema (promoted from gitops)", () => {
 
   it("resolves inline interpolation in secret fields", async () => {
     const schema = z.object({
-      connectionString: configString({ "x-secret": true }),
+      connectionString: secret(),
     });
     const { resolved } = await resolveSecretsBySchema({
       value: {
@@ -75,7 +75,7 @@ describe("resolveSecretsBySchema (promoted from gitops)", () => {
       credentials: z.array(
         z.object({
           name: z.string(),
-          secret: configString({ "x-secret": true }),
+          secret: secret(),
         }),
       ),
     });
@@ -99,7 +99,7 @@ describe("resolveSecretsBySchema (promoted from gitops)", () => {
 
   it("throws when a referenced secret is not found", async () => {
     const schema = z.object({
-      password: configString({ "x-secret": true }),
+      password: secret(),
     });
     await expect(
       resolveSecretsBySchema({

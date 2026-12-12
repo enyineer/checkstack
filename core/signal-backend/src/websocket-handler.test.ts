@@ -109,7 +109,7 @@ describe("createWebSocketHandler", () => {
       expect(subscribedChannels).toContain("signals:user:user-123");
     });
 
-    it("should subscribe anonymous user to broadcast channel only", () => {
+    it("should subscribe anonymous user to the anonymous broadcast channel only", () => {
       const handler = createWebSocketHandler({
         eventBus: mockEventBus,
         logger: mockLogger,
@@ -124,9 +124,7 @@ describe("createWebSocketHandler", () => {
 
       handler.websocket.open(mockWs);
 
-      expect(subscribedChannels).toContain("signals:broadcast");
-      expect(subscribedChannels).not.toContain("signals:user:undefined");
-      expect(subscribedChannels).toHaveLength(1);
+      expect(subscribedChannels).toEqual(["signals:broadcast:anonymous"]);
     });
 
     it("should send connected message with userId", () => {
@@ -351,6 +349,85 @@ describe("createWebSocketHandler", () => {
       expect(parsed.type).toBe("signal");
       expect(parsed.signalId).toBe("notification.received");
       expect(parsed.pluginId).toBe("notification");
+    });
+  });
+
+  describe("anonymous relay", () => {
+    const statusRule = {
+      id: "healthcheck.status.read",
+      resource: "healthcheck.status",
+      level: "read" as const,
+      pluginId: "healthcheck",
+    };
+
+    async function setup({
+      anonymousRules,
+      anonymousSocket = true,
+    }: {
+      anonymousRules: string[];
+      anonymousSocket?: boolean;
+    }) {
+      const published: string[] = [];
+      const lookups: number[] = [];
+      const handler = createWebSocketHandler({
+        eventBus: mockEventBus,
+        logger: mockLogger,
+        getAnonymousAccessRules: async () => {
+          lookups.push(1);
+          return anonymousRules;
+        },
+      });
+      handler.setServer({
+        publish: mock((channel: string) => published.push(channel)),
+      } as unknown as Server<WebSocketData>);
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      if (anonymousSocket) {
+        handler.websocket.open({
+          data: { userId: undefined, createdAt: Date.now() },
+          subscribe: mock(() => {}),
+          send: mock(() => {}),
+        } as unknown as ServerWebSocket<WebSocketData>);
+      }
+      const broadcast = subscriptions.find((s) => s.hook === SIGNAL_BROADCAST_HOOK)!;
+      const send = (accessRule?: typeof statusRule) =>
+        broadcast.handler({
+          signalId: "healthcheck.run.completed",
+          pluginId: "healthcheck",
+          payload: { systemName: "billing-db" },
+          timestamp: new Date().toISOString(),
+          ...(accessRule ? { accessRule } : {}),
+        });
+      return { published, lookups, send };
+    }
+
+    it("keeps a run signal off anonymous sockets when the Anonymous role lacks the rule", async () => {
+      const { published, send } = await setup({ anonymousRules: [] });
+      await send(statusRule);
+      expect(published).toEqual(["signals:broadcast"]);
+    });
+
+    it("relays it to anonymous sockets once the Anonymous role holds the rule", async () => {
+      const { published, send } = await setup({
+        anonymousRules: ["healthcheck.healthcheck.status.read"],
+      });
+      await send(statusRule);
+      expect(published).toEqual(["signals:broadcast", "signals:broadcast:anonymous"]);
+    });
+
+    it("never relays a signal without a declared rule to anonymous sockets", async () => {
+      const { published, send } = await setup({ anonymousRules: ["*"] });
+      await send();
+      expect(published).toEqual(["signals:broadcast"]);
+    });
+
+    it("skips the anonymous-rules lookup while no anonymous socket is open", async () => {
+      const { published, lookups, send } = await setup({
+        anonymousRules: ["healthcheck.healthcheck.status.read"],
+        anonymousSocket: false,
+      });
+      await send(statusRule);
+      expect(published).toEqual(["signals:broadcast"]);
+      expect(lookups).toHaveLength(0);
     });
   });
 });

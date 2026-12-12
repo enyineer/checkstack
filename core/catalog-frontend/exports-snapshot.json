@@ -1,0 +1,37 @@
+{
+  "package": "@checkstack/catalog-frontend",
+  "hasExportsMap": false,
+  "entryPoints": {
+    ".": {
+      "CatalogApi": "const",
+      "CatalogEntryActions": "interface",
+      "CatalogManageIntent": "type",
+      "Environment": "type",
+      "EnvironmentPreviewOption": "interface",
+      "EnvironmentPreviewPicker": "const",
+      "Group": "type",
+      "LinkedStreamItem": "interface",
+      "LinkedStreamsCard": "function",
+      "LinkedStreamsCardProps": "interface",
+      "PreviewSystem": "interface",
+      "StreamEnvironmentField": "const",
+      "StreamEnvironmentFieldProps": "interface",
+      "StreamSystemLinksEditor": "function",
+      "StreamSystemLinksEditorProps": "interface",
+      "StreamSystemLinksSettingsCard": "function",
+      "StreamSystemLinksSettingsCardProps": "interface",
+      "StreamSystemSuggestions": "interface",
+      "System": "type",
+      "SystemPreviewPicker": "const",
+      "catalogManageHref": "const",
+      "catalogPlugin": "const",
+      "environmentToPreviewFields": "function",
+      "findSelectedEnvironment": "function",
+      "resolveCatalogEntryActions": "const",
+      "toPreviewOptions": "function",
+      "useCatalogEntryActions": "const",
+      "useStreamEnvironmentColumn": "function"
+    }
+  },
+  "patterns": []
+}

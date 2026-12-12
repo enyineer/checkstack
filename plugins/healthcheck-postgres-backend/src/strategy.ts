@@ -1,6 +1,6 @@
 import { Client, type ClientConfig } from "pg";
 import {
-  HealthCheckStrategy,
+  HealthCheckStrategyBase,
   HealthCheckRunForAggregation,
   Versioned,
   VersionedAggregated,
@@ -14,7 +14,7 @@ import {
   mergeMinMax,
   z,
   configString,
-  configSecret,
+  secret,
   configNumber,
   configBoolean,
   type ConnectedClient,
@@ -22,6 +22,12 @@ import {
   type HealthCheckClientOptions,
   type InferAggregatedResult,
   baseStrategyConfigSchema,
+  MAX_HOSTNAME_CHARS,
+  MAX_IDENTIFIER_CHARS,
+  MAX_CREDENTIAL_CHARS,
+  MAX_PEM_CHARS,
+  migrationChain,
+  type StrategyTemplate,
 } from "@checkstack/backend-api";
 import {
   healthResultBoolean,
@@ -30,10 +36,11 @@ import {
   healthResultSchema,
   StrategyCategory,
 } from "@checkstack/healthcheck-common";
-import type {
-  PostgresTransportClient,
-  SqlQueryRequest,
-  SqlQueryResult,
+import {
+  postgresTransportPlugin,
+  type PostgresTransportClient,
+  type SqlQueryRequest,
+  type SqlQueryResult,
 } from "./transport-client";
 import { extractErrorMessage } from "@checkstack/common";
 
@@ -48,37 +55,48 @@ export const postgresConfigSchema = baseStrategyConfigSchema.extend({
   // Templatable connection fields: support `{{ environment.host }}` etc. so one
   // config covers N environments. Presence is enforced POST-RENDER in
   // `createClient`. `password` stays a secret (never templatable).
-  host: configString({ "x-templatable": true, "x-destination": true }).describe(
-    "PostgreSQL server hostname. Supports templating, e.g. {{ environment.host }}",
-  ),
+  host: configString({ "x-templatable": true, "x-destination": true })
+    .max(MAX_HOSTNAME_CHARS)
+    .describe(
+      "PostgreSQL server hostname. Supports templating, e.g. {{ environment.host }}",
+    ),
   port: configNumber({ "x-destination": true })
     .int()
     .min(1)
     .max(65_535)
     .default(5432)
     .describe("PostgreSQL port"),
-  database: configString({ "x-templatable": true }).describe(
-    "Database name. Supports templating, e.g. {{ environment.database }}",
-  ),
-  user: configString({ "x-templatable": true }).describe(
-    "Database user. Supports templating, e.g. {{ environment.user }}",
-  ),
-  password: configSecret({ id: "password" }).describe("Database password"),
-  ssl: configBoolean({}).default(false).describe("Use SSL connection"),
+  database: configString({ "x-templatable": true })
+    .max(MAX_IDENTIFIER_CHARS)
+    .describe(
+      "Database name. Supports templating, e.g. {{ environment.database }}",
+    ),
+  user: configString({ "x-templatable": true })
+    .max(MAX_IDENTIFIER_CHARS)
+    .describe(
+      "Database user. Supports templating, e.g. {{ environment.user }}",
+    ),
+  password: secret({ id: "password" })
+    .max(MAX_CREDENTIAL_CHARS)
+    .describe("Database password"),
+  ssl: configBoolean({}).default(false).describe("Use SSL connection")
+    .meta({ title: "Use SSL/TLS" }),
   sslRejectUnauthorized: configBoolean({})
     .default(false)
     .describe(
       "Verify the server's TLS certificate (only applies when SSL is enabled). Off by default for backwards compatibility; turn it on to reject self-signed / untrusted certificates.",
-    ),
+    )
+    .meta({ title: "Verify the server certificate" }),
   sslCa: configString({ "x-editor-types": ["raw"] })
+    .max(MAX_PEM_CHARS)
     .optional()
     .describe(
       "Optional PEM-encoded CA certificate(s) used to verify the server certificate when SSL verification is enabled (e.g. a private CA).",
-    ),
+    )
+    .meta({ title: "CA certificate" }),
 });
 
 export type PostgresConfig = z.infer<typeof postgresConfigSchema>;
-export type PostgresConfigInput = z.input<typeof postgresConfigSchema>;
 
 /**
  * Post-render validator for required connection fields. The stored values are
@@ -104,7 +122,7 @@ const postgresResultSchema = healthResultSchema({
   }),
   connectionTimeMs: healthResultNumber({
     "x-chart-type": "line",
-    "x-chart-label": "Connection Time",
+    "x-chart-label": "Connection time",
     "x-chart-unit": "ms",
     "x-anomaly-enabled": true,
     "x-anomaly-direction": "lower-is-better",
@@ -127,7 +145,7 @@ type PostgresResult = z.infer<typeof postgresResultSchema>;
 const postgresAggregatedFields = {
   avgConnectionTime: aggregatedAverage({
     "x-chart-type": "line",
-    "x-chart-label": "Avg Connection Time",
+    "x-chart-label": "Avg connection time",
     "x-chart-unit": "ms",
     "x-anomaly-enabled": true,
     "x-anomaly-direction": "lower-is-better",
@@ -141,7 +159,7 @@ const postgresAggregatedFields = {
   }),
   maxConnectionTime: aggregatedMinMax({
     "x-chart-type": "line",
-    "x-chart-label": "Max Connection Time",
+    "x-chart-label": "Max connection time",
     "x-chart-unit": "ms",
     // The per-bucket maximum is inherently spiky: one slow handshake (GC pause,
     // transient network blip) moves it sharply, so baselining it produces noisy
@@ -152,7 +170,7 @@ const postgresAggregatedFields = {
   }),
   successRate: aggregatedRate({
     "x-chart-type": "gauge",
-    "x-chart-label": "Success Rate",
+    "x-chart-label": "Success rate",
     "x-chart-unit": "%",
     "x-anomaly-enabled": true,
     "x-anomaly-direction": "higher-is-better",
@@ -207,6 +225,7 @@ export function buildPostgresSslOptions({
 
 interface DbQueryResult {
   rowCount: number | null;
+  rows?: unknown[];
 }
 
 export interface DbClient {
@@ -230,7 +249,7 @@ const defaultDbClient: DbClient = {
     return {
       async query(sql: string): Promise<DbQueryResult> {
         const result = await client.query(sql);
-        return { rowCount: result.rowCount };
+        return { rowCount: result.rowCount, rows: result.rows };
       },
       async end() {
         await client.end();
@@ -243,47 +262,58 @@ const defaultDbClient: DbClient = {
 // STRATEGY
 // ============================================================================
 
-export class PostgresHealthCheckStrategy implements HealthCheckStrategy<
+export class PostgresHealthCheckStrategy extends HealthCheckStrategyBase<
   PostgresConfig,
   PostgresTransportClient,
   PostgresResult,
   typeof postgresAggregatedFields
 > {
   id = "postgres";
-  displayName = "PostgreSQL Health Check";
-  description = "PostgreSQL database connectivity and query health check";
+  transport = postgresTransportPlugin;
+  label = "PostgreSQL";
+  description = "Connect to a PostgreSQL database and run a query";
   category = StrategyCategory.DATABASE;
+  /** Starting points shown as type chips in the health-check editor. */
+  templates: ReadonlyArray<StrategyTemplate> = [
+    {
+      id: "database",
+      label: "Database",
+      description: "Connect to PostgreSQL and run a query.",
+      icon: "Database",
+      featured: 3,
+      collectors: [{ collectorId: "healthcheck-postgres.query" }],
+    },
+  ];
 
   private dbClient: DbClient;
 
   constructor(dbClient: DbClient = defaultDbClient) {
+    super();
     this.dbClient = dbClient;
   }
 
   config: Versioned<PostgresConfig> = new Versioned({
     version: 2,
     schema: postgresConfigSchema,
-    migrations: [
-      {
+    migrations: migrationChain<z.input<typeof postgresConfigSchema>>()
+      .step({
         fromVersion: 1,
         toVersion: 2,
         description: "Migrate to createClient pattern (no config changes)",
-        migrate: (data: unknown) => data,
-      },
-    ],
+        migrate: (data) => data,
+      }),
   });
 
   result: Versioned<PostgresResult> = new Versioned({
     version: 2,
     schema: postgresResultSchema,
-    migrations: [
-      {
+    migrations: migrationChain<z.input<typeof postgresResultSchema>>()
+      .step({
         fromVersion: 1,
         toVersion: 2,
         description: "Migrate to createClient pattern (no result changes)",
-        migrate: (data: unknown) => data,
-      },
-    ],
+        migrate: (data) => data,
+      }),
   });
 
   aggregatedResult = new VersionedAggregated({
@@ -316,12 +346,10 @@ export class PostgresHealthCheckStrategy implements HealthCheckStrategy<
     return { avgConnectionTime, maxConnectionTime, successRate, errorCount };
   }
 
-  async createClient(
-    config: PostgresConfigInput,
+  protected async connect(
+    validatedConfig: PostgresConfig,
     options?: HealthCheckClientOptions,
   ): Promise<ConnectedClient<PostgresTransportClient>> {
-    const validatedConfig = this.config.validate(config);
-
     // Post-render guard: the connection fields are templatable strings, so their
     // presence cannot be checked at store time. The executor has already
     // rendered `{{ environment.* }}`; reject a render that collapsed to empty so
@@ -396,7 +424,10 @@ export class PostgresHealthCheckStrategy implements HealthCheckStrategy<
             0,
             Math.round(performance.now() - queryStart),
           );
-          return { rowCount: result.rowCount ?? 0 };
+          return {
+            rowCount: result.rowCount ?? 0,
+            ...(result.rows ? { rows: result.rows } : {}),
+          };
         } catch (error) {
           return {
             rowCount: 0,

@@ -1,4 +1,5 @@
 import { spawn, type Subprocess } from "bun";
+import { trackSubprocess } from "./tracked-subprocess";
 import { realpathSync } from "node:fs";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -155,7 +156,10 @@ export interface EsmScriptRunner {
 // USER-SCRIPT NORMALISATION
 // =============================================================================
 
-const ESM_AT_TOP_LEVEL = /^\s*(import\s|export\s)/m;
+// Only same-line indentation before the keyword: a `\s*` that crosses newlines
+// rescans every blank-line run from each line start (quadratic). Any match the
+// old `^\s*` found also starts at the keyword's own line, so `.test` agrees.
+const ESM_AT_TOP_LEVEL = /^[^\S\n\r\u2028\u2029]*(?:import|export)\s/m;
 
 /**
  * Make the user's source loadable as an ES module.
@@ -226,6 +230,60 @@ export function ${helperFunctionName}(value) { return value; }
 `;
 }
 
+/** The literal that starts the scratch directory name (`checkstack-script-<id>`). */
+const SCRATCH_PREFIX = "checkstack-script-";
+
+/** Characters that end a path token in an error message. */
+const PATH_DELIMITERS = new Set([" ", "\t", "\n", "\r", '"', "'", "`", "(", ")"]);
+
+const isIdChar = (ch: string): boolean => /[\w-]/.test(ch);
+
+/**
+ * Remove the server's scratch directory from text a script run shows to the
+ * user (build errors, resolve errors, stacks): "5 errors building
+ * \"/private/var/folders/.../checkstack-script-XXXX/user.mjs\"" leaked the
+ * server's temp path (UX re-check N5). The user's module reads "your script";
+ * other scratch files keep only their name. Works however the OS spells the
+ * temp root (`/var/...`, `/private/var/...`, `C:\\...`).
+ *
+ * A hand-written linear scan, not a regex: `checkstack-script-[\w-]+[\\/]`
+ * backtracks quadratically on text that repeats the prefix (CodeQL
+ * js/polynomial-redos). Each character is visited a bounded number of times.
+ */
+export function scrubScratchPaths({ text }: { text: string }): string {
+  let out = "";
+  let copied = 0;
+  let from = 0;
+  while (from < text.length) {
+    const index = text.indexOf(SCRATCH_PREFIX, from);
+    if (index === -1) break;
+    let cursor = index + SCRATCH_PREFIX.length;
+    const idStart = cursor;
+    while (cursor < text.length && isIdChar(text[cursor] ?? "")) cursor++;
+    const separator = text[cursor];
+    if (cursor === idStart || (separator !== "/" && separator !== "\\")) {
+      // Not a scratch path. Resume after the id run: any prefix inside it
+      // would fail the same way, so the scan stays linear.
+      from = Math.max(cursor, index + 1);
+      continue;
+    }
+    const fileStart = cursor + 1;
+    let fileEnd = fileStart;
+    while (fileEnd < text.length && !PATH_DELIMITERS.has(text[fileEnd] ?? " ")) fileEnd++;
+    if (fileEnd === fileStart) {
+      from = fileStart;
+      continue;
+    }
+    let start = index;
+    while (start > copied && !PATH_DELIMITERS.has(text[start - 1] ?? " ")) start--;
+    const file = text.slice(fileStart, fileEnd);
+    out += text.slice(copied, start) + (file === "user.mjs" ? "your script" : file);
+    copied = fileEnd;
+    from = fileEnd;
+  }
+  return out + text.slice(copied);
+}
+
 function buildRunnerSource({
   userScriptUrl,
   contextJson,
@@ -275,10 +333,30 @@ try {
   }
   __emit({ ok: true, result: __result ?? null });
 } catch (err) {
-  const __message =
+  let __message =
     err && typeof err === "object" && "message" in err
       ? String(err.message)
       : String(err);
+  // A build with several errors throws an AggregateError whose message is only
+  // "N errors building <file>": show the FIRST error, where it is, and how
+  // many more there are.
+  if (err && typeof err === "object" && Array.isArray(err.errors) && err.errors.length > 0) {
+    const __first = err.errors[0];
+    const __firstText =
+      __first && typeof __first === "object" && "message" in __first
+        ? String(__first.message)
+        : String(__first);
+    const __pos = __first && typeof __first === "object" ? __first.position : undefined;
+    const __at =
+      __pos && typeof __pos.line === "number"
+        ? " (line " + __pos.line + ", column " + __pos.column + ")"
+        : "";
+    const __more = err.errors.length - 1;
+    __message =
+      __firstText +
+      __at +
+      (__more > 0 ? " and " + __more + (__more === 1 ? " more error" : " more errors") : "");
+  }
   const __stack =
     err && typeof err === "object" && "stack" in err
       ? String(err.stack)
@@ -511,7 +589,7 @@ export const defaultEsmScriptRunner: EsmScriptRunner = {
         "utf8",
       );
 
-      proc = spawn({
+      proc = trackSubprocess(spawn({
         // The sandbox may prepend an rlimit prelude (e.g. `prlimit --as=... --`)
         // to the argv. CWD stays the per-run dir.
         cmd: hardening.wrapCmd([process.execPath, runnerPath]),
@@ -534,7 +612,7 @@ export const defaultEsmScriptRunner: EsmScriptRunner = {
         // observability-only. See wrapper.ts.
         stdout: "pipe",
         stderr: "pipe",
-      });
+      }));
 
       let stdout: string;
       let stderr: string;
@@ -622,15 +700,16 @@ export const defaultEsmScriptRunner: EsmScriptRunner = {
         // The runner never got far enough to emit — typically a syntax
         // error in the user module or a hard crash. Surface whatever the
         // subprocess wrote to stderr as the error.
+        const scrubbedStderr = scrubScratchPaths({ text: cappedStderr });
         return {
-          stdout: cappedStdout,
-          stderr: cappedStderr,
+          stdout: scrubScratchPaths({ text: cappedStdout }),
+          stderr: scrubbedStderr,
           timedOut: false,
           outputTruncated,
           sandbox: hardening.effective,
           error:
-            cappedStderr.length > 0
-              ? cappedStderr
+            scrubbedStderr.length > 0
+              ? scrubbedStderr
               : "Script exited without producing a result",
         };
       }
@@ -647,10 +726,13 @@ export const defaultEsmScriptRunner: EsmScriptRunner = {
       }
 
       return {
-        error: payload.error,
-        stack: payload.stack,
-        stdout: cappedStdout,
-        stderr: cappedStderr,
+        error: scrubScratchPaths({ text: payload.error }),
+        stack:
+          payload.stack === undefined
+            ? undefined
+            : scrubScratchPaths({ text: payload.stack }),
+        stdout: scrubScratchPaths({ text: cappedStdout }),
+        stderr: scrubScratchPaths({ text: cappedStderr }),
         timedOut: false,
         outputTruncated,
         sandbox: hardening.effective,

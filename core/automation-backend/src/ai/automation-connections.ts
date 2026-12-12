@@ -1,10 +1,7 @@
-import { qualifyAccessRuleId } from "@checkstack/common";
 import type { RpcClient } from "@checkstack/backend-api";
 import {
   AutomationApi,
-  automationAccess,
-  pluginMetadata as automationPluginMetadata,
-} from "@checkstack/automation-common";
+  automationAccess } from "@checkstack/automation-common";
 import { IntegrationApi } from "@checkstack/integration-common";
 import { z } from "zod";
 import type { RegisteredAiTool } from "@checkstack/ai-backend";
@@ -22,10 +19,7 @@ import type { RegisteredAiTool } from "@checkstack/ai-backend";
  * (`automation-propose-validate.ts`), and degrades gracefully: any FORBIDDEN or
  * transient read collapses to a soft empty result, never a hard tool error.
  */
-const AUTOMATION_READ_RULE = qualifyAccessRuleId(
-  automationPluginMetadata,
-  automationAccess.read,
-);
+const AUTOMATION_READ_RULE = automationAccess.read.qualifiedId;
 
 const AutomationListConnectionsInputSchema = z.object({
   /**

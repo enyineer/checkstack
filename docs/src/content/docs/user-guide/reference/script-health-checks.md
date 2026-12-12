@@ -1,5 +1,5 @@
 ---
-title: "Script Health Checks"
+title: "Script health checks"
 description: "Run shell scripts and inline TypeScript/JavaScript modules as health checks. Both execute on the satellite, with editor IntelliSense, ESM imports, and a hardened isolation model."
 ---
 
@@ -9,10 +9,10 @@ description: "Run shell scripts and inline TypeScript/JavaScript modules as heal
 The Script health check plugin exposes two collectors that run on whatever
 satellite the check is bound to:
 
-- **Shell Script** - your text is fed to `sh -c`, so pipes, redirects,
+- **Shell script** - your text is fed to `sh -c`, so pipes, redirects,
   variable expansion, `if`/`for`/`while`, command substitution, etc.
   behave exactly like they do in a terminal.
-- **Inline Script** - your text is executed as a real ES module by a
+- **Inline script** - your text is executed as a real ES module by a
   freshly-spawned Bun subprocess, so you can `import` from `node:os`,
   `node:fs/promises`, `node:child_process` and so on, use top-level
   `await`, and return your result via `export default`.
@@ -21,13 +21,42 @@ Use shell when the check is naturally a one-liner over the system
 (`awk`, `curl`, `df`, ...); use inline TS/JS when you want a real
 programming language with the Node/Bun standard library at hand.
 
+## How a script run is graded
+
+A script run ends in one of two ways, and they are graded differently:
+
+| The run... | Shell script | Inline script |
+| --- | --- | --- |
+| could not complete | The script could not start, or ran past `timeout`. The run fails before any rule is checked. | The script threw, had a syntax error, or ran past `timeout`. The run fails before any rule is checked. |
+| completed | Any exit code, `0` or not. `exitCode` and `success` are results your rules grade. | The returned `success`, `message` and `value` are results. Returning `success: false` is your own verdict and fails the run with your `message`. |
+
+For a shell script that means a non-zero exit is never a failure by
+itself: a new shell check item starts with the default rule **Exit code
+equals 0**, and you can change it (for example to **Exit code equals 1**
+when "not found" is the healthy state, or to an **Any of** group of
+accepted codes). For an inline script, prefer returning a number as
+`value` and grading it with a rule (**Value is less than 0.6**) over
+hard-coding a threshold in the script: the rule is editable without code,
+shows up in the result, and can be marked degraded instead of unhealthy.
+
 ## Shell scripts
 
-The collector takes one field, `script`, plus optional `cwd`, `env`, and
-`timeout`. Exit code 0 is healthy; anything else is unhealthy. stdout
-and stderr are captured and shown with the run.
+The collector takes one field, `script`, plus optional `cwd`, `env`,
+`secretEnv` and `timeout`. It records these assertable fields:
 
-### Example - fail when 1-minute load average exceeds 0.60
+| Field | Kind | Meaning |
+| --- | --- | --- |
+| `exitCode` | number | The script's exit code. Default rule: equals 0. |
+| `success` | boolean | `true` when the exit code is 0 and the script did not time out. |
+| `stdout`, `stderr` | text | The captured output streams (secrets masked). |
+| `executionTimeMs` | duration (ms) | How long the script ran. |
+| `timedOut` | boolean | `true` when the script ran past `timeout`. |
+
+A non-zero exit is a completed run, not a failure by itself (see the table
+above). Only a script that cannot start or that runs past `timeout` fails
+the run outright. stdout and stderr are captured and shown with the run.
+
+### Example - exit non-zero when the 1-minute load average exceeds 0.60
 
 ```sh
 load=$(uptime | sed 's/.*load average[s]*: //' | awk '{ print $1 }' | tr -d ',')
@@ -106,6 +135,22 @@ echo "base url for this environment: ${CHECKSTACK_ENV_BASE_URL}"
 `cwd` is optional and defaults to the satellite's current directory.
 Set it explicitly when your script reads relative paths.
 
+## Secrets in scripts
+
+Both collectors take a `secretEnv` mapping from an environment variable
+name to a stored secret, for example
+`{ "API_TOKEN": "${{ secrets.payments-token }}" }`. Only the secrets you
+name are resolved, for this one run, and injected as environment
+variables: `$API_TOKEN` in a shell script, `process.env.API_TOKEN` in an
+inline script. On a satellite they are delivered just in time over the
+encrypted channel and never written to disk. Their values are masked out
+of stdout, stderr, the message and the error before the result leaves
+the satellite.
+
+The editor knows the names you mapped: `$API_TOKEN` appears in the shell
+`$` completion, and `process.env.API_TOKEN` is typed as a `string` in an
+inline script. It never sees the values.
+
 ## Inline scripts (TypeScript / JavaScript)
 
 The collector takes a `script` field - a TypeScript/JavaScript module
@@ -134,18 +179,11 @@ Web Worker; it's an actual subprocess that can do everything a
 standalone Bun script can.
 
 `defineHealthCheck` from the `@checkstack/sdk/healthcheck`
-module is recommended but optional. It's a runtime identity
+subpath of the published [`@checkstack/sdk`](/checkstack/developer-guide/tooling/sdk/)
+package is recommended but optional. It's a runtime identity
 function - its only job is to assert at the type level that you
 return a valid `HealthCheckScriptResult`, so the editor catches
 mistakes like `{ success: "yes" }` before the script ever runs.
-
-> [!IMPORTANT]
-> **Breaking change:** the helper import moved from the old bare
-> `@checkstack/healthcheck` module to the `@checkstack/sdk/healthcheck`
-> subpath of the published [`@checkstack/sdk`](/checkstack/) package. The old
-> bare-name import no longer resolves - update existing scripts to
-> `import { defineHealthCheck } from "@checkstack/sdk/healthcheck"`. The helper
-> name and behaviour are unchanged; only the module specifier moved.
 
 ### Run context (`context.check`, `context.system`, `context.environment`)
 
@@ -154,8 +192,11 @@ context describing which check, system, and environment the run is for:
 
 - `context.check`: `{ id: string; name: string; intervalSeconds: number }`
   - `name` falls back to the id when no display name is set.
-- `context.system`: `{ id: string; name: string }`
-  - `name` falls back to the id when no display name is set.
+- `context.system`: `{ id: string; name: string; metadata: Record<string, unknown> }`
+  - `name` falls back to the id when no display name is set. `metadata`
+    holds the system's custom fields with their original keys, so you read
+    `context.system.metadata.baseUrl` directly. Narrow each value before
+    use: they are arbitrary JSON.
 - `context.environment`: `{ id: string; name: string; fields: Record<string, unknown> }`
   - Present only when the run resolved an environment. `fields` holds the
     environment's custom metadata with the original (non-normalized) keys, so
@@ -185,6 +226,18 @@ export default defineHealthCheck({
 | `number`                                                 | `success: true`, with `value` set to that number.         |
 | `undefined` (or no `export default`)                     | `success: true`.                                          |
 | _(throws)_                                               | `success: false`, error message comes from the throw.     |
+
+`success: false` and a throw fail the run with your message before any
+rule is checked. With `success: true` the rules grade the result. The
+inline collector records these assertable fields:
+
+| Field | Kind | Meaning |
+| --- | --- | --- |
+| `success` | boolean | Your returned verdict. |
+| `message` | text | Your returned message, or the script's stdout when you return none. |
+| `value` | number | Your returned number. A non-number `value` is ignored. |
+| `executionTimeMs` | duration (ms) | How long the script ran. |
+| `timedOut` | boolean | `true` when the script ran past `timeout`. |
 
 You can also `export default async (context) => ...` if you want a
 function form - the runner awaits the call with the context object.
@@ -249,19 +302,49 @@ The configuration UI uses a VS Code-powered code editor with full TypeScript Int
   object literal against the expected shape and flags mistakes inline.
 - DOM types (`AudioContext`, `Canvas`, ...) are deliberately excluded
   to keep the suggestion list focused on the backend surface.
-- When you open an empty inline-script field, the editor is pre-seeded
-  with a runnable starter that imports `node:os` and uses
-  `defineHealthCheck` so you have a working example to copy from.
+- `process.env` is typed with the secret env names you mapped in
+  `secretEnv`, so `process.env.API_TOKEN` autocompletes as a `string`.
+- When you open an empty script field, the editor is pre-seeded with a
+  runnable starter. **Start from a template...** next to the language
+  picker replaces the script with another starter: for inline scripts
+  **Return success**, **Fetch a URL and check JSON** and **Read a value**;
+  for shell scripts **Check an exit code**, **Fetch a URL** (with
+  `curl -f`) and **Read a value**. When it replaces a script you wrote, an
+  **Undo** link below the menu brings your script back until you edit the
+  new one. The field's explanation (how to return a result, what
+  is available) is folded under **How scripts work** below its label.
 - The expand icon in the editor's top-right corner opens the same editor
   in a large full-screen overlay (with identical IntelliSense and
   completions) so you can comfortably edit longer scripts. Edits made in
   the overlay sync back to the inline editor.
 
 For shell scripts, the editor offers env-var autocomplete: typing `$`
-or `${` brings up the platform-forwarded vars (`PATH`, `HOME`, `TZ`,
-...). The integration shell editor extends this list with the
-event-injected vars (`EVENT_ID`, `DELIVERY_ID`, `PAYLOAD_*` flattened
-from the event payload).
+or `${` brings up, in this order, your own `env` vars, your `secretEnv`
+names, the reserved `CHECKSTACK_*` run-context vars and the
+platform-forwarded vars (`PATH`, `HOME`, `TZ`, ...). The integration
+shell editor extends its list with the event-injected vars (`EVENT_ID`,
+`DELIVERY_ID`, `PAYLOAD_*` flattened from the event payload).
+
+### Test a script in the editor
+
+**Test now** in the health check editor's test panel runs the whole draft
+once, script included, with the real context of the system and environment
+you pick under **Test as**. It shows:
+
+- **Check completed** when the script ran (a non-zero shell exit code is
+  a completed run), **Inline script failed: `<message>`** when an inline
+  script returned `success: false`, threw or did not compile (the run is
+  failed, as a real run records it), or **Could not run** with the reason
+  when it could not complete (crash or timeout);
+- the fields a real run records (`exitCode`, `success`, `message`, `value`,
+  `executionTimeMs`, `timedOut`), graded by your current rules;
+- stdout and stderr as separate sections, and the duration.
+
+The item's environment variables, working directory and secret environment
+variables are applied as in a real run. Click a value in the result to add a
+rule for it. See
+[Test scripts in the editor](/checkstack/user-guide/guides/test-scripts-in-the-ui/#test-a-health-check-script)
+for the full walkthrough.
 
 ### Logging
 

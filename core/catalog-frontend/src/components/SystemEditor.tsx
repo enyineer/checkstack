@@ -14,15 +14,13 @@ import {
   AlertDescription,
   AlertIcon,
   AlertTitle,
-  useToast,
-  toastError,
+  FormError,
   useSeedFormOnOpen,
 } from "@checkstack/ui";
 import { Copy, Layers } from "lucide-react";
 import { Link } from "react-router";
 import {
   TeamOwnershipPicker,
-  teamCreateErrorMessage,
 } from "@checkstack/auth-frontend";
 import { useApi, accessApiRef } from "@checkstack/frontend-api";
 import { buildClonedName, resolveRoute } from "@checkstack/common";
@@ -36,9 +34,13 @@ import {
 import {
   metadataToRows,
   rowsToMetadata,
-  hasDuplicateKeys,
   type CustomFieldRow,
 } from "./environment-fields.logic";
+import {
+  catalogSaveError,
+  deriveCatalogEditorErrors,
+  hasCatalogEditorErrors,
+} from "./catalog-editor.logic";
 import { CustomFieldsEditor } from "./CustomFieldsEditor";
 
 interface SystemEditorProps {
@@ -95,7 +97,8 @@ export const SystemEditor: React.FC<SystemEditorProps> = ({
     metadataToRows(initialData?.metadata),
   );
   const [loading, setLoading] = useState(false);
-  const toast = useToast();
+  const [submitAttempted, setSubmitAttempted] = useState(false);
+  const [saveError, setSaveError] = useState<string | undefined>();
 
   const accessApi = useApi(accessApiRef);
   const { allowed: allowGlobal } = accessApi.useAccess(catalogAccess.system.manage);
@@ -106,6 +109,8 @@ export const SystemEditor: React.FC<SystemEditorProps> = ({
   // while this dialog is open - a naive `useEffect([open, initialData])` would
   // re-seed on those refetches and wipe the user's in-progress edits.
   useSeedFormOnOpen(open, () => {
+    setSubmitAttempted(false);
+    setSaveError(undefined);
     setName(seededName);
     setDescription(initialData?.description || "");
     setOwnerTeamId(null);
@@ -113,13 +118,17 @@ export const SystemEditor: React.FC<SystemEditorProps> = ({
     setFields(metadataToRows(initialData?.metadata));
   });
 
+  // One error model: inline messages under the fields after the first submit,
+  // and the save failure inline above the buttons (never a toast-only error).
+  const errors = deriveCatalogEditorErrors({ name, fields });
+  const nameError = submitAttempted ? errors.name : undefined;
+  const fieldsError = submitAttempted ? errors.fields : undefined;
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim()) return;
-    if (hasDuplicateKeys(fields)) {
-      toast.error("Custom field keys must be unique");
-      return;
-    }
+    setSubmitAttempted(true);
+    setSaveError(undefined);
+    if (hasCatalogEditorErrors(errors)) return;
 
     setLoading(true);
     setOwnerTeamError(null);
@@ -134,15 +143,11 @@ export const SystemEditor: React.FC<SystemEditorProps> = ({
       });
       onClose();
     } catch (error) {
-      const inline = teamCreateErrorMessage(error);
-      if (inline) {
-        setOwnerTeamError(inline);
-      } else {
-        toastError(toast, "Failed to save system", error);
-      }
-    } finally {
-      setLoading(false);
+      const failure = catalogSaveError({ error, fallback: "Failed to save system." });
+      if ("team" in failure) setOwnerTeamError(failure.team);
+      else setSaveError(failure.form);
     }
+    setLoading(false);
   };
 
   return (
@@ -152,10 +157,10 @@ export const SystemEditor: React.FC<SystemEditorProps> = ({
           <DialogHeader>
             <DialogTitle>
               {editorMode === "edit"
-                ? "Edit System"
+                ? "Edit system"
                 : isCloning
-                  ? "Clone System"
-                  : "Create System"}
+                  ? "Clone system"
+                  : "Add system"}
             </DialogTitle>
             <DialogDescription className="sr-only">
               {editorMode === "edit"
@@ -168,14 +173,18 @@ export const SystemEditor: React.FC<SystemEditorProps> = ({
 
           <div className="space-y-4 py-4">
             <div className="space-y-2">
-              <Label htmlFor="system-name">Name</Label>
+              <Label htmlFor="system-name" required>
+                Name
+              </Label>
               <Input
                 id="system-name"
                 placeholder="e.g. Payments API"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                required
+                aria-invalid={nameError ? true : undefined}
+                aria-describedby={nameError ? "system-name-error" : undefined}
               />
+              <FormError id="system-name-error">{nameError}</FormError>
             </div>
 
             <div className="space-y-2">
@@ -195,13 +204,22 @@ export const SystemEditor: React.FC<SystemEditorProps> = ({
               onChange={setFields}
               description={
                 <>
-                  Free-form key/value pairs. Each key surfaces to health-check
-                  config templates as{" "}
-                  <code>{"{{ system.metadata.<key> }}"}</code> (for example a
-                  per-system {"{{ system.metadata.baseUrl }}"}).
+                  Optional details such as an owner or a base URL.{" "}
+                  {/* Template syntax only for those who ask (UX critic M5). */}
+                  <details className="mt-1">
+                    <summary className="cursor-pointer text-link">
+                      How custom fields are used
+                    </summary>
+                    <span className="mt-1 block">
+                      Health-check settings can read a field as{" "}
+                      <code>{"{{ system.metadata.<key> }}"}</code>, for example a
+                      per-system <code>{"{{ system.metadata.baseUrl }}"}</code>.
+                    </span>
+                  </details>
                 </>
               }
             />
+            <FormError>{fieldsError}</FormError>
 
             {/* Clone scope - states plainly what did NOT come along, so nobody
                 assumes the copy inherited the source's checks or memberships. */}
@@ -273,16 +291,17 @@ export const SystemEditor: React.FC<SystemEditorProps> = ({
             )}
           </div>
 
+          <FormError>{saveError}</FormError>
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={onClose}>
+            <Button type="button" variant="secondary" onClick={onClose}>
               Cancel
             </Button>
-            <Button type="submit" disabled={loading || !name.trim()}>
+            <Button type="submit" disabled={loading}>
               {loading
                 ? "Saving..."
                 : editorMode === "edit"
-                  ? "Save Changes"
-                  : "Create System"}
+                  ? "Save changes"
+                  : "Add system"}
             </Button>
           </DialogFooter>
         </form>

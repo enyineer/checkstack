@@ -1,4 +1,5 @@
 import React from "react";
+import { HelpButton } from "./HelpLabel";
 import {
   Accordion,
   AccordionContent,
@@ -15,6 +16,7 @@ import type {
   ActionInput,
   ActionPath,
   AutomationDefinition,
+  AutomationFieldHelpId,
   ChooseInput,
   ConditionGuardInput,
   DelayInput,
@@ -22,6 +24,9 @@ import type {
   ProviderAction,
   RepeatInput,
   SequenceInput,
+  SetSubjectInput,
+  FindArtifactInput,
+  CloseArtifactInput,
   StopInput,
   VariablesInput,
   WaitForTriggerInput,
@@ -35,13 +40,23 @@ import {
   defaultActionId,
 } from "./action-helpers";
 import { summarizeAction, withArtifactReference } from "./item-summary";
-import { ItemSheet } from "./ItemSheet";
+import {
+  ItemPanelPortal,
+  SELECTED_ROW_CLASS,
+  useItemPanelItem,
+} from "./ItemPanel";
+import { viaLabelFor } from "./item-panel.logic";
 import { useAutomationRegistry, useVariableScope } from "./registry-context";
 import { useActionIssues } from "./editor-validation";
+import { actionKey } from "./validation-visibility";
+import { useCardErrorVisibility } from "./validation-visibility-context";
 import {
   ConditionGuardActionBody,
   DelayActionBody,
   ProviderActionBody,
+  SetSubjectActionBody,
+  FindArtifactActionBody,
+  CloseArtifactActionBody,
   StopActionBody,
   VariablesActionBody,
   WaitForTriggerActionBody,
@@ -68,7 +83,7 @@ export interface ActionEditorProps {
 }
 
 /**
- * Compact, uppercase "eyebrow" label for the action's secondary metadata
+ * Compact "eyebrow" label for the action's secondary metadata
  * fields (type / id / description / failure behaviour). Deliberately
  * smaller and quieter than the `DynamicForm` config field labels so the
  * action's own configuration stays the focal point of the card.
@@ -76,15 +91,19 @@ export interface ActionEditorProps {
 const MetaField: React.FC<{
   label: string;
   htmlFor?: string;
+  helpId?: AutomationFieldHelpId;
   children: React.ReactNode;
-}> = ({ label, htmlFor, children }) => (
+}> = ({ label, htmlFor, helpId, children }) => (
   <div className="space-y-1.5">
-    <label
-      htmlFor={htmlFor}
-      className="block text-[11px] font-medium uppercase tracking-wide text-muted-foreground"
-    >
-      {label}
-    </label>
+    <span className="flex items-center gap-1">
+      <label
+        htmlFor={htmlFor}
+        className="block text-xs font-medium text-muted-foreground"
+      >
+        {label}
+      </label>
+      {helpId && <HelpButton helpId={helpId} subject={label} />}
+    </span>
     {children}
   </div>
 );
@@ -112,7 +131,10 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({
   const { actions } = useAutomationRegistry();
   const kind = actionKindOf(value);
   const meta = ACTION_KIND_META[kind];
-  const [sheetOpen, setSheetOpen] = React.useState(false);
+  const panel = useItemPanelItem({
+    itemId: `action:${stableId}`,
+    rowId: stableId,
+  });
   const {
     templateProperties,
     variableNodes,
@@ -146,6 +168,19 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({
 
   const enabledValue = value.enabled !== false;
   const issues = useActionIssues(path);
+  const { visible: showErrors, touch } = useCardErrorVisibility({
+    key: actionKey({ id: stableId }),
+  });
+  // Leaving the editor counts as touching the card.
+  const wasSelected = React.useRef(false);
+  React.useEffect(() => {
+    if (wasSelected.current && !panel.selected) touch();
+    wasSelected.current = panel.selected;
+  }, [panel.selected, touch]);
+  const lastStep = path.at(-1);
+  const via = lastStep
+    ? viaLabelFor({ slot: lastStep.slot, whenIndex: lastStep.whenIndex })
+    : undefined;
   // `id` auto-fills on blur, so it isn't a meaningful "advanced was
   // customised" signal; open the metadata disclosure only when the operator
   // set a description or flipped the failure behaviour.
@@ -178,7 +213,10 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({
         {
           label: "Delete",
           icon: "Trash2",
-          onClick: onDelete,
+          onClick: () => {
+            panel.close();
+            onDelete();
+          },
           variant: "destructive",
         },
       ];
@@ -192,16 +230,17 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({
         category={meta.label}
         icon={meta.icon}
         enabled={enabledValue}
-        onOpenSheet={() => setSheetOpen(true)}
+        onOpenSheet={panel.open}
         actions={menuItems}
         dragHandleProps={disabled ? undefined : dragHandleProps}
-        errors={issues}
+        errors={showErrors ? issues : undefined}
+        className={panel.selected ? SELECTED_ROW_CLASS : undefined}
       />
-      <ItemSheet
-        open={sheetOpen}
-        onOpenChange={setSheetOpen}
+      <ItemPanelPortal
+        item={panel}
         title={title}
         description={meta.label}
+        via={via}
       >
       <div className="space-y-4">
         <ActionBody
@@ -231,14 +270,14 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({
         >
           <AccordionItem value="advanced" className="border-b-0">
             <AccordionTrigger className="py-2 text-xs hover:no-underline">
-              <span className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+              <span className="text-xs font-medium text-muted-foreground">
                 Advanced
               </span>
             </AccordionTrigger>
             <AccordionContent className="pb-0">
               <div className="rounded-lg border border-border/60 bg-muted/20 p-3 space-y-3">
                 <div className="grid gap-x-4 gap-y-3 sm:grid-cols-2">
-                  <MetaField label="Id" htmlFor={`${stableId}-id`}>
+                  <MetaField label="Id" htmlFor={`${stableId}-id`} helpId="action.id">
                     <Input
                       id={`${stableId}-id`}
                       value={value.id ?? ""}
@@ -283,7 +322,7 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({
                   </MetaField>
                 </div>
 
-                <MetaField label="On failure">
+                <MetaField label="On failure" helpId="action.continueOnError">
                   <div
                     className={cn(
                       "flex h-8 items-center gap-2 select-none",
@@ -311,7 +350,7 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({
           </AccordionItem>
         </Accordion>
       </div>
-      </ItemSheet>
+      </ItemPanelPortal>
     </>
   );
 };
@@ -454,6 +493,36 @@ const ActionBody: React.FC<{
       return (
         <DelayActionBody
           value={value as DelayInput}
+          onChange={(next) => onChange(next)}
+          completionProvider={templateCompletion}
+          disabled={disabled}
+        />
+      );
+    }
+    case "set_subject": {
+      return (
+        <SetSubjectActionBody
+          value={value as SetSubjectInput}
+          onChange={(next) => onChange(next)}
+          completionProvider={templateCompletion}
+          disabled={disabled}
+        />
+      );
+    }
+    case "find_artifact": {
+      return (
+        <FindArtifactActionBody
+          value={value as FindArtifactInput}
+          onChange={(next) => onChange(next)}
+          completionProvider={templateCompletion}
+          disabled={disabled}
+        />
+      );
+    }
+    case "close_artifact": {
+      return (
+        <CloseArtifactActionBody
+          value={value as CloseArtifactInput}
           onChange={(next) => onChange(next)}
           completionProvider={templateCompletion}
           disabled={disabled}

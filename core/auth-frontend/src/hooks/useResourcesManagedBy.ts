@@ -1,10 +1,12 @@
 import { useMemo } from "react";
 import {
+  readyData,
   useApi,
   usePluginClient,
   accessApiRef,
 } from "@checkstack/frontend-api";
 import { AuthApi, authAccess } from "@checkstack/auth-common";
+import { roleCan } from "../lib/team-roles.logic";
 import {
   deriveTeamAccessSummary,
   type TeamAccessSummary,
@@ -24,6 +26,8 @@ export interface ResourceOwnership {
    * listed teams for a "private" one; empty for "open"/"readonly-grants".
    */
   teamNames: string[];
+  /** Every team with a grant and the role it holds (for "Owned by" vs "Looked after by"). */
+  teams: Array<{ teamName: string; relation: string }>;
 }
 
 export interface UseResourcesManagedByResult {
@@ -62,20 +66,23 @@ export function useResourcesManagedBy({
     [resourceIds],
   );
 
-  const { data, isLoading } = authClient.listObjectRelationsBulk.useQuery(
+  const read = authClient.listObjectRelationsBulk.useGatedQuery(
     { objectType: resourceType, objectIds: ids },
     { enabled: canReadTeams && ids.length > 0 },
   );
+  // Ownership only decorates rows: without it (loading, failed, denied) a row
+  // shows no owner badge, never a claim that nobody owns it.
+  const data = readyData(read);
 
   const byId = useMemo(() => {
     const map = new Map<string, ResourceOwnership>();
     if (!data) return map;
     for (const obj of data.objects) {
-      // Any relation grants read; editor/owner also manage (matches
+      // Any relation grants read; Editor and Owner also manage (matches
       // ResourceManagedBy / TeamAccessEditor).
       const accessList = obj.teams.map((t) => ({
         teamName: t.teamName,
-        canManage: t.relation !== "viewer",
+        canManage: roleCan({ role: t.relation, action: "manage" }),
       }));
       const summary = deriveTeamAccessSummary({
         accessList,
@@ -87,13 +94,20 @@ export function useResourcesManagedBy({
           : summary.kind === "private"
             ? summary.teams
             : [];
-      map.set(obj.objectId, { summary, teamNames });
+      map.set(obj.objectId, {
+        summary,
+        teamNames,
+        teams: obj.teams.map((t) => ({
+          teamName: t.teamName,
+          relation: t.relation,
+        })),
+      });
     }
     return map;
   }, [data]);
 
   return {
-    loading: isLoading,
+    loading: read.state === "loading",
     canReadTeams,
     getOwnership: (id: string) => byId.get(id),
   };

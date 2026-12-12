@@ -1,5 +1,5 @@
-import { createHook } from "@checkstack/backend-api";
-import type { EntityChanged } from "@checkstack/automation-common";
+import { defineHook } from "@checkstack/backend-api";
+import { EntityChangedSchema } from "@checkstack/automation-common";
 
 /**
  * INTERNAL entity-change hook (reactive automation engine §6.1).
@@ -14,6 +14,7 @@ import type { EntityChanged } from "@checkstack/automation-common";
  * `@checkstack/automation-common`). Emitted in `mode: "work-queue"` for
  * Stage-1 routing in a later phase; this phase only emits it.
  */
-export const ENTITY_CHANGED_HOOK = createHook<EntityChanged>(
-  "automation.entity.changed",
-);
+export const ENTITY_CHANGED_HOOK = defineHook({
+  id: "automation.entity.changed",
+  payload: EntityChangedSchema,
+});

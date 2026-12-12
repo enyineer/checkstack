@@ -1,40 +1,124 @@
 import {
   createFrontendPlugin,
-  NavbarRightSlot,
+  extensionScope,
+  HomeTopSlot,
+  ShellRightPanelSlot,
   UserMenuItemsSlot,
 } from "@checkstack/frontend-api";
-import { pluginMetadata } from "@checkstack/tips-common";
+import { authContract } from "@checkstack/auth-common";
+import {
+  TOUR_CHAPTER_PARAM,
+  pluginMetadata,
+  tipsContract,
+  tipsAppearanceSection,
+  tipsTourContribution,
+} from "@checkstack/tips-common";
 import { TipsSynchronizer } from "./components/TipsSynchronizer";
 import { HelpMenuItems } from "./components/HelpMenuItems";
+import { TourController } from "./tour/TourController";
+import { TourWelcomeCard } from "./tour/TourWelcomeCard";
+import { guardTour } from "./tour/TourErrorBoundary";
+
+const ext = extensionScope(pluginMetadata);
+
+const GuardedTourController = guardTour<unknown>({ Component: TourController, label: "controller" });
+const GuardedTourWelcomeCard = guardTour<unknown>({ Component: TourWelcomeCard, label: "welcome card" });
 
 export { Tip } from "./components/Tip";
 export type { TipProps } from "./components/Tip";
-export { TipBanner } from "./components/TipBanner";
+export { TipBanner, tipReads } from "./components/TipBanner";
 export type { TipBannerProps } from "./components/TipBanner";
 export { useTipState } from "./hooks/useTipState";
 export type {
   UseTipStateOptions,
   UseTipStateResult,
 } from "./hooks/useTipState";
+
+export { tourAnchor } from "./tour/anchor";
+export { useOpenTour } from "./tour/useOpenTour";
+export type { TipGate } from "./components/TipGateResolver";
 export { useResetAllTips } from "./hooks/useResetAllTips";
 export type { UseResetAllTipsResult } from "./hooks/useResetAllTips";
 
 export const tipsPlugin = createFrontendPlugin({
   metadata: pluginMetadata,
   routes: [],
+  settings: {
+    sections: [
+      {
+        contribution: tipsAppearanceSection,
+        load: () =>
+          import("./components/TipsSettingsSection").then((m) => ({
+            default: m.TipsSettingsSection,
+          })),
+      },
+    ],
+  },
+  tour: { contribution: tipsTourContribution },
   extensions: [
-    {
-      id: "tips.navbar.synchronizer",
-      slot: NavbarRightSlot,
+    // The platform-owned "First steps" chapter; feature plugins add its steps.
+    ext.headless({
+      id: "shell.synchronizer",
+      reads: [tipsContract.listDismissed],
       component: TipsSynchronizer,
-    },
-    {
-      // Negative priority pins Help above the zero-priority theme toggles,
-      // About, and Logout, so its position never depends on plugin load order.
-      id: "tips.user-menu.help",
-      slot: UserMenuItemsSlot,
-      metadata: { priority: -10 },
+    }),
+    ext.headless({
+      // Access probes for every chapter gate + the "new for you" prompt.
+      id: "shell.tour",
+      // What `useTourModel` reads: progress, dismissals and the caller's team
+      // reach for the access fingerprint (all signed-in-only).
+      reads: [
+        tipsContract.getMyTour,
+        tipsContract.listDismissed,
+        authContract.getMyTeams,
+        authContract.myAccessibleTypes,
+      ],
+      component: GuardedTourController,
+    }),
+    ext.slot(HomeTopSlot, {
+      id: "home.tour-welcome",
+      reads: [
+        tipsContract.getMyTour,
+        tipsContract.listDismissed,
+        authContract.getMyTeams,
+        authContract.myAccessibleTypes,
+      ],
+      component: GuardedTourWelcomeCard,
+    }),
+    // Opened from the Help menu, the Home card, the prompt or a link
+    // (`?panel=tour&chapter=<id>`), so it has no top bar toggle.
+    ext.slot(ShellRightPanelSlot, {
+      id: "shell.tour-panel",
+      reads: [
+        tipsContract.getMyTour,
+        tipsContract.listDismissed,
+        authContract.getMyTeams,
+        authContract.myAccessibleTypes,
+      ],
+      metadata: {
+        id: "tour",
+        label: "Tour",
+        hideToggle: true,
+        keepParams: [TOUR_CHAPTER_PARAM],
+      },
+      load: () =>
+        import("./tour/TourPanel").then((m) => ({
+          default: guardTour({ Component: m.TourPanel, label: "panel" }),
+        })),
+    }),
+    ext.slot(UserMenuItemsSlot, {
+      // Account menu order (fixed priorities, independent of plugin load
+      // order): Settings 10, Help 40, About 50, Sign out 100.
+      id: "user-menu.help",
+      // The Help menu shows for guests too; only its tour entries need these.
+      optionalReads: [
+        tipsContract.getMyTour,
+        tipsContract.listDismissed,
+        authContract.getMyTeams,
+        authContract.myAccessibleTypes,
+      ],
+      metadata: { priority: 40 },
       component: HelpMenuItems,
-    },
+    }),
   ],
 });

@@ -14,8 +14,8 @@
  * caller can no longer read must not block an unrelated edit, and UNLINKING
  * needs no readability at all - only genuinely NEW exposures are gated.
  *
- * MEMBERSHIP PASS: one `getSystems` call returns exactly the systems the caller
- * may read (RLAC `listKey` on `system.read`); every added id must be in that set.
+ * MEMBERSHIP PASS: one `listSystems` call returns exactly the systems the caller
+ * may read (RLAC `listFilter` on `system.read`); every added id must be in that set.
  * A single set read replaces N per-id `getSystem` round-trips.
  *
  * Injected into the router (like metricstream/tracestream) so tests can
@@ -58,7 +58,7 @@ export function findUnreadableSystemIds({
 /**
  * Production {@link SystemLinkAuthorizer}: for each request, builds a
  * caller-scoped catalog client and asserts every ADDED system is in the caller's
- * readable set (one `getSystems` membership pass), throwing FORBIDDEN naming the
+ * readable set (one `listSystems` membership pass), throwing FORBIDDEN naming the
  * inaccessible ids. A no-op when nothing was added (an unlink / no-change save).
  */
 export function createSystemLinkAuthorizer({
@@ -72,7 +72,7 @@ export function createSystemLinkAuthorizer({
       internalUrl,
       forwardHeaders: forwardableAuthHeadersFrom(requestHeaders),
     });
-    const { systems } = await client.forPlugin(CatalogApi).getSystems();
+    const { systems } = await client.forPlugin(CatalogApi).listSystems();
     const unreadable = findUnreadableSystemIds({
       addedSystemIds: systemIds,
       readableSystemIds: systems.map((s) => s.id),

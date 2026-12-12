@@ -11,8 +11,6 @@ import {
   FormError,
   Stepper,
   useStepper,
-  useToast,
-  toastError,
 } from "@checkstack/ui";
 import {
   TeamOwnershipPicker,
@@ -28,6 +26,8 @@ import {
 import {
   buildCreatePayload,
   deriveInitialInterval,
+  validateSourceEditor,
+  type SourceEditorErrors,
   type SourceEditorValues,
 } from "../lib/source-form.logic";
 import {
@@ -92,7 +92,6 @@ export function AddSourceDialog({
 }: AddSourceDialogProps) {
   const client = usePluginClient(TelemetryApi);
   const accessApi = useApi(accessApiRef);
-  const toast = useToast();
   const stepper = useStepper({ count: STEPS.length });
   const { goTo, reset: resetStep } = stepper;
 
@@ -102,7 +101,9 @@ export function AddSourceDialog({
   const [values, setValues] = useState<SourceEditorValues>(emptyValues);
   const [ownerTeamId, setOwnerTeamId] = useState<string | null>(null);
   const [ownerTeamError, setOwnerTeamError] = useState<string | null>(null);
-  const [formError, setFormError] = useState<string | null>(null);
+  const [errors, setErrors] = useState<SourceEditorErrors>({});
+  const [submitted, setSubmitted] = useState(false);
+  const [configValid, setConfigValid] = useState(true);
   const [reveal, dispatchReveal] = useReducer(
     secretRevealReducer,
     initialSecretRevealState,
@@ -113,13 +114,13 @@ export function AddSourceDialog({
   const { allowed: allowGlobal } = accessApi.useAccess(telemetryAccess.manage);
 
   const createMutation = client.createSource.useGatedMutation({
+    toast: { ok: (source) => `Created ${source.name}`, fail: "Failed to create source" },
     onSuccess: (source) => {
       if (source.webhook) {
         dispatchReveal({
           type: "reveal",
           reveal: { kind: "webhook", info: source.webhook },
         });
-        toast.success(`Created ${source.name}`);
         return;
       }
       if (source.push) {
@@ -127,10 +128,8 @@ export function AddSourceDialog({
           type: "reveal",
           reveal: { kind: "push", info: source.push },
         });
-        toast.success(`Created ${source.name}`);
         return;
       }
-      toast.success(`Created ${source.name}`);
       onOpenChange(false);
     },
     onError: (error) => {
@@ -139,7 +138,6 @@ export function AddSourceDialog({
         setOwnerTeamError(inline);
         return;
       }
-      toastError(toast, "Failed to create source", error);
     },
   });
 
@@ -150,14 +148,22 @@ export function AddSourceDialog({
       setValues(emptyValues());
       setOwnerTeamId(null);
       setOwnerTeamError(null);
-      setFormError(null);
+      setErrors({});
+      setSubmitted(false);
       dispatchReveal({ type: "dismiss" });
       resetStep();
     }
   }, [open, resetStep]);
 
+  // After the first save attempt, problems follow the edits live.
   const patchValues = (patch: Partial<SourceEditorValues>) =>
-    setValues((prev) => ({ ...prev, ...patch }));
+    setValues((prev) => {
+      const next = { ...prev, ...patch };
+      if (submitted && descriptor) {
+        setErrors(validateSourceEditor({ descriptor, values: next, configValid }));
+      }
+      return next;
+    });
 
   const selectType = (next: SourceTypeDescriptor) => {
     setDescriptor(next);
@@ -170,7 +176,8 @@ export function AddSourceDialog({
         presetStreamId: streamId ?? null,
       }),
     });
-    setFormError(null);
+    setErrors({});
+    setSubmitted(false);
     goTo(1);
   };
 
@@ -187,15 +194,10 @@ export function AddSourceDialog({
 
   const handleCreate = () => {
     if (!descriptor) return;
-    if (values.name.trim().length === 0) {
-      setFormError("Name is required");
-      return;
-    }
-    if (bindingsToArray({ descriptor, selection: values.bindings }).length === 0) {
-      setFormError("Route at least one signal to a stream");
-      return;
-    }
-    setFormError(null);
+    setSubmitted(true);
+    const problems = validateSourceEditor({ descriptor, values, configValid });
+    setErrors(problems);
+    if (Object.keys(problems).length > 0) return;
     setOwnerTeamError(null);
     createMutation.mutate(
       buildCreatePayload({
@@ -259,15 +261,20 @@ export function AddSourceDialog({
                   descriptor={descriptor}
                   values={values}
                   onChange={patchValues}
+                  errors={errors}
+                  onConfigValidChange={setConfigValid}
                 />
 
                 {showBindingEditor && (
-                  <BindingEditor
-                    descriptor={descriptor}
-                    selection={values.bindings}
-                    onChange={(bindings) => patchValues({ bindings })}
-                    disabled={saving}
-                  />
+                  <div className="space-y-1.5">
+                    <BindingEditor
+                      descriptor={descriptor}
+                      selection={values.bindings}
+                      onChange={(bindings) => patchValues({ bindings })}
+                      disabled={saving}
+                    />
+                    {errors.bindings && <FormError>{errors.bindings}</FormError>}
+                  </div>
                 )}
 
                 <TeamOwnershipPicker
@@ -280,12 +287,10 @@ export function AddSourceDialog({
                   error={ownerTeamError}
                 />
 
-                {formError && <FormError>{formError}</FormError>}
-
                 <DialogFooter>
                   <Button
                     type="button"
-                    variant="outline"
+                    variant="secondary"
                     onClick={() => goTo(0)}
                     disabled={saving}
                   >

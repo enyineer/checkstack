@@ -16,24 +16,31 @@ const STATUS_TTL_MS = 15_000;
 const STATUS_KEY_PREFIX = "status:";
 
 /**
- * Per-(system, environment) cache key.
+ * Per-(system, environment) cache key. The three views
+ * `getSystemHealthStatus` serves are three DIFFERENT values and get three
+ * distinct keys:
  *
- * `environmentId` collapses `undefined` (the system ROLLUP, all runs) and `null`
- * (the env-less slice) to the SAME bare key `status:<systemId>`, because an
- * env-less run IS the rollup (it mutates the bare `<systemId>` entity). A real
- * environment id gets its own `status:<systemId>:<environmentId>` key. This
- * matches the (systemId, environmentId) tuple both the reader
- * (`getSystemHealthStatus`) and the executor's per-env write use.
+ * - `undefined`: the system ROLLUP (every run, worst-wins across slices),
+ *   `status:<system>:all`.
+ * - `null`: the ENV-LESS slice only (runs with no environment),
+ *   `status:<system>:none`. On a system that also has environments (an
+ *   assignment that opted out next to fanned-out ones) this is NOT the
+ *   rollup; sharing the rollup key served one view for the other.
+ * - an id: that environment's slice, `status:<system>:env:<id>`.
+ *
+ * Segments are URI-encoded so no system or environment id can forge another
+ * key or another system's prefix (`a` must not prefix `ab`).
  */
-function statusKey(systemId: string, environmentId?: string | null): string {
-  return environmentId === undefined || environmentId === null
-    ? `${STATUS_KEY_PREFIX}${systemId}`
-    : `${STATUS_KEY_PREFIX}${systemId}:${environmentId}`;
+export function statusKey(systemId: string, environmentId?: string | null): string {
+  const base = systemPrefix(systemId);
+  if (environmentId === undefined) return `${base}all`;
+  if (environmentId === null) return `${base}none`;
+  return `${base}env:${encodeURIComponent(environmentId)}`;
 }
 
-/** Prefix covering a single system's rollup key AND all its per-env keys. */
+/** Prefix covering exactly one system's rollup, env-less and per-env keys. */
 function systemPrefix(systemId: string): string {
-  return `${STATUS_KEY_PREFIX}${systemId}`;
+  return `${STATUS_KEY_PREFIX}${encodeURIComponent(systemId)}:`;
 }
 
 /**
@@ -88,10 +95,14 @@ export type SystemHealthMatrix = Record<
  * so a run that merely refreshes timestamps keeps the cache warm.
  */
 export interface HealthCheckCache {
-  /** Read-through cache for one (system, environment) status (RAW, pre-override). */
+  /**
+   * Read-through cache for one (system, environment) status (RAW,
+   * pre-override). Omit `environmentId` for the rollup, `null` for the
+   * env-less slice, an id for that environment.
+   */
   read(
     systemId: string,
-    environmentId?: string,
+    environmentId?: string | null,
   ): Promise<SystemHealthStatusResponse>;
 
   /** Per-entity read-through cache for many systems' rollup status. */
@@ -116,7 +127,10 @@ export interface HealthCheckCache {
    */
   reconcile(args: {
     systemId: string;
-    /** `null`/absent = the rollup / env-less key; a string = that environment. */
+    /**
+     * Absent = the rollup was written directly; `null` = the env-less slice;
+     * a string = that environment. Any slice change also evicts the rollup.
+     */
     environmentId?: string | null;
     previous: SystemHealthStatusResponse;
     next: SystemHealthStatusResponse;
@@ -133,12 +147,28 @@ export function createHealthCheckCache({
   cacheManager,
   logger,
   service,
+  onStatusChanged,
 }: {
   cacheManager: CacheManager;
   logger: Logger;
   /** Read source for cache misses. `HealthCheckService` satisfies this. */
   service: HealthStatusReader;
+  /**
+   * Called after a system's status entry was evicted because its status
+   * changed (`null`: every system). Derived caches keyed on the same system
+   * (the bulk heartbeat strips) evict alongside, on the same shared backend.
+   */
+  onStatusChanged?: (systemId: string | null) => Promise<void>;
 }): HealthCheckCache {
+  const notifyChanged = async (systemId: string | null): Promise<void> => {
+    if (!onStatusChanged) return;
+    try {
+      await onStatusChanged(systemId);
+    } catch (error) {
+      logger.warn(`healthcheck derived cache eviction failed: ${String(error)}`);
+    }
+  };
+
   const scope: CachedScope = createCachedScope({
     cacheManager,
     pluginId: "healthcheck",
@@ -204,30 +234,31 @@ export function createHealthCheckCache({
     // `scope.invalidate` is a `delete` on the active backend. With a distributed
     // backend that delete is visible to every pod immediately, so no broadcast
     // is needed for cross-pod coherence.
-    const isEnvScoped =
-      environmentId !== undefined && environmentId !== null;
-    if (isEnvScoped) {
-      // A per-environment slice changed. Evict its key AND the system rollup:
-      // the slice feeds the worst-wins rollup, so the rollup value may have
-      // moved even when its OWN per-check fingerprint can't see it (one slice
-      // recovering as another fails keeps `failingSliceCount` put). Sibling env
-      // keys stay warm.
+    if (environmentId !== undefined) {
+      // A slice (an environment, or the env-less runs) changed. Evict its key
+      // AND the system rollup: the slice feeds the worst-wins rollup, so the
+      // rollup value may have moved even when its OWN per-check fingerprint
+      // can't see it (one slice recovering as another fails keeps
+      // `failingSliceCount` put). Sibling slice keys stay warm.
       await scope.invalidate(statusKey(systemId, environmentId));
-      await scope.invalidate(statusKey(systemId));
-    } else {
-      // Env-less / rollup change: the bare key IS the rollup.
-      await scope.invalidate(statusKey(systemId));
     }
+    await scope.invalidate(statusKey(systemId));
+    await notifyChanged(systemId);
   };
 
   const invalidateSystem: HealthCheckCache["invalidateSystem"] = async (
     systemId,
   ) => {
     await scope.invalidatePrefix(systemPrefix(systemId));
+    await notifyChanged(systemId);
   };
 
-  const invalidateAllSystems: HealthCheckCache["invalidateAllSystems"] = () =>
-    scope.invalidatePrefix(STATUS_KEY_PREFIX);
+  const invalidateAllSystems: HealthCheckCache["invalidateAllSystems"] =
+    async () => {
+      const removed = await scope.invalidatePrefix(STATUS_KEY_PREFIX);
+      await notifyChanged(null);
+      return removed;
+    };
 
   return {
     read,

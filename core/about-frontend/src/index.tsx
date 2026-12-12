@@ -1,14 +1,13 @@
 import {
   createFrontendPlugin,
+  extensionScope,
   UserMenuItemsSlot,
 } from "@checkstack/frontend-api";
-import { createRoutes } from "@checkstack/common";
-import { pluginMetadata } from "@checkstack/about-common";
+import { aboutRoutes, pluginMetadata } from "@checkstack/about-common";
 import { AboutMenuItem } from "./AboutMenuItem";
 
-export const aboutRoutes = createRoutes(pluginMetadata.pluginId, {
-  page: "/",
-});
+const ext = extensionScope(pluginMetadata);
+
 
 export const aboutPlugin = createFrontendPlugin({
   metadata: pluginMetadata,
@@ -16,16 +15,17 @@ export const aboutPlugin = createFrontendPlugin({
     {
       route: aboutRoutes.routes.page,
       load: () => import("./AboutPage").then((m) => ({ default: m.AboutPage })),
+      // Reachable by everyone, signed in or not (unlisted; the account menu links it).
+      gate: { public: true },
     },
   ],
   extensions: [
-    {
-      id: "about.user-menu.link",
-      slot: UserMenuItemsSlot,
-      // Sits below the appearance toggles, above Logout.
-      metadata: { priority: 40 },
+    ext.slot(UserMenuItemsSlot, {
+      id: "user-menu.link",
+      // Account menu order: Settings 10, Help 40, About 50, Sign out 100.
+      metadata: { priority: 50 },
       component: AboutMenuItem,
-    },
+    }),
   ],
 });
 

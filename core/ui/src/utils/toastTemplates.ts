@@ -45,3 +45,50 @@ export function toastError(
   const message = extractErrorMessage(error);
   toast.error(truncate(`${action}: ${message}`));
 }
+
+/** Options of {@link withToast}. */
+export interface WithToastOptions {
+  /** Shown on success (a verb phrase). Omit when the UI change is the feedback. */
+  ok?: string;
+  /** The action; the toast reads `"{fail}: {message}"`. */
+  fail: string;
+  /**
+   * Return true for an error the caller reports inline instead (for example a
+   * field-level validation message): no failure toast is shown for it.
+   */
+  suppress?: (error: unknown) => boolean;
+}
+
+/** Outcome of {@link withToast}. */
+export type WithToastResult<T> =
+  | { ok: true; value: T }
+  | { ok: false; error: unknown };
+
+/**
+ * withToast - await `promise` and report the outcome as a toast, for a flow
+ * that is not a single `useMutation` (several awaits, a non-oRPC call such as
+ * the auth client). A rejection shows `"{fail}: {message}"` (truncated to 100
+ * characters) and resolves `{ ok: false, error }`; success shows `ok` when
+ * given and resolves `{ ok: true, value }`. It never throws.
+ *
+ * ```ts
+ * const result = await withToast(toast, authClient.signUp.email(input), {
+ *   fail: "Registration failed",
+ * });
+ * if (result.ok) navigate("/");
+ * ```
+ */
+export async function withToast<T>(
+  toast: ToastApi,
+  promise: Promise<T>,
+  { ok, fail, suppress }: WithToastOptions,
+): Promise<WithToastResult<T>> {
+  try {
+    const value = await promise;
+    if (ok) toast.success(ok);
+    return { ok: true, value };
+  } catch (error) {
+    if (!suppress?.(error)) toastError(toast, fail, error);
+    return { ok: false, error };
+  }
+}

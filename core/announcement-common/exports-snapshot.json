@@ -1,0 +1,33 @@
+{
+  "package": "@checkstack/announcement-common",
+  "hasExportsMap": true,
+  "entryPoints": {
+    ".": {
+      "ANNOUNCEMENTS_WIDGET_ID": "const",
+      "ANNOUNCEMENT_UPDATED": "const",
+      "Announcement": "type",
+      "AnnouncementApi": "const",
+      "AnnouncementDisplayMode": "type",
+      "AnnouncementDisplayModeEnum": "const",
+      "AnnouncementSchema": "const",
+      "AnnouncementSeverity": "type",
+      "AnnouncementSeverityEnum": "const",
+      "AnnouncementVisibility": "type",
+      "AnnouncementVisibilityEnum": "const",
+      "AnnouncementsWidgetConfigSchema": "const",
+      "AnnouncementsWidgetDto": "type",
+      "AnnouncementsWidgetDtoSchema": "const",
+      "AnnouncementsWidgetItemDtoSchema": "const",
+      "CreateAnnouncementInputSchema": "const",
+      "UpdateAnnouncementInputSchema": "const",
+      "announcementAccess": "const",
+      "announcementCapabilities": "const",
+      "announcementContract": "const",
+      "announcementRoutes": "const",
+      "announcementSettingsPage": "const",
+      "announcementSeverityToKind": "function",
+      "pluginMetadata": "const"
+    }
+  },
+  "patterns": []
+}

@@ -1,62 +1,63 @@
 ---
 title: Catalog and dashboards
-description: The catalog is the inventory of systems you monitor; the dashboard is the aggregated overview that surfaces only the systems needing attention, via signals.
+description: How the catalog of systems, Home's triage list and dashboards fit together, and how problems from every feature reach the same place.
 ---
 
-The **catalog** is your inventory of what to monitor, and the **dashboard** is the at-a-glance overview built on top of it. The catalog answers "what do we run?"; the dashboard answers "what needs attention right now?". This page focuses on the dashboard and the signals that drive it; for how systems, groups, and dependencies are structured, see [Systems and groups](/checkstack/user-guide/concepts/systems-and-groups/).
+Three surfaces answer three different questions. The **catalog** (the **Systems** area) answers "what do we run?". **Home** answers "what needs attention right now?". **Dashboards** answer "how is this doing over time?". This page shows how they connect. Each has its own page with the details, linked below.
 
-## The catalog in one paragraph
+## The catalog
 
-The catalog holds your **systems** (the logical services you monitor), the **groups** that organise them, and the **dependencies** between them. A system is a logical unit, not a host or a pod: a database, an API, a worker, a third-party endpoint. Systems carry contacts and links so responders know who owns a service and where its runbook is, and dependencies record which systems rely on which. The catalog browse page lists everything by group with health rollups; [Systems and groups](/checkstack/user-guide/concepts/systems-and-groups/) covers all of that in depth.
+The catalog holds your **systems** (the logical services you monitor), the **groups** that organise them, the **environments** they run in, and the **dependencies** between them. A system is a logical unit, not a host or a pod: a database, an API, a worker, a third-party endpoint. Systems carry contacts and links so responders know who owns a service and where its runbook is.
 
-## The dashboard
+Open **Systems** (`/systems`) to browse every system, worst first, as a table or grouped with health rollups. Managers switch to **Configure** mode (`/systems?configure=1`) to add and edit systems. Everything else in Checkstack attaches to a system: health checks, SLOs, incidents, maintenance windows and dashboards. [Systems and groups](/checkstack/user-guide/concepts/systems-and-groups/) covers the catalog and the system page in depth.
 
-The dashboard is the landing page. It is built to show you the few systems that need attention rather than a wall of green:
+## Home: what needs attention
 
-- A **fleet header** summarises the whole estate: "all systems healthy", or how many need attention, broken into critical, degraded, and watch counts you can click to filter.
-- **Problem cards** show only the systems that currently have a signal. Each card lists that system's signals, worst first, each with a short detail and a link to the source (the incident, the SLO, the failing check, the dependency map).
-- An **all clear** state replaces the cards when nothing is wrong.
-- A **recent activity** feed streams the latest health-check runs as they complete, so you can see the platform is live and progressing.
+Home (`/`) is the landing page. It is a triage list: every current problem you can see, grouped by system and worst first, with **Acknowledge** and **Snooze**. Healthy systems fold into one line at the bottom, so a wall of green never hides the few systems that matter. See [Home](/checkstack/user-guide/concepts/home/).
 
-Healthy systems are deliberately absent from the problem list; their absence is the signal that they are fine.
+### Issues
 
-> [!TIP]
-> For a deep, hand-built view of one system (latency charts, SLO budgets, metric, log and trace panels), build a [system dashboard](/checkstack/user-guide/concepts/system-dashboards/).
->
-> The start page itself is a configurable dashboard: these sections are widgets you can rearrange, and you can make any dashboard your home page. See [your home dashboard](/checkstack/user-guide/concepts/system-dashboards/#your-home-dashboard).
+An **issue** is one piece of "needs attention" state that a feature reports about a system. Every monitoring feature contributes its own kind, and triage merges them per system.
 
-## Signals
-
-A **signal** is one piece of "needs attention" state that a feature reports about a system. Signals are the common language the dashboard speaks: every monitoring feature contributes its own, and the dashboard merges them per system.
-
-| Source | A signal means |
+| Source | An issue means |
 |--------|----------------|
-| [Health checks](/checkstack/user-guide/concepts/health-checks/) | One or more of the system's checks are failing or degraded. |
+| [Health checks](/checkstack/user-guide/concepts/health-checks/) | A check is failing or degraded, one issue per check and environment. |
 | [Incidents](/checkstack/user-guide/concepts/incidents/) | An incident is open against the system. |
 | [SLOs](/checkstack/user-guide/concepts/slo/) | An objective is breaching or its error budget is at risk. |
 | [Anomaly detection](/checkstack/user-guide/concepts/anomaly-detection/) | A metric is behaving unusually. |
 | Dependencies | An upstream system the system relies on has a problem. |
 | [Maintenances](/checkstack/user-guide/concepts/maintenances/) | A maintenance window is active for the system. |
+| Log, metric and trace streams | A linked stream shows an error spike or a failing scrape. |
+| [Automations](/checkstack/user-guide/concepts/automations/) | An automation run failed. |
 
-Each signal carries a tone (error, warning, or info), a label, a short detail, and usually a link to the page that explains it. The dashboard sorts problem systems by their worst tone, then by how many signals they have, then by how long they have been suffering, so the most urgent work is at the top.
+Each issue has a severity, a title, a short detail and usually a link to the page that explains it. Severity is about urgency in the list; a system's health status (healthy, degraded, unhealthy) is a separate vocabulary. A system can be healthy and still carry an issue, such as an active maintenance or an anomaly.
 
-> [!NOTE]
-> A signal's tone is about urgency on the dashboard; a system's health status (healthy / degraded / unhealthy) is a separate vocabulary. A system can be healthy yet still carry an info or warning signal, such as an active maintenance or an anomaly.
+### Dependency problems
 
-## Dependency problems on the dashboard
+Because the catalog records dependencies, a problem can surface on a system that is itself fine. When an upstream goes unhealthy, its dependents are folded under it ("Also affects 2 downstream systems") and, depending on the dependency's impact type, their own derived health can change too. You see the root cause and everything it drags down in one place. See [Systems and groups](/checkstack/user-guide/concepts/systems-and-groups/) for the dependency impact model.
 
-Because the catalog records dependencies, a problem can surface on a system that is itself fine. When an upstream a system depends on goes unhealthy, the dependent system gets a dependency signal ("upstream down" or "upstream degraded") and, depending on the dependency's impact type, its own derived health can change too. This is what "dependency-aware" means in practice: the dashboard shows you both the root cause and everything it is dragging down. See [Systems and groups](/checkstack/user-guide/concepts/systems-and-groups/) for the dependency impact model.
+### The assistant reads the same list
 
-## The assistant uses the same signals
+When you ask the assistant "what is wrong?", its `system_issues` tool reads the same triage list Home shows, so its answer matches what you see on screen and respects the same access limits.
 
-When you ask the chat assistant "what is wrong?" or "what needs attention?", it reads the same per-system signals the dashboard renders, aggregated across every source in one place, so its answer matches what you see on screen.
+## Dashboards
 
-## Planned maintenances on the dashboard
+Dashboards are grids of panels you build for the things you want to watch over time: latency and success rate, SLO budgets, metric, log and trace panels. Build them under **Explore > Dashboards** (`/dashboards`), or attach one to a system as its **Dashboards** tab. See [System dashboards](/checkstack/user-guide/concepts/system-dashboards/).
 
-Per-system signals are about what needs attention *now*, so a scheduled (future) maintenance is not a signal - the system isn't broken yet. But you still need to see that planned work is coming, so the dashboard also renders a "Planned maintenances" section: the soonest scheduled [maintenance](/checkstack/user-guide/concepts/maintenances/) windows (not yet started), each linking into its detail page. It renders nothing when there is nothing upcoming, so the dashboard stays calm. In-progress windows are surfaced separately as per-system signals; this section is the forward-looking companion. See [Maintenances](/checkstack/user-guide/concepts/maintenances/) for the full lifecycle.
+Below what needs attention, Home shows the dashboards you pinned. Nothing is pinned by default. See [Pin dashboards to Home](/checkstack/user-guide/concepts/system-dashboards/#pin-dashboards-to-home).
+
+The sections of the start page are also available as widgets you can place on any dashboard:
+
+- **System health**, the same triage groups as the Home list, as problem cards.
+- **Upcoming maintenance**, the soonest scheduled [maintenance](/checkstack/user-guide/concepts/maintenances/) windows that have not started yet. A scheduled window is not an issue (nothing is broken yet), so this widget is the forward-looking companion to the active-maintenance issues.
+- **Welcome**, **Announcements** and **Recent activity**, a feed of the latest health-check runs.
+
+## Who can see and change a dependency
+
+A dependency connects two systems, and both ends count. A team with any role on **either** system sees the dependency. Creating, editing or deleting one needs the Editor role on **both** systems (or the global dependency manage permission), because the edge changes what both systems depend on. The target picker when you connect two systems only offers systems you can change, and an edge you cannot change on both ends is shown read-only. If both systems are **Private**, the dependency is hidden from everyone without a team role on one of them. See [Teams and access](/checkstack/user-guide/concepts/teams-and-access/#attached-things-follow-the-system).
 
 ## Where to go next
 
-- **Catalog structure.** Read [Systems and groups](/checkstack/user-guide/concepts/systems-and-groups/) for systems, groups, and dependencies in depth.
-- **The signal sources.** See [Health checks](/checkstack/user-guide/concepts/health-checks/), [Incidents](/checkstack/user-guide/concepts/incidents/), [SLOs](/checkstack/user-guide/concepts/slo/), and [Anomaly detection](/checkstack/user-guide/concepts/anomaly-detection/).
-- **Act on a signal.** Use [Automations](/checkstack/user-guide/concepts/automations/) to react automatically.
+- [Home](/checkstack/user-guide/concepts/home/) for acknowledging, snoozing and scope.
+- [Systems and groups](/checkstack/user-guide/concepts/systems-and-groups/) for the catalog.
+- [System dashboards](/checkstack/user-guide/concepts/system-dashboards/) for building panels.

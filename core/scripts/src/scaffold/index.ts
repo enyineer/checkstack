@@ -6,9 +6,22 @@ export {
   type RewritablePackageJson,
   type RewriteResult,
 } from "./rewrite-workspace-versions";
+export type { PluginLayout } from "../utils/template";
 export { createWorkspaceMapResolver } from "./resolve-versions";
 export {
   scaffoldPlugin,
+  scaffoldPluginSet,
+  scaffoldSinglePackage,
+  PLUGIN_LAYOUTS,
+  SINGLE_PACKAGE_TEMPLATE_DIR,
+  type ScaffoldSinglePackageOptions,
+  writeMonorepoChangeset,
+  renderInitialChangeset,
+  PACKAGE_TYPES,
+  FULL_PLUGIN_TYPES,
+  type PackageType,
+  type ScaffoldPluginSetOptions,
+  type ScaffoldPluginSetResult,
   scaffoldStandaloneRoot,
   refreshMonorepoReferences,
   resolveTargetDir,

@@ -1,14 +1,9 @@
 import React from "react";
-import {
-  useApi,
-  accessApiRef,
-  usePluginClient,
-} from "@checkstack/frontend-api";
+import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import { useSignal } from "@checkstack/signal-frontend";
 import {
   QueueApi,
   QUEUE_LAG_CHANGED,
-  queueAccess,
   type LagSeverity,
 } from "@checkstack/queue-common";
 import { Alert, AlertTitle, AlertDescription } from "@checkstack/ui";
@@ -21,27 +16,19 @@ interface QueueLagAlertProps {
 
 /**
  * Displays a warning alert when queue is lagging (high pending jobs).
- * Uses signal for real-time updates + initial fetch via useQuery.
+ * Uses signal for real-time updates + an initial gated read of the lag status
+ * (gated on the queue settings read rule, so a caller without it sees nothing).
  */
 export const QueueLagAlert: React.FC<QueueLagAlertProps> = ({
   requireAccess = true,
 }) => {
-  const accessApi = useApi(accessApiRef);
   const queueClient = usePluginClient(QueueApi);
 
-  // Check access if required
-  const { allowed, loading: accessLoading } = accessApi.useAccess(
-    queueAccess.settings.read
-  );
-
-  // Fetch lag status via useQuery
-  const { data: lagStatus, isLoading } = queueClient.getLagStatus.useQuery(
-    undefined,
-    {
-      enabled: !requireAccess || allowed,
-      staleTime: 30_000, // Cache for 30 seconds
-    }
-  );
+  // The read is gated on the queue settings read rule.
+  const lag = queueClient.getLagStatus.useGatedQuery(undefined, {
+    staleTime: 30_000, // Cache for 30 seconds
+  });
+  const lagStatus = readyData(lag);
 
   // State for real-time updates via signal
   const [signalData, setSignalData] = React.useState<
@@ -62,11 +49,11 @@ export const QueueLagAlert: React.FC<QueueLagAlertProps> = ({
   const severity = signalData?.severity ?? lagStatus?.severity ?? "none";
 
   // Don't render if loading, no access, or no lag
-  if (isLoading || accessLoading) {
+  if (lag.state === "loading") {
     return;
   }
 
-  if (requireAccess && !allowed) {
+  if (requireAccess && lag.state === "denied") {
     return;
   }
 

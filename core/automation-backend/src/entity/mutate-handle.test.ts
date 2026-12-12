@@ -17,6 +17,7 @@
  *   - run-originated writes are masked;
  *   - `get` / `getMany` route to the plugin `read`.
  */
+import { entityKind } from "@checkstack/common";
 import { describe, it, expect } from "bun:test";
 import { z } from "zod";
 import { SYSTEM_ACTOR } from "@checkstack/common";
@@ -75,7 +76,7 @@ function setup(opts?: { secretValues?: string[]; runId?: string }) {
   const plugin = fakePluginStore();
   // PLUGIN-BACKED kind: `read` points at the plugin's own map.
   const handle = createEntityHandle<Satellite>({
-    kind: "satellite-connection",
+    kind: entityKind("satellite-connection"),
     schema: satelliteSchema,
     store,
     emitter,
@@ -310,7 +311,7 @@ describe("Model B — masking run-originated writes", () => {
     secretRegistry.register("run-1", ["s3cr3t"]);
     const rows = new Map<string, WithMetadata>();
     const handle = createEntityHandle<WithMetadata>({
-      kind: "catalog-system",
+      kind: entityKind("catalog-system"),
       schema: metadataSchema,
       store,
       emitter,

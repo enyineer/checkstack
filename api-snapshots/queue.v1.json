@@ -1,0 +1,344 @@
+{
+  "pluginId": "queue",
+  "procedures": {
+    "getConfiguration": {
+      "input": null,
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "config": {
+            "additionalProperties": {},
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "pluginId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "pluginId",
+          "config"
+        ],
+        "type": "object"
+      }
+    },
+    "getLagStatus": {
+      "input": null,
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "pending": {
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "severity": {
+            "enum": [
+              "none",
+              "warning",
+              "critical"
+            ],
+            "type": "string"
+          },
+          "thresholds": {
+            "additionalProperties": false,
+            "properties": {
+              "criticalThreshold": {
+                "maximum": 10000000,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "warningThreshold": {
+                "maximum": 10000000,
+                "minimum": 1,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "warningThreshold",
+              "criticalThreshold"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "pending",
+          "severity",
+          "thresholds"
+        ],
+        "type": "object"
+      }
+    },
+    "getPlugins": {
+      "input": null,
+      "operationType": "query",
+      "output": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "configSchema": {
+              "additionalProperties": {},
+              "propertyNames": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            "configVersion": {
+              "type": "number"
+            },
+            "displayName": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "displayName",
+            "configVersion",
+            "configSchema"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      }
+    },
+    "getStats": {
+      "input": null,
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "completed": {
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "failed": {
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "pending": {
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "processing": {
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "scope": {
+            "enum": [
+              "instance",
+              "cluster"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "pending",
+          "processing",
+          "completed",
+          "failed",
+          "scope"
+        ],
+        "type": "object"
+      }
+    },
+    "listJobs": {
+      "input": {
+        "properties": {
+          "limit": {
+            "maximum": 200,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "offset": {
+            "maximum": 1000000,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "state": {
+            "enum": [
+              "pending",
+              "waiting",
+              "active",
+              "delayed",
+              "completed",
+              "failed"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "state"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "hasMore": {
+            "type": "boolean"
+          },
+          "items": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "attempts": {
+                  "maximum": 9007199254740991,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "enqueuedAt": {},
+                "failedReason": {
+                  "type": "string"
+                },
+                "finishedAt": {},
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "nextRunAt": {},
+                "recurring": {
+                  "type": "boolean"
+                },
+                "startedAt": {},
+                "state": {
+                  "enum": [
+                    "pending",
+                    "waiting",
+                    "active",
+                    "delayed",
+                    "completed",
+                    "failed"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "state",
+                "enqueuedAt",
+                "attempts"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "total": {
+            "anyOf": [
+              {
+                "maximum": 9007199254740991,
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "hasMore"
+        ],
+        "type": "object"
+      }
+    },
+    "updateConfiguration": {
+      "input": {
+        "properties": {
+          "config": {
+            "additionalProperties": {},
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "pluginId": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "pluginId",
+          "config"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "config": {
+            "additionalProperties": {},
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "pluginId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "pluginId",
+          "config"
+        ],
+        "type": "object"
+      }
+    },
+    "updateLagThresholds": {
+      "input": {
+        "properties": {
+          "criticalThreshold": {
+            "maximum": 10000000,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "warningThreshold": {
+            "maximum": 10000000,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "criticalThreshold": {
+            "maximum": 10000000,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "warningThreshold": {
+            "maximum": 10000000,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "warningThreshold",
+          "criticalThreshold"
+        ],
+        "type": "object"
+      }
+    }
+  },
+  "version": 1
+}

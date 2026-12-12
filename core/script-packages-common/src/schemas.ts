@@ -53,9 +53,12 @@ export type PackageSpec = z.infer<typeof PackageSpecSchema>;
 
 /** Input for `searchPackages`: a partial package-name query. */
 export const SearchPackagesInputSchema = z.object({
-  text: z.string().min(1).max(214),
+  text: z
+    .string()
+    .min(1)
+    .max(214)
+    .describe("Partial package name to search the registry for."),
 });
-export type SearchPackagesInput = z.infer<typeof SearchPackagesInputSchema>;
 
 /**
  * One live search hit. `version` is relaxed to a plain string in the OUTPUT
@@ -73,24 +76,17 @@ export type PackageSearchHit = z.infer<typeof PackageSearchHitSchema>;
 export const SearchPackagesOutputSchema = z.object({
   items: z.array(PackageSearchHitSchema),
 });
-export type SearchPackagesOutput = z.infer<typeof SearchPackagesOutputSchema>;
 
 /** Input for `getPackageVersions`: an exact (optionally scoped) package name. */
 export const GetPackageVersionsInputSchema = z.object({
-  name: PackageNameSchema,
+  name: PackageNameSchema.describe("Exact (optionally scoped) package name."),
 });
-export type GetPackageVersionsInput = z.infer<
-  typeof GetPackageVersionsInputSchema
->;
 
 /** Versions newest-first plus dist-tags (e.g. `latest`). Versions relaxed. */
 export const GetPackageVersionsOutputSchema = z.object({
   versions: z.array(z.string()),
   distTags: z.record(z.string(), z.string()).optional(),
 });
-export type GetPackageVersionsOutput = z.infer<
-  typeof GetPackageVersionsOutputSchema
->;
 
 // ─── Registry config ─────────────────────────────────────────────────────
 
@@ -98,10 +94,10 @@ export type GetPackageVersionsOutput = z.infer<
 export const ScopedRegistrySchema = z.object({
   scope: z
     .string()
+    .max(214)
     .regex(/^@[a-z0-9-~][a-z0-9-._~]*$/, "Scope must look like @acme"),
-  registryUrl: z.string().url(),
+  registryUrl: z.string().max(2000).url(),
 });
-export type ScopedRegistry = z.infer<typeof ScopedRegistrySchema>;
 
 /**
  * Registry configuration rendered to `.npmrc` at install time. The auth
@@ -124,18 +120,30 @@ export type RegistryConfig = z.infer<typeof RegistryConfigSchema>;
 
 /** Input for `setRegistryConfig`. The token is write-only. */
 export const SetRegistryConfigInputSchema = z.object({
-  registryUrl: z.string().url(),
-  scopedRegistries: z.array(ScopedRegistrySchema).default([]),
-  ignoreScripts: z.boolean().default(true),
+  registryUrl: z
+    .string()
+    .url()
+    .max(2000)
+    .describe("URL of the npm registry packages are installed from."),
+  scopedRegistries: z
+    .array(ScopedRegistrySchema)
+    .max(50)
+    .default([])
+    .describe("Per-scope registry overrides, for example @acme."),
+  ignoreScripts: z
+    .boolean()
+    .default(true)
+    .describe("Skip package install scripts. Keep true unless a package needs them."),
   /**
    * New auth token. Omit to leave the existing secret untouched; pass an
    * empty string to clear it. Never echoed back.
    */
-  authToken: z.string().optional(),
+  authToken: z
+    .string()
+    .max(4096)
+    .optional()
+    .describe("Registry auth token, write-only. Empty string clears it."),
 });
-export type SetRegistryConfigInput = z.infer<
-  typeof SetRegistryConfigInputSchema
->;
 
 // ─── Lockfile manifest ─────────────────────────────────────────────────────
 
@@ -237,7 +245,6 @@ export const PackageTypeFileSchema = z.object({
   /** Verbatim file content. */
   content: z.string(),
 });
-export type PackageTypeFile = z.infer<typeof PackageTypeFileSchema>;
 
 /**
  * The declaration-file closure for ONE requested specifier, resolved against
@@ -270,12 +277,14 @@ export const SizeCapConfigSchema = z.object({
     .number()
     .int()
     .positive()
-    .default(150 * 1024 * 1024),
+    .default(150 * 1024 * 1024)
+    .describe("Installed size in bytes above which a warning is shown."),
   blockBytes: z
     .number()
     .int()
     .positive()
-    .default(300 * 1024 * 1024),
+    .default(300 * 1024 * 1024)
+    .describe("Installed size in bytes above which an install is refused."),
 });
 export type SizeCapConfig = z.infer<typeof SizeCapConfigSchema>;
 
@@ -371,10 +380,10 @@ export const AUDIT_SEVERITY_RANK: Record<AuditSeverity, number> = {
 };
 
 /**
- * Severities that trigger a notification to `script-packages.manage`
- * holders. ALL severities are RECORDED regardless; this gate is only for
- * the (potentially noisy) notification path. Locked product decision:
- * notify on medium (moderate) + high + critical.
+ * Severities that open a "Script package vulnerability" problem (which
+ * notifies `script-packages.manage` holders). ALL severities are RECORDED
+ * regardless; this gate is only for the problem/notification path. Locked
+ * product decision: medium (moderate) + high + critical.
  */
 export const AUDIT_NOTIFY_THRESHOLD: AuditSeverity = "moderate";
 
@@ -427,7 +436,6 @@ export const AuditReportSchema = z.object({
   state: AuditStateSchema,
   advisories: z.array(AuditAdvisorySchema),
 });
-export type AuditReport = z.infer<typeof AuditReportSchema>;
 
 /**
  * Result of triggering an on-demand audit. `ran: false` with a `reason`
@@ -441,7 +449,7 @@ export const AuditRunSummarySchema = z.object({
   lockfileHash: z.string().nullable(),
   /** Advisories found in this pass (all severities). */
   total: z.number().int().nonnegative(),
-  /** Newly-appeared / escalated advisories at or above the notify threshold. */
+  /** Advisories at or above the notify threshold, reported as problems. */
   notified: z.number().int().nonnegative(),
 });
 export type AuditRunSummary = z.infer<typeof AuditRunSummarySchema>;

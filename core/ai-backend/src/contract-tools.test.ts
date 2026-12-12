@@ -1,25 +1,27 @@
+import { mintToolName } from "@checkstack/common";
 import { describe, expect, test } from "bun:test";
 import { z } from "zod";
-import { access, proc } from "@checkstack/common";
+import { defineAccessRule, defineAiToolRef, proc } from "@checkstack/common";
 import { createAiToolRegistry, type RegisteredAiTool } from "./tool-registry";
 import { createContractToolSync } from "./contract-tools";
 import { serializeTool } from "./serializer";
 import { describeMcpTool } from "./mcp/tool-descriptor";
 
-const incidentRead = access("incident", "read", "View incidents", {
-  pluginId: "incident",
-});
+const incidentRead = defineAccessRule({ pluginId: "incident" }, { resource: "incident", level: "read", description: "View incidents" });
+
+const refOf = (name: string) =>
+  defineAiToolRef({ pluginId: name.split(".")[0], name: name.split(".")[1] });
 
 const listIncidents = proc({
-  operationType: "query",
   userType: "authenticated",
+  docs: { summary: "Test procedure" },
   access: [incidentRead],
   ai: { effect: "read", description: "List incidents.", name: "incident.list" },
 }).input(z.object({}));
 
 const getIncident = proc({
-  operationType: "query",
   userType: "authenticated",
+  docs: { summary: "Test procedure" },
   access: [incidentRead],
   ai: {
     effect: "read",
@@ -28,8 +30,8 @@ const getIncident = proc({
 }).input(z.object({ id: z.string() }));
 
 const deleteIncident = proc({
-  operationType: "mutation",
   userType: "authenticated",
+  docs: { summary: "Test procedure" },
   access: [incidentRead],
   ai: { effect: "destructive", description: "Delete an incident." },
 }).input(z.object({ id: z.string() }));
@@ -58,8 +60,8 @@ function setup(initial: Record<string, Record<string, unknown>>) {
 }
 
 const listRuns = proc({
-  operationType: "query",
   userType: "authenticated",
+  docs: { summary: "Test procedure" },
   access: [incidentRead],
   ai: { effect: "read", description: "List runs." },
 })
@@ -76,7 +78,7 @@ describe("projected tool input schemas", () => {
   test("do not advertise defaulted fields as required (strict MCP clients)", () => {
     const { registry, sync } = setup({ incident: { listRuns } });
     sync.sync();
-    const tool = registry.getTool("incident_listRuns");
+    const tool = registry.findTool("incident_listRuns");
     expect(tool).toBeDefined();
     if (!tool) return;
     // Both transports' descriptors: the serializer and the MCP tools/list entry.
@@ -107,10 +109,10 @@ describe("createContractToolSync", () => {
       "incident_getIncident",
       "incident_list",
     ]);
-    const list = registry.getTool("incident_list");
+    const list = registry.findTool("incident_list");
     expect(list?.effect).toBe("read");
     expect(list?.requiredAccessRules).toEqual(["incident.incident.read"]);
-    expect(registry.getTool("incident_deleteIncident")?.effect).toBe(
+    expect(registry.findTool("incident_deleteIncident")?.effect).toBe(
       "destructive",
     );
   });
@@ -119,11 +121,11 @@ describe("createContractToolSync", () => {
     const { registry, sync } = setup({ incident: { listIncidents, getIncident } });
     const report = sync.sync();
     expect(report.unresolvedPlaceholders).toEqual([]);
-    expect(registry.getTool("incident_getIncident")?.description).toBe(
+    expect(registry.findTool("incident_getIncident")?.description).toBe(
       "Get one incident. Ids come from incident_list.",
     );
     // The default name still resolves although the tool overrides its name.
-    expect(registry.resolveName("incident.listIncidents")).toBe("incident_list");
+    expect(registry.resolveName("incident.listIncidents")).toBe(mintToolName("incident_list"));
   });
 
   test("is idempotent: an unchanged contract map registers nothing new", () => {
@@ -141,38 +143,38 @@ describe("createContractToolSync", () => {
     contracts.set("billing", {
       listInvoices: proc({
     access: [],
-        operationType: "query",
         userType: "user",
+        docs: { summary: "Test procedure" },
         ai: { effect: "read", description: "List invoices." },
       }),
     });
     expect(sync.sync().registered).toEqual(["billing_listInvoices"]);
-    expect(registry.hasTool("billing_listInvoices")).toBe(true);
+    expect(registry.hasTool(mintToolName("billing_listInvoices"))).toBe(true);
 
     contracts.delete("billing");
     const removed = sync.sync();
     expect(removed.removed).toEqual(["billing_listInvoices"]);
-    expect(registry.hasTool("billing_listInvoices")).toBe(false);
-    expect(registry.hasTool("incident_list")).toBe(true);
+    expect(registry.hasTool(mintToolName("billing_listInvoices"))).toBe(false);
+    expect(registry.hasTool(mintToolName("incident_list"))).toBe(true);
   });
 
   test("a contract procedure is re-registered when its plugin is reloaded", () => {
     const { contracts, registry, sync } = setup({ incident: { listIncidents } });
     sync.sync();
-    const before = registry.getTool("incident_list");
+    const before = registry.findTool("incident_list");
 
     const reloaded = proc({
     access: [],
-      operationType: "query",
       userType: "authenticated",
+      docs: { summary: "Test procedure" },
       ai: { effect: "read", description: "New text.", name: "incident.list" },
     });
     contracts.set("incident", { listIncidents: reloaded });
     const report = sync.sync();
 
     expect(report.registered).toEqual(["incident_list"]);
-    expect(registry.getTool("incident_list")?.description).toBe("New text.");
-    expect(registry.getTool("incident_list")).not.toBe(before);
+    expect(registry.findTool("incident_list")?.description).toBe("New text.");
+    expect(registry.findTool("incident_list")).not.toBe(before);
   });
 
   test("never overwrites a hand-authored tool: the clash is reported", () => {
@@ -182,22 +184,24 @@ describe("createContractToolSync", () => {
 
     expect(report.registered).toEqual([]);
     expect(report.invalid[0]?.reason).toContain("clashes with a hand-authored");
-    expect(registry.getTool("incident_list")?.description).toBe("hand-authored");
+    expect(registry.findTool("incident_list")?.description).toBe("hand-authored");
     expect(errors.length).toBeGreaterThan(0);
   });
 
-  test("coveredBy must name a registered hand-authored tool", () => {
+  test("handTool must name a registered hand-authored tool", () => {
     const covered = proc({
     access: [],
       operationType: "mutation",
       userType: "authenticated",
-      ai: { coveredBy: "automation.propose" },
+      docs: { summary: "Test procedure" },
+      ai: { handTool: refOf("automation.propose") },
     });
     const dangling = proc({
     access: [],
       operationType: "mutation",
       userType: "authenticated",
-      ai: { coveredBy: "automation.ghost" },
+      docs: { summary: "Test procedure" },
+      ai: { handTool: refOf("automation.ghost") },
     });
     const { registry, sync, errors } = setup({
       automation: { covered, dangling },
@@ -206,11 +210,11 @@ describe("createContractToolSync", () => {
 
     const report = sync.sync();
 
-    expect(report.danglingCoveredBy).toEqual([
+    expect(report.danglingHandTools).toEqual([
       {
         pluginId: "automation",
         procedureKey: "dangling",
-        coveredBy: "automation.ghost",
+        handTool: "automation.ghost",
       },
     ]);
     expect(errors.some((message) => message.includes("automation.ghost"))).toBe(
@@ -223,12 +227,13 @@ describe("createContractToolSync", () => {
       access: [],
       operationType: "mutation",
       userType: "authenticated",
-      ai: { coveredBy: "automation.propose" },
+      docs: { summary: "Test procedure" },
+      ai: { handTool: refOf("automation.propose") },
     });
     const user = proc({
       access: [],
-      operationType: "query",
       userType: "authenticated",
+      docs: { summary: "Test procedure" },
       ai: {
         effect: "read",
         description: "Use {{tool:automation.createAutomation}} to write.",
@@ -243,9 +248,9 @@ describe("createContractToolSync", () => {
 
     expect(report.unresolvedPlaceholders).toEqual([]);
     expect(registry.resolveName("automation.createAutomation")).toBe(
-      "automation_propose",
+      mintToolName("automation_propose"),
     );
-    expect(registry.getTool("automation_user")?.description).toBe(
+    expect(registry.findTool("automation_user")?.description).toBe(
       "Use automation_propose to write.",
     );
 
@@ -255,22 +260,23 @@ describe("createContractToolSync", () => {
     expect(registry.resolveName("automation.createAutomation")).toBeUndefined();
   });
 
-  test("a projected tool cannot satisfy coveredBy (it must be hand-authored)", () => {
+  test("a projected tool cannot satisfy handTool (it must be hand-authored)", () => {
     const covered = proc({
     access: [],
       operationType: "mutation",
       userType: "authenticated",
-      ai: { coveredBy: "incident.list" },
+      docs: { summary: "Test procedure" },
+      ai: { handTool: refOf("incident.list") },
     });
     const { sync } = setup({ incident: { listIncidents, covered } });
-    expect(sync.sync().danglingCoveredBy).toHaveLength(1);
+    expect(sync.sync().danglingHandTools).toHaveLength(1);
   });
 
   test("reports a description that references an unknown tool", () => {
     const broken = proc({
     access: [],
-      operationType: "query",
       userType: "authenticated",
+      docs: { summary: "Test procedure" },
       ai: { effect: "read", description: "See {{tool:ghost.tool}}." },
     });
     const { sync, errors } = setup({ incident: { broken } });

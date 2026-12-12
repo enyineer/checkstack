@@ -6,26 +6,26 @@ import {
 } from "@checkstack/test-utils-frontend/playwright";
 
 /**
- * The left tab-rail entry ("Queue"), scoped to the tab-rail nav so it never
- * collides with a same-named column-header sort button in the Queue runtime
- * data table (the "Queue" column header is now a sortable button).
+ * A section tab of the settings page ("Queue"). The section tabs are the first
+ * tablist on the page; scoping to it keeps the locator from colliding with the
+ * job-state sub-tabs or the "Queue" column-header sort button in the Queue
+ * runtime data table.
  */
 const infraTab = (page: Page, name: string): Locator =>
   page
-    .getByRole("navigation", { name: "Infrastructure settings" })
-    .getByRole("button", { name, exact: true });
+    .getByRole("tablist", { name: "Tabs" })
+    .first()
+    .getByRole("tab", { name, exact: true });
 
 /**
  * Queue admin area E2E.
  *
- * The queue has NO route of its own: `core/queue-frontend` contributes a
- * "Queue" tab into the `InfrastructureTabsSlot`, so the admin surface lives
- * inside the Infrastructure Settings shell at `/infrastructure/config`
- * (verified: `infrastructureRoutes` = `createRoutes("infrastructure", { config:
- * "/config" })`, prefixed to `/infrastructure/config`). Queue is the
- * lowest-order tab (order 10), so it is the default active tab.
+ * `core/queue-frontend` owns Settings > Queue and cache
+ * (`/settings/queue-and-cache`, `queueRoutes.routes.settings`; the old
+ * infrastructure URL redirects). Queue is the first section, so it is the
+ * default active tab.
  *
- * The tab stacks two sub-sections (see `QueueInfrastructureTab`):
+ * The section stacks two parts (see `QueueAndCachePage`):
  *  - `QueueRuntimePanel`: an observability view — instance-scope banner,
  *    aggregated count tiles, and a job-state sub-tab table.
  *  - `QueueConfigTab`: provider selection + tuning guidance.
@@ -48,7 +48,7 @@ const infraTab = (page: Page, name: string): Locator =>
 test.describe.configure({ mode: "serial" });
 
 const NAV_TIMEOUT = 30_000;
-const CONFIG_ROUTE = "/infrastructure/config";
+const CONFIG_ROUTE = "/settings/queue-and-cache";
 
 test.describe("Queue admin area", () => {
   test("opens the Queue runtime panel from the infrastructure shell", async ({
@@ -58,19 +58,19 @@ test.describe("Queue admin area", () => {
 
     // The shell mounted (PageHeader renders the title as a heading).
     await expect(
-      page.getByRole("heading", { name: "Infrastructure Settings" }),
+      page.getByRole("heading", { name: "Queue and cache" }),
     ).toBeVisible({ timeout: NAV_TIMEOUT });
 
     // Queue is the default active tab, but click it explicitly so this test
     // does not depend on tab-ordering staying at order 10. The left-nav entry
     // is a plain button whose accessible name is exactly "Queue" (label +
-    // icon); `exact` keeps it from matching "Queue Runtime"/"Queue
+    // icon); `exact` keeps it from matching "Queue runtime"/"Queue
     // Configuration" headings under substring rules.
     await infraTab(page, "Queue").click();
 
     // Runtime panel header (CardTitle -> <h3>).
     await expect(
-      page.getByRole("heading", { name: "Queue Runtime" }),
+      page.getByRole("heading", { name: "Queue runtime" }),
     ).toBeVisible();
     // Its description is static copy that pins the live-refresh contract.
     await expect(
@@ -88,11 +88,11 @@ test.describe("Queue admin area", () => {
   }) => {
     await page.goto(CONFIG_ROUTE, { waitUntil: "domcontentloaded" });
     await expect(
-      page.getByRole("heading", { name: "Infrastructure Settings" }),
+      page.getByRole("heading", { name: "Queue and cache" }),
     ).toBeVisible({ timeout: NAV_TIMEOUT });
     await infraTab(page, "Queue").click();
     await expect(
-      page.getByRole("heading", { name: "Queue Runtime" }),
+      page.getByRole("heading", { name: "Queue runtime" }),
     ).toBeVisible();
 
     // The default in-memory queue reports an "instance" scope, so the
@@ -114,11 +114,11 @@ test.describe("Queue admin area", () => {
   test("the job-state sub-tabs render their listings", async ({ page }) => {
     await page.goto(CONFIG_ROUTE, { waitUntil: "domcontentloaded" });
     await expect(
-      page.getByRole("heading", { name: "Infrastructure Settings" }),
+      page.getByRole("heading", { name: "Queue and cache" }),
     ).toBeVisible({ timeout: NAV_TIMEOUT });
     await infraTab(page, "Queue").click();
     await expect(
-      page.getByRole("heading", { name: "Queue Runtime" }),
+      page.getByRole("heading", { name: "Queue runtime" }),
     ).toBeVisible();
 
     // Pending is the default sub-tab. The platform self-registers recurring
@@ -154,22 +154,22 @@ test.describe("Queue admin area", () => {
   }) => {
     await page.goto(CONFIG_ROUTE, { waitUntil: "domcontentloaded" });
     await expect(
-      page.getByRole("heading", { name: "Infrastructure Settings" }),
+      page.getByRole("heading", { name: "Queue and cache" }),
     ).toBeVisible({ timeout: NAV_TIMEOUT });
     await infraTab(page, "Queue").click();
 
     // The Configuration sub-section is stacked below the runtime panel inside
     // the same Queue tab.
     await expect(
-      page.getByRole("heading", { name: "Queue Configuration" }),
+      page.getByRole("heading", { name: "Queue configuration" }),
     ).toBeVisible();
     await expect(
-      page.getByRole("button", { name: "Save Configuration" }),
+      page.getByRole("button", { name: "Save configuration" }),
     ).toBeVisible();
 
     // The static performance-tuning guidance card is always present.
     await expect(
-      page.getByRole("heading", { name: "Performance Tuning" }),
+      page.getByRole("heading", { name: "Performance tuning" }),
     ).toBeVisible();
   });
 });

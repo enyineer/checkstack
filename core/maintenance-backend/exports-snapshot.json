@@ -1,0 +1,10 @@
+{
+  "package": "@checkstack/maintenance-backend",
+  "hasExportsMap": false,
+  "entryPoints": {
+    ".": {
+      "default": "const"
+    }
+  },
+  "patterns": []
+}

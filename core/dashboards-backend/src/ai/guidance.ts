@@ -8,8 +8,11 @@ import type { AiGuidanceSection } from "@checkstack/ai-backend";
  */
 export const DASHBOARD_BUILDING_INSTRUCTION =
   "To build or change a dashboard, discover first, then draft, then propose. " +
-  "1) Discover: call {{tool:dashboards.getBuildingBlocks}} for the panel types, " +
-  "data sources (with their query fields and example queries) and widgets. " +
+  "1) Discover: call {{tool:dashboards.getBuildingBlocks}} for an overview of " +
+  "the panel types, data sources and widgets, then call it again with " +
+  "dataSourceId for each data source you use (its query schema, an example and " +
+  "how to find its ids) and with visualization for any panel type whose " +
+  "options you set. " +
   "Resolve the system with {{tool:catalog.listSystems}}, then find what it " +
   "actually has: checks via {{tool:healthcheck.listSystemChecks}}, metric " +
   "streams via {{tool:metricstream.listStreamsForSystem}} and metric names via " +
@@ -25,7 +28,11 @@ export const DASHBOARD_BUILDING_INSTRUCTION =
   'Section header panel ("dashboards.section", w 24, h 2, the title is the ' +
   "heading). Give every panel a short title that says what it shows, set " +
   'units (ms, percent) and use style "bars" for counts and "line" for ' +
-  "measurements. Prefer fewer, meaningful panels over one per metric. Panels " +
+  "measurements. Thresholds colour a value by status: ok = up, warn = " +
+  "degraded, down = down, muted = neutral (no status); colour is only for " +
+  "status, so leave thresholds off for a plain measurement. Bar gauges draw " +
+  "segmented bars (one flat segment per threshold band) by default. " +
+  "Prefer fewer, meaningful panels over one per metric. Panels " +
   "sit on a 24-column grid, must not overlap and must fit (x + w <= 24). " +
   "3) Propose with {{tool:dashboards.propose}}. It validates the draft and " +
   "returns every problem at once; fix them all and propose again. The " +
@@ -40,11 +47,21 @@ export const DASHBOARD_BUILDING_INSTRUCTION =
   "To edit a dashboard, find it with {{tool:dashboards.listDashboards}}, read " +
   "it with {{tool:dashboards.getDashboard}}, change the panel list and pass " +
   "dashboardId with the complete new panel list, keeping the ids of panels you " +
-  "did not change. A system dashboard sets systemId once; a global or home " +
+  "did not change. A system dashboard sets systemId once; a global " +
   "dashboard omits it and sets systemId on each query, and may use widgets " +
-  "(type dashboards.widget). To make a dashboard the start page use " +
-  "{{tool:dashboards.setMyHomeDashboard}} (just for the operator) or " +
-  "{{tool:dashboards.setGlobalHomeDashboard}} (for everyone).";
+  "(type dashboards.widget). Home shows no dashboard by default: to show " +
+  "dashboards on the start page below what needs attention, pin them. Read " +
+  "the current pins with {{tool:dashboards.getHomePins}}, then pass the " +
+  "complete ordered list to {{tool:dashboards.setMyHomePins}} (just for the " +
+  "operator) or {{tool:dashboards.setGlobalHomePins}} (the default for everyone " +
+  "who has not pinned their own); both replace the list, so keep the pins " +
+  "you did not mean to remove. " +
+  "Before you publish a dashboard publicly (visibility public), run " +
+  "{{tool:dashboards.getPublicAccessGaps}} with the data source ids its panels " +
+  "use: panels are queried as the visitor, so a data source the Anonymous role " +
+  "may not use shows an empty panel to guests. The result names the missing " +
+  "capability; tell the operator (a role admin grants it on the Anonymous role) " +
+  "rather than granting it yourself, and drop panels that guests must not see.";
 
 /** The tools whose availability makes the dashboard playbook relevant. */
 export const DASHBOARD_BUILDING_TOOLS = [
@@ -57,7 +74,7 @@ export function buildDashboardsGuidance(): AiGuidanceSection[] {
   return [
     {
       id: "building-dashboards",
-      title: "Building dashboards",
+      title: "Dashboards",
       body: DASHBOARD_BUILDING_INSTRUCTION,
       tools: DASHBOARD_BUILDING_TOOLS,
     },

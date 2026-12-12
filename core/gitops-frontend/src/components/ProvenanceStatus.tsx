@@ -1,92 +1,109 @@
-import { usePluginClient, useApi, accessApiRef } from "@checkstack/frontend-api";
-import { GitOpsApi, gitopsAccess } from "@checkstack/gitops-common";
+import {
+  accessApiRef,
+  readyData,
+  useApi,
+  usePluginClient,
+} from "@checkstack/frontend-api";
+import type { StatusOrNeutral } from "@checkstack/common";
+import {
+  GitOpsApi,
+  gitopsAccess,
+  provenanceStatusToKind,
+} from "@checkstack/gitops-common";
 import type { Provenance } from "@checkstack/gitops-common";
 import {
+  Button,
   Card,
+  CardContent,
   CardHeader,
   CardHeaderRow,
   CardTitle,
-  CardContent,
-  Button,
-  EmptyState,
-  ConfirmationModal,
-  useToast,
-  toastError,
-  toastSuccess,
-  usePerformance,
   cn,
+  EmptyState,
+  KpiValue,
+  QueryErrorState,
+  StatusBadge,
+  useConfirm,
+  usePerformance,
 } from "@checkstack/ui";
-import type { LucideIcon } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { computePagerState, offsetAfterEmptyPage } from "./listPager.logic";
 import { CheckCircle, AlertTriangle, XCircle, Trash2, X } from "lucide-react";
-import { toneStyles, cardSurface, type GitOpsTone } from "./statusTone";
 
 /**
- * Map a provenance status to the colorblind-safe status triad tone. Status is
- * multi-encoded everywhere it appears (icon + dot + text label + accent
- * stripe), never color alone.
- */
-const STATUS_TONE: Record<Provenance["status"], GitOpsTone> = {
-  synced: "ok",
-  error: "down",
-  orphaned: "warn",
-};
-
-/**
- * A single number-led summary tile for the Sync Status grid: a hero count, a
- * demoted caption, a corner icon at reduced opacity, and a left accent stripe
- * keyed to the tile's signal. A zero count is dimmed so non-zero error/orphan
- * counts visually pop.
+ * A single number-led summary tile for the Sync Status grid: a hero count with
+ * a status-coloured label. A zero count reads as neutral so non-zero
+ * error/orphan counts stand out. Status is carried by the glyph + label, never
+ * colour alone.
  */
 const SummaryStat = ({
   count,
   label,
-  tone,
-  icon: Icon,
+  status,
   animate,
 }: {
   count: number;
   label: string;
-  tone: GitOpsTone;
-  icon: LucideIcon;
+  status: StatusOrNeutral;
   animate: boolean;
 }) => {
-  const styles = toneStyles[tone];
   const isZero = count === 0;
   return (
     <div
       className={cn(
-        cardSurface,
-        "p-[var(--d-pad)] transition-all",
+        "rounded-lg border border-border bg-card p-[var(--d-pad)]",
         animate && "animate-in fade-in duration-300",
       )}
     >
-      <span
-        className={cn(
-          "absolute inset-y-0 left-0 w-1",
-          styles.accent,
-          isZero && "opacity-40",
-        )}
-        aria-hidden
-      />
-      <Icon
-        className={cn(
-          "absolute right-3 top-3 w-5 h-5",
-          styles.text,
-          isZero ? "opacity-30" : "opacity-70",
-        )}
-        aria-hidden
-      />
-      <div className="pl-2">
-        <p
-          className={cn(
-            "text-3xl font-bold leading-none tabular-nums text-foreground",
-            isZero && "text-muted-foreground",
-          )}
+      <KpiValue value={count} size="card" />
+      <div className="mt-2">
+        <StatusBadge status={isZero ? "neutral" : status} label={label} size="sm" />
+      </div>
+    </div>
+  );
+};
+
+const SYNCED_PAGE_SIZE = 50;
+
+/** Previous/Next footer shared by the synced, error and orphaned lists. */
+const ListPager = ({
+  offset,
+  shown,
+  total,
+  onOffsetChange,
+}: {
+  offset: number;
+  shown: number;
+  total: number;
+  onOffsetChange: (offset: number) => void;
+}) => {
+  const pager = computePagerState({
+    offset,
+    shown,
+    total,
+    pageSize: SYNCED_PAGE_SIZE,
+  });
+  if (!pager.visible) return <></>;
+  return (
+    <div className="flex items-center justify-between mt-3 text-xs text-muted-foreground">
+      <span>{pager.label}</span>
+      <div className="flex gap-2">
+        <Button
+          variant="secondary"
+          size="sm"
+          disabled={!pager.canPrevious}
+          onClick={() => onOffsetChange(pager.previousOffset)}
         >
-          {count}
-        </p>
-        <p className="mt-1 text-xs text-muted-foreground">{label}</p>
+          Previous
+        </Button>
+        <Button
+          variant="secondary"
+          size="sm"
+          disabled={!pager.canNext}
+          onClick={() => onOffsetChange(pager.nextOffset)}
+        >
+          Next
+        </Button>
       </div>
     </div>
   );
@@ -95,96 +112,129 @@ const SummaryStat = ({
 export const ProvenanceStatus = () => {
   const client = usePluginClient(GitOpsApi);
   const accessApi = useApi(accessApiRef);
-  const toast = useToast();
 
   const { isLowPower } = usePerformance();
 
   const { allowed: canManage } = accessApi.useAccess(gitopsAccess.provider.manage);
 
-  const [confirmModal, setConfirmModal] = useState<{
-    isOpen: boolean;
-    provenanceId: string;
-    entityName: string;
-  }>({ isOpen: false, provenanceId: "", entityName: "" });
+  const confirm = useConfirm();
 
-  const {
-    data: provenanceEntries,
-    isLoading,
-    refetch,
-  } = client.listProvenance.useQuery({});
+  const [syncedOffset, setSyncedOffset] = useState(0);
+  const [errorOffset, setErrorOffset] = useState(0);
+  const [orphanedOffset, setOrphanedOffset] = useState(0);
+  const syncedRead = client.listProvenance.useGatedQuery({
+    status: "synced",
+    limit: SYNCED_PAGE_SIZE,
+    offset: syncedOffset,
+  });
+  const errorRead = client.listProvenance.useGatedQuery({
+    status: "error",
+    limit: SYNCED_PAGE_SIZE,
+    offset: errorOffset,
+  });
+  const orphanedRead = client.listProvenance.useGatedQuery({
+    status: "orphaned",
+    limit: SYNCED_PAGE_SIZE,
+    offset: orphanedOffset,
+  });
+  // Ready data only: a failed or denied read returns before anything renders
+  // (below), so "0 errors" / "Nothing synced" never stands in for a failure.
+  const syncedPage = readyData(syncedRead);
+  const errorPage = readyData(errorRead);
+  const orphanedPage = readyData(orphanedRead);
+  const isLoading = syncedRead.state === "loading";
+  const refetch = () => {
+    void syncedRead.refetch();
+    void errorRead.refetch();
+    void orphanedRead.refetch();
+  };
 
   const confirmDeleteMutation = client.confirmOrphanDeletion.useMutation({
+    toast: { ok: "Orphan deleted successfully", fail: "Failed to delete orphan" },
     onSuccess: () => {
-      toastSuccess(toast, "Orphan deleted successfully");
-      setConfirmModal({ isOpen: false, provenanceId: "", entityName: "" });
-      void refetch();
-    },
-    onError: (error) => {
-      toastError(toast, "Failed to delete orphan", error);
+      refetch();
     },
   });
+  const requestOrphanDeletion = async (entry: {
+    id: string;
+    entityName: string;
+  }) => {
+    const confirmed = await confirm({
+      title: "Confirm orphan deletion",
+      description: `Are you sure you want to permanently delete "${entry.entityName}"? This will remove the entity from the system.`,
+      confirmLabel: "Delete",
+      variant: "danger",
+    });
+    if (confirmed) confirmDeleteMutation.mutate({ provenanceId: entry.id });
+  };
 
   const dismissMutation = client.dismissOrphan.useMutation({
+    toast: { ok: "Orphan dismissed - entity is no longer tracked by GitOps", fail: "Failed to dismiss orphan" },
     onSuccess: () => {
-      toastSuccess(toast, "Orphan dismissed - entity is no longer tracked by GitOps");
-      void refetch();
-    },
-    onError: (error) => {
-      toastError(toast, "Failed to dismiss orphan", error);
+      refetch();
     },
   });
 
-  const entries = provenanceEntries ?? [];
-  const synced = entries.filter((e) => e.status === "synced");
-  const errors = entries.filter((e) => e.status === "error");
-  const orphaned = entries.filter((e) => e.status === "orphaned");
-  const withWarnings = entries.filter(
-    (e) => e.warnings.length > 0 && e.status === "synced",
-  );
+  const synced = syncedPage?.items ?? [];
+  const errors = errorPage?.items ?? [];
+  const orphaned = orphanedPage?.items ?? [];
+  const syncedTotal = syncedPage?.total ?? 0;
+  const errorTotal = errorPage?.total ?? 0;
+  const orphanedTotal = orphanedPage?.total ?? 0;
+  // Deleting/dismissing the last entry of the last page leaves an empty page;
+  // step back so the list does not vanish while entries remain.
+  useEffect(() => {
+    const errorFix = offsetAfterEmptyPage({
+      offset: errorOffset,
+      shown: errors.length,
+      total: errorTotal,
+      pageSize: SYNCED_PAGE_SIZE,
+    });
+    if (errorFix !== undefined) setErrorOffset(errorFix);
+    const orphanedFix = offsetAfterEmptyPage({
+      offset: orphanedOffset,
+      shown: orphaned.length,
+      total: orphanedTotal,
+      pageSize: SYNCED_PAGE_SIZE,
+    });
+    if (orphanedFix !== undefined) setOrphanedOffset(orphanedFix);
+  }, [
+    errorOffset,
+    errors.length,
+    errorTotal,
+    orphanedOffset,
+    orphaned.length,
+    orphanedTotal,
+  ]);
+  const withWarnings = synced.filter((e) => e.warnings.length > 0);
 
   const statusIcon = (status: Provenance["status"]) => {
     switch (status) {
       case "synced": {
-        return <CheckCircle className="w-4 h-4 text-status-ok" />;
+        return <CheckCircle className="w-4 h-4 text-status-up-text" />;
       }
       case "error": {
-        return <XCircle className="w-4 h-4 text-status-down" />;
+        return <XCircle className="w-4 h-4 text-status-down-text" />;
       }
       case "orphaned": {
-        return <AlertTriangle className="w-4 h-4 text-status-warn" />;
+        return <AlertTriangle className="w-4 h-4 text-status-degraded-text" />;
       }
     }
   };
 
-  const statusBadge = (status: Provenance["status"]) => {
-    const styles = toneStyles[STATUS_TONE[status]];
-    return (
-      <span
-        className={cn(
-          "inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium",
-          styles.pill,
-        )}
-      >
-        <span className={cn("size-1.5 rounded-full", styles.dot)} aria-hidden />
-        {status}
-      </span>
-    );
-  };
+  const statusBadge = (status: Provenance["status"]) => (
+    <StatusBadge status={provenanceStatusToKind({ status })} label={status} />
+  );
 
   const renderEntryList = (list: Provenance[], showOrphanActions: boolean) => (
     <div className="space-y-2">
       {list.map((entry) => {
-        const accent = toneStyles[STATUS_TONE[entry.status]].accent;
         return (
         <div
           key={entry.id}
-          className="relative overflow-hidden flex items-center justify-between p-3 pl-4 rounded-lg border border-border/70 bg-surface-inset hover:bg-surface-2 transition-colors"
+          className="flex items-center justify-between gap-3 p-3 rounded-lg border border-border bg-surface-inset hover:bg-hover transition-colors"
         >
-          <span
-            className={cn("absolute inset-y-0 left-0 w-1", accent)}
-            aria-hidden
-          />
-          <div className="flex items-center gap-3 min-w-0 pl-2">
+          <div className="flex items-center gap-3 min-w-0">
             {statusIcon(entry.status)}
             <div className="min-w-0">
               <div className="text-sm font-semibold text-foreground">
@@ -197,7 +247,7 @@ export const ProvenanceStatus = () => {
                 {entry.repository}/{entry.filePath}
               </div>
               {entry.errorMessage && (
-                <div className="text-xs text-status-down mt-0.5 truncate">
+                <div className="text-xs text-status-down-text mt-0.5 truncate">
                   {entry.errorMessage}
                 </div>
               )}
@@ -206,7 +256,7 @@ export const ProvenanceStatus = () => {
                   {entry.warnings.map((warning, index) => (
                     <div
                       key={index}
-                      className="text-xs text-status-warn flex items-start gap-1"
+                      className="text-xs text-status-degraded-text flex items-start gap-1"
                     >
                       <AlertTriangle className="w-3 h-3 shrink-0 mt-0.5" />
                       <span className="truncate">{warning}</span>
@@ -225,9 +275,8 @@ export const ProvenanceStatus = () => {
                   variant="ghost"
                   size="icon"
                   onClick={() =>
-                    setConfirmModal({
-                      isOpen: true,
-                      provenanceId: entry.id,
+                    void requestOrphanDeletion({
+                      id: entry.id,
                       entityName: `${entry.kind}/${entry.entityName}`,
                     })
                   }
@@ -252,37 +301,58 @@ export const ProvenanceStatus = () => {
     </div>
   );
 
+  if (
+    syncedRead.state === "denied" ||
+    errorRead.state === "denied" ||
+    orphanedRead.state === "denied"
+  ) {
+    return null;
+  }
+  const failure =
+    syncedRead.state === "error"
+      ? syncedRead.error
+      : errorRead.state === "error"
+        ? errorRead.error
+        : orphanedRead.state === "error"
+          ? orphanedRead.error
+          : undefined;
+  if (failure) {
+    return (
+      <QueryErrorState
+        error={failure}
+        resource="the sync status"
+        onRetry={refetch}
+      />
+    );
+  }
+
   return (
     <>
       <div className="space-y-6">
         {/* Summary */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
           <SummaryStat
-            count={synced.length}
+            count={syncedTotal}
             label="Synced"
-            tone="ok"
-            icon={CheckCircle}
+            status="up"
             animate={!isLowPower}
           />
           <SummaryStat
-            count={errors.length}
+            count={errorPage?.total ?? 0}
             label="Errors"
-            tone="down"
-            icon={XCircle}
+            status="down"
             animate={!isLowPower}
           />
           <SummaryStat
-            count={orphaned.length}
+            count={orphanedPage?.total ?? 0}
             label="Orphaned"
-            tone="warn"
-            icon={AlertTriangle}
+            status="degraded"
             animate={!isLowPower}
           />
           <SummaryStat
             count={withWarnings.length}
             label="Warnings"
-            tone="warn"
-            icon={AlertTriangle}
+            status="degraded"
             animate={!isLowPower}
           />
         </div>
@@ -293,15 +363,23 @@ export const ProvenanceStatus = () => {
             <CardHeader>
               <CardHeaderRow>
                 <CardTitle className="flex items-center gap-2">
-                  <AlertTriangle className="w-5 h-5 text-status-warn" />
-                  Orphaned Entities
+                  <AlertTriangle className="w-5 h-5 text-status-degraded-text" />
+                  Orphaned entities
                 </CardTitle>
               </CardHeaderRow>
               <p className="text-xs text-muted-foreground mt-1">
                 These entities were removed from Git. Confirm deletion or dismiss to keep the entity.
               </p>
             </CardHeader>
-            <CardContent>{renderEntryList(orphaned, true)}</CardContent>
+            <CardContent>
+              {renderEntryList(orphaned, true)}
+              <ListPager
+                offset={orphanedOffset}
+                shown={orphaned.length}
+                total={orphanedTotal}
+                onOffsetChange={setOrphanedOffset}
+              />
+            </CardContent>
           </Card>
         )}
 
@@ -310,8 +388,8 @@ export const ProvenanceStatus = () => {
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
-                <AlertTriangle className="w-5 h-5 text-status-warn" />
-                Sync Warnings
+                <AlertTriangle className="w-5 h-5 text-status-degraded-text" />
+                Sync warnings
               </CardTitle>
               <p className="text-xs text-muted-foreground mt-1">
                 These entities contain secret templates in non-secret fields. The templates will not be resolved.
@@ -326,11 +404,19 @@ export const ProvenanceStatus = () => {
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
-                <XCircle className="w-5 h-5 text-status-down" />
-                Sync Errors
+                <XCircle className="w-5 h-5 text-status-down-text" />
+                Sync errors
               </CardTitle>
             </CardHeader>
-            <CardContent>{renderEntryList(errors, false)}</CardContent>
+            <CardContent>
+              {renderEntryList(errors, false)}
+              <ListPager
+                offset={errorOffset}
+                shown={errors.length}
+                total={errorTotal}
+                onOffsetChange={setErrorOffset}
+              />
+            </CardContent>
           </Card>
         )}
 
@@ -338,8 +424,8 @@ export const ProvenanceStatus = () => {
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <CheckCircle className="w-5 h-5 text-status-ok" />
-              Synced Entities
+              <CheckCircle className="w-5 h-5 text-status-up-text" />
+              Synced entities
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -351,21 +437,19 @@ export const ProvenanceStatus = () => {
                 description="Once a sync run finds and applies YAML descriptors from your Git providers, the resulting Checkstack entities (systems, groups, health checks, …) appear here with provenance - what file they came from and which commit. That's how you know which resources are managed in Git versus created in the UI."
               />
             ) : (
-              renderEntryList(synced, false)
+              <>
+                {renderEntryList(synced, false)}
+                <ListPager
+                  offset={syncedOffset}
+                  shown={synced.length}
+                  total={syncedTotal}
+                  onOffsetChange={setSyncedOffset}
+                />
+              </>
             )}
           </CardContent>
         </Card>
       </div>
-
-      <ConfirmationModal
-        isOpen={confirmModal.isOpen}
-        onClose={() => setConfirmModal({ isOpen: false, provenanceId: "", entityName: "" })}
-        onConfirm={() => confirmDeleteMutation.mutate({ provenanceId: confirmModal.provenanceId })}
-        title="Confirm Orphan Deletion"
-        message={`Are you sure you want to permanently delete "${confirmModal.entityName}"? This will remove the entity from the system.`}
-        confirmText="Delete"
-        variant="danger"
-      />
     </>
   );
 };

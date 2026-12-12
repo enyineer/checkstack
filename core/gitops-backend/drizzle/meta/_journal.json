@@ -22,6 +22,34 @@
       "when": 1776931984135,
       "tag": "0002_far_lady_vermin",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796684881403,
+      "tag": "0003_peaceful_starjammers",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796974992300,
+      "tag": "0004_brave_mister_fear",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796996689137,
+      "tag": "0005_safe_sue_storm",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797046977141,
+      "tag": "0006_broken_black_bolt",
+      "breakpoints": true
     }
   ]
 }

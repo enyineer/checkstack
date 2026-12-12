@@ -1,115 +1,9 @@
-import { z } from "zod";
-import {
-  createClientDefinition,
-  definePluginMetadata,
-  proc,
-} from "@checkstack/common";
+import { createClientDefinition, isRuleGranted } from "@checkstack/common";
+import { pluginMetadata } from "./plugin-metadata";
+import { commandContract } from "./rpc-contract";
 
-// =============================================================================
-// PLUGIN METADATA
-// =============================================================================
-
-export const pluginMetadata = definePluginMetadata({
-  pluginId: "command",
-});
-
-// =============================================================================
-// SCHEMAS
-// =============================================================================
-
-/**
- * Schema for a search result displayed in the command palette.
- */
-export const SearchResultSchema = z.object({
-  id: z.string(),
-  type: z.enum(["entity", "command"]),
-  title: z.string(),
-  subtitle: z.string().optional(),
-  /** Icon name (resolved by frontend) */
-  iconName: z.string().optional(),
-  category: z.string(),
-  /** Route to navigate to when the result is selected */
-  route: z.string().optional(),
-  /** For commands: keyboard shortcuts */
-  shortcuts: z.array(z.string()).optional(),
-  /** Access rule IDs required to see this result */
-  requiredAccessRules: z.array(z.string()).optional(),
-  /**
-   * Team-capability gate. When present, a caller who lacks the global
-   * `requiredAccessRules` is STILL shown this item if a team of theirs can
-   * create/manage `objectType` (or its `parentType`). Keeps team-scoped users
-   * from losing commands they are authorized to run - see `filterByAccessRules`.
-   */
-  manageCapability: z
-    .object({ objectType: z.string(), parentType: z.string().optional() })
-    .optional(),
-});
-
-export type SearchResult = z.infer<typeof SearchResultSchema>;
-
-/**
- * Schema for a registered command.
- * Commands are searchable and can have global keyboard shortcuts.
- */
-export const CommandSchema = z.object({
-  id: z.string(),
-  title: z.string(),
-  subtitle: z.string().optional(),
-  /** Cross-platform keyboard shortcuts, e.g. ["meta+shift+i", "ctrl+shift+i"] */
-  shortcuts: z.array(z.string()).optional(),
-  category: z.string(),
-  /** Icon name (resolved by frontend) */
-  iconName: z.string().optional(),
-  /** Route to navigate to when the command is executed */
-  route: z.string(),
-  /** Access rule IDs required to see/execute this command */
-  requiredAccessRules: z.array(z.string()).optional(),
-  /**
-   * Team-capability gate. When present, a caller who lacks the global
-   * `requiredAccessRules` is STILL shown this item if a team of theirs can
-   * create/manage `objectType` (or its `parentType`). Keeps team-scoped users
-   * from losing commands they are authorized to run - see `filterByAccessRules`.
-   */
-  manageCapability: z
-    .object({ objectType: z.string(), parentType: z.string().optional() })
-    .optional(),
-});
-
-export type Command = z.infer<typeof CommandSchema>;
-
-// =============================================================================
-// RPC CONTRACT
-// =============================================================================
-
-/**
- * Command palette RPC contract.
- * Provides search functionality across all registered providers.
- */
-export const commandContract = {
-  /**
-   * Search across all registered search providers.
-   * Returns results filtered by user access rules.
-   */
-  search: proc({
-    operationType: "query",
-    userType: "public",
-    access: [],
-  })
-    .input(z.object({ query: z.string() }))
-    .output(z.array(SearchResultSchema)),
-
-  /**
-   * Get all registered commands (for browsing without a query).
-   * Returns commands filtered by user access rules.
-   */
-  getCommands: proc({
-    operationType: "query",
-    userType: "public",
-    access: [],
-  }).output(z.array(SearchResultSchema)),
-};
-
-export type CommandContract = typeof commandContract;
+export { pluginMetadata } from "./plugin-metadata";
+export * from "./rpc-contract";
 
 /**
  * Client definition for type-safe forPlugin usage.
@@ -117,7 +11,7 @@ export type CommandContract = typeof commandContract;
  */
 export const CommandApi = createClientDefinition(
   commandContract,
-  pluginMetadata
+  pluginMetadata,
 );
 
 // =============================================================================
@@ -146,12 +40,16 @@ export function filterByAccessRules<
   T extends {
     requiredAccessRules?: string[];
     manageCapability?: { objectType: string; parentType?: string };
-  }
->(
-  items: T[],
-  userAccessRules: string[],
-  manageableTypes: ReadonlySet<string> = new Set()
-): T[] {
+  },
+>({
+  items,
+  userAccessRules,
+  manageableTypes = new Set(),
+}: {
+  items: T[];
+  userAccessRules: string[];
+  manageableTypes?: ReadonlySet<string>;
+}): T[] {
   // Wildcard access rule means access to everything
   const hasWildcard = userAccessRules.includes("*");
 
@@ -166,7 +64,9 @@ export function filterByAccessRules<
     }
     // Global path: the caller holds every required rule outright.
     if (
-      item.requiredAccessRules.every((rule) => userAccessRules.includes(rule))
+      item.requiredAccessRules.every((rule) =>
+        isRuleGranted({ granted: userAccessRules, rule }),
+      )
     ) {
       return true;
     }

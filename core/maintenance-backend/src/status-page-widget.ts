@@ -1,23 +1,30 @@
+import type { z } from "zod";
+import { Versioned } from "@checkstack/backend-api";
+import { collectAllPages } from "@checkstack/common";
+import { AuthApi } from "@checkstack/auth-common";
 import { CatalogApi, assertCatalogResourcesReadable } from "@checkstack/catalog-common";
 import {
   MaintenanceApi,
   MAINTENANCE_MENTION_TYPE,
+  MaintenanceConfigSchema,
+  maintenanceResourceTypes,
 } from "@checkstack/maintenance-common";
 import {
   pluginMetadata as statusPagePluginMetadata,
-  MaintenanceConfigSchema,
   MaintenanceDtoSchema,
-  MaintenanceDtoItemSchema,
+  type MaintenanceDtoItem,
   toPublicUpdate,
   resolveEventFeedScope,
   type InternalUpdate,
   type PublicUpdate,
 } from "@checkstack/status-page-common";
-import type {
-  WidgetResolveContext,
-  WidgetTypeDefinition,
-  StatusWidgetTypeExtensionPoint,
+import {
+  defineWidgetType,
+  type WidgetResolveContext,
+  type StatusWidgetTypeExtensionPoint,
 } from "@checkstack/status-page-backend";
+
+type WidgetConfig = z.infer<typeof MaintenanceConfigSchema>;
 
 const SYSTEM_TYPE = "catalog.system";
 const GROUP_TYPE = "catalog.group";
@@ -27,7 +34,7 @@ async function groupMembers(
   ctx: WidgetResolveContext,
 ): Promise<Map<string, string[]>> {
   const groups = await ctx.cache("catalog.groups", async () => {
-    const all = await ctx.rpcClient.forPlugin(CatalogApi).getGroups();
+    const all = await ctx.rpcClient.forPlugin(CatalogApi).listGroups();
     return all.map((g) => ({ id: g.id, systemIds: g.systemIds }));
   });
   return new Map(groups.map((g) => [g.id, g.systemIds] as const));
@@ -60,7 +67,7 @@ async function labelsFor(
 ): Promise<Map<string, string>> {
   if (ids.length === 0) return new Map();
   const all = await ctx.cache("catalog.systemNames", async () => {
-    const { systems } = await ctx.rpcClient.forPlugin(CatalogApi).getSystems();
+    const { systems } = await ctx.rpcClient.forPlugin(CatalogApi).listSystems();
     return new Map(systems.map((s) => [s.id, s.name] as const));
   });
   const out = new Map<string, string>();
@@ -98,17 +105,16 @@ async function envVisibleSystems(
 /**
  * The CURRENT effective set of catalog system ids this maintenance config
  * surfaces: `(systemIds ∪ members(groupIds)) − excludedSystemIds`, expanded from
- * the SAME live catalog source (`groupMembers` via `getGroups`) the DTO resolve
+ * the SAME live catalog source (`groupMembers` via `listGroups`) the DTO resolve
  * uses, then INTERSECTED with the page's published-environment scope. Shared by
  * `resolvePublic` (what the widget shows) and `resolveScopedSystems` (what the
  * subscriber fan-out is allowed to email about) so the two can NEVER diverge.
  * Empty when nothing is bound (fail closed).
  */
 async function effectiveScope(
-  config: unknown,
+  c: WidgetConfig,
   ctx: WidgetResolveContext,
 ): Promise<Set<string>> {
-  const c = MaintenanceConfigSchema.parse(config);
   if (c.systemIds.length === 0 && c.groupIds.length === 0) return new Set();
   const scope = resolveEventFeedScope({
     systemIds: c.systemIds,
@@ -121,30 +127,47 @@ async function effectiveScope(
   return new Set([...scope].filter((id) => visible.has(id)));
 }
 
+/**
+ * Team-private maintenance ids, once per page resolve. The widget reads as a
+ * trusted service (every maintenance), but a public page must never show a
+ * maintenance a team marked private: the auth service's privacy set (cached
+ * on the shared platform cache) is subtracted from every list it publishes.
+ */
+async function privateMaintenanceIds(
+  ctx: WidgetResolveContext,
+): Promise<Set<string>> {
+  const ids = await ctx.cache("maintenance.privateIds", () =>
+    ctx.rpcClient.forPlugin(AuthApi).listPrivateObjectIds({
+      objectType: maintenanceResourceTypes.maintenance,
+    }),
+  );
+  return new Set(ids);
+}
+
 function iso(value: string | Date): string {
   return value instanceof Date ? value.toISOString() : String(value);
 }
 
-const maintenance: WidgetTypeDefinition = {
+const maintenance = defineWidgetType({
+  // Persisted page configs reference `statuspage.maintenance`.
+  idNamespace: statusPagePluginMetadata.pluginId,
   id: "maintenance",
-  displayName: "Scheduled maintenance",
+  label: "Scheduled maintenance",
   // See the incidents widget: enables public resolution of `#` references to a
   // maintenance window this page surfaces.
   mentionType: MAINTENANCE_MENTION_TYPE,
   description: "Upcoming and in-progress maintenance windows.",
   category: "Events",
   binding: "systems",
-  configSchema: MaintenanceConfigSchema,
+  config: new Versioned({ version: 1, schema: MaintenanceConfigSchema }),
   dtoSchema: MaintenanceDtoSchema,
-  boundResources: (config) => {
-    const c = MaintenanceConfigSchema.parse(config);
+  boundResources: (c) => {
     return [
       ...c.systemIds.map((id) => ({ resourceType: SYSTEM_TYPE, resourceId: id })),
       ...c.groupIds.map((id) => ({ resourceType: GROUP_TYPE, resourceId: id })),
     ];
   },
-  assertBindingsReadable: async ({ userClient, config }) => {
-    const c = MaintenanceConfigSchema.parse(config);
+  assertBindingsReadable: async ({ userClient, config: c }) => {
     await assertCatalogResourcesReadable({
       client: userClient.forPlugin(CatalogApi),
       systemIds: c.systemIds,
@@ -160,8 +183,7 @@ const maintenance: WidgetTypeDefinition = {
   // Same effective scope WITH public display names, so the subscribe form can
   // offer a per-system scope. Applies the same public label override the widget
   // renders with, so a name here never differs from what the page shows.
-  async resolveScopedSystemsDetailed({ config, ctx }) {
-    const c = MaintenanceConfigSchema.parse(config);
+  async resolveScopedSystemsDetailed({ config: c, ctx }) {
     const bound = await effectiveScope(c, ctx);
     if (bound.size === 0) return [];
     const names = await labelsFor(ctx, [...bound]);
@@ -170,18 +192,25 @@ const maintenance: WidgetTypeDefinition = {
       name: c.systemLabels[id] ?? names.get(id) ?? id,
     }));
   },
-  async resolvePublic({ config, ctx }) {
-    const c = MaintenanceConfigSchema.parse(config);
+  async resolvePublic({ config: c, ctx }) {
     // FAIL CLOSED with NO read when nothing is bound (never "all maintenances").
     // The effective scope is resolved at read time (shared with
     // resolveScopedSystems) so group members added later are included.
     const bound = await effectiveScope(c, ctx);
-    if (bound.size === 0) return MaintenanceDtoSchema.parse({ maintenances: [] });
+    if (bound.size === 0) return { maintenances: [] };
     const mc = ctx.rpcClient.forPlugin(MaintenanceApi);
-    const { maintenances: all } = await mc.listMaintenances({
-      includeCompleted: c.includePast,
+    const { items: all } = await collectAllPages({
+      fetchPage: ({ limit, offset }) =>
+        mc.listMaintenances({
+          includeCompleted: c.includePast,
+          limit,
+          offset,
+        }),
     });
-    const inScope = all.filter((m) => m.systemIds.some((s) => bound.has(s)));
+    const hidden = await privateMaintenanceIds(ctx);
+    const inScope = all.filter(
+      (m) => !hidden.has(m.id) && m.systemIds.some((s) => bound.has(s)),
+    );
     // Active (scheduled/in-progress) shown SOONEST-first (by start); recently
     // completed shown most-recent-first and age-filtered by window end. (Done
     // inline rather than via selectEvents because active and past sort on
@@ -227,31 +256,33 @@ const maintenance: WidgetTypeDefinition = {
         .filter((l): l is string => l !== undefined),
       updates: latestUpdates(updatesByMaintenance[m.id] ?? [], c.maxUpdates),
     }));
-    return MaintenanceDtoSchema.parse({ maintenances: items });
+    return { maintenances: items };
   },
   // Full detail for the individual maintenance page: the ONE maintenance's ALL
   // public updates (no `maxUpdates` cap) + its description ("what the maintenance
   // involves"). Scope-checked like resolvePublic; null for out-of-scope/unknown.
-  async resolveDetail({ id, config, ctx }) {
-    const c = MaintenanceConfigSchema.parse(config);
+  async resolveDetail({ id, config: c, ctx }) {
     const bound = await effectiveScope(c, ctx);
     if (bound.size === 0) return null;
     const mc = ctx.rpcClient.forPlugin(MaintenanceApi);
     // includeCompleted so a completed maintenance's page still loads; the
     // status-page gate has already confirmed the id is surfaced by the page.
-    const { maintenances: all } = await mc.listMaintenances({
-      includeCompleted: true,
+    const { items: all } = await collectAllPages({
+      fetchPage: ({ limit, offset }) =>
+        mc.listMaintenances({ includeCompleted: true, limit, offset }),
     });
     const found = all.find(
       (m) => m.id === id && m.systemIds.some((s) => bound.has(s)),
     );
     if (!found) return null;
+    const hidden = await privateMaintenanceIds(ctx);
+    if (hidden.has(found.id)) return null;
     const names = await labelsFor(ctx, [...bound]);
     const labelOf = (sid: string): string | undefined =>
       bound.has(sid) ? (c.systemLabels[sid] ?? names.get(sid) ?? sid) : undefined;
     const bulk = await mc.getBulkMaintenanceUpdates({ maintenanceIds: [id] });
     const updates = latestUpdates(bulk.updates?.[id] ?? []);
-    return MaintenanceDtoItemSchema.parse({
+    const item: MaintenanceDtoItem = {
       id: found.id,
       title: found.title,
       status: found.status,
@@ -262,13 +293,14 @@ const maintenance: WidgetTypeDefinition = {
         .filter((l): l is string => l !== undefined),
       ...(found.description ? { description: found.description } : {}),
       updates,
-    });
+    };
+    return item;
   },
-};
+});
 
 /** Register the maintenance-owned status-page widget under `statuspage.*`. */
 export function registerMaintenanceStatusWidgets(
   ext: StatusWidgetTypeExtensionPoint,
 ): void {
-  ext.registerWidgetType(maintenance, statusPagePluginMetadata);
+  ext.register(maintenance);
 }

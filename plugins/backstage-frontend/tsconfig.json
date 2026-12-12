@@ -1,0 +1,23 @@
+{
+  "extends": "@checkstack/tsconfig/frontend.json",
+  "include": [
+    "src"
+  ],
+  "references": [
+    {
+      "path": "../../core/auth-common"
+    },
+    {
+      "path": "../../core/common"
+    },
+    {
+      "path": "../../core/frontend-api"
+    },
+    {
+      "path": "../../core/ui"
+    },
+    {
+      "path": "../backstage-common"
+    }
+  ]
+}

@@ -1,5 +1,9 @@
 import { useMemo } from "react";
-import { TimeSeriesChart, type SeriesPoint } from "@checkstack/ui";
+import {
+  TimeSeriesChart,
+  formatMetricUnitValue,
+  type SeriesPoint,
+} from "@checkstack/ui";
 import type { HealthCheckDiagramSlotContext } from "../slots";
 
 import type { AnomalyBaselineDto } from "@checkstack/anomaly-common";
@@ -20,7 +24,7 @@ interface HealthCheckLatencyChartProps {
  * Honest latency chart for aggregated bucket data.
  *
  * Reskinned onto the design-system {@link TimeSeriesChart} primitive
- * (`reviews/design/pro-console` + `calm-premium`): a p50 (avg) aurora area +
+ * (`reviews/design/pro-console` + `calm-premium`): a p50 (avg) flat-tint area +
  * line layered under a dashed p95 envelope, low-contrast grid, and — when an
  * anomaly baseline exists — a shaded "expected" healthy band plus a dashed
  * reference line at the band's upper bound. Straight raw-bucket segments only
@@ -126,7 +130,7 @@ export const HealthCheckLatencyChart: React.FC<
             ? { value: band.to, label: "Expected max", tone: "warn" }
             : undefined
         }
-        formatY={(v) => `${Math.round(v)}ms`}
+        formatY={(value) => formatMetricUnitValue({ value, unit: "ms" })}
         ariaLabel={`Health check latency, average ${avgLatency.toFixed(0)} milliseconds${
           p95Points ? " with p95 envelope" : ""
         }`}

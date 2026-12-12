@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { field } from "./field";
+import { withConfigMeta } from "./zod-config";
 
 /**
  * Canonical, transport-safe sandbox policy schema (the single source of truth
@@ -29,68 +31,87 @@ import { z } from "zod";
  */
 
 /** What to do when a requested layer cannot be enforced on this host. */
-export const onUnavailableSchema = z
-  .enum(["degrade", "fail"])
-  .describe(
-    "degrade = drop this layer to the portable subset and surface a downgrade; " +
-      "fail = refuse to run when the layer can't be enforced.",
-  );
+export const onUnavailableSchema = field.enum(["degrade", "fail"], {
+  label: "When a layer can't be enforced",
+  description:
+    "What happens when this host cannot enforce the layer: degrade to the portable subset, or refuse to run.",
+  labels: {
+    degrade: {
+      label: "Degrade",
+      description: "Drop to the portable subset and surface the gap per run.",
+    },
+    fail: { label: "Fail", description: "Refuse to run the script (the secure default)." },
+  },
+});
 
 export type OnUnavailable = z.infer<typeof onUnavailableSchema>;
 
 /** Per-run resource caps. All optional; unset = not capped by this layer. */
 export const resourceLimitsSchema = z
   .object({
-    cpuSeconds: z
-      .number()
-      .int()
-      .positive()
-      .max(3600)
-      .optional()
-      .describe(
-        "Max CPU time (RLIMIT_CPU). Distinct from the wall-clock timeout.",
-      ),
-    memoryBytes: z
-      .number()
-      .int()
-      .positive()
-      .optional()
-      .describe(
-        "Max address space (RLIMIT_AS). On the ESM runner also derives " +
+    // Stored in seconds (unchanged), edited as a duration. Built from the
+    // original number schema plus the duration hint (not `field.duration`), so
+    // the contract keeps its exact bounds: a positive whole number up to 1h.
+    cpuSeconds: field
+      .ui(
+        withConfigMeta(z.number().int().positive().max(3600), {
+          "x-duration": { storedAs: "s", presets: ["10s", "1m", "5m"], max: "1h" },
+        }),
+        {
+          label: "CPU time",
+          description: "Max CPU time (RLIMIT_CPU). Distinct from the wall-clock timeout.",
+        },
+      )
+      .optional(),
+    memoryBytes: field
+      .number({
+        label: "Memory",
+        description:
+          "Max address space (RLIMIT_AS). On the ESM runner also derives " +
           "--smol / --max-old-space-size as the portable fallback.",
-      ),
-    maxOpenFiles: z
-      .number()
-      .int()
+        unit: "bytes",
+        integer: true,
+      })
       .positive()
-      .max(1_048_576)
-      .optional()
-      .describe("Max open file descriptors (RLIMIT_NOFILE)."),
-    maxProcesses: z
-      .number()
-      .int()
+      .optional(),
+    maxOpenFiles: field
+      .number({
+        label: "Max open files",
+        description: "Max open file descriptors (RLIMIT_NOFILE).",
+        unit: "files",
+        integer: true,
+        max: 1_048_576,
+      })
       .positive()
-      .max(65_536)
-      .optional()
-      .describe(
-        "Max processes/threads for the run's UID (RLIMIT_NPROC). Fork-bomb guard.",
-      ),
-    maxOutputBytes: z
-      .number()
-      .int()
+      .optional(),
+    maxProcesses: field
+      .number({
+        label: "Max processes",
+        description: "Max processes/threads for the run's UID (RLIMIT_NPROC). Fork-bomb guard.",
+        unit: "processes",
+        integer: true,
+        max: 65_536,
+      })
       .positive()
-      .optional()
-      .describe(
-        "Hard cap on captured stdout+stderr; the runner truncates and flags overflow.",
-      ),
-    maxFileSizeBytes: z
-      .number()
-      .int()
+      .optional(),
+    maxOutputBytes: field
+      .number({
+        label: "Max output",
+        description: "Hard cap on captured stdout+stderr; the runner truncates and flags overflow.",
+        unit: "bytes",
+        integer: true,
+      })
       .positive()
-      .optional()
-      .describe(
-        "Max single-file write size (RLIMIT_FSIZE). Disk-filler guard.",
-      ),
+      .optional(),
+    maxFileSizeBytes: field
+      .number({
+        label: "Max file size",
+        description: "Max single-file write size (RLIMIT_FSIZE). Disk-filler guard.",
+        unit: "bytes",
+        integer: true,
+      })
+      .positive()
+      .optional(),
   })
   .strict();
 
@@ -98,22 +119,35 @@ export type ResourceLimits = z.infer<typeof resourceLimitsSchema>;
 
 export const filesystemPolicySchema = z
   .object({
-    mode: z
-      .enum(["off", "scratch-only", "scratch-plus-ro"])
-      .default("off")
-      .describe(
-        "off = current behavior (full host FS). " +
+    mode: field
+      .enum(["off", "scratch-only", "scratch-plus-ro"], {
+        label: "Filesystem confinement",
+        description:
+          "off = current behavior (full host FS). " +
           "scratch-only = child sees only its per-run scratch dir (writable) + a minimal /usr,/bin,/lib read-only. " +
           "scratch-plus-ro = scratch-only PLUS a read-only bind of resolutionRoot/node_modules for managed packages.",
-      ),
-    scratchBytes: z
-      .number()
-      .int()
+        labels: {
+          off: { label: "Off", description: "Full host filesystem." },
+          "scratch-only": {
+            label: "Scratch only",
+            description: "A per-run directory plus a minimal read-only base.",
+          },
+          "scratch-plus-ro": {
+            label: "Scratch and read-only packages",
+            description: "Scratch only, plus the managed packages read-only.",
+          },
+        },
+      })
+      .default("off"),
+    scratchBytes: field
+      .number({
+        label: "Scratch size",
+        description: "Optional tmpfs size cap for the scratch dir when the mechanism supports it.",
+        unit: "bytes",
+        integer: true,
+      })
       .positive()
-      .optional()
-      .describe(
-        "Optional tmpfs size cap for the scratch dir when the mechanism supports it.",
-      ),
+      .optional(),
   })
   .strict();
 
@@ -121,27 +155,33 @@ export type FilesystemPolicy = z.infer<typeof filesystemPolicySchema>;
 
 export const networkPolicySchema = z
   .object({
-    mode: z
-      .enum(["unrestricted", "deny", "allowlist"])
-      .default("unrestricted")
-      .describe(
-        "unrestricted = current behavior. " +
-          "deny = no egress (loopback only). " +
-          "allowlist = only the listed destinations are reachable.",
-      ),
+    mode: field
+      .enum(["unrestricted", "deny", "allowlist"], {
+        label: "Network egress",
+        description:
+          "Which destinations scripts may reach: any, none (loopback only), or only the listed ones.",
+        labels: {
+          unrestricted: { label: "Unrestricted", description: "Scripts reach any destination." },
+          deny: { label: "Deny", description: "No egress (loopback only)." },
+          allowlist: { label: "Allowlist", description: "Only the listed destinations." },
+        },
+      })
+      .default("unrestricted"),
     /** v1: IP / CIDR only. Domains are a v2 extension. */
     allow: z
-      .array(z.string())
+      .array(z.string().max(100))
+      .max(500)
       .default([])
       .describe(
         "IPv4/IPv6 addresses or CIDR blocks reachable when mode=allowlist.",
       ),
-    denyLinkLocalAndMetadata: z
-      .boolean()
-      .default(true)
-      .describe(
-        "Always block 169.254.0.0/16, fc00::/7 link-local, and cloud metadata IPs, even under unrestricted, when a network layer is active.",
-      ),
+    denyLinkLocalAndMetadata: field
+      .boolean({
+        label: "Always block link-local and cloud metadata addresses",
+        description:
+          "Always block 169.254.0.0/16, fc00::/7 link-local, and cloud metadata IPs, even under unrestricted, when a network layer is active.",
+      })
+      .default(true),
   })
   .strict();
 
@@ -149,12 +189,20 @@ export type NetworkPolicy = z.infer<typeof networkPolicySchema>;
 
 export const privilegePolicySchema = z
   .object({
-    mode: z
-      .enum(["inherit", "drop-to-uid"])
-      .default("inherit")
-      .describe(
-        "inherit = run as the host process UID (current). drop-to-uid = run as the configured low-priv UID/GID.",
-      ),
+    mode: field
+      .enum(["inherit", "drop-to-uid"], {
+        label: "Privilege",
+        description:
+          "inherit = run as the host process UID (current). drop-to-uid = run as the configured low-priv UID/GID.",
+        labels: {
+          inherit: { label: "Inherit", description: "Run as the host process UID." },
+          "drop-to-uid": {
+            label: "Drop to a low-privilege UID",
+            description: "Run as the dedicated low-privilege UID and GID.",
+          },
+        },
+      })
+      .default("inherit"),
     uid: z.number().int().nonnegative().optional(),
     gid: z.number().int().nonnegative().optional(),
   })
@@ -173,7 +221,12 @@ export const sandboxPolicySchema = z
      * partial override (e.g. just `{ network: { mode: "deny" } }`) doesn't
      * accidentally widen the other layers.
      */
-    enabled: z.boolean().default(true),
+    enabled: field
+      .boolean({
+        label: "Sandbox enabled",
+        description: "Turn off to run scripts unsandboxed (not recommended).",
+      })
+      .default(true),
     onUnavailable: onUnavailableSchema.default("degrade"),
     // `.prefault({})` runs the empty default THROUGH the nested schema so each
     // layer's own field defaults (e.g. `filesystem.mode = "off"`) are applied.

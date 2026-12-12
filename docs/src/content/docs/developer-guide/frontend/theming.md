@@ -1,431 +1,257 @@
 ---
-title: "Theming System"
-description: "The Checkstack UI system uses a centralized, configurable theming architecture based on CSS Custom Properties (CSS variables) and HSL color space. This system provides automatic dark mode support,…"
+title: "Theming system"
+description: "Porcelain: the single token source, the Tailwind preset, fonts, density, light and dark mode, and the visual rules every Checkstack surface follows."
 ---
 
-The Checkstack UI system uses a centralized, configurable theming architecture based on CSS Custom Properties (CSS variables) and HSL color space. This system provides automatic dark mode support, semantic color tokens, and consistent styling across the entire platform.
+Checkstack's look is called **Porcelain**: a calm, flat, high-contrast system built for reading operational state quickly. Every colour, radius and type size comes from one token source, is applied globally in light and dark mode, and reaches components through a shared Tailwind preset. This page covers where the tokens live, how to use them, and the visual rules a new surface has to follow.
 
-## Architecture Overview
+## Architecture overview
 
-The theming system consists of four key layers:
+The theming system has four layers, each generated from or pointing at the one before it:
 
-1. **CSS Variables** (`core/ui/src/themes.css`) - Core color definitions using HSL values
-2. **Tailwind Integration** (`tailwind.config.js`) - Maps CSS variables to Tailwind utility classes
-3. **Theme Provider** (`@checkstack/ui/ThemeProvider`) - Runtime theme management and persistence
-4. **Component Adoption** - All components use semantic tokens instead of hardcoded colors
+1. **Token source** - [`core/ui/src/tokens/porcelain.ts`](https://github.com/enyineer/checkstack/blob/main/core/ui/src/tokens/porcelain.ts) defines the light and dark palettes as hex values (`porcelainTokens`).
+2. **CSS variables** - [`core/ui/src/themes.css`](https://github.com/enyineer/checkstack/blob/main/core/ui/src/themes.css) carries a generated region (between `BEGIN GENERATED PORCELAIN TOKENS` and `END GENERATED PORCELAIN TOKENS`) with every token as a shadcn-style HSL triple under `:root` and `.dark`.
+3. **Tailwind preset** - [`core/ui/tailwind-preset.js`](https://github.com/enyineer/checkstack/blob/main/core/ui/tailwind-preset.js) maps the variables to utility classes (`bg-card`, `text-status-down-text`, `border-input`, ...). The app (`core/frontend/tailwind-preset.js`) and Storybook both spread it.
+4. **Components** - `@checkstack/ui` components consume the utilities, so a token change reaches every surface.
 
-## How Theme Tokens Work
+There is no per-surface theme scope and no user-facing "old look" toggle: Porcelain applies everywhere.
 
-### HSL Color Space
+## Changing a token
 
-All theme tokens are defined using the HSL (Hue, Saturation, Lightness) color space. This provides several advantages:
+Edit `porcelain.ts`, then regenerate the CSS region:
 
-- **Easy manipulation**: Adjust brightness, saturation without recalculating RGB values
-- **Opacity support**: Tailwind can inject alpha channels (e.g., `bg-primary/90`)
-- **Consistent dark mode**: Adjust lightness values for optimal contrast
-
-### CSS Variable Format
-
-Theme tokens are stored as **raw HSL values** without the `hsl()` wrapper:
-
-```css
-:root {
-  --primary: 262 83% 58%;  /* Not: hsl(262, 83%, 58%) */
-}
+```bash
+bun run --filter '@checkstack/ui' generate:tokens
 ```
 
-This allows Tailwind to construct the full color value and apply opacity modifiers:
+Never hand-edit the generated region. A unit test (`porcelain.test.ts`) fails when `themes.css` drifts from the token source, and contrast tests (`porcelain.contrast.test.ts` on the palette, `themes.contrast.test.ts` on the shipped CSS variables, including every status text token and `border-strong` on `background`, `card`, `surface` and `surface-inset`) fail when a pair drops below WCAG AA: text tokens need 4.5:1 and graphic or input tokens need 3:1 on surface, ground and inset, in both themes.
+
+Literal colours that cannot read CSS variables (the boot splash in `index.html`, `public/favicon.svg`, the live favicon) import `porcelainTokens` or are pinned to it by a test.
+
+## Token reference
+
+Values are listed as light / dark.
+
+### Surfaces and text
+
+| Token | Utility | Use |
+|---|---|---|
+| `--ground` | `bg-ground`, `bg-background` | The page behind everything. |
+| `--surface` | `bg-card`, `bg-surface`, `bg-popover` | Cards, dialogs, menus, inputs. Opaque. |
+| `--inset` | `bg-inset`, `bg-muted` | Recessed wells, neutral badges, code. |
+| `--ink` | `text-foreground`, `bg-primary` | Body text and the one filled button. |
+| `--muted-ink` | `text-muted-foreground` | Secondary text, units, axis labels. |
+| `--ink-contrast` | `text-primary-foreground` | Text on an ink fill. |
+
+### Lines and interaction
+
+| Token | Utility | Use |
+|---|---|---|
+| `--border` | `border-border` | Card and row hairlines. |
+| `--border-strong` | `border-border-strong` | Secondary buttons, scale rules (3:1 on every surface). |
+| `--input` | `border-input` | Form control boundaries (3:1). |
+| `--link` | `text-link`, `ring-ring` | Links, focus rings and selection only. |
+| `--selection` | `bg-selection` | Selected rows and tree nodes. |
+| `--hover` | `bg-hover` | Hover fill for rows, ghost buttons and menu items. |
+
+### Status
+
+Each status has a graphic token (glyph, tick or bar fill, 3:1) and a `-text` variant for words (4.5:1). Use the `-text` variant for any text.
+
+| Status | Graphic | Text |
+|---|---|---|
+| up | `bg-status-up` | `text-status-up-text` |
+| degraded | `bg-status-degraded` | `text-status-degraded-text` |
+| down | `bg-status-down` | `text-status-down-text` |
+| maintenance | `bg-status-maintenance` (or `.hatch`) | `text-status-maintenance-text` |
+| no data | `bg-status-nodata` | `text-status-nodata-text` |
+
+The legacy names (`--status-ok`, `--status-warn`, `--success`, `--warning`, `--destructive`, `--info`, `--accent`, `--muted`, `--surface-inset`, `--grid-line`) still resolve, remapped onto Porcelain values. `--primary` is ink, `--accent` is the neutral inset (not a brand colour) and `--info` is muted. New code uses the Porcelain names.
+
+### Charts
+
+`--chart-1` to `--chart-10` are the categorical series colours (each at least 3:1 on surface, pairwise distinct, no violet). `chart-1` is cobalt, `chart-2` is muted ink; slots 7 to 10 are sand, rose, sky and ink. Do not reuse status colours as series colours, and assign them with `seriesStyle({ index })` from `@checkstack/ui` rather than picking slots by hand: it orders them for neighbour contrast and varies the dash past ten series.
+
+## Typography
+
+Fonts are self-hosted from `@fontsource/atkinson-hyperlegible-next` (UI) and `@fontsource/atkinson-hyperlegible-mono` (numbers, identifiers, code and the Monaco editor). `core/ui/src/fonts.css` loads weights 400, 500 and 700; the production build preloads only 400 and 700.
+
+| Utility | Size / line height | Use |
+|---|---|---|
+| `text-xs` | 12 / 16 | Meta, chips, axis labels. |
+| `text-sm` | 13 / 18 | Controls, table cells, card titles. |
+| `text-base` | 14 / 20 | Body. |
+| `text-lg` | 16 / 22 | Dialog titles. |
+| `text-xl` | 20 / 26 | Card KPIs. |
+| `text-2xl` | 26 / 32 | Page titles. |
+| `text-kpi` | 40 / 44 | Hero numbers (`KpiValue`). |
+| `text-wall` | 64 / 68 | Wall displays. |
+
+Atkinson has no 600 face, so `font-semibold` maps to 700. Headings are sentence case; avoid `uppercase` eyebrows. Numbers use `font-mono` plus the `.numeric` utility (tabular, slashed zero), and units use `.unit` (0.6em, muted).
+
+A short value with a space in it ("9 s", "04:21 PM") set in `font-mono` gets a full-cell gap, because a monospace face gives every space one cell and usually has no thin-space glyph. Render such values with `TightText` from `@checkstack/ui`: it sets each gap as a thin space in the proportional font, and the text still copies and reads as the value.
 
 ```tsx
-// Tailwind converts this to: rgba(from hsl(262 83% 58%), opacity)
-className="bg-primary/90"
+import { formatDuration } from "@checkstack/common";
+import { TightText } from "@checkstack/ui";
+
+<TightText className="numeric font-mono font-bold" text={formatDuration({ ms, style: "words" })} />
 ```
 
-### Automatic Dark Mode
+## Radius, borders and density
 
-Dark mode is handled via the `.dark` class applied to the document root:
+- Radius: controls 4px (`rounded`, `rounded-md`), cards and floating layers 6px (`rounded-lg` and up), status glyphs and count pills 0.
+- Borders, not shadows: `shadow-sm`, `shadow` and `shadow-md` render nothing. Only floating layers (menus, popovers, dialogs, sheets, toasts) use `shadow-float` (also reached by `shadow-lg`, `shadow-xl`, `shadow-2xl`).
+- Density: `--d-*` variables on a 4px grid (`--d-row`, `--d-pad`, `--d-gap`, `--d-spark-h`) default to comfortable values; `.density-compact` overrides them. Use them for row heights and paddings that should follow the user's density.
 
-```css
-:root {
-  --background: 0 0% 100%;  /* white */
-}
+## Dark mode
 
-.dark {
-  --background: 240 10% 4%; /* dark blue-gray */
-}
-```
-
-When the user changes theme, the `ThemeProvider` adds/removes the `.dark` class, automatically switching all token values.
-
-### Theme modes
-
-A user picks one of three modes, and `ThemeProvider` persists that choice to
-`localStorage` (and, for signed-in users, to the backend):
+`ThemeProvider` applies `.light` or `.dark` to the document root; every token flips with it. A user picks one of three modes, persisted to `localStorage` and, when signed in, to the backend:
 
 | Mode | Stored value | Applied class |
-|------|--------------|---------------|
+|---|---|---|
 | Light | `light` | `.light` |
 | Dark | `dark` | `.dark` |
 | Auto | `system` | follows `prefers-color-scheme` |
 
-`system` is a real, persisted choice - not the absence of one. Under Auto the
-provider subscribes to the `(prefers-color-scheme: dark)` media query and
-repaints when the OS preference flips, with no interaction and no reload.
-
-Resolution is a pure function, so the applied class is always derivable from
-the stored mode plus the OS preference:
-
 ```ts
-import { resolveTheme } from "@checkstack/ui";
+import { resolveTheme, useTheme } from "@checkstack/ui";
 
 resolveTheme({ theme: "system", systemPrefersDark: true }); // "dark"
-resolveTheme({ theme: "light", systemPrefersDark: true }); // "light"
-```
 
-Consume the current values with `useTheme()`. It returns `theme` (the chosen
-mode, which may be `system`) alongside `resolvedTheme` (always `light` or
-`dark`). Gate appearance on `resolvedTheme`; offer the choice with `theme`.
+const { theme, resolvedTheme, setTheme } = useTheme();
+```
 
 > [!IMPORTANT]
-> A control that writes the theme must be able to write `system` too. A binary
-> switch can only ever store `light` or `dark`, which silently destroys a user's
-> Auto preference the first time they touch it and leaves no way back.
+> A control that writes the theme must be able to write `system` too. A binary switch can only store `light` or `dark` and silently destroys a user's Auto preference.
 
-## Available Theme Tokens
+## Foundations in Storybook
 
-### Brand & Actions
+The **Foundations** page in the `@checkstack/ui` Storybook shows the tokens as live swatches in both themes: surfaces, ink and text, borders, status colours, the type scale, radii, spacing and the focus ring. Check it before adding a new colour or size.
 
-| Token | Purpose | Light Mode | Dark Mode | Usage |
-|-------|---------|------------|-----------|-------|
-| `primary` | Main brand color, primary actions | Purple `262 83% 58%` | Lighter purple `263 70% 65%` | Buttons, links, active states |
-| `primary-foreground` | Text on primary backgrounds | White `0 0% 100%` | White `0 0% 100%` | Button text, badge text |
-| `secondary` | Secondary actions, less emphasis | Light gray `240 5% 96%` | Dark gray `240 4% 16%` | Secondary buttons |
-| `secondary-foreground` | Text on secondary backgrounds | Dark `240 6% 10%` | White `0 0% 100%` | Secondary button text |
-| `accent` | Highlighted/hover states | Light gray `240 5% 96%` | Dark gray `240 4% 16%` | Hover backgrounds, menu items |
-| `accent-foreground` | Text on accent backgrounds | Dark `240 6% 10%` | White `0 0% 100%` | Menu text, hover text |
+## Accessibility checks in Storybook
 
-### Surfaces & Backgrounds
+`bun run storybook:test` (in `core/ui`) runs axe on every story in both themes, and any violation fails. The runner waits for running animations and transitions to finish before it measures, so a colour that is only wrong mid-fade is not reported. The Porcelain text tokens already meet 4.5:1 on every surface, so a contrast failure usually means a component uses a graphic status token for words (use the `-text` variant) or paints a tinted background. There is no baseline and no per-story opt-out: fix the component instead.
 
-| Token | Purpose | Light Mode | Dark Mode | Usage |
-|-------|---------|------------|-----------|-------|
-| `background` | Main page background | White `0 0% 100%` | Very dark `240 10% 4%` | `body`, main containers |
-| `foreground` | Primary text color | Very dark `240 10% 4%` | Off-white `0 0% 98%` | Body text, headings |
-| `card` | Elevated surface (cards, panels) | White `0 0% 100%` | Very dark `240 10% 4%` | Card backgrounds |
-| `card-foreground` | Text on cards | Very dark `240 10% 4%` | Off-white `0 0% 98%` | Card text |
-| `popover` | Floating elements (dropdowns, tooltips) | White `0 0% 100%` | Very dark `240 10% 4%` | Dropdown menus, tooltips |
-| `popover-foreground` | Text in popovers | Very dark `240 10% 4%` | Off-white `0 0% 98%` | Dropdown text |
-| `muted` | Subtle backgrounds, disabled states | Light gray `240 5% 96%` | Dark gray `240 4% 16%` | Input backgrounds, disabled |
-| `muted-foreground` | Secondary text, placeholders | Medium gray `240 4% 46%` | Light gray `240 5% 65%` | Placeholders, labels |
+## Tabs as links
 
-### Borders & Inputs
-
-| Token | Purpose | Light Mode | Dark Mode | Usage |
-|-------|---------|------------|-----------|-------|
-| `border` | General borders, dividers | Light gray `240 6% 90%` | Dark gray `240 4% 16%` | Card borders, dividers |
-| `input` | Input field borders | Light gray `240 6% 90%` | Dark gray `240 4% 16%` | Text inputs, selects |
-| `ring` | Focus rings, outlines | Purple `262 83% 58%` | Lighter purple `263 70% 65%` | Focus indicators |
-
-### Semantic States
-
-| Token | Purpose | Light Mode | Dark Mode | Usage |
-|-------|---------|------------|-----------|-------|
-| `destructive` | Errors, dangerous actions | Red `0 84% 60%` | Darker red `0 63% 50%` | Delete buttons, error text on light backgrounds |
-| `destructive-foreground` | Text on solid destructive backgrounds | White `0 0% 100%` | White `0 0% 100%` | Button text, toast text |
-| `success` | Success states, confirmations | Green `142 71% 45%` | Darker green `142 76% 36%` | Success alerts, text on light backgrounds |
-| `success-foreground` | Text on solid success backgrounds | White `0 0% 100%` | Light green `138 76% 97%` | Button text, toast text |
-| `warning` | Warnings, caution | Yellow `38 92% 50%` | Brighter yellow `48 96% 53%` | Warning alerts, text on light backgrounds |
-| `warning-foreground` | Text on solid warning backgrounds | Black `0 0% 0%` | Yellow-200 `48 96% 89%` | Button text (black for contrast on yellow) |
-| `info` | Informational states | Blue `217 91% 60%` | Brighter blue `213 94% 68%` | Info alerts, text on light backgrounds |
-| `info-foreground` | Text on solid info backgrounds | White `0 0% 100%` | Light blue `214 100% 97%` | Button text, toast text |
-
-### Additional Tokens
-
-| Token | Purpose | Value |
-|-------|---------|-------|
-| `radius` | Border radius for rounded corners | `0.5rem` (8px) |
-| `chart-1` to `chart-5` | Chart/graph colors | Varied palette for data visualization |
-
-## When to Use Theme Tokens
-
-### ✅ Always Use Theme Tokens For:
-
-1. **Brand Colors**: Use `primary` for your main brand color instead of hardcoded purple/blue
-2. **Text Colors**: Use `foreground`, `muted-foreground`, never hardcoded grays
-3. **Backgrounds**: Use `background`, `card`, `muted`, `accent` for surfaces
-4. **Borders**: Use `border` or `input` for all structural dividers
-5. **Interactive States**: Use `accent` for hover states, `ring` for focus
-6. **Semantic Feedback**: Use `success`, `warning`, `info`, `destructive` for status indicators
-
-### ❌ Avoid:
-
-1. **Hardcoded Tailwind Colors**: Don't use `bg-indigo-600`, `text-gray-500`, etc.
-2. **Arbitrary Values**: Avoid `bg-[#7c3aed]` or similar arbitrary colors
-3. **Brand-Specific Colors**: Don't hardcode company colors; use semantic tokens
-
-## Using Theme Tokens in Custom Components
-
-### Basic Usage
-
-Replace hardcoded Tailwind color classes with semantic tokens:
+A `TabItem` with an `href` renders as `<a role="tab">`, so the tab can be deep-linked and opened in a new tab. A plain left click still calls `onTabChange` (navigation is suppressed so you can route client-side); modified clicks go to the browser. Arrow keys, Home and End keep working.
 
 ```tsx
-// ❌ Bad: Hardcoded colors
-<div className="bg-white text-gray-900 border-gray-200">
-  <button className="bg-indigo-600 text-white hover:bg-indigo-700">
-    Click me
-  </button>
-</div>
-
-// ✅ Good: Semantic tokens
-<div className="bg-card text-card-foreground border-border">
-  <button className="bg-primary text-primary-foreground hover:bg-primary/90">
-    Click me
-  </button>
-</div>
-```
-
-### Opacity Modifiers
-
-Leverage Tailwind's opacity modifiers with theme tokens:
-
-```tsx
-// Subtle backgrounds
-<div className="bg-primary/10">  {/* 10% opacity primary */}
-  
-// Hover states
-<button className="bg-primary hover:bg-primary/90"> {/* 90% opacity on hover */}
-
-// Borders with transparency
-<div className="border border-success/30"> {/* 30% opacity success border */}
-```
-
-### Component Variants
-
-Use `class-variance-authority` (cva) to create semantic variants:
-
-```tsx
-import { cva } from "class-variance-authority";
-
-const buttonVariants = cva(
-  "inline-flex items-center rounded-md font-medium transition-colors",
-  {
-    variants: {
-      variant: {
-        primary: "bg-primary text-primary-foreground hover:bg-primary/90",
-        secondary: "bg-secondary text-secondary-foreground hover:bg-secondary/80",
-        destructive: "bg-destructive text-destructive-foreground hover:bg-destructive/90",
-        outline: "border border-input bg-transparent hover:bg-accent hover:text-accent-foreground",
-        ghost: "hover:bg-accent hover:text-accent-foreground",
-      },
-    },
-  }
-);
-```
-
-### Semantic Alerts Example
-
-The `Alert` component demonstrates the "Smart Theming" pattern for semantic states:
-
-```tsx
-const alertVariants = cva("relative w-full rounded-md border p-4", {
-  variants: {
-    variant: {
-      default: "bg-muted/50 border-border text-foreground",
-      success: "bg-success/10 border-success/30 text-success",
-      warning: "bg-warning/10 border-warning/30 text-warning",
-      error: "bg-destructive/10 border-destructive/30 text-destructive",
-      info: "bg-info/10 border-info/30 text-info",
-    },
-  },
-});
-```
-
-Key patterns:
-- **Neutral state**: Use `muted`, `border`, `foreground` tokens
-- **Semantic backgrounds**: Use `{token}/10` for subtle backgrounds
-- **Semantic borders**: Use `{token}/30` for visible but not overwhelming borders
-- **Light background text**: Use base tokens like `text-success`, `text-destructive` (NOT `-foreground`)
-- **Solid background text**: Use `-foreground` tokens like `text-destructive-foreground` (white/contrasting)
-
-### Toggle Component Example
-
-The `Toggle` component shows dynamic state-based theming:
-
-```tsx
-<div className={cn(
-  "relative inline-flex h-6 w-11 items-center rounded-full transition-colors",
-  checked ? "bg-primary" : "bg-input",
-  disabled && "opacity-50 cursor-not-allowed"
-)}>
-  <span className={cn(
-    "inline-block h-4 w-4 transform rounded-full bg-background transition-transform",
-    checked ? "translate-x-6" : "translate-x-1"
-  )} />
-</div>
-```
-
-## Common Theming Patterns
-
-### Pattern 1: Card with Header
-
-```tsx
-<div className="bg-card text-card-foreground border border-border rounded-lg">
-  <div className="border-b border-border p-4">
-    <h2 className="text-foreground font-semibold">Card Title</h2>
-    <p className="text-muted-foreground text-sm">Subtitle or description</p>
-  </div>
-  <div className="p-4">
-    {/* Card content */}
-  </div>
-</div>
-```
-
-### Pattern 2: Interactive List Item
-
-```tsx
-<button className="w-full text-left p-3 rounded-md hover:bg-accent hover:text-accent-foreground transition-colors">
-  <h3 className="font-medium">Item Title</h3>
-  <p className="text-sm text-muted-foreground">Item description</p>
-</button>
-```
-
-### Pattern 3: Form Input
-
-```tsx
-<input
-  type="text"
-  className="w-full px-3 py-2 bg-background border border-input rounded-md text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:border-transparent"
-  placeholder="Enter text..."
+<Tabs
+  items={[
+    { id: "overview", label: "Overview", href: "/systems/42" },
+    { id: "checks", label: "Checks", href: "/systems/42/checks", count: { problems: 1, total: 4 } },
+  ]}
+  activeTab={active}
+  onTabChange={(id) => navigate(hrefFor(id))}
 />
 ```
 
-### Pattern 4: Status Badge
+## Relative time
 
-```tsx
-// Success badge
-<span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-success/10 text-success border border-success/30">
-  Active
-</span>
+Use `formatRelativeTime` (date-fns wording, "5 minutes ago") for static text and `formatCompactAgo({ from, now })` ("8s ago") for labels that tick on a shared `useNow` clock. `FreshnessIndicator` uses the compact helper.
 
-// Warning badge
-<span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-warning/10 text-warning border border-warning/30">
-  Pending
-</span>
+## Durations
+
+Every duration in the app, in notifications and in AI summaries goes through ONE formatter, `formatDuration` from `@checkstack/common`, so the same duration reads the same everywhere. Pick a style, never write a local copy (`scripts/duration-formatters.test.ts` fails on one):
+
+```ts
+import { formatDuration } from "@checkstack/common";
+
+formatDuration({ ms: 90_000 }); // "1 min 30 s" (words: sentences, hints, AI text)
+formatDuration({ ms: 90_000, style: "compact" }); // "1m 30s" (tables, badges, chips)
+formatDuration({ ms: 1_449, style: "compact", fractional: true }); // "1.4s" (latencies, run times)
+formatDuration({ ms: 45_000, style: "compact", smallest: "min" }); // "<1m" (windows)
+formatDuration({ ms: 5_400_000, style: "compact", maxParts: 1 }); // "1h"
 ```
 
-### Pattern 5: Dropdown Menu
+A domain wrapper (for example `formatWindowDuration`) may add a domain rule such as "no chip for zero", but it delegates to `formatDuration`.
+
+## Visual rules
+
+Every new surface follows these rules. Reviewers check them; most cannot be linted.
+
+- **One filled ink button per view.** `<Button>` (primary) is the main action. Everything else is `variant="secondary"` (bordered) or `variant="ghost"`. `destructive` is an outlined red button; the filled `destructiveSolid` belongs only inside a confirmation dialog.
+- **Cobalt only for links, focus and selection.** Never colour a heading, icon or button cobalt for emphasis. Every interactive primitive (buttons, inputs, tabs, toggles, menu items, links, clickable rows) uses the shared `focusRing` from `@checkstack/ui`; use it for custom focusable elements too, and never re-spell the ring classes.
+- **Status is shape plus word.** Use `StatusGlyph` / `StatusBadge` (see [Status model and glyphs](/checkstack/developer-guide/frontend/status-model/)). No tinted status backgrounds, no coloured left stripes, no status by hue alone.
+- **Opaque surfaces.** Every bordered box carries its own background (`bg-card`, `bg-surface`, `bg-inset`); see the opaque-surfaces code-style rule.
+- **No gradients, glow, blur, aurora or violet.** Overlay scrims are `bg-ink/40` without `backdrop-blur`.
+- **Flat cards.** `<Card>` and `detailCardSurface` are a 1px border on the surface colour, 6px radius, no shadow.
 
 ```tsx
-<div className="absolute right-0 mt-2 w-56 rounded-md shadow-lg bg-popover border border-border">
-  <div className="py-1">
-    <button className="block w-full text-left px-4 py-2 text-sm text-popover-foreground hover:bg-accent hover:text-accent-foreground">
-      Menu Item
-    </button>
-  </div>
-</div>
-```
+import { Button, Card, CardContent, CardHeader, CardTitle, StatusBadge } from "@checkstack/ui";
 
-## Migration Guide: Hardcoded to Semantic
-
-| Old Hardcoded Class | New Semantic Token | Context |
-|---------------------|-------------------|---------|
-| `bg-indigo-600`, `bg-blue-600` | `bg-primary` | Brand/primary buttons |
-| `text-indigo-600` | `text-primary` | Brand links, icons |
-| `bg-white` | `bg-background` or `bg-card` | Page backgrounds, cards |
-| `bg-gray-50` | `bg-muted/30` or `bg-accent/50` | Subtle backgrounds |
-| `bg-gray-100` | `bg-muted` or `bg-accent` | Input backgrounds, secondary surfaces |
-| `text-gray-900` | `text-foreground` | Primary text |
-| `text-gray-600`, `text-gray-500` | `text-muted-foreground` | Secondary text, placeholders |
-| `border-gray-200` | `border-border` | Subtle dividers |
-| `border-gray-300` | `border-input` | Form field borders |
-| `bg-red-600` | `bg-destructive` | Delete buttons, errors |
-| `text-red-700`, `bg-red-50` | `text-destructive`, `bg-destructive/10` | Error text on light backgrounds |
-| `text-green-700`, `bg-green-50` | `text-success`, `bg-success/10` | Success text on light backgrounds |
-| `text-yellow-600`, `bg-yellow-50` | `text-warning`, `bg-warning/10` | Warning text on light backgrounds |
-| `text-blue-700`, `bg-blue-50` | `text-info`, `bg-info/10` | Info text on light backgrounds |
-
-## Theme Provider & Runtime Management
-
-### Basic Setup
-
-The `ThemeProvider` should wrap your application root:
-
-```tsx
-import { ThemeProvider } from "@checkstack/ui";
-
-function App() {
+export function PaymentsCard() {
   return (
-    <ThemeProvider defaultTheme="system">
-      <YourApp />
-    </ThemeProvider>
+    <Card>
+      <CardHeader>
+        <CardTitle>Payments API</CardTitle>
+      </CardHeader>
+      <CardContent className="flex items-center justify-between">
+        <StatusBadge status="degraded" />
+        <Button variant="secondary">View checks</Button>
+      </CardContent>
+    </Card>
   );
 }
 ```
 
-### Using the Theme Hook
+## Mark and favicon
 
-Access and control the current theme:
+The Checkstack mark is an ink square with a check notched out (`AppMark` in `@checkstack/ui`). The app header shows it next to the ink wordmark, and `core/frontend/public/favicon.svg` is the same mark (flipping to light ink in dark mode).
+
+The favicon is live. The app shell mounts the headless `AppStatusSlot` (from `@checkstack/frontend-api`) once; domain plugins fill it with a component that reports the worst status the user can see, and the shell combines the reports with `worstStatus` and calls `useDocumentStatusIcon`. A degraded, down or maintenance status adds that glyph to the mark's corner and prefixes the tab title (`(down) `). No data, paused and up show the plain mark. The triage plugin reports the worst status on the user's Home (`triage.getIssueCount().worstStatus` in their chosen scope, snoozed systems excluded), so the tab icon matches Home and covers every issue source, not only health checks. Public status pages without a custom logo show their overall status the same way.
 
 ```tsx
-import { useTheme } from "@checkstack/ui";
+import { useDocumentStatusIcon } from "@checkstack/ui";
 
-function ThemeToggle() {
-  const { theme, setTheme } = useTheme();
-  
-  return (
-    <button onClick={() => setTheme(theme === "dark" ? "light" : "dark")}>
-      {theme === "dark" ? "🌙" : "☀️"}
-    </button>
-  );
+function MyFavicon({ status }: { status: StatusKind | undefined }) {
+  useDocumentStatusIcon({ status, titlePrefix: status === "down" ? "(down) " : undefined });
+  return null;
 }
 ```
 
-### Theme Persistence
+## Performance
 
-Theme preferences are automatically persisted to the backend via the `theme-backend` plugin. When a user changes their theme preference:
+Porcelain removes the aurora layer, glass blur and glow, so most surfaces have nothing to degrade. Remaining motion (spinners, dialog transitions, chart animation) must still be gated on `usePerformance().isLowPower`; see [Performance degradation](/checkstack/developer-guide/frontend/performance/).
 
-1. The `ThemeProvider` updates the local state
-2. The `theme-frontend` plugin syncs the preference to the backend
-3. The preference is stored in the user's profile
-4. The preference syncs across devices and browser sessions
+## Interface preferences: density, time zone and reduce motion
 
-## Testing Dark Mode
+Layout density, the display time zone and "Reduce motion" are per-user interface preferences served
+by the theme plugin alongside the theme:
 
-Always verify your components in both light and dark modes:
+```ts
+// @checkstack/theme-common
+getUiPreferences(): { density: "comfortable" | "compact"; reduceMotion: boolean; timeZone: string; saved: boolean }
+setUiPreferences(input: Partial<{ density: "comfortable" | "compact"; reduceMotion: boolean; timeZone: string }>)
+```
 
-1. **Use the theme toggle** in the user menu (bottom-right)
-2. **Check contrast**: Ensure text is readable on backgrounds
-3. **Verify semantic colors**: Success/warning/error should be distinguishable
-4. **Test interactive states**: Hover, focus, active states should be visible
+Both are stored per user in Postgres (`user_theme_preference`), so every pod
+and every device returns the same answer. In the browser:
 
-## Best Practices
+- `DensityProvider` (`useDensity()`) and `PerformanceProvider`
+  (`usePerformance()`) hold the current values and cache them in
+  localStorage (`checkstack-ui-density`, `checkstack-low-power`) so the first
+  paint has no flash. The cache is never the source of truth for a signed-in
+  user.
+- `theme-frontend`'s headless `UiPreferencesSynchronizer` loads the server
+  values once per sign-in and applies them. On the first load after the
+  preferences moved to the server it imports this browser's cached values
+  once, so existing choices carry over.
+- Change a preference with the `useUiPreferences()` hook from
+  `@checkstack/theme-frontend`. It applies the change locally at once and saves
+  it to the server for signed-in users (anonymous visitors keep the cached
+  value only).
 
-### DO:
-- ✅ Use semantic token names (`bg-primary`, `text-foreground`)
-- ✅ Leverage opacity modifiers (`bg-primary/10`, `hover:bg-accent/80`)
-- ✅ Test in both light and dark modes
-- ✅ Use `@checkstack/ui` components when possible (already theme-aware)
-- ✅ Follow the established semantic patterns for your use case
+```tsx
+import { useUiPreferences } from "@checkstack/theme-frontend";
 
-### DON'T:
-- ❌ Use hardcoded Tailwind color classes (`bg-indigo-600`)
-- ❌ Use arbitrary color values (`bg-[#7c3aed]`)
-- ❌ Override theme tokens with inline styles
-- ❌ Assume colors will always look the same (dark mode changes them)
-- ❌ Use semantic tokens for branding (e.g., don't use `destructive` for a red brand)
+const { density, reduceMotion, timeZone, setDensity, setReduceMotion, setTimeZone } = useUiPreferences();
+```
 
-## Extending the Theme
+`timeZone` is `"local"` (the browser's zone, the default), `"utc"` or an IANA zone name such as `"Europe/Berlin"`. It lives in a small store in `@checkstack/ui` (`getTimeZonePreference`, `setTimeZonePreference`, `useTimeZonePreference`, cached in localStorage as `checkstack-ui-time-zone`) that the synchronizer fills from the server; `TimeZoneBoundary` in the app shell remounts the content when it changes so every timestamp re-renders in the new zone.
 
-If you need to add new tokens, follow this process:
-
-1. **Define CSS variables** in `core/ui/src/themes.css` for both `:root` and `.dark`
-2. **Map to Tailwind** in `tailwind.config.js` under `theme.extend.colors`
-3. **Document the token** in this guide with usage guidelines
-4. **Update components** to use the new token where appropriate
-
-## Additional Resources
-
-- [Tailwind CSS Documentation](https://tailwindcss.com/docs)
-- [HSL Color Space](https://developer.mozilla.org/en-US/docs/Web/CSS/color_value/hsl)
-- [class-variance-authority](https://cva.style/docs)
-- [Radix UI](https://www.radix-ui.com/) - Unstyled components used in `@checkstack/ui`
+`usePerformance().isLowPower` is true when `reduceMotion` is on OR the
+operating system reports `prefers-reduced-motion: reduce`. See
+[Performance degradation](/checkstack/developer-guide/frontend/performance/).

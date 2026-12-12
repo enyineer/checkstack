@@ -5,13 +5,13 @@
  */
 import { describe, expect, it } from "bun:test";
 import { z } from "zod";
-import { createHook, Versioned } from "@checkstack/backend-api";
+import { defineHook, Versioned } from "@checkstack/backend-api";
 import { SYSTEM_ACTOR } from "@checkstack/common";
 import { AutomationDefinitionSchema } from "@checkstack/automation-common";
 import { createActionRegistry } from "../action-registry";
 import { createTriggerRegistry } from "../trigger-registry";
 import type { AutomationStore } from "../automation-store";
-import type { TriggerDefinition } from "../action-types";
+import { defineTrigger, type TriggerDefinition } from "../action-types";
 import { handleTriggerFiring } from "./trigger-subscriber";
 import { makeDispatchDeps, makeRecordingAction, testPlugin } from "./test-fixtures";
 import type { LoadedAutomation } from "./types";
@@ -20,16 +20,17 @@ type Payload = { value: number; band?: string };
 
 function setup({ project }: { project: TriggerDefinition<Payload, { threshold: number }>["projectPayload"] }) {
   const triggers = createTriggerRegistry();
-  triggers.register<Payload, { threshold: number }>(
-    {
+  const payloadSchema = z.object({ value: z.number(), band: z.string().optional() });
+  triggers.register(
+    defineTrigger({
       id: "measured",
-      displayName: "Measured",
-      payloadSchema: z.object({ value: z.number(), band: z.string().optional() }),
-      config: new Versioned({ version: 1, schema: z.object({ threshold: z.number() }) }),
-      hook: createHook<Payload>("test.measured"),
+      label: "Measured",
+      payloadSchema,
+      config: new Versioned({ version: 1, schema: z.object({ threshold: z.number().min(0).max(1000).describe("Threshold") }) }),
+      hook: defineHook({ id: "test.measured", payload: payloadSchema }),
       evaluateConfig: (p) => p.value >= 0,
       projectPayload: project,
-    },
+    }),
     testPlugin,
   );
   const actions = createActionRegistry();

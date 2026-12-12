@@ -1,4 +1,5 @@
 import { spawn } from "bun";
+import { trackSubprocess } from "@checkstack/backend-api";
 import { mkdir, writeFile, rm } from "node:fs/promises";
 import path from "node:path";
 import type { PackageSpec } from "@checkstack/script-packages-common";
@@ -83,13 +84,13 @@ export function createCentralResolver(
         const installArgs = ["install"];
         if (ignoreScripts) installArgs.push("--ignore-scripts");
 
-        const proc = spawn({
+        const proc = trackSubprocess(spawn({
           cmd: [process.execPath, ...installArgs],
           cwd: scratchDir,
           env: { ...process.env, BUN_INSTALL_CACHE_DIR: cacheDir },
           stdout: "pipe",
           stderr: "pipe",
-        });
+        }));
         const [stderr, exitCode] = await Promise.all([
           new Response(proc.stderr).text(),
           proc.exited,

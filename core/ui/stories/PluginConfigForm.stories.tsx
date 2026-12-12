@@ -7,6 +7,7 @@ import {
 
 const meta: Meta = {
   title: "Components/Forms/PluginConfigForm",
+  tags: ["autodocs"],
 };
 
 export default meta;

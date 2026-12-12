@@ -1,3 +1,4 @@
+import { collectAssertionSetIssues } from "./assertion-sets";
 /**
  * Deep validation of a proposed health-check configuration.
  *
@@ -87,7 +88,8 @@ export async function collectConfigurationIssues({
   registry,
   collectorRegistry,
 }: {
-  input: ValidateConfigurationInput;
+  /** `existingConfigurationId` is set when validating an edit of a stored check. */
+  input: ValidateConfigurationInput & { existingConfigurationId?: string };
   registry: HealthCheckRegistry;
   collectorRegistry: CollectorRegistry;
 }): Promise<ConfigurationIssue[]> {
@@ -158,9 +160,144 @@ export async function collectConfigurationIssues({
         message: issue.message,
       })),
     );
+
+    // ── Duplicate guard (also enforced on create) ──────────────────────────
+    const duplicate = await collectDuplicateIssue({
+      checkDuplicate: matchedCollector.collector.checkDuplicate?.bind(
+        matchedCollector.collector,
+      ),
+      config: collectorResult.value,
+      strategyConfig: input.config,
+      existingConfigurationId: input.existingConfigurationId,
+    });
+    if (duplicate) {
+      issues.push({
+        path: ["collectors", index, "config", ...duplicate.path],
+        message: duplicate.message,
+      });
+    }
   }
 
+  // ── Rules (assertion model v2) against each result contract ─────────────
+  issues.push(
+    ...collectAssertionSetIssues({
+      collectors: input.collectors,
+      collectorRegistry,
+    }),
+  );
+
   return issues;
+}
+
+/**
+ * Run a collector's optional `checkDuplicate`. A throw (the lookup failed) is
+ * not a verdict, so it reports no duplicate rather than blocking a save.
+ */
+export async function collectDuplicateIssue({
+  checkDuplicate,
+  config,
+  strategyConfig,
+  existingConfigurationId,
+}: {
+  checkDuplicate:
+    | ((params: {
+        config: unknown;
+        strategyConfig: Record<string, unknown>;
+        existingConfigurationId?: string;
+      }) => Promise<ConfigurationIssue | undefined>)
+    | undefined;
+  config: unknown;
+  strategyConfig: Record<string, unknown>;
+  existingConfigurationId?: string;
+}): Promise<ConfigurationIssue | undefined> {
+  if (!checkDuplicate) return undefined;
+  try {
+    return await checkDuplicate({ config, strategyConfig, existingConfigurationId });
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Server-side duplicate guard of the create paths: the first duplicate any
+ * collector of the proposed configuration reports, or `undefined`. Collector
+ * ids that are unknown or whose config does not parse are skipped here (the
+ * create path has its own validation); only a clear duplicate is returned.
+ */
+export async function findCollectorDuplicate({
+  strategyConfig,
+  collectors,
+  collectorRegistry,
+  existingConfigurationId,
+}: {
+  existingConfigurationId?: string;
+  strategyConfig: Record<string, unknown>;
+  collectors: ReadonlyArray<{
+    id?: string;
+    collectorId: string;
+    config: Record<string, unknown>;
+  }>;
+  collectorRegistry: CollectorRegistry;
+}): Promise<ConfigurationIssue | undefined> {
+  for (const [index, entry] of collectors.entries()) {
+    const matched = collectorRegistry.getCollector(entry.collectorId);
+    if (!matched?.collector.checkDuplicate) continue;
+    const parsed = await validateVersionedConfigStrict({
+      config: matched.collector.config,
+      value: entry.config,
+      basePath: ["collectors", index, "config"],
+    });
+    if (!parsed.ok) continue;
+    const duplicate = await collectDuplicateIssue({
+      checkDuplicate: matched.collector.checkDuplicate.bind(matched.collector),
+      config: parsed.value,
+      strategyConfig,
+      existingConfigurationId,
+    });
+    if (duplicate) {
+      return {
+        path: ["collectors", index, "config", ...duplicate.path],
+        message: duplicate.message,
+      };
+    }
+  }
+  return undefined;
+}
+
+/**
+ * The duplicate keys (`CollectorStrategy.duplicateKey`) of the collectors of a
+ * proposed configuration: what the create/update paths lock on. Unknown
+ * collectors and configs that do not parse yield no key.
+ */
+export async function collectDuplicateKeys({
+  strategyConfig,
+  collectors,
+  collectorRegistry,
+}: {
+  strategyConfig: Record<string, unknown>;
+  collectors: ReadonlyArray<{
+    collectorId: string;
+    config: Record<string, unknown>;
+  }>;
+  collectorRegistry: CollectorRegistry;
+}): Promise<string[]> {
+  const keys: string[] = [];
+  for (const [index, entry] of collectors.entries()) {
+    const matched = collectorRegistry.getCollector(entry.collectorId);
+    if (!matched?.collector.duplicateKey) continue;
+    const parsed = await validateVersionedConfigStrict({
+      config: matched.collector.config,
+      value: entry.config,
+      basePath: ["collectors", index, "config"],
+    });
+    if (!parsed.ok) continue;
+    const key = matched.collector.duplicateKey({
+      config: parsed.value,
+      strategyConfig,
+    });
+    if (key) keys.push(`${entry.collectorId}:${key}`);
+  }
+  return keys;
 }
 
 /**

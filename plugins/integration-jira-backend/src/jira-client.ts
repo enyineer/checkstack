@@ -5,7 +5,13 @@ import type {
   JiraField,
 } from "@checkstack/integration-jira-common";
 import type { JiraAuthMode } from "./provider";
-import { extractErrorMessage } from "@checkstack/common";
+import {
+  buildCommentRequest,
+  buildCreateIssueRequest,
+  buildSearchRequest,
+  buildTransitionRequest,
+} from "./jira-requests";
+import { countLabel, extractErrorMessage } from "@checkstack/common";
 
 /**
  * Per-request timeout for every call to the Jira REST API. Without it an
@@ -164,6 +170,9 @@ function quoteJqlValue(value: string): string {
  * Compile a structured query (plus optional raw JQL) into a single JQL
  * string. Clauses are ANDed; an empty query yields an empty string.
  */
+/** Result cap the search action uses when none is given. */
+export const DEFAULT_SEARCH_MAX_RESULTS = 25;
+
 export function buildSearchJql(payload: SearchIssuesPayload): string {
   const { jql, projectKey, status, statusCategory, labels, summaryContains } =
     payload;
@@ -427,7 +436,7 @@ export function createJiraClient(options: JiraClientOptions) {
       }
 
       logger.debug(
-        `Found ${fieldList.length} fields for project ${projectKey}, issueType ${issueTypeId}`,
+        `Found ${countLabel({ count: fieldList.length, singular: "field" })} for project ${projectKey}, issueType ${issueTypeId}`,
       );
 
       return fieldList.map((meta) => ({
@@ -471,38 +480,20 @@ export function createJiraClient(options: JiraClientOptions) {
         additionalFields,
       } = payload;
 
-      // Build the issue fields
-      const fields: Record<string, unknown> = {
-        project: { key: projectKey },
-        issuetype: { id: issueTypeId },
+      const plan = buildCreateIssueRequest({
+        authMode,
+        baseUrl,
+        projectKey,
+        issueTypeId,
         summary,
-        ...additionalFields,
-      };
-
-      if (description) {
-        // Data Center uses plain text (REST API v2), Cloud uses Atlassian Document Format (REST API v3)
-        fields.description =
-          authMode === "datacenter"
-            ? description
-            : {
-                type: "doc",
-                version: 1,
-                content: [
-                  {
-                    type: "paragraph",
-                    content: [{ type: "text", text: description }],
-                  },
-                ],
-              };
-      }
-
-      if (priorityId) {
-        fields.priority = { id: priorityId };
-      }
+        description,
+        priorityId,
+        additionalFields,
+      });
 
       return request<CreateIssueResult>("/issue", {
-        method: "POST",
-        body: JSON.stringify({ fields }),
+        method: plan.method,
+        body: JSON.stringify(plan.body),
       });
     },
 
@@ -510,7 +501,9 @@ export function createJiraClient(options: JiraClientOptions) {
      * Get the current status of an issue. Used by `transitionIssue` to
      * short-circuit when the destination already matches.
      */
-    async getIssueStatus(issueKey: string): Promise<JiraIssueStatus | undefined> {
+    async getIssueStatus(
+      issueKey: string,
+    ): Promise<JiraIssueStatus | undefined> {
       interface IssueResponse {
         fields?: {
           status?: {
@@ -542,7 +535,10 @@ export function createJiraClient(options: JiraClientOptions) {
       payload: SearchIssuesPayload,
     ): Promise<JiraSearchResult> {
       const jql = buildSearchJql(payload);
-      const maxResults = Math.min(Math.max(payload.maxResults ?? 25, 1), 100);
+      const maxResults = Math.min(
+        Math.max(payload.maxResults ?? DEFAULT_SEARCH_MAX_RESULTS, 1),
+        100,
+      );
 
       interface SearchResponse {
         total?: number;
@@ -562,13 +558,10 @@ export function createJiraClient(options: JiraClientOptions) {
       // which can be older) still serves the legacy `/search` and has no
       // `/search/jql`, so choose the endpoint by auth mode.
       const searchPath = authMode === "datacenter" ? "/search" : "/search/jql";
+      const plan = buildSearchRequest({ authMode, baseUrl, jql, maxResults });
       const result = await request<SearchResponse>(searchPath, {
-        method: "POST",
-        body: JSON.stringify({
-          jql,
-          maxResults,
-          fields: ["summary", "status"],
-        }),
+        method: plan.method,
+        body: JSON.stringify(plan.body),
       });
 
       const browseBase = baseUrl.replace(/\/$/, "");
@@ -627,7 +620,9 @@ export function createJiraClient(options: JiraClientOptions) {
         const nextStart = startAt + issues.length;
         const hasMore =
           issues.length > 0 &&
-          (result.total === undefined ? issues.length === pageSize : nextStart < result.total);
+          (result.total === undefined
+            ? issues.length === pageSize
+            : nextStart < result.total);
         return { issues, next: hasMore ? String(nextStart) : undefined };
       }
 
@@ -642,7 +637,8 @@ export function createJiraClient(options: JiraClientOptions) {
       });
       const issues = result.issues ?? [];
       const next =
-        result.isLast === false || (result.isLast === undefined && result.nextPageToken)
+        result.isLast === false ||
+        (result.isLast === undefined && result.nextPageToken)
           ? result.nextPageToken
           : undefined;
       return { issues, next };
@@ -659,7 +655,9 @@ export function createJiraClient(options: JiraClientOptions) {
      * uses `/search` with `id in (...)` and `validateQuery: "warn"`, which
      * turns "issue does not exist" into a warning instead of a 400.
      */
-    async getIssuesByIds(ids: ReadonlyArray<string>): Promise<{ issues: unknown[] }> {
+    async getIssuesByIds(
+      ids: ReadonlyArray<string>,
+    ): Promise<{ issues: unknown[] }> {
       // Ids come from our own snapshot table, but they are interpolated
       // into JQL below - accept numeric ids only.
       const numeric = ids.filter((id) => /^\d+$/.test(id)).slice(0, 100);
@@ -735,33 +733,19 @@ export function createJiraClient(options: JiraClientOptions) {
         return { alreadyApplied: true };
       }
 
-      const body: Record<string, unknown> = {
-        transition: { id: transitionId },
-      };
-      if (comment) {
-        const commentBody =
-          authMode === "datacenter"
-            ? comment
-            : {
-                type: "doc",
-                version: 1,
-                content: [
-                  {
-                    type: "paragraph",
-                    content: [{ type: "text", text: comment }],
-                  },
-                ],
-              };
-        body.update = {
-          comment: [{ add: { body: commentBody } }],
-        };
-      }
+      const plan = buildTransitionRequest({
+        authMode,
+        baseUrl,
+        issueKey,
+        transitionId,
+        comment,
+      });
       // Jira returns 204 No Content for transitions — bypass `request`
       // which always tries to JSON-parse the body.
-      const url = `${baseUrl.replace(/\/$/, "")}/rest/api/${apiVersion}/issue/${encodeURIComponent(issueKey)}/transitions`;
+      const url = plan.url;
       const response = await fetch(url, {
-        method: "POST",
-        body: JSON.stringify(body),
+        method: plan.method,
+        body: JSON.stringify(plan.body),
         headers: {
           Authorization: authHeader,
           "Content-Type": "application/json",
@@ -784,27 +768,15 @@ export function createJiraClient(options: JiraClientOptions) {
      * Post a comment on an issue without a workflow transition.
      */
     async addComment(issueKey: string, body: string): Promise<{ id: string }> {
-      const commentBody =
-        authMode === "datacenter"
-          ? body
-          : {
-              type: "doc",
-              version: 1,
-              content: [
-                {
-                  type: "paragraph",
-                  content: [{ type: "text", text: body }],
-                },
-              ],
-            };
+      const plan = buildCommentRequest({ authMode, baseUrl, issueKey, body });
       interface CommentResponse {
         id: string;
       }
       const result = await request<CommentResponse>(
         `/issue/${encodeURIComponent(issueKey)}/comment`,
         {
-          method: "POST",
-          body: JSON.stringify({ body: commentBody }),
+          method: plan.method,
+          body: JSON.stringify(plan.body),
         },
       );
       return { id: result.id };
@@ -828,5 +800,3 @@ export function createJiraClientFromConfig(
     logger,
   });
 }
-
-export type JiraClient = ReturnType<typeof createJiraClient>;

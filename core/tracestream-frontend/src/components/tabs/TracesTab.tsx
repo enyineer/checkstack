@@ -1,7 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
-import { usePluginClient } from "@checkstack/frontend-api";
+import { readyData, usePluginClient } from "@checkstack/frontend-api";
+import { countLabel } from "@checkstack/common";
 import {
+  DurationInput,
   Input,
+  Label,
   Button,
   Select,
   SelectTrigger,
@@ -13,14 +16,13 @@ import {
   StatusBadge,
   Skeleton,
   EmptyState,
-  QueryErrorState,
   cn,
   formatSpanDuration,
   formatRelativeTime,
-  formatNumber,
   type DateRange,
+  QueryBoundary,
 } from "@checkstack/ui";
-import { CircleAlert, Search, X } from "lucide-react";
+import { Search, X } from "lucide-react";
 import {
   TracestreamApi,
   type TraceStatusFilter,
@@ -32,7 +34,6 @@ import {
   hasActiveTraceFilters,
   maxTraceDuration,
   mergeOlderTraces,
-  parseDurationInput,
   toTraceSearchInput,
   type TraceSearchFilters,
 } from "../../lib/trace-search";
@@ -106,25 +107,16 @@ export function TracesTab({
     limit: PAGE_LIMIT,
   });
 
-  const {
-    data: firstPage,
-    isLoading,
-    isError,
-    error,
-    isFetching,
-    refetch,
-  } = client.searchTraces.useQuery(searchInput, {
+  const search = client.searchTraces.useGatedQuery(searchInput, {
     placeholderData: (prev) => prev,
   });
+  const firstPage = readyData(search);
+  const isFetching = search.isFetching;
 
-  const { data: servicesData } = client.listServices.useQuery({ streamId });
-  const services = servicesData?.services ?? [];
-
-  const { data: operationsData } = client.listOperations.useQuery(
-    { streamId, serviceName: filters.serviceName ?? "" },
-    { enabled: filters.serviceName !== null },
-  );
-  const operations = operationsData?.operations ?? [];
+  const { services, operations } = useTraceFacetOptions({
+    streamId,
+    serviceName: filters.serviceName,
+  });
 
   // Reset accumulated older pages whenever the user-driven facets change.
   const facetKey = JSON.stringify({
@@ -292,34 +284,30 @@ export function TracesTab({
             })}
           </div>
 
-          <Input
-            type="number"
-            min={0}
-            placeholder="Min ms"
-            className="w-24"
-            aria-label="Minimum duration in ms"
-            value={filters.minDurationMs ?? ""}
-            onChange={(e) =>
-              setFilters((f) => ({
-                ...f,
-                minDurationMs: parseDurationInput(e.target.value),
-              }))
-            }
-          />
-          <Input
-            type="number"
-            min={0}
-            placeholder="Max ms"
-            className="w-24"
-            aria-label="Maximum duration in ms"
-            value={filters.maxDurationMs ?? ""}
-            onChange={(e) =>
-              setFilters((f) => ({
-                ...f,
-                maxDurationMs: parseDurationInput(e.target.value),
-              }))
-            }
-          />
+          <div className="flex items-center gap-2">
+            <Label htmlFor="traces-min-duration" className="text-xs text-muted-foreground">
+              Slower than
+            </Label>
+            <DurationInput
+              id="traces-min-duration"
+              storedAs="ms"
+              unitAriaLabel="Minimum duration unit"
+              value={filters.minDurationMs ?? undefined}
+              onChange={(next) => setFilters((f) => ({ ...f, minDurationMs: next ?? null }))}
+            />
+          </div>
+          <div className="flex items-center gap-2">
+            <Label htmlFor="traces-max-duration" className="text-xs text-muted-foreground">
+              Faster than
+            </Label>
+            <DurationInput
+              id="traces-max-duration"
+              storedAs="ms"
+              unitAriaLabel="Maximum duration unit"
+              value={filters.maxDurationMs ?? undefined}
+              onChange={(next) => setFilters((f) => ({ ...f, maxDurationMs: next ?? null }))}
+            />
+          </div>
 
           {(hasActiveTraceFilters(filters) || timeFiltered) && (
             <Button
@@ -334,26 +322,22 @@ export function TracesTab({
         </div>
       </div>
 
-      {isLoading ? (
-        <div className="space-y-2" aria-busy="true">
+      <QueryBoundary
+        query={search}
+        resource="traces"
+        loading={<div className="space-y-2" aria-busy="true">
           <Skeleton variant="row" />
           <Skeleton variant="row" />
           <Skeleton variant="row" />
-        </div>
-      ) : isError ? (
-        <QueryErrorState
-          error={error}
-          resource="traces"
-          onRetry={() => void refetch()}
-        />
-      ) : traces.length === 0 ? (
-        <EmptyState
+        </div>}
+        empty={<EmptyState
           icon={<Search className="h-8 w-8" />}
           title="No matching traces"
           description="No traces match these filters in the selected range. Loosen a filter or widen the time range."
-        />
-      ) : (
-        <>
+        />}
+        isEmpty={() => traces.length === 0}
+      >
+        {() => (<>
           <div
             className={cn(
               "overflow-hidden rounded-lg border bg-card",
@@ -378,7 +362,7 @@ export function TracesTab({
           <div className="flex justify-center">
             {hasMore ? (
               <Button
-                variant="outline"
+                variant="secondary"
                 onClick={() => void loadOlder()}
                 disabled={loadingOlder}
               >
@@ -390,10 +374,33 @@ export function TracesTab({
               </span>
             )}
           </div>
-        </>
-      )}
+        </>)}
+      </QueryBoundary>
     </div>
   );
+}
+
+/**
+ * The service / operation filter options. Picker options only (they never
+ * feed the results' empty state): an unloaded list offers no options.
+ */
+function useTraceFacetOptions({
+  streamId,
+  serviceName,
+}: {
+  streamId: string;
+  serviceName: string | null;
+}) {
+  const client = usePluginClient(TracestreamApi);
+  const servicesRead = client.listServices.useGatedQuery({ streamId });
+  const operationsRead = client.listOperations.useGatedQuery(
+    { streamId, serviceName: serviceName ?? "" },
+    { enabled: serviceName !== null },
+  );
+  return {
+    services: readyData(servicesRead)?.services ?? [],
+    operations: readyData(operationsRead)?.operations ?? [],
+  };
 }
 
 function TraceSummaryRow({
@@ -419,7 +426,7 @@ function TraceSummaryRow({
             {trace.rootSpanName ?? "unknown"}
           </span>
           {trace.hasError && (
-            <StatusBadge tone="error" icon={CircleAlert} label="Error" />
+            <StatusBadge status="down" label="Error" />
           )}
         </div>
         <div className="mt-0.5 flex items-center gap-3 text-xs text-muted-foreground">
@@ -427,7 +434,7 @@ function TraceSummaryRow({
             {trace.rootServiceName ?? "unknown service"}
           </span>
           <span className="tabular-nums">
-            {formatNumber(trace.spanCount)} spans
+            {countLabel({ count: trace.spanCount, singular: "span" })}
           </span>
           <span className="tabular-nums">
             {formatRelativeTime(trace.startTs)}
@@ -435,12 +442,12 @@ function TraceSummaryRow({
         </div>
       </div>
       <div className="hidden w-40 shrink-0 items-center gap-2 sm:flex">
-        <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-surface-inset">
+        <div className="h-1.5 flex-1 overflow-hidden rounded-sm bg-surface-inset">
           <div
             className={cn(
-              "h-full rounded-full",
+              "h-full",
               trace.hasError
-                ? "bg-[hsl(var(--destructive))]"
+                ? "bg-status-down"
                 : "bg-[hsl(var(--chart-1))]",
             )}
             style={{ width: `${widthPct}%` }}

@@ -1,0 +1,144 @@
+import React from "react";
+import { Link } from "react-router";
+import { Menu, Sparkles } from "lucide-react";
+import {
+  ExtensionComponent,
+  ExtensionSlot,
+  TopBarActionsSlot,
+  TopBarScopeSlot,
+  ShellRightPanelSlot,
+  TopBarSearchSlot,
+  useSlotExtensions,
+  useText,
+  type SlotExtensionEntry,
+} from "@checkstack/frontend-api";
+import { AppMark, cn, focusRing } from "@checkstack/ui";
+import { FreshnessMarker } from "./FreshnessMarker";
+import { TimeRangeControl } from "./TimeRangeControl";
+import {
+  usePanelAllowed,
+  type useRightPanels,
+} from "./RightPanel";
+import { sortTopBarActions } from "./top-bar.logic";
+
+function TopBarActions(): React.ReactElement {
+  const actions = sortTopBarActions({
+    actions: useSlotExtensions(TopBarActionsSlot),
+  });
+  return (
+    <>
+      {actions.map((extension) => (
+        <ExtensionComponent key={extension.id} extension={extension} />
+      ))}
+    </>
+  );
+}
+
+function PanelToggle({
+  panel,
+  open,
+  toggle,
+}: {
+  panel: SlotExtensionEntry<typeof ShellRightPanelSlot>;
+  open: boolean;
+  toggle: (id: string) => void;
+}): React.ReactElement | null {
+  const allowed = usePanelAllowed({ panel });
+  const t = useText();
+  const id = panel.metadata?.id;
+  const label =
+    panel.metadata?.label === undefined ? undefined : t(panel.metadata.label);
+  if (id === undefined || !allowed || panel.metadata?.hideToggle) return null;
+  return (
+    <button
+      type="button"
+      aria-pressed={open}
+      onClick={() => toggle(id)}
+      title={
+        panel.metadata?.shortcut
+          ? `${label} (${panel.metadata.shortcut.replace("mod", "\u2318")})`
+          : label
+      }
+      aria-label={label}
+      className={cn(
+        "inline-flex h-8 items-center gap-1.5 rounded-md border border-border bg-surface px-2.5 text-sm text-foreground hover:bg-muted",
+        open && "border-link text-link",
+        focusRing,
+      )}
+    >
+      <Sparkles className="h-3.5 w-3.5" aria-hidden />
+      <span className="hidden lg:inline">{label}</span>
+    </button>
+  );
+}
+
+function PanelToggles({
+  panels,
+  openId,
+  toggle,
+}: Pick<
+  ReturnType<typeof useRightPanels>,
+  "panels" | "openId" | "toggle"
+>): React.ReactElement {
+  return (
+    <>
+      {panels.map((panel) => (
+        <PanelToggle
+          key={panel.id}
+          panel={panel}
+          open={openId === panel.metadata?.id}
+          toggle={toggle}
+        />
+      ))}
+    </>
+  );
+}
+
+/**
+ * The top bar, identical on every app page: search, freshness, environment,
+ * time range (only where the page uses it), the right-panel toggles
+ * (Assistant), notifications and the account menu.
+ */
+export function TopBar({
+  scope,
+  showFreshness,
+  onOpenMobileNav,
+  rightPanels,
+}: {
+  scope: { environment: boolean; time: boolean };
+  showFreshness: boolean;
+  onOpenMobileNav: () => void;
+  rightPanels: Pick<
+    ReturnType<typeof useRightPanels>,
+    "panels" | "openId" | "toggle"
+  >;
+}): React.ReactElement {
+  return (
+    <header className="relative z-40 flex h-14 shrink-0 items-center gap-3 border-b border-border bg-surface px-3 md:px-4">
+      <button
+        type="button"
+        onClick={onOpenMobileNav}
+        aria-label="Open navigation"
+        className={cn(
+          "inline-flex items-center justify-center rounded-md p-2 text-muted-foreground hover:bg-muted hover:text-foreground md:hidden",
+          focusRing,
+        )}
+      >
+        <Menu className="h-5 w-5" />
+      </button>
+      <Link to="/" className={cn("md:hidden", focusRing)} aria-label="Home">
+        <AppMark size={22} title="Checkstack" />
+      </Link>
+      <div className="min-w-0 max-w-md flex-1">
+        <ExtensionSlot slot={TopBarSearchSlot} />
+      </div>
+      <div className="ml-auto flex items-center gap-2">
+        {showFreshness && <FreshnessMarker className="hidden lg:inline-flex" />}
+        {scope.environment && <ExtensionSlot slot={TopBarScopeSlot} />}
+        {scope.time && <TimeRangeControl />}
+        <PanelToggles {...rightPanels} />
+        <TopBarActions />
+      </div>
+    </header>
+  );
+}

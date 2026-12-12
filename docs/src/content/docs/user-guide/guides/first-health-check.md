@@ -5,24 +5,24 @@ description: "Walk through creating your first system, attaching an HTTP health 
 
 This walkthrough takes you from a fresh Checkstack install to a running HTTP health check returning live data. The HTTP strategy is the easiest to demo because it only needs a URL, but every other strategy follows the same flow.
 
-## 1. Open the dashboard
+## 1. Sign in
 
 Sign in to Checkstack as a user with the `catalog.systems.manage` and `healthcheck.configuration.manage` access rules. Both rules are included in the built-in administrator role.
 
-The first thing you see is the dashboard. Use the main sidebar to navigate; the guide below references its menu entries by name.
+You land on [Home](/checkstack/user-guide/concepts/home/), which lists what needs attention right now. On a fresh install it is empty. The sidebar on the left has six areas (**Home**, **Systems**, **Monitors**, **Incidents**, **Explore**, **Automations**) and **Settings** at the bottom; this guide uses **Systems** and **Monitors**. See [Navigating the app](/checkstack/user-guide/concepts/navigating-the-app/) for a tour.
 
 ## 2. Create a system
 
 A system is the unit of organisation in Checkstack: it groups one or more health checks, tracks an overall health status, and is the thing notifications and incidents reference. Read [Systems and groups](/checkstack/user-guide/concepts/systems-and-groups/) for the full mental model.
 
-1. Open the **Catalog** page from the sidebar.
-2. Click **Create System**.
+1. Open **Systems** in the sidebar (`/systems`).
+2. Click **Add system** in the page header (or **Add your first system** on an empty install). The **Add system** dialog opens.
 3. Fill in the form:
    - **Name** - for example `Payments API`.
    - **Description** - optional, one or two sentences describing what the system does.
-4. Click **Create**.
+4. Click **Add system**.
 
-The new system appears in the catalog with status `unknown`. It stays in `unknown` until the first health check returns a result.
+The new system appears in the Systems table with the status **No data**. It stays there until the first health check returns a result.
 
 > [!TIP]
 > Need prod **and** staging? Do not clone the system. Attach
@@ -30,56 +30,59 @@ The new system appears in the catalog with status `unknown`. It stays in `unknow
 > system instead, and a single assignment runs the check once per environment.
 > One system, many environments - never one system per environment.
 
-## 3. Start the health check wizard
+## 3. Open the health check editor
 
-1. Open the **Health Checks** page from the sidebar.
-2. Click **Create Check** in the top-right corner.
+1. Open **Monitors > Health checks** in the sidebar (`/health-checks`).
+2. Click **New health check** in the page header. The address changes to `/health-checks/new`.
 
-You land on the Strategy Picker, a grid of every strategy installed on this instance grouped by category (Network, HTTP, Database, Script, and so on). Hover any card to see its description; use the search box if the list is long.
+You land on the health check editor: one page with the sections **What to check**, **Rules**, **Where it runs**, **Alerting** and **More**, a test panel and one **Save**. Nothing is written until you save.
 
 > [!TIP]
-> The strategies in the picker come from installed plugins. If you do not see a strategy you need, install the corresponding plugin from the [Plugin Manager](/checkstack/user-guide/guides/install-a-plugin/) and refresh.
+> For a common check, start from a featured type at the top of **What to check** (for example **Website or API**): it fills in sensible defaults, so you only add the few fields it needs (such as the URL). Pick a system under **Where it runs** and **Save and start** creates, assigns and starts the check in one step.
 
-## 4. Pick the HTTP strategy
+## 4. Pick what to check
 
-Click the **HTTP Health Check** card. The platform navigates to the Health Check editor with the HTTP strategy preselected.
+Under **What to check**, click the **Website or API** chip. It sets up an HTTP check with an **HTTP request** check item and its recommended rules. **More types** lists every type installed on this instance, grouped and searchable.
+
+> [!TIP]
+> The types come from installed plugins. If you do not see the one you need, install the corresponding plugin from **Settings > Platform > Plugins** (see [Install a plugin](/checkstack/user-guide/guides/install-a-plugin/)) and refresh.
 
 ## 5. Configure the check
 
-The editor is a split-pane IDE. The left tree lists the editable sections (General, Strategy, Collectors). Walk through each one:
+### The type's settings
 
-### General
-
-- **Name** - a friendly label, for example `Payments API root`.
-- **Interval (seconds)** - how often the check runs. `60` is a sensible starting value; the platform enforces a minimum.
-
-### Strategy
-
-The HTTP strategy itself only requires global request defaults; the actual URL lives on a collector. Leave the defaults unless you have specific timeout requirements.
+The HTTP type's settings apply to every request of the check. Leave the defaults unless you have specific timeout requirements. **Setup guide** explains them.
 
 If the endpoint requires authentication, pick a scheme in the **Authentication** dropdown:
 
-- **none** (default) - no `Authorization` header is sent.
-- **basic** - enter a username and password; requests carry `Authorization: Basic <base64(username:password)>`.
-- **token** - enter a token; requests carry `Authorization: Bearer <token>`.
+- **None** (default) - no `Authorization` header is sent.
+- **Basic** - enter a **Username** and **Password**; requests carry `Authorization: Basic <base64(username:password)>`.
+- **Bearer token** - enter the **Bearer token**; requests carry `Authorization: Bearer <token>`.
 
-Passwords and tokens are secret fields: they are stored encrypted and redacted in the UI. A collector that sets its own `Authorization` header takes precedence over the strategy-level setting.
+Passwords and tokens are secret fields: they are stored encrypted and redacted in the UI. A check item that sets its own `Authorization` header takes precedence over the type-level setting.
 
-### Collectors
+### Check items
 
-The HTTP strategy ships with a built-in **Request collector**. Add it from the **Add Collector** menu, then configure:
+A check item is one probe the check runs (a "collector" in the developer docs). The **HTTP request** item is already there. Fill in:
 
 - **URL** - the endpoint to call, for example `https://api.example.com/healthz`.
 - **Method** - `GET` for most health checks.
-- **Expected status** - `200` (or a list, for example `200, 204`).
-- **Timeout** - the HTTP timeout. Defaults work for most cases.
+- **Request timeout** - how long to wait for the response, in milliseconds. The type's **Check timeout** caps the whole check. Defaults work for most cases.
+
+The **Name** follows the URL until you type your own, for example `Payments API root`. **Also check** adds another check item.
+
+### Rules
+
+The **Rules** section says what healthy looks like, per check item, for example **Status code** equals `200`. A request that completes always counts as a successful probe; the rules decide whether the system is healthy.
+
+To see the real response first, click **Test now** in the test panel. Click a value in the result (for example the status code) to add a rule for it.
 
 > [!NOTE]
-> The collector exposes additional fields (headers, body, expected response body) that are useful for protected endpoints or strict contract checks. See the in-editor help text for each field.
+> The check item exposes additional fields (headers, body) that are useful for protected endpoints. See the in-editor help text for each field.
 
 ## 6. Attach the check to your system
 
-The editor tree shows an **Assignment** section with a **Systems** node listing the systems this check will apply to.
+The **Where it runs** section lists the systems this check runs on.
 
 > [!NOTE]
 > **What is an assignment, and why does a check need one?**
@@ -94,7 +97,7 @@ The editor tree shows an **Assignment** section with a **Systems** node listing 
 
 ```mermaid
 flowchart LR
-    C["Check configuration<br/>(strategy + collectors)"]
+    C["Check configuration<br/>(strategy + check items)"]
     C -->|"assign to a system"| A{{"Assignment"}}
     A -->|"schedules runs"| S["System · Payments API"]
     S -->|"one run per environment"| R1["Run · production"]
@@ -102,36 +105,36 @@ flowchart LR
     S --> R3["Run · no environment"]
 ```
 
-1. Select the **Systems** node in the tree.
-2. Tick the `Payments API` system you created in step 2.
+1. Click **Add system** and pick the `Payments API` system you created in step 2.
+2. Leave **How often** at its default, or set it (every minute is a sensible start). The line below it shows how many runs a day that adds up to.
 
-Per-system settings (state thresholds, environment fan-out, notifications, retention) are tuned after saving, in the saved check's **Assignment** section. The threshold defaults are 1 failure to mark degraded, 3 failures to mark unhealthy.
+The settings under **For all systems** and in **Alerting** apply to every system. To change one for `Payments API` alone, select its row and choose **Override** for that setting. The defaults mark the system degraded after 2 failed runs in a row and unhealthy after 5.
 
 ## 7. Save
 
-Click **Save** in the top-right corner. The editor validates the config, persists it, creates the assignment, and schedules the first run. You land in the saved check's editor, where the **Assignment** section now lists `Payments API` with its per-system panels.
+Click **Save and start** in the footer. Save writes the check and its system in one go and schedules the first run. If something in the draft needs fixing, the footer lists it with a link to the field instead. You stay in the editor, now on the saved check's address.
 
 ## 8. Watch the first result
 
 The first execution kicks off within a few seconds:
 
-1. Open the **Catalog** and click into the `Payments API` system.
-2. The system detail page shows the new health check with status `running` briefly, then `healthy` or `unhealthy` once the first run completes.
-3. Click the check name to see the run history, a latency chart, and per-collector charts.
+1. Open **Systems** and click the `Payments API` system. Its page opens at `/systems/<id>`.
+2. Open the **Checks** tab (`/systems/<id>/checks`). It lists the new health check, which shows a result once the first run completes. The tab's count turns red ("1/1") while the check fails.
+3. Click the check name to see the run history, a latency chart, and per-check-item charts (`/health-checks/<configId>/systems/<id>`).
 
-If the result is unhealthy, the detail panel surfaces the error message returned by the collector (HTTP status, timeout, connection refused, and so on).
+If the result is unhealthy, the detail panel surfaces the error message returned by the check item (HTTP status, timeout, connection refused, and so on).
 
 ## 9. Iterate
 
 From here you can:
 
-- Add more collectors to the same check to assert response body content, certificate expiry, or custom headers.
+- Add more check items to the same check to assert response body content, certificate expiry, or custom headers.
 - Add more checks to the system - for example a Postgres connectivity check from the same plugin family.
-- Schedule the check to a remote vantage point by attaching a satellite. See [Connect a satellite](/checkstack/user-guide/guides/connect-a-satellite/).
+- Run the check from a remote location by attaching a satellite. See [Connect a satellite](/checkstack/user-guide/guides/connect-a-satellite/).
 - Suppress notifications for known disruptions. See [Silence alerts](/checkstack/user-guide/guides/silence-alerts/).
 
 > [!IMPORTANT]
-> Failing health checks do NOT auto-open incidents. They flip the system status, burn SLO error budget, and notify subscribers, but the incident timeline is reported by hand. See [Open and resolve an incident](/checkstack/user-guide/guides/open-and-resolve-incident/).
+> Failing health checks do NOT auto-open incidents. They flip the system status, burn SLO error budget, and notify the system's followers, but the incident timeline is reported by hand. See [Open and resolve an incident](/checkstack/user-guide/guides/open-and-resolve-incident/).
 
 ## See also
 

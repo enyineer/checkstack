@@ -7,9 +7,10 @@ import { createAgentRunner, stripAlwaysInject } from "./agent-runner";
 import { createAiToolRegistry } from "./tool-registry";
 import { createAiToolResolver } from "./resolver";
 import { buildProjectedTool } from "./projection";
-import { access, proc } from "@checkstack/common";
+import { defineAccessRule, proc } from "@checkstack/common";
 import type { AnyContractProcedure } from "@orpc/contract";
 import type { RegisteredAiTool } from "./tool-registry";
+import { createMockRpcClient, stubRpcClient } from "@checkstack/test-utils-backend";
 
 /**
  * Unit coverage for the headless agent runner. The model is injected, so this
@@ -31,7 +32,7 @@ const principal: AuthUser = {
   teamIds: [],
 };
 
-const rpcClient = { forPlugin: () => ({}) } as unknown as RpcClient;
+const rpcClient = createMockRpcClient();
 
 function readTool(name: string, exec: () => Promise<unknown>): RegisteredAiTool {
   return {
@@ -157,12 +158,12 @@ describe("createAgentRunner", () => {
   });
 
   it("runs a contract-projected tool through the principal's client", async () => {
-    const incidentRead = access("incident", "read", "View incidents", {
-      pluginId: "incident",
-    });
+    const incidentRead = defineAccessRule({ pluginId: "incident" }, { resource: "incident", level: "read", description: "View incidents" });
     const listIncidents = proc({
       operationType: "query",
       userType: "authenticated",
+      docs: { summary: "Test procedure" },
+      ai: { exclude: "Test fixture." },
       access: [incidentRead],
     }).input(z.object({})) as unknown as AnyContractProcedure;
     const registry = createAiToolRegistry();
@@ -181,7 +182,7 @@ describe("createAgentRunner", () => {
     const resolver = createAiToolResolver({ registry });
 
     const procCalls: unknown[] = [];
-    const routedClient = {
+    const routedClient = stubRpcClient({
       forPlugin: (def: { pluginId: string }) => {
         expect(def.pluginId).toBe("incident");
         return {
@@ -191,7 +192,7 @@ describe("createAgentRunner", () => {
           },
         };
       },
-    } as unknown as RpcClient;
+    });
 
     let offered: string[] = [];
     const generateText = mock(async (args: { tools?: Record<string, unknown> }) => {

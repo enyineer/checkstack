@@ -20,16 +20,10 @@
       "path": "../integration-common"
     },
     {
-      "path": "../queue-api"
-    },
-    {
       "path": "../secrets-backend"
     },
     {
       "path": "../secrets-common"
-    },
-    {
-      "path": "../signal-common"
     },
     {
       "path": "../test-utils-backend"

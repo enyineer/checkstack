@@ -7,7 +7,7 @@ A system dashboard is a grid of panels that charts everything Checkstack knows a
 
 ## Dashboards, panels and queries
 
-- A **dashboard** belongs to one system, or is **global** and spans systems. Open the **Dashboards** page in the sidebar to see every dashboard you can view, grouped by system with global dashboards first, or use the **Dashboards** card on a system's page.
+- A **dashboard** belongs to one system, or is **global** and spans systems. Open **Explore > Dashboards** (`/dashboards`) to see every dashboard you can view, grouped by system with global dashboards first, or use the **Dashboards** tab on a system's page (`/systems/<id>/dashboards`).
 - A **panel** is one tile on the 24-column grid. It has a title, an optional description, a **visualization** (how it draws) and one or more **queries** (what it draws).
 - A **query** asks one **data source** for data. Each query has a letter (`A`, `B`, ...), an optional **legend** override (`{{name}}` inserts the original series name), and can be hidden without deleting it.
 
@@ -59,10 +59,22 @@ The grid has 24 columns, so a panel can span the full width, half (12), a third 
 - **Section headers** label the row below them with the panel title and an optional subtitle. Pick small, medium or large text, left or centered, with or without a line.
 - **Dividers** draw a solid, dashed or dotted line between groups. Give one a title to show a label in the middle.
 
-Thresholds color values (green, amber, red, blue, primary or muted) from a base color upward through your steps; time-series panels can draw them as lines or bands.
+Thresholds color values by status (**Up**, **Degraded**, **Down**, or a neutral **Neutral**, **Ink** or **Muted**) from a base color upward through your steps; time-series panels can draw them as lines or bands. Bar gauges draw **Segmented** bars (one flat segment per threshold band the value crosses) or **Solid** bars.
 
 > [!TIP]
 > **Settings** > **Copy JSON** or **Download** exports a dashboard without its system, so you can import it into another system to reuse a layout.
+
+## Ad-hoc queries
+
+**Explore > Dashboards > Query** (`/dashboards/explore`) runs one data-source query without a dashboard: pick the data source, the system and the query, choose how to show it, and watch the preview. **Save to dashboard** opens the new-dashboard dialog with that panel as the dashboard's content. The [Signals explorer](/checkstack/user-guide/concepts/signals-explorer/) opens this page pre-filled through **Open as query**, and the link carries the query, so you can share it:
+
+```text
+/dashboards/explore?ds=logstream.logs&q=<encoded query>&system=<system id>
+```
+
+## Wall mode
+
+Add `?kiosk` to a dashboard's URL (`/dashboards/<id>?kiosk`) to show it on a wall display: no sidebar or top bar, a dark theme, and a read-only view with only the dashboard title above the panels. The time range and refresh come from the URL, for example `/dashboards/<id>?kiosk&from=now-6h&to=now&refresh=30`. Press Esc to leave wall mode.
 
 ## Build dashboards with the AI assistant
 
@@ -74,16 +86,28 @@ If the assistant or your AI client also has a browser and can read images, it ca
 
 Choose **No system (global dashboard)** when you create a dashboard to build one view across systems, for example a team overview or a wall display. Creating a global dashboard needs the global dashboard manage permission (or a team create grant for dashboards).
 
-## Your home dashboard
+## Pin dashboards to Home
 
-The start page is a dashboard too. Out of the box it shows the built-in layout of widgets. Use the **Home** menu on any dashboard to:
+[Home](/checkstack/user-guide/concepts/home/) shows what needs attention first. Below it, under **Your dashboards**, it shows the dashboards you pinned, in your order. Out of the box nothing is pinned, so Home shows no dashboard until you add one.
 
-- **Use as my home**: show this dashboard on your start page.
-- **Use as home for everyone**: make it the organization-wide start page (needs the global dashboard manage permission).
-- **Choose home dashboard**: pick any dashboard you can view, for you or for everyone.
-- **Reset my home** or **Reset everyone to the built-in home**.
+To pin a dashboard:
 
-Your own choice wins over the organization-wide one. If you lose access to a chosen dashboard, the start page falls back to the next level. Admins can click **Customize** on the built-in layout to rearrange, remove or add widgets and panels; saving stores it as a global dashboard and makes it everyone's home.
+- On Home, click **Add dashboard** (or **Add another dashboard**) and pick one or more dashboards you can view.
+- On a dashboard's page, open **Pin** and choose **Pin to home**.
+- In **Explore > Dashboards**, click the pin on a dashboard's tile.
+
+Each pinned dashboard shows its title, **Open** (its own page), arrows to move it up or down, and **Unpin**. A pinned dashboard on Home is read only and shows the time range saved with it; open it to edit it or change the range. You can pin up to 20 dashboards.
+
+### Pins for everyone
+
+Admins with the **Pin dashboards for everyone** permission (`dashboards.home.manage`) set the default pins: what users who have not pinned their own dashboards see. Use **Pin for everyone...** on Home to add, order and remove them, or **Pin for everyone** in a dashboard's **Pin** menu.
+
+When your Home shows these default pins, it says "Pinned for everyone by your admins". As soon as you add, move or unpin one, Home saves the result as your own list, and later changes to the default pins no longer apply to you. Click **Reset to the default** to drop your own list and follow the default pins again. Unpinning everything keeps an empty list of your own, so Home then shows no dashboard.
+
+If you lose access to a pinned dashboard, Home leaves it out. Deleting a dashboard removes it from every Home.
+
+> [!NOTE]
+> Before 1.0, Home had a **Dashboard** view with one home dashboard. On upgrade, your own home dashboard becomes your first pin, and the organization-wide home dashboard becomes the first pin for everyone. The built-in default layout is gone; its widgets (Welcome, System health, Recent activity, ...) stay available for any dashboard.
 
 ## Who can view a dashboard
 
@@ -99,12 +123,12 @@ Open **Settings** while editing to choose who can view it. The teams with access
 Add teams under **Team access** in the same section. Admins can switch off public dashboards for the whole platform by removing **View public dashboards without signing in** from the anonymous role.
 
 > [!IMPORTANT]
-> Panels always load with the viewer's own permissions. On a public dashboard, visitors only see the panel data the anonymous role may read, so check a public dashboard while signed out before you share it.
+> Panels always load with the viewer's own permissions. On a public dashboard, visitors only see the panel data the anonymous role may read. The anonymous role holds no data rules by default, so add the ones the panels need (for example health check status) under **Settings > Organization > Teams and access > Roles**, then check the dashboard while signed out before you share it.
 
 ## Access
 
-- Viewing a dashboard follows its **Who can view** setting, and a system dashboard also needs read access to its system. Dashboards of systems you cannot see are hidden.
-- Creating a dashboard needs manage access to the system, either through the global dashboard manage permission or a team that manages the system. Pick the owning team when you create it.
+- Viewing a dashboard follows its **Who can view** setting. A system dashboard follows its system: a team with any role on the system sees it, and a dashboard of a **Private** system is hidden from everyone without a team role on that system, whatever their global permissions. Holding the global system read permission is no longer required on top of the dashboard permissions.
+- Creating a dashboard needs manage access to the system, either through the global dashboard manage permission or a team that manages the system. Choosing an owning team is optional for a system dashboard, because the system's teams already have access.
 - Editing or deleting a dashboard needs manage access to that dashboard.
 
 Panels fetch their data with your own permissions, so two people looking at the same dashboard may see different data if their access differs.

@@ -1,4 +1,7 @@
 import React from "react";
+import { useOptionalAutomationDefinition } from "./AutomationDefinitionContext";
+import { subjectAvailability } from "./outcomes.logic";
+import { HelpButton } from "./HelpLabel";
 import {
   ActionCard,
   type ActionCardMenuItem,
@@ -10,12 +13,23 @@ import {
   type VariableNode,
 } from "@checkstack/ui";
 import type { ConditionInput } from "@checkstack/automation-common";
-import { AddConditionDialog } from "./AddConditionDialog";
+import { AddItemButton } from "./AddItemDialog";
 import { ConditionEditor } from "./ConditionEditor";
 import { defaultForKind } from "./condition-kind";
-import { ItemSheet } from "./ItemSheet";
+import {
+  ItemPanelPortal,
+  SELECTED_ROW_CLASS,
+  useItemPanelItem,
+  useOpenItemHere,
+} from "./ItemPanel";
+import { useStableKeys } from "./useStableKeys";
 import { useConditionIssues } from "./editor-validation";
+import { conditionKey } from "./validation-visibility";
+import { useCardErrorVisibility } from "./validation-visibility-context";
 import { summarizeCondition } from "./item-summary";
+import { makeOutcomeCondition } from "./outcomes.logic";
+import { useAutomationRegistry } from "./registry-context";
+import { useTargetNames } from "./target/TargetNamesContext";
 
 /**
  * Top-level pre-run conditions. Every condition in this list must pass
@@ -37,21 +51,30 @@ export const ConditionsEditor: React.FC<{
   variableNodes: VariableNode[];
   completionProvider: TemplateCompletionProvider;
   disabled?: boolean;
-}> = ({ value, onChange, variableNodes, completionProvider, disabled }) => (
+}> = ({ value, onChange, variableNodes, completionProvider, disabled }) => {
+  const openItemHere = useOpenItemHere();
+  // Client-side keys that follow each condition (not its index), so the open
+  // editor stays on its condition when another one is removed or on undo.
+  const { keys, claim } = useStableKeys({ items: value, prefix: "cnd" });
+  return (
   <Card>
     <CardHeader className="border-b">
-      <CardTitle className="text-base">Conditions</CardTitle>
+      <CardTitle className="flex items-center gap-1 text-base">
+        Conditions (if)
+        <HelpButton helpId="condition.kind" subject="Conditions" />
+      </CardTitle>
     </CardHeader>
     <CardContent className="space-y-2 p-3">
       {value.length === 0 && (
         <p className="text-xs italic text-muted-foreground">
-          No pre-run gating. Add a condition to require it before the
-          actions run.
+          Step 2, "If" (optional): add a condition to run the actions only when
+          it holds, for example only for critical severity or only at night.
         </p>
       )}
       {value.map((condition, index) => (
         <ConditionCard
-          key={index}
+          key={keys[index]}
+          stableKey={keys[index]!}
           index={index}
           value={condition}
           onChange={(next) => {
@@ -74,15 +97,31 @@ export const ConditionsEditor: React.FC<{
           disabled={disabled}
         />
       ))}
-      <AddConditionDialog
+      <AddItemButton
+        label="Add condition"
+        addPoint="conditions"
         disabled={disabled}
-        onAdd={(kind) => onChange([...value, defaultForKind(kind)])}
+        onAdd={(payload) => {
+          let condition: ConditionInput;
+          if (payload.type === "condition") condition = defaultForKind(payload.kind);
+          else if (payload.type === "outcome-condition") {
+            condition = makeOutcomeCondition({
+              outcomeId: payload.outcomeId,
+              target: payload.target,
+            });
+          } else return;
+          const key = claim({ item: condition, index: value.length });
+          onChange([...value, condition]);
+          openItemHere({ itemId: `condition:${key}`, rowId: `condition-${key}` });
+        }}
       />
     </CardContent>
   </Card>
-);
+  );
+};
 
 const ConditionCard: React.FC<{
+  stableKey: string;
   index: number;
   value: ConditionInput;
   onChange: (next: ConditionInput) => void;
@@ -92,6 +131,7 @@ const ConditionCard: React.FC<{
   completionProvider: TemplateCompletionProvider;
   disabled?: boolean;
 }> = ({
+  stableKey,
   index,
   value,
   onChange,
@@ -102,13 +142,39 @@ const ConditionCard: React.FC<{
   disabled,
 }) => {
   const issues = useConditionIssues(index);
-  const [sheetOpen, setSheetOpen] = React.useState(false);
+  const panel = useItemPanelItem({
+    itemId: `condition:${stableKey}`,
+    rowId: `condition-${stableKey}`,
+  });
 
+  const { visible: showErrors, touch } = useCardErrorVisibility({
+    key: conditionKey({ index }),
+  });
+  // Leaving the editor counts as touching the card.
+  const wasSelected = React.useRef(false);
   React.useEffect(() => {
-    if (issues.length > 0) setSheetOpen(true);
-  }, [issues.length]);
+    if (wasSelected.current && !panel.selected) touch();
+    wasSelected.current = panel.selected;
+  }, [panel.selected, touch]);
 
-  const summary = summarizeCondition(value);
+  const { triggers, outcomes } = useAutomationRegistry();
+  const names = useTargetNames();
+  const definition = useOptionalAutomationDefinition();
+  const subjectCardinality = React.useMemo(
+    () =>
+      subjectAvailability({
+        definition: definition ?? { triggers: [], conditions: [], actions: [] },
+        triggers,
+      }).cardinality,
+    [definition, triggers],
+  );
+  const summary = summarizeCondition(value, {
+    names,
+    subjectCardinality,
+    outcomeLabel: (id) =>
+      outcomes.find((outcome) => outcome.qualifiedId === id)?.conditionLabel ??
+      triggers.find((trigger) => trigger.qualifiedId === id)?.outcome?.conditionLabel,
+  });
   const title = `Condition ${index + 1}`;
 
   const menuItems: ActionCardMenuItem[] = disabled
@@ -118,7 +184,10 @@ const ConditionCard: React.FC<{
         {
           label: "Delete",
           icon: "Trash2",
-          onClick: onRemove,
+          onClick: () => {
+            panel.close();
+            onRemove();
+          },
           variant: "destructive",
         },
       ];
@@ -126,33 +195,30 @@ const ConditionCard: React.FC<{
   return (
     <>
       <ActionCard
-        id={`condition-${index}`}
+        id={`condition-${stableKey}`}
         title={title}
         summary={summary}
         category="Condition"
         icon="Funnel"
-        onOpenSheet={() => setSheetOpen(true)}
+        onOpenSheet={panel.open}
         actions={menuItems}
-        errors={issues}
+        errors={showErrors ? issues : undefined}
+        className={panel.selected ? SELECTED_ROW_CLASS : undefined}
       />
-      <ItemSheet
-        open={sheetOpen}
-        onOpenChange={setSheetOpen}
-        title={title}
-        description="Pre-run condition"
-      >
+      <ItemPanelPortal item={panel} title={title} description="Pre-run condition">
         <ConditionEditor
           value={value}
           onChange={onChange}
           variableNodes={variableNodes}
           completionProvider={completionProvider}
+          disabled={disabled}
           bare
-          // Kind is chosen up front via AddConditionDialog; to change it the
+          // Kind is chosen up front in the Add dialog; to change it the
           // operator deletes + re-adds, matching how actions work. Nested
           // clauses keep their inline selector (this prop isn't threaded down).
           hideKindSelector
         />
-      </ItemSheet>
+      </ItemPanelPortal>
     </>
   );
 };

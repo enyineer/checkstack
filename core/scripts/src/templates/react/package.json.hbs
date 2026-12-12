@@ -1,4 +1,19 @@
-{ "name": "@checkstack/{{pluginName}}", "version": "0.0.1",
-"description": "{{pluginDescription}}", "type": "module", "exports": { ".": {
-"import": "./src/index.tsx" } }, "dependencies": { "react": "^19.0.0" },
-"devDependencies": { "@types/react": "^19.0.0", "typescript": "^5.7.2" } }
+{
+  "name": "{{scoped pluginName}}",
+  "version": "0.0.1",
+  "description": "{{pluginDescription}}",
+  "type": "module",
+  "checkstack": {
+    "type": "tooling"
+  },
+  "exports": {
+    ".": { "import": "./src/index.tsx" }
+  },
+  "dependencies": {
+    "react": "^19.0.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.0.0",
+    "typescript": "^5.7.2"
+  }
+}

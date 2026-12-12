@@ -3,14 +3,13 @@ import {
   createMockLogger,
   createMockQueueManager,
   createMockDb,
-  createMockSignalService,
-} from "@checkstack/test-utils-backend";
+  createMockSignalService, createWorkerRegistrar } from "@checkstack/test-utils-backend";
 import {
   type HealthCheckRegistry,
   Versioned,
   VersionedAggregated,
   aggregatedCounter,
-  configSecret,
+  secret,
   z,
 } from "@checkstack/backend-api";
 import {
@@ -150,7 +149,7 @@ describe("executeHealthCheckJob - inflated config secret masking", () => {
           }),
           config: new Versioned({
             version: 1,
-            schema: z.object({ token: configSecret({ id: "token" }) }),
+            schema: z.object({ token: secret({ id: "token" }) }),
           }),
           result: new Versioned({
             version: 1,
@@ -188,26 +187,15 @@ describe("executeHealthCheckJob - inflated config secret masking", () => {
       collectorRegistry:
         collectorRegistry as unknown as WorkerDeps["collectorRegistry"],
       logger: createMockLogger(),
-      queueManager: mockQueueManager,
+      registerWorker: createWorkerRegistrar({
+        pluginId: "healthcheck",
+        queueManager: mockQueueManager,
+      }),
       signalService: createMockSignalService(),
       catalogClient: {
         getSystem: mock(async () => ({ id: "system-1", name: "api-01" })),
         resolveSystemEnvironments: mock(async () => []),
-        notifySystemSubscribers: mock(async () => ({ notifiedCount: 0 })),
       } as unknown as WorkerDeps["catalogClient"],
-      notificationClient: {
-        notifyForSubscription: () => Promise.resolve({ notifiedCount: 0 }),
-      } as unknown as WorkerDeps["notificationClient"],
-      maintenanceClient: {
-        hasActiveMaintenanceWithSuppression: mock(async () => ({
-          suppressed: false,
-        })),
-      } as unknown as WorkerDeps["maintenanceClient"],
-      incidentClient: {
-        hasActiveIncidentWithSuppression: mock(async () => ({
-          suppressed: false,
-        })),
-      } as unknown as WorkerDeps["incidentClient"],
       getEmitHook: () => undefined,
       cache: createStubHealthCheckCache(),
       slowCheckRuntime: null,

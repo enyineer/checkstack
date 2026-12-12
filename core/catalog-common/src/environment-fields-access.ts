@@ -1,7 +1,6 @@
-import { qualifyAccessRuleId } from "@checkstack/common";
+import { isRuleGranted } from "@checkstack/common";
 import { catalogAccess, catalogResourceTypes } from "./access";
 import type { CatalogAccessAuth, CatalogAccessCaller } from "./caller-access";
-import { pluginMetadata } from "./plugin-metadata";
 
 /**
  * Who may read an environment's key/value fields (`metadata`).
@@ -30,14 +29,8 @@ import { pluginMetadata } from "./plugin-metadata";
  */
 export type EnvironmentFieldsScope = "all" | "manageable-only" | "none";
 
-const SYSTEM_MANAGE_RULE = qualifyAccessRuleId(
-  pluginMetadata,
-  catalogAccess.system.manage,
-);
-const ENVIRONMENT_MANAGE_RULE = qualifyAccessRuleId(
-  pluginMetadata,
-  catalogAccess.environment.manage,
-);
+const SYSTEM_MANAGE_RULE = catalogAccess.system.manage.qualifiedId;
+const ENVIRONMENT_MANAGE_RULE = catalogAccess.environment.manage.qualifiedId;
 
 /**
  * Pure verdict. `manageable-only` means "only the environments the caller
@@ -58,9 +51,8 @@ export function decideEnvironmentFieldsScope({
   // Anonymous callers hold no team grants and can never attach a system.
   if (principal === "anonymous") return "none";
   if (
-    accessRules.includes("*") ||
-    accessRules.includes(SYSTEM_MANAGE_RULE) ||
-    accessRules.includes(ENVIRONMENT_MANAGE_RULE)
+    isRuleGranted({ granted: accessRules, rule: SYSTEM_MANAGE_RULE }) ||
+    isRuleGranted({ granted: accessRules, rule: ENVIRONMENT_MANAGE_RULE })
   ) {
     return "all";
   }
@@ -77,7 +69,7 @@ export type EnvironmentFieldsAuth = Pick<
     userId: string;
     userType: "user" | "application";
     objectType: string;
-    action: "read" | "manage";
+    action: "read" | "operate" | "manage";
     includeCreator?: boolean;
   }): Promise<{ hasGrant: boolean }>;
 };

@@ -8,6 +8,10 @@ export interface AuthUser {
   email: string;
   name?: string;
   image?: string;
+  /** Set on admin user lists (`auth.getUsers`). */
+  emailVerified?: boolean;
+  /** Invited by an admin and not signed in yet (`auth.getUsers`). */
+  invitedPending?: boolean;
 }
 
 export interface AuthSession {
@@ -26,6 +30,8 @@ export interface Role {
   description?: string | null;
   isSystem?: boolean;
   isAssignable?: boolean; // False for anonymous role - not assignable to users
+  /** `preset` roles are built in and read-only; `custom` and `anonymous` are editable. */
+  kind?: "preset" | "custom" | "anonymous";
   accessRules?: string[];
 }
 
@@ -56,7 +62,6 @@ export interface EnabledAuthStrategy {
   id: string;
   displayName: string;
   description?: string;
-  type: "credential" | "social" | "ldap" | "saml";
   icon?: LucideIconName;
   requiresManualRegistration: boolean;
   clientFlow?: AuthClientFlow;

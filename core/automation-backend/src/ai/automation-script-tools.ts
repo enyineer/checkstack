@@ -1,6 +1,5 @@
 import { z } from "zod";
 import { SDK_EDITOR_BUNDLE_DTS } from "@checkstack/sdk/editor-bundle";
-import { qualifyAccessRuleId } from "@checkstack/common";
 import {
   type RpcClient,
   resolveActiveSandboxPolicy,
@@ -9,7 +8,7 @@ import {
   AutomationApi,
   ScriptTestInputSchema,
   automationAccess,
-  pluginMetadata as automationPluginMetadata,
+  automationAiTools,
 } from "@checkstack/automation-common";
 import {
   GetScriptContextOutputSchema,
@@ -32,10 +31,7 @@ import {
  * (unlike the former cross-plugin tools in ai-backend, which had to re-check
  * because a single tool spanned both healthcheck and automation contexts).
  */
-const AUTOMATION_MANAGE_RULE = qualifyAccessRuleId(
-  automationPluginMetadata,
-  automationAccess.manage,
-);
+const AUTOMATION_MANAGE_RULE = automationAccess.manage.qualifiedId;
 
 /** The automation-only subset of the script-context taxonomy. */
 const AutomationScriptContextSchema = z.enum([
@@ -139,7 +135,7 @@ export function createAutomationTestScriptTool(): RegisteredAiTool<
   TestScriptOutput
 > {
   return {
-    name: "automation.testScript",
+    name: automationAiTools.testScript.name,
     description:
       "Run a drafted automation action script in the secure fail-closed sandbox and return its result, stdout/stderr, and any error without creating any automation. This is the automation counterpart of {{tool:healthcheck.testScript}}. Use it to validate a draft before proposing it with {{tool:automation.propose}}. Never pass real secret values; the sandbox injects placeholders only.",
     effect: "read",

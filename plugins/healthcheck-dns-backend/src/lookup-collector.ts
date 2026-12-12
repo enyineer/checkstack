@@ -1,3 +1,4 @@
+import { field, defineCollectorResult } from "@checkstack/common";
 import {
   Versioned,
   z,
@@ -11,14 +12,16 @@ import {
   aggregatedAverage,
   aggregatedRate,
   type InferAggregatedResult,
+  MAX_HOSTNAME_CHARS,
 } from "@checkstack/backend-api";
 import {
   healthResultNumber,
   healthResultArray,
-  healthResultSchema,
-} from "@checkstack/healthcheck-common";
-import { pluginMetadata } from "./plugin-metadata";
-import type { DnsTransportClient } from "./transport-client";
+  healthResultSchema, dnsRecordsViewer } from "@checkstack/healthcheck-common";
+import {
+  dnsTransportPlugin,
+  type DnsTransportClient,
+} from "./transport-client";
 
 // ============================================================================
 // CONFIGURATION SCHEMA
@@ -30,19 +33,32 @@ const lookupConfigSchema = z.object({
   // render must not silently resolve nothing and look healthy).
   hostname: configString({ "x-templatable": true })
     .min(1)
+    .max(MAX_HOSTNAME_CHARS)
     .describe(
       "Hostname to resolve. Supports templating, e.g. {{ environment.hostname }}",
     ),
-  recordType: z
-    .enum(["A", "AAAA", "CNAME", "MX", "TXT", "NS"])
-    .default("A")
-    .describe("DNS record type"),
+  recordType: field
+    .enum(["A", "AAAA", "CNAME", "MX", "TXT", "NS"], {
+      label: "Record type",
+      description: "DNS record type",
+      labels: {
+        A: { label: "A", description: "IPv4 address" },
+        AAAA: { label: "AAAA", description: "IPv6 address" },
+        CNAME: { label: "CNAME", description: "Canonical name (alias)" },
+        MX: { label: "MX", description: "Mail exchanger" },
+        TXT: { label: "TXT", description: "Text record" },
+        NS: { label: "NS", description: "Name server" },
+      },
+    })
+    .default("A"),
   // Templatable: an empty render falls back to the system default resolver.
   nameserver: configString({ "x-templatable": true })
+    .max(MAX_HOSTNAME_CHARS)
     .optional()
     .describe(
-      "Custom nameserver (optional). Supports templating, e.g. {{ environment.nameserver }}",
-    ),
+      "Name server to ask instead of the system default (optional). Supports templating, e.g. {{ environment.nameserver }}",
+    )
+    .meta({ title: "Name server" }),
 });
 
 export type LookupConfig = z.infer<typeof lookupConfigSchema>;
@@ -64,13 +80,13 @@ const renderedRequiredSchema = z.string().trim().min(1);
 const lookupResultSchema = healthResultSchema({
   values: healthResultArray({
     "x-chart-type": "text",
-    "x-chart-label": "Resolved Values",
+    "x-chart-label": "Resolved values",
     "x-chart-priority": 50,
     "x-anomaly-enabled": false,
   }),
   recordCount: healthResultNumber({
     "x-chart-type": "counter",
-    "x-chart-label": "Record Count",
+    "x-chart-label": "Record count",
     "x-chart-priority": 90,
     // Off by default: the number of records a name returns legitimately
     // varies run to run (round-robin A sets, CDN rotation, MX/NS changes),
@@ -81,7 +97,7 @@ const lookupResultSchema = healthResultSchema({
   }),
   resolutionTimeMs: healthResultNumber({
     "x-chart-type": "line",
-    "x-chart-label": "Resolution Time",
+    "x-chart-label": "Resolution time",
     "x-chart-unit": "ms",
     "x-chart-priority": 10,
     // Latency is a stable, baseline-able signal. Err wider and debounce so a
@@ -102,7 +118,7 @@ export type LookupResult = z.infer<typeof lookupResultSchema>;
 const lookupAggregatedFields = {
   avgResolutionTimeMs: aggregatedAverage({
     "x-chart-type": "line",
-    "x-chart-label": "Avg Resolution Time",
+    "x-chart-label": "Avg resolution time",
     "x-chart-unit": "ms",
     "x-chart-priority": 10,
     // Bucket-averaged latency. Wider band plus debounce keeps a single slow
@@ -116,7 +132,7 @@ const lookupAggregatedFields = {
   }),
   successRate: aggregatedRate({
     "x-chart-type": "gauge",
-    "x-chart-label": "Success Rate",
+    "x-chart-label": "Success rate",
     "x-chart-unit": "%",
     "x-chart-priority": 20,
     // Availability percent: the primary real-problem signal. Debounce one
@@ -138,6 +154,20 @@ export type LookupAggregatedResult = InferAggregatedResult<
 // LOOKUP COLLECTOR
 // ============================================================================
 
+/** What this result means to a user: assertable fields, default rules. */
+export const lookupResultContract = defineCollectorResult({
+  schema: lookupResultSchema,
+  assertable: {
+    values: { label: "Resolved values", kind: "list" },
+    recordCount: { label: "Record count", kind: "number" },
+    resolutionTimeMs: { label: "Resolution time", kind: "duration", unit: "ms" },
+  },
+  viewer: dnsRecordsViewer,
+  defaults: [
+    { field: "recordCount", operator: "greaterThan", value: 0, expectedType: "number" },
+  ],
+});
+
 /**
  * Built-in DNS lookup collector.
  * Resolves DNS records and checks results.
@@ -146,18 +176,31 @@ export class LookupCollector implements CollectorStrategy<
   DnsTransportClient,
   LookupConfig,
   LookupResult,
-  LookupAggregatedResult
+  typeof lookupAggregatedFields
 > {
   id = "lookup";
-  displayName = "DNS Lookup";
+  label = "DNS lookup";
   description = "Resolve DNS records and check the results";
 
-  supportedPlugins = [pluginMetadata];
+  supportedPlugins = [dnsTransportPlugin];
 
   allowMultiple = true;
 
+  /** This instance's name in a run (see `CollectorStrategy.describeInstance`). */
+  describeInstance({
+    config,
+  }: {
+    config: LookupConfig | undefined;
+    result: LookupResult | undefined;
+  }): string | undefined {
+    if (!config?.hostname) return undefined;
+    const lookup = `${config.recordType} ${config.hostname}`;
+    return config.nameserver ? `${lookup} @${config.nameserver}` : lookup;
+  }
+
   config = new Versioned({ version: 1, schema: lookupConfigSchema });
   result = new Versioned({ version: 1, schema: lookupResultSchema });
+  resultContract = lookupResultContract;
   aggregatedResult = new VersionedAggregated({
     version: 1,
     fields: lookupAggregatedFields,

@@ -1,44 +1,92 @@
-import type { Logger, SafeDatabase } from "@checkstack/backend-api";
+import type {
+  Logger,
+  SafeDatabase,
+  WorkerDefinition,
+} from "@checkstack/backend-api";
+import { SYNC_QUEUE, syncWorker } from "../jobs";
 import { decrypt } from "@checkstack/backend-api";
 import type { QueueManager } from "@checkstack/queue-api";
 import type { InternalEntityKindRegistry } from "../kind-registry";
 import type { SecretStore } from "../secret-resolver";
 import * as schema from "../schema";
 import { reconcileProvider } from "./reconciler";
-import { githubScraper } from "../scrapers/github-scraper";
-import { gitlabScraper } from "../scrapers/gitlab-scraper";
+import type { GitOpsProviderTypeRegistry } from "../provider-types";
+import { resolveProviderConfig } from "../provider-config";
 import { eq } from "drizzle-orm";
+import { z } from "zod";
+import type { GitopsSyncOutcomeReporter } from "../problems";
+import type { SyncLocks } from "./sync-locks";
 
 type Db = SafeDatabase<typeof schema>;
 
-const SYNC_QUEUE = "gitops-sync";
-
-interface SyncJobPayload {
-  providerId: string;
-}
+/** The recurring per-provider sync payload (the provider row is re-read). */
+export const SyncJobPayloadSchema = z.object({ providerId: z.string() });
+export type SyncJobPayload = z.infer<typeof SyncJobPayloadSchema>;
 
 interface SyncWorkerDeps {
   db: Db;
   logger: Logger;
-  queueManager: QueueManager;
   kindRegistry: InternalEntityKindRegistry;
+  /** Registered repository provider types; a provider's type picks its scraper. */
+  providerTypes: GitOpsProviderTypeRegistry;
   secretStore: SecretStore;
+  /**
+   * The outcome of every sync run (the "GitOps sync failing" problem).
+   * Best-effort: a failed report is logged, never fails the sync.
+   */
+  onSyncOutcome?: GitopsSyncOutcomeReporter;
+  /** Cluster-wide sync locks (Postgres advisory locks, see `sync-locks.ts`). */
+  locks: SyncLocks;
+  /**
+   * Called after a sync run that finished without error, so a provider's own
+   * post-sync work can run (for example the Backstage team sync). Best-effort:
+   * a failure is logged, never fails the sync.
+   */
+  onProviderSynced?: (providerId: string) => Promise<void>;
 }
 
 /**
- * Sets up the GitOps sync worker:
- * 1. Registers a consumer on the `gitops-sync` queue
- * 2. Bootstraps recurring jobs for all existing providers
+ * The GitOps sync worker, for `env.registerWorker`. A failed sync is logged and
+ * the provider's next scheduled tick is the retry.
  */
-export async function setupSyncWorker(deps: SyncWorkerDeps): Promise<void> {
-  const { db, logger, queueManager, kindRegistry, secretStore } = deps;
-
-  const queue = queueManager.getQueue<SyncJobPayload>(SYNC_QUEUE);
-
-  // Register consumer
-  await queue.consume(
-    async (job) => {
-      const { providerId } = job.data;
+export function createSyncWorker(
+  deps: SyncWorkerDeps,
+): WorkerDefinition<SyncJobPayload> {
+  const { db, logger, kindRegistry, providerTypes, secretStore, onSyncOutcome, locks } = deps;
+  const notifySynced = async (providerId: string) => {
+    if (!deps.onProviderSynced) return;
+    try {
+      await deps.onProviderSynced(providerId);
+    } catch (error) {
+      logger.warn(
+        `GitOps sync: post-sync work for provider ${providerId} failed: ${String(error)}`,
+      );
+    }
+  };
+  const reportOutcome = async (outcome: { providerId: string; error: string | null }) => {
+    if (!onSyncOutcome) return;
+    try {
+      await onSyncOutcome(outcome);
+    } catch (error) {
+      logger.warn(
+        `GitOps sync: reporting the sync outcome of provider ${outcome.providerId} failed: ${String(error)}`,
+      );
+    }
+  };
+  return {
+    ...syncWorker,
+    payload: SyncJobPayloadSchema,
+    handler: async ({ providerId }) => {
+      // One sync per provider at a time, across every pod: a recurring tick and
+      // a "Sync now" job (or two pods) must never reconcile one repository
+      // concurrently. The sync already running covers this request.
+      const providerLock = await locks.tryAcquireProvider({ providerId });
+      if (!providerLock) {
+        logger.info(
+          `GitOps sync: provider ${providerId} is already syncing; skipping this run`,
+        );
+        return;
+      }
       logger.info(`GitOps sync: starting sync for provider ${providerId}`);
 
       try {
@@ -47,7 +95,9 @@ export async function setupSyncWorker(deps: SyncWorkerDeps): Promise<void> {
           db,
           logger,
           kindRegistry,
+          providerTypes,
           secretStore,
+          withClaim: locks.withClaim,
         });
 
         logger.info(
@@ -55,16 +105,27 @@ export async function setupSyncWorker(deps: SyncWorkerDeps): Promise<void> {
             `created=${result.created} updated=${result.updated} unchanged=${result.unchanged} ` +
             `orphaned=${result.orphaned} deleted=${result.deleted} errors=${result.errors}`,
         );
+        await reportOutcome({ providerId, error: null });
+        await notifySynced(providerId);
       } catch (error) {
         logger.error(
           `GitOps sync: failed for provider ${providerId}: ${error}`,
         );
+        await reportOutcome({ providerId, error: String(error) });
+      } finally {
+        await providerLock.release();
       }
     },
-    { consumerGroup: "gitops-sync-worker" },
-  );
+  };
+}
 
-  // Bootstrap: schedule recurring jobs for all existing providers
+/** Schedule the recurring sync job of every existing provider (idempotent). */
+export async function scheduleExistingProviders(deps: {
+  db: Db;
+  logger: Logger;
+  queueManager: QueueManager;
+}): Promise<void> {
+  const { db, logger, queueManager } = deps;
   const providers = await db.select().from(schema.providers);
 
   for (const provider of providers) {
@@ -88,9 +149,11 @@ async function runSyncForProvider(params: {
   db: Db;
   logger: Logger;
   kindRegistry: InternalEntityKindRegistry;
+  providerTypes: GitOpsProviderTypeRegistry;
   secretStore: SecretStore;
+  withClaim: SyncLocks["withClaim"];
 }) {
-  const { providerId, db, logger, kindRegistry, secretStore } = params;
+  const { providerId, db, logger, kindRegistry, providerTypes, secretStore, withClaim } = params;
 
   const rows = await db
     .select()
@@ -102,8 +165,20 @@ async function runSyncForProvider(params: {
     throw new Error(`Provider not found: ${providerId}`);
   }
 
-  const scraper =
-    provider.type === "github" ? githubScraper : gitlabScraper;
+  const providerType = providerTypes.get(provider.type);
+  if (!providerType) {
+    throw new Error(
+      `Provider ${providerId} has type "${provider.type}", which no installed plugin provides. Available: ${providerTypes
+        .list()
+        .map((entry) => entry.id)
+        .join(", ")}.`,
+    );
+  }
+  const scraper = providerType.scraper;
+
+  // The type-specific config (plan v2, decision 3), with its secret fields
+  // decrypted for this run only.
+  const config = resolveProviderConfig({ type: providerType, config: provider.config });
 
   // Decrypt authToken from database (stored encrypted via DynamicForm secret field)
   let authToken: string | undefined;
@@ -125,12 +200,14 @@ async function runSyncForProvider(params: {
     pathPattern: provider.pathPattern,
     authToken,
     baseUrl: provider.baseUrl ?? undefined,
+    config,
     deletionPolicy: provider.deletionPolicy,
     db,
     logger,
     kindRegistry,
     secretStore,
     scraper,
+    withClaim,
   });
 }
 

@@ -1,0 +1,1644 @@
+{
+  "pluginId": "maintenance",
+  "procedures": {
+    "addLink": {
+      "input": {
+        "properties": {
+          "label": {
+            "maxLength": 120,
+            "type": "string"
+          },
+          "maintenanceId": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          },
+          "url": {
+            "format": "uri",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "visibility": {
+            "enum": [
+              "public",
+              "logged_in",
+              "internal"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "maintenanceId",
+          "url"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "createdAt": {},
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "maintenanceId": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "visibility": {
+            "enum": [
+              "public",
+              "logged_in",
+              "internal"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "maintenanceId",
+          "label",
+          "url",
+          "visibility",
+          "createdAt"
+        ],
+        "type": "object"
+      }
+    },
+    "addUpdate": {
+      "input": {
+        "properties": {
+          "maintenanceId": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          },
+          "message": {
+            "maxLength": 10000,
+            "minLength": 1,
+            "type": "string"
+          },
+          "statusChange": {
+            "enum": [
+              "scheduled",
+              "in_progress",
+              "completed",
+              "cancelled"
+            ],
+            "type": "string"
+          },
+          "visibility": {
+            "enum": [
+              "public",
+              "logged_in",
+              "internal"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "maintenanceId",
+          "message"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "createdAt": {},
+          "createdBy": {
+            "type": "string"
+          },
+          "createdByName": {
+            "type": "string"
+          },
+          "editHistory": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "createdAt": {
+                  "type": "string"
+                },
+                "editedAt": {
+                  "type": "string"
+                },
+                "message": {
+                  "type": "string"
+                },
+                "statusChange": {
+                  "enum": [
+                    "scheduled",
+                    "in_progress",
+                    "completed",
+                    "cancelled"
+                  ],
+                  "type": "string"
+                },
+                "visibility": {
+                  "enum": [
+                    "public",
+                    "logged_in",
+                    "internal"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "message",
+                "visibility",
+                "createdAt",
+                "editedAt"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "editedAt": {
+            "anyOf": [
+              {},
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maintenanceId": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "statusChange": {
+            "enum": [
+              "scheduled",
+              "in_progress",
+              "completed",
+              "cancelled"
+            ],
+            "type": "string"
+          },
+          "visibility": {
+            "enum": [
+              "public",
+              "logged_in",
+              "internal"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "maintenanceId",
+          "message",
+          "visibility",
+          "createdAt"
+        ],
+        "type": "object"
+      }
+    },
+    "bulkCloseMaintenances": {
+      "input": {
+        "properties": {
+          "ids": {
+            "items": {
+              "maxLength": 255,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 200,
+            "minItems": 1,
+            "type": "array"
+          },
+          "message": {
+            "maxLength": 10000,
+            "type": "string"
+          }
+        },
+        "required": [
+          "ids"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "results": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "status": {
+                  "enum": [
+                    "deleted",
+                    "completed",
+                    "notFound",
+                    "forbidden",
+                    "error"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "status"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "results"
+        ],
+        "type": "object"
+      }
+    },
+    "bulkDeleteMaintenances": {
+      "input": {
+        "properties": {
+          "ids": {
+            "items": {
+              "maxLength": 255,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 200,
+            "minItems": 1,
+            "type": "array"
+          }
+        },
+        "required": [
+          "ids"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "results": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "status": {
+                  "enum": [
+                    "deleted",
+                    "completed",
+                    "notFound",
+                    "forbidden",
+                    "error"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "status"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "results"
+        ],
+        "type": "object"
+      }
+    },
+    "closeMaintenance": {
+      "input": {
+        "properties": {
+          "id": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          },
+          "message": {
+            "maxLength": 10000,
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "createdAt": {},
+          "endAt": {},
+          "id": {
+            "type": "string"
+          },
+          "startAt": {},
+          "status": {
+            "enum": [
+              "scheduled",
+              "in_progress",
+              "completed",
+              "cancelled"
+            ],
+            "type": "string"
+          },
+          "suppressNotifications": {
+            "type": "boolean"
+          },
+          "systemIds": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "updatedAt": {}
+        },
+        "required": [
+          "id",
+          "title",
+          "suppressNotifications",
+          "status",
+          "startAt",
+          "endAt",
+          "createdAt",
+          "updatedAt",
+          "systemIds"
+        ],
+        "type": "object"
+      }
+    },
+    "createMaintenance": {
+      "input": {
+        "properties": {
+          "endAt": {},
+          "startAt": {},
+          "suppressNotifications": {
+            "type": "boolean"
+          },
+          "systemIds": {
+            "items": {
+              "maxLength": 255,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 200,
+            "minItems": 1,
+            "type": "array"
+          },
+          "teamId": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "startAt",
+          "endAt",
+          "systemIds"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "createdAt": {},
+          "endAt": {},
+          "id": {
+            "type": "string"
+          },
+          "startAt": {},
+          "status": {
+            "enum": [
+              "scheduled",
+              "in_progress",
+              "completed",
+              "cancelled"
+            ],
+            "type": "string"
+          },
+          "suppressNotifications": {
+            "type": "boolean"
+          },
+          "systemIds": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "updatedAt": {}
+        },
+        "required": [
+          "id",
+          "title",
+          "suppressNotifications",
+          "status",
+          "startAt",
+          "endAt",
+          "createdAt",
+          "updatedAt",
+          "systemIds"
+        ],
+        "type": "object"
+      }
+    },
+    "deleteMaintenance": {
+      "input": {
+        "properties": {
+          "id": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "success": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "success"
+        ],
+        "type": "object"
+      }
+    },
+    "deleteUpdate": {
+      "input": {
+        "properties": {
+          "id": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maintenanceId": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "maintenanceId"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "success": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "success"
+        ],
+        "type": "object"
+      }
+    },
+    "editUpdate": {
+      "input": {
+        "properties": {
+          "createdAt": {},
+          "id": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maintenanceId": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          },
+          "message": {
+            "maxLength": 10000,
+            "minLength": 1,
+            "type": "string"
+          },
+          "statusChange": {
+            "enum": [
+              "scheduled",
+              "in_progress",
+              "completed",
+              "cancelled"
+            ],
+            "type": "string"
+          },
+          "visibility": {
+            "enum": [
+              "public",
+              "logged_in",
+              "internal"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "maintenanceId"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "createdAt": {},
+          "createdBy": {
+            "type": "string"
+          },
+          "createdByName": {
+            "type": "string"
+          },
+          "editHistory": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "createdAt": {
+                  "type": "string"
+                },
+                "editedAt": {
+                  "type": "string"
+                },
+                "message": {
+                  "type": "string"
+                },
+                "statusChange": {
+                  "enum": [
+                    "scheduled",
+                    "in_progress",
+                    "completed",
+                    "cancelled"
+                  ],
+                  "type": "string"
+                },
+                "visibility": {
+                  "enum": [
+                    "public",
+                    "logged_in",
+                    "internal"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "message",
+                "visibility",
+                "createdAt",
+                "editedAt"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "editedAt": {
+            "anyOf": [
+              {},
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maintenanceId": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "statusChange": {
+            "enum": [
+              "scheduled",
+              "in_progress",
+              "completed",
+              "cancelled"
+            ],
+            "type": "string"
+          },
+          "visibility": {
+            "enum": [
+              "public",
+              "logged_in",
+              "internal"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "maintenanceId",
+          "message",
+          "visibility",
+          "createdAt"
+        ],
+        "type": "object"
+      }
+    },
+    "getBulkMaintenanceUpdates": {
+      "input": {
+        "properties": {
+          "maintenanceIds": {
+            "items": {
+              "maxLength": 255,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 200,
+            "type": "array"
+          }
+        },
+        "required": [
+          "maintenanceIds"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "updates": {
+            "additionalProperties": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "createdAt": {},
+                  "createdBy": {
+                    "type": "string"
+                  },
+                  "createdByName": {
+                    "type": "string"
+                  },
+                  "editHistory": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "createdAt": {
+                          "type": "string"
+                        },
+                        "editedAt": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "statusChange": {
+                          "enum": [
+                            "scheduled",
+                            "in_progress",
+                            "completed",
+                            "cancelled"
+                          ],
+                          "type": "string"
+                        },
+                        "visibility": {
+                          "enum": [
+                            "public",
+                            "logged_in",
+                            "internal"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "message",
+                        "visibility",
+                        "createdAt",
+                        "editedAt"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "editedAt": {
+                    "anyOf": [
+                      {},
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "id": {
+                    "maxLength": 255,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "maintenanceId": {
+                    "maxLength": 255,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "message": {
+                    "type": "string"
+                  },
+                  "statusChange": {
+                    "enum": [
+                      "scheduled",
+                      "in_progress",
+                      "completed",
+                      "cancelled"
+                    ],
+                    "type": "string"
+                  },
+                  "visibility": {
+                    "enum": [
+                      "public",
+                      "logged_in",
+                      "internal"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "maintenanceId",
+                  "message",
+                  "visibility",
+                  "createdAt"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          }
+        },
+        "required": [
+          "updates"
+        ],
+        "type": "object"
+      }
+    },
+    "getBulkMaintenancesForSystems": {
+      "input": {
+        "properties": {
+          "systemIds": {
+            "items": {
+              "maxLength": 255,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 1000,
+            "type": "array"
+          }
+        },
+        "required": [
+          "systemIds"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "maintenances": {
+            "additionalProperties": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "createdAt": {},
+                  "endAt": {},
+                  "id": {
+                    "type": "string"
+                  },
+                  "startAt": {},
+                  "status": {
+                    "enum": [
+                      "scheduled",
+                      "in_progress",
+                      "completed",
+                      "cancelled"
+                    ],
+                    "type": "string"
+                  },
+                  "suppressNotifications": {
+                    "type": "boolean"
+                  },
+                  "systemIds": {
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
+                  "updatedAt": {}
+                },
+                "required": [
+                  "id",
+                  "title",
+                  "suppressNotifications",
+                  "status",
+                  "startAt",
+                  "endAt",
+                  "createdAt",
+                  "updatedAt",
+                  "systemIds"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          }
+        },
+        "required": [
+          "maintenances"
+        ],
+        "type": "object"
+      }
+    },
+    "getMaintenance": {
+      "input": {
+        "properties": {
+          "id": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "anyOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "createdAt": {},
+              "endAt": {},
+              "id": {
+                "type": "string"
+              },
+              "links": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "createdAt": {},
+                    "id": {
+                      "type": "string"
+                    },
+                    "label": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "maintenanceId": {
+                      "type": "string"
+                    },
+                    "url": {
+                      "type": "string"
+                    },
+                    "visibility": {
+                      "enum": [
+                        "public",
+                        "logged_in",
+                        "internal"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "maintenanceId",
+                    "label",
+                    "url",
+                    "visibility",
+                    "createdAt"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "startAt": {},
+              "status": {
+                "enum": [
+                  "scheduled",
+                  "in_progress",
+                  "completed",
+                  "cancelled"
+                ],
+                "type": "string"
+              },
+              "suppressNotifications": {
+                "type": "boolean"
+              },
+              "systemIds": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "updatedAt": {},
+              "updates": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "createdAt": {},
+                    "createdBy": {
+                      "type": "string"
+                    },
+                    "createdByName": {
+                      "type": "string"
+                    },
+                    "editHistory": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "createdAt": {
+                            "type": "string"
+                          },
+                          "editedAt": {
+                            "type": "string"
+                          },
+                          "message": {
+                            "type": "string"
+                          },
+                          "statusChange": {
+                            "enum": [
+                              "scheduled",
+                              "in_progress",
+                              "completed",
+                              "cancelled"
+                            ],
+                            "type": "string"
+                          },
+                          "visibility": {
+                            "enum": [
+                              "public",
+                              "logged_in",
+                              "internal"
+                            ],
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "message",
+                          "visibility",
+                          "createdAt",
+                          "editedAt"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "editedAt": {
+                      "anyOf": [
+                        {},
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "id": {
+                      "maxLength": 255,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "maintenanceId": {
+                      "maxLength": 255,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "statusChange": {
+                      "enum": [
+                        "scheduled",
+                        "in_progress",
+                        "completed",
+                        "cancelled"
+                      ],
+                      "type": "string"
+                    },
+                    "visibility": {
+                      "enum": [
+                        "public",
+                        "logged_in",
+                        "internal"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "maintenanceId",
+                    "message",
+                    "visibility",
+                    "createdAt"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "id",
+              "title",
+              "suppressNotifications",
+              "status",
+              "startAt",
+              "endAt",
+              "createdAt",
+              "updatedAt",
+              "systemIds",
+              "updates",
+              "links"
+            ],
+            "type": "object"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      }
+    },
+    "getMaintenanceWindowsForRange": {
+      "input": {
+        "properties": {
+          "from": {},
+          "systemIds": {
+            "items": {
+              "maxLength": 255,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 1000,
+            "type": "array"
+          },
+          "to": {}
+        },
+        "required": [
+          "systemIds",
+          "from",
+          "to"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "maintenances": {
+            "additionalProperties": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "createdAt": {},
+                  "endAt": {},
+                  "id": {
+                    "type": "string"
+                  },
+                  "startAt": {},
+                  "status": {
+                    "enum": [
+                      "scheduled",
+                      "in_progress",
+                      "completed",
+                      "cancelled"
+                    ],
+                    "type": "string"
+                  },
+                  "suppressNotifications": {
+                    "type": "boolean"
+                  },
+                  "systemIds": {
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
+                  "updatedAt": {}
+                },
+                "required": [
+                  "id",
+                  "title",
+                  "suppressNotifications",
+                  "status",
+                  "startAt",
+                  "endAt",
+                  "createdAt",
+                  "updatedAt",
+                  "systemIds"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          }
+        },
+        "required": [
+          "maintenances"
+        ],
+        "type": "object"
+      }
+    },
+    "getMaintenancesForSystem": {
+      "input": {
+        "properties": {
+          "systemId": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "systemId"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "createdAt": {},
+            "endAt": {},
+            "id": {
+              "type": "string"
+            },
+            "startAt": {},
+            "status": {
+              "enum": [
+                "scheduled",
+                "in_progress",
+                "completed",
+                "cancelled"
+              ],
+              "type": "string"
+            },
+            "suppressNotifications": {
+              "type": "boolean"
+            },
+            "systemIds": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "updatedAt": {}
+          },
+          "required": [
+            "id",
+            "title",
+            "suppressNotifications",
+            "status",
+            "startAt",
+            "endAt",
+            "createdAt",
+            "updatedAt",
+            "systemIds"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      }
+    },
+    "hasActiveMaintenance": {
+      "input": {
+        "properties": {
+          "systemId": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "systemId"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "active": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "active"
+        ],
+        "type": "object"
+      }
+    },
+    "hasActiveMaintenanceWithSuppression": {
+      "input": {
+        "properties": {
+          "systemId": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "systemId"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "suppressed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "suppressed"
+        ],
+        "type": "object"
+      }
+    },
+    "listMaintenances": {
+      "input": {
+        "properties": {
+          "includeCompleted": {
+            "type": "boolean"
+          },
+          "limit": {
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "offset": {
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "query": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "scheduled",
+              "in_progress",
+              "completed",
+              "cancelled"
+            ],
+            "type": "string"
+          },
+          "systemId": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "createdAt": {},
+                "endAt": {},
+                "id": {
+                  "type": "string"
+                },
+                "startAt": {},
+                "status": {
+                  "enum": [
+                    "scheduled",
+                    "in_progress",
+                    "completed",
+                    "cancelled"
+                  ],
+                  "type": "string"
+                },
+                "suppressNotifications": {
+                  "type": "boolean"
+                },
+                "systemIds": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "updatedAt": {}
+              },
+              "required": [
+                "id",
+                "title",
+                "suppressNotifications",
+                "status",
+                "startAt",
+                "endAt",
+                "createdAt",
+                "updatedAt",
+                "systemIds"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "limit": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "offset": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "total": {
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "limit",
+          "offset"
+        ],
+        "type": "object"
+      }
+    },
+    "removeLink": {
+      "input": {
+        "properties": {
+          "id": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          },
+          "maintenanceId": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "maintenanceId"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "success": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "success"
+        ],
+        "type": "object"
+      }
+    },
+    "resolveMaintenanceRefs": {
+      "input": {
+        "properties": {
+          "ids": {
+            "items": {
+              "maxLength": 255,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 200,
+            "type": "array"
+          }
+        },
+        "required": [
+          "ids"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "maintenances": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "maintenances"
+        ],
+        "type": "object"
+      }
+    },
+    "updateLink": {
+      "input": {
+        "properties": {
+          "id": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          },
+          "label": {
+            "maxLength": 120,
+            "type": "string"
+          },
+          "maintenanceId": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          },
+          "url": {
+            "format": "uri",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "visibility": {
+            "enum": [
+              "public",
+              "logged_in",
+              "internal"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "maintenanceId"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "createdAt": {},
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "maintenanceId": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "visibility": {
+            "enum": [
+              "public",
+              "logged_in",
+              "internal"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "maintenanceId",
+          "label",
+          "url",
+          "visibility",
+          "createdAt"
+        ],
+        "type": "object"
+      }
+    },
+    "updateMaintenance": {
+      "input": {
+        "properties": {
+          "endAt": {},
+          "id": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          },
+          "startAt": {},
+          "suppressNotifications": {
+            "type": "boolean"
+          },
+          "systemIds": {
+            "items": {
+              "maxLength": 255,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 200,
+            "minItems": 1,
+            "type": "array"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "createdAt": {},
+          "endAt": {},
+          "id": {
+            "type": "string"
+          },
+          "startAt": {},
+          "status": {
+            "enum": [
+              "scheduled",
+              "in_progress",
+              "completed",
+              "cancelled"
+            ],
+            "type": "string"
+          },
+          "suppressNotifications": {
+            "type": "boolean"
+          },
+          "systemIds": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "updatedAt": {}
+        },
+        "required": [
+          "id",
+          "title",
+          "suppressNotifications",
+          "status",
+          "startAt",
+          "endAt",
+          "createdAt",
+          "updatedAt",
+          "systemIds"
+        ],
+        "type": "object"
+      }
+    }
+  },
+  "version": 1
+}

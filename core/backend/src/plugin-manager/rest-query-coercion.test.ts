@@ -1,17 +1,9 @@
 import { afterAll, describe, expect, test } from "bun:test";
 import { Hono } from "hono";
 import { z } from "zod";
-import { implement } from "@orpc/server";
 import { proc } from "@checkstack/common";
-import {
-  coreServices,
-  createMockRpcContext,
-  autoAuthMiddleware,
-  correlationMiddleware,
-  type AuthService,
-  type EventBus,
-  type RpcContext,
-} from "@checkstack/backend-api";
+import { coreServices, implementContract, type AuthService, type EventBus, type RpcContext } from "@checkstack/backend-api";
+import { createMockRpcContext } from "@checkstack/test-utils-backend";
 import { ServiceRegistry } from "../services/service-registry";
 import { createRestRouteHandler, registerRestRoute } from "./api-router";
 
@@ -36,6 +28,8 @@ const echoContract = {
   echo: proc({
     operationType: "query",
     userType: "public",
+    docs: { summary: "Test procedure" },
+    ai: { exclude: "Test fixture." },
     access: [],
   })
     .input(
@@ -53,10 +47,7 @@ const echoContract = {
 };
 
 function buildEchoRouter() {
-  const os = implement(echoContract)
-    .$context<RpcContext>()
-    .use(correlationMiddleware)
-    .use(autoAuthMiddleware);
+  const os = implementContract(echoContract);
   return os.router({
     echo: os.echo.handler(async ({ input }) => ({
       includeResolved: input.includeResolved,
@@ -88,6 +79,9 @@ const anonymousAuth: AuthService = {
   async listAccessibleObjectIds({ objectIds }) {
     return objectIds;
   },
+  async resolveReadScope() {
+    return { kind: "all" as const, except: [] };
+  },
   async filterPublicObjectIds({ objectIds }) {
     return objectIds;
   },
@@ -100,6 +94,7 @@ const anonymousAuth: AuthService = {
   async authorizeCreate() {
     return { ownerTeamId: null, isPrivate: false };
   },
+  async deleteObjectRelations() {},
   async setOwner() {
     return;
   },
@@ -113,9 +108,7 @@ function buildRegistry(): ServiceRegistry {
   registry.register(coreServices.fetch, stub.fetch);
   registry.register(coreServices.healthCheckRegistry, stub.healthCheckRegistry);
   registry.register(coreServices.collectorRegistry, stub.collectorRegistry);
-  registry.register(coreServices.queuePluginRegistry, stub.queuePluginRegistry);
   registry.register(coreServices.queueManager, stub.queueManager);
-  registry.register(coreServices.cachePluginRegistry, stub.cachePluginRegistry);
   registry.register(coreServices.cacheManager, stub.cacheManager);
   registry.register(coreServices.eventBus, noopEventBus);
   registry.register(coreServices.auth, anonymousAuth);

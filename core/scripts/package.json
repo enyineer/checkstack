@@ -1,7 +1,7 @@
 {
   "name": "@checkstack/scripts",
   "version": "0.7.9",
-  "description": "Checkstack tooling: plugin scaffolding, codegen, and the plugin-pack CLI used by external plugin authors.",
+  "description": "Checkstack tooling: plugin scaffolding helpers and the plugin-pack CLI used by external plugin authors.",
   "license": "Elastic-2.0",
   "type": "module",
   "checkstack": {
@@ -17,31 +17,35 @@
   },
   "files": [
     "src",
-    "README.md"
+    "README.md",
+    "exports-snapshot.json"
   ],
   "publishConfig": {
     "access": "public"
   },
   "scripts": {
-    "sync": "bun run src/sync.ts",
     "typecheck": "tsgo -b"
   },
   "dependencies": {
+    "@checkstack/backend-api": "workspace:*",
     "@checkstack/common": "workspace:*",
+    "@checkstack/frontend-api": "workspace:*",
     "@opentui/core": "0.4.2",
     "@opentui/react": "0.4.2",
+    "@types/handlebars": "^4.1.0",
+    "@types/inquirer": "^8.2.10",
     "ansi-escapes": "^7.3.0",
     "handlebars": "^4.7.8",
     "inquirer": "^13.4.1",
     "react": "^19.0.0",
+    "@types/semver": "^7.5.0",
+    "semver": "^7.8.5",
     "tar": "^8.0.2",
+    "typescript": "^5.0.0",
     "zod": "^4.4.3"
   },
   "devDependencies": {
     "@checkstack/tsconfig": "workspace:*",
-    "@types/handlebars": "^4.1.0",
-    "@types/inquirer": "^8.2.10",
-    "@types/react": "^19.0.0",
-    "typescript": "^5.0.0"
+    "@types/react": "^19.0.0"
   }
 }

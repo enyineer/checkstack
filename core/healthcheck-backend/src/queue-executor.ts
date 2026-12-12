@@ -1,6 +1,7 @@
 import {
   HealthCheckRegistry,
   Logger,
+  type WorkerRegistrar,
   type EmitHookFn,
   type CollectorRegistry,
   type SafeDatabase,
@@ -12,6 +13,13 @@ import {
   healthcheckPhaseHistogram,
   healthcheckDeferredCounter,
 } from "@checkstack/backend-api";
+import { healthCheckExecutorWorker } from "./jobs";
+import { liftRunCaptures, storeRunCaptures } from "./run-capture-store";
+import {
+  abortedRunResult,
+  buildCoreCollectionHooks,
+  completedRunResult,
+} from "./core-collection-hooks";
 import { runHealthCheckCollection } from "@checkstack/healthcheck-execution";
 import { QueueManager } from "@checkstack/queue-api";
 import {
@@ -22,14 +30,17 @@ import {
 import * as schema from "./schema";
 import { eq, and, desc, isNull } from "drizzle-orm";
 import { type SignalService } from "@checkstack/signal-common";
+import { SYSTEM_SITUATION_CHANGED } from "@checkstack/catalog-common";
+import { statusVectorChanged } from "./status-fingerprint";
+import { HEALTHCHECK_HUB_SOURCE_ID } from "./system-hub/source-id";
 import {
   HEALTH_CHECK_RUN_COMPLETED,
   SYSTEM_STATUS_CHANGED,
   ENVIRONMENT_RESOLUTION_FAILED,
   type HealthCheckStatus,
   type SystemHealthStatus,
-  stripEphemeralFields,
   HEALTH_CHECK_QUEUE,
+  HealthCheckJobPayloadSchema,
   type HealthCheckJobPayload,
 } from "@checkstack/healthcheck-common";
 // The run-queue contract (queue name + payload) now lives in the common leaf so
@@ -44,15 +55,10 @@ import {
   resolveEffectiveEnvironments,
   type EffectiveEnvironment,
 } from "./effective-environments";
-import { buildHealthTransitionNotification } from "./health-notification-content";
-import { MaintenanceApi } from "@checkstack/maintenance-common";
-import { IncidentApi } from "@checkstack/incident-common";
-import { NotificationApi } from "@checkstack/notification-common";
 import { type InferClient, extractErrorMessage } from "@checkstack/common";
 import {
   maskSecrets,
   maskSecretsDeep,
-  secretEnvMappingSchema,
 } from "@checkstack/secrets-common";
 import type {
   SecretResolverService,
@@ -69,13 +75,8 @@ import {
 } from "./slow-check-config";
 import type { RecentRun } from "./slow-check-classifier";
 import { evaluateSlowCheckAdmission } from "./slow-check-admission";
-import {
-  classifyTransition,
-  shouldNotifyTransition,
-} from "./notification-policy";
+import { checkStatusIn, reportHealthCheckProblem } from "./problem-reporter";
 import { recordStateTransition } from "./state-transitions";
-import { evaluateCollectorAssertionOutcomes } from "./collector-assertions";
-import type { AssertionOutcome } from "@checkstack/healthcheck-common";
 import {
   writeHealthEntity,
   createHealthEntitySerializer,
@@ -90,9 +91,6 @@ import type { EntityHandle } from "@checkstack/automation-backend";
 
 type Db = SafeDatabase<typeof schema>;
 type CatalogClient = InferClient<typeof CatalogApi>;
-type MaintenanceClient = InferClient<typeof MaintenanceApi>;
-type IncidentClient = InferClient<typeof IncidentApi>;
-type NotificationClient = InferClient<typeof NotificationApi>;
 
 /** Shape of the aggregated state returned by `getSystemHealthStatus`. */
 type AggregatedHealth = Awaited<
@@ -179,7 +177,7 @@ async function emitCheckCompletedHook({
   getEmitHook: () => EmitHookFn | undefined;
   systemId: string;
   configurationId: string;
-  status: string;
+  status: HealthCheckStatus;
   latencyMs: number | undefined;
   result: Record<string, unknown> | undefined;
   environmentId: string | null;
@@ -240,10 +238,24 @@ export function encodeHealthCheckJobId(props: {
   return environmentId === null ? base : `${base}:${environmentId}`;
 }
 
+/** Inverse of {@link encodeHealthCheckJobId}; null for a foreign job id. */
+export function decodeHealthCheckJobId(jobId: string): {
+  configId: string;
+  systemId: string;
+  environmentId: string | null;
+} | null {
+  if (!jobId.startsWith(HEALTH_CHECK_JOB_PREFIX)) return null;
+  const parts = jobId.slice(HEALTH_CHECK_JOB_PREFIX.length).split(":");
+  if (parts.length < 2 || parts.length > 3 || parts.includes("")) {
+    return null;
+  }
+  const [configId, systemId, environmentId] = parts as [string, string, string?];
+  return { configId, systemId, environmentId: environmentId ?? null };
+}
+
 /**
  * Worker group for health check execution (work-queue mode)
  */
-const WORKER_GROUP = "health-check-executor";
 
 /**
  * Schedule a health check for execution using recurring jobs
@@ -389,6 +401,14 @@ export async function recomputeSystemRollupHealth(args: {
           newStatus: newState.status,
         });
       }
+      // System hub: the failing-check list moves with the per-check vector,
+      // not just the rollup enum (see catalog SYSTEM_SITUATION_CHANGED).
+      if (statusVectorChanged(previousState, newState)) {
+        await signalService?.broadcast(SYSTEM_SITUATION_CHANGED, {
+          systemId,
+          sourceId: HEALTHCHECK_HUB_SOURCE_ID,
+        });
+      }
     }
     return previousState !== undefined && newState !== undefined
       ? { previousStatus: previousState.status, newStatus: newState.status }
@@ -413,182 +433,6 @@ export async function recomputeSystemRollupHealth(args: {
 // unchanged); the engine does the counting.
 
 /**
- * Notify system subscribers about a health state change.
- * Skips notification when:
- * - the system has active maintenance/incident with suppression enabled, or
- * - the policy of the check that just ran opts into de-escalation
- *   suppression and this transition is a de-escalation (e.g.
- *   `unhealthy → degraded`).
- *
- * For non-recovery transitions, the action CTA is deep-linked to the
- * failing-checks filter so operators land directly on the problem.
- *
- * Policy is resolved per-assignment (per system+configuration) — the
- * just-ran check is the one driving any aggregate transition in this
- * execution, so its policy is the authoritative one.
- *
- * Returns `true` when a subscriber notification was actually delivered, and
- * `false` when it was skipped (no-op transition, policy/maintenance/incident
- * suppression) or the delivery threw. Callers use this to deduplicate the
- * system-rollup notification against the per-environment ones fired in the
- * same tick: when any environment already notified, the rollup notification
- * (which describes the same underlying outage) is redundant and suppressed.
- */
-async function notifyStateChange(props: {
-  systemId: string;
-  systemName: string;
-  configurationId: string;
-  /**
-   * Human-readable name of the health check whose run drove this transition.
-   * Named in the body and surfaced as a `healthcheck.healthcheck` subject so
-   * subscribers see WHICH check failed, not just which system. Best-effort:
-   * falls back to the `configurationId` when the name could not be resolved.
-   */
-  configurationName?: string;
-  previousStatus: HealthCheckStatus;
-  newStatus: HealthCheckStatus;
-  /**
-   * The environment this transition is scoped to. `null` (or `undefined`)
-   * means the rollout transition (the system rollup). A concrete string means
-   * the per-env slice — the body and collapse key are env-qualified so two
-   * failing envs don't merge into one card (see the changeset "Make
-   * healthcheck triggers env-scoped").
-   */
-  environmentId?: string | null;
-  /**
-   * Human-readable env name, included in the title/body. Best-effort: when
-   * absent (e.g. catastrophic job failure before env resolution) the message
-   * falls back to the bare system name. Resolution happens before the call
-   * site, so no extra catalog RPC here.
-   */
-  environmentName?: string;
-  service: HealthCheckService;
-  catalogClient: CatalogClient;
-  notificationClient: NotificationClient;
-  maintenanceClient: MaintenanceClient;
-  incidentClient: IncidentClient;
-  logger: Logger;
-}): Promise<boolean> {
-  const {
-    systemId,
-    systemName,
-    configurationId,
-    configurationName,
-    previousStatus,
-    newStatus,
-    environmentId,
-    environmentName,
-    service,
-    catalogClient,
-    notificationClient,
-    maintenanceClient,
-    incidentClient,
-    logger,
-  } = props;
-
-  // The check that just ran is the one driving this aggregate transition, so
-  // its name is the authoritative check to blame. Fall back to the id.
-  const checkName = configurationName ?? configurationId;
-
-  const transition = classifyTransition(previousStatus, newStatus);
-  if (transition === "none") {
-    return false;
-  }
-
-  // Per-assignment notification policy. Failure to load defaults to
-  // "notify everything" rather than dropping the notification.
-  let suppressDeEscalations = false;
-  try {
-    const policy = await service.getAssignmentNotificationPolicy({
-      systemId,
-      configurationId,
-    });
-    suppressDeEscalations = policy.suppressDeEscalations;
-  } catch (error) {
-    logger.warn(
-      `Failed to load notification policy for ${systemId}/${configurationId}, applying defaults:`,
-      error,
-    );
-  }
-
-  if (!shouldNotifyTransition(transition, { suppressDeEscalations })) {
-    logger.debug(
-      `Skipping notification for ${systemId}: ${transition} suppressed by policy`,
-    );
-    return false;
-  }
-
-  // Check if notifications should be suppressed due to active maintenance
-  try {
-    const { suppressed } =
-      await maintenanceClient.hasActiveMaintenanceWithSuppression({ systemId });
-    if (suppressed) {
-      logger.debug(
-        `Skipping notification for ${systemId}: active maintenance with suppression enabled`,
-      );
-      return false;
-    }
-  } catch (error) {
-    // Log but continue with notification - suppression check failure shouldn't block notifications
-    logger.warn(
-      `Failed to check maintenance suppression for ${systemId}, proceeding with notification:`,
-      error,
-    );
-  }
-
-  // Check if notifications should be suppressed due to active incident
-  try {
-    const { suppressed } =
-      await incidentClient.hasActiveIncidentWithSuppression({ systemId });
-    if (suppressed) {
-      logger.debug(
-        `Skipping notification for ${systemId}: active incident with suppression enabled`,
-      );
-      return false;
-    }
-  } catch (error) {
-    // Log but continue with notification - suppression check failure shouldn't block notifications
-    logger.warn(
-      `Failed to check incident suppression for ${systemId}, proceeding with notification:`,
-      error,
-    );
-  }
-
-  void catalogClient; // parents are resolved server-side via stored target edges
-
-  try {
-    // Content (title/body/subjects/collapseKey) is built by a pure, unit-tested
-    // helper so the wording - which now NAMES the failing check and pushes a
-    // `healthcheck.healthcheck` subject - can be verified without the executor.
-    await notificationClient.notifyForSubscription(
-      buildHealthTransitionNotification({
-        transition,
-        systemId,
-        systemName,
-        configurationId,
-        checkName,
-        newStatus,
-        environmentId,
-        environmentName,
-      }),
-    );
-    logger.debug(
-      `Notified subscribers: ${previousStatus} → ${newStatus} for system ${systemId}`,
-    );
-    return true;
-  } catch (error) {
-    // Log but don't fail the operation - notifications are best-effort. A
-    // delivery that threw did NOT inform the user, so report `false` and let
-    // the caller's rollup fallback still fire.
-    logger.warn(
-      `Failed to notify subscribers for health state change on system ${systemId}:`,
-      error,
-    );
-    return false;
-  }
-}
-
-/**
  * Persist ONE completed health-check run (for one system + environment +
  * source) and drive EVERYTHING that must react to it, in the correct order:
  * the reactive `health` entity write (which does the durable run insert +
@@ -611,10 +455,6 @@ export async function persistRunAndReact(params: {
   service: HealthCheckService;
   cache: HealthCheckCache;
   signalService: SignalService;
-  notificationClient: NotificationClient;
-  catalogClient: CatalogClient;
-  maintenanceClient: MaintenanceClient;
-  incidentClient: IncidentClient;
   getHealthEntity?: () => EntityHandle<HealthEntityState> | undefined;
   getEmitHook: () => EmitHookFn | undefined;
   collectorRegistry: CollectorRegistry;
@@ -637,7 +477,7 @@ export async function persistRunAndReact(params: {
   /** Timestamp used for the hourly aggregate bucket (the run's execution time). */
   runTimestamp: Date;
   /**
-   * Record the run and its transition, but do NOT notify subscribers.
+   * Record the run and its transition, but do NOT report it as a problem.
    *
    * For a run whose cause is a single shared failure that is ALREADY notified
    * elsewhere. The unobservable-run path is the case: one satellite going
@@ -656,10 +496,6 @@ export async function persistRunAndReact(params: {
     service,
     cache,
     signalService,
-    notificationClient,
-    catalogClient,
-    maintenanceClient,
-    incidentClient,
     getHealthEntity,
     getEmitHook,
     collectorRegistry,
@@ -673,12 +509,15 @@ export async function persistRunAndReact(params: {
     environmentName,
     status,
     latencyMs,
-    result,
     sourceId,
     sourceLabel,
     runTimestamp,
     suppressSubscriberNotification = false,
   } = params;
+  // The raw responses captured before ephemeral stripping travel inside the
+  // result; lift them out FIRST so neither the run row, the aggregate, the
+  // signals nor the hooks ever see a raw body.
+  const { result, captures } = liftRunCaptures(params.result);
 
   const envEntityId = encodeHealthEntityId({ systemId, environmentId });
   const serializeEnvWrite = createHealthEntitySerializer({ advisoryLock })(
@@ -707,16 +546,31 @@ export async function persistRunAndReact(params: {
       // Batch the run INSERT + aggregate SELECT/UPSERT under ONE scoped
       // transaction so they commit atomically.
       await withScopedTransaction(db, async (tx) => {
-        await tx.insert(healthCheckRuns).values({
-          configurationId: configId,
-          systemId,
-          environmentId,
-          status,
-          latencyMs,
-          result,
-          sourceId,
-          sourceLabel,
-        });
+        const [inserted] = await tx
+          .insert(healthCheckRuns)
+          .values({
+            configurationId: configId,
+            systemId,
+            environmentId,
+            status,
+            latencyMs,
+            result,
+            sourceId,
+            sourceLabel,
+          })
+          .returning({ id: healthCheckRuns.id });
+        if (captures && inserted) {
+          await storeRunCaptures({
+            db: tx,
+            runId: inserted.id,
+            configurationId: configId,
+            systemId,
+            environmentId,
+            sourceId,
+            status,
+            captures,
+          });
+        }
         await incrementHourlyAggregate({
           db: tx,
           systemId,
@@ -785,38 +639,43 @@ export async function persistRunAndReact(params: {
       toStatus: newState.status,
     });
 
-    if (suppressSubscriberNotification) {
-      logger.debug(
-        `Recorded ${newState.status} for ${configId}/${systemId} without notifying: ` +
-          "the underlying cause is notified once at its source",
-      );
-    } else {
-      await notifyStateChange({
-        notificationClient,
-        systemId,
-        systemName,
-        configurationId: configId,
-        configurationName: configName,
-        previousStatus:
-          previousStatus === "unknown" ? "healthy" : previousStatus,
-        newStatus: newState.status,
-        environmentId,
-        environmentName,
-        service,
-        catalogClient,
-        maintenanceClient,
-        incidentClient,
-        logger,
-      });
-    }
-
     if (!isFannedOut) {
       await signalService.broadcast(SYSTEM_STATUS_CHANGED, {
         systemId,
         previousStatus,
         newStatus: newState.status,
       });
+      await signalService.broadcast(SYSTEM_SITUATION_CHANGED, {
+        systemId,
+        sourceId: HEALTHCHECK_HUB_SOURCE_ID,
+      });
     }
+  }
+
+  // The slice's problem: every run reports (not only status changes), so a
+  // problem opens, recovers and closes on the recovery time. Notifications
+  // go out from the problems outbox, not from here.
+  if (suppressSubscriberNotification) {
+    logger.debug(
+      `Recorded ${newState.status} for ${configId}/${systemId} without reporting a problem: ` +
+        "the underlying cause is reported once at its source",
+    );
+  } else {
+    await reportHealthCheckProblem({
+      db,
+      logger,
+      key: { configurationId: configId, systemId, environmentId },
+      previousCheckStatus: checkStatusIn({ state: previousState, configurationId: configId }),
+      checkStatus: checkStatusIn({ state: newState, configurationId: configId }),
+      checkName: configName ?? configId,
+      systemName,
+      environmentName: environmentId === null ? null : (environmentName ?? environmentId),
+      runStatus: status,
+      runAt: runTimestamp,
+      ...(latencyMs === undefined ? {} : { latencyMs }),
+      sourceLabel,
+      result,
+    });
   }
 }
 
@@ -833,10 +692,6 @@ export type HealthRunReaction = Omit<
   | "service"
   | "cache"
   | "signalService"
-  | "notificationClient"
-  | "catalogClient"
-  | "maintenanceClient"
-  | "incidentClient"
   | "getHealthEntity"
   | "getEmitHook"
   | "collectorRegistry"
@@ -856,9 +711,6 @@ async function executeHealthCheckJob(props: {
   logger: Logger;
   signalService: SignalService;
   catalogClient: CatalogClient;
-  notificationClient: NotificationClient;
-  maintenanceClient: MaintenanceClient;
-  incidentClient: IncidentClient;
   getEmitHook: () => EmitHookFn | undefined;
   cache: HealthCheckCache;
   /**
@@ -909,9 +761,6 @@ async function executeHealthCheckJob(props: {
     logger,
     signalService,
     catalogClient,
-    notificationClient,
-    maintenanceClient,
-    incidentClient,
     getEmitHook,
     getHealthEntity,
     cache,
@@ -1061,10 +910,6 @@ async function executeHealthCheckJob(props: {
         service,
         cache,
         signalService,
-        notificationClient,
-        catalogClient,
-        maintenanceClient,
-        incidentClient,
         ...(getHealthEntity ? { getHealthEntity } : {}),
         getEmitHook,
         collectorRegistry,
@@ -1138,7 +983,13 @@ async function executeHealthCheckJob(props: {
     // -on-read runs the declared migration chain, then validates. The
     // migrations are idempotent, so an already-current config is a no-op.
     const strategyConfig: BaseStrategyConfig =
-      await strategy.config.parseAssumingV1(rawStrategyConfig);
+      await strategy.config.parseStoredAssumingV1({
+        rawData: rawStrategyConfig,
+        onBoundViolation: ({ paths }) =>
+          logger.warn(
+            `Health check ${configId} (strategy ${configRow.strategyId}) config exceeds the 1.0 limit at: ${paths.join(", ")}. Run with stored values; save the check to fix.`,
+          ),
+      });
     const executionTimeout = strategyConfig.timeout ?? 60_000;
 
     // ── Per-environment fan-out (§7) ────────────────────────────────────────
@@ -1356,110 +1207,14 @@ async function executeHealthCheckJob(props: {
           pluginId: configRow.strategyId,
           logger,
           timeoutMs: effectiveTimeout,
-          hooks: {
-            getCollector: (entry) =>
-              collectorRegistry.getCollector(entry.collectorId),
-            storageKeyOf: (entry) => entry.id,
-            resolveSecretEnv: async (entry) => {
-              const declared = secretEnvMappingSchema.safeParse(
-                (entry.config as { secretEnv?: unknown }).secretEnv,
-              );
-              if (
-                secretResolver &&
-                declared.success &&
-                Object.keys(declared.data).length > 0
-              ) {
-                const resolved = await secretResolver.resolveForRun({
-                  secretEnv: declared.data,
-                });
-                for (const value of Object.values(resolved.env)) {
-                  runSecretValues.add(value);
-                }
-                return resolved.env;
-              }
-              return;
-            },
-            prepareCollectorConfig: async (entry, registered) => {
-              // Inflate secret markers (memory-only) then migrate-on-read, so the
-              // engine templates + executes the migrated, secret-resolved shape.
-              let rawCollectorConfig = entry.config;
-              if (internalSecrets && secretResolver) {
-                const inflated = await inflateConfigSecrets({
-                  configurationId: configId,
-                  scope: { kind: "collector", entryId: entry.id },
-                  schema: registered.collector.config.schema,
-                  config: entry.config,
-                  deps: { internalSecrets, secretResolver },
-                });
-                rawCollectorConfig = inflated.config;
-                for (const value of inflated.values) {
-                  runSecretValues.add(value);
-                }
-              }
-              // `parseAssumingV1` returns the collector's own (generic
-              // `unknown`) config type; the engine templates it as a record, so
-              // narrow to the object shape every collector config actually is.
-              const parsed =
-                await registered.collector.config.parseAssumingV1(
-                  rawCollectorConfig,
-                );
-              return parsed as Record<string, unknown>;
-            },
-            mapResult: ({ entry, registered, collectorResult }) => {
-              const collectorError = collectorResult.error;
-              let assertionFailed: string | undefined;
-              let assertionOutcomes: AssertionOutcome[] = [];
-              if (collectorResult.result) {
-                const evaluation = evaluateCollectorAssertionOutcomes({
-                  assertions: entry.assertions,
-                  result: collectorResult.result as Record<string, unknown>,
-                });
-                assertionFailed = evaluation.firstFailureMessage;
-                assertionOutcomes = evaluation.outcomes;
-                if (assertionFailed) {
-                  logger.debug(
-                    `Collector ${entry.id} assertion failed: ${assertionFailed}`,
-                  );
-                }
-              }
-              const strippedResult = stripEphemeralFields(
-                collectorResult.result as Record<string, unknown>,
-                registered.collector.result.schema,
-              );
-              return {
-                storageKey: entry.id,
-                success: !collectorError && !assertionFailed,
-                error:
-                  collectorError ??
-                  (assertionFailed
-                    ? `Assertion failed: ${assertionFailed}`
-                    : undefined),
-                storedResult: {
-                  _collectorId: entry.collectorId,
-                  _assertionFailed: assertionFailed,
-                  _collectorError: collectorError,
-                  ...(assertionOutcomes.length > 0
-                    ? { _assertions: assertionOutcomes }
-                    : {}),
-                  ...strippedResult,
-                },
-              };
-            },
-            mapError: ({ entry, error }) => {
-              const errorStr = extractErrorMessage(error);
-              logger.debug(`Collector ${entry.id} failed: ${errorStr}`);
-              return {
-                storageKey: entry.id,
-                success: false,
-                error: errorStr,
-                storedResult: {
-                  _collectorId: entry.collectorId,
-                  _assertionFailed: undefined,
-                  _collectorError: errorStr,
-                },
-              };
-            },
-          },
+          hooks: buildCoreCollectionHooks({
+            configurationId: configId,
+            collectorRegistry,
+            logger,
+            secretResolver,
+            internalSecrets,
+            secretValues: runSecretValues,
+          }),
         });
 
         if (outcome.aborted) {
@@ -1469,20 +1224,7 @@ async function executeHealthCheckJob(props: {
           // result shape and (deliberately, matching prior behaviour) skips the
           // checkCompleted hook + SYSTEM_STATUS_CHANGED signal the success path
           // emits.
-          const finalError =
-            outcome.errorMessage === undefined
-              ? undefined
-              : maskRunText(outcome.errorMessage);
-
-          const result = {
-            status: "unhealthy" as const,
-            latencyMs: outcome.latencyMs,
-            message: finalError,
-            metadata: {
-              connected: outcome.connected,
-              error: finalError,
-            },
-          };
+          const result = abortedRunResult({ outcome, maskText: maskRunText });
           // Persist the run + aggregate THROUGH the reactive `health` entity:
           // `apply` does the durable write and returns the freshly-computed view.
           // The framework snapshots `prev` via `read` BEFORE this insert, so a real
@@ -1547,7 +1289,7 @@ async function executeHealthCheckJob(props: {
           });
 
           logger.debug(
-            `Health check ${configId} for system ${systemId} failed: ${finalError}`,
+            `Health check ${configId} for system ${systemId} failed: ${result.message}`,
           );
 
           // Reconcile this environment's cached status: evict + broadcast to the
@@ -1598,28 +1340,23 @@ async function executeHealthCheckJob(props: {
                 previousStatus === "unknown" ? undefined : previousStatus,
               toStatus: newState.status,
             });
-
-            await notifyStateChange({
-              notificationClient,
-              systemId,
-              systemName,
-              configurationId: configId,
-              configurationName: configRow.configName,
-              // A first measurement is not a transition anyone asked to hear about
-              // when it lands healthy; `notifyStateChange` decides, and it needs a
-              // concrete previous status to compare against.
-              previousStatus:
-                previousStatus === "unknown" ? "healthy" : previousStatus,
-              newStatus: newState.status,
-              environmentId,
-              environmentName: environment?.name,
-              service,
-              catalogClient,
-              maintenanceClient,
-              incidentClient,
-              logger,
-            });
           }
+
+          await reportHealthCheckProblem({
+            db,
+            logger,
+            key: { configurationId: configId, systemId, environmentId },
+            previousCheckStatus: checkStatusIn({ state: previousState, configurationId: configId }),
+            checkStatus: checkStatusIn({ state: newState, configurationId: configId }),
+            checkName: configRow.configName,
+            systemName,
+            environmentName: environment ? environment.name : null,
+            runStatus: result.status,
+            runAt: new Date(),
+            latencyMs: result.latencyMs,
+            sourceLabel: "Local",
+            result: { ...result } as Record<string, unknown>,
+          });
 
           // This environment's run is done (failed). Continue to the next
           // effective environment rather than ending the whole job.
@@ -1629,7 +1366,9 @@ async function executeHealthCheckJob(props: {
         // A COMPLETED run: the client built and the collectors ran. Its status is
         // decided by the collectors - a collector error or failed assertion
         // downgrades it - exactly as before.
-        const status = outcome.hasCollectorError ? "unhealthy" : "healthy";
+        // Worst collector verdict: a run whose only failures are `degraded`
+        // rules is degraded, never unhealthy.
+        const status = outcome.verdict;
         const totalLatencyMs = outcome.latencyMs;
 
         // Transport sub-phase timings measured AT THE PROBE and already filtered by
@@ -1654,19 +1393,7 @@ async function executeHealthCheckJob(props: {
 
         // Masked: a collector error / result may echo an inflated config
         // secret (e.g. a URL with an inline token in an error message).
-        const result = maskRunValue({
-          status: status as "healthy" | "unhealthy",
-          latencyMs: totalLatencyMs,
-          message: outcome.hasCollectorError
-            ? `Check failed: ${outcome.errorMessage}`
-            : `Completed in ${totalLatencyMs}ms`,
-          metadata: {
-            connected: true,
-            connectionTimeMs: outcome.connectionTimeMs,
-            ...(timings ? { timings } : {}),
-            collectors: outcome.collectorResults,
-          },
-        });
+        const result = maskRunValue(completedRunResult({ outcome }));
 
         // Persist this run and drive everything that reacts to it - the reactive
         // entity write, cache reconcile, realtime signal, automation hooks,
@@ -1679,10 +1406,6 @@ async function executeHealthCheckJob(props: {
           service,
           cache,
           signalService,
-          notificationClient,
-          catalogClient,
-          maintenanceClient,
-          incidentClient,
           getHealthEntity,
           getEmitHook,
           collectorRegistry,
@@ -1850,36 +1573,44 @@ async function executeHealthCheckJob(props: {
         toStatus: newState.status,
       });
 
-      await notifyStateChange({
-        notificationClient,
-        systemId,
-        systemName,
-        configurationId: configId,
-        configurationName: configName,
-        // A first measurement has no previous status to compare against.
-        previousStatus:
-          previousStatus === "unknown" ? "healthy" : previousStatus,
-        newStatus: newState.status,
-        service,
-        catalogClient,
-        maintenanceClient,
-        incidentClient,
-        logger,
-      });
-
       // Broadcast system-level status change signal for frontend reactivity
       await signalService.broadcast(SYSTEM_STATUS_CHANGED, {
         systemId,
         previousStatus: previousStatus as HealthCheckStatus,
         newStatus: newState.status,
       });
-
-      // The directional + umbrella system-health hooks were removed in
-      // Phase 4 (§10.3): the `health` entity mirror above is the single
-      // source of truth, and its change deriver fires the
-      // `healthcheck.system_degraded` / `_healthy` / `_health_changed`
-      // trigger events through Stage-1 routing. Nothing to emit here.
+      await signalService.broadcast(SYSTEM_SITUATION_CHANGED, {
+        systemId,
+        sourceId: HEALTHCHECK_HUB_SOURCE_ID,
+      });
     }
+
+    // The directional + umbrella system-health hooks were removed in Phase 4
+    // (§10.3): the `health` entity mirror above is the single source of
+    // truth, and its change deriver fires the trigger events. Nothing to emit.
+
+    // The problem belongs to the slice this job owns (the payload's
+    // environment), never to a (check, system, null) problem of a fanned-out
+    // system. The failure run was written to the rollup, so the check's
+    // status is read there (thresholds applied over its runs).
+    await reportHealthCheckProblem({
+      db,
+      logger,
+      key: {
+        configurationId: configId,
+        systemId,
+        environmentId: payload.environmentId ?? null,
+      },
+      previousCheckStatus: checkStatusIn({ state: rollupPreState, configurationId: configId }),
+      checkStatus: checkStatusIn({ state: newState, configurationId: configId }),
+      checkName: configName,
+      systemName,
+      environmentName: payload.environmentId ?? null,
+      runStatus: "unhealthy",
+      runAt: new Date(),
+      sourceLabel: "Local",
+      result: { error: maskRunText(String(error)) },
+    });
 
     // Note: No manual rescheduling needed - recurring job handles it automatically
   } finally {
@@ -1896,12 +1627,9 @@ export async function setupHealthCheckWorker(props: {
   registry: HealthCheckRegistry;
   collectorRegistry: CollectorRegistry;
   logger: Logger;
-  queueManager: QueueManager;
+  registerWorker: WorkerRegistrar;
   signalService: SignalService;
   catalogClient: CatalogClient;
-  notificationClient: NotificationClient;
-  maintenanceClient: MaintenanceClient;
-  incidentClient: IncidentClient;
   getEmitHook: () => EmitHookFn | undefined;
   getHealthEntity?: () => EntityHandle<HealthEntityState> | undefined;
   cache: HealthCheckCache;
@@ -1929,12 +1657,9 @@ export async function setupHealthCheckWorker(props: {
     registry,
     collectorRegistry,
     logger,
-    queueManager,
+    registerWorker,
     signalService,
     catalogClient,
-    notificationClient,
-    maintenanceClient,
-    incidentClient,
     getEmitHook,
     getHealthEntity,
     cache,
@@ -1953,14 +1678,14 @@ export async function setupHealthCheckWorker(props: {
     logger.debug("🩺 Slow-check bulkhead + adaptive timeout enabled.");
   }
 
-  const queue =
-    queueManager.getQueue<HealthCheckJobPayload>(HEALTH_CHECK_QUEUE);
-
-  // Subscribe to health check queue in work-queue mode
-  await queue.consume(
-    async (job) => {
+  // The one consumer of the health-check queue (work-queue mode: one pod runs
+  // each job). Schedules are created per assignment by the reconciler.
+  registerWorker({
+    ...healthCheckExecutorWorker,
+    payload: HealthCheckJobPayloadSchema,
+    handler: async (data) => {
       await executeHealthCheckJob({
-        payload: job.data,
+        payload: data,
         db,
         advisoryLock,
         registry,
@@ -1968,9 +1693,6 @@ export async function setupHealthCheckWorker(props: {
         logger,
         signalService,
         catalogClient,
-        notificationClient,
-        maintenanceClient,
-        incidentClient,
         getEmitHook,
         getHealthEntity,
         cache,
@@ -1980,11 +1702,7 @@ export async function setupHealthCheckWorker(props: {
         ...(getOnlineSatelliteIds ? { getOnlineSatelliteIds } : {}),
       });
     },
-    {
-      consumerGroup: WORKER_GROUP,
-      maxRetries: 0, // Health checks should not retry on failure
-    },
-  );
+  });
 
   logger.debug("🎯 Health Check Worker subscribed to queue");
 }

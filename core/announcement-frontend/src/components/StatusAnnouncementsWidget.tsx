@@ -1,13 +1,17 @@
 import React from "react";
 import {
-  AnnouncementsWidgetDtoSchema,
+  announcementSeverityToKind,
+  type AnnouncementsWidgetDto,
   type AnnouncementSeverity,
 } from "@checkstack/announcement-common";
-import { MarkdownBlock, StatusPill, cn } from "@checkstack/ui";
+import {
+  MarkdownBlock,
+  StatusBadge,
+  cn,
+  statusKindStyles,
+} from "@checkstack/ui";
 import type { StatusWidgetRendererProps } from "@checkstack/status-page-common";
 import { Info, AlertTriangle, AlertOctagon, Megaphone } from "lucide-react";
-import { severityToTone } from "./announcementStatus.logic";
-import { toneStyles } from "./StatusPill";
 
 /**
  * PURE, prop-only status-page renderer for the announcement widget. Like every
@@ -42,42 +46,41 @@ function SeverityIcon({
   }
 }
 
-export const StatusAnnouncementsWidget: React.FC<StatusWidgetRendererProps> = ({
-  data,
-  label,
-}) => {
-  const parsed = AnnouncementsWidgetDtoSchema.safeParse(data);
-  if (!parsed.success || parsed.data.announcements.length === 0) return null;
+export const StatusAnnouncementsWidget: React.FC<
+  StatusWidgetRendererProps<AnnouncementsWidgetDto>
+> = ({ data, label }) => {
+  if (data.announcements.length === 0) return null;
   return (
-    <section className="overflow-hidden rounded-[var(--d-card-r)] border border-border bg-surface shadow-[0_1px_2px_hsl(var(--foreground)/0.04),0_10px_30px_-14px_hsl(var(--foreground)/0.12)]">
-      <div className="flex items-center gap-2 border-b border-border bg-surface-2 px-5 py-3">
+    <section className="overflow-hidden rounded-lg border border-border bg-surface">
+      <div className="flex items-center gap-2 border-b border-border bg-surface px-5 py-3">
         <Megaphone className="h-4 w-4 text-muted-foreground" />
-        <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+        <h3 className="text-sm font-semibold text-muted-foreground">
           {label ?? "Announcements"}
         </h3>
       </div>
       <div className="space-y-3 p-5">
-        {parsed.data.announcements.map((a, i) => {
-          const styles = toneStyles[severityToTone(a.severity)];
+        {data.announcements.map((a, i) => {
+          const kind = announcementSeverityToKind({ severity: a.severity });
           return (
             <article
               key={i}
-              className="relative overflow-hidden rounded-[var(--d-card-r)] border border-border/70 bg-gradient-to-b from-surface-2 to-surface p-[var(--d-pad)] shadow-[0_1px_2px_hsl(var(--foreground)/0.04),0_10px_30px_-14px_hsl(var(--foreground)/0.12)]"
+              className="rounded-lg border border-border bg-card p-[var(--d-pad)]"
             >
-              <span
-                aria-hidden
-                className={cn("absolute inset-y-0 left-0 w-1", styles.accent)}
-              />
-              <div className="pl-2">
+              <div>
                 <div className="flex flex-wrap items-center gap-2">
                   <SeverityIcon
                     severity={a.severity}
-                    className={cn("h-4 w-4 shrink-0", styles.text)}
+                    className={cn(
+                      "h-4 w-4 shrink-0",
+                      statusKindStyles[kind].text,
+                    )}
                   />
                   <h4 className="font-semibold">{a.title}</h4>
-                  <StatusPill tone={severityToTone(a.severity)} size="sm">
-                    {SEVERITY_LABELS[a.severity]}
-                  </StatusPill>
+                  <StatusBadge
+                    size="sm"
+                    status={kind}
+                    label={SEVERITY_LABELS[a.severity]}
+                  />
                 </div>
                 <div className="mt-2 text-sm text-muted-foreground">
                   <MarkdownBlock size="sm">{a.message}</MarkdownBlock>

@@ -8,19 +8,12 @@ import {
   type LaidOutDistributionSlice,
 } from "./chart-math";
 import { ChartTooltip } from "./ChartTooltip";
-
-/** Categorical palette cycled across slices; "Other" is always muted. */
-const SLICE_FILLS = [
-  "hsl(var(--chart-1))",
-  "hsl(var(--chart-2))",
-  "hsl(var(--chart-3))",
-  "hsl(var(--chart-4))",
-  "hsl(var(--chart-5))",
-];
+import { seriesStyle } from "./chart-palette";
+import { formatNumber, formatShare } from "../../formatting/number";
 
 function sliceFill({ slice, index }: { slice: LaidOutDistributionSlice; index: number }): string {
   if (slice.id === DISTRIBUTION_OTHER_ID) return "hsl(var(--muted-foreground))";
-  return SLICE_FILLS[index % SLICE_FILLS.length];
+  return seriesStyle({ index }).color;
 }
 
 export interface DistributionBarProps {
@@ -29,6 +22,8 @@ export interface DistributionBarProps {
   maxSlices?: number;
   /** Format a slice's value for the legend/tooltip. Defaults to count + %. */
   formatValue?: (props: { value: number; fraction: number }) => string;
+  /** Show the legend under the bar. Defaults to true; false gives the bare bar (collapsed tiles). */
+  showLegend?: boolean;
   /** Bar height in px. Defaults to 12. */
   height?: number;
   /** Accessible label describing what is distributed. */
@@ -42,12 +37,12 @@ const defaultFormatValue = ({
 }: {
   value: number;
   fraction: number;
-}): string => `${value} (${Math.round(fraction * 100)}%)`;
+}): string => `${formatNumber(value)} (${formatShare({ fraction })})`;
 
 /**
  * Horizontal stacked distribution bar + legend: every segment sits on one
  * shared length scale so shares are directly comparable (unlike a pie).
- * Segments cycle the categorical chart palette; the synthetic "Other" tail is
+ * Segments use the shared categorical series palette (ten hues); the synthetic "Other" tail is
  * always muted. Hover shows the shared `ChartTooltip`; the legend carries the
  * same values so nothing is hover-only.
  */
@@ -55,6 +50,7 @@ export const DistributionBar: React.FC<DistributionBarProps> = ({
   slices,
   maxSlices = 8,
   formatValue = defaultFormatValue,
+  showLegend = true,
   height = 12,
   ariaLabel,
   className,
@@ -75,7 +71,7 @@ export const DistributionBar: React.FC<DistributionBarProps> = ({
         role="img"
         aria-label={`${ariaLabel}: no data`}
         className={cn(
-          "flex items-center justify-center rounded-[var(--d-card-r)] bg-[hsl(var(--surface-inset))] px-3 py-4 text-sm text-muted-foreground",
+          "flex items-center justify-center rounded-lg bg-[hsl(var(--surface-inset))] px-3 py-4 text-sm text-muted-foreground",
           className,
         )}
       >
@@ -99,7 +95,7 @@ export const DistributionBar: React.FC<DistributionBarProps> = ({
       >
         <div
           className={cn(
-            "flex w-full overflow-hidden rounded-full bg-[hsl(var(--surface-inset))]",
+            "flex w-full overflow-hidden rounded-sm bg-[hsl(var(--surface-inset))]",
             !isLowPower && "animate-in fade-in duration-300",
           )}
           style={{ height }}
@@ -140,11 +136,12 @@ export const DistributionBar: React.FC<DistributionBarProps> = ({
           </div>
         )}
       </div>
+      {showLegend && (
       <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs">
         {layout.slices.map((slice, i) => (
           <li key={slice.id} className="flex items-center gap-1.5">
             <span
-              className="h-2 w-2 shrink-0 rounded-full"
+              className="h-2 w-2 shrink-0 rounded-sm"
               style={{ backgroundColor: sliceFill({ slice, index: i }) }}
               aria-hidden
             />
@@ -155,6 +152,7 @@ export const DistributionBar: React.FC<DistributionBarProps> = ({
           </li>
         ))}
       </ul>
+      )}
     </div>
   );
 };

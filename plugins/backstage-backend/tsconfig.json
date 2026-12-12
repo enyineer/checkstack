@@ -1,0 +1,44 @@
+{
+  "extends": "@checkstack/tsconfig/backend.json",
+  "include": [
+    "src"
+  ],
+  "references": [
+    {
+      "path": "../../core/ai-backend"
+    },
+    {
+      "path": "../../core/auth-common"
+    },
+    {
+      "path": "../../core/backend-api"
+    },
+    {
+      "path": "../../core/catalog-common"
+    },
+    {
+      "path": "../../core/common"
+    },
+    {
+      "path": "../../core/drizzle-helper"
+    },
+    {
+      "path": "../../core/embed-backend"
+    },
+    {
+      "path": "../../core/embed-common"
+    },
+    {
+      "path": "../../core/gitops-backend"
+    },
+    {
+      "path": "../../core/gitops-common"
+    },
+    {
+      "path": "../../core/notification-common"
+    },
+    {
+      "path": "../backstage-common"
+    }
+  ]
+}

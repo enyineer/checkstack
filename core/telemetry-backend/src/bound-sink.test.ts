@@ -20,6 +20,7 @@ function fakeRegistry({
   const logsSink: RegisteredTelemetrySink = {
     signal: "logs",
     ownerPluginId: "logstream",
+    streamResourceType: "test.stream",
     assertBindable: async () => {},
     describeStream: async () => null,
     write: async ({ streamId, records }) => {

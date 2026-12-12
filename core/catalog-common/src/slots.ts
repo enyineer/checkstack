@@ -1,50 +1,6 @@
 import { createSlot } from "@checkstack/frontend-api";
-import type { IconName, AccessRule } from "@checkstack/common";
+import type { StatusKind } from "@checkstack/common";
 import type { System } from "./types";
-
-/**
- * Slot for extending the top of the System Details page.
- * Use for important alerts like active maintenances that should be shown prominently.
- * Extensions receive the full system object.
- *
- * @example
- * extensions: [{
- *   id: "my-plugin.system-details-top",
- *   slotId: SystemDetailsTopSlot.id,
- *   component: ({ system }) => <MaintenanceAlert system={system} />,
- * }]
- */
-export const SystemDetailsTopSlot = createSlot<{ system: System }>(
-  "plugin.catalog.system-details-top"
-);
-
-/**
- * Slot for extending the System Details page with additional content.
- * Extensions receive the full system object.
- *
- * @example
- * // In your plugin
- * import { SystemDetailsSlot } from "@checkstack/catalog-common";
- *
- * extensions: [{
- *   id: "my-plugin.system-details",
- *   slotId: SystemDetailsSlot.id,
- *   component: ({ system }) => <MyComponent system={system} />,
- * }]
- */
-export const SystemDetailsSlot = createSlot<{
-  system: System;
-  /**
-   * Optional: the card reports whether its own data is still loading, tagged
-   * with a stable `sourceId`. The system detail page holds the overview column
-   * on a skeleton set until every card has settled, then reveals them together,
-   * so the cards do not pop in one after another. Cards that self-hide when
-   * empty simply never appear on reveal; a card that never reports is bounded by
-   * a grace period. A card with no async data can ignore this (it is treated as
-   * settled once the column's other cards are).
-   */
-  onLoadingChange?: (sourceId: string, loading: boolean) => void;
-}>("plugin.catalog.system-details");
 
 /**
  * Slot for adding actions to the catalog system configuration page.
@@ -55,20 +11,22 @@ export const SystemDetailsSlot = createSlot<{
  * per-system data (e.g. an assigned-health-check count) can bulk-fetch for the
  * whole visible set in ONE request keyed on that array, instead of one request
  * per row: every row receives the same ids, so identical-input queries dedupe.
- * This mirrors how {@link CatalogBrowseHealthSlot} and {@link SystemSignalsSlot}
- * pass `systemIds` for bulk-fetching.
+ * This mirrors how {@link CatalogBrowseHealthSlot} passes `systemIds` for
+ * bulk-fetching.
  *
  * @example
  * // In your plugin
  * import { CatalogSystemActionsSlot } from "@checkstack/catalog-common";
  *
- * extensions: [{
- *   id: "my-plugin.system-actions",
- *   slotId: CatalogSystemActionsSlot.id,
- *   component: ({ systemId, visibleSystemIds }) => (
- *     <MyAction systemId={systemId} visibleSystemIds={visibleSystemIds} />
- *   ),
- * }]
+ * // const ext = extensionScope(pluginMetadata);
+ * extensions: [
+ *   ext.slot(CatalogSystemActionsSlot, {
+ *     id: "system-actions",
+ *     component: ({ systemId, visibleSystemIds }) => (
+ *       <MyAction systemId={systemId} visibleSystemIds={visibleSystemIds} />
+ *     ),
+ *   }),
+ * ]
  */
 export const CatalogSystemActionsSlot = createSlot<{
   systemId: string;
@@ -79,7 +37,15 @@ export const CatalogSystemActionsSlot = createSlot<{
    * rather than an N+1 fan-out. On a single-system surface this is `[systemId]`.
    */
   visibleSystemIds: string[];
-}>("plugin.catalog.system-actions");
+}>("plugin.catalog.system-actions", {
+  // Mounted once per table row: re-render the fillers only when the row's
+  // identity or the (memoized) visible list changes.
+  contextKey: ({ systemId, systemName, visibleSystemIds }) => [
+    systemId,
+    systemName,
+    visibleSystemIds,
+  ],
+});
 
 /**
  * Slot for adding BULK actions to the catalog systems management list, rendered
@@ -90,13 +56,15 @@ export const CatalogSystemActionsSlot = createSlot<{
  * dependency on the filler.
  *
  * @example
- * extensions: [{
- *   id: "my-plugin.system-bulk-actions",
- *   slotId: CatalogSystemBulkActionsSlot.id,
- *   component: ({ systems, onDone }) => (
- *     <MyBulkAction systems={systems} onDone={onDone} />
- *   ),
- * }]
+ * // const ext = extensionScope(pluginMetadata);
+ * extensions: [
+ *   ext.slot(CatalogSystemBulkActionsSlot, {
+ *     id: "system-bulk-actions",
+ *     component: ({ systems, onDone }) => (
+ *       <MyBulkAction systems={systems} onDone={onDone} />
+ *     ),
+ *   }),
+ * ]
  */
 export const CatalogSystemBulkActionsSlot = createSlot<{
   systems: Array<{ id: string; name: string }>;
@@ -112,32 +80,37 @@ export const CatalogSystemBulkActionsSlot = createSlot<{
  * // In your plugin
  * import { SystemStateBadgesSlot } from "@checkstack/catalog-common";
  *
- * extensions: [{
- *   id: "my-plugin.system-state-badge",
- *   slotId: SystemStateBadgesSlot.id,
- *   component: ({ system }) => <MyStatusBadge systemId={system.id} />,
- * }]
+ * // const ext = extensionScope(pluginMetadata);
+ * extensions: [
+ *   ext.slot(SystemStateBadgesSlot, {
+ *     id: "system-state-badge",
+ *     component: ({ system }) => <MyStatusBadge systemId={system.id} />,
+ *   }),
+ * ]
  */
-export const SystemStateBadgesSlot = createSlot<{ system: System }>(
-  "plugin.catalog.system-state-badges"
-);
-
-/**
- * Slot for read-only metadata sections in the System Details right sidebar
- * (alongside About / Contacts / Links / Groups). Use for quiet, contextual
- * facts about the system — e.g. auth-frontend contributes a "who can change
- * this" access indicator. Extensions receive the full system.
- *
- * @example
- * extensions: [{
- *   id: "my-plugin.system-meta",
- *   slotId: SystemMetaSlot.id,
- *   component: ({ system }) => <MyMetaSection system={system} />,
- * }]
- */
-export const SystemMetaSlot = createSlot<{ system: System }>(
-  "plugin.catalog.system-meta"
-);
+export const SystemStateBadgesSlot = createSlot<{
+  system: System;
+  /**
+   * The system's ONE resolved status (the worst of its issue verdict and its
+   * measured health), when the surface already has it (the Systems list). A
+   * filler that reports a status (the health badge) shows this instead of its
+   * own single input, so the badge never contradicts the Status column.
+   * Omitted on surfaces that do not resolve a status; a filler then falls
+   * back to its own data. Keep it a primitive: the slot's `contextKey` lets
+   * rows bail out of re-rendering.
+   */
+  resolvedStatus?: StatusKind;
+}>("plugin.catalog.system-state-badges", {
+  // Mounted once per system row, and `system` is a fresh object whenever the
+  // list refetches: key on what identifies and versions the record, not on the
+  // object, so an unchanged row does not re-render its badges.
+  contextKey: ({ system, resolvedStatus }) => [
+    system.id,
+    system.name,
+    String(system.updatedAt),
+    resolvedStatus,
+  ],
+});
 
 /**
  * Catalog-owned health status vocabulary for the browse-view rollup. These are
@@ -202,149 +175,30 @@ export interface CatalogBrowseHealthSlotContext {
  * // In a health provider plugin
  * import { CatalogBrowseHealthSlot } from "@checkstack/catalog-common";
  *
- * extensions: [{
- *   id: "my-plugin.catalog-browse-health",
- *   slotId: CatalogBrowseHealthSlot.id,
- *   component: ({ systemIds, onStatuses }) => (
- *     <MyBulkHealthReporter systemIds={systemIds} onStatuses={onStatuses} />
- *   ),
- * }]
+ * // const ext = extensionScope(pluginMetadata);
+ * extensions: [
+ *   ext.slot(CatalogBrowseHealthSlot, {
+ *     id: "catalog-browse-health",
+ *     component: ({ systemIds, onStatuses }) => (
+ *       <MyBulkHealthReporter systemIds={systemIds} onStatuses={onStatuses} />
+ *     ),
+ *   }),
+ * ]
  */
 export const CatalogBrowseHealthSlot =
   createSlot<CatalogBrowseHealthSlotContext>(
     "plugin.catalog.browse-health"
   );
 
-/**
- * Severity tone of a dashboard {@link SystemSignal}. Drives the signal's colour,
- * its sort order in the overview (error before warn before info), and the
- * severity counts shown in the overview header.
- */
-export type SystemSignalTone = "error" | "warn" | "info";
-
-/**
- * One piece of "needs attention" state a plugin reports about a system for the
- * dashboard overview. A single source may emit several signals for one system
- * (e.g. two open incidents). The dashboard aggregates signals across ALL
- * plugins to decide which systems to surface, how to sort them (worst tone
- * first), what to count in the header, and renders each one as a deep-linking
- * row pointing at the page the issue originates from.
- */
-export interface SystemSignal {
-  /**
-   * Stable id of the contributing source, e.g. "incident" / "slo" /
-   * "healthcheck". Used to de-duplicate a source's contribution when it
-   * re-reports (see {@link SystemSignalsSlotContext.onSignals}).
-   */
-  source: string;
-  /** Severity tone. */
-  tone: SystemSignalTone;
-  /** Short label, e.g. "Critical incident". */
-  label: string;
-  /** Optional longer context, e.g. the incident title or "2 of 3 checks failing". */
-  detail?: string;
-  /**
-   * Deep link (resolved route path) to where the issue originates. Omit when
-   * there is no more specific page than the system itself.
-   */
-  href?: string;
-  /**
-   * Access rule required to view {@link href}'s target page. When set, the
-   * dashboard renders the signal as a LINK only if the user satisfies this rule,
-   * and as plain text otherwise - so a user is never offered a link that would
-   * immediately hit "Access Denied". Omit only when the target needs no specific
-   * permission (the link is then always rendered).
-   */
-  accessRule?: AccessRule;
-  /** ISO timestamp the signal started — shown as a "since" hint and used as a sort tie-break. */
-  since?: string;
-  /** Lucide icon name (PascalCase), rendered by `@checkstack/ui`'s `DynamicIcon`. */
-  iconName?: IconName;
-}
-
-/**
- * The per-system-id signal map a {@link SystemSignalsSlot} filler reports for
- * the systems it was handed. Systems absent from the map have no signal from
- * that source (i.e. healthy as far as that source is concerned).
- */
-export type SystemSignalsMap = Record<string, SystemSignal[]>;
-
-/**
- * Context passed to a {@link SystemSignalsSlot} filler.
- *
- * - `systemIds` — every system in the overview, so the filler can bulk-fetch
- *   their state in a single request (no N+1).
- * - `onSignals` — the filler reports its resolved per-system signals here,
- *   tagged with its own stable `sourceId`. Re-reporting with the same
- *   `sourceId` REPLACES that source's previous contribution (so a source that
- *   reports an empty map clears its signals). The dashboard derives which
- *   systems need attention purely from this DATA — healthy systems are simply
- *   absent from every source's map.
- *
- * The filler renders nothing visible — it is a headless data boundary, exactly
- * like {@link CatalogBrowseHealthSlot}.
- */
-export interface SystemSignalsSlotContext {
-  systemIds: string[];
-  onSignals: (sourceId: string, signals: SystemSignalsMap) => void;
-  /**
-   * The filler reports whether its bulk data is still loading, tagged with the
-   * SAME stable `sourceId` it uses for {@link onSignals}. The dashboard shows a
-   * loading placeholder for the overview until every mounted source has settled
-   * at least once - otherwise an empty problem list briefly reads as "all
-   * systems healthy" before any source has actually loaded. Report `true` while
-   * the query is pending and `false` once it settles (background refetches
-   * should NOT re-report `true` on their own - drive this from the initial-load
-   * flag, e.g. TanStack's `isLoading`). A source that never reports is treated
-   * as still loading; the dashboard bounds the wait so a non-reporting third-
-   * party filler cannot hang the overview forever.
-   */
-  onLoadingChange: (sourceId: string, loading: boolean) => void;
-}
-
-/**
- * Extensible platform contract for the dashboard "needs attention" overview.
- * Any plugin FILLS this slot to contribute per-system state signals; the
- * dashboard CONSUMES it (rendering the slot once, headless) and aggregates
- * every source's signals to surface, sort, count, and deep-link problem
- * systems. A new plugin adds a whole new kind of state to the overview just by
- * filling this slot — no dashboard change required.
- *
- * @example
- * // In your plugin
- * import { SystemSignalsSlot } from "@checkstack/catalog-common";
- *
- * extensions: [{
- *   id: "my-plugin.system-signals",
- *   slotId: SystemSignalsSlot.id,
- *   component: ({ systemIds, onSignals }) => (
- *     <MyBulkSignalReporter systemIds={systemIds} onSignals={onSignals} />
- *   ),
- * }]
- */
-export const SystemSignalsSlot = createSlot<SystemSignalsSlotContext>(
-  "plugin.catalog.system-signals"
-);
-
-/**
- * Slot for extending a system's editable surface with additional sections
- * (e.g. the dependency editor). Mounts on the system detail page's manage
- * area, only for callers who can manage the system. Extensions receive the
- * system ID.
- *
- * @example
- * // In your plugin
- * import { SystemEditorSlot } from "@checkstack/catalog-common";
- *
- * extensions: [{
- *   id: "my-plugin.system-editor",
- *   slotId: SystemEditorSlot.id,
- *   component: ({ systemId }) => <MySection systemId={systemId} />,
- * }]
- */
-export const SystemEditorSlot = createSlot<{ systemId: string }>(
-  "plugin.catalog.system-editor"
-);
+// The system-signal shapes are owned by the triage platform (a leaf package the
+// platform plugins may depend on); catalog re-exports them for its existing
+// consumers so the dependency points from catalog to triage, never the reverse.
+export {
+  signalStatusKind,
+  type SystemSignal,
+  type SystemSignalTone,
+  type SystemSignalsMap,
+} from "@checkstack/triage-common";
 
 /**
  * Context passed to a {@link CatalogBrowseDataBoundarySlot} filler.
@@ -389,13 +243,15 @@ export interface CatalogBrowseDataBoundarySlotContext {
  * // In a data-provider plugin (e.g. dashboard-frontend)
  * import { CatalogBrowseDataBoundarySlot } from "@checkstack/catalog-common";
  *
- * extensions: [{
- *   id: "my-plugin.catalog-browse-boundary",
- *   slotId: CatalogBrowseDataBoundarySlot.id,
- *   component: ({ systemIds, children }) => (
- *     <MyBulkDataProvider systemIds={systemIds}>{children}</MyBulkDataProvider>
- *   ),
- * }]
+ * // const ext = extensionScope(pluginMetadata);
+ * extensions: [
+ *   ext.slot(CatalogBrowseDataBoundarySlot, {
+ *     id: "catalog-browse-boundary",
+ *     component: ({ systemIds, children }) => (
+ *       <MyBulkDataProvider systemIds={systemIds}>{children}</MyBulkDataProvider>
+ *     ),
+ *   }),
+ * ]
  */
 export const CatalogBrowseDataBoundarySlot =
   createSlot<CatalogBrowseDataBoundarySlotContext>(

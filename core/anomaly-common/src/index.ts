@@ -1,16 +1,19 @@
 export * from "./schema";
+export * from "./sensitivity";
 export * from "./engine/baseline";
 export * from "./engine/thresholds";
 export * from "./engine/config";
 export * from "./engine/drift";
 export * from "./engine/self-resolution";
 export * from "./access";
+export * from "./capabilities";
 export * from "./signals";
 export * from "./rpc-contract";
 export * from "./plugin-metadata";
 export * from "./notifications";
 
 import { createSignal } from "@checkstack/signal-common";
+import { anomalyAccess as anomalySignalAccess } from "./access";
 import { z } from "zod";
 import { AnomalyStateSchema } from "./schema";
 import { pluginMetadata } from "./plugin-metadata";
@@ -30,11 +33,13 @@ export const AnomalyStateChangeSchema = z.enum([
   ...AnomalyStateSchema.options,
   "cleared",
 ]);
-export type AnomalyStateChange = z.infer<typeof AnomalyStateChangeSchema>;
 
 export const ANOMALY_STATE_CHANGED = createSignal({
   pluginMetadata,
+  // Anonymous sockets get it only when the Anonymous role holds this rule.
+  accessRule: anomalySignalAccess.feed.read,
   event: "state_changed",
+  scope: "plugin",
   payloadSchema: z.object({
     systemId: z.string(),
     anomalyId: z.string(),
@@ -44,7 +49,10 @@ export const ANOMALY_STATE_CHANGED = createSignal({
 
 export const ANOMALY_BASELINE_UPDATED = createSignal({
   pluginMetadata,
+  // Anonymous sockets get it only when the Anonymous role holds this rule.
+  accessRule: anomalySignalAccess.feed.read,
   event: "baseline_updated",
+  scope: "plugin",
   payloadSchema: z.object({
     systemId: z.string(),
     configurationId: z.string(),
@@ -64,10 +72,17 @@ export const ANOMALY_BASELINE_UPDATED = createSignal({
 
 export const ANOMALY_TREND_DETECTED = createSignal({
   pluginMetadata,
+  // Anonymous sockets get it only when the Anonymous role holds this rule.
+  accessRule: anomalySignalAccess.feed.read,
   event: "trend_detected",
+  scope: "plugin",
   payloadSchema: z.object({
     systemId: z.string(),
     anomalyId: z.string(),
     fieldPath: z.string(),
   }),
 });
+export * from "./status-kind";
+export * from "./routes";
+export * from "./tour";
+export * from "./problems";

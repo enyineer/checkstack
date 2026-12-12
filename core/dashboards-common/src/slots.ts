@@ -1,10 +1,22 @@
 import React from "react";
-import type { PluginMetadata } from "@checkstack/common";
-import { createSlot, createSlotExtension } from "@checkstack/frontend-api";
+import type { z } from "zod";
+import type {
+  PluginMetadata,
+  ResolvedTimeRange,
+  TimeRange,
+  Text,
+} from "@checkstack/common";
+import {
+  createSlot,
+  createSlotExtension,
+  type ExtensionReads,
+  type GatedRead,
+} from "@checkstack/frontend-api";
 import type { DataFrame, DataFrameKind } from "./data-frames";
-import type { DashboardDataSourceSpec } from "./building-blocks";
-import type { TimeRange } from "./schemas";
-import type { ResolvedTimeRange } from "./time-range";
+import type {
+  DashboardDataSourceSpec,
+  VisualizationOptionsSchema,
+} from "./building-blocks";
 
 /** A query document as stored in a panel (opaque to the platform). */
 export type QueryDocument = Record<string, unknown>;
@@ -32,12 +44,13 @@ export interface DataSourceQueryContext {
   maxDataPoints: number;
 }
 
-export interface DataSourceQueryResult {
-  frames: DataFrame[];
-  isLoading: boolean;
-  /** Human-readable error (shown in the panel's error badge). */
-  error?: string | null;
-}
+/**
+ * The result of a data source's query: a gate-fused read of its frames. A
+ * panel renders `denied` as "no access", `error` as the error badge and only a
+ * READY result as data (or "no data"), so a failed or refused read never shows
+ * as an empty chart. Merge several reads with `mergeReads`.
+ */
+export type DataSourceQueryResult = GatedRead<DataFrame[]>;
 
 export interface DataSourceUseQueryDataArgs<Q extends QueryDocument = QueryDocument> {
   query: Q;
@@ -54,8 +67,8 @@ export interface DataSourceUseQueryDataArgs<Q extends QueryDocument = QueryDocum
 export interface DashboardDataSourceMetadata {
   /** Qualified id, `${pluginId}.${id}` - stored in each panel query. */
   dataSourceId: string;
-  label: string;
-  description: string;
+  label: Text;
+  description: Text;
   icon?: DashboardIcon;
   /** Frame kinds this data source can emit (used to suggest visualizations). */
   produces: DataFrameKind[];
@@ -129,6 +142,13 @@ export function defineDashboardDataSource<Q extends QueryDocument>(
     defaultQuery: (args: { systemId: string }) => Q;
     describeQuery: (query: Q) => string;
     useQueryData: (args: DataSourceUseQueryDataArgs<Q>) => DataSourceQueryResult;
+    /**
+     * The procedures `useQueryData` and the editor read. Declare them as
+     * `optionalReads`: a data source stays registered for every caller (a
+     * stored panel must still resolve its source), and a panel whose reads
+     * are denied renders "No access" from its gated read.
+     */
+    optionalReads?: ExtensionReads["optionalReads"];
   } & EditorImpl<Q>,
 ) {
   const { spec } = props;
@@ -176,6 +196,7 @@ export function defineDashboardDataSource<Q extends QueryDocument>(
     return createSlotExtension(DashboardDataSourceSlot, {
       id,
       metadata,
+      optionalReads: input.optionalReads,
       component: wrapEditor(input.editor),
     });
   }
@@ -183,6 +204,7 @@ export function defineDashboardDataSource<Q extends QueryDocument>(
   return createSlotExtension(DashboardDataSourceSlot, {
     id,
     metadata,
+    optionalReads: input.optionalReads,
     load: () => load().then((m) => ({ default: wrapEditor(m.default) })),
   });
 }
@@ -217,13 +239,16 @@ export interface VisualizationOptionsEditorProps {
 export interface DashboardVisualizationMetadata {
   /** Qualified id, `${pluginId}.${id}` - stored as the panel `type`. */
   visualizationId: string;
-  label: string;
-  description: string;
+  label: Text;
+  description: Text;
   icon?: DashboardIcon;
   /** False for static panels (text) - hides the query editor. */
   acceptsQueries: boolean;
   /** Frame kinds this visualization renders well (used for suggestions). */
   accepts: DataFrameKind[];
+  /** Validates `panel.options`; every field is defaulted. */
+  optionsSchema: VisualizationOptionsSchema;
+  /** Options a new panel starts with (typed from `optionsSchema`). */
   defaultOptions: Record<string, unknown>;
   /** Default grid size for a new panel. */
   defaultSize: { w: number; h: number };
@@ -235,13 +260,19 @@ export interface DashboardVisualizationMetadata {
    * elements like section headers and dividers, which draw their own title.
    */
   chrome?: "card" | "none";
+  /**
+   * For a visualization whose panel title IS its content (a section header):
+   * the title a new panel starts with. Adding one opens its editor so it can
+   * be named; without it a new layout panel just drops in untitled.
+   */
+  newPanelTitle?: string;
   OptionsEditor?: React.ComponentType<VisualizationOptionsEditorProps>;
   /** Sort position in the picker (lower first). */
   order?: number;
 }
 
 /**
- * Panel visualizations. The slot COMPONENT renders the panel body; built-ins
+ * Contribute a panel visualization to dashboards. The slot COMPONENT renders the panel body; built-ins
  * (time series, stat, gauge, bar gauge, table, logs, status, text) are
  * registered by the dashboards frontend itself through this same slot.
  */
@@ -250,12 +281,25 @@ export const DashboardVisualizationSlot = createSlot<
   DashboardVisualizationMetadata
 >("dashboards.visualization");
 
-/** Declare a dashboard visualization; see {@link DashboardVisualizationSlot}. */
-export function defineDashboardVisualization(
+/**
+ * Declare a dashboard visualization; see {@link DashboardVisualizationSlot}.
+ * `defaultOptions` is typed from `optionsSchema` (its input: defaulted fields
+ * may be omitted). Built-ins take both from their shared spec in
+ * `BUILTIN_VISUALIZATION_SPECS`, where `defineVisualizationSpec` checks them.
+ */
+export function defineDashboardVisualization<
+  S extends VisualizationOptionsSchema,
+>(
   input: {
     pluginMetadata: PluginMetadata;
     id: string;
-  } & Omit<DashboardVisualizationMetadata, "visualizationId"> &
+    /** Validates `panel.options`; `defaultOptions` is typed from it. */
+    optionsSchema: S;
+    defaultOptions: z.input<NoInfer<S>>;
+  } & Omit<
+    DashboardVisualizationMetadata,
+    "visualizationId" | "optionsSchema" | "defaultOptions"
+  > &
     (
       | { component: React.ComponentType<VisualizationProps>; load?: never }
       | {

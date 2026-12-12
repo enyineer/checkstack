@@ -1,3 +1,4 @@
+import { defineCollectorResult } from "@checkstack/common";
 import {
   Versioned,
   z,
@@ -10,14 +11,18 @@ import {
   aggregatedAverage,
   aggregatedMinMax,
   type InferAggregatedResult,
+  MAX_IDENTIFIER_CHARS,
+  quoteInstanceValue,
 } from "@checkstack/backend-api";
 import {
   healthResultBoolean,
   healthResultNumber,
   healthResultString,
 } from "@checkstack/healthcheck-common";
-import { pluginMetadata } from "../plugin-metadata";
-import type { JenkinsTransportClient } from "../transport-client";
+import {
+  jenkinsTransportPlugin,
+  type JenkinsTransportClient,
+} from "../transport-client";
 
 // ============================================================================
 // CONFIGURATION SCHEMA
@@ -26,6 +31,7 @@ import type { JenkinsTransportClient } from "../transport-client";
 const nodeHealthConfigSchema = z.object({
   nodeName: z
     .string()
+    .max(MAX_IDENTIFIER_CHARS)
     .optional()
     .describe("Specific node name to check (leave empty for all nodes)"),
 });
@@ -41,7 +47,7 @@ const nodeHealthResultSchema = z.object({
   // meaningless and only fires on the tiniest jitter (e.g. a node added).
   totalNodes: healthResultNumber({
     "x-chart-type": "counter",
-    "x-chart-label": "Total Nodes",
+    "x-chart-label": "Total nodes",
     "x-anomaly-enabled": false,
     "x-chart-priority": 90,
   }),
@@ -51,14 +57,14 @@ const nodeHealthResultSchema = z.object({
   // nodeOffline dominance signal and the run-level error instead.
   onlineNodes: healthResultNumber({
     "x-chart-type": "counter",
-    "x-chart-label": "Online Nodes",
+    "x-chart-label": "Online nodes",
     "x-anomaly-enabled": false,
     "x-chart-priority": 30,
     "x-chart-good-direction": "up",
   }),
   offlineNodes: healthResultNumber({
     "x-chart-type": "counter",
-    "x-chart-label": "Offline Nodes",
+    "x-chart-label": "Offline nodes",
     "x-anomaly-enabled": false,
     "x-chart-priority": 20,
     "x-chart-good-direction": "down",
@@ -67,20 +73,20 @@ const nodeHealthResultSchema = z.object({
   // utilization percentage below is the stable saturation signal.
   busyExecutors: healthResultNumber({
     "x-chart-type": "counter",
-    "x-chart-label": "Busy Executors",
+    "x-chart-label": "Busy executors",
     "x-anomaly-enabled": false,
     "x-chart-priority": 90,
   }),
   idleExecutors: healthResultNumber({
     "x-chart-type": "counter",
-    "x-chart-label": "Idle Executors",
+    "x-chart-label": "Idle executors",
     "x-anomaly-enabled": false,
     "x-chart-priority": 90,
   }),
   // Echo of provisioned capacity; near-constant, no meaningful baseline.
   totalExecutors: healthResultNumber({
     "x-chart-type": "counter",
-    "x-chart-label": "Total Executors",
+    "x-chart-label": "Total executors",
     "x-anomaly-enabled": false,
     "x-chart-priority": 90,
   }),
@@ -89,7 +95,7 @@ const nodeHealthResultSchema = z.object({
   // absolute floor of a few percent.
   executorUtilization: healthResultNumber({
     "x-chart-type": "gauge",
-    "x-chart-label": "Executor Utilization",
+    "x-chart-label": "Executor utilization",
     "x-chart-unit": "%",
     "x-anomaly-enabled": true,
     "x-anomaly-direction": "lower-is-better",
@@ -101,12 +107,12 @@ const nodeHealthResultSchema = z.object({
   // For single node mode
   nodeDisplayName: healthResultString({
     "x-chart-type": "text",
-    "x-chart-label": "Node Name",
+    "x-chart-label": "Node name",
     "x-anomaly-enabled": false,
   }).optional(),
   nodeOffline: healthResultBoolean({
     "x-chart-type": "boolean",
-    "x-chart-label": "Node Offline",
+    "x-chart-label": "Node offline",
     "x-chart-true-label": "offline",
     "x-chart-false-label": "online",
     "x-anomaly-enabled": true,
@@ -115,7 +121,7 @@ const nodeHealthResultSchema = z.object({
   }).optional(),
   nodeOfflineReason: healthResultString({
     "x-chart-type": "text",
-    "x-chart-label": "Offline Reason",
+    "x-chart-label": "Offline reason",
     "x-anomaly-enabled": false,
   }).optional(),
 });
@@ -128,14 +134,14 @@ const nodeHealthAggregatedFields = {
   // baseline; node availability is covered by the per-node dominance signal.
   avgOnlineNodes: aggregatedAverage({
     "x-chart-type": "line",
-    "x-chart-label": "Avg Online Nodes",
+    "x-chart-label": "Avg online nodes",
     "x-anomaly-enabled": false,
     "x-chart-priority": 20,
     "x-chart-good-direction": "up",
   }),
   avgUtilization: aggregatedAverage({
     "x-chart-type": "gauge",
-    "x-chart-label": "Avg Utilization",
+    "x-chart-label": "Avg utilization",
     "x-chart-unit": "%",
     "x-anomaly-enabled": true,
     "x-anomaly-direction": "lower-is-better",
@@ -146,7 +152,7 @@ const nodeHealthAggregatedFields = {
   }),
   minOnlineNodes: aggregatedMinMax({
     "x-chart-type": "line",
-    "x-chart-label": "Min Online Nodes",
+    "x-chart-label": "Min online nodes",
     "x-anomaly-enabled": false,
     "x-chart-priority": 90,
     "x-chart-good-direction": "up",
@@ -162,6 +168,26 @@ export type NodeHealthAggregatedResult = InferAggregatedResult<
 // NODE HEALTH COLLECTOR
 // ============================================================================
 
+/** What this result means to a user: assertable fields, default rules. */
+export const nodeHealthResultContract = defineCollectorResult({
+  schema: nodeHealthResultSchema,
+  assertable: {
+    totalNodes: { label: "Total nodes", kind: "number" },
+    onlineNodes: { label: "Online nodes", kind: "number" },
+    offlineNodes: { label: "Offline nodes", kind: "number" },
+    busyExecutors: { label: "Busy executors", kind: "number" },
+    idleExecutors: { label: "Idle executors", kind: "number" },
+    totalExecutors: { label: "Total executors", kind: "number" },
+    executorUtilization: { label: "Executor utilization", kind: "percent", unit: "%" },
+    nodeDisplayName: { label: "Node name", kind: "string" },
+    nodeOffline: { label: "Node offline", kind: "boolean" },
+    nodeOfflineReason: { label: "Offline reason", kind: "string" },
+  },
+  defaults: [
+    { field: "offlineNodes", operator: "equals", value: 0, expectedType: "number", severity: "degraded" },
+  ],
+});
+
 /**
  * Collector for Jenkins node/agent health.
  * Monitors node availability and executor utilization.
@@ -170,17 +196,30 @@ export class NodeHealthCollector implements CollectorStrategy<
   JenkinsTransportClient,
   NodeHealthConfig,
   NodeHealthResult,
-  NodeHealthAggregatedResult
+  typeof nodeHealthAggregatedFields
 > {
   id = "node-health";
-  displayName = "Node Health";
+  label = "Node health";
   description = "Monitor Jenkins agent/node availability and executor usage";
 
-  supportedPlugins = [pluginMetadata];
+  supportedPlugins = [jenkinsTransportPlugin];
   allowMultiple = true;
+
+  /** This instance's name in a run (see `CollectorStrategy.describeInstance`). */
+  describeInstance({
+    config,
+  }: {
+    config: NodeHealthConfig | undefined;
+    result: NodeHealthResult | undefined;
+  }): string | undefined {
+    if (!config) return undefined;
+    const quoted = quoteInstanceValue({ value: config.nodeName });
+    return quoted ? `Node ${quoted}` : "All nodes";
+  }
 
   config = new Versioned({ version: 1, schema: nodeHealthConfigSchema });
   result = new Versioned({ version: 1, schema: nodeHealthResultSchema });
+  resultContract = nodeHealthResultContract;
   aggregatedResult = new VersionedAggregated({
     version: 1,
     fields: nodeHealthAggregatedFields,

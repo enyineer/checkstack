@@ -19,7 +19,6 @@ import {
   DateTimePicker,
   useToast,
   Spinner,
-  toastError,
 } from "@checkstack/ui";
 import { validateIncidentUpdate } from "../utils/incident.logic";
 import { presentIncidentStatus } from "../utils/badges";
@@ -27,7 +26,7 @@ import { INCIDENT_VISIBILITY_OPTIONS } from "../utils/visibilityOptions";
 
 interface IncidentUpdateFormProps {
   incidentId: string;
-  /** The incident's current status, shown inline on the "Keep Current" option. */
+  /** The incident's current status, shown inline on the "Keep current" option. */
   currentStatus: IncidentStatus;
   onSuccess: () => void;
   onCancel?: () => void;
@@ -63,7 +62,7 @@ export const IncidentUpdateForm: React.FC<IncidentUpdateFormProps> = ({
   );
   // Audience for this update. Defaults to `public`; `logged_in` restricts it to
   // signed-in users and `internal` makes it an operator-only note that only
-  // incident managers can see and that never broadcasts to subscribers.
+  // incident managers can see and that never broadcasts to followers.
   const [visibility, setVisibility] = useState<IncidentVisibility>(
     editing?.visibility ?? "public",
   );
@@ -76,25 +75,19 @@ export const IncidentUpdateForm: React.FC<IncidentUpdateFormProps> = ({
   const isEditing = Boolean(editing);
 
   const addUpdateMutation = incidentClient.addUpdate.useMutation({
+    toast: { ok: "Update posted", fail: "Failed to post update" },
     onSuccess: () => {
-      toast.success("Update posted");
       setMessage("");
       setStatusChange("");
       setVisibility("public");
       onSuccess();
     },
-    onError: (error) => {
-      toastError(toast, "Failed to post update", error);
-    },
   });
 
   const editUpdateMutation = incidentClient.editUpdate.useMutation({
+    toast: { ok: "Update saved", fail: "Failed to save update" },
     onSuccess: () => {
-      toast.success("Update saved");
       onSuccess();
-    },
-    onError: (error) => {
-      toastError(toast, "Failed to save update", error);
     },
   });
 
@@ -132,7 +125,7 @@ export const IncidentUpdateForm: React.FC<IncidentUpdateFormProps> = ({
   return (
     <div className="p-4 bg-surface-inset rounded-lg border space-y-3">
       <div className="grid gap-2">
-        <Label htmlFor="updateMessage">Update Message</Label>
+        <Label htmlFor="updateMessage">Update message</Label>
         <MarkdownEditor
           id="updateMessage"
           value={message}
@@ -147,7 +140,7 @@ export const IncidentUpdateForm: React.FC<IncidentUpdateFormProps> = ({
         </p>
       </div>
       <div className="grid gap-2">
-        <Label>Change Status (Optional)</Label>
+        <Label>Change status (optional)</Label>
         <Select
           value={statusChange || "__keep_current__"}
           onValueChange={(v) =>
@@ -161,7 +154,7 @@ export const IncidentUpdateForm: React.FC<IncidentUpdateFormProps> = ({
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="__keep_current__">
-              {`Keep Current (${presentIncidentStatus(currentStatus).label})`}
+              {`Keep current (${presentIncidentStatus(currentStatus).label})`}
             </SelectItem>
             <SelectItem value="investigating">Investigating</SelectItem>
             <SelectItem value="identified">Identified</SelectItem>
@@ -198,7 +191,7 @@ export const IncidentUpdateForm: React.FC<IncidentUpdateFormProps> = ({
       </div>
       {isEditing && (
         <div className="grid gap-2">
-          <Label>Published Date &amp; Time</Label>
+          <Label>Published date &amp; time</Label>
           <DateTimePicker value={publishedAt} onChange={setPublishedAt} />
           <p className="text-xs text-muted-foreground">
             Adjust when this update was published. Changing it re-orders the
@@ -208,7 +201,7 @@ export const IncidentUpdateForm: React.FC<IncidentUpdateFormProps> = ({
       )}
       <div className="flex gap-2 justify-end">
         {onCancel && (
-          <Button variant="outline" size="sm" onClick={onCancel}>
+          <Button variant="secondary" size="sm" onClick={onCancel}>
             Cancel
           </Button>
         )}
@@ -223,9 +216,9 @@ export const IncidentUpdateForm: React.FC<IncidentUpdateFormProps> = ({
               {isEditing ? "Saving..." : "Posting..."}
             </>
           ) : isEditing ? (
-            "Save Changes"
+            "Save changes"
           ) : (
-            "Post Update"
+            "Post update"
           )}
         </Button>
       </div>

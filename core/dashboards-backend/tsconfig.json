@@ -20,6 +20,9 @@
       "path": "../backend-api"
     },
     {
+      "path": "../cache-utils"
+    },
+    {
       "path": "../catalog-backend"
     },
     {
@@ -38,7 +41,22 @@
       "path": "../drizzle-helper"
     },
     {
+      "path": "../embed-backend"
+    },
+    {
       "path": "../test-utils-backend"
+    },
+    {
+      "path": "../tips-backend"
+    },
+    {
+      "path": "../triage-backend"
+    },
+    {
+      "path": "../triage-common"
+    },
+    {
+      "path": "../usage-reporting-backend"
     }
   ]
 }

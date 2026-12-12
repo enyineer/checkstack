@@ -1,15 +1,19 @@
 import { z } from "zod";
-import { createClientDefinition, proc } from "@checkstack/common";
+import { createClientDefinition, proc, ResourceIdSchema } from "@checkstack/common";
 import { catalogResourceTypes } from "@checkstack/catalog-common";
-import { dashboardsAccess } from "./access";
+import { dashboardsAccess, dashboardsResourceTypes } from "./access";
 import { pluginMetadata } from "./plugin-metadata";
 import {
   CreateDashboardInputSchema,
   DashboardSchema,
   DashboardSummarySchema,
-  HomeDashboardSchema,
+  HomePinsSchema,
+  SetHomePinsInputSchema,
   UpdateDashboardInputSchema,
 } from "./schemas";
+import { dashboardsAiTools } from "./ai-tools";
+
+/** A dashboard or system id in an input: non-empty and bounded. */
 
 /**
  * RPC contract for system dashboards.
@@ -25,8 +29,10 @@ export const dashboardsContract = {
    *
    * Handler-enforced: the rows are narrowed to dashboards the caller can read
    * (global rule or team grant) on catalog systems the caller can read. Items
-   * carry an `id`, but `listKey` alone cannot also require the parent system to
-   * be readable, so this is `global` + a pure, tested filter.
+   * carry an `id`, but `listFilter` alone cannot also require the parent system to
+   * be readable, so this is `type-scoped` (the global read rule OR a team grant
+   * on any dashboard) + a pure, tested filter. A team viewer without the global
+   * read rule can therefore open the list and only sees what their grants allow.
    */
   listDashboards: proc({
     ai: {
@@ -34,10 +40,9 @@ export const dashboardsContract = {
       description:
         "List the dashboards you can open, with their system, title, tags and panel count.",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [dashboardsAccess.dashboard.read],
-    instanceAccess: { global: true },
+    instanceAccess: { by: "type" },
     accessNote: { summary: "rows are narrowed by `canViewDashboard`: the caller sees a dashboard when a team grant, the global manage rule, or its visibility (authenticated, one of its roles, public) allows it, and its catalog system (if any) is readable." },
   }).output(z.object({ dashboards: z.array(DashboardSummarySchema) })),
 
@@ -51,19 +56,12 @@ export const dashboardsContract = {
       description:
         "List the dashboards of one system. Find the system id with {{tool:catalog.listSystems}}.",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [dashboardsAccess.dashboard.read],
-    instanceAccess: {
-      parentScope: {
-        resourceType: catalogResourceTypes.system,
-        action: "read",
-        idParam: "systemId",
-      },
-    },
+    instanceAccess: { by: "parent", type: catalogResourceTypes.system, action: "read", idParam: "systemId" },
     accessNote: { summary: "rows are narrowed by `canViewDashboard`: the caller sees a dashboard when a team grant, the global manage rule, or its visibility (authenticated, one of its roles, public) allows it, and its catalog system (if any) is readable." },
   })
-    .input(z.object({ systemId: z.string().min(1) }))
+    .input(z.object({ systemId: ResourceIdSchema.describe("Id of the system.") }))
     .output(z.object({ dashboards: z.array(DashboardSummarySchema) })),
 
   /**
@@ -77,14 +75,61 @@ export const dashboardsContract = {
       description:
         "Get one dashboard with its panels, their queries and visualization options, and its default time range. Find the dashboard id with {{tool:dashboards.listDashboards}}. Read it before changing it with {{tool:dashboards.propose}}.",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [dashboardsAccess.dashboard.read],
-    instanceAccess: { global: true },
+    // The global read rule OR a team grant opens the call; visibility (team,
+    // signed-in, roles, public) is decided per dashboard in the handler.
+    instanceAccess: { by: "type" },
     accessNote: { summary: "returns null unless `canViewDashboard` allows it: a team grant, the global manage rule, or its visibility (authenticated, one of its roles, public), and its catalog system (if any) is readable." },
   })
-    .input(z.object({ id: z.string().min(1) }))
+    .input(z.object({ id: ResourceIdSchema.describe("Id of the dashboard.") }))
     .output(DashboardSchema.nullable()),
+
+  /**
+   * Which data sources of a draft would return nothing for a guest. Used by the
+   * dashboard editor when a dashboard is (about to be) published as `public`:
+   * panels are queried as the visitor, so the Anonymous role must hold what
+   * each data source needs. Reports, per source, the missing capabilities.
+   */
+  getPublicAccessGaps: proc({
+    ai: {
+      effect: "read",
+      description:
+        "Check which data sources of a dashboard would show nothing to guests when it is published publicly, and which capabilities the Anonymous role lacks for them. Pass the data source ids the panels use (from {{tool:dashboards.getBuildingBlocks}}). Run it before setting visibility to public.",
+    },
+    userType: "authenticated",
+    access: [dashboardsAccess.dashboard.manage],
+    // An editor helper reached by team-scoped dashboard builders too.
+    instanceAccess: { by: "type" },
+  })
+    .route({ method: "POST" })
+    .input(
+      z.object({
+        dataSourceIds: z
+          .array(z.string().min(1).max(200))
+          .max(100)
+          .describe("Data source ids used by the dashboard's panels."),
+      }),
+    )
+    .output(
+      z.object({
+        gaps: z.array(
+          z.object({
+            source: z.string().describe("A data source id, or `dashboards`."),
+            label: z.string(),
+            missing: z.array(
+              z.object({
+                capabilityId: z.string(),
+                title: z.string(),
+                publicSafe: z
+                  .boolean()
+                  .describe("False: it cannot be granted to the Anonymous role."),
+              }),
+            ),
+          }),
+        ),
+      }),
+    ),
 
   /**
    * A dashboard published to `public`, for viewers who are not signed in.
@@ -96,16 +141,15 @@ export const dashboardsContract = {
       description:
         "Get a dashboard that is published publicly, as a visitor who is not signed in sees it. Returns null when it is not public.",
     },
-    operationType: "query",
     userType: "public",
     access: [dashboardsAccess.published],
-    instanceAccess: { global: true },
+    instanceAccess: { by: "global" },
     accessNote: {
       summary:
         "returns the dashboard only when its visibility is `public` and its catalog system (if any) is readable by the caller; null otherwise.",
     },
   })
-    .input(z.object({ id: z.string().min(1) }))
+    .input(z.object({ id: ResourceIdSchema.describe("Id of the dashboard.") }))
     .output(DashboardSchema.nullable()),
 
   /**
@@ -114,33 +158,41 @@ export const dashboardsContract = {
    * create grant. The owning-team grant is written for the returned id.
    */
   createDashboard: proc({
+    docs: {
+      summary: "Create a dashboard from a full definition",
+      sideEffects: [
+        "Stores the dashboard and writes an owning-team grant for the creator's team.",
+      ],
+      notes: [
+        "Agents draft dashboards with `dashboards.propose`, which validates every panel against the registered data sources and visualizations first.",
+      ],
+      idempotent: false,
+    },
     // Agents draft dashboards through `dashboards.propose`, which validates the
     // panels against the registered data sources and visualizations first.
-    ai: { coveredBy: "dashboards.propose" },
+    ai: { handTool: dashboardsAiTools.propose },
     operationType: "mutation",
     userType: "authenticated",
     access: [dashboardsAccess.dashboard.manage],
-    instanceAccess: {
-      create: {
-        teamIdParam: "teamId",
-        idField: "id",
-        parent: {
-          resourceType: catalogResourceTypes.system,
-          idParam: "systemId",
-        },
-      },
-    },
+    instanceAccess: { by: "create", teamIdParam: "teamId", idField: "id", parent: { type: catalogResourceTypes.system, idParam: "systemId" } },
   })
     .input(CreateDashboardInputSchema)
     .output(DashboardSchema),
 
   /** Update a dashboard (title, tags, panels, settings). */
   updateDashboard: proc({
-    ai: { coveredBy: "dashboards.propose" },
+    docs: {
+      summary: "Change a dashboard's title, scope or panels",
+      notes: [
+        "Agents change dashboards with `dashboards.propose`, which validates the whole draft first.",
+      ],
+      idempotent: true,
+    },
+    ai: { handTool: dashboardsAiTools.propose },
     operationType: "mutation",
     userType: "authenticated",
     access: [dashboardsAccess.dashboard.manage],
-    instanceAccess: { idParam: "id" },
+    instanceAccess: { by: "id", param: "id" },
   })
     .route({ method: "PATCH" })
     .input(UpdateDashboardInputSchema)
@@ -153,87 +205,128 @@ export const dashboardsContract = {
       description:
         "Delete a dashboard and all of its panels. Find the dashboard id with {{tool:dashboards.listDashboards}}.",
     },
-    operationType: "mutation",
     userType: "authenticated",
     access: [dashboardsAccess.dashboard.manage],
-    instanceAccess: { idParam: "id" },
+    instanceAccess: { by: "id", param: "id" },
+    deletes: { resourceType: dashboardsResourceTypes.dashboard, idParam: "id" },
   })
     .route({ method: "DELETE" })
-    .input(z.object({ id: z.string().min(1) }))
+    .input(z.object({ id: ResourceIdSchema.describe("Id of the dashboard.") }))
     .output(z.object({ success: z.boolean() })),
 
   /**
-   * The caller's home dashboard: their personal choice, else the
-   * organization-wide default, else none (the built-in layout).
+   * The dashboards pinned to the caller's Home, below the triage list: their
+   * own list (even an empty one), else the organization's default pins, else
+   * none. Personal state of a signed-in user: no rule is needed, and every
+   * returned dashboard is one the caller can open.
    */
-  getHomeDashboard: proc({
+  getHomePins: proc({
+    docs: {
+      summary: "The dashboards pinned to your Home",
+      notes: [
+        "`source` is `user` when you have your own pin list (an empty list included), `global` when Home shows the organization's default pins, and `none` when there is nothing to show.",
+      ],
+    },
     ai: {
       effect: "read",
       description:
-        "Get your home dashboard: the dashboard shown on the start page, and whether it is your own choice or the organization-wide default.",
+        "List the dashboards pinned to your Home page (start page), in order, and whether they are your own pins or the pins set for everyone. Also returns the organization's default home page dashboards.",
     },
-    operationType: "query",
-    userType: "authenticated",
-    access: [dashboardsAccess.dashboard.read],
-    instanceAccess: { global: true },
+    userType: "user",
+    // Personal state: any signed-in user. The handler only returns dashboards
+    // the caller can view, so no rule is needed.
+    access: [],
     accessNote: {
       summary:
-        "resolves only a dashboard the caller can read (dashboard and its catalog system); an unreadable choice falls through to the next level.",
+        "returns only pinned dashboards the caller can view (`canViewDashboard` and a readable catalog system); unreadable pins are skipped.",
     },
-  }).output(HomeDashboardSchema),
+  }).output(HomePinsSchema),
 
-  /** Pin a dashboard the caller can read as their own home dashboard. */
-  setMyHomeDashboard: proc({
+  /** Replace the caller's own pin list (ordered). */
+  setMyHomePins: proc({
+    docs: {
+      summary: "Pin dashboards to your Home",
+      sideEffects: [
+        "Replaces your own pin list. From then on your Home shows your list, not the organization's default pins, even when it is empty.",
+      ],
+      errors: [
+        { code: "NOT_FOUND", when: "A dashboard does not exist or you cannot view it." },
+      ],
+      idempotent: true,
+    },
     ai: {
       effect: "mutate",
       description:
-        "Use a dashboard as your own home dashboard. Find the dashboard id with {{tool:dashboards.listDashboards}}.",
+        "Pin dashboards to your Home page, below what needs attention. Pass the complete ordered list of dashboard ids (it replaces your pins); to add one, read your pins with {{tool:dashboards.getHomePins}} first and append it. Find dashboard ids with {{tool:dashboards.listDashboards}}.",
+      preview: {
+        summary: "Pin {input.dashboardIds.length} dashboard(s) to your Home, in the given order.",
+      },
     },
-    operationType: "mutation",
     userType: "user",
-    access: [dashboardsAccess.dashboard.read],
-    instanceAccess: { global: true },
+    // Personal state: only ever touches the caller's own pins. The handler
+    // only lets them pin dashboards they can already view.
+    access: [],
     accessNote: {
-      summary: "only a dashboard the caller can view (`canViewDashboard`) can be pinned.",
+      summary: "only dashboards the caller can view (`canViewDashboard`) can be pinned.",
     },
   })
-    .input(z.object({ dashboardId: z.string().min(1) }))
+    .input(SetHomePinsInputSchema)
     .output(z.object({ success: z.boolean() })),
 
-  /** Drop the caller's personal home choice (back to the organization default). */
-  resetMyHomeDashboard: proc({
+  /** Drop the caller's own pin list: their Home follows the organization default again. */
+  resetMyHomePins: proc({
+    docs: {
+      summary: "Reset your Home to the default pins",
+      sideEffects: ["Deletes your own pin list."],
+      idempotent: true,
+    },
     ai: {
       effect: "mutate",
       description:
-        "Stop using a personal home dashboard and go back to the organization-wide default.",
+        "Reset your Home page to the dashboards pinned for everyone: drops your own pinned dashboards.",
+      preview: {
+        summary: "Drop your own Home pins and show the pins set for everyone.",
+      },
     },
-    operationType: "mutation",
     userType: "user",
-    access: [dashboardsAccess.dashboard.read],
-    // Only ever touches the caller's own preference row.
-    instanceAccess: { global: true },
+    // Personal state: only ever touches the caller's own pins.
+    access: [],
   }).output(z.object({ success: z.boolean() })),
 
   /**
-   * Set (or clear, with null) the organization-wide home dashboard. An admin
-   * setting: deliberately global-only, not team-scoped.
+   * Replace the organization's default pins: what users without their own pin
+   * list see on Home. An admin setting (its own rule): deliberately
+   * global-only, not team-scoped.
    */
-  setGlobalHomeDashboard: proc({
+  setGlobalHomePins: proc({
+    docs: {
+      summary: "Pin dashboards to Home for everyone",
+      sideEffects: [
+        "Replaces the default pins shown to every user who has not pinned their own dashboards.",
+      ],
+      errors: [
+        { code: "NOT_FOUND", when: "A dashboard does not exist or you cannot view it." },
+      ],
+      idempotent: true,
+    },
     ai: {
       effect: "mutate",
       description:
-        "Set the home dashboard everyone sees unless they picked their own, or pass null to go back to the built-in layout. Find the dashboard id with {{tool:dashboards.listDashboards}}.",
+        "Pin dashboards to the Home page for everyone: the default home page dashboards of users who have not pinned their own. Pass the complete ordered list (it replaces the default pins; an empty list removes them). Read the current ones with {{tool:dashboards.getHomePins}} and find dashboard ids with {{tool:dashboards.listDashboards}}.",
+      preview: {
+        summary: "Pin {input.dashboardIds.length} dashboard(s) to Home for everyone who has not pinned their own.",
+      },
     },
-    operationType: "mutation",
     userType: "authenticated",
-    access: [dashboardsAccess.dashboard.manage],
-    instanceAccess: { global: true },
+    access: [dashboardsAccess.home],
+    instanceAccess: { by: "global" },
+    accessNote: {
+      summary: "only dashboards the caller can view (`canViewDashboard`) can be pinned.",
+    },
   })
-    .input(z.object({ dashboardId: z.string().min(1).nullable() }))
+    .input(SetHomePinsInputSchema)
     .output(z.object({ success: z.boolean() })),
 };
-
-export type DashboardsContract = typeof dashboardsContract;
 
 export const DashboardsApi = createClientDefinition(
   dashboardsContract,

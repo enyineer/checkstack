@@ -2,34 +2,44 @@ import {
   createExtensionPoint,
   createServiceRef,
 } from "@checkstack/backend-api";
-import type { PluginMetadata } from "@checkstack/common";
-import type { AutomationTemplateInput } from "@checkstack/automation-common";
+import type {
+  AutomationTemplateInput,
+  TargetMembershipChanged,
+} from "@checkstack/automation-common";
 import type { Filter } from "@checkstack/template-engine";
 import type {
-  ActionDefinition,
   ArtifactTypeDefinition,
-  TriggerDefinition,
+  DefinedAction,
+  DefinedTrigger,
 } from "./action-types";
 import type { ActionRegistry } from "./action-registry";
 import type { ArtifactTypeRegistry } from "./artifact-type-registry";
 import type { TriggerRegistry } from "./trigger-registry";
 import type { ArtifactStore } from "./artifact-store";
 import type { AutomationTriggerConfigReader } from "./trigger-config-reader";
+import type {
+  AutomationTargetProvider,
+} from "./outcomes/outcome-types";
+import type { OutcomeRegistry } from "./outcomes/outcome-registry";
+import type { DefinedOutcome } from "./outcomes/define-outcome";
+import type { TargetProviderRegistry } from "./outcomes/target-registry";
 
 /**
  * Extension point for registering automation triggers — entry points that
  * fire automations when their underlying event arrives.
  */
 export interface AutomationTriggerExtensionPoint {
-  registerTrigger<TPayload, TConfig = void>(
-    definition: TriggerDefinition<TPayload, TConfig>,
-    pluginMetadata: PluginMetadata,
-  ): void;
+  /** Register a trigger built with `defineTrigger`. */
+  register(definition: DefinedTrigger): void;
 }
 
+/**
+ * Register an automation trigger, an entry point that fires automations when
+ * its underlying event arrives.
+ */
 export const automationTriggerExtensionPoint =
   createExtensionPoint<AutomationTriggerExtensionPoint>(
-    "automation.triggerExtensionPoint",
+    "automation.trigger",
   );
 
 /**
@@ -37,15 +47,17 @@ export const automationTriggerExtensionPoint =
  * automation editor exposes to operators.
  */
 export interface AutomationActionExtensionPoint {
-  registerAction<TConfig, TArtifact = unknown>(
-    definition: ActionDefinition<TConfig, TArtifact>,
-    pluginMetadata: PluginMetadata,
-  ): void;
+  /** Register an action built with `defineAction`. */
+  register(definition: DefinedAction): void;
 }
 
+/**
+ * Register an automation action, callable work the automation editor offers
+ * to operators.
+ */
 export const automationActionExtensionPoint =
   createExtensionPoint<AutomationActionExtensionPoint>(
-    "automation.actionExtensionPoint",
+    "automation.action",
   );
 
 /**
@@ -53,15 +65,16 @@ export const automationActionExtensionPoint =
  * produced and consumed by actions.
  */
 export interface AutomationArtifactTypeExtensionPoint {
-  registerArtifactType<T>(
-    definition: ArtifactTypeDefinition<T>,
-    pluginMetadata: PluginMetadata,
-  ): void;
+  register<T>(definition: ArtifactTypeDefinition<T>): void;
 }
 
+/**
+ * Register an artifact type, a typed payload that automation actions produce
+ * and consume.
+ */
 export const automationArtifactTypeExtensionPoint =
   createExtensionPoint<AutomationArtifactTypeExtensionPoint>(
-    "automation.artifactTypeExtensionPoint",
+    "automation.artifactType",
   );
 
 /**
@@ -87,15 +100,16 @@ export interface FilterDefinition {
  * without forking the template engine's default registry.
  */
 export interface AutomationFilterExtensionPoint {
-  registerFilter(
-    definition: FilterDefinition,
-    pluginMetadata: PluginMetadata,
-  ): void;
+  register(definition: FilterDefinition): void;
 }
 
+/**
+ * Register a pure template filter usable in automation templates and
+ * conditions.
+ */
 export const automationFilterExtensionPoint =
   createExtensionPoint<AutomationFilterExtensionPoint>(
-    "automation.filterExtensionPoint",
+    "automation.filter",
   );
 
 /**
@@ -112,15 +126,58 @@ export const automationFilterExtensionPoint =
  * a drifted action/trigger/artifact interface is logged loudly and withheld.
  */
 export interface AutomationTemplateExtensionPoint {
-  registerTemplate(
-    template: AutomationTemplateInput,
-    pluginMetadata: PluginMetadata,
-  ): void;
+  register(template: AutomationTemplateInput): void;
 }
 
+/**
+ * Register a curated example-automation template operators can start from.
+ */
 export const automationTemplateExtensionPoint =
   createExtensionPoint<AutomationTemplateExtensionPoint>(
-    "automation.templateExtensionPoint",
+    "automation.template",
+  );
+
+/**
+ * Extension point for registering OUTCOMES: purpose-specific triggers (and,
+ * for state outcomes, conditions) over a target of systems, e.g. "System
+ * becomes unhealthy". A plugin may contribute outcomes over an entity kind it
+ * does not own. Outcomes whose `entityKind` is not registered are dropped
+ * loudly in `afterPluginsReady`. Ids are qualified with the registering
+ * plugin's id and are persisted (rename = alias, never delete).
+ */
+export interface AutomationOutcomeExtensionPoint {
+  /** Register an outcome built with `defineOutcome`. */
+  register(outcome: DefinedOutcome): void;
+}
+
+/** Register an outcome trigger / condition over a target of systems. */
+export const automationOutcomeExtensionPoint =
+  createExtensionPoint<AutomationOutcomeExtensionPoint>("automation.outcome");
+
+/**
+ * Extension point for registering a TARGET DIMENSION provider (`systems`,
+ * `groups`, `environments`, `teams`): search, names, resolution to systems and
+ * visibility checks. At most one provider per dimension. The plugin that owns
+ * those resources implements them; automation-backend imports none of them.
+ */
+export interface AutomationTargetProviderExtensionPoint {
+  register(provider: AutomationTargetProvider): void;
+  /**
+   * Report that the systems some ids of a dimension select changed (a system
+   * joined / left a group, an environment link changed, a team's grants
+   * changed, a system was created / deleted). Call it AFTER the write
+   * commits; outcome triggers with behavior `first` / `all` re-evaluate so
+   * their latches follow membership. Cluster-wide and evaluated once
+   * (work-queue hook). Safe to call before automation is ready: the change is
+   * buffered until then.
+   */
+  membershipChanged(change: TargetMembershipChanged): Promise<void>;
+}
+
+/** Register the provider of one automation target dimension. */
+export const automationTargetProviderExtensionPoint =
+  createExtensionPoint<AutomationTargetProviderExtensionPoint>(
+    "automation.targetProvider",
   );
 
 // ─── Service refs ─────────────────────────────────────────────────────────
@@ -134,6 +191,10 @@ export interface AutomationRegistries {
   readonly triggers: TriggerRegistry;
   readonly actions: ActionRegistry;
   readonly artifactTypes: ArtifactTypeRegistry;
+  /** Registered outcomes (validated against entity kinds after startup). */
+  readonly outcomes: OutcomeRegistry;
+  /** Registered target-dimension providers. */
+  readonly targets: TargetProviderRegistry;
 }
 
 export const automationRegistriesRef = createServiceRef<AutomationRegistries>(

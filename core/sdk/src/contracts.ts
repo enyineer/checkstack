@@ -7,25 +7,41 @@
  * the source-of-truth API surface the running backend serves at
  * `/rest/:pluginId/*`.
  */
+export { AiApi } from "@checkstack/ai-common";
 export { AnnouncementApi } from "@checkstack/announcement-common";
 export { AnomalyApi } from "@checkstack/anomaly-common";
+export { ApiDocsApi } from "@checkstack/api-docs-common";
 export { AuthApi } from "@checkstack/auth-common";
 export { AutomationApi } from "@checkstack/automation-common";
+export { BackstageApi } from "@checkstack/backstage-common";
 export { CacheApi } from "@checkstack/cache-common";
 export { CatalogApi } from "@checkstack/catalog-common";
 export { CommandApi } from "@checkstack/command-common";
+export { DashboardsApi } from "@checkstack/dashboards-common";
 export { DependencyApi } from "@checkstack/dependency-common";
+export { EmbedApi } from "@checkstack/embed-common";
 export { GitOpsApi } from "@checkstack/gitops-common";
 export { HealthCheckApi } from "@checkstack/healthcheck-common";
 export { IncidentApi } from "@checkstack/incident-common";
 export { IntegrationApi } from "@checkstack/integration-common";
+export { LogstreamApi } from "@checkstack/logstream-common";
 export { MaintenanceApi } from "@checkstack/maintenance-common";
+export { MetricstreamApi } from "@checkstack/metricstream-common";
+export { NavigationApi } from "@checkstack/navigation-common";
 export { NotificationApi } from "@checkstack/notification-common";
+export { OutboundProxyApi } from "@checkstack/outbound-proxy-common";
 export { PluginManagerApi } from "@checkstack/pluginmanager-common";
+export { ProblemsApi } from "@checkstack/problems-common";
 export { QueueApi } from "@checkstack/queue-common";
 export { SatelliteApi } from "@checkstack/satellite-common";
 export { ScriptPackagesApi } from "@checkstack/script-packages-common";
 export { SecretsApi } from "@checkstack/secrets-common";
 export { SloApi } from "@checkstack/slo-common";
+export { StatusPageApi } from "@checkstack/status-page-common";
+export { TelemetryApi } from "@checkstack/telemetry-common";
 export { ThemeApi } from "@checkstack/theme-common";
 export { TipsApi } from "@checkstack/tips-common";
+export { TracestreamApi } from "@checkstack/tracestream-common";
+export { TriageApi } from "@checkstack/triage-common";
+export { UpdatesApi } from "@checkstack/updates-common";
+export { UsageReportingApi } from "@checkstack/usage-reporting-common";

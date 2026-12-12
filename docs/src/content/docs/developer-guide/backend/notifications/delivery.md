@@ -21,10 +21,10 @@ become first-class, queryable data.
 
 Every call into a registered `NotificationStrategy.send(...)` from the
 external-delivery loop in
-[`core/notification-backend/src/router.ts`](../../../../../core/notification-backend/src/router.ts)
+[`core/notification-backend/src/router.ts`](https://github.com/enyineer/checkstack/blob/main/core/notification-backend/src/router.ts)
 produces exactly one row in `notification_delivery_attempts`, regardless
 of outcome. The dispatch helper that owns this contract lives at
-[`core/notification-backend/src/delivery-attempts.ts`](../../../../../core/notification-backend/src/delivery-attempts.ts):
+[`core/notification-backend/src/delivery-attempts.ts`](https://github.com/enyineer/checkstack/blob/main/core/notification-backend/src/delivery-attempts.ts):
 
 - The strategy resolves with `{ success: true }` -> `status="success"`,
   `errorMessage=null`.
@@ -46,13 +46,13 @@ The attempt insert is wrapped in its own try/catch and never propagates
 - a DB blip while writing the attempt row logs an error and returns,
 so we don't replace one silent dispatch failure with a new one. Tests
 in
-[`core/notification-backend/src/delivery-attempts.test.ts`](../../../../../core/notification-backend/src/delivery-attempts.test.ts)
+[`core/notification-backend/src/delivery-attempts.test.ts`](https://github.com/enyineer/checkstack/blob/main/core/notification-backend/src/delivery-attempts.test.ts)
 pin this guarantee.
 
 ## Table shape
 
 The schema lives in
-[`core/notification-backend/src/schema.ts`](../../../../../core/notification-backend/src/schema.ts):
+[`core/notification-backend/src/schema.ts`](https://github.com/enyineer/checkstack/blob/main/core/notification-backend/src/schema.ts):
 
 ```ts
 export const notificationDeliveryStatusEnum = pgEnum(
@@ -95,11 +95,10 @@ the parent notification is purged, its attempt log goes with it.
 ## Reading attempts
 
 The contract surface is a single read procedure in
-[`core/notification-common/src/rpc-contract.ts`](../../../../../core/notification-common/src/rpc-contract.ts):
+[`core/notification-common/src/rpc-contract.ts`](https://github.com/enyineer/checkstack/blob/main/core/notification-common/src/rpc-contract.ts):
 
 ```ts
 getDeliveryAttempts: proc({
-  operationType: "query",
   userType: "user",
   access: [notificationAccess.admin],
 })
@@ -110,26 +109,32 @@ getDeliveryAttempts: proc({
 ### Input
 
 `ListDeliveryAttemptsInputSchema` is the canonical `PaginationInput`
-extended with an optional `notificationId` filter:
+extended with optional filters. All of them are applied in SQL before
+paging, so `total` and every page are exact:
 
 ```ts
 export const ListDeliveryAttemptsInputSchema = PaginationInput.extend({
   notificationId: z.string().uuid().optional(),
+  strategyQualifiedId: z.string().optional(), // e.g. "notification-slack.slack"
+  status: z.enum(["success", "failure"]).optional(),
+  from: z.coerce.date().optional(), // attempted at or after
+  to: z.coerce.date().optional(), // attempted before
 });
 ```
 
 - `limit` (1-100, default 20) and `offset` (>= 0, default 0) match the
   canonical pagination contract documented in
   [Pagination](/checkstack/developer-guide/architecture/pagination/).
-- `notificationId` is optional. When supplied the result is scoped to
-  that notification; otherwise the caller sees every recent attempt
-  across the platform (still newest first).
+- Every filter is optional and they combine with AND. With none, the
+  caller sees every recent attempt across the platform (newest first).
+- Indexes on `(strategy_qualified_id, attempted_at)` and
+  `(status, attempted_at)` keep the filtered, ordered, paged read cheap.
 
 > [!CAUTION]
 > The procedure deliberately does **not** accept user-supplied SQL
-> filters, free-form `orderBy` clauses, or status-only filters. The
-> shape is fixed - if you need a richer view, propose it in a new RFC,
-> don't extend this input quietly.
+> filters or free-form `orderBy` clauses. The filter set is fixed - if
+> you need a richer view, propose it in a new RFC, don't extend this
+> input quietly.
 
 ### Output
 
@@ -152,7 +157,7 @@ export const DeliveryAttemptSchema = z.object({
 
 `getDeliveryAttempts` is gated by `notificationAccess.admin`
 (`notification:manage`). Callers without that rule receive
-`FORBIDDEN` from `autoAuthMiddleware` before the handler runs - there
+`FORBIDDEN` from the router auth middleware before the handler runs - there
 is no client-side `isAdmin` check anywhere. The frontend renders the
 resulting error via its standard error-state branch.
 
@@ -164,11 +169,11 @@ Don't fork the procedure.
 ## Admin UI surface
 
 A minimal admin-only page is wired at
-`/notifications/delivery-attempts` (route id
+`/settings/notification-routing/attempts` (route id
 `notification.deliveryAttempts`), implemented in
-[`core/notification-frontend/src/pages/DeliveryAttemptsPage.tsx`](../../../../../core/notification-frontend/src/pages/DeliveryAttemptsPage.tsx).
+[`core/notification-frontend/src/pages/DeliveryAttemptsPage.tsx`](https://github.com/enyineer/checkstack/blob/main/core/notification-frontend/src/pages/DeliveryAttemptsPage.tsx).
 
-It renders the most recent attempts (newest first) as a paginated table
+It renders the attempts matching the active filters (newest first) as a paginated table
 with columns: `Attempted at`, `Strategy`, `Status` (coloured badge),
 `Duration`, and a truncated `Error` (full text on hover via
 `title`).
@@ -180,7 +185,9 @@ security is enforced by the contract.
 
 UI scope is intentionally minimal:
 
-- No filter chips, no status-only view, no charts.
+- Three filters (channel, status, time range) drive the server-side
+  query; changing one resets paging to the first page.
+- No charts.
 - No CSV export.
 - No retry trigger (deferred to v1.1).
 

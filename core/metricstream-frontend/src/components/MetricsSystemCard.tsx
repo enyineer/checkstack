@@ -1,12 +1,12 @@
-import { useEffect } from "react";
 import { resolveRoute } from "@checkstack/common";
 import { usePluginClient, type SlotContext } from "@checkstack/frontend-api";
-import { SystemDetailsSlot } from "@checkstack/catalog-common";
+import type { SystemTabSectionsSlot } from "@checkstack/catalog-common";
 import { LinkedStreamsCard } from "@checkstack/catalog-frontend";
 import { Gauge } from "lucide-react";
+import { QueryErrorState } from "@checkstack/ui";
 import { MetricstreamApi, metricstreamRoutes } from "@checkstack/metricstream-common";
 
-type SlotProps = SlotContext<typeof SystemDetailsSlot>;
+type SlotProps = SlotContext<typeof SystemTabSectionsSlot>;
 
 /**
  * Compact "Metrics" card on the catalog system detail page: the metric streams
@@ -16,23 +16,30 @@ type SlotProps = SlotContext<typeof SystemDetailsSlot>;
  * `listStreamsForSystem` (RLAC post-filtered to readable streams) and supplies
  * the route builder.
  */
-export function MetricsSystemCard({ system, onLoadingChange }: SlotProps) {
+export function MetricsSystemCard({ system }: SlotProps) {
   const client = usePluginClient(MetricstreamApi);
-  const { data, isLoading } = client.listStreamsForSystem.useQuery({
+  const read = client.listStreamsForSystem.useGatedQuery({
     systemId: system.id,
   });
 
-  // Report load state so the detail page reveals all overview cards together
-  // instead of each popping in as its own fetch settles.
-  useEffect(() => {
-    onLoadingChange?.("metricstream.card", isLoading);
-  }, [isLoading, onLoadingChange]);
+  // A failed read says so (the card would otherwise self-hide as if nothing
+  // were linked); denied / loading render nothing.
+  if (read.state === "error") {
+    return (
+      <QueryErrorState
+        error={read.error}
+        resource="linked metric streams"
+        onRetry={() => void read.refetch()}
+      />
+    );
+  }
+  if (read.state !== "ready") return null;
 
   return (
     <LinkedStreamsCard
       title="Metrics"
       icon={Gauge}
-      streams={data?.streams ?? []}
+      streams={read.data.streams}
       buildHref={(streamId) =>
         resolveRoute(metricstreamRoutes.routes.detail, { streamId })
       }

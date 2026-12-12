@@ -1,3 +1,6 @@
+import type { ResourceType } from "@checkstack/common";
+import { ResourceInheritanceRegistry } from "./resource-inheritance";
+
 /**
  * Cross-plugin resource resolution.
  *
@@ -13,6 +16,16 @@
  * deterministic on every pod (no cross-pod state).
  */
 export interface ResourceResolver {
+  /**
+   * Qualified id of the access rule that globally grants READ on this type
+   * (e.g. `catalog.system.read`). Consumers that show a resource's name to a
+   * user without going through the owning plugin's own router (the navigation
+   * plugin's Starred / Recent) use it, together with the team grants, to check
+   * that the user may still read the resource. Without it such a consumer
+   * cannot check access and must not show the resource.
+   */
+  readAccessRuleId?: string;
+
   /**
    * Resolve resource ids of this type to display names. Unknown ids may be
    * omitted from the returned map (the caller falls back to showing the id).
@@ -34,7 +47,20 @@ export interface ResourceResolver {
 export class ResourceResolverRegistry {
   private readonly resolvers = new Map<string, ResourceResolver>();
 
-  register(resourceType: string, resolver: ResourceResolver): void {
+  /**
+   * Team access inheritance: child types register how they attach to a parent
+   * system here (see {@link ResourceInheritanceRegistry}). Hosted on this
+   * registry because it is the one shared, in-process, per-type registry every
+   * domain plugin and the auth backend already receive.
+   */
+  readonly inheritance = new ResourceInheritanceRegistry();
+
+  /**
+   * Register a resolver. Accepts only a branded {@link ResourceType} (a
+   * `defineResource(...).type`); a raw string does not compile. Plugins do not
+   * call this: `env.registerResource(...).provide({ resolver })` does.
+   */
+  register(resourceType: ResourceType, resolver: ResourceResolver): void {
     this.resolvers.set(resourceType, resolver);
   }
 

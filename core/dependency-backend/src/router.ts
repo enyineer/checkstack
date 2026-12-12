@@ -1,17 +1,12 @@
-import { implement, ORPCError } from "@orpc/server";
+import { ORPCError } from "@orpc/server";
+import { dependencyContract } from "@checkstack/dependency-common";
 import {
-  dependencyContract,
-  DEPENDENCY_CHANGED,
-  DEPENDENCY_WARNINGS_CHANGED,
-} from "@checkstack/dependency-common";
-import {
-  autoAuthMiddleware,
-  correlationMiddleware,
   type Logger,
-  type RpcContext,
+  implementContract,
+  notFound,
 } from "@checkstack/backend-api";
-import type { SignalService } from "@checkstack/signal-common";
 import type { DependencyService } from "./services/dependency-service";
+import type { DependencyLifecycle } from "./services/dependency-lifecycle";
 import { buildSystemStatuses } from "./services/fetch-system-statuses";
 import type {
   WarningEvaluationService,
@@ -21,37 +16,34 @@ import type { InferClient } from "@checkstack/common";
 import { extractErrorMessage } from "@checkstack/common";
 import { CatalogApi } from "@checkstack/catalog-common";
 import { HealthCheckApi } from "@checkstack/healthcheck-common";
-import type { EntityHandle } from "@checkstack/automation-backend";
 import {
-  removeDependencyEdge,
-  toDependencyEdgeState,
-  writeDependencyEdge,
-  type DependencyEdgeState,
-} from "./dependency-entity";
-import {
-  canReadTargetSystem,
+  authorizeTargetSystem,
   edgeBelongsToSystem,
+  edgesVisibleToCaller,
   filterEdgesToReadable,
   readableEndpointIds,
 } from "./edge-access";
 
+/**
+ * RPC router for dependencies. Every create / update / delete goes through the
+ * shared {@link DependencyLifecycle} (also used by the GitOps
+ * `System.dependencies` extension); the router keeps only the RPC caller's
+ * authorization (target-system role, source pairing) and ORPC error mapping.
+ */
 export function createRouter({
   service,
+  lifecycle,
   warningService,
-  signalService,
   catalogClient,
   healthCheckClient,
   logger,
-  getDependencyEntity,
 }: {
   service: DependencyService;
+  lifecycle: DependencyLifecycle;
   warningService: WarningEvaluationService;
-  signalService: SignalService;
   catalogClient: InferClient<typeof CatalogApi>;
   healthCheckClient: InferClient<typeof HealthCheckApi>;
   logger: Logger;
-  /** Resolver for the reactive `dependency-edge` entity (§10.5). */
-  getDependencyEntity?: () => EntityHandle<DependencyEdgeState> | undefined;
 }) {
   /**
    * Fetch system statuses (incl. per-environment slices) for warning
@@ -69,13 +61,10 @@ export function createRouter({
     });
   }
 
-  const os = implement(dependencyContract)
-    .$context<RpcContext>()
-    .use(correlationMiddleware)
-    .use(autoAuthMiddleware);
+  const os = implementContract(dependencyContract);
 
   return os.router({
-    getDependencies: os.getDependencies.handler(async ({ input, context }) => {
+    listSystemDependencies: os.listSystemDependencies.handler(async ({ input, context }) => {
       const deps = await service.getDependencies({
         systemId: input.systemId,
         direction: input.direction,
@@ -96,7 +85,7 @@ export function createRouter({
       };
     }),
 
-    getAllDependencies: os.getAllDependencies.handler(async ({ context }) => {
+    listDependencies: os.listDependencies.handler(async ({ context }) => {
       const deps = await service.getAllDependencies();
       // The map rule grants the topology view, not every system: only edges
       // whose BOTH endpoints the caller can read are returned.
@@ -108,8 +97,14 @@ export function createRouter({
       return { dependencies: filterEdgesToReadable({ edges: deps, readable }) };
     }),
 
-    getWarnings: os.getWarnings.handler(async ({ input }) => {
-      const allDeps = await service.getAllDependencies();
+    getBulkWarnings: os.getBulkWarnings.handler(async ({ input, context }) => {
+      // Only edges whose systems the caller can read (see `accessNote`): an
+      // unreadable upstream must not leak its name or its health.
+      const allDeps = await edgesVisibleToCaller({
+        user: context.user,
+        auth: context.auth,
+        edges: await service.getAllDependencies(),
+      });
 
       // Collect all system IDs that need status evaluation
       const allSystemIds = new Set<string>(input.systemIds);
@@ -138,8 +133,13 @@ export function createRouter({
     }),
 
     getWarningsForSystem: os.getWarningsForSystem.handler(
-      async ({ input }) => {
-        const allDeps = await service.getAllDependencies();
+      async ({ input, context }) => {
+        // Same caller-visible edge subset as getBulkWarnings.
+        const allDeps = await edgesVisibleToCaller({
+          user: context.user,
+          auth: context.auth,
+          edges: await service.getAllDependencies(),
+        });
 
         const allSystemIds = new Set<string>([input.systemId]);
         for (const dep of allDeps) {
@@ -161,54 +161,27 @@ export function createRouter({
 
     createDependency: os.createDependency.handler(
       async ({ input, context }) => {
-        // The source is authorized by the contract (parentScope manage); the
-        // target must at least be readable by the caller.
-        if (
-          !(await canReadTargetSystem({
-            user: context.user,
-            auth: context.auth,
-            targetSystemId: input.targetSystemId,
-          }))
-        ) {
-          throw new ORPCError("NOT_FOUND", {
-            message: "Target system not found",
+        // The source is authorized by the contract (parent manage). The
+        // edge inherits access through BOTH systems, so the target must be
+        // manageable too, or the creator could not edit the edge afterwards.
+        const targetVerdict = await authorizeTargetSystem({
+          user: context.user,
+          auth: context.auth,
+          targetSystemId: input.targetSystemId,
+        });
+        if (targetVerdict === "not-found") {
+          throw notFound("Target system");
+        }
+        if (targetVerdict === "forbidden") {
+          throw new ORPCError("FORBIDDEN", {
+            message:
+              "You need the Editor role on the target system too: a dependency is changed with a role on both systems it connects.",
           });
         }
         try {
-          // Drive the create through the reactive `dependency-edge` entity
-          // (§10.5): `apply` performs the REAL `dependencies` write (the
-          // plugin's own db/tx, including cycle/duplicate validation that may
-          // throw) and returns the new reactive state; the deriver fires
-          // `dependency.created` from the resulting change. The id is
-          // generated up front so the handle is keyed on it and the create's
-          // `prev` snapshot reads the not-yet-existing row as absent. A
-          // throwing `apply` means no transition is appended and nothing is
-          // emitted (the create never happened).
-          const dependencyId = crypto.randomUUID();
-          let result!: Awaited<ReturnType<typeof service.createDependency>>;
-          await writeDependencyEdge({
-            handle: getDependencyEntity?.(),
-            dependencyId,
-            apply: async () => {
-              result = await service.createDependency(input, dependencyId);
-              return toDependencyEdgeState(result);
-            },
-          });
-
-          // Broadcast signal
-          await signalService.broadcast(DEPENDENCY_CHANGED, {
-            dependencyId: result.id,
-            sourceSystemId: result.sourceSystemId,
-            targetSystemId: result.targetSystemId,
-            action: "created",
-          });
-
-          // Notify affected systems about warning changes
-          await signalService.broadcast(DEPENDENCY_WARNINGS_CHANGED, {
-            affectedSystemIds: [result.sourceSystemId],
-          });
-
-          return result;
+          // The shared write path (also used by GitOps): entity write,
+          // validation, declared effects.
+          return await lifecycle.createDependency({ input, caller: "rpc" });
         } catch (error) {
           const message = extractErrorMessage(error);
           if (
@@ -227,47 +200,20 @@ export function createRouter({
         // Probe existence first so a missing dependency still surfaces as
         // NOT_FOUND without driving an entity write.
         const exists = await service.getDependencyById(input.id);
-        // The contract authorized MANAGE on `input.systemId`; the edge must
-        // belong to that system (as its source) or it is not this caller's.
+        // The contract authorized the edge by its id (a role on BOTH systems).
+        // `systemId` must still name the edge's source, so a stale or forged
+        // pairing is rejected as not found.
         if (!exists || !edgeBelongsToSystem({ edge: exists, systemId: input.systemId })) {
-          throw new ORPCError("NOT_FOUND", {
-            message: "Dependency not found",
-          });
+          throw notFound("Dependency");
         }
 
-        // Drive the update through the reactive `dependency-edge` entity
-        // (§10.5); the REAL update runs INSIDE `apply`, so `prev` is
-        // snapshotted before the write and the deriver fires
-        // `dependency.updated` from the resulting change.
-        let result!: NonNullable<
-          Awaited<ReturnType<typeof service.updateDependency>>
-        >;
-        await writeDependencyEdge({
-          handle: getDependencyEntity?.(),
-          dependencyId: input.id,
-          apply: async () => {
-            const updated = await service.updateDependency(input);
-            if (!updated) {
-              throw new ORPCError("NOT_FOUND", {
-                message: "Dependency not found",
-              });
-            }
-            result = updated;
-            return toDependencyEdgeState(result);
-          },
+        const result = await lifecycle.updateDependency({
+          input,
+          caller: "rpc",
         });
-
-        await signalService.broadcast(DEPENDENCY_CHANGED, {
-          dependencyId: result.id,
-          sourceSystemId: result.sourceSystemId,
-          targetSystemId: result.targetSystemId,
-          action: "updated",
-        });
-
-        await signalService.broadcast(DEPENDENCY_WARNINGS_CHANGED, {
-          affectedSystemIds: [result.sourceSystemId],
-        });
-
+        if (!result) {
+          throw notFound("Dependency");
+        }
         return result;
       },
     ),
@@ -275,45 +221,16 @@ export function createRouter({
     deleteDependency: os.deleteDependency.handler(
       async ({ input }) => {
         const existing = await service.getDependencyById(input.id);
-        // The contract authorized MANAGE on `input.systemId`; refuse to touch
-        // an edge owned by another source system (IDOR guard).
+        // The contract authorized the edge by its id; `systemId` must still
+        // name its source system (integrity check on the pairing).
         if (
           existing &&
           !edgeBelongsToSystem({ edge: existing, systemId: input.systemId })
         ) {
-          throw new ORPCError("NOT_FOUND", {
-            message: "Dependency not found",
-          });
+          throw notFound("Dependency");
         }
 
-        // Drive the delete through the reactive `dependency-edge` entity
-        // tombstone (§10.5). The REAL delete runs INSIDE `apply`, so `prev`
-        // is snapshotted before it and the deriver fires `dependency.deleted`
-        // from the tombstone. `success` tracks whether the row was actually
-        // deleted.
-        let success = false;
-        await removeDependencyEdge({
-          handle: getDependencyEntity?.(),
-          dependencyId: input.id,
-          apply: async () => {
-            success = await service.deleteDependency(input.id);
-          },
-        });
-
-        if (success && existing) {
-          await signalService.broadcast(DEPENDENCY_CHANGED, {
-            dependencyId: input.id,
-            sourceSystemId: existing.sourceSystemId,
-            targetSystemId: existing.targetSystemId,
-            action: "deleted",
-          });
-
-          await signalService.broadcast(DEPENDENCY_WARNINGS_CHANGED, {
-            affectedSystemIds: [existing.sourceSystemId],
-          });
-        }
-
-        return { success };
+        return lifecycle.deleteDependency({ id: input.id, caller: "rpc" });
       },
     ),
 

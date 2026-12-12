@@ -1,26 +1,28 @@
 import {
+  IaLandingStatSlot,
   createFrontendPlugin,
-  createSlotExtension,
-  NavGroups,
+  extensionScope,
 } from "@checkstack/frontend-api";
-import { Target } from "lucide-react";
 import {
   sloRoutes,
   pluginMetadata,
-  sloAccess,
-  sloResourceTypes,
+  sloContract,
 } from "@checkstack/slo-common";
-import { SystemSloPanel } from "./components/SystemSloPanel";
+import { sloSystemHubExtensions } from "./system-hub";
+import { slosIndexGate } from "./gates";
 import { SystemSloBadge } from "./components/SystemSloBadge";
 import { CatalogBrowseSloDataFiller } from "./components/CatalogBrowseSloDataFiller";
+import { SloLandingStat } from "./components/SloLandingStat";
 import { sloObjectivesDataSource } from "./dashboards/extensions";
+import { sloBreachEvidence } from "./problem-evidence";
 import {
-  SystemDetailsSlot,
   SystemStateBadgesSlot,
-  SystemSignalsSlot,
   CatalogBrowseDataBoundarySlot,
-  catalogResourceTypes,
 } from "@checkstack/catalog-common";
+import { sloTourContribution } from "@checkstack/slo-common";
+
+const ext = extensionScope(pluginMetadata);
+
 
 export default createFrontendPlugin({
   metadata: pluginMetadata,
@@ -28,34 +30,13 @@ export default createFrontendPlugin({
     {
       route: sloRoutes.routes.overview,
       load: () =>
-        import("./pages/SloOverviewPage").then((m) => ({
-          default: m.SloOverviewPage,
+        import("./pages/SlosPage").then((m) => ({
+          default: m.SlosPage,
         })),
-      title: "SLO Dashboard",
-      // The ONE sidebar destination for SLOs. Management (/slo/config) is
-      // reached from this page's "Manage SLOs" action; the entry stays
-      // highlighted there (longest-match active state in the sidebar).
-      nav: {
-        group: NavGroups.monitoring,
-        order: 2,
-        icon: Target,
-        label: "SLOs",
-      },
-    },
-    {
-      route: sloRoutes.routes.config,
-      load: () =>
-        import("./pages/SloConfigPage").then((m) => ({
-          default: m.SloConfigPage,
-        })),
-      title: "SLO Management",
-      accessRule: sloAccess.slo.manage,
-      // Team-scoped: managing a system (the SLO's parent) unlocks this surface,
-      // as does creating/managing an SLO via a team.
-      manageCapability: {
-        objectType: sloResourceTypes.slo,
-        parentType: catalogResourceTypes.system,
-      },
+      // One index for viewing and managing SLOs. Read-gated; create, edit
+      // and delete are gated per action on the contract (team-scoped users
+      // with a system or SLO grant see them).
+      gate: slosIndexGate,
     },
     {
       route: sloRoutes.routes.detail,
@@ -63,36 +44,44 @@ export default createFrontendPlugin({
         import("./pages/SloDetailPage").then((m) => ({
           default: m.SloDetailPage,
         })),
-      title: "SLO Detail",
       // Read-gated; anonymous holds this by default (isPublic), admin-revocable.
-      accessRule: sloAccess.slo.read,
+      // `getObjective` is object-scoped: a team grant on THIS objective opens
+      // it without the global read rule. (The overview stays global-only:
+      // `listObjectives` is a `global: true` read, so a capability there would
+      // reveal a page whose list call is refused.)
+      gate: { procedure: sloContract.getObjective },
     },
   ],
-  apis: [],
+  tour: { contribution: sloTourContribution },
   extensions: [
+    sloBreachEvidence,
+    ext.slot(IaLandingStatSlot, {
+      id: "landing.breaching-count",
+      component: SloLandingStat,
+      reads: [sloContract.listObjectives],
+      metadata: { routeIds: [sloRoutes.routes.overview.id] },
+    }),
     // System dashboard data source (dashboards plugin slot).
     sloObjectivesDataSource,
-    createSlotExtension(SystemStateBadgesSlot, {
-      id: "slo.system-state-badge",
+    ext.slot(SystemStateBadgesSlot, {
+      id: "system-state-badge",
       component: SystemSloBadge,
+      // Reads its own objectives off the catalog browse bulk read when present.
+      optionalReads: [
+        sloContract.getObjectivesForSystem,
+        sloContract.getBulkObjectivesForSystems,
+      ],
     }),
     // Bulk-fills the catalog browse tree with SLO objectives keyed on the whole
     // visible systemIds set, so the per-row SystemSloBadges read from context
     // instead of each firing getObjectivesForSystem — eliminating the N+1.
-    createSlotExtension(CatalogBrowseDataBoundarySlot, {
-      id: "slo.catalog.browse-slo-data",
+    ext.slot(CatalogBrowseDataBoundarySlot, {
+      id: "catalog.browse-slo-data",
       component: CatalogBrowseSloDataFiller,
+      // Wraps the browse tree: it must render its children for everyone.
+      optionalReads: [sloContract.getBulkObjectivesForSystems],
     }),
-    createSlotExtension(SystemDetailsSlot, {
-      id: "slo.system-details.panel",
-      component: SystemSloPanel,
-    }),
-    createSlotExtension(SystemSignalsSlot, {
-      id: "slo.dashboard.signals",
-      load: () =>
-        import("./components/SloSignalsFiller").then((m) => ({
-          default: m.SloSignalsFiller,
-        })),
-    }),
+    // System hub: SLOs tab, Overview card and "Add SLO".
+    ...sloSystemHubExtensions,
   ],
 });

@@ -1,5 +1,5 @@
 import {
-  HealthCheckStrategy,
+  HealthCheckStrategyBase,
   HealthCheckRunForAggregation,
   Versioned,
   VersionedAggregated,
@@ -13,13 +13,18 @@ import {
   mergeMinMax,
   z,
   configString,
-  configSecret,
+  secret,
   configNumber,
   type ConnectedClient,
   type TransportTimings,
   type HealthCheckClientOptions,
   type InferAggregatedResult,
   baseStrategyConfigSchema,
+  MAX_HOSTNAME_CHARS,
+  MAX_IDENTIFIER_CHARS,
+  MAX_CREDENTIAL_CHARS,
+  MAX_PEM_CHARS,
+  type StrategyTemplate,
 } from "@checkstack/backend-api";
 import {
   healthResultBoolean,
@@ -31,6 +36,7 @@ import {
 import type { SshTransportClient, SshCommandResult } from "./transport-client";
 import { createSsh2Client, type SshClient } from "./ssh2-client";
 import { parseHostKeyFingerprint } from "./host-key";
+import { sshTransportPlugin } from "@checkstack/healthcheck-ssh-common";
 
 // ============================================================================
 // SCHEMAS
@@ -42,32 +48,40 @@ import { parseHostKeyFingerprint } from "./host-key";
 export const sshConfigSchema = baseStrategyConfigSchema.extend({
   // Templatable connection fields: support `{{ environment.host }}` etc. so one
   // config covers N environments. Presence is enforced POST-RENDER in
-  // `createClient`. The auth secrets stay `configSecret` (never templatable).
-  host: configString({ "x-templatable": true, "x-destination": true }).describe(
-    "SSH server hostname. Supports templating, e.g. {{ environment.host }}",
-  ),
+  // `createClient`. The auth secrets stay `secret()` (never templatable).
+  host: configString({ "x-templatable": true, "x-destination": true })
+    .max(MAX_HOSTNAME_CHARS)
+    .describe(
+      "SSH server hostname. Supports templating, e.g. {{ environment.host }}",
+    ),
   port: configNumber({ "x-destination": true }).int().min(1).max(65_535).default(22).describe("SSH port"),
-  username: configString({ "x-templatable": true }).describe(
-    "SSH username. Supports templating, e.g. {{ environment.user }}",
-  ),
-  password: configSecret({ id: "password" })
+  username: configString({ "x-templatable": true })
+    .max(MAX_IDENTIFIER_CHARS)
+    .describe(
+      "SSH username. Supports templating, e.g. {{ environment.user }}",
+    ),
+  password: secret({ id: "password" })
+    .max(MAX_CREDENTIAL_CHARS)
     .describe("Password for authentication")
     .optional(),
-  privateKey: configSecret({ id: "privateKey" })
+  privateKey: secret({ id: "privateKey" })
+    .max(MAX_PEM_CHARS)
     .describe("Private key for authentication")
     .optional(),
-  passphrase: configSecret({ id: "passphrase" })
+  passphrase: secret({ id: "passphrase" })
+    .max(MAX_CREDENTIAL_CHARS)
     .describe("Passphrase for private key")
     .optional(),
   hostKeyFingerprint: configString({})
+    .max(MAX_IDENTIFIER_CHARS)
     .optional()
     .describe(
       "Optional pinned server host key fingerprint, e.g. SHA256:... as printed by `ssh-keygen -lf` (MD5 hex is also accepted). When set, the connection fails if the server presents a different host key. Leave empty to accept any host key.",
-    ),
+    )
+    .meta({ title: "Host key fingerprint" }),
 });
 
 export type SshConfig = z.infer<typeof sshConfigSchema>;
-export type SshConfigInput = z.input<typeof sshConfigSchema>;
 
 /**
  * Post-render validator for required connection fields. The stored values are
@@ -94,7 +108,7 @@ const sshResultSchema = healthResultSchema({
   }),
   connectionTimeMs: healthResultNumber({
     "x-chart-type": "line",
-    "x-chart-label": "Connection Time",
+    "x-chart-label": "Connection time",
     "x-chart-unit": "ms",
     "x-anomaly-enabled": true,
     "x-anomaly-direction": "lower-is-better",
@@ -117,7 +131,7 @@ type SshResult = z.infer<typeof sshResultSchema>;
 const sshAggregatedFields = {
   avgConnectionTime: aggregatedAverage({
     "x-chart-type": "line",
-    "x-chart-label": "Avg Connection Time",
+    "x-chart-label": "Avg connection time",
     "x-chart-unit": "ms",
     "x-anomaly-enabled": true,
     "x-anomaly-direction": "lower-is-better",
@@ -131,7 +145,7 @@ const sshAggregatedFields = {
   }),
   maxConnectionTime: aggregatedMinMax({
     "x-chart-type": "line",
-    "x-chart-label": "Max Connection Time",
+    "x-chart-label": "Max connection time",
     "x-chart-unit": "ms",
     // A per-bucket max is the most outlier-sensitive aggregate: a single slow
     // run drives it, so baselining it produces noisy alerts. The average twin
@@ -143,7 +157,7 @@ const sshAggregatedFields = {
   }),
   successRate: aggregatedRate({
     "x-chart-type": "gauge",
-    "x-chart-label": "Success Rate",
+    "x-chart-label": "Success rate",
     "x-chart-unit": "%",
     "x-anomaly-enabled": true,
     "x-anomaly-direction": "higher-is-better",
@@ -180,20 +194,32 @@ const defaultSshClient: SshClient = createSsh2Client();
 // STRATEGY
 // ============================================================================
 
-export class SshHealthCheckStrategy implements HealthCheckStrategy<
+export class SshHealthCheckStrategy extends HealthCheckStrategyBase<
   SshConfig,
   SshTransportClient,
   SshResult,
   typeof sshAggregatedFields
 > {
   id = "ssh";
-  displayName = "SSH Health Check";
-  description = "SSH server connectivity and command execution health check";
+  transport = sshTransportPlugin;
+  label = "SSH";
+  description = "Connect to a server over SSH and run a command";
   category = StrategyCategory.INFRASTRUCTURE;
+  /** Starting points shown as type chips in the health-check editor. */
+  templates: ReadonlyArray<StrategyTemplate> = [
+    {
+      id: "ssh",
+      label: "SSH command",
+      description: "Run a command over SSH and check its exit code and output.",
+      icon: "SquareTerminal",
+      collectors: [{ collectorId: "healthcheck-ssh.command" }],
+    },
+  ];
 
   private sshClient: SshClient;
 
   constructor(sshClient: SshClient = defaultSshClient) {
+    super();
     this.sshClient = sshClient;
   }
 
@@ -240,11 +266,10 @@ export class SshHealthCheckStrategy implements HealthCheckStrategy<
   /**
    * Create a connected SSH transport client.
    */
-  async createClient(
-    config: SshConfigInput,
+  protected async connect(
+    validatedConfig: SshConfig,
     options?: HealthCheckClientOptions,
   ): Promise<ConnectedClient<SshTransportClient>> {
-    const validatedConfig = this.config.validate(config);
     // Parsed up front: a malformed pin is a config error (transport failure)
     // and must never silently disable verification.
     const hostKeyFingerprint = parseHostKeyFingerprint({

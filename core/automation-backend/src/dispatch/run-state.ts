@@ -7,8 +7,14 @@
  * and consistency concerns live in the calling code (the dispatcher and
  * trigger subscriber).
  */
+import { automationRunsCounter } from "../usage-counter";
+import { toRecord } from "@checkstack/common";
 import { and, desc, eq, inArray, isNotNull, isNull, lte, sql } from "drizzle-orm";
 import type { Logger, SafeDatabase } from "@checkstack/backend-api";
+import {
+  normaliseRunSubject,
+  type RunSubject,
+} from "@checkstack/automation-common";
 
 import {
   automationRunState,
@@ -44,6 +50,19 @@ function wildcardRefFor(ref: string): string {
   const colon = ref.indexOf(":");
   const kind = colon === -1 ? ref : ref.slice(0, colon);
   return `${kind}:*`;
+}
+
+/** What a run store announces after a create / status change. */
+export interface RunChange {
+  runId: string;
+  automationId: string;
+  /** The run's context key (a system id for system-scoped runs), else null. */
+  contextKey: string | null;
+  status: "running" | "waiting" | "success" | "failed" | "cancelled" | "skipped";
+  /** The masked run error (terminal changes only). */
+  errorMessage?: string | null;
+  /** The trigger event that started the run. */
+  triggerEventId?: string | null;
 }
 
 const ACTIVE_STATUSES = ["pending", "running", "waiting"] as const;
@@ -84,7 +103,22 @@ export function createRunStore(
    * boots degrade to no masking.
    */
   secretRegistry?: RunSecretRegistry,
+  /**
+   * Called (fire-and-forget) after a run row is created or changes status,
+   * with the run's context key (a system id for system-scoped runs, else
+   * null) and its new status. Lets a consumer refresh the views that list
+   * runs. A throw is swallowed: announcing must never fail the run.
+   */
+  onRunChanged?: (change: RunChange) => void,
 ): RunStore {
+  const announce = (change: RunChange) => {
+    if (!onRunChanged) return;
+    try {
+      onRunChanged(change);
+    } catch (error) {
+      logger?.warn(`automation run change announcement failed: ${String(error)}`);
+    }
+  };
   return {
     async createRun(input: CreateRunInput): Promise<string> {
       const [row] = await db
@@ -95,10 +129,19 @@ export function createRunStore(
           triggerEventId: input.triggerEventId,
           triggerPayload: input.triggerPayload,
           contextKey: input.contextKey,
+          subject: input.subject ?? { systems: [] },
           status: "running",
         })
         .returning({ id: automationRuns.id });
       if (!row) throw new Error("createRun: insert returned no rows");
+      automationRunsCounter.current?.increment();
+      announce({
+        runId: row.id,
+        automationId: input.automationId,
+        triggerEventId: input.triggerEventId ?? null,
+        contextKey: input.contextKey ?? null,
+        status: "running",
+      });
       return row.id;
     },
 
@@ -114,16 +157,31 @@ export function createRunStore(
         errorMessage === undefined
           ? null
           : (secretRegistry?.maskText(runId, errorMessage) ?? errorMessage);
-      await db
+      const updatedRows = await db
         .update(automationRuns)
         .set({
           status,
           errorMessage: maskedError,
           finishedAt: isTerminal ? new Date() : null,
         })
-        .where(eq(automationRuns.id, runId));
+        .where(eq(automationRuns.id, runId))
+        .returning({
+          contextKey: automationRuns.contextKey,
+          automationId: automationRuns.automationId,
+          triggerEventId: automationRuns.triggerEventId,
+        });
       // Drop the run's accumulated mask set once it is terminal (memory-only).
       if (isTerminal) secretRegistry?.drop(runId);
+      const updated = updatedRows[0];
+      if (!updated) return;
+      announce({
+        runId,
+        automationId: updated.automationId,
+        contextKey: updated.contextKey,
+        status,
+        errorMessage: maskedError,
+        triggerEventId: updated.triggerEventId,
+      });
     },
 
     async loadRun(runId: string): Promise<LoadedRun | undefined> {
@@ -141,11 +199,19 @@ export function createRunStore(
         triggerEventId: row.triggerEventId,
         triggerPayload: row.triggerPayload,
         contextKey: row.contextKey,
+        subject: row.subject === null ? null : normaliseRunSubject(row.subject),
         status: row.status,
         errorMessage: row.errorMessage,
         startedAt: row.startedAt,
         finishedAt: row.finishedAt,
       };
+    },
+
+    async updateRunSubject(runId: string, subject: RunSubject): Promise<void> {
+      await db
+        .update(automationRuns)
+        .set({ subject: normaliseRunSubject(subject) })
+        .where(eq(automationRuns.id, runId));
     },
 
     async countActiveRuns(
@@ -298,11 +364,8 @@ export function createRunStore(
           contextKey: input.contextKey,
           filterTemplate: input.filterTemplate,
           timeoutAt: input.timeoutAt,
-          // Serialisation boundary: UntilWaitConfig is a plain JSON object
-          // but its `condition` union isn't structurally a Record, so cast.
-          waitConfig: input.waitConfig
-            ? (input.waitConfig as unknown as Record<string, unknown>)
-            : undefined,
+          // Serialisation boundary: UntilWaitConfig is a plain JSON object.
+          waitConfig: input.waitConfig ? toRecord(input.waitConfig) : undefined,
         })
         .returning({ id: automationWaitLocks.id });
       if (!row) throw new Error("createWaitLock: insert returned no rows");
@@ -324,7 +387,7 @@ export function createRunStore(
             filterTemplate: null,
             timeoutAt: input.timeoutAt,
             // Serialisation boundary — see createWaitLock.
-            waitConfig: input.waitConfig as unknown as Record<string, unknown>,
+            waitConfig: toRecord(input.waitConfig),
           })
           .returning({ id: automationWaitLocks.id });
         if (!row) {

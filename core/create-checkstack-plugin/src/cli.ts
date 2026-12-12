@@ -53,7 +53,7 @@ async function gatherAnswers(args: CliArgs): Promise<Answers> {
     {
       type: "input",
       name: "baseName",
-      message: "Plugin base name (e.g. 'widget' for 'widget-backend'):",
+      message: "Plugin base name (e.g. 'widget'):",
       default: args.targetDir
         ? path.basename(path.resolve(args.targetDir))
         : undefined,
@@ -113,7 +113,11 @@ export async function run({
   const resolveVersion = createNpmViewResolver({
     registry: args.registry,
     versionTag: args.versionTag,
-    localSiblings: localSiblingNames({ baseName, packageScope: scope }),
+    localSiblings: localSiblingNames({
+      baseName,
+      packageScope: scope,
+      layout: args.layout,
+    }),
   });
 
   console.log(`\nScaffolding ${baseName} plugin in ${targetDir} ...`);
@@ -123,10 +127,15 @@ export async function run({
     baseName,
     description,
     packageScope: scope,
+    layout: args.layout,
     resolveVersion,
   });
 
-  console.log("Wrote the workspace root and the common/backend/frontend trio.");
+  console.log(
+    args.layout === "single"
+      ? "Wrote the workspace root and ONE plugin package (src/common, src/backend, src/frontend)."
+      : "Wrote the workspace root and the common/backend/frontend trio.",
+  );
 
   if (args.git) {
     initGitRepo({ dir: targetDir });
@@ -149,19 +158,22 @@ function printNextSteps({
   console.log("  2. Start Postgres (see README.md)");
   console.log("  3. bun install");
   console.log("  4. bun run dev");
-  console.log(`  5. POST http://localhost:3000/api/${baseName}/getItems\n`);
+  console.log(`  5. POST http://localhost:3000/api/${baseName}/listItems\n`);
 }
 
 function printHelp(): void {
   console.log(`Usage: create-checkstack-plugin [target-dir] [options]
 
-Scaffold a standalone Checkstack plugin workspace (common + backend +
-frontend) with concrete published @checkstack/* versions, ready to
-\`bun install && bun run dev\`.
+Scaffold a standalone Checkstack plugin workspace with concrete published
+@checkstack/* versions, ready to \`bun install && bun run dev\`. The plugin is
+ONE package with a common, backend and frontend part (src/common, src/backend,
+src/frontend); --packages scaffolds the three-package form instead.
 
 Options:
   --scope <name>        npm scope without '@' (e.g. acme). Prompted if omitted.
-  --no-scope            Publish the trio unscoped (widget-backend, ...).
+  --no-scope            Publish the plugin unscoped (widget, or widget-backend, ...).
+  --packages            Scaffold three packages (widget-common, widget-backend,
+                        widget-frontend) instead of one.
   --version-tag <tag>   dist-tag to resolve versions from (default: latest).
   --registry <url>      Registry for version resolution
                         (env: CHECKSTACK_SCAFFOLD_REGISTRY).

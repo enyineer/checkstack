@@ -26,7 +26,7 @@ For OpenLDAP, create an entry like `cn=checkstack,ou=services,dc=example,dc=com`
 
 ## 3. Open the Checkstack auth settings
 
-Sign in to Checkstack as an administrator. From the user menu, open **Settings -> Authentication -> Strategies** and select the **LDAP** strategy.
+Sign in to Checkstack as an administrator. Open **Settings > Organization > Sign-in > Sign-in strategies** (`/settings/sign-in/strategies`) and select the **LDAP** strategy.
 
 ## 4. Fill in the connection settings
 
@@ -77,6 +77,13 @@ If you front the directory with a private CA:
 
 - **Auto-create users** - if `true`, users are created in Checkstack on first successful sign in. Recommended.
 - **Auto-update users** - if `true`, attribute mappings are refreshed on every login (name, email, group memberships).
+
+If a user with the same email already exists (for example a password account),
+the first LDAP sign-in becomes a link request for an administrator. Users can
+skip that by connecting LDAP themselves under Settings > Profile > Sign-in
+methods. A directory entry without a `mail` attribute gets a placeholder
+address (`<username>@ldap.local`) that is never treated as verified. See
+[Connect sign-in methods](/checkstack/user-guide/guides/connect-sign-in-methods/).
 
 ## 5. Configure group-to-role mapping
 

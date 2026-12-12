@@ -1,13 +1,65 @@
 import { z } from "zod";
+import {
+  AssertionSetInputSchema,
+  CollectorResultContractDtoSchema,
+  ResourceIdSchema,
+  field,
+} from "@checkstack/common";
+import {
+  SatelliteRunResultSchema,
+  SatelliteRunStatusSchema,
+  SatelliteRunTimingsSchema,
+} from "@checkstack/satellite-common";
 import { StrategyCategorySchema } from "./strategy-category";
+import {
+  NotificationPolicySchema,
+  RecoverySecondsSchema,
+  StateThresholdsSchema,
+} from "./schemas-assignment";
+import { AssignmentDefaultsSchema, InheritableAssignmentFieldSchema } from "./assignment-defaults";
+import { RunExplanationSchema } from "./run-explanation";
+
+export * from "./schemas-assignment";
+export * from "./assignment-defaults";
 
 // --- API Request/Response Schemas (Zod) ---
+
+/**
+ * A starting point a strategy offers in the editor's "What to check" type
+ * chips: a label plus the check items (collectors) a new check starts with.
+ * Declared by the strategy plugin, never hard-coded in the frontend.
+ */
+export const StrategyTemplateDtoSchema = z.object({
+  /** Unique within the strategy, e.g. "website". */
+  id: z.string(),
+  /** Sentence case, e.g. "Website or API". */
+  label: z.string(),
+  description: z.string().optional(),
+  /** Lucide icon name. */
+  icon: z.string().optional(),
+  /** Position among the featured type chips (lower first); absent = only under "More types". */
+  featured: z.number().optional(),
+  /** Starting strategy config (merged over the schema defaults). */
+  config: z.record(z.string(), z.unknown()).optional(),
+  /** Check items the template starts with, by fully-qualified collector id. */
+  collectors: z.array(
+    z.object({
+      collectorId: z.string(),
+      config: z.record(z.string(), z.unknown()).optional(),
+    }),
+  ),
+});
+export type StrategyTemplateDto = z.infer<typeof StrategyTemplateDtoSchema>;
 
 export const HealthCheckStrategyDtoSchema = z.object({
   id: z.string(),
   displayName: z.string(),
   description: z.string().optional(),
+  /** Lucide icon name of the strategy. */
+  icon: z.string().optional(),
   category: StrategyCategorySchema,
+  /** Starting points shown as type chips in the editor. */
+  templates: z.array(StrategyTemplateDtoSchema).optional(),
   /**
    * Optional Markdown operator setup guide, rendered as a collapsible "Setup
    * guide" callout above the strategy config fields in the editor. Present only
@@ -44,42 +96,72 @@ export const CollectorDtoSchema = z.object({
   aggregatedResultSchema: z.record(z.string(), z.unknown()).optional(),
   /** Whether multiple instances of this collector are allowed per config */
   allowMultiple: z.boolean(),
+  /**
+   * The collector's result contract: assertable fields (labels, units,
+   * kinds), default rules for a new check and the result viewer kind.
+   */
+  result: CollectorResultContractDtoSchema,
 });
 
 export type CollectorDto = z.infer<typeof CollectorDtoSchema>;
 
 /**
- * A single collector assertion with field, operator, and optional value.
+ * A collector's assertion set (model v2): rules and All of / Any of / None of
+ * groups, top level = All of. Authored ids are optional (assigned on save);
+ * a legacy flat list of `{ field, operator, value }` still parses. See
+ * `@checkstack/common` `assertions/model.ts`.
  */
-export const CollectorAssertionSchema = z.object({
-  /** Field path to assert on (from collector result schema) */
-  field: z.string(),
-  /** JSONPath expression for jsonpath-type assertions (e.g., $.status) */
-  jsonPath: z.string().optional(),
-  /** Comparison operator */
-  operator: z.string(),
-  /** Expected value (not needed for some operators like exists, isTrue) */
-  value: z.unknown().optional(),
-});
-
-export type CollectorAssertion = z.infer<typeof CollectorAssertionSchema>;
+export const CollectorAssertionsSchema = AssertionSetInputSchema;
 
 /**
  * A collector configuration entry within a health check.
  * Each entry includes a unique ID, the collector type ID, its config, and per-collector assertions.
  */
 export const CollectorConfigEntrySchema = z.object({
-  /** Unique ID for this collector instance (UUID) */
-  id: z.string(),
-  /** Fully-qualified collector ID (e.g., collector-hardware.cpu) */
-  collectorId: z.string(),
-  /** Collector-specific configuration */
-  config: z.record(z.string(), z.unknown()),
-  /** Per-collector assertions (schema derived from collector's resultSchema) */
-  assertions: z.array(CollectorAssertionSchema).optional(),
+  id: z
+    .string()
+    .max(100)
+    .describe("Unique id of this collector instance (UUID)."),
+  collectorId: z
+    .string()
+    .max(200)
+    .describe(
+      "Fully-qualified collector id, e.g. collector-hardware.cpu. List the available ids with the collectors read for the strategy.",
+    ),
+  config: z
+    .record(z.string(), z.unknown())
+    .describe("Collector-specific configuration (see the collector's config schema)."),
+  assertions: CollectorAssertionsSchema.optional().describe(
+    "Rules graded against the collector result: rules and groups { kind: group, mode: all|any|none, rules }, each with severity unhealthy|degraded and optional.",
+  ),
 });
 
 export type CollectorConfigEntry = z.infer<typeof CollectorConfigEntrySchema>;
+
+/** Input of `testNow`: a draft check plus where and for what to run it. */
+export const TestNowInputSchema = z.object({
+  strategyId: z.string().max(200).describe("Strategy id of the draft check."),
+  config: z
+    .record(z.string(), z.unknown())
+    .describe("Draft strategy config (redacted secrets are restored server-side)."),
+  collectors: z.array(CollectorConfigEntrySchema).max(50).optional(),
+  existingConfigurationId: ResourceIdSchema.optional().describe(
+    "When testing an edit of a saved check: its id, so stored secrets are merged.",
+  ),
+  systemId: ResourceIdSchema.optional().describe(
+    "System to run for (its name and metadata reach templates).",
+  ),
+  environmentId: z
+    .string()
+    .max(100)
+    .optional()
+    .describe("Environment to run as; its catalog fields reach templates."),
+  satelliteId: z
+    .string()
+    .max(100)
+    .optional()
+    .describe("Run from this satellite (location). Omit to run from the core."),
+});
 
 export const HealthCheckConfigurationSchema = z.object({
   id: z.string(),
@@ -91,6 +173,8 @@ export const HealthCheckConfigurationSchema = z.object({
   collectors: z.array(CollectorConfigEntrySchema).optional(),
   /** Whether this configuration is paused (execution skipped for all systems) */
   paused: z.boolean(),
+  /** Settings every assigned system uses unless it overrides them. */
+  assignmentDefaults: AssignmentDefaultsSchema.optional(),
   /**
    * READ-ONLY, populated only on REDACTED reads: which `x-secret` fields
    * actually have a stored value, so the editor shows the "a secret is stored"
@@ -115,14 +199,38 @@ export type HealthCheckConfiguration = z.infer<
 >;
 
 export const CreateHealthCheckConfigurationSchema = z.object({
-  name: z.string().min(1),
-  strategyId: z.string().min(1),
-  config: z.record(z.string(), z.unknown()),
+  name: field.text({
+    label: "Name",
+    description: "Display name of the check.",
+    placeholder: "Payments API",
+    minLength: 1,
+    maxLength: 200,
+  }),
+  strategyId: ResourceIdSchema
+    .min(1)
+    .max(200)
+    .describe("Strategy id, e.g. healthcheck-http."),
+  config: z
+    .record(z.string(), z.unknown())
+    .describe("Strategy configuration (see the strategy's config schema)."),
   // Bounded: a non-integer or out-of-range value previously reached the DB and
   // failed at insert (the column is a 32-bit int). 1 second .. 30 days.
-  intervalSeconds: z.number().int().min(1).max(2_592_000),
-  /** Optional collector configurations */
-  collectors: z.array(CollectorConfigEntrySchema).optional(),
+  intervalSeconds: field.duration({
+    label: "How often",
+    // The stored unit (seconds) is served by the duration hint (`storedAs`).
+    description: "How often the check runs (1 second to 30 days).",
+    storedAs: "s",
+    integer: true,
+    presets: ["30s", "1m", "5m", "15m", "1h"],
+    min: "1s",
+    max: "30d",
+  }),
+  collectors: z
+    .array(CollectorConfigEntrySchema)
+    .max(50)
+    .optional()
+    .describe("Optional collectors that extend the strategy."),
+  assignmentDefaults: AssignmentDefaultsSchema.optional(),
 });
 
 export type CreateHealthCheckConfiguration = z.infer<
@@ -158,10 +266,6 @@ export const ValidateConfigurationResultSchema = z.object({
   ),
 });
 
-export type ValidateConfigurationResult = z.infer<
-  typeof ValidateConfigurationResultSchema
->;
-
 export const UpdateHealthCheckConfigurationSchema =
   CreateHealthCheckConfigurationSchema.partial();
 
@@ -172,11 +276,7 @@ export type UpdateHealthCheckConfiguration = z.infer<
 /**
  * Health check status enum - same as database enum.
  */
-export const HealthCheckStatusSchema = z.enum([
-  "healthy",
-  "unhealthy",
-  "degraded",
-]);
+export const HealthCheckStatusSchema = SatelliteRunStatusSchema;
 
 export type HealthCheckStatus = z.infer<typeof HealthCheckStatusSchema>;
 
@@ -225,14 +325,7 @@ export type SystemHealthStatus = z.infer<typeof SystemHealthStatusSchema>;
  * required to be exact (clock skew, untimed slivers), so the frontend never
  * relies on the sum equalling the total.
  */
-export const RunTimingsSchema = z.object({
-  dnsMs: z.number().optional(),
-  connectMs: z.number().optional(),
-  tlsMs: z.number().optional(),
-  waitMs: z.number().optional(),
-  transferMs: z.number().optional(),
-  processingMs: z.number().optional(),
-});
+export const RunTimingsSchema = SatelliteRunTimingsSchema;
 
 export type RunTimings = z.infer<typeof RunTimingsSchema>;
 
@@ -267,128 +360,19 @@ export const RUN_TIMING_PHASE_LABELS: Record<keyof RunTimings, string> = {
  * Both the local queue-executor and satellite agent MUST produce this shape
  * to ensure the frontend (auto-charts, history detail) renders correctly.
  */
-export const HealthCheckRunResultSchema = z.object({
-  status: HealthCheckStatusSchema,
-  latencyMs: z.number(),
-  message: z.string().optional(),
-  metadata: z.object({
-    connected: z.boolean(),
-    connectionTimeMs: z.number().optional(),
-    /**
-     * Optional structured transport timing breakdown. Absent for old runs and
-     * for strategies that cannot measure sub-phases; the frontend falls back to
-     * the coarse connection/processing view when this is missing.
-     */
-    timings: RunTimingsSchema.optional(),
-    collectors: z.record(z.string(), z.unknown()).optional(),
-    error: z.string().optional(),
-  }),
-});
+export const HealthCheckRunResultSchema = SatelliteRunResultSchema;
 
 export type HealthCheckRunResult = z.infer<typeof HealthCheckRunResultSchema>;
 
-// --- State Threshold Schemas ---
-
-/**
- * Consecutive mode: evaluates based on sequential identical results.
- * Good for stable systems where transient failures are rare.
- */
-export const ConsecutiveThresholdsSchema = z.object({
-  mode: z.literal("consecutive"),
-  /** Minimum consecutive successes to transition to healthy */
-  healthy: z.object({
-    minSuccessCount: z.number().int().min(1).default(1),
-  }),
-  /** Minimum consecutive failures to transition to degraded */
-  degraded: z.object({
-    minFailureCount: z.number().int().min(1).default(2),
-  }),
-  /** Minimum consecutive failures to transition to unhealthy */
-  unhealthy: z.object({
-    minFailureCount: z.number().int().min(1).default(5),
-  }),
-});
-
-export type ConsecutiveThresholds = z.infer<typeof ConsecutiveThresholdsSchema>;
-
-/**
- * Window mode: evaluates based on failure count within a sliding window.
- * Better for flickering systems where failures are intermittent.
- */
-export const WindowThresholdsSchema = z.object({
-  mode: z.literal("window"),
-  /** Number of recent runs to evaluate */
-  windowSize: z.number().int().min(3).max(100).default(10),
-  /** Minimum failures in window to transition to degraded */
-  degraded: z.object({
-    minFailureCount: z.number().int().min(1).default(3),
-  }),
-  /** Minimum failures in window to transition to unhealthy */
-  unhealthy: z.object({
-    minFailureCount: z.number().int().min(1).default(7),
-  }),
-});
-
-export type WindowThresholds = z.infer<typeof WindowThresholdsSchema>;
-
-/**
- * Discriminated union of threshold modes
- */
-export const StateThresholdsSchema = z.discriminatedUnion("mode", [
-  ConsecutiveThresholdsSchema,
-  WindowThresholdsSchema,
-]);
-
-export type StateThresholds = z.infer<typeof StateThresholdsSchema>;
-
-/**
- * Default thresholds for backward compatibility
- */
-export const DEFAULT_STATE_THRESHOLDS: StateThresholds = {
-  mode: "consecutive",
-  healthy: { minSuccessCount: 1 },
-  degraded: { minFailureCount: 2 },
-  unhealthy: { minFailureCount: 5 },
-};
-
-// --- Notification Policy ---
-
-/**
- * Per-association notification preferences. All fields are evaluated
- * per (system, configuration) — different checks on the same system
- * are fully independent.
- *
- * The schema strips unknown keys (zod's default object behaviour), so
- * rows persisted before the legacy auto-incident fields were removed
- * (`autoOpenIncidentOnUnhealthy`, `useNotificationSuppression`,
- * `skipDuringMaintenance`, `sustainedUnhealthyTrigger`,
- * `autoCloseAfterMinutes`) parse cleanly — the dead keys are dropped.
- * Flapping thresholds also moved OUT of this policy onto the automation
- * engine's windowed-count gate (the `system_health_changed` trigger's
- * `window` block), so a persisted `flappingTrigger` key is likewise stripped
- * on read.
- */
-export const NotificationPolicySchema = z.object({
-  /**
-   * When true, do not emit notifications for de-escalations (e.g.
-   * `unhealthy → degraded`). Escalations and recoveries to `healthy`
-   * still notify.
-   */
-  suppressDeEscalations: z.boolean().default(false),
-});
-
-export type NotificationPolicy = z.infer<typeof NotificationPolicySchema>;
-
-export const DEFAULT_NOTIFICATION_POLICY: NotificationPolicy = {
-  suppressDeEscalations: false,
-};
 
 export const AssociateHealthCheckSchema = z.object({
   configurationId: z.string().uuid(),
   enabled: z.boolean().default(true),
   stateThresholds: StateThresholdsSchema.optional(),
+  /** Recovery time in seconds; null/omitted = Automatic. */
+  recoverySeconds: RecoverySecondsSchema.optional(),
   /** IDs of satellites assigned to execute this health check */
-  satelliteIds: z.array(z.string()).optional(),
+  satelliteIds: z.array(ResourceIdSchema).max(100).optional(),
   /**
    * Per-SATELLITE environment scoping, keyed by satellite id, so a prod
    * satellite can run only the prod environment instead of probing every
@@ -401,7 +385,7 @@ export const AssociateHealthCheckSchema = z.object({
    * scope, never widen it.
    */
   satelliteEnvironmentIds: z
-    .record(z.string(), z.array(z.string()).nullable())
+    .record(ResourceIdSchema, z.array(ResourceIdSchema).max(200).nullable())
     .optional(),
   /**
    * Per-assignment environment selector for per-environment fan-out.
@@ -410,11 +394,18 @@ export const AssociateHealthCheckSchema = z.object({
    * empty array `[]` = opt out (run once with no environment). `null` and
    * `[]` are semantically distinct.
    */
-  environmentIds: z.array(z.string()).nullable().optional(),
+  environmentIds: z.array(ResourceIdSchema).max(200).nullable().optional(),
   /** Whether to also run this check locally on the core instance (default: true) */
   includeLocal: z.boolean().default(true),
   /** Per-association notification policy. Defaults applied when omitted. */
   notificationPolicy: NotificationPolicySchema.optional(),
+  /**
+   * The settings that follow the check's `assignmentDefaults` instead of an
+   * own value. Omitted: a new assignment inherits every setting this call
+   * does not name, an existing one keeps what it inherited minus what this
+   * call names. Values sent for an inherited setting are ignored.
+   */
+  inherit: z.array(InheritableAssignmentFieldSchema).max(6).optional(),
 });
 
 export type AssociateHealthCheck = z.infer<typeof AssociateHealthCheckSchema>;
@@ -433,12 +424,14 @@ export const CreateAndAssignHealthCheckSchema = z.object({
   /** The health-check configuration to create. */
   configuration: CreateHealthCheckConfigurationSchema,
   /** The system the new check is assigned to. */
-  systemId: z.string(),
+  systemId: ResourceIdSchema,
   /** Whether the assignment is enabled (and scheduled) immediately. */
   enabled: z.boolean().default(true),
   stateThresholds: StateThresholdsSchema.optional(),
+  /** Recovery time in seconds; null/omitted = Automatic. */
+  recoverySeconds: RecoverySecondsSchema.optional(),
   /** IDs of satellites assigned to execute this health check. */
-  satelliteIds: z.array(z.string()).optional(),
+  satelliteIds: z.array(ResourceIdSchema).max(100).optional(),
   /**
    * Per-SATELLITE environment scoping, keyed by satellite id. Absent key = that
    * satellite runs every environment the assignment resolves to; `[]` = one
@@ -446,7 +439,7 @@ export const CreateAndAssignHealthCheckSchema = z.object({
    * assignment's own set. See {@link AssociateHealthCheckSchema}.
    */
   satelliteEnvironmentIds: z
-    .record(z.string(), z.array(z.string()).nullable())
+    .record(ResourceIdSchema, z.array(ResourceIdSchema).max(200).nullable())
     .optional(),
   /**
    * Per-assignment environment selector for per-environment fan-out.
@@ -455,21 +448,18 @@ export const CreateAndAssignHealthCheckSchema = z.object({
    * out (run once with no environment). `null` and `[]` are semantically
    * distinct.
    */
-  environmentIds: z.array(z.string()).nullable().optional(),
+  environmentIds: z.array(ResourceIdSchema).max(200).nullable().optional(),
   /** Whether to also run this check locally on the core instance (default: true). */
   includeLocal: z.boolean().default(true),
   /** Per-association notification policy. Defaults applied when omitted. */
   notificationPolicy: NotificationPolicySchema.optional(),
-});
-
-export type CreateAndAssignHealthCheck = z.infer<
-  typeof CreateAndAssignHealthCheckSchema
->;
-
-export const GetHealthCheckHistoryQuerySchema = z.object({
-  systemId: z.string().uuid().optional(),
-  configurationId: z.string().uuid().optional(),
-  limit: z.number().optional(),
+  /**
+   * The settings that follow the check's `assignmentDefaults` instead of an
+   * own value. Omitted: a new assignment inherits every setting this call
+   * does not name, an existing one keeps what it inherited minus what this
+   * call names. Values sent for an inherited setting are ignored.
+   */
+  inherit: z.array(InheritableAssignmentFieldSchema).max(6).optional(),
 });
 
 export const HealthCheckRunSchema = z.object({
@@ -489,30 +479,16 @@ export const HealthCheckRunSchema = z.object({
   sourceId: z.string().optional(),
   /** Human-readable source label (e.g. "Local" or "EU West (eu-west-1)") */
   sourceLabel: z.string().optional(),
+  /**
+   * Why the run ended as it did, in plain words: the headline, each check
+   * item by its distinguishing name, every rule in field labels attributed
+   * to its item. Derived on read from the stored result, the check's
+   * collectors and their result contracts (`explainRun`).
+   */
+  explanation: RunExplanationSchema.optional(),
 });
 
 export type HealthCheckRun = z.infer<typeof HealthCheckRunSchema>;
-
-/**
- * Schema for the result object stored in HealthCheckRun.result.
- * Mirrors the HealthCheckResult type from backend-api but is available to frontend.
- *
- * Structure:
- * - status: The health status from the strategy execution
- * - latencyMs: Execution time in milliseconds
- * - message: Human-readable status message
- * - metadata: Strategy-specific fields (e.g., statusCode, contentType for HTTP)
- */
-export const StoredHealthCheckResultSchema = z.object({
-  status: HealthCheckStatusSchema,
-  latencyMs: z.number().optional(),
-  message: z.string().optional(),
-  metadata: z.record(z.string(), z.unknown()).optional(),
-});
-
-export type StoredHealthCheckResult = z.infer<
-  typeof StoredHealthCheckResultSchema
->;
 
 /**
  * Public schema for health check runs without sensitive result data.
@@ -540,27 +516,6 @@ export type HealthCheckRunPublic = z.infer<typeof HealthCheckRunPublicSchema>;
 
 // --- Retention Configuration ---
 
-/**
- * Retention configuration for health check data.
- * Defines how long raw runs and aggregates are kept.
- */
-export const RetentionConfigSchema = z.object({
-  /** Days to keep raw run data before aggregating (default: 7) */
-  rawRetentionDays: z.number().int().min(1).max(30).default(7),
-  /** Days to keep hourly aggregates before rolling to daily (default: 30) */
-  hourlyRetentionDays: z.number().int().min(7).max(90).default(30),
-  /** Days to keep daily aggregates before deleting (default: 365) */
-  dailyRetentionDays: z.number().int().min(30).max(1095).default(365),
-});
-
-export type RetentionConfig = z.infer<typeof RetentionConfigSchema>;
-
-export const DEFAULT_RETENTION_CONFIG: RetentionConfig = {
-  rawRetentionDays: 7,
-  hourlyRetentionDays: 30,
-  dailyRetentionDays: 365,
-};
-
 // --- Aggregated Bucket Schema ---
 
 /**
@@ -572,8 +527,6 @@ export const AggregatedBucketBaseSchema = z.object({
   bucketStart: z.date(),
   /** Actual end time of this bucket (may differ from start + interval for the last bucket) */
   bucketEnd: z.date(),
-  /** @deprecated Use bucketIntervalSeconds instead. Kept for backward compatibility. */
-  bucketSize: z.enum(["hourly", "daily"]).optional(),
   /** Bucket interval in seconds (e.g., 7 for 7-second buckets) */
   bucketIntervalSeconds: z.number(),
   runCount: z.number(),

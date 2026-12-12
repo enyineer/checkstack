@@ -1,22 +1,21 @@
+import type { StatusOrNeutral } from "@checkstack/common";
 import {
   Timeline,
   TimelineDot,
   StatusBadge,
   formatDateTime,
   cn,
-  type StatusTone,
+  statusKindStyles,
 } from "@checkstack/ui";
-import type { ImportantEvent } from "@checkstack/logstream-common";
+import {
+  logEventToKind,
+  type ImportantEvent,
+} from "@checkstack/logstream-common";
 import { importantEventVisual } from "../lib/severity-tone";
 
-/** Tinted dot background per tone, mirroring `StatusBadge`'s chip tints. */
-const dotToneClass: Record<StatusTone, string> = {
-  ok: "bg-success/15 text-success",
-  warn: "bg-warning/15 text-warning",
-  error: "bg-destructive/15 text-destructive",
-  info: "bg-info/15 text-info",
-  neutral: "bg-secondary text-secondary-foreground",
-};
+/** Dot background: a quiet surface, with the status hue carried by the icon. */
+const dotClass = (status: StatusOrNeutral): string =>
+  cn("bg-secondary", statusKindStyles[status].text);
 
 export interface ImportantEventsTimelineProps {
   events: ImportantEvent[];
@@ -26,7 +25,7 @@ export interface ImportantEventsTimelineProps {
 
 /**
  * The viewer's important-events timeline: new patterns, error spikes, silence
- * and recoveries, each with a type-specific icon and tone. Clicking an event
+ * and recoveries, each with a type-specific icon and status. Clicking an event
  * jumps to the explorer pre-filtered to the event's pattern and time.
  */
 /** `Timeline` requires a `date` field; carry the event's `ts` as that field. */
@@ -45,17 +44,17 @@ export function ImportantEventsTimeline({
       emptyDescription="New patterns, error spikes and silence periods will appear here."
       maxHeight="max-h-[28rem]"
       renderDot={(event) => {
-        const { icon: Icon, tone } = importantEventVisual(event.type);
+        const { icon: Icon, status } = importantEventVisual(event.type);
         // Positioning comes from TimelineDot so this dot cannot drift off the
-        // rail; only the tone is decided here.
+        // rail; only the status is decided here.
         return (
-          <TimelineDot className={dotToneClass[tone]}>
+          <TimelineDot className={dotClass(status)}>
             <Icon className="size-3.5" aria-hidden />
           </TimelineDot>
         );
       }}
       renderItem={(event) => {
-        const { tone, label } = importantEventVisual(event.type);
+        const { label } = importantEventVisual(event.type);
         const clickable = !!onEventClick;
         return (
           <div
@@ -81,8 +80,7 @@ export function ImportantEventsTimeline({
             <div className="flex items-center justify-between gap-2">
               <span className="font-medium text-foreground">{event.title}</span>
               <StatusBadge
-                tone={tone}
-                icon={importantEventVisual(event.type).icon}
+                status={logEventToKind({ type: event.type })}
                 label={label}
               />
             </div>

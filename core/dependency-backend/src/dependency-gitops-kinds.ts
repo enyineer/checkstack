@@ -1,16 +1,29 @@
 import { z } from "zod";
 import {
   CHECKSTACK_API_VERSION,
+  readLenient,
+  readLenientArray,
   type EntityKindExtensionDefinition,
   type EntityKindRegistry,
   type ReconcileContext,
 } from "@checkstack/gitops-common";
-import { ImpactTypeSchema } from "@checkstack/dependency-common";
+import { ImpactTypeSchema} from "@checkstack/dependency-common";
 import type { DependencyService } from "./services/dependency-service";
+import type { DependencyLifecycle } from "./services/dependency-lifecycle";
+import { systemDependenciesExtensionDocs } from "./dependency-gitops-docs";
 
 interface DependencyGitOpsKindsDeps {
-  /** Lazy accessor — populated during init(), invoked at reconcile time. */
-  getService: () => DependencyService;
+  /** Lazy accessor for READS — populated during init(). */
+  getService: () => Pick<DependencyService, "getDependencies">;
+  /**
+   * Lazy accessor for WRITES: the SAME path the RPC router uses, so a GitOps
+   * edge change fires the same triggers, signals, validation and grant
+   * release as a UI one.
+   */
+  getLifecycle: () => Pick<
+    DependencyLifecycle,
+    "createDependency" | "updateDependency" | "deleteDependency"
+  >;
 }
 
 // ─── System.dependencies extension ──────────────────────────────────────────
@@ -24,16 +37,27 @@ interface DependencyGitOpsKindsDeps {
 
 const systemRefSchema = z
   .object({
-    kind: z.literal("System"),
-    name: z.string().min(1),
+    kind: z.literal("System").describe("Always System."),
+    name: z.string().min(1).describe("metadata.name of the upstream System."),
   })
   .describe("Reference to the upstream System this system depends on.");
 
 const dependencyEntrySchema = z.object({
   targetRef: systemRefSchema,
-  impactType: ImpactTypeSchema.optional().default("degraded"),
-  transitive: z.boolean().optional().default(false),
-  label: z.string().optional(),
+  impactType: ImpactTypeSchema.optional()
+    .default("degraded")
+    .describe(
+      "How much the dependency matters: informational, degraded (default) or critical.",
+    ),
+  transitive: z
+    .boolean()
+    .optional()
+    .default(false)
+    .describe("Also follow the dependency's own dependencies (default false)."),
+  label: z
+    .string()
+    .optional()
+    .describe("Short note on what the dependency is for, shown on the map."),
 });
 
 const systemDependenciesExtensionSchema = z
@@ -43,6 +67,10 @@ const systemDependenciesExtensionSchema = z
 type SystemDependenciesExtension = z.infer<
   typeof systemDependenciesExtensionSchema
 >;
+
+const dependencyTargetNameSchema = z.object({
+  targetRef: z.object({ name: z.string() }),
+});
 
 const edgeKey = (sourceId: string, targetId: string) =>
   `${sourceId}->${targetId}`;
@@ -55,6 +83,26 @@ export function buildSystemDependenciesExtension(
     kind: "System",
     namespace: "dependencies",
     specSchema: systemDependenciesExtensionSchema,
+    docs: systemDependenciesExtensionDocs,
+
+    // A system cannot depend on itself; catch it before the sync does.
+    validate: ({ entity, extensionSpec }) =>
+      // May run on a spec the schema rejected: read each entry leniently.
+      readLenientArray(extensionSpec).flatMap((value, index) => {
+        const targetName = readLenient({
+          schema: dependencyTargetNameSchema,
+          value,
+        })?.targetRef.name;
+        return targetName === entity.metadata.name
+          ? [
+              {
+                path: `[${index}].targetRef.name`,
+                message: `A system cannot depend on itself ("${targetName}").`,
+                fix: "Point targetRef at the upstream system this one depends on.",
+              },
+            ]
+          : [];
+      }),
 
     reconcile: async ({
       extensionSpec,
@@ -66,6 +114,7 @@ export function buildSystemDependenciesExtension(
       context: ReconcileContext;
     }) => {
       const service = deps.getService();
+      const lifecycle = deps.getLifecycle();
       const sourceSystemId = entityId;
       const desired = extensionSpec ?? [];
 
@@ -116,7 +165,7 @@ export function buildSystemDependenciesExtension(
       // Remove edges that are no longer declared.
       for (const [key, dep] of existingByTarget) {
         if (!desiredKeys.has(key)) {
-          await service.deleteDependency(dep.id);
+          await lifecycle.deleteDependency({ id: dep.id, caller: "internal" });
           context.logger.info(
             `GitOps: removed dependency ${dep.sourceSystemId} → ${dep.targetSystemId}`,
           );
@@ -128,13 +177,16 @@ export function buildSystemDependenciesExtension(
         const key = edgeKey(sourceSystemId, entry.targetSystemId);
         const current = existingByTarget.get(key);
         if (!current) {
-          await service.createDependency({
-            sourceSystemId,
-            targetSystemId: entry.targetSystemId,
-            impactType: entry.impactType,
-            transitive: entry.transitive,
-            label: entry.label ?? undefined,
-            healthCheckRules: [],
+          await lifecycle.createDependency({
+            input: {
+              sourceSystemId,
+              targetSystemId: entry.targetSystemId,
+              impactType: entry.impactType,
+              transitive: entry.transitive,
+              label: entry.label ?? undefined,
+              healthCheckRules: [],
+            },
+            caller: "internal",
           });
           context.logger.info(
             `GitOps: created dependency ${sourceSystemId} → ${entry.targetSystemId} (${entry.impactType})`,
@@ -147,12 +199,15 @@ export function buildSystemDependenciesExtension(
           current.transitive !== entry.transitive ||
           (current.label ?? null) !== entry.label;
         if (needsUpdate) {
-          await service.updateDependency({
-            id: current.id,
-            systemId: sourceSystemId,
-            impactType: entry.impactType,
-            transitive: entry.transitive,
-            label: entry.label,
+          await lifecycle.updateDependency({
+            input: {
+              id: current.id,
+              systemId: sourceSystemId,
+              impactType: entry.impactType,
+              transitive: entry.transitive,
+              label: entry.label,
+            },
+            caller: "internal",
           });
           context.logger.info(
             `GitOps: updated dependency ${sourceSystemId} → ${entry.targetSystemId}`,
@@ -169,5 +224,7 @@ export function registerDependencyGitOpsKinds({
 }: DependencyGitOpsKindsDeps & {
   kindRegistry: EntityKindRegistry;
 }): void {
-  kindRegistry.registerKindExtension(buildSystemDependenciesExtension(deps));
+  kindRegistry.registerKindExtension(
+    buildSystemDependenciesExtension(deps),
+  );
 }

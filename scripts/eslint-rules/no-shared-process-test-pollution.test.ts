@@ -1,7 +1,10 @@
-import { describe, it } from "bun:test";
+import { describe, expect, it } from "bun:test";
 import { RuleTester } from "eslint";
 
-import { noSharedProcessTestPollution } from "./no-shared-process-test-pollution.mjs";
+import {
+  noSharedProcessTestPollution,
+  readTestPreloads,
+} from "./no-shared-process-test-pollution.mjs";
 
 // Drive ESLint's RuleTester through bun:test's describe/it so failures surface
 // as normal test cases (RuleTester calls these statics internally).
@@ -114,3 +117,22 @@ ruleTester.run(
     ],
   },
 );
+
+describe("readTestPreloads", () => {
+  it("reads the [test] preload entries, comments skipped", () => {
+    const bunfig = [
+      "[install]",
+      'preload = ["./not-this.ts"]',
+      "[test]",
+      "preload = [",
+      '  "./core/backend/src/test-preload.ts",',
+      "  # a comment",
+      '  "./core/test-utils-frontend/src/root-preload.ts",',
+      "]",
+    ].join("\n");
+    expect(readTestPreloads(bunfig)).toEqual([
+      "core/backend/src/test-preload.ts",
+      "core/test-utils-frontend/src/root-preload.ts",
+    ]);
+  });
+});

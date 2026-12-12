@@ -1,6 +1,5 @@
 import { describe, it, expect } from "bun:test";
 import { createMockLogger } from "@checkstack/test-utils-backend";
-import { qualifyAccessRuleId } from "@checkstack/common";
 import {
   DEFAULT_TRACE_STREAM_CONFIG,
   parseOtlpTracesJson,
@@ -13,7 +12,7 @@ import type { IngestPipeline, IngestResult } from "./ingest/pipeline";
 import type { StreamConfigResolver } from "./ingest/stream-config";
 import { createTracestreamTelemetrySink } from "./telemetry-sink";
 
-const MANAGE_RULE = qualifyAccessRuleId(pluginMetadata, tracestreamAccess.manage);
+const MANAGE_RULE = tracestreamAccess.manage.qualifiedId;
 const TRACE_ID = "5b8aa5a2d2c872e8321cf37308d69df2";
 const SPAN_ID = "051581bf3cb55c13";
 

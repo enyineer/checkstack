@@ -8,7 +8,7 @@ import {
   SystemStateBadgesSlot,
   type System,
 } from "@checkstack/catalog-common";
-import { NotificationSubscriptionsManager } from "@checkstack/notification-frontend";
+import { FollowButton } from "@checkstack/notification-frontend";
 import { cn } from "@checkstack/ui";
 import { ChevronRight } from "lucide-react";
 import type { Density } from "./browseState.logic";
@@ -16,33 +16,29 @@ import type { Density } from "./browseState.logic";
 export interface CatalogSystemRowProps {
   system: System;
   density: Density;
-  /**
-   * Whether to show the per-system notification bell. Gated on session
-   * presence by the parent section (one session read per section rather
-   * than one per row).
-   */
-  canSubscribe: boolean;
 }
 
 /**
  * One browse row for a single system: name (links to the system detail page),
  * the `SystemStateBadgesSlot` (health/maintenance/incident badges contributed
  * by other plugins — exactly the decoupled mechanism `SystemDetailPage` uses),
- * a density-aware description, and — for signed-in users — the notification
- * bell so a system can be subscribed to right from the catalog. Compact
+ * a density-aware description, and - for signed-in users - a compact Follow
+ * button so a system can be followed right from the catalog. Its state comes
+ * from the server, so a follow inherited from a group shows here too
+ * ("Following via <group>"). Compact
  * density drops the inline description to a `title` tooltip and tightens
  * spacing.
  *
- * The bell (a button that opens a dialog) sits OUTSIDE the row's `<Link>` as a
+ * The Follow button (a popover trigger) sits OUTSIDE the row's `<Link>` as a
  * sibling: nesting interactive controls inside an anchor is invalid and would
- * let bell clicks navigate to the detail page. The visual row shell (border,
- * hover, background) lives on the flex container so the bell shares the row's
- * hover affordance.
+ * let clicks navigate to the detail page. The visual row shell (border, hover,
+ * background) lives on the flex container so the button shares the row's
+ * hover affordance. The page wraps the rows in a `FollowStatesProvider`, so
+ * rows issue no per-row request.
  */
 export const CatalogSystemRow: React.FC<CatalogSystemRowProps> = ({
   system,
   density,
-  canSubscribe,
 }) => {
   const isCompact = density === "compact";
   const description = system.description?.trim();
@@ -50,7 +46,7 @@ export const CatalogSystemRow: React.FC<CatalogSystemRowProps> = ({
   return (
     <div
       className={cn(
-        "group flex items-center rounded-md border border-transparent bg-surface/40 pr-1.5 transition-all hover:border-primary/40 hover:bg-surface-inset hover:shadow-[0_1px_2px_hsl(var(--foreground)/0.04)]",
+        "group flex items-center rounded-md border border-transparent pr-1.5 transition-colors hover:border-border hover:bg-hover",
       )}
     >
       <Link
@@ -83,15 +79,14 @@ export const CatalogSystemRow: React.FC<CatalogSystemRowProps> = ({
           aria-hidden="true"
         />
       </Link>
-      {canSubscribe && (
-        <div className="shrink-0 pl-1">
-          <NotificationSubscriptionsManager
-            target={catalogSystemTarget}
-            resource={{ systemId: system.id, systemName: system.name }}
-            triggerClassName="h-8 w-8"
-          />
-        </div>
-      )}
+      <div className="shrink-0 pl-1">
+        <FollowButton
+          target={catalogSystemTarget}
+          resourceKey={system.id}
+          label={system.name}
+          compact
+        />
+      </div>
     </div>
   );
 };

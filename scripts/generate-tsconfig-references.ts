@@ -77,6 +77,7 @@ function readJsonc(file: string): TsConfig {
   const raw = readFileSync(file, "utf8");
   const stripped = raw
     .replaceAll(/\/\*[\s\S]*?\*\//g, "")
+    // eslint-disable-next-line regexp/no-super-linear-move -- build-time only, over this repo's own checked-in tsconfig.json files (trusted, small)
     .replaceAll(/(^|[^:])\/\/.*$/gm, "$1")
     .replaceAll(/,(\s*[}\]])/g, "$1");
   return JSON.parse(stripped) as TsConfig;
@@ -220,9 +221,15 @@ async function main() {
 
   // Write root solution tsconfig.json — references every compilable
   // package, no own files. `tsgo -b` against this builds the full graph.
-  const rootRefs = compilable
-    .map((p) => ({ path: `./${p.relDir}` }))
-    .toSorted((a, b) => a.path.localeCompare(b.path));
+  // The root `scripts/` folder (CI guards, generators, repo-wide tests) is not a
+  // workspace package but is typechecked too: it imports workspace SOURCE by
+  // relative path, so it is a leaf project with no references of its own.
+  const rootRefs = [
+    ...compilable.map((p) => ({ path: `./${p.relDir}` })),
+    ...(existsSync(path.join(ROOT, "scripts", "tsconfig.json"))
+      ? [{ path: "./scripts" }]
+      : []),
+  ].toSorted((a, b) => a.path.localeCompare(b.path));
 
   const rootTsConfig: TsConfig = {
     // Solution-style: no files of our own, just references.

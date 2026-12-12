@@ -1,12 +1,16 @@
+import { containsPattern } from "@checkstack/backend-api";
 import { eq, and, inArray, sql, type AnyColumn, type SQL } from "drizzle-orm";
 import * as schema from "../schema";
 import {
+  readScopeSql,
   SafeDatabase,
   withScopedTransaction,
   type ScopedQueryRunner,
 } from "@checkstack/backend-api";
 import { v4 as uuidv4 } from "uuid";
+import type { ReadScope } from "@checkstack/common";
 import { diffSystemEnvironments } from "./environment-membership";
+import { notifyTargetMembershipChanged } from "../target-membership";
 
 /** Reactive subset of a catalog system (the `catalog-system` entity state). */
 type CatalogSystemEntityState = {
@@ -60,12 +64,6 @@ type NewEnvironment = {
   metadata?: Record<string, unknown>;
 };
 
-type NewView = {
-  name: string;
-  type: string;
-  config: Record<string, unknown>;
-};
-
 /**
  * Case-insensitive substring match on `column` (SQL `ILIKE`). `%`, `_` and `\`
  * in the user's query are escaped so they match literally. Returns undefined
@@ -80,8 +78,7 @@ export function nameContains({
 }): SQL | undefined {
   const trimmed = query?.trim();
   if (!trimmed) return undefined;
-  const escaped = trimmed.replaceAll(/[%\\_]/g, (c) => `\\${c}`);
-  return sql`${column} ILIKE ${`%${escaped}%`} ESCAPE '\\'`;
+  return sql`${column} ILIKE ${containsPattern(trimmed)} ESCAPE '\\'`;
 }
 
 /** Upper bound used when a name search is given without an explicit limit. */
@@ -104,14 +101,28 @@ export class EntityService {
   async getSystems({
     query,
     ordered,
-  }: { query?: string; ordered?: boolean } = {}) {
-    const where = nameContains({ column: schema.systems.name, query });
-    if (!where && !ordered) return this.database.select().from(schema.systems);
-    return this.database
+    scope,
+    limit,
+  }: {
+    query?: string;
+    ordered?: boolean;
+    /** The caller's read scope: applied in the query, before `limit`. */
+    scope?: ReadScope;
+    limit?: number;
+  } = {}) {
+    const where = and(
+      nameContains({ column: schema.systems.name, query }),
+      scope ? readScopeSql({ scope, column: schema.systems.id }) : undefined,
+    );
+    if (!where && !ordered && limit === undefined) {
+      return this.database.select().from(schema.systems);
+    }
+    const base = this.database
       .select()
       .from(schema.systems)
       .where(where)
       .orderBy(schema.systems.name);
+    return limit === undefined ? base : base.limit(limit);
   }
 
   async getSystem(id: string) {
@@ -119,7 +130,7 @@ export class EntityService {
       .select()
       .from(schema.systems)
       .where(eq(schema.systems.id, id));
-    return result[0];
+    return result.at(0);
   }
 
   /**
@@ -135,7 +146,7 @@ export class EntityService {
       .select()
       .from(schema.systems)
       .where(sql`lower(${schema.systems.name}) = lower(${name})`);
-    return result[0];
+    return result.at(0);
   }
 
   /**
@@ -161,7 +172,7 @@ export class EntityService {
       .set({ ...data, updatedAt: new Date() })
       .where(eq(schema.systems.id, id))
       .returning();
-    return result[0];
+    return result.at(0);
   }
 
   async deleteSystem(id: string) {
@@ -446,11 +457,13 @@ export class EntityService {
       .set({ ...data, updatedAt: new Date() })
       .where(eq(schema.groups.id, id))
       .returning();
-    return result[0];
+    return result.at(0);
   }
 
   async deleteGroup(id: string) {
     await this.database.delete(schema.groups).where(eq(schema.groups.id, id));
+    // The cascade drops its memberships; re-evaluation is idempotent.
+    await notifyTargetMembershipChanged({ dimension: "groups", ids: [id] });
   }
 
   /**
@@ -494,22 +507,36 @@ export class EntityService {
 
   async addSystemToGroup(props: { groupId: string; systemId: string }) {
     const { groupId, systemId } = props;
-    await this.database
+    const inserted = await this.database
       .insert(schema.systemsGroups)
       .values({ groupId, systemId })
-      .onConflictDoNothing();
+      .onConflictDoNothing()
+      .returning({ groupId: schema.systemsGroups.groupId });
+    if (inserted.length > 0) {
+      await notifyTargetMembershipChanged({
+        dimension: "groups",
+        ids: [groupId],
+      });
+    }
   }
 
   async removeSystemFromGroup(props: { groupId: string; systemId: string }) {
     const { groupId, systemId } = props;
-    await this.database
+    const removed = await this.database
       .delete(schema.systemsGroups)
       .where(
         and(
           eq(schema.systemsGroups.groupId, groupId),
           eq(schema.systemsGroups.systemId, systemId),
         ),
-      );
+      )
+      .returning({ groupId: schema.systemsGroups.groupId });
+    if (removed.length > 0) {
+      await notifyTargetMembershipChanged({
+        dimension: "groups",
+        ids: [groupId],
+      });
+    }
   }
 
   // Environments — instance-wide catalog primitive (M:N with systems)
@@ -649,13 +676,52 @@ export class EntityService {
       .set({ ...data, updatedAt: new Date() })
       .where(eq(schema.environments.id, id))
       .returning();
-    return result[0];
+    return result.at(0);
   }
 
   async deleteEnvironment(id: string) {
     await this.database
       .delete(schema.environments)
       .where(eq(schema.environments.id, id));
+    // The cascade drops its links; re-evaluation is idempotent.
+    await notifyTargetMembershipChanged({ dimension: "environments", ids: [id] });
+  }
+
+  /**
+   * Set (or, with `environmentId: null`, clear) the organization's default
+   * environment. Runs in ONE scoped transaction: verify the target exists,
+   * clear the current default, then flag the new one - in that order, so the
+   * `environments_single_default` partial unique index never sees two `true`
+   * rows. Returns `{ found: false }` (and writes nothing) when the target id
+   * does not exist.
+   */
+  async setDefaultEnvironment({
+    environmentId,
+  }: {
+    environmentId: string | null;
+  }): Promise<{ found: boolean; defaultEnvironmentId: string | null }> {
+    return withScopedTransaction(this.database, async (tx) => {
+      if (environmentId !== null) {
+        const existing = await tx
+          .select({ id: schema.environments.id })
+          .from(schema.environments)
+          .where(eq(schema.environments.id, environmentId));
+        if (existing.length === 0) {
+          return { found: false, defaultEnvironmentId: null };
+        }
+      }
+      await tx
+        .update(schema.environments)
+        .set({ isDefault: false })
+        .where(eq(schema.environments.isDefault, true));
+      if (environmentId !== null) {
+        await tx
+          .update(schema.environments)
+          .set({ isDefault: true })
+          .where(eq(schema.environments.id, environmentId));
+      }
+      return { found: true, defaultEnvironmentId: environmentId };
+    });
   }
 
   async getEnvironmentsForSystem(systemId: string) {
@@ -677,10 +743,17 @@ export class EntityService {
     systemId: string;
   }) {
     const { environmentId, systemId } = props;
-    await this.database
+    const inserted = await this.database
       .insert(schema.systemsEnvironments)
       .values({ environmentId, systemId })
-      .onConflictDoNothing();
+      .onConflictDoNothing()
+      .returning({ environmentId: schema.systemsEnvironments.environmentId });
+    if (inserted.length > 0) {
+      await notifyTargetMembershipChanged({
+        dimension: "environments",
+        ids: [environmentId],
+      });
+    }
   }
 
   async removeSystemFromEnvironment(props: {
@@ -688,14 +761,21 @@ export class EntityService {
     systemId: string;
   }) {
     const { environmentId, systemId } = props;
-    await this.database
+    const removed = await this.database
       .delete(schema.systemsEnvironments)
       .where(
         and(
           eq(schema.systemsEnvironments.environmentId, environmentId),
           eq(schema.systemsEnvironments.systemId, systemId),
         ),
-      );
+      )
+      .returning({ environmentId: schema.systemsEnvironments.environmentId });
+    if (removed.length > 0) {
+      await notifyTargetMembershipChanged({
+        dimension: "environments",
+        ids: [environmentId],
+      });
+    }
   }
 
   /**
@@ -711,7 +791,7 @@ export class EntityService {
     environmentIds: ReadonlyArray<string>;
   }) {
     const { systemId, environmentIds } = props;
-    await withScopedTransaction(this.database, async (tx) => {
+    const changed = await withScopedTransaction(this.database, async (tx) => {
       const current = await tx
         .select()
         .from(schema.systemsEnvironments)
@@ -736,27 +816,14 @@ export class EntityService {
             ),
           );
       }
+      return [...toAdd, ...toRemove];
     });
-  }
-
-  // Views
-  async getViews() {
-    return this.database.select().from(schema.views);
-  }
-
-  async getView(id: string) {
-    const result = await this.database
-      .select()
-      .from(schema.views)
-      .where(eq(schema.views.id, id));
-    return result[0];
-  }
-
-  async createView(data: NewView) {
-    const result = await this.database
-      .insert(schema.views)
-      .values({ id: uuidv4(), ...data })
-      .returning();
-    return result[0];
+    // After the commit, so a re-evaluation reads the new links.
+    if (changed.length > 0) {
+      await notifyTargetMembershipChanged({
+        dimension: "environments",
+        ids: changed,
+      });
+    }
   }
 }

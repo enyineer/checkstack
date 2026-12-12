@@ -17,9 +17,9 @@ export type SkeletonVariant = "text" | "card" | "row" | "chart";
 
 const VARIANT_CLASS: Record<SkeletonVariant, string> = {
   text: "h-4 w-full rounded",
-  card: "h-32 w-full rounded-[var(--d-card-r)]",
+  card: "h-32 w-full rounded-lg",
   row: "h-[var(--d-row)] w-full rounded-md",
-  chart: "h-48 w-full rounded-[var(--d-card-r)]",
+  chart: "h-48 w-full rounded-lg",
 };
 
 interface SkeletonProps extends React.HTMLAttributes<HTMLDivElement> {
@@ -51,7 +51,7 @@ export const Skeleton = React.forwardRef<HTMLDivElement, SkeletonProps>(
         ref={ref}
         aria-hidden="true"
         className={cn(
-          "rounded-md bg-muted",
+          "rounded bg-surface-inset",
           variant && VARIANT_CLASS[variant],
           !isLowPower && "animate-pulse",
           className,
@@ -63,28 +63,3 @@ export const Skeleton = React.forwardRef<HTMLDivElement, SkeletonProps>(
 );
 
 Skeleton.displayName = "Skeleton";
-
-interface SkeletonTableRowsProps {
-  /** Number of placeholder rows to render. */
-  rows?: number;
-  className?: string;
-}
-
-/**
- * SkeletonTableRows - a stack of `row`-variant skeletons for a loading table /
- * list. Uses the `--d-gap` density token between rows so the placeholder
- * rhythm matches the real list in both densities.
- */
-export const SkeletonTableRows: React.FC<SkeletonTableRowsProps> = ({
-  rows = 5,
-  className,
-}) => (
-  <div
-    className={cn("flex flex-col gap-[var(--d-gap)]", className)}
-    aria-hidden="true"
-  >
-    {Array.from({ length: rows }).map((_, index) => (
-      <Skeleton key={index} variant="row" />
-    ))}
-  </div>
-);

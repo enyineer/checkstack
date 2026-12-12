@@ -1,6 +1,6 @@
 import { useCallback, useRef, useState } from "react";
 import { useApi, fetchApiRef } from "@checkstack/frontend-api";
-import { pluginMetadata } from "@checkstack/ai-common";
+import { pluginMetadata, type ChatPageContext } from "@checkstack/ai-common";
 import { extractErrorMessage } from "@checkstack/common";
 import {
   appendUserMessage,
@@ -11,11 +11,16 @@ import {
 } from "./chat-state";
 import { readChatStream } from "./stream-parser";
 
-/** Generate a client-side message id (crypto.randomUUID is widely available). */
+/**
+ * Generate a client-side message id. `crypto.randomUUID` needs a secure
+ * context (it is missing on plain-HTTP LAN origins); `getRandomValues` is
+ * available everywhere, so it is the CSPRNG fallback.
+ */
 function newId(): string {
-  return typeof crypto !== "undefined" && "randomUUID" in crypto
-    ? crypto.randomUUID()
-    : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  const cryptoApi: Crypto = globalThis.crypto;
+  if (typeof cryptoApi.randomUUID === "function") return cryptoApi.randomUUID();
+  const bytes = cryptoApi.getRandomValues(new Uint8Array(16));
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
 /**
@@ -48,6 +53,9 @@ export function useChatTurn({
   const [messages, setMessages] = useState<ChatMessage[]>(initialMessages);
   const [streaming, setStreaming] = useState(false);
   const [error, setError] = useState<string | undefined>();
+  // True when the server ended the last turn on purpose because it is
+  // restarting (not a failure): the UI offers to resume the answer.
+  const [interrupted, setInterrupted] = useState(false);
   const aborter = useRef<AbortController | undefined>(undefined);
 
   // Shared streaming driver: POST `body` to /chat, start a fresh assistant
@@ -63,6 +71,7 @@ export function useChatTurn({
       userText?: string;
     }) => {
       setError(undefined);
+      setInterrupted(false);
       setStreaming(true);
       setMessages((prev) => {
         const base =
@@ -96,6 +105,7 @@ export function useChatTurn({
           // (which re-hydrates from the persisted transcript that never captured
           // this failed turn) cannot wipe it from view.
           if (event.type === "error") setError(event.message);
+          if (event.type === "server-restarting") setInterrupted(true);
           setMessages((prev) => applyStreamEvent({ messages: prev, event }));
         }
       } catch (error_) {
@@ -120,15 +130,25 @@ export function useChatTurn({
       model,
       text,
       skillId,
+      pageContext,
     }: {
       conversationId: string;
       connectionId: string;
       model?: string;
       text: string;
       skillId?: string;
+      /** The page the operator is looking at (Assistant panel only). */
+      pageContext?: ChatPageContext;
     }) =>
       runStream({
-        body: { conversationId, connectionId, model, message: text, skillId },
+        body: {
+          conversationId,
+          connectionId,
+          model,
+          message: text,
+          skillId,
+          pageContext,
+        },
         userText: text,
       }),
     [runStream],
@@ -166,13 +186,17 @@ export function useChatTurn({
     aborter.current?.abort();
   }, []);
 
-  const clearError = useCallback(() => setError(undefined), []);
+  const clearError = useCallback(() => {
+    setError(undefined);
+    setInterrupted(false);
+  }, []);
 
   return {
     messages,
     setMessages,
     streaming,
     error,
+    interrupted,
     send,
     sendDecision,
     stop,

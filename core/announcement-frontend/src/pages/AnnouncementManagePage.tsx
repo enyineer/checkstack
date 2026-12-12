@@ -1,13 +1,15 @@
 import React, { useState } from "react";
 import {
-  usePluginClient,
   accessApiRef,
+  readyData,
   useApi,
+  usePluginClient,
   wrapInSuspense,
 } from "@checkstack/frontend-api";
 import {
   AnnouncementApi,
   announcementAccess,
+  announcementSeverityToKind,
   pluginMetadata as announcementPluginMetadata,
   type Announcement,
   type AnnouncementSeverity,
@@ -16,10 +18,8 @@ import {
 } from "@checkstack/announcement-common";
 import { Tip } from "@checkstack/tips-frontend";
 import { AnnouncementStatSummary } from "../components/AnnouncementStatSummary";
-import { StatusPill, toneStyles } from "../components/StatusPill";
 import {
   getAnnouncementStatus,
-  severityToTone,
   announcementSeverityRank,
   announcementStatusRank,
 } from "../components/announcementStatus.logic";
@@ -33,15 +33,12 @@ import {
   VISIBILITY_LABELS,
 } from "../components/announcementFacets";
 import {
-  PageLayout,
-  Card,
-  CardHeader,
-  CardTitle,
-  CardContent,
+  SettingsPageLayout,
+  SettingsSection,
+  StatusBadge,
   Button,
   LoadingSpinner,
   EmptyState,
-  QueryErrorState,
   DataTable,
   type DataTableColumn,
   RowActions,
@@ -51,9 +48,8 @@ import {
   SelectValue,
   SelectContent,
   SelectItem,
-  useToast,
   useDataTableFilters,
-  ConfirmationModal,
+  useConfirm,
   Dialog,
   DialogContent,
   DialogHeader,
@@ -63,9 +59,8 @@ import {
   Input,
   Label,
   MarkdownEditor,
-  toastError,
-  cn,
   useSeedFormOnOpen,
+  QueryBoundary,
 } from "@checkstack/ui";
 import {
   Plus,
@@ -82,6 +77,7 @@ import {
   ArrowDown,
 } from "lucide-react";
 import { formatDistanceToNow, format } from "date-fns";
+import { announcementContract } from "@checkstack/announcement-common";
 
 // ---------------------------------------------------------------------------
 // Editor Dialog
@@ -101,7 +97,6 @@ const AnnouncementEditor: React.FC<AnnouncementEditorProps> = ({
   onSave,
 }) => {
   const announcementClient = usePluginClient(AnnouncementApi);
-  const toast = useToast();
   const isEdit = !!announcement;
 
   const [title, setTitle] = useState(announcement?.title ?? "");
@@ -150,24 +145,18 @@ const AnnouncementEditor: React.FC<AnnouncementEditorProps> = ({
   });
 
   const createMutation = announcementClient.createAnnouncement.useMutation({
+    toast: { ok: "Announcement created", fail: "Failed to create announcement" },
     onSuccess: () => {
-      toast.success("Announcement created");
       onOpenChange(false);
       onSave();
-    },
-    onError: (error) => {
-      toastError(toast, "Failed to create announcement", error);
     },
   });
 
   const updateMutation = announcementClient.updateAnnouncement.useMutation({
+    toast: { ok: "Announcement updated", fail: "Failed to update announcement" },
     onSuccess: () => {
-      toast.success("Announcement updated");
       onOpenChange(false);
       onSave();
-    },
-    onError: (error) => {
-      toastError(toast, "Failed to update announcement", error);
     },
   });
 
@@ -199,7 +188,7 @@ const AnnouncementEditor: React.FC<AnnouncementEditorProps> = ({
       <DialogContent size="lg">
         <DialogHeader>
           <DialogTitle>
-            {isEdit ? "Edit Announcement" : "Create Announcement"}
+            {isEdit ? "Edit announcement" : "New announcement"}
           </DialogTitle>
           <DialogDescription>
             {isEdit
@@ -233,7 +222,7 @@ const AnnouncementEditor: React.FC<AnnouncementEditorProps> = ({
             />
           </div>
 
-          {/* Severity + Visibility + Display Mode row */}
+          {/* Severity + Visibility + Display mode row */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div className="space-y-2">
               <Label>Severity</Label>
@@ -266,14 +255,14 @@ const AnnouncementEditor: React.FC<AnnouncementEditorProps> = ({
                 <SelectContent>
                   <SelectItem value="all">Everyone</SelectItem>
                   <SelectItem value="authenticated">
-                    Authenticated Only
+                    Authenticated only
                   </SelectItem>
                 </SelectContent>
               </Select>
             </div>
 
             <div className="space-y-2">
-              <Label>Display Mode</Label>
+              <Label>Display mode</Label>
               <Select
                 value={displayMode}
                 onValueChange={(v) =>
@@ -284,8 +273,8 @@ const AnnouncementEditor: React.FC<AnnouncementEditorProps> = ({
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="banner">Banner Only</SelectItem>
-                  <SelectItem value="dashboard">Dashboard Only</SelectItem>
+                  <SelectItem value="banner">Banner only</SelectItem>
+                  <SelectItem value="dashboard">Dashboard only</SelectItem>
                   <SelectItem value="both">Both</SelectItem>
                 </SelectContent>
               </Select>
@@ -311,7 +300,7 @@ const AnnouncementEditor: React.FC<AnnouncementEditorProps> = ({
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="ann-starts">Starts At (optional)</Label>
+              <Label htmlFor="ann-starts">Starts at (optional)</Label>
               <Input
                 id="ann-starts"
                 type="datetime-local"
@@ -321,7 +310,7 @@ const AnnouncementEditor: React.FC<AnnouncementEditorProps> = ({
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="ann-expires">Expires At (optional)</Label>
+              <Label htmlFor="ann-expires">Expires at (optional)</Label>
               <Input
                 id="ann-expires"
                 type="datetime-local"
@@ -334,7 +323,7 @@ const AnnouncementEditor: React.FC<AnnouncementEditorProps> = ({
           <DialogFooter>
             <Button
               type="button"
-              variant="outline"
+              variant="secondary"
               onClick={() => onOpenChange(false)}
             >
               Cancel
@@ -371,23 +360,24 @@ const STATUS_LABELS: Record<
 };
 
 /**
- * The lifecycle state, stated in words on a deliberately NEUTRAL pill. Hue on a
- * row belongs to the announcement's SEVERITY (the leading dot / card stripe), so
- * tinting the lifecycle too would put two competing colour scales on one line -
- * and it previously tinted three of the four states grey by accident anyway.
- * The lifecycle keeps its colour in the aggregate stat strip above the table,
- * where each card IS a bucket.
+ * The lifecycle state, stated as a deliberately NEUTRAL word. A row's status
+ * glyph belongs to the announcement's SEVERITY, so marking the lifecycle too
+ * would put two competing scales on one line. The lifecycle keeps its glyph in
+ * the aggregate stat strip above the table, where each card IS a bucket.
  */
-function StatusBadge({ announcement }: { announcement: Announcement }) {
+function LifecycleBadge({ announcement }: { announcement: Announcement }) {
   const status = getAnnouncementStatus(announcement);
-  return <StatusPill tone="neutral">{STATUS_LABELS[status]}</StatusPill>;
+  return <StatusBadge size="sm" status="neutral" label={STATUS_LABELS[status]} />;
 }
 
+/** Severity as glyph + word (critical down, warning degraded, info neutral). */
 function SeverityBadge({ severity }: { severity: AnnouncementSeverity }) {
   return (
-    <StatusPill tone={severityToTone(severity)}>
-      {SEVERITY_LABELS[severity]}
-    </StatusPill>
+    <StatusBadge
+      size="sm"
+      status={announcementSeverityToKind({ severity })}
+      label={SEVERITY_LABELS[severity]}
+    />
   );
 }
 
@@ -503,7 +493,6 @@ function ReorderControls({
 const AnnouncementManageContent: React.FC = () => {
   const announcementClient = usePluginClient(AnnouncementApi);
   const accessApi = useApi(accessApiRef);
-  const toast = useToast();
 
   const { allowed: canManage, loading: accessLoading } = accessApi.useAccess(
     announcementAccess.manage,
@@ -513,25 +502,23 @@ const AnnouncementManageContent: React.FC = () => {
   const [editingAnnouncement, setEditingAnnouncement] = useState<
     Announcement | undefined
   >();
-  const [deleteId, setDeleteId] = useState<string | undefined>();
+  const confirm = useConfirm();
 
-  const announcementsQuery = announcementClient.listAllAnnouncements.useQuery();
-  const { data: announcementsData, isLoading, refetch } = announcementsQuery;
+  const announcementsQuery = announcementClient.listAllAnnouncements.useGatedQuery();
+  const { refetch } = announcementsQuery;
+  // Ready data only: the QueryBoundary below owns the denied / error ladder.
+  const announcementsData = readyData(announcementsQuery);
 
   const deleteMutation = announcementClient.deleteAnnouncement.useMutation({
+    toast: { ok: "Announcement deleted", fail: "Failed to delete announcement" },
     onSuccess: () => {
-      toast.success("Announcement deleted");
       void refetch();
-      setDeleteId(undefined);
-    },
-    onError: (error) => {
-      toastError(toast, "Failed to delete announcement", error);
     },
   });
 
   const reorderMutation = announcementClient.reorderAnnouncements.useMutation({
-    onError: (error) => {
-      toastError(toast, "Failed to reorder announcements", error);
+    toast: { fail: "Failed to reorder announcements" },
+    onError: () => {
       // Revert the optimistic order back to the server's source of truth.
       void refetch();
     },
@@ -584,9 +571,15 @@ const AnnouncementManageContent: React.FC = () => {
     setEditorOpen(true);
   };
 
-  const handleDelete = () => {
-    if (!deleteId) return;
-    deleteMutation.mutate({ id: deleteId });
+  const handleDelete = async (id: string) => {
+    const confirmed = await confirm({
+      title: "Delete announcement",
+      description:
+        "Are you sure you want to delete this announcement? This action cannot be undone.",
+      confirmLabel: "Delete",
+      variant: "danger",
+    });
+    if (confirmed) deleteMutation.mutate({ id });
   };
 
   const handleSave = () => {
@@ -607,7 +600,7 @@ const AnnouncementManageContent: React.FC = () => {
     {
       id: "order",
       header: "Order",
-      headClassName: "w-28",
+      width: "7rem",
       sortValue: (a) => indexById.get(a.id) ?? 0,
       cell: (a) => {
         const index = indexById.get(a.id) ?? 0;
@@ -628,20 +621,9 @@ const AnnouncementManageContent: React.FC = () => {
       sortValue: (a) => a.title,
       searchValue: (a) => a.title,
       cell: (a) => (
-        <div className="flex items-center gap-2">
-          {/* Severity, not lifecycle: the row's hue answers "how loud is this
-              announcement". Its lifecycle is stated in the Status column. */}
-          <span
-            className={cn(
-              "size-1.5 shrink-0 rounded-full",
-              toneStyles[severityToTone(a.severity)].dot,
-            )}
-            aria-hidden
-          />
-          <p className="max-w-xs truncate font-medium text-foreground">
-            {a.title}
-          </p>
-        </div>
+        <p className="max-w-xs truncate font-medium text-foreground">
+          {a.title}
+        </p>
       ),
     },
     {
@@ -662,7 +644,7 @@ const AnnouncementManageContent: React.FC = () => {
       // announcement's window opens and closes.
       filterValue: (a) => getAnnouncementStatus(a),
       filterOptions: STATUS_FILTER_OPTIONS,
-      cell: (a) => <StatusBadge announcement={a} />,
+      cell: (a) => <LifecycleBadge announcement={a} />,
     },
     {
       id: "display",
@@ -696,7 +678,7 @@ const AnnouncementManageContent: React.FC = () => {
     {
       id: "actions",
       header: "Actions",
-      headClassName: "w-24",
+      width: "6rem",
       // The only deliberately unsortable column: an action cluster has no value
       // to order by. Reordering moved out to the "Order" column.
       cell: (a) => (
@@ -710,171 +692,154 @@ const AnnouncementManageContent: React.FC = () => {
             icon={Trash2}
             label="Delete announcement"
             tone="destructive"
-            onClick={() => setDeleteId(a.id)}
+            onClick={() => void handleDelete(a.id)}
           />
         </RowActions>
       ),
     },
   ];
 
+  // The header carries "New announcement"; while the list is empty the empty
+  // state's own call to action replaces it (SettingsPageLayout hides the header
+  // copy), so a create button shows once.
+  const listIsEmpty =
+    announcementsQuery.state === "ready" && announcements.length === 0;
+  const createAction = (
+    <Tip
+      plugin={announcementPluginMetadata}
+      id="create"
+      gate={{ procedure: announcementContract.createAnnouncement }}
+      title="Broadcast portal-wide"
+      description="An announcement is a top-of-portal banner - different from incidents (which are about specific systems) and notifications (which target subscribers). Use them for planned maintenance windows users should know about, new feature rollouts, or important policy changes."
+      side="bottom"
+      align="end"
+    >
+      <Button onClick={handleCreate}>
+        <Plus className="h-4 w-4 mr-2" />
+        New announcement
+      </Button>
+    </Tip>
+  );
+
   return (
-    <PageLayout
-      title="Announcement Management"
-      subtitle="Create and manage portal announcements for your users"
-      icon={Megaphone}
+    <SettingsPageLayout
+      title="Announcements"
+      description="Banners and messages shown to everyone in your organization."
       loading={accessLoading}
       allowed={canManage}
-      actions={
-        <Tip
-          plugin={announcementPluginMetadata}
-          id="create"
-          title="Broadcast portal-wide"
-          description="An announcement is a top-of-portal banner - different from incidents (which are about specific systems) and notifications (which target subscribers). Use them for planned maintenance windows users should know about, new feature rollouts, or important policy changes."
-          side="bottom"
-          align="end"
-        >
-          <Button onClick={handleCreate}>
-            <Plus className="h-4 w-4 mr-2" />
-            New Announcement
-          </Button>
-        </Tip>
-      }
+      actions={createAction}
+      emptyStateOwnsActions={listIsEmpty}
     >
-      {!isLoading &&
-      !announcementsQuery.isError &&
-      announcements.length > 0 ? (
+      {announcementsQuery.state === "ready" && announcements.length > 0 ? (
         <AnnouncementStatSummary announcements={announcements} />
       ) : null}
 
-      <Card>
-        <CardHeader className="border-b border-border">
-          <div className="flex items-center gap-2">
-            <Megaphone className="h-5 w-5 text-muted-foreground" />
-            <CardTitle>Announcements</CardTitle>
-          </div>
-        </CardHeader>
-        <CardContent className="p-0">
-          {isLoading ? (
-            <div className="p-12 flex justify-center">
-              <LoadingSpinner />
-            </div>
-          ) : announcementsQuery.isError ? (
-            <div className="p-4">
-              <QueryErrorState
-                error={announcementsQuery.error}
-                onRetry={() => void announcementsQuery.refetch()}
-                resource="announcements"
+      <SettingsSection
+        id="announcements"
+        title="Announcements"
+        description="Create, schedule, order and remove announcements. The order here is the order users see."
+      >
+        <QueryBoundary
+          query={announcementsQuery}
+          resource="announcements"
+          loading={<div className="p-12 flex justify-center">
+            <LoadingSpinner />
+          </div>}
+          empty={<EmptyState
+            icon={<Megaphone className="size-10" />}
+            title="No announcements yet"
+            description="Announcements appear at the top of the portal and let you broadcast information to anyone using Checkstack - planned downtime, new features, or status updates that don't fit the incident model."
+            steps={[
+              "Click “New announcement” and write a short, clear title.",
+              "Pick a severity (info, warning, critical) - this controls colour and prominence.",
+              "Choose visibility (everyone, or signed-in users only) and where it shows (banner, dashboard or both).",
+            ]}
+            actions={createAction}
+          />}
+          isEmpty={() => announcements.length === 0}
+        >
+          {() => (<DataTable
+            data={listedAnnouncements}
+            columns={columns}
+            getRowId={(a) => a.id}
+            // Search and the three filterable columns are the table's own;
+            // the page only reads the state (from the URL) to gate reordering.
+            filters={filters.state}
+            onFiltersChange={filters.setState}
+            onClearFilters={filters.clear}
+            searchPlaceholder="Search titles..."
+            // Nested inside the opaque SettingsSection, so the default
+            // bg-card surface would create a panel-in-panel; the section
+            // already provides the opaque background.
+            surface={false}
+            // Shown when the facets exclude every row. The "no announcements
+            // at all" case is handled above, before the table renders, so this
+            // table deliberately declares NO `emptyState` - declaring one
+            // would win over this branch once filters empty the row set.
+            noResultsState={
+              <EmptyState
+                icon={<Megaphone className="size-10" />}
+                title="No announcements match your filters"
+                description="Nothing in this list matches the current search and filter combination."
+                actions={
+                  <Button variant="secondary" onClick={filters.clear}>
+                    Clear filters
+                  </Button>
+                }
               />
-            </div>
-          ) : announcements.length === 0 ? (
-            <EmptyState
-              icon={<Megaphone className="size-10" />}
-              title="No announcements yet"
-              description="Announcements appear at the top of the portal and let you broadcast information to anyone using Checkstack - planned downtime, new features, or status updates that don't fit the incident model."
-              steps={[
-                "Click “New Announcement” and write a short, clear title.",
-                "Pick a severity (info, warning, critical) - this controls colour and prominence.",
-                "Choose visibility: public, signed-in users only, or specific roles.",
-              ]}
-              actions={
-                <Button onClick={handleCreate}>
-                  <Plus className="h-4 w-4 mr-2" />
-                  Create your first announcement
-                </Button>
-              }
-            />
-          ) : (
-            <DataTable
-              data={listedAnnouncements}
-              columns={columns}
-              getRowId={(a) => a.id}
-              // Search and the three filterable columns are the table's own;
-              // the page only reads the state (from the URL) to gate reordering.
-              filters={filters.state}
-              onFiltersChange={filters.setState}
-              onClearFilters={filters.clear}
-              searchPlaceholder="Search titles..."
-              // Nested inside the page's opaque Card, so the default bg-card
-              // surface would create a panel-in-panel; the enclosing Card
-              // already provides the opaque background.
-              surface={false}
-              // Shown when the facets exclude every row. The "no announcements
-              // at all" case is handled above, before the table renders, so this
-              // table deliberately declares NO `emptyState` - declaring one
-              // would win over this branch once filters empty the row set.
-              noResultsState={
-                <EmptyState
-                  icon={<Megaphone className="size-10" />}
-                  title="No announcements match your filters"
-                  description="Nothing in this list matches the current search and filter combination."
-                  actions={
-                    <Button variant="outline" onClick={filters.clear}>
-                      Clear filters
-                    </Button>
-                  }
-                />
-              }
-              getRowProps={() => ({
-                className: "transition-colors hover:bg-surface-inset",
-              })}
-              renderMobileCard={(a) => {
-                const index = indexById.get(a.id) ?? 0;
-                return (
-                  <div className="relative overflow-hidden rounded-[var(--d-card-r)] border border-border/70 bg-gradient-to-b from-surface-2 to-surface p-[var(--d-pad)] shadow-[0_1px_2px_hsl(var(--foreground)/0.04),0_10px_30px_-14px_hsl(var(--foreground)/0.12)]">
-                    {/* Severity-toned, matching the desktop row's leading dot. */}
-                    <span
-                      className={cn(
-                        "absolute inset-y-0 left-0 w-1",
-                        toneStyles[severityToTone(a.severity)].accent,
-                      )}
-                      aria-hidden
-                    />
-                    <div className="flex items-start justify-between gap-2 pl-2">
-                      <p className="min-w-0 truncate font-medium text-foreground">
-                        {a.title}
-                      </p>
-                      <StatusBadge announcement={a} />
-                    </div>
-                    <div className="mt-2 flex flex-wrap items-center gap-2 pl-2">
-                      <SeverityBadge severity={a.severity} />
-                      <DisplayModeIcon mode={a.displayMode} />
-                      <VisibilityIcon visibility={a.visibility} />
-                      <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
-                        <Clock className="h-3 w-3" />
-                        {formatDistanceToNow(new Date(a.createdAt), {
-                          addSuffix: true,
-                        })}
-                      </span>
-                    </div>
-                    <div className="mt-3 flex items-center justify-end gap-1 pl-2">
-                      <ReorderControls
-                        index={index}
-                        count={listedAnnouncements.length}
-                        disabled={reorderDisabled}
-                        filtered={filters.active}
-                        onMove={(direction) => handleMove(index, direction)}
-                      />
-                      <RowActions>
-                        <RowAction
-                          icon={Edit2}
-                          label="Edit announcement"
-                          onClick={() => handleEdit(a)}
-                        />
-                        <RowAction
-                          icon={Trash2}
-                          label="Delete announcement"
-                          tone="destructive"
-                          onClick={() => setDeleteId(a.id)}
-                        />
-                      </RowActions>
-                    </div>
+            }
+            getRowProps={() => ({
+              className: "transition-colors hover:bg-surface-inset",
+            })}
+            renderMobileCard={(a) => {
+              const index = indexById.get(a.id) ?? 0;
+              return (
+                <div className="rounded-lg border border-border bg-card p-[var(--d-pad)]">
+                  <div className="flex items-start justify-between gap-2">
+                    <p className="min-w-0 truncate font-medium text-foreground">
+                      {a.title}
+                    </p>
+                    <LifecycleBadge announcement={a} />
                   </div>
-                );
-              }}
-            />
-          )}
-        </CardContent>
-      </Card>
+                  <div className="mt-2 flex flex-wrap items-center gap-2">
+                    <SeverityBadge severity={a.severity} />
+                    <DisplayModeIcon mode={a.displayMode} />
+                    <VisibilityIcon visibility={a.visibility} />
+                    <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
+                      <Clock className="h-3 w-3" />
+                      {formatDistanceToNow(new Date(a.createdAt), {
+                        addSuffix: true,
+                      })}
+                    </span>
+                  </div>
+                  <div className="mt-3 flex items-center justify-end gap-1">
+                    <ReorderControls
+                      index={index}
+                      count={listedAnnouncements.length}
+                      disabled={reorderDisabled}
+                      filtered={filters.active}
+                      onMove={(direction) => handleMove(index, direction)}
+                    />
+                    <RowActions>
+                      <RowAction
+                        icon={Edit2}
+                        label="Edit announcement"
+                        onClick={() => handleEdit(a)}
+                      />
+                      <RowAction
+                        icon={Trash2}
+                        label="Delete announcement"
+                        tone="destructive"
+                        onClick={() => void handleDelete(a.id)}
+                      />
+                    </RowActions>
+                  </div>
+                </div>
+              );
+            }}
+          />)}
+        </QueryBoundary>
+      </SettingsSection>
 
       <AnnouncementEditor
         open={editorOpen}
@@ -882,18 +847,7 @@ const AnnouncementManageContent: React.FC = () => {
         announcement={editingAnnouncement}
         onSave={handleSave}
       />
-
-      <ConfirmationModal
-        isOpen={!!deleteId}
-        onClose={() => setDeleteId(undefined)}
-        title="Delete Announcement"
-        message="Are you sure you want to delete this announcement? This action cannot be undone."
-        confirmText="Delete"
-        variant="danger"
-        onConfirm={handleDelete}
-        isLoading={deleteMutation.isPending}
-      />
-    </PageLayout>
+    </SettingsPageLayout>
   );
 };
 

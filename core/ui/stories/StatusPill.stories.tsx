@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react";
 import { StatusPill } from "../src/components/StatusPill";
-import type { StatusPillTone } from "../src/components/status-tone";
+import type { StatusOrNeutral } from "@checkstack/common";
 
 const meta: Meta = {
   title: "Components/Data/StatusPill",
@@ -10,18 +10,26 @@ const meta: Meta = {
 export default meta;
 type Story = StoryObj;
 
-const TONES: StatusPillTone[] = ["ok", "warn", "down", "info", "unknown"];
+const STATUSES: StatusOrNeutral[] = [
+  "up",
+  "degraded",
+  "down",
+  "maintenance",
+  "nodata",
+  "paused",
+  "neutral",
+];
 
 /**
- * One pill for every status surface. Multi-encoded by design: hue AND a leading
- * dot AND the text label, so it never reads by colour alone.
+ * One pill for every status surface. Porcelain: a status glyph AND the word,
+ * no tint and no dot, so it never reads by colour alone.
  */
-export const Tones: Story = {
+export const Statuses: Story = {
   render: () => (
     <div className="flex flex-wrap items-center gap-2">
-      {TONES.map((tone) => (
-        <StatusPill key={tone} tone={tone}>
-          {tone}
+      {STATUSES.map((status) => (
+        <StatusPill key={status} status={status}>
+          {status}
         </StatusPill>
       ))}
     </div>
@@ -29,7 +37,7 @@ export const Tones: Story = {
 };
 
 /**
- * `tone="neutral"` is for a state that deliberately carries NO hue, read from
+ * `status="neutral"` is for a state that deliberately carries NO hue, read from
  * its label alone. Use it when the row already spends its colour on a more
  * important dimension - an incident's lifecycle is neutral because its SEVERITY
  * owns the row's hue. It drops the dot: with no hue to encode, a grey dot adds
@@ -38,8 +46,8 @@ export const Tones: Story = {
 export const Neutral: Story = {
   render: () => (
     <div className="flex flex-wrap items-center gap-2">
-      <StatusPill tone="down">Major</StatusPill>
-      <StatusPill tone="neutral">Investigating</StatusPill>
+      <StatusPill status="down">Major</StatusPill>
+      <StatusPill status="neutral">Investigating</StatusPill>
     </div>
   ),
 };
@@ -48,11 +56,11 @@ export const Neutral: Story = {
 export const Sizes: Story = {
   render: () => (
     <div className="flex flex-wrap items-center gap-2">
-      <StatusPill tone="ok">Default</StatusPill>
-      <StatusPill tone="ok" size="sm">
+      <StatusPill status="up">Default</StatusPill>
+      <StatusPill status="up" size="sm">
         Small
       </StatusPill>
-      <StatusPill tone="neutral" size="sm">
+      <StatusPill status="neutral" size="sm">
         Small neutral
       </StatusPill>
     </div>

@@ -1,12 +1,15 @@
-import { createFrontendPlugin, NavGroups } from "@checkstack/frontend-api";
-import { MonitorCheck } from "lucide-react";
+import React from "react";
+import { createFrontendPlugin } from "@checkstack/frontend-api";
+import { PUBLIC_GATE } from "@checkstack/common";
 import {
   pluginMetadata,
   statusPageRoutes,
   statusPublicRoutes,
-  statusPageAccess,
-  statusPageResourceTypes,
+  statusPageContract,
+  defineStatusWidgetEditorPart,
+  eventFeedScopeEditorPart,
 } from "@checkstack/status-page-common";
+import { statusPageTourContribution } from "@checkstack/status-page-common";
 
 // Re-exported for the separate custom-domain public bundle (core/frontend's
 // public-app), which renders the page WITHOUT the admin app or its router,
@@ -25,8 +28,25 @@ export {
   type LoadRendererRemotes,
 } from "./remote-renderers";
 
+/** The event-feed scope tree, loaded with the builder that renders it. */
+const EventFeedScopeEditor = React.lazy(() =>
+  import("./components/EventFeedScopeEditor").then((m) => ({
+    default: m.EventFeedScopeEditor,
+  })),
+);
+
 export default createFrontendPlugin({
   metadata: pluginMetadata,
+  tour: { contribution: statusPageTourContribution },
+  extensions: [
+    // The scope tree of the event-feed widgets (incidents, maintenance, and
+    // any widget built on `eventFeedWidgetConfigSchema`).
+    defineStatusWidgetEditorPart({
+      id: "statuspage.event-feed-scope.editor",
+      part: eventFeedScopeEditorPart,
+      component: EventFeedScopeEditor,
+    }),
+  ],
   routes: [
     {
       route: statusPageRoutes.routes.list,
@@ -34,9 +54,9 @@ export default createFrontendPlugin({
         import("./pages/StatusPagesListPage").then((m) => ({
           default: m.StatusPagesListPage,
         })),
-      title: "Status pages",
-      accessRule: statusPageAccess.page.read,
-      nav: { group: NavGroups.response, order: 2, icon: MonitorCheck, label: "Status pages" },
+      // `listStatusPages` post-filters by the caller's grants (`listFilter`), so a
+      // team grant on a page opens the list without the global read rule.
+      gate: { procedure: statusPageContract.listStatusPages },
     },
     {
       route: statusPageRoutes.routes.builder,
@@ -44,11 +64,9 @@ export default createFrontendPlugin({
         import("./pages/StatusPageBuilderPage").then((m) => ({
           default: m.StatusPageBuilderPage,
         })),
-      title: "Status page builder",
-      accessRule: statusPageAccess.page.manage,
       // Team-scoped: creating/managing a status page via a team unlocks the
       // builder even without the global manage rule.
-      manageCapability: { objectType: statusPageResourceTypes.page },
+      gate: { procedure: statusPageContract.updateStatusPage },
     },
     {
       // PUBLIC: no access rule -> renders for anonymous visitors. `standalone`
@@ -60,8 +78,8 @@ export default createFrontendPlugin({
         import("./pages/PublicStatusPage").then((m) => ({
           default: m.PublicStatusPage,
         })),
-      title: "Status",
-      standalone: true,
+      gate: PUBLIC_GATE,
+      chrome: "none",
     },
     {
       // PUBLIC incident detail page (linked from the incidents widget). Gated
@@ -71,8 +89,8 @@ export default createFrontendPlugin({
         import("./pages/PublicEventDetailPage").then((m) => ({
           default: m.PublicIncidentDetailPage,
         })),
-      title: "Incident",
-      standalone: true,
+      gate: PUBLIC_GATE,
+      chrome: "none",
     },
     {
       // PUBLIC maintenance detail page.
@@ -81,8 +99,8 @@ export default createFrontendPlugin({
         import("./pages/PublicEventDetailPage").then((m) => ({
           default: m.PublicMaintenanceDetailPage,
         })),
-      title: "Maintenance",
-      standalone: true,
+      gate: PUBLIC_GATE,
+      chrome: "none",
     },
   ],
 });

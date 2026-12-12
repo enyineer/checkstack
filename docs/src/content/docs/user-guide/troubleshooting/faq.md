@@ -7,11 +7,17 @@ This page collects the questions that come up most often when running Checkstack
 
 ## Are incidents auto-created?
 
-**Not by default.** Checkstack does not open an incident on its own when a health check fails. Out of the box, a failing check produces an unhealthy status and, depending on your subscriptions, a notification - but the platform leaves the decision of "is this incident-worthy?" to a human.
+**Not by default.** Checkstack does not open an incident on its own when a health check fails. Out of the box, a failing check produces an unhealthy status and, depending on what people follow, a notification - but the platform leaves the decision of "is this incident-worthy?" to a human.
 
 The rationale: unconditional auto-creation produces noise. The platform's job is to surface the failing state; whether that warrants an incident timeline, an SLA breach, or a public status update is a judgement call.
 
 **You can opt in through automation.** Checkstack ships an `incident.create` automation action, so you can build an automation on health signals (for example `healthcheck.system_degraded` with a dwell window, or a flapping window) whose action opens an incident, and a follow-up automation that resolves it on recovery. Set `dedupe_open_for_system: true` to keep one open incident per system. Nothing is seeded for you; you build exactly the rules you want. See [Build auto-incident automations](/checkstack/user-guide/guides/customise-auto-incident/) and [Automations](/checkstack/user-guide/concepts/automations/).
+
+## Where did my notification subscriptions go?
+
+They became **follows**. Instead of subscribing to a system or group per notification type, you use the **Follow** button wherever something is shown: a system, a group, an incident, a maintenance window, a health check, a satellite, or a list page to follow everything of one alert type. When you upgrade, every existing subscription becomes a follow automatically, so nobody gains or loses a notification.
+
+**Settings > Personal > Notifications > Following** (`/settings/notifications/subscriptions`, the same URL as before) lists everything you follow or muted. See [Notifications](/checkstack/user-guide/concepts/notifications/#who-gets-what-following).
 
 ## Can I use SQLite?
 
@@ -21,7 +27,7 @@ Any reachable Postgres 14+ instance works. The reference `docker-compose.yml` sh
 
 ## Can I run multiple replicas?
 
-**Yes, with caveats.** The platform is built for multi-instance operation: plugin installs, uninstalls, and config changes are broadcast across replicas; the queue and cache layers have multi-instance backends (BullMQ, Redis) you can swap to from the Infrastructure settings page.
+**Yes, with caveats.** The platform is built for multi-instance operation: plugin installs, uninstalls, and config changes are broadcast across replicas; the queue and cache layers have multi-instance backends (BullMQ, Redis) you can swap to from **Settings > Platform > Queue and cache** (`/settings/queue-and-cache`).
 
 To run more than one replica:
 
@@ -47,7 +53,7 @@ That's almost everything: every system, health check, incident, maintenance, int
 The two pieces you also need to keep:
 
 1. **Your `.env` file**, in particular `ENCRYPTION_MASTER_KEY`. Without it, every encrypted secret in the dump is unreadable.
-2. **The `runtime_plugins/` directory** if you want to skip the re-extract step on a fresh boot. It's not strictly required - the platform rebuilds it from `plugin_artifacts` on startup - but having it speeds up first boot after a restore.
+2. **The `runtime_plugins/` directory** (or the folder `CHECKSTACK_RUNTIME_PLUGINS_DIR` names) if you want to skip the re-extract step on a fresh boot. It's not strictly required - the platform rebuilds it from `plugin_artifacts` on startup - but having it speeds up first boot after a restore.
 
 To restore:
 
@@ -60,16 +66,16 @@ Start the container with the same `ENCRYPTION_MASTER_KEY` and `BETTER_AUTH_SECRE
 
 ## What happens to my data if I uninstall a plugin?
 
-By default, **nothing destructive**. The uninstall preview screen shows two opt-in toggles:
+By default, **nothing destructive**. The uninstall dialog shows two opt-in checkboxes:
 
-- **Delete schema** - drops the plugin's Postgres schema (`plugin_<id>`) and all its tables. Off by default.
-- **Delete configs** - removes the plugin's rows from `plugin_configs`. Off by default.
+- **Drop Postgres schema(s)** - drops the plugin's Postgres schema (`plugin_<id>`) and all its tables. Off by default.
+- **Delete plugin configurations** - removes the plugin's rows from `plugin_configs`. Off by default.
 
 If you leave both off, you can re-install the same plugin later and pick up where you left off.
 
-If you tick "Delete schema", the data is gone (`DROP SCHEMA ... CASCADE`). Take a Postgres backup first.
+If you tick **Drop Postgres schema(s)**, the data is gone (`DROP SCHEMA ... CASCADE`). Take a Postgres backup first.
 
-Plugins that other installed plugins depend on cannot be uninstalled in isolation. The preview screen shows dependents and asks you whether to cascade the uninstall. See [Plugin troubleshooting](/checkstack/user-guide/troubleshooting/plugins/#uninstall-behaviour).
+Plugins that other installed plugins depend on cannot be uninstalled in isolation. The uninstall dialog lists dependents and asks you whether to cascade the uninstall. See [Plugin troubleshooting](/checkstack/user-guide/troubleshooting/plugins/#uninstall-behaviour).
 
 ## Where are my secrets stored?
 
@@ -82,17 +88,17 @@ For generation, rotation, and the contract guarantees see [Secret encryption](/c
 From the UI:
 
 1. Sign in as the admin.
-2. Open **Settings -> Profile**.
-3. Use the **Change password** action and supply the old + new password.
+2. Open **Settings > Personal > Profile** and its **Password** tab (`/settings/profile/password`).
+3. Use the **Change password** form and supply the old + new password.
 
 For a forgotten admin password where you're the only admin: if you have the credential auth strategy enabled, use **Forgot password** on the login page; the reset link is dispatched through your configured notification strategy. If you can't get the reset email out (no notification plugin yet), you'll need to reset the user record directly in Postgres - the user table is `auth_user`, the credential rows are in `auth_account`. Restart the container after editing so cached sessions are dropped.
 
 ## How do I disable a compromised user?
 
-1. Open **Settings -> Authentication -> Users**.
+1. Open **Settings > Organization > Teams and access > Users** (`/settings/access/users`).
 2. Find the user and use the **Delete user** action. Deleting removes their access rules everywhere and invalidates their sessions.
 
-If you only want to lock them out temporarily without losing their team memberships, remove them from every team they belong to (in the Teams tab). They keep the row but lose all access.
+If you only want to lock them out temporarily without losing their team memberships, remove them from every team they belong to (**Settings > Organization > Teams and access > Teams**). They keep the row but lose all access.
 
 Either way, rotate `BETTER_AUTH_SECRET` if you suspect their session cookie was lifted - rotating the secret invalidates every cookie in flight, not just theirs.
 
@@ -114,7 +120,7 @@ The platform itself does not phone home. The only outbound calls are made by:
 - **Integration connections** - when an automation action calls out (Jira, Teams, Webex, webhooks, ...).
 - **Notification plugins** - when a notification fires.
 
-Everything else is purely internal. You can run a fully offline install by pre-loading plugin tarballs via the **Tarball upload** tab in the Plugin Manager.
+Everything else is purely internal. You can run a fully offline install by pre-loading plugin tarballs via the **Tarball upload** tab of **Settings > Platform > Plugins > Install plugin**.
 
 ## Do I need TLS in front of Checkstack?
 

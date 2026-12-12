@@ -1,3 +1,4 @@
+import { isRuleGranted } from "@checkstack/common";
 import type { AuthUser } from "@checkstack/backend-api";
 import type { AiTransport } from "@checkstack/ai-common";
 import type { RegisteredAiTool } from "./tool-registry";
@@ -20,6 +21,22 @@ import type { AiToolRegistry } from "./tool-registry";
  * tool set matches exactly what the principal could invoke in the UI.
  */
 export interface AiToolResolver {
+  /**
+   * Async twin of {@link AiToolResolver.resolveTools} that ALSO offers a tool to
+   * a caller who lacks the global rule but holds a team grant that authorizes
+   * the procedure (the verdict the frontend's `useProcedureAccess` reaches).
+   * Every production call site uses this one; the sync form is global-only.
+   */
+  resolveToolsAsync(
+    principal: AuthUser,
+    options?: { transport?: AiTransport },
+  ): Promise<RegisteredAiTool[]>;
+  /** Async twin of {@link AiToolResolver.isAllowed}, team-grant aware. */
+  isAllowedAsync(args: {
+    principal: AuthUser;
+    tool: RegisteredAiTool;
+    transport?: AiTransport;
+  }): Promise<boolean>;
   /**
    * The tools `principal` may see. When `transport` is given, tools restricted
    * to other transports are filtered out.
@@ -65,10 +82,8 @@ export function principalSatisfiesRules({
   principalAccessRules: readonly string[];
   requiredAccessRules: readonly string[];
 }): boolean {
-  return requiredAccessRules.every(
-    (rule) =>
-      principalAccessRules.includes("*") ||
-      principalAccessRules.includes(rule),
+  return requiredAccessRules.every((rule) =>
+    isRuleGranted({ granted: principalAccessRules, rule }),
   );
 }
 
@@ -95,12 +110,117 @@ export function isToolAllowed({
   });
 }
 
+/** Reads whether a caller holds a team grant of a resource type. */
+export interface TeamGrantLookup {
+  hasTypeGrant(args: {
+    userId: string;
+    userType: "user" | "application";
+    objectType: string;
+    action: "read" | "operate" | "manage";
+  }): Promise<boolean>;
+}
+
+/**
+ * Pure decision for a team-scopable tool: allowed when the only rule the caller
+ * lacks globally is the tool's gate rule AND they hold the gating team grant (or
+ * the gate's own rule globally, for a `parent` gate).
+ */
+export async function isAllowedByTeamGrant({
+  principal,
+  tool,
+  hasTypeGrant,
+}: {
+  principal: AuthUser;
+  tool: RegisteredAiTool;
+  hasTypeGrant: (args: {
+    objectType: string;
+    action: "read" | "operate" | "manage";
+  }) => Promise<boolean>;
+}): Promise<boolean> {
+  if (principal.type !== "user" && principal.type !== "application") {
+    return false;
+  }
+  const held = principal.accessRules ?? [];
+  const missing = tool.requiredAccessRules.filter(
+    (rule) => !principalSatisfiesRules({
+      principalAccessRules: held,
+      requiredAccessRules: [rule],
+    }),
+  );
+  if (missing.length === 0) return true;
+  const gate = tool.teamGate;
+  if (!gate) return false;
+  // Only the gate's rule may be covered by a grant; any other rule is global.
+  if (missing.length !== 1 || missing[0] !== tool.requiredAccessRules[0]) {
+    return false;
+  }
+  if (
+    principalSatisfiesRules({
+      principalAccessRules: held,
+      requiredAccessRules: [gate.ruleId],
+    })
+  ) {
+    return true;
+  }
+  return hasTypeGrant({ objectType: gate.objectType, action: gate.action });
+}
+
 export function createAiToolResolver({
   registry,
+  getTeamGrants,
 }: {
   registry: AiToolRegistry;
+  /** Late-bound (the auth service resolves in init); absent means global-only. */
+  getTeamGrants?: () => TeamGrantLookup | undefined;
 }): AiToolResolver {
+  const allowedAsync = async ({
+    principal,
+    tool,
+    transport,
+    memo,
+  }: {
+    principal: AuthUser;
+    tool: RegisteredAiTool;
+    transport?: AiTransport;
+    memo: Map<string, Promise<boolean>>;
+  }): Promise<boolean> => {
+    if (isToolAllowed({ principal, tool, transport })) return true;
+    if (transport && !isToolOnTransport({ tool, transport })) return false;
+    const lookup = getTeamGrants?.();
+    if (!lookup || !tool.teamGate) return false;
+    if (principal.type !== "user" && principal.type !== "application") {
+      return false;
+    }
+    const { id: userId, type: userType } = principal;
+    return isAllowedByTeamGrant({
+      principal,
+      tool,
+      hasTypeGrant: ({ objectType, action }) => {
+        const key = `${objectType}:${action}`;
+        let pending = memo.get(key);
+        if (!pending) {
+          pending = lookup
+            .hasTypeGrant({ userId, userType, objectType, action })
+            .catch(() => false);
+          memo.set(key, pending);
+        }
+        return pending;
+      },
+    });
+  };
   return {
+    isAllowedAsync: ({ principal, tool, transport }) =>
+      allowedAsync({ principal, tool, transport, memo: new Map() }),
+    async resolveToolsAsync(principal, options) {
+      const memo = new Map<string, Promise<boolean>>();
+      const tools = registry.getTools();
+      const verdicts = await Promise.all(
+        tools.map((tool) =>
+          allowedAsync({ principal, tool, transport: options?.transport, memo }),
+        ),
+      );
+      return tools.filter((_, index) => verdicts[index]);
+    },
     isAllowed: isToolAllowed,
     resolveTools(principal, options): RegisteredAiTool[] {
       return registry

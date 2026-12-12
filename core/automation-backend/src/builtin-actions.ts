@@ -16,53 +16,96 @@
  *     even on a minimal install where the notification integration
  *     plugin hasn't been added.
  */
+import { defineAction, defineArtifactType } from "./action-types";
 import { z } from "zod";
-import { configString, Versioned } from "@checkstack/backend-api";
+import { configString, Versioned, withConfigMeta } from "@checkstack/backend-api";
 import { AUTH_USER_OPTIONS_RESOLVER } from "@checkstack/auth-common";
 import { extractErrorMessage } from "@checkstack/common";
 import { NotificationApi } from "@checkstack/notification-common";
 
-import type { ActionDefinition } from "./action-types";
+import { dryRunPlan, dryRunProblems } from "./dry-run";
 
 // ─── log ───────────────────────────────────────────────────────────────
 
 const logConfigSchema = z.object({
-  message: z.string().min(1).describe("Message to write to the run log"),
+  message: configString({
+    "x-help": {
+      summary: "The line written to the run log when this step runs.",
+      details:
+        "Use {{ }} templates to record live values, which makes the log useful when you read a run later.",
+      example: "Incident {{ trigger.payload.title }} is {{ trigger.payload.severity }}",
+    },
+  })
+    .min(1)
+    .max(10_000)
+    .describe("Message to write to the run log"),
   level: z
     .enum(["debug", "info", "warn", "error"])
     .default("info")
     .describe("Log level — surfaces with the same severity in the run-detail UI"),
 });
 
-export type LogConfig = z.infer<typeof logConfigSchema>;
-
-export const logAction: ActionDefinition<LogConfig, undefined> = {
+export const logAction = defineAction({
   id: "log",
-  displayName: "Log Message",
+  label: "Log message",
   description: "Write a single line to the automation run's log",
   category: "Built-in",
   icon: "FileText",
   config: new Versioned({ version: 1, schema: logConfigSchema }),
+  // Writing to the run log is the only effect; a dry run states it instead.
+  dryRun: async ({ config }) =>
+    dryRunPlan({
+      summary: `Would write a ${config.level} line to the run log.`,
+      payload: { level: config.level, message: config.message },
+      externalId: `would log (${config.level}): ${config.message}`,
+    }),
   execute: async ({ config, logger }) => {
     logger[config.level](`[automation.log] ${config.message}`);
     return { success: true };
   },
-};
+});
 
 // ─── notify_user ───────────────────────────────────────────────────────
 
+const NOTIFY_USER_ID_HELP = {
+  summary: "The person who receives the notification.",
+  details:
+    "Pick a user, or switch to a template to notify someone from the event, such as the person who caused it. The value must be a user id, not an email address or a name.",
+  example: "{{ trigger.actor.id }}",
+};
+
+const NOTIFY_BODY_HELP = {
+  summary: "The message text, written in markdown.",
+  details:
+    "Use {{ }} templates to include details from the event so the reader does not have to open Checkstack to understand it.",
+  example: "**{{ trigger.payload.title }}** is now {{ trigger.payload.status }}.",
+};
+
+const NOTIFY_IMPORTANCE_HELP = {
+  summary: "How urgent the notification is. Leave empty for info.",
+  details:
+    "Only critical is sent straight away during a user's quiet hours or digest schedule, and only when that user allows critical notifications to bypass them.",
+  example: "warning",
+};
+
 const notifyUserConfigSchema = z.object({
   userId: configString({
-    "x-options-resolver": AUTH_USER_OPTIONS_RESOLVER,
+    "x-options-resolver": AUTH_USER_OPTIONS_RESOLVER.id,
     "x-searchable": true,
+    "x-help": NOTIFY_USER_ID_HELP,
   })
     .min(1)
+    .max(200)
     .describe("The user to notify")
     .meta({ title: "User" }),
-  title: z.string().min(1).describe("Notification title"),
-  body: z.string().min(1).describe("Notification body (supports markdown)"),
-  importance: z
-    .enum(["info", "warning", "critical"])
+  title: z.string().min(1).max(500).describe("Notification title"),
+  body: configString({ "x-help": NOTIFY_BODY_HELP })
+    .min(1)
+    .max(20_000)
+    .describe("Notification body (supports markdown)"),
+  importance: withConfigMeta(z.enum(["info", "warning", "critical"]), {
+    "x-help": NOTIFY_IMPORTANCE_HELP,
+  })
     .optional()
     .describe("Severity; defaults to 'info'"),
 });
@@ -83,13 +126,13 @@ const notifyUserArtifactSchema = z.object({
 
 export type NotifyUserArtifact = z.infer<typeof notifyUserArtifactSchema>;
 
-export const notifyUserArtifactType = {
+export const notifyUserArtifactType = defineArtifactType({
   id: "notify_user_result",
-  displayName: "Notify User Result",
+  label: "Notify user result",
   description:
     "Per-strategy outcome from a built-in `notify_user` automation action",
   schema: notifyUserArtifactSchema,
-} as const;
+});
 
 /**
  * `notify_user` - send a transactional notification to a specific user.
@@ -99,28 +142,46 @@ export const notifyUserArtifactType = {
  * account therefore needs the `notification.send` access rule; without it the
  * call is refused exactly like any under-privileged caller (no god mode).
  */
-export const notifyUserAction: ActionDefinition<
-  NotifyUserConfig,
-  NotifyUserArtifact
-> = {
+/** The exact `sendTransactional` input; shared by `execute` and `dryRun`. */
+export function planNotifyUser({ config }: { config: NotifyUserConfig }) {
+  return {
+    userId: config.userId,
+    notification: {
+      title: config.title,
+      body: config.body,
+      importance: config.importance,
+    },
+  };
+}
+
+export const notifyUserAction = defineAction({
   id: "notify_user",
-  displayName: "Notify User",
+  label: "Notify user",
   description: "Send a transactional notification to a specific user",
   category: "Built-in",
   icon: "BellRing",
   config: new Versioned({ version: 1, schema: notifyUserConfigSchema }),
-  produces: "notify_user_result",
+  produces: notifyUserArtifactType,
+  // Sends nothing: reports who WOULD be notified so the inputs can be checked.
+  // The recipient's existence is not checked: the user directory is not
+  // readable by a service account, so a bad id only surfaces on a real send.
+  dryRun: async ({ config }) => {
+    if (config.userId.trim().length === 0) {
+      return dryRunProblems({ problems: ["No recipient: userId is empty."] });
+    }
+    return dryRunPlan({
+      summary: `Would notify user ${config.userId} ("${config.title}", ${config.importance ?? "info"}).`,
+      payload: planNotifyUser({ config }),
+      externalId: config.userId,
+      artifact: { userId: config.userId, deliveredCount: 0, results: [] },
+    });
+  },
   execute: async ({ config, logger, rpcClient }) => {
     const notificationClient = rpcClient.forPlugin(NotificationApi);
     try {
-      const result = await notificationClient.sendTransactional({
-        userId: config.userId,
-        notification: {
-          title: config.title,
-          body: config.body,
-          importance: config.importance,
-        },
-      });
+      const result = await notificationClient.sendTransactional(
+        planNotifyUser({ config }),
+      );
       logger.info(
         `notify_user → ${config.userId} (${result.deliveredCount} delivered)`,
       );
@@ -139,4 +200,4 @@ export const notifyUserAction: ActionDefinition<
       return { success: false, error: message };
     }
   },
-};
+});

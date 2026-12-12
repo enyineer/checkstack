@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from "react";
 import { ChevronDown, ChevronRight } from "lucide-react";
-import { cn } from "../../utils";
+import { countLabel } from "@checkstack/common";
+import { cn, focusRing } from "../../utils";
 import { usePerformance } from "../PerformanceProvider";
 import { VirtualList } from "../VirtualList";
 import {
@@ -138,12 +139,12 @@ export const TraceWaterfall: React.FC<TraceWaterfallProps> = ({
         className,
       )}
       role="group"
-      aria-label={`Trace waterfall, ${tree.spanCount} spans over ${formatMs(tree.totalMs)}`}
+      aria-label={`Trace waterfall, ${countLabel({ count: tree.spanCount, singular: "span" })} over ${formatMs(tree.totalMs)}`}
     >
       {/* Toolbar */}
       <div className="flex items-center justify-between gap-2 border-b px-3 py-1.5">
         <span className="text-xs text-muted-foreground tabular-nums">
-          {tree.spanCount} spans · {formatMs(tree.totalMs)}
+          {countLabel({ count: tree.spanCount, singular: "span" })} · {formatMs(tree.totalMs)}
         </span>
         {allParentIds.length > 0 && (
           <button
@@ -162,7 +163,7 @@ export const TraceWaterfall: React.FC<TraceWaterfallProps> = ({
         style={{ gridTemplateColumns: GRID_TEMPLATE }}
         aria-hidden
       >
-        <span className="pl-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+        <span className="pl-1 text-xs font-medium text-muted-foreground">
           Span
         </span>
         <div className="relative h-4">
@@ -184,7 +185,7 @@ export const TraceWaterfall: React.FC<TraceWaterfallProps> = ({
             </span>
           ))}
         </div>
-        <span className="pr-1 text-right text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+        <span className="pr-1 text-right text-xs font-medium text-muted-foreground">
           Duration
         </span>
       </div>
@@ -230,20 +231,11 @@ const TraceWaterfallRow: React.FC<TraceWaterfallRowProps> = ({
   const barColor = row.isError ? "hsl(var(--destructive))" : serviceFill(row.span.serviceName);
 
   return (
+    // The row itself is NOT a control (it holds the expand button, and a
+    // button must not contain another focusable control). Pointer users can
+    // click anywhere on the row; keyboard and AT users get the span-name button.
     <div
-      role={onSelect ? "button" : undefined}
-      tabIndex={onSelect ? 0 : undefined}
       onClick={onSelect ? () => onSelect(row.spanId) : undefined}
-      onKeyDown={
-        onSelect
-          ? (e) => {
-              if (e.key === "Enter" || e.key === " ") {
-                e.preventDefault();
-                onSelect(row.spanId);
-              }
-            }
-          : undefined
-      }
       className={cn(
         "grid items-center border-b border-border/40 px-2 text-sm",
         onSelect && "cursor-pointer hover:bg-surface-inset",
@@ -264,7 +256,8 @@ const TraceWaterfallRow: React.FC<TraceWaterfallRowProps> = ({
               onToggle(row.spanId);
             }}
             aria-label={row.collapsed ? "Expand" : "Collapse"}
-            className="flex h-4 w-4 shrink-0 items-center justify-center rounded-sm text-muted-foreground hover:bg-surface-inset hover:text-foreground"
+            aria-expanded={!row.collapsed}
+            className="flex h-6 w-6 shrink-0 items-center justify-center rounded-sm text-muted-foreground hover:bg-surface-inset hover:text-foreground"
           >
             {row.collapsed ? (
               <ChevronRight className="h-3.5 w-3.5" />
@@ -273,14 +266,23 @@ const TraceWaterfallRow: React.FC<TraceWaterfallRowProps> = ({
             )}
           </button>
         ) : (
-          <span className="h-4 w-4 shrink-0" aria-hidden />
+          <span className="h-6 w-6 shrink-0" aria-hidden />
         )}
         <span
           className="h-2.5 w-1 shrink-0 rounded-sm"
           style={{ backgroundColor: barColor }}
           aria-hidden
         />
-        <span className="min-w-0 truncate">
+        {onSelect ? (
+          <button
+            type="button"
+            aria-pressed={selected}
+            onClick={(e) => {
+              e.stopPropagation();
+              onSelect(row.spanId);
+            }}
+            className={cn(focusRing, "min-w-0 truncate rounded-sm text-left")}
+          >
           <span
             className={cn(
               "truncate font-medium",
@@ -294,7 +296,24 @@ const TraceWaterfallRow: React.FC<TraceWaterfallRowProps> = ({
               {row.span.serviceName}
             </span>
           )}
-        </span>
+          </button>
+        ) : (
+          <span className="min-w-0 truncate">
+          <span
+            className={cn(
+              "truncate font-medium",
+              row.isError ? "text-destructive" : "text-foreground",
+            )}
+          >
+            {row.span.name}
+          </span>
+          {row.span.serviceName && (
+            <span className="ml-1.5 truncate text-xs text-muted-foreground">
+              {row.span.serviceName}
+            </span>
+          )}
+          </span>
+        )}
       </div>
 
       {/* Bar lane on the shared time axis. */}

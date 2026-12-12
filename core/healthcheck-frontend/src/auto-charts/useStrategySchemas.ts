@@ -7,7 +7,7 @@
  */
 
 import { useEffect, useState } from "react";
-import { usePluginClient } from "@checkstack/frontend-api";
+import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import { HealthCheckApi } from "../api";
 
 interface StrategySchemas {
@@ -27,19 +27,33 @@ interface StrategySchemas {
 export function useStrategySchemas(strategyId: string): {
   schemas: StrategySchemas | undefined;
   loading: boolean;
+  /** A schema read failed: the grid shows an error, never "no charts". */
+  error: Error | undefined;
+  refetch: () => void;
 } {
   const healthCheckClient = usePluginClient(HealthCheckApi);
   const [schemas, setSchemas] = useState<StrategySchemas | undefined>();
   const [loading, setLoading] = useState(true);
 
-  // Fetch strategies with useQuery
-  const { data: strategies } = healthCheckClient.getStrategies.useQuery({});
-
-  // Fetch collectors with useQuery
-  const { data: collectors } = healthCheckClient.getCollectors.useQuery(
+  // Both reads are type-scoped on the health check type. Charts render on
+  // system pages for status readers who may hold no health check grant, so the
+  // reads go through the contract-derived gate: such a caller gets no schemas
+  // (and no loading spinner) instead of a guaranteed 403.
+  const strategiesQuery = healthCheckClient.getStrategies.useGatedQuery({});
+  const collectorsQuery = healthCheckClient.getCollectors.useGatedQuery(
     { strategyId },
     { enabled: !!strategyId },
   );
+  const strategies = readyData(strategiesQuery);
+  const collectors = readyData(collectorsQuery);
+  const denied =
+    strategiesQuery.state === "denied" || collectorsQuery.state === "denied";
+  const failed =
+    strategiesQuery.state === "error"
+      ? strategiesQuery
+      : collectorsQuery.state === "error"
+        ? collectorsQuery
+        : undefined;
 
   useEffect(() => {
     if (!strategies || !collectors) {
@@ -90,7 +104,14 @@ export function useStrategySchemas(strategyId: string): {
     setLoading(false);
   }, [strategies, collectors, strategyId]);
 
-  return { schemas, loading };
+  return {
+    schemas,
+    loading: loading && !denied && !failed,
+    error: failed?.state === "error" ? failed.error : undefined,
+    refetch: () => {
+      if (failed) void failed.refetch();
+    },
+  };
 }
 
 /**

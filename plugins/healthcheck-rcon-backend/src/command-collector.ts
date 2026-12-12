@@ -1,3 +1,4 @@
+import { defineCollectorResult } from "@checkstack/common";
 import {
   Versioned,
   z,
@@ -9,14 +10,18 @@ import {
   VersionedAggregated,
   aggregatedAverage,
   type InferAggregatedResult,
+  MAX_COMMAND_CHARS,
+  quoteInstanceValue,
 } from "@checkstack/backend-api";
 import {
   healthResultNumber,
   healthResultString,
   healthResultSchema,
 } from "@checkstack/healthcheck-common";
-import { pluginMetadata } from "./plugin-metadata";
-import type { RconTransportClient } from "@checkstack/healthcheck-rcon-common";
+import {
+  rconTransportPlugin,
+  type RconTransportClient,
+} from "@checkstack/healthcheck-rcon-common";
 
 // ============================================================================
 // CONFIGURATION SCHEMA
@@ -29,6 +34,7 @@ const commandConfigSchema = z.object({
   // `execute` because an empty render must not run as a successful command.
   command: configString({ "x-templatable": true })
     .min(1)
+    .max(MAX_COMMAND_CHARS)
     .describe(
       "RCON command to execute. Supports templating, e.g. {{ environment.command }}",
     ),
@@ -56,7 +62,7 @@ const commandResultSchema = healthResultSchema({
   }),
   executionTimeMs: healthResultNumber({
     "x-chart-type": "line",
-    "x-chart-label": "Execution Time",
+    "x-chart-label": "Execution time",
     "x-chart-unit": "ms",
     "x-anomaly-enabled": true,
     "x-anomaly-direction": "lower-is-better",
@@ -76,7 +82,7 @@ export type CommandResult = z.infer<typeof commandResultSchema>;
 const commandAggregatedFields = {
   avgExecutionTimeMs: aggregatedAverage({
     "x-chart-type": "line",
-    "x-chart-label": "Avg Execution Time",
+    "x-chart-label": "Avg execution time",
     "x-chart-unit": "ms",
     "x-anomaly-enabled": true,
     "x-anomaly-direction": "lower-is-better",
@@ -99,6 +105,15 @@ export type CommandAggregatedResult = InferAggregatedResult<
 // COMMAND COLLECTOR
 // ============================================================================
 
+/** What this result means to a user: assertable fields, default rules. */
+export const commandResultContract = defineCollectorResult({
+  schema: commandResultSchema,
+  assertable: {
+    response: { label: "Response", kind: "string" },
+    executionTimeMs: { label: "Execution time", kind: "duration", unit: "ms" },
+  },
+});
+
 /**
  * Generic RCON command collector.
  * Allows users to run arbitrary RCON commands as check items.
@@ -107,19 +122,31 @@ export class CommandCollector implements CollectorStrategy<
   RconTransportClient,
   CommandConfig,
   CommandResult,
-  CommandAggregatedResult
+  typeof commandAggregatedFields
 > {
   id = "command";
-  displayName = "RCON Command";
+  label = "RCON command";
   description = "Execute an arbitrary RCON command and check the result";
 
-  supportedPlugins = [pluginMetadata];
+  supportedPlugins = [rconTransportPlugin];
 
   /** Allow multiple command instances per config */
   allowMultiple = true;
 
+  /** This instance's name in a run (see `CollectorStrategy.describeInstance`). */
+  describeInstance({
+    config,
+  }: {
+    config: CommandConfig | undefined;
+    result: CommandResult | undefined;
+  }): string | undefined {
+    const quoted = quoteInstanceValue({ value: config?.command });
+    return quoted ? `Command ${quoted}` : undefined;
+  }
+
   config = new Versioned({ version: 1, schema: commandConfigSchema });
   result = new Versioned({ version: 1, schema: commandResultSchema });
+  resultContract = commandResultContract;
   aggregatedResult = new VersionedAggregated({
     version: 1,
     fields: commandAggregatedFields,

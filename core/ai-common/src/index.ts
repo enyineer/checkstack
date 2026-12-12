@@ -1,3 +1,4 @@
+export * from "./capabilities";
 export * from "./access";
 export * from "./docs-tools";
 export * from "./find-tools";
@@ -7,7 +8,11 @@ export * from "./tool";
 export * from "./skill";
 export * from "./context-tools";
 export * from "./field-diff";
+export * from "./preview-details";
 export * from "./capability-summary";
 export * from "./integration";
 export * from "./rpc-contract";
 export * from "./routes";
+export * from "./page-context";
+export * from "./ai-tools";
+export * from "./tour";

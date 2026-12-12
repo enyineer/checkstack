@@ -1,11 +1,17 @@
 import {
   createFrontendPlugin,
-  createSlotExtension,
-  NavGroups,
+  extensionScope,
+  ShellRightPanelSlot,
 } from "@checkstack/frontend-api";
-import { aiRoutes, pluginMetadata, aiAccess } from "@checkstack/ai-common";
-import { SystemMetaSlot } from "@checkstack/catalog-common";
-import { Sparkles, Brain, Lightbulb } from "lucide-react";
+import {
+  aiRoutes,
+  aiTourContribution,
+  pluginMetadata,
+  aiAccess,
+  AiApi,
+} from "@checkstack/ai-common";
+
+const ext = extensionScope(pluginMetadata);
 
 export default createFrontendPlugin({
   metadata: pluginMetadata,
@@ -14,13 +20,7 @@ export default createFrontendPlugin({
       route: aiRoutes.routes.chat,
       load: () =>
         import("./pages/ChatPage").then((m) => ({ default: m.ChatPage })),
-      title: "AI assistant",
-      accessRule: aiAccess.chatUse,
-      nav: {
-        group: NavGroups.automation,
-        order: 1,
-        icon: Sparkles,
-      },
+      gate: { anyRule: [aiAccess.chatUse] },
     },
     {
       route: aiRoutes.routes.memories,
@@ -28,13 +28,7 @@ export default createFrontendPlugin({
         import("./pages/MemoriesPage").then((m) => ({
           default: m.MemoriesPage,
         })),
-      title: "Assistant memory",
-      accessRule: aiAccess.memoryRead,
-      nav: {
-        group: NavGroups.automation,
-        order: 2,
-        icon: Brain,
-      },
+      gate: { anyRule: [aiAccess.memoryRead] },
     },
     {
       route: aiRoutes.routes.skills,
@@ -42,26 +36,55 @@ export default createFrontendPlugin({
         import("./pages/SkillsPage").then((m) => ({
           default: m.SkillsPage,
         })),
-      title: "AI skills",
-      accessRule: aiAccess.skillRead,
-      nav: {
-        group: NavGroups.automation,
-        order: 3,
-        icon: Lightbulb,
-      },
+      gate: { anyRule: [aiAccess.skillRead] },
     },
   ],
-  apis: [],
+  tour: { contribution: aiTourContribution },
   extensions: [
-    // Contribute a permission-gated "Assistant Memories" button to the catalog
-    // System Details "About" sidebar. Opens a Sheet listing this system's saved
-    // memories; hidden entirely for users without ai.memory.read.
-    createSlotExtension(SystemMetaSlot, {
-      id: "ai.system-meta.memories",
+    // The top bar's Assistant toggle opens this right-hand panel (mod+J).
+    ext.slot(ShellRightPanelSlot, {
+      id: "shell.assistant-panel",
+      // The chat itself; the skill picker renders without its read.
+      reads: [
+        AiApi.contract.listChatIntegrations,
+        AiApi.contract.listConversations,
+        AiApi.contract.getConversation,
+      ],
+      optionalReads: [AiApi.contract.listSkills],
+      metadata: {
+        id: "assistant",
+        label: "Assistant",
+        shortcut: "mod+j",
+        gate: { anyRule: [aiAccess.chatUse] },
+      },
       load: () =>
-        import("./components/SystemMemoryButton").then((m) => ({
-          default: m.SystemMemoryButton,
+        import("./components/AssistantPanel").then((m) => ({
+          default: m.AssistantPanel,
         })),
     }),
   ],
 });
+
+/**
+ * Lazily loads the permission-gated "Assistant Memories" button for one system
+ * (opens a Sheet listing the memories saved about it; hidden for users without
+ * `ai.memory.read`). The AI platform does NOT mount it anywhere itself: the
+ * plugin that owns the system detail page (catalog) mounts it in its own slot,
+ * so ai-frontend never imports a domain package. Returned as a loader so the
+ * button and its memory list stay code-split.
+ */
+export const loadSystemMemoryButton = () =>
+  import("./components/SystemMemoryButton").then((m) => ({
+    default: m.SystemMemoryButton,
+  }));
+export {
+  getPendingAssistantRequest,
+  clearAssistantRequest,
+} from "./lib/assistant-request";
+export {
+  useOpenAssistant,
+  type AssistantRequest,
+  type AssistantContextBlock,
+} from "./open-assistant";
+
+export type { SystemMemoryButtonProps } from "./components/SystemMemoryButton";

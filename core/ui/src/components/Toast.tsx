@@ -9,15 +9,13 @@ const toastVariants = cva(
   {
     variants: {
       variant: {
-        default:
-          "bg-card border-l-4 border-t-2 border-r-2 border-b-4 border-border text-card-foreground shadow-[0_4px_6px_-1px_rgba(0,0,0,0.1),0_10px_15px_-3px_rgba(0,0,0,0.1),0_20px_25px_-5px_rgba(0,0,0,0.05)]",
-        success:
-          "bg-success border-l-4 border-t-2 border-r-2 border-b-4 border-success-foreground/30 text-success-foreground shadow-[0_4px_6px_-1px_rgba(34,197,94,0.2),0_10px_15px_-3px_rgba(34,197,94,0.2),0_20px_25px_-5px_rgba(34,197,94,0.1)]",
-        error:
-          "bg-destructive border-l-4 border-t-2 border-r-2 border-b-4 border-destructive-foreground/30 text-destructive-foreground shadow-[0_4px_6px_-1px_rgba(239,68,68,0.2),0_10px_15px_-3px_rgba(239,68,68,0.2),0_20px_25px_-5px_rgba(239,68,68,0.1)]",
-        warning:
-          "bg-warning border-l-4 border-t-2 border-r-2 border-b-4 border-warning-foreground/30 text-warning-foreground shadow-[0_4px_6px_-1px_rgba(251,191,36,0.2),0_10px_15px_-3px_rgba(251,191,36,0.2),0_20px_25px_-5px_rgba(251,191,36,0.1)]",
-        info: "bg-info border-l-4 border-t-2 border-r-2 border-b-4 border-info-foreground/30 text-info-foreground shadow-[0_4px_6px_-1px_rgba(59,130,246,0.2),0_10px_15px_-3px_rgba(59,130,246,0.2),0_20px_25px_-5px_rgba(59,130,246,0.1)]",
+        // Porcelain: every toast is the same floating surface; the icon
+        // carries the status colour. No coloured fills, glows or stripes.
+        default: "bg-card border border-border text-card-foreground shadow-float",
+        success: "bg-card border border-border text-card-foreground shadow-float",
+        error: "bg-card border border-status-down text-card-foreground shadow-float",
+        warning: "bg-card border border-border text-card-foreground shadow-float",
+        info: "bg-card border border-border text-card-foreground shadow-float",
       },
     },
     defaultVariants: {
@@ -35,11 +33,11 @@ const iconMap = {
 };
 
 const iconColorMap = {
-  default: "text-card-foreground",
-  success: "text-success-foreground",
-  error: "text-destructive-foreground",
-  warning: "text-warning-foreground",
-  info: "text-info-foreground",
+  default: "text-muted-foreground",
+  success: "text-status-up-text",
+  error: "text-status-down-text",
+  warning: "text-status-degraded-text",
+  info: "text-muted-foreground",
 };
 
 export interface ToastProps extends VariantProps<typeof toastVariants> {
@@ -99,7 +97,7 @@ export const Toast: React.FC<ToastProps> = ({
     <div
       className={cn(
         toastVariants({ variant }),
-        !isLowPower && "animate-in slide-in-from-right fade-in zoom-in-95 duration-300 hover:-translate-y-1 hover:shadow-2xl cursor-default"
+        !isLowPower && "animate-in slide-in-from-right fade-in duration-200 cursor-default"
       )}
       role="alert"
       aria-live="polite"

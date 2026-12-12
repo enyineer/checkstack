@@ -11,7 +11,6 @@ import {
 } from "@checkstack/logstream-common";
 import {
   createLogstreamService,
-  escapeLikePattern,
   nextCursorFor,
   assembleStreamSummaries,
 } from "./service";
@@ -29,6 +28,7 @@ import {
   logStreamActivity,
   logStreamSystemLinks,
 } from "../schema";
+import { stubRpcClient } from "@checkstack/test-utils-backend";
 
 // =============================================================================
 // Test doubles
@@ -75,7 +75,7 @@ function recordingRpcClient(): {
   relationDeletes: Array<{ objectType: string; objectId: string }>;
 } {
   const relationDeletes: Array<{ objectType: string; objectId: string }> = [];
-  const rpcClient = {
+  const rpcClient = stubRpcClient({
     forPlugin: () => ({
       deleteObjectRelations: async (input: {
         objectType: string;
@@ -84,7 +84,7 @@ function recordingRpcClient(): {
         relationDeletes.push(input);
       },
     }),
-  } as unknown as RpcClient;
+  });
   return { rpcClient, relationDeletes };
 }
 
@@ -105,14 +105,6 @@ function recordingSourceLifecycle(): {
 // =============================================================================
 // Pure helpers
 // =============================================================================
-
-describe("escapeLikePattern", () => {
-  it("escapes LIKE metacharacters so the term matches literally", () => {
-    expect(escapeLikePattern("100%_done")).toBe("100\\%\\_done");
-    expect(escapeLikePattern("a\\b")).toBe("a\\\\b");
-    expect(escapeLikePattern("plain text")).toBe("plain text");
-  });
-});
 
 describe("nextCursorFor", () => {
   const evt = (id: string, ts: string) =>

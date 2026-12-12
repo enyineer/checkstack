@@ -1,0 +1,19 @@
+{
+  "package": "@checkstack/status-page-backend",
+  "hasExportsMap": false,
+  "entryPoints": {
+    ".": {
+      "BoundResource": "interface",
+      "StatusWidgetTypeExtensionPoint": "interface",
+      "WidgetResolveContext": "interface",
+      "WidgetTypeDefinition": "interface",
+      "WidgetTypeRegistration": "type",
+      "WidgetTypeSpec": "interface",
+      "default": "const",
+      "defineWidgetType": "function",
+      "statusPageHooks": "const",
+      "statusWidgetTypeExtensionPoint": "const"
+    }
+  },
+  "patterns": []
+}

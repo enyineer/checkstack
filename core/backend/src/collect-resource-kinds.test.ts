@@ -7,7 +7,12 @@ import { collectResourceKinds } from "./plugin-manager";
  */
 
 function proc(meta: {
-  access?: Array<{ pluginId: string; resource: string }>;
+  access?: Array<{
+    pluginId: string;
+    resource: string;
+    resourceLabel?: string;
+    resourceLabelPlural?: string;
+  }>;
   instanceAccess?: Record<string, unknown>;
 }) {
   return { ["~orpc"]: { meta } };
@@ -25,13 +30,14 @@ describe("collectResourceKinds", () => {
     const contract = {
       get: proc({
         access: [{ pluginId: "healthcheck", resource: "configuration" }],
-        instanceAccess: { idParam: "id" },
+        instanceAccess: { by: "id", param: "id" },
       }),
     };
     expect(collectResourceKinds([contract])).toEqual([
       {
         resourceType: "healthcheck.configuration",
         label: "Configuration",
+        labelPlural: "Configurations",
         pluginId: "healthcheck",
         createCapable: false,
       },
@@ -42,11 +48,11 @@ describe("collectResourceKinds", () => {
     const contract = {
       list: proc({
         access: [{ pluginId: "catalog", resource: "system" }],
-        instanceAccess: { listKey: "systems" },
+        instanceAccess: { by: "listFilter" },
       }),
       create: proc({
         access: [{ pluginId: "catalog", resource: "system" }],
-        instanceAccess: { create: { idField: "id" } },
+        instanceAccess: { by: "create", idField: "id" },
       }),
     };
     const kinds = collectResourceKinds([contract]);
@@ -64,16 +70,11 @@ describe("collectResourceKinds", () => {
     const contract = {
       list: proc({
         access: [{ pluginId: "incident", resource: "incident" }],
-        instanceAccess: { listKey: "incidents" },
+        instanceAccess: { by: "listFilter" },
       }),
       create: proc({
         access: [{ pluginId: "incident", resource: "incident" }],
-        instanceAccess: {
-          create: {
-            idField: "id",
-            parent: { resourceType: "catalog.system", idParam: "systemIds" },
-          },
-        },
+        instanceAccess: { by: "create", idField: "id", parent: { type: "catalog.system", idParam: "systemIds" } },
       }),
     };
     const kinds = collectResourceKinds([contract]);
@@ -90,16 +91,11 @@ describe("collectResourceKinds", () => {
     const contract = {
       createStandalone: proc({
         access: [{ pluginId: "healthcheck", resource: "healthcheck" }],
-        instanceAccess: { create: { idField: "id" } },
+        instanceAccess: { by: "create", idField: "id" },
       }),
       createForParent: proc({
         access: [{ pluginId: "healthcheck", resource: "healthcheck" }],
-        instanceAccess: {
-          create: {
-            idField: "id",
-            parent: { resourceType: "catalog.system", idParam: "systemId" },
-          },
-        },
+        instanceAccess: { by: "create", idField: "id", parent: { type: "catalog.system", idParam: "systemId" } },
       }),
     };
     const kinds = collectResourceKinds([contract]);
@@ -109,23 +105,96 @@ describe("collectResourceKinds", () => {
     });
   });
 
+  it("uses the access rule's declared label and plural over the humanized noun", () => {
+    const contract = {
+      get: proc({
+        access: [
+          {
+            pluginId: "healthcheck",
+            resource: "healthcheck",
+            resourceLabel: "Health check",
+          },
+        ],
+        instanceAccess: { by: "id", param: "id" },
+      }),
+      list: proc({
+        access: [
+          {
+            pluginId: "dependency",
+            resource: "dependency",
+            resourceLabel: "Dependency",
+            resourceLabelPlural: "Dependencies",
+          },
+        ],
+        instanceAccess: { by: "id", param: "id" },
+      }),
+    };
+    const kinds = collectResourceKinds([contract]);
+    expect(kinds).toContainEqual(
+      expect.objectContaining({
+        resourceType: "healthcheck.healthcheck",
+        label: "Health check",
+        labelPlural: "Health checks",
+      }),
+    );
+    expect(kinds).toContainEqual(
+      expect.objectContaining({
+        resourceType: "dependency.dependency",
+        label: "Dependency",
+        labelPlural: "Dependencies",
+      }),
+    );
+  });
+
   it("dedupes across contracts and sorts by resource type", () => {
     const a = {
       create: proc({
         access: [{ pluginId: "slo", resource: "slo" }],
-        instanceAccess: { create: {} },
+        instanceAccess: { by: "create" },
       }),
     };
     const b = {
       get: proc({
         access: [{ pluginId: "catalog", resource: "system" }],
-        instanceAccess: { idParam: "id" },
+        instanceAccess: { by: "id", param: "id" },
       }),
     };
     const kinds = collectResourceKinds([a, b]);
     expect(kinds.map((k) => k.resourceType)).toEqual([
       "catalog.system",
       "slo.slo",
+    ]);
+  });
+  it("ignores rules gated only through a parent or marked global", () => {
+    const contract = {
+      listForSystem: proc({
+        access: [
+          { pluginId: "healthcheck", resource: "healthcheck.status", resourceLabel: "Health check" },
+        ],
+        instanceAccess: {
+          by: "parent",
+          type: "catalog.system",
+          action: "read",
+          idParam: "systemId",
+        },
+      }),
+      settings: proc({
+        access: [{ pluginId: "healthcheck", resource: "settings" }],
+        instanceAccess: { by: "global" },
+      }),
+      get: proc({
+        access: [{ pluginId: "healthcheck", resource: "healthcheck", resourceLabel: "Health check" }],
+        instanceAccess: { by: "id", param: "id" },
+      }),
+      statuses: proc({
+        access: [
+          { pluginId: "healthcheck", resource: "healthcheck.status", resourceLabel: "Health check" },
+        ],
+        instanceAccess: { by: "parentRecord", type: "catalog.system", key: "statuses" },
+      }),
+    };
+    expect(collectResourceKinds([contract]).map((k) => k.resourceType)).toEqual([
+      "healthcheck.healthcheck",
     ]);
   });
 });

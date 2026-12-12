@@ -2,28 +2,24 @@
  * Pure, DOM-free display helpers for the connection-roster status indicator.
  *
  * A connection's status comes from a manual "Test connection" run. Until a
- * test has run the status is `unknown` (idle), a successful test is `ok`, and a
- * failed test is `down`. These helpers map that triad onto the colorblind-safe
- * status tones and the per-tone Tailwind class sets shared by the desktop table
- * cell and the mobile card accent stripe. Kept here so the branch logic can be
+ * test has run there is no signal at all (a neutral "Untested" word), a
+ * successful test is `up` ("Connected") and a failed test is `down`
+ * ("Failed"). Rendered through the Porcelain `StatusBadge` in both the desktop
+ * table cell and the mobile card. Kept here so the branch logic can be
  * unit-tested without rendering React.
  */
 
-import {
-  neutralToneStyle, pillToneStyles } from "@checkstack/ui";
-
-/** The colorblind-safe status-triad stem a test result maps onto. */
-export type ConnectionTone = "ok" | "down" | "unknown";
+import type { StatusOrNeutral } from "@checkstack/common";
 
 export interface ConnectionStatusPresentation {
   label: string;
-  tone: ConnectionTone;
+  status: StatusOrNeutral;
 }
 
 /**
  * Resolve a connection's status presentation from its last test result. An
- * absent result is the resting `unknown` state ("Untested"); a result maps to
- * `ok` ("Connected") or `down` ("Failed"). The "Connected"/"Failed" labels are
+ * absent result is the resting neutral state ("Untested"); a result maps to
+ * `up` ("Connected") or `down` ("Failed"). The "Connected"/"Failed" labels are
  * test-visible and must not change.
  */
 export function presentConnectionStatus({
@@ -31,37 +27,7 @@ export function presentConnectionStatus({
 }: {
   testResult: { success: boolean; message?: string } | undefined;
 }): ConnectionStatusPresentation {
-  if (!testResult) return { label: "Untested", tone: "unknown" };
-  if (testResult.success) return { label: "Connected", tone: "ok" };
-  return { label: "Failed", tone: "down" };
-}
-
-/** Per-tone class sets for the status pill, its dot, and the card accent. */
-export interface ConnectionToneStyles {
-  pill: string;
-  dot: string;
-  accent: string;
-}
-
-/**
- * Per-tone class sets, taken from the shared `pillToneStyles` table wherever a
- * status hue applies.
- */
-const toneStyles: Record<ConnectionTone, ConnectionToneStyles> = {
-  ok: pillToneStyles.ok,
-  down: pillToneStyles.down,
-  // An untested connection is not a status the operator should read as bad, so
-  // it renders as the ABSENCE of a hue (the muted classes the shared
-  // `StatusPill` uses for `tone="neutral"`) rather than the shared table's
-  // `unknown` grey - an untested connection carries no signal at all.
-  unknown: neutralToneStyle,
-};
-
-/** Resolve the Tailwind class set for a given {@link ConnectionTone}. */
-export function connectionToneStyles({
-  tone,
-}: {
-  tone: ConnectionTone;
-}): ConnectionToneStyles {
-  return toneStyles[tone];
+  if (!testResult) return { label: "Untested", status: "neutral" };
+  if (testResult.success) return { label: "Connected", status: "up" };
+  return { label: "Failed", status: "down" };
 }

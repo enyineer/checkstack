@@ -22,7 +22,7 @@ export const LOGSTREAM_ACTIVITY = createSignal({
   // Scope invalidation to the ingesting stream: a viewer on stream A's detail
   // page must not refetch when stream B ingests. The list page opts its
   // resource-agnostic summaries back in with `meta: { signalScope: "plugin" }`.
-  resourceKey: (payload) => payload.streamId,
+  scope: { resourceKey: (payload) => payload.streamId },
 });
 
 /**
@@ -40,5 +40,5 @@ export const LOGSTREAM_IMPORTANT_EVENT = createSignal({
     patternId: z.string().optional(),
   }),
   // Same per-stream scoping as LOGSTREAM_ACTIVITY.
-  resourceKey: (payload) => payload.streamId,
+  scope: { resourceKey: (payload) => payload.streamId },
 });

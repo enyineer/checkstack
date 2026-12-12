@@ -5,8 +5,9 @@
  * Returns are typed against the public `Automation` shape from
  * `@checkstack/automation-common`, with parsed `definition`.
  */
-import { and, eq, ilike, isNotNull, or, sql } from "drizzle-orm";
-import type { SafeDatabase } from "@checkstack/backend-api";
+import { and, eq, ilike, inArray, isNotNull, or, sql } from "drizzle-orm";
+import { readScopeSql, type SafeDatabase } from "@checkstack/backend-api";
+import type { ReadScope } from "@checkstack/common";
 import {
   AutomationDefinitionSchema,
   type Automation,
@@ -21,9 +22,38 @@ import type { LoadedAutomation } from "./dispatch/types";
 
 type Schema = { automations: typeof automations };
 
+/**
+ * A row to create: the contract's create input (without the middleware-only
+ * `teamId`), widened for trusted writers that go through the write service
+ * (`automation-writes.ts`): GitOps may leave the service account unset and
+ * stamps its origin marker.
+ */
+export type AutomationCreateRecord = Omit<CreateAutomationInput, "teamId" | "runAs"> & {
+  runAs: string | null;
+  /** Origin marker of a declaratively-managed automation (e.g. "gitops"). */
+  managedBy?: string;
+};
+
+/**
+ * A partial row update. `undefined` leaves a field unchanged; `null` clears a
+ * nullable field (description, group, run-as, origin marker).
+ */
+export type AutomationUpdateRecord = Omit<UpdateAutomationInput, "runAs" | "description"> & {
+  runAs?: string | null;
+  description?: string | null;
+  managedBy?: string | null;
+};
+
 export interface AutomationStore {
-  create(input: CreateAutomationInput): Promise<Automation>;
-  update(input: UpdateAutomationInput): Promise<Automation>;
+  /**
+   * `options.id` lets a caller choose the row id up front (the action-config
+   * secret channel keys extracted secrets by it before the row exists).
+   */
+  create(
+    input: AutomationCreateRecord,
+    options?: { id?: string },
+  ): Promise<Automation>;
+  update(input: AutomationUpdateRecord): Promise<Automation>;
   delete(id: string): Promise<void>;
   toggle(id: string, enabled: boolean): Promise<Automation>;
   getById(id: string): Promise<Automation | undefined>;
@@ -32,6 +62,10 @@ export interface AutomationStore {
     group?: string;
     /** Case-insensitive substring match on name or description. */
     query?: string;
+    /** Restrict to these automation ids (an empty array matches nothing). */
+    ids?: readonly string[];
+    /** The caller's read scope, applied in the query (before limit/offset). */
+    scope?: ReadScope;
     limit?: number;
     offset?: number;
   }): Promise<{ items: Automation[]; total: number }>;
@@ -90,19 +124,21 @@ export function createAutomationStore(
   db: SafeDatabase<Schema>,
 ): AutomationStore {
   return {
-    async create(input) {
+    async create(input, options) {
       const parsedDefinition = AutomationDefinitionSchema.parse(
         input.definition,
       );
       const [row] = await db
         .insert(automations)
         .values({
+          ...(options?.id === undefined ? {} : { id: options.id }),
           name: input.name,
           description: input.description ?? null,
           group: input.group ?? null,
           status: input.status,
-          definition: parsedDefinition as unknown as Record<string, unknown>,
+          definition: parsedDefinition,
           runAsApplicationId: input.runAs,
+          managedBy: input.managedBy ?? null,
         })
         .returning();
       if (!row) throw new Error("create: insert returned no rows");
@@ -121,9 +157,10 @@ export function createAutomationStore(
       if (input.group !== undefined) set.group = input.group ?? null;
       if (input.status !== undefined) set.status = input.status;
       if (input.runAs !== undefined) set.runAsApplicationId = input.runAs;
+      if (input.managedBy !== undefined) set.managedBy = input.managedBy;
       if (input.definition !== undefined) {
         const parsed = AutomationDefinitionSchema.parse(input.definition);
-        set.definition = parsed as unknown as Record<string, unknown>;
+        set.definition = parsed;
       }
 
       const [row] = await db
@@ -167,6 +204,20 @@ export function createAutomationStore(
       const conditions = [];
       if (filter.status) conditions.push(eq(automations.status, filter.status));
       if (filter.group) conditions.push(eq(automations.group, filter.group));
+      if (filter.ids) {
+        conditions.push(
+          filter.ids.length > 0
+            ? inArray(automations.id, [...filter.ids])
+            : sql`false`,
+        );
+      }
+      if (filter.scope) {
+        const scoped = readScopeSql({
+          scope: filter.scope,
+          column: automations.id,
+        });
+        if (scoped) conditions.push(scoped);
+      }
       if (filter.query) {
         // Escape LIKE wildcards so the user's text matches literally.
         const pattern = `%${filter.query.replaceAll(/[\\%_]/g, String.raw`\$&`)}%`;
@@ -257,7 +308,7 @@ export function createAutomationStore(
       for (const row of rows) {
         const parsed = AutomationDefinitionSchema.safeParse(row.definition);
         if (parsed.success) {
-          result.push(mapToLoaded({ ...row, definition: parsed.data as unknown as Record<string, unknown> }));
+          result.push(mapToLoaded({ ...row, definition: parsed.data }));
         }
       }
       return result;

@@ -22,28 +22,47 @@
  *     covers a given system. The convenient "let it back into rotation
  *     even if maintenance was over-scheduled" operation.
  */
+import { defineArtifactType, entityRefArray } from "@checkstack/automation-backend";
 import { z } from "zod";
-import { configString, Versioned } from "@checkstack/backend-api";
-import { CATALOG_SYSTEM_OPTIONS_RESOLVER } from "@checkstack/catalog-common";
+import {
+  configBoolean,
+  configNumber,
+  configString,
+  Versioned,
+  withConfigMeta,
+  type PlainConfigMeta,
+} from "@checkstack/backend-api";
+import {
+  catalogResourceTypes,
+  CatalogApi,
+} from "@checkstack/catalog-common";
 import type {
-  ActionDefinition,
+  DefinedAction,
   EntityHandle,
-  TriggerDefinition,
 } from "@checkstack/automation-backend";
-import { makeEntityDrivenTriggerSetup } from "@checkstack/automation-backend";
+import {
+  defineAction,
+  dryRunPlan,
+  dryRunProblems,
+  defineEntityTrigger,
+} from "@checkstack/automation-backend";
 import { SYSTEM_ACTOR } from "@checkstack/common";
 import {
+  MAINTENANCE_STATUS_LABELS,
   MaintenanceStatusEnum,
   type MaintenanceStatus,
-  MAINTENANCE_OPTIONS_RESOLVER,
+  maintenanceResourceTypes,
 } from "@checkstack/maintenance-common";
 
 import type {
+  ActionExecutionContext,
   ActionRunScope,
   EntityMutationOpts,
 } from "@checkstack/automation-backend";
 import type { MaintenanceService } from "./service";
 import {
+  maintenanceChangeToPayload,
+  maintenanceEntity,
   toMaintenanceEntityState,
   writeMaintenanceEntity,
   type MaintenanceEntityState,
@@ -51,15 +70,11 @@ import {
 
 // ─── Triggers ──────────────────────────────────────────────────────────
 //
-// These two triggers are ENTITY-DRIVEN (reactive automation engine §10.2): the
-// `maintenance` entity's change deriver fires `maintenance.created` /
-// `maintenance.updated` via Stage-1 routing, so they no longer subscribe to a
-// hook. A no-op `setup` (`makeEntityDrivenTriggerSetup`) keeps them in the
-// editor's trigger catalog (and payload-introspectable) without re-introducing
-// a hook — mirroring how the incident / catalog / dependency / healthcheck
-// domains kept their registrations after migrating. The runtime
-// `trigger.payload` matches these schemas via the `maintenanceChangeToPayload`
-// mapper registered alongside the deriver.
+// These two triggers are ENTITY-DRIVEN: declared on the `maintenance` entity
+// and fired by its changes (`maintenance.created` on a create,
+// `maintenance.updated` on any other change; a delete fires nothing). The
+// runtime `trigger.payload` matches these schemas via the
+// `maintenanceChangeToPayload` mapper the entity declares.
 //
 // The reactive `maintenance` entity state is `{ status, systemIds, startAt,
 // endAt }`. The descriptive fields the old hook carried (`title`,
@@ -82,45 +97,37 @@ const maintenanceUpdatedPayloadSchema = z.object({
   endAt: z.string(),
 });
 
-export const maintenanceCreatedTrigger: TriggerDefinition<
-  z.infer<typeof maintenanceCreatedPayloadSchema>
-> = {
+export const maintenanceCreatedTrigger = defineEntityTrigger({
+  entity: maintenanceEntity,
   id: "created",
-  displayName: "Maintenance Created",
+  label: "Maintenance created",
   description: "Fires when a new maintenance window is scheduled",
   category: "Maintenance",
   icon: "Wrench",
   payloadSchema: maintenanceCreatedPayloadSchema,
-  setup: makeEntityDrivenTriggerSetup<
-    z.infer<typeof maintenanceCreatedPayloadSchema>
-  >(),
+  toPayload: maintenanceChangeToPayload,
   contextKey: (p) => p.maintenanceId,
-};
+  when: (changed) => changed.prev === null && changed.next !== null,
+});
 
-export const maintenanceUpdatedTrigger: TriggerDefinition<
-  z.infer<typeof maintenanceUpdatedPayloadSchema>
-> = {
+export const maintenanceUpdatedTrigger = defineEntityTrigger({
+  entity: maintenanceEntity,
   id: "updated",
-  displayName: "Maintenance Updated",
+  label: "Maintenance updated",
   description:
     "Fires when a maintenance window's status, schedule, or affected systems change",
   category: "Maintenance",
   icon: "Wrench",
   payloadSchema: maintenanceUpdatedPayloadSchema,
-  setup: makeEntityDrivenTriggerSetup<
-    z.infer<typeof maintenanceUpdatedPayloadSchema>
-  >(),
+  toPayload: maintenanceChangeToPayload,
   contextKey: (p) => p.maintenanceId,
-};
+  when: (changed) => changed.prev !== null && changed.next !== null,
+});
 
-/**
- * All maintenance triggers as a heterogeneous list. Typed as
- * `TriggerDefinition<unknown>[]` so the array can be iterated in the plugin
- * entry without TypeScript collapsing the union to a single payload shape.
- */
-export const maintenanceTriggers: TriggerDefinition<unknown>[] = [
-  maintenanceCreatedTrigger as TriggerDefinition<unknown>,
-  maintenanceUpdatedTrigger as TriggerDefinition<unknown>,
+/** The triggers the `maintenance` entity fires, in declaration order. */
+export const maintenanceTriggers = [
+  maintenanceCreatedTrigger,
+  maintenanceUpdatedTrigger,
 ];
 
 /**
@@ -141,35 +148,72 @@ function mutationOpts(args: {
 
 // ─── Action configs ────────────────────────────────────────────────────
 
+type FieldHelp = NonNullable<PlainConfigMeta["x-help"]>;
+
 /** A system picker (with template fallback) for maintenance targets. */
-const systemIdField = () =>
+const systemIdField = ({ help }: { help?: FieldHelp } = {}) =>
   configString({
-    "x-options-resolver": CATALOG_SYSTEM_OPTIONS_RESOLVER,
-    "x-searchable": true,
-  });
+    "x-resource": { type: catalogResourceTypes.system, action: "read" },
+    ...(help ? { "x-help": help } : {}),
+  }).max(200);
+
+const SYSTEMS_HELP: FieldHelp = {
+  summary: "The systems under maintenance. Add at least one.",
+  details:
+    "Each row is one system: pick it or use a template such as {{ trigger.payload.systemId }}. A single row cannot hold a list of ids.",
+};
+
+const TIMESTAMP_HELP: FieldHelp = {
+  summary: "A date and time in ISO 8601 format with a timezone.",
+  details:
+    "Write the offset or Z for UTC; a time without one is read in the server's timezone. A template can take the time from the event.",
+  example: "2026-07-01T22:00:00Z",
+};
+
+const SUPPRESS_HELP: FieldHelp = {
+  summary: "Stop health-change alerts for these systems during the window.",
+  details:
+    "Planned work makes checks fail on purpose, so this avoids alerting people about it. Alerts resume when the window ends.",
+};
 
 const maintenanceIdField = configString({
-  "x-options-resolver": MAINTENANCE_OPTIONS_RESOLVER,
-  "x-searchable": true,
+  "x-resource": { type: maintenanceResourceTypes.maintenance, action: "read" },
+  "x-help": {
+    summary: "The maintenance window to change.",
+    details:
+      "Pick one, or use a template to change the window an earlier step created or the event is about.",
+    example: "{{ artifacts.plan.window.maintenanceId }}",
+  },
 })
   .min(1)
+  .max(200)
   .describe("The maintenance to change")
   .meta({ title: "Maintenance" });
 
 const createConfigSchema = z.object({
-  title: z.string().min(1).describe("Maintenance title shown on the status page"),
-  description: z.string().optional().describe("What is being done and what is affected"),
-  systemIds: z
-    .array(systemIdField().describe("A system in maintenance"))
-    .min(1)
+  title: z.string().min(1).max(200).describe("Maintenance title shown on the status page"),
+  description: z.string().max(10_000).optional().describe("What is being done and what is affected"),
+  systemIds: withConfigMeta(
+    z
+      .array(systemIdField().describe("A system in maintenance"))
+      .min(1)
+      .max(500),
+    { "x-help": SYSTEMS_HELP },
+  )
     .describe("The systems under maintenance")
     .meta({ title: "Systems" }),
-  startAt: z
-    .string()
+  startAt: configString({ "x-help": TIMESTAMP_HELP })
+    .max(64)
     .describe("ISO timestamp when the window starts"),
-  endAt: z.string().describe("ISO timestamp when the window ends"),
-  suppressNotifications: z
-    .boolean()
+  endAt: configString({
+    "x-help": {
+      ...TIMESTAMP_HELP,
+      details: `${TIMESTAMP_HELP.details} It must be after the start.`,
+    },
+  })
+    .max(64)
+    .describe("ISO timestamp when the window ends"),
+  suppressNotifications: configBoolean({ "x-help": SUPPRESS_HELP })
     .optional()
     .default(false)
     .describe("Silence health-change notifications for these systems during the window"),
@@ -177,56 +221,108 @@ const createConfigSchema = z.object({
 
 const updateConfigSchema = z.object({
   maintenanceId: maintenanceIdField,
-  title: z.string().optional().describe("New title (leave empty to keep)"),
-  description: z.string().optional().describe("New description (leave empty to keep)"),
-  systemIds: z
-    .array(systemIdField().describe("A system in maintenance"))
+  title: z.string().max(200).optional().describe("New title (leave empty to keep)"),
+  description: z.string().max(10_000).optional().describe("New description (leave empty to keep)"),
+  systemIds: withConfigMeta(
+    z.array(systemIdField().describe("A system in maintenance")).max(500),
+    {
+      "x-help": {
+        summary: "Replaces the whole list of systems. Leave empty to keep it.",
+        details:
+          "The list you enter is the new full list, so include the systems that should stay in maintenance too.",
+      },
+    },
+  )
     .optional()
     .describe("Replace the affected systems (leave empty to keep)")
     .meta({ title: "Systems" }),
-  startAt: z.string().optional().describe("New start, ISO timestamp (leave empty to keep)"),
-  endAt: z.string().optional().describe("New end, ISO timestamp (leave empty to keep)"),
-  suppressNotifications: z
-    .boolean()
+  startAt: configString({ "x-help": TIMESTAMP_HELP })
+    .max(64)
+    .optional()
+    .describe("New start, ISO timestamp (leave empty to keep)"),
+  endAt: configString({ "x-help": TIMESTAMP_HELP })
+    .max(64)
+    .optional()
+    .describe("New end, ISO timestamp (leave empty to keep)"),
+  suppressNotifications: configBoolean({ "x-help": SUPPRESS_HELP })
     .optional()
     .describe("Silence health-change notifications for these systems during the window"),
 });
 
 const addUpdateConfigSchema = z.object({
   maintenanceId: maintenanceIdField,
-  message: z.string().min(1).describe("The update to post on the maintenance timeline"),
-  statusChange: MaintenanceStatusEnum.optional().describe(
-    "Optionally move the maintenance to this status with the update",
-  ),
+  message: configString({
+    "x-help": {
+      summary: "The text of the timeline update readers see on the status page.",
+      example: "Database migration is 50% done; still on schedule.",
+    },
+  })
+    .min(1)
+    .max(10_000)
+    .describe("The update to post on the maintenance timeline"),
+  statusChange: withConfigMeta(
+    MaintenanceStatusEnum.describe(
+      "Optionally move the maintenance to this status with the update",
+    ),
+    {
+      "x-enum-labels": MAINTENANCE_STATUS_LABELS,
+      "x-help": {
+        summary: "Also move the window to this status. Leave empty to keep the current one.",
+        details:
+          "in_progress starts it now, completed ends it early and cancelled calls it off.",
+        example: "completed",
+      },
+    },
+  ).optional(),
 });
 
 const setSystemConfigSchema = z.object({
-  systemId: systemIdField()
+  systemId: systemIdField({
+    help: {
+      summary: "The system to put into maintenance from now on.",
+      details: "Pick a system or use a template to park the system from the event.",
+      example: "{{ trigger.payload.systemId }}",
+    },
+  })
     .min(1)
     .describe("The system to put into maintenance")
     .meta({ title: "System" }),
-  title: z.string().optional().describe("Maintenance title (a generic one is used if empty)"),
-  description: z.string().optional().describe("What is being done"),
-  durationMinutes: z
-    .number()
+  title: z.string().max(200).optional().describe("Maintenance title (a generic one is used if empty)"),
+  description: z.string().max(10_000).optional().describe("What is being done"),
+  durationMinutes: configNumber({
+    "x-duration": { storedAs: "min", presets: ["30m", "1h", "4h", "1d"], min: "1m", max: "30d" },
+    "x-help": {
+      summary: "How long the window lasts, starting now.",
+      details:
+        "Give a safe upper bound: the window ends by itself, and a clear-maintenance step can end it earlier.",
+      example: "60",
+    },
+  })
     .int()
     .min(1)
     .max(30 * 24 * 60)
     .describe("Window length in minutes (1 min – 30 days)"),
-  suppressNotifications: z
-    .boolean()
+  suppressNotifications: configBoolean({ "x-help": SUPPRESS_HELP })
     .optional()
     .default(false)
     .describe("Silence health-change notifications for the system during the window"),
 });
 
 const clearSystemConfigSchema = z.object({
-  systemId: systemIdField()
+  systemId: systemIdField({
+    help: {
+      summary: "The system to take out of maintenance.",
+      details:
+        "Every active or scheduled window that covers this system is closed, including ones people created by hand.",
+      example: "{{ trigger.payload.systemId }}",
+    },
+  })
     .min(1)
     .describe("The system whose active maintenance to end")
     .meta({ title: "System" }),
   message: z
     .string()
+    .max(10_000)
     .optional()
     .describe(
       "Note appended to the maintenance update log; defaults to a generic 'cleared by automation' message",
@@ -238,19 +334,47 @@ const clearSystemConfigSchema = z.object({
 const maintenanceArtifactSchema = z.object({
   maintenanceId: z.string(),
   status: MaintenanceStatusEnum,
-  systemIds: z.array(z.string()),
+  systemIds: entityRefArray("catalog.system"),
   startAt: z.string(),
   endAt: z.string(),
 });
 
 export type MaintenanceArtifact = z.infer<typeof maintenanceArtifactSchema>;
 
-export const maintenanceArtifactType = {
+export const maintenanceArtifactType = defineArtifactType({
   id: "window",
-  displayName: "Maintenance Window",
+  label: "Maintenance window",
   description: "Maintenance row touched (created/updated/closed) by an automation",
   schema: maintenanceArtifactSchema,
-} as const;
+  // Open while the window is: it closes when the window completes, is
+  // cancelled or is deleted.
+  closesWhen: {
+    entity: maintenanceEntity,
+    idField: "maintenanceId",
+    description: "when the maintenance window completes, is cancelled or is deleted",
+    isClosed: (state) =>
+      state === null || state.status === "completed" || state.status === "cancelled",
+  },
+});
+
+const clearedWindowsArtifactSchema = z.object({
+  systemId: z.string(),
+  closedMaintenanceIds: z
+    .array(z.string())
+    .describe("Ids of the maintenance windows this step closed"),
+});
+
+/**
+ * What `clear_system` produces: the system it cleared and every window it
+ * closed. A separate type from {@link maintenanceArtifactType} because one
+ * step can close several windows (or none), so it has no single window shape.
+ */
+export const clearedWindowsArtifactType = defineArtifactType({
+  id: "cleared_windows",
+  label: "Cleared maintenance windows",
+  description: "The maintenance windows a clear-system step closed for one system",
+  schema: clearedWindowsArtifactSchema,
+});
 
 // ─── Action factory ────────────────────────────────────────────────────
 
@@ -270,6 +394,20 @@ export interface MaintenanceActionDeps {
    * default uses the real wall clock.
    */
   now?: () => Date;
+  /**
+   * Called after every successful write an action drove through the entity
+   * handle. The entity handle only fires reactive automation events, so this is
+   * where the router's follow-ups (cache invalidation, the
+   * `maintenance.updated` signal that also re-announces the system hub /
+   * triage situation) run for automation writes too.
+   */
+  onChanged?: (change: MaintenanceChange) => Promise<void>;
+}
+
+export interface MaintenanceChange {
+  maintenanceId: string;
+  systemIds: string[];
+  action: "created" | "updated" | "closed";
 }
 
 function toArtifact(maint: {
@@ -289,22 +427,136 @@ function toArtifact(maint: {
   };
 }
 
+type CreateConfig = z.infer<typeof createConfigSchema>;
+type UpdateConfig = z.infer<typeof updateConfigSchema>;
+type SetSystemConfig = z.infer<typeof setSystemConfigSchema>;
+
+/** Parse an ISO timestamp from config; `undefined` when it is not a date. */
+function parseDate(value: string | undefined): Date | undefined {
+  if (value === undefined) return undefined;
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? undefined : date;
+}
+
+/** The exact input handed to `service.createMaintenance` for `create`. */
+export function planMaintenanceCreate({ config }: { config: CreateConfig }) {
+  return {
+    title: config.title,
+    description: config.description,
+    systemIds: config.systemIds,
+    startAt: new Date(config.startAt),
+    endAt: new Date(config.endAt),
+    suppressNotifications: config.suppressNotifications,
+  };
+}
+
+/** The exact input handed to `service.updateMaintenance` for `update`. */
+export function planMaintenanceUpdate({ config }: { config: UpdateConfig }) {
+  return {
+    id: config.maintenanceId,
+    title: config.title,
+    description: config.description,
+    systemIds: config.systemIds,
+    startAt: config.startAt ? new Date(config.startAt) : undefined,
+    endAt: config.endAt ? new Date(config.endAt) : undefined,
+    suppressNotifications: config.suppressNotifications,
+  };
+}
+
+/** The exact input handed to `service.createMaintenance` for `set_system`. */
+export function planSetSystem({
+  config,
+  startAt,
+}: {
+  config: SetSystemConfig;
+  startAt: Date;
+}) {
+  return {
+    title: config.title ?? `Automation maintenance (${config.systemId})`,
+    description: config.description,
+    systemIds: [config.systemId],
+    startAt,
+    endAt: new Date(startAt.getTime() + config.durationMinutes * 60_000),
+    suppressNotifications: config.suppressNotifications,
+  };
+}
+
+/** JSON-safe view of a planned input (dates as ISO strings). */
+function serializePlan(plan: object): Record<string, unknown> {
+  return Object.fromEntries(
+    Object.entries(plan).map(([key, value]) => [
+      key,
+      value instanceof Date ? value.toISOString() : value,
+    ]),
+  );
+}
+
+/** Problems for every system the service account cannot read. */
+async function unknownSystemProblems({
+  rpcClient,
+  systemIds,
+}: {
+  rpcClient: ActionExecutionContext["rpcClient"];
+  systemIds: string[];
+}): Promise<string[]> {
+  const catalog = rpcClient.forPlugin(CatalogApi);
+  const problems: string[] = [];
+  for (const systemId of systemIds) {
+    const system = await catalog.getSystem({ systemId }).catch(() => null);
+    if (!system) {
+      problems.push(
+        `System ${systemId} was not found or the service account may not read it.`,
+      );
+    }
+  }
+  return problems;
+}
+
+/** Problems with a window's start/end (unparseable or end not after start). */
+function windowProblems({
+  startAt,
+  endAt,
+}: {
+  startAt: string | undefined;
+  endAt: string | undefined;
+}): string[] {
+  const problems: string[] = [];
+  const start = parseDate(startAt);
+  const end = parseDate(endAt);
+  if (startAt !== undefined && !start) problems.push(`startAt "${startAt}" is not a valid ISO timestamp.`);
+  if (endAt !== undefined && !end) problems.push(`endAt "${endAt}" is not a valid ISO timestamp.`);
+  if (start && end && end <= start) problems.push("endAt must be after startAt.");
+  return problems;
+}
+
 export function createMaintenanceActions(
   deps: MaintenanceActionDeps,
-): ActionDefinition<unknown, unknown>[] {
+): DefinedAction[] {
   const now = deps.now ?? (() => new Date());
 
-  const createAction: ActionDefinition<
-    z.infer<typeof createConfigSchema>,
-    MaintenanceArtifact
-  > = {
+  const createAction = defineAction({
     id: "create",
-    displayName: "Schedule Maintenance",
+    label: "Schedule maintenance",
     description: "Schedule a new maintenance window",
     category: "Maintenance",
     icon: "Wrench",
     config: new Versioned({ version: 1, schema: createConfigSchema }),
-    produces: "window",
+    produces: maintenanceArtifactType,
+    // Validates the systems and the window, writes nothing.
+    dryRun: async ({ config, rpcClient }) => {
+      const problems = [
+        ...windowProblems({ startAt: config.startAt, endAt: config.endAt }),
+        ...(await unknownSystemProblems({
+          rpcClient,
+          systemIds: config.systemIds,
+        })),
+      ];
+      if (problems.length > 0) return dryRunProblems({ problems });
+      return dryRunPlan({
+        summary: `Would schedule maintenance "${config.title}" on ${config.systemIds.length} system(s) from ${config.startAt} to ${config.endAt}.`,
+        payload: serializePlan(planMaintenanceCreate({ config })),
+      });
+    },
     execute: async ({ config, logger, runId, scope }) => {
       // Drive the create through the reactive `maintenance` entity (§10.2):
       // the REAL write runs inside `apply` and the deriver fires
@@ -318,18 +570,16 @@ export function createMaintenanceActions(
         opts: mutationOpts({ runId, scope }),
         apply: async () => {
           created = await deps.service.createMaintenance(
-            {
-              title: config.title,
-              description: config.description,
-              systemIds: config.systemIds,
-              startAt: new Date(config.startAt),
-              endAt: new Date(config.endAt),
-              suppressNotifications: config.suppressNotifications,
-            },
+            planMaintenanceCreate({ config }),
             maintenanceId,
           );
           return toMaintenanceEntityState(created);
         },
+      });
+      await deps.onChanged?.({
+        maintenanceId: created.id,
+        systemIds: created.systemIds,
+        action: "created",
       });
       const artifact = toArtifact(created);
       logger.info(`Automation scheduled maintenance ${created.id}`);
@@ -339,19 +589,50 @@ export function createMaintenanceActions(
         artifact,
       };
     },
-  };
+  });
 
-  const updateAction: ActionDefinition<
-    z.infer<typeof updateConfigSchema>,
-    MaintenanceArtifact
-  > = {
+  const updateAction = defineAction({
     id: "update",
-    displayName: "Update Maintenance",
+    label: "Update maintenance",
     description: "Update an existing maintenance window's metadata or schedule",
     category: "Maintenance",
     icon: "Wrench",
     config: new Versioned({ version: 1, schema: updateConfigSchema }),
-    produces: "window",
+    produces: maintenanceArtifactType,
+    // Reads the window and shows the before/after of each changed field.
+    dryRun: async ({ config, rpcClient }) => {
+      const existing = await deps.service.getMaintenance(config.maintenanceId);
+      if (!existing) {
+        return dryRunProblems({
+          problems: [`Maintenance not found: ${config.maintenanceId}`],
+        });
+      }
+      const plan = serializePlan(planMaintenanceUpdate({ config }));
+      const problems = [
+        ...windowProblems({ startAt: config.startAt, endAt: config.endAt }),
+        ...(config.systemIds
+          ? await unknownSystemProblems({
+              rpcClient,
+              systemIds: config.systemIds,
+            })
+          : []),
+      ];
+      if (problems.length > 0) return dryRunProblems({ problems });
+      const current = serializePlan(existing) as Record<string, unknown>;
+      const changes: Record<string, { before: unknown; after: unknown }> = {};
+      for (const [field, after] of Object.entries(plan)) {
+        if (field === "id" || after === undefined) continue;
+        changes[field] = { before: current[field], after };
+      }
+      return dryRunPlan({
+        summary:
+          Object.keys(changes).length === 0
+            ? `Maintenance "${existing.title}" would be left unchanged: no field is set.`
+            : `Would update ${Object.keys(changes).join(", ")} on maintenance "${existing.title}".`,
+        payload: { maintenanceId: config.maintenanceId, changes },
+        externalId: config.maintenanceId,
+      });
+    },
     execute: async ({ config, logger, runId, scope }) => {
       // Probe existence first so a missing window returns a clean failure
       // without driving an entity write (no `prev` to snapshot).
@@ -373,15 +654,9 @@ export function createMaintenanceActions(
         maintenanceId: config.maintenanceId,
         opts: mutationOpts({ runId, scope }),
         apply: async () => {
-          const result = await deps.service.updateMaintenance({
-            id: config.maintenanceId,
-            title: config.title,
-            description: config.description,
-            systemIds: config.systemIds,
-            startAt: config.startAt ? new Date(config.startAt) : undefined,
-            endAt: config.endAt ? new Date(config.endAt) : undefined,
-            suppressNotifications: config.suppressNotifications,
-          });
+          const result = await deps.service.updateMaintenance(
+            planMaintenanceUpdate({ config }),
+          );
           if (!result) {
             throw new Error(`Maintenance not found: ${config.maintenanceId}`);
           }
@@ -389,23 +664,46 @@ export function createMaintenanceActions(
           return toMaintenanceEntityState(updated);
         },
       });
+      await deps.onChanged?.({
+        maintenanceId: updated.id,
+        systemIds: [...new Set([...exists.systemIds, ...updated.systemIds])],
+        action: "updated",
+      });
       const artifact = toArtifact(updated);
       logger.info(`Automation updated maintenance ${updated.id}`);
       return { success: true, externalId: updated.id, artifact };
     },
-  };
+  });
 
-  const addUpdateAction: ActionDefinition<
-    z.infer<typeof addUpdateConfigSchema>,
-    MaintenanceArtifact
-  > = {
+  const addUpdateAction = defineAction({
     id: "add_update",
-    displayName: "Add Maintenance Update",
+    label: "Add maintenance update",
     description: "Append a status-update note to a maintenance window",
     category: "Maintenance",
     icon: "MessageSquarePlus",
     config: new Versioned({ version: 1, schema: addUpdateConfigSchema }),
-    produces: "window",
+    produces: maintenanceArtifactType,
+    dryRun: async ({ config }) => {
+      const existing = await deps.service.getMaintenance(config.maintenanceId);
+      if (!existing) {
+        return dryRunProblems({
+          problems: [`Maintenance not found: ${config.maintenanceId}`],
+        });
+      }
+      return dryRunPlan({
+        summary: config.statusChange
+          ? `Would post an update on maintenance "${existing.title}" and move it from ${existing.status} to ${config.statusChange}.`
+          : `Would post an update on maintenance "${existing.title}" (status stays ${existing.status}).`,
+        payload: {
+          maintenanceId: config.maintenanceId,
+          message: config.message,
+          statusChange: config.statusChange,
+          before: { status: existing.status },
+          after: { status: config.statusChange ?? existing.status },
+        },
+        externalId: config.maintenanceId,
+      });
+    },
     execute: async ({ config, logger, runId, scope }) => {
       // Drive the update through the reactive `maintenance` entity (§10.2):
       // `apply` posts the update row + (optionally) flips status, then
@@ -445,29 +743,40 @@ export function createMaintenanceActions(
           error: `Maintenance ${config.maintenanceId} not found after update`,
         };
       }
+      await deps.onChanged?.({
+        maintenanceId: refreshed.id,
+        systemIds: refreshed.systemIds,
+        action: config.statusChange === "completed" ? "closed" : "updated",
+      });
       const artifact = toArtifact(refreshed);
       logger.info(`Automation added update to maintenance ${refreshed.id}`);
       return { success: true, externalId: refreshed.id, artifact };
     },
-  };
+  });
 
-  const setSystemAction: ActionDefinition<
-    z.infer<typeof setSystemConfigSchema>,
-    MaintenanceArtifact
-  > = {
+  const setSystemAction = defineAction({
     id: "set_system",
-    displayName: "Set System Maintenance",
+    label: "Set system maintenance",
     description:
       "Schedule a maintenance window covering a single system, starting now and lasting `durationMinutes` minutes.",
     category: "Maintenance",
     icon: "Wrench",
     config: new Versioned({ version: 1, schema: setSystemConfigSchema }),
-    produces: "window",
+    produces: maintenanceArtifactType,
+    dryRun: async ({ config, rpcClient }) => {
+      const problems = await unknownSystemProblems({
+        rpcClient,
+        systemIds: [config.systemId],
+      });
+      if (problems.length > 0) return dryRunProblems({ problems });
+      const plan = planSetSystem({ config, startAt: now() });
+      return dryRunPlan({
+        summary: `Would put system ${config.systemId} into maintenance for ${config.durationMinutes} minute(s), starting now.`,
+        payload: serializePlan(plan),
+      });
+    },
     execute: async ({ config, logger, runId, scope }) => {
       const startAt = now();
-      const endAt = new Date(
-        startAt.getTime() + config.durationMinutes * 60_000,
-      );
       // Drive the create through the reactive `maintenance` entity (§10.2):
       // the REAL write runs inside `apply` and the deriver fires
       // `maintenance.created`. The id is generated up front so the create's
@@ -480,19 +789,16 @@ export function createMaintenanceActions(
         opts: mutationOpts({ runId, scope }),
         apply: async () => {
           created = await deps.service.createMaintenance(
-            {
-              title:
-                config.title ?? `Automation maintenance (${config.systemId})`,
-              description: config.description,
-              systemIds: [config.systemId],
-              startAt,
-              endAt,
-              suppressNotifications: config.suppressNotifications,
-            },
+            planSetSystem({ config, startAt }),
             maintenanceId,
           );
           return toMaintenanceEntityState(created);
         },
+      });
+      await deps.onChanged?.({
+        maintenanceId: created.id,
+        systemIds: created.systemIds,
+        action: "created",
       });
       const artifact = toArtifact(created);
       logger.info(
@@ -500,25 +806,38 @@ export function createMaintenanceActions(
       );
       return { success: true, externalId: created.id, artifact };
     },
-  };
+  });
 
-  interface ClearSystemArtifact {
-    systemId: string;
-    closedMaintenanceIds: string[];
-  }
-
-  const clearSystemAction: ActionDefinition<
-    z.infer<typeof clearSystemConfigSchema>,
-    ClearSystemArtifact
-  > = {
+  const clearSystemAction = defineAction({
     id: "clear_system",
-    displayName: "Clear System Maintenance",
+    label: "Clear system maintenance",
     description:
       "Close every active or scheduled maintenance window that covers this system.",
     category: "Maintenance",
     icon: "Wrench",
     config: new Versioned({ version: 1, schema: clearSystemConfigSchema }),
-    produces: "window",
+    produces: clearedWindowsArtifactType,
+    dryRun: async ({ config }) => {
+      const active = await deps.service.getMaintenancesForSystem(config.systemId);
+      const message = config.message ?? "Cleared by automation";
+      return dryRunPlan({
+        summary:
+          active.length === 0
+            ? `No active or scheduled maintenance covers system ${config.systemId}; nothing would be closed.`
+            : `Would close ${active.length} maintenance window(s) covering system ${config.systemId}.`,
+        payload: {
+          systemId: config.systemId,
+          message,
+          windows: active.map((w) => ({
+            maintenanceId: w.id,
+            title: w.title,
+            before: { status: w.status },
+            after: { status: "completed" },
+          })),
+        },
+        externalId: config.systemId,
+      });
+    },
     execute: async ({ config, logger, runId, scope }) => {
       const active = await deps.service.getMaintenancesForSystem(config.systemId);
       const closedIds: string[] = [];
@@ -541,6 +860,11 @@ export function createMaintenanceActions(
         });
         if (!closed) continue;
         closedIds.push(closed.id);
+        await deps.onChanged?.({
+          maintenanceId: closed.id,
+          systemIds: closed.systemIds,
+          action: "closed",
+        });
       }
       logger.info(
         `Automation cleared maintenance for system ${config.systemId} (${closedIds.length} window(s))`,
@@ -551,13 +875,13 @@ export function createMaintenanceActions(
         artifact: { systemId: config.systemId, closedMaintenanceIds: closedIds },
       };
     },
-  };
+  });
 
   return [
-    createAction as ActionDefinition<unknown, unknown>,
-    updateAction as ActionDefinition<unknown, unknown>,
-    addUpdateAction as ActionDefinition<unknown, unknown>,
-    setSystemAction as ActionDefinition<unknown, unknown>,
-    clearSystemAction as ActionDefinition<unknown, unknown>,
+    createAction,
+    updateAction,
+    addUpdateAction,
+    setSystemAction,
+    clearSystemAction,
   ];
 }

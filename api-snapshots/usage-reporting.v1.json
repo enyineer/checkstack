@@ -1,0 +1,1128 @@
+{
+  "pluginId": "usage-reporting",
+  "procedures": {
+    "getLastReport": {
+      "input": null,
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "report": {
+            "anyOf": [
+              {
+                "oneOf": [
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "basic": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "deployment": {
+                            "enum": [
+                              "docker",
+                              "kubernetes",
+                              "other"
+                            ],
+                            "type": "string"
+                          },
+                          "infrastructure": {
+                            "additionalProperties": {
+                              "pattern": "^[a-z0-9][a-z0-9-]{0,39}$",
+                              "type": "string"
+                            },
+                            "propertyNames": {
+                              "pattern": "^[a-z][a-zA-Z0-9]{0,39}$",
+                              "type": "string"
+                            },
+                            "type": "object"
+                          },
+                          "plugins": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "firstParty": {
+                                "items": {
+                                  "pattern": "^@checkstack\\/[a-z0-9-]{1,64}$",
+                                  "type": "string"
+                                },
+                                "maxItems": 500,
+                                "type": "array"
+                              },
+                              "thirdPartyCount": {
+                                "maximum": 1000000000,
+                                "minimum": 0,
+                                "type": "integer"
+                              }
+                            },
+                            "required": [
+                              "firstParty",
+                              "thirdPartyCount"
+                            ],
+                            "type": "object"
+                          },
+                          "runtime": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "arch": {
+                                "enum": [
+                                  "arm",
+                                  "arm64",
+                                  "ia32",
+                                  "loong64",
+                                  "mips",
+                                  "mipsel",
+                                  "ppc",
+                                  "ppc64",
+                                  "riscv64",
+                                  "s390",
+                                  "s390x",
+                                  "x64",
+                                  "unknown"
+                                ],
+                                "type": "string"
+                              },
+                              "bun": {
+                                "pattern": "^(?:\\d+\\.\\d+\\.\\d+(?:-[0-9A-Za-z.-]+)?(?:\\+[0-9A-Za-z.-]+)?|[a-z][a-z0-9._-]{0,19})$",
+                                "type": "string"
+                              },
+                              "os": {
+                                "enum": [
+                                  "aix",
+                                  "android",
+                                  "cygwin",
+                                  "darwin",
+                                  "freebsd",
+                                  "haiku",
+                                  "linux",
+                                  "netbsd",
+                                  "openbsd",
+                                  "sunos",
+                                  "win32",
+                                  "unknown"
+                                ],
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "bun",
+                              "os",
+                              "arch"
+                            ],
+                            "type": "object"
+                          },
+                          "sizes": {
+                            "additionalProperties": {
+                              "enum": [
+                                "0",
+                                "1-10",
+                                "11-50",
+                                "51-200",
+                                "201-1000",
+                                "1001+"
+                              ],
+                              "type": "string"
+                            },
+                            "propertyNames": {
+                              "maxLength": 160,
+                              "pattern": "^[a-z0-9-]+\\.[a-zA-Z0-9_-]+(\\.[a-zA-Z0-9_:.-]+)?$",
+                              "type": "string"
+                            },
+                            "type": "object"
+                          },
+                          "version": {
+                            "pattern": "^(?:\\d+\\.\\d+\\.\\d+(?:-[0-9A-Za-z.-]+)?(?:\\+[0-9A-Za-z.-]+)?|[a-z][a-z0-9._-]{0,19})$",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "version",
+                          "deployment",
+                          "runtime",
+                          "infrastructure",
+                          "plugins",
+                          "sizes"
+                        ],
+                        "type": "object"
+                      },
+                      "errors": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "fingerprints": {
+                            "items": {
+                              "additionalProperties": false,
+                              "properties": {
+                                "count": {
+                                  "maximum": 1000000000,
+                                  "minimum": 0,
+                                  "type": "integer"
+                                },
+                                "errorClass": {
+                                  "enum": [
+                                    "Error",
+                                    "TypeError",
+                                    "RangeError",
+                                    "ReferenceError",
+                                    "SyntaxError",
+                                    "EvalError",
+                                    "URIError",
+                                    "AggregateError",
+                                    "ORPCError",
+                                    "ZodError",
+                                    "AbortError",
+                                    "TimeoutError",
+                                    "DOMException",
+                                    "NonError"
+                                  ],
+                                  "type": "string"
+                                },
+                                "kind": {
+                                  "enum": [
+                                    "backend",
+                                    "frontend"
+                                  ],
+                                  "type": "string"
+                                },
+                                "locationHash": {
+                                  "maxLength": 16,
+                                  "minLength": 16,
+                                  "pattern": "^[0-9a-f]{16}$",
+                                  "type": "string"
+                                },
+                                "pluginId": {
+                                  "maxLength": 64,
+                                  "minLength": 1,
+                                  "pattern": "^[a-z0-9-]{1,64}$",
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "errorClass",
+                                "locationHash",
+                                "pluginId",
+                                "count"
+                              ],
+                              "type": "object"
+                            },
+                            "maxItems": 200,
+                            "type": "array"
+                          }
+                        },
+                        "required": [
+                          "fingerprints"
+                        ],
+                        "type": "object"
+                      },
+                      "installationId": {
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                        "type": "string"
+                      },
+                      "level": {
+                        "enum": [
+                          "basic",
+                          "usage",
+                          "errors"
+                        ],
+                        "type": "string"
+                      },
+                      "periodEnd": {
+                        "format": "date-time",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+                        "type": "string"
+                      },
+                      "periodStart": {
+                        "format": "date-time",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+                        "type": "string"
+                      },
+                      "schemaVersion": {
+                        "const": 1,
+                        "type": "number"
+                      },
+                      "usage": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "dropped": {
+                            "maximum": 1000000000,
+                            "minimum": 0,
+                            "type": "integer"
+                          },
+                          "features": {
+                            "additionalProperties": {
+                              "maximum": 1000000000,
+                              "minimum": 0,
+                              "type": "integer"
+                            },
+                            "propertyNames": {
+                              "maxLength": 160,
+                              "pattern": "^[a-z0-9-]+\\.[a-zA-Z0-9_-]+(\\.[a-zA-Z0-9_:.-]+)?$",
+                              "type": "string"
+                            },
+                            "type": "object"
+                          },
+                          "ia": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "legacyRedirects": {
+                                "maximum": 1000000000,
+                                "minimum": 0,
+                                "type": "integer"
+                              },
+                              "navSource": {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "breadcrumb": {
+                                    "maximum": 1000000000,
+                                    "minimum": 0,
+                                    "type": "integer"
+                                  },
+                                  "commandPalette": {
+                                    "maximum": 1000000000,
+                                    "minimum": 0,
+                                    "type": "integer"
+                                  },
+                                  "link": {
+                                    "maximum": 1000000000,
+                                    "minimum": 0,
+                                    "type": "integer"
+                                  },
+                                  "other": {
+                                    "maximum": 1000000000,
+                                    "minimum": 0,
+                                    "type": "integer"
+                                  },
+                                  "sidebar": {
+                                    "maximum": 1000000000,
+                                    "minimum": 0,
+                                    "type": "integer"
+                                  }
+                                },
+                                "required": [
+                                  "sidebar",
+                                  "commandPalette",
+                                  "breadcrumb",
+                                  "link",
+                                  "other"
+                                ],
+                                "type": "object"
+                              },
+                              "notFound": {
+                                "maximum": 1000000000,
+                                "minimum": 0,
+                                "type": "integer"
+                              },
+                              "routeViews": {
+                                "additionalProperties": {
+                                  "maximum": 1000000000,
+                                  "minimum": 0,
+                                  "type": "integer"
+                                },
+                                "propertyNames": {
+                                  "maxLength": 100,
+                                  "type": "string"
+                                },
+                                "type": "object"
+                              }
+                            },
+                            "required": [
+                              "routeViews",
+                              "navSource",
+                              "legacyRedirects",
+                              "notFound"
+                            ],
+                            "type": "object"
+                          }
+                        },
+                        "required": [
+                          "features",
+                          "ia"
+                        ],
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "schemaVersion",
+                      "installationId",
+                      "level",
+                      "periodStart",
+                      "periodEnd",
+                      "basic"
+                    ],
+                    "type": "object"
+                  }
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sentAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "report",
+          "sentAt",
+          "status"
+        ],
+        "type": "object"
+      }
+    },
+    "getStatus": {
+      "input": null,
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "categories": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "enum": [
+                    "basic",
+                    "usage",
+                    "errors"
+                  ],
+                  "type": "string"
+                },
+                "level": {
+                  "enum": [
+                    "basic",
+                    "usage",
+                    "errors"
+                  ],
+                  "type": "string"
+                },
+                "since": {
+                  "maximum": 9007199254740991,
+                  "minimum": -9007199254740991,
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "id",
+                "level",
+                "title",
+                "description",
+                "since"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "lastReportAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "lastReportStatus": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "level": {
+            "enum": [
+              "off",
+              "basic",
+              "usage",
+              "errors"
+            ],
+            "type": "string"
+          },
+          "needsDecision": {
+            "type": "boolean"
+          },
+          "schemaVersion": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "source": {
+            "enum": [
+              "admin",
+              "environment"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "level",
+          "source",
+          "needsDecision",
+          "schemaVersion",
+          "categories",
+          "lastReportAt",
+          "lastReportStatus"
+        ],
+        "type": "object"
+      }
+    },
+    "previewReport": {
+      "input": {
+        "properties": {
+          "level": {
+            "enum": [
+              "basic",
+              "usage",
+              "errors"
+            ],
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "report": {
+            "anyOf": [
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "basic": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "deployment": {
+                        "enum": [
+                          "docker",
+                          "kubernetes",
+                          "other"
+                        ],
+                        "type": "string"
+                      },
+                      "infrastructure": {
+                        "additionalProperties": {
+                          "pattern": "^[a-z0-9][a-z0-9-]{0,39}$",
+                          "type": "string"
+                        },
+                        "propertyNames": {
+                          "pattern": "^[a-z][a-zA-Z0-9]{0,39}$",
+                          "type": "string"
+                        },
+                        "type": "object"
+                      },
+                      "plugins": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "firstParty": {
+                            "items": {
+                              "pattern": "^@checkstack\\/[a-z0-9-]{1,64}$",
+                              "type": "string"
+                            },
+                            "maxItems": 500,
+                            "type": "array"
+                          },
+                          "thirdPartyCount": {
+                            "maximum": 1000000000,
+                            "minimum": 0,
+                            "type": "integer"
+                          }
+                        },
+                        "required": [
+                          "firstParty",
+                          "thirdPartyCount"
+                        ],
+                        "type": "object"
+                      },
+                      "runtime": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "arch": {
+                            "enum": [
+                              "arm",
+                              "arm64",
+                              "ia32",
+                              "loong64",
+                              "mips",
+                              "mipsel",
+                              "ppc",
+                              "ppc64",
+                              "riscv64",
+                              "s390",
+                              "s390x",
+                              "x64",
+                              "unknown"
+                            ],
+                            "type": "string"
+                          },
+                          "bun": {
+                            "pattern": "^(?:\\d+\\.\\d+\\.\\d+(?:-[0-9A-Za-z.-]+)?(?:\\+[0-9A-Za-z.-]+)?|[a-z][a-z0-9._-]{0,19})$",
+                            "type": "string"
+                          },
+                          "os": {
+                            "enum": [
+                              "aix",
+                              "android",
+                              "cygwin",
+                              "darwin",
+                              "freebsd",
+                              "haiku",
+                              "linux",
+                              "netbsd",
+                              "openbsd",
+                              "sunos",
+                              "win32",
+                              "unknown"
+                            ],
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "bun",
+                          "os",
+                          "arch"
+                        ],
+                        "type": "object"
+                      },
+                      "sizes": {
+                        "additionalProperties": {
+                          "enum": [
+                            "0",
+                            "1-10",
+                            "11-50",
+                            "51-200",
+                            "201-1000",
+                            "1001+"
+                          ],
+                          "type": "string"
+                        },
+                        "propertyNames": {
+                          "maxLength": 160,
+                          "pattern": "^[a-z0-9-]+\\.[a-zA-Z0-9_-]+(\\.[a-zA-Z0-9_:.-]+)?$",
+                          "type": "string"
+                        },
+                        "type": "object"
+                      },
+                      "version": {
+                        "pattern": "^(?:\\d+\\.\\d+\\.\\d+(?:-[0-9A-Za-z.-]+)?(?:\\+[0-9A-Za-z.-]+)?|[a-z][a-z0-9._-]{0,19})$",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "version",
+                      "deployment",
+                      "runtime",
+                      "infrastructure",
+                      "plugins",
+                      "sizes"
+                    ],
+                    "type": "object"
+                  },
+                  "errors": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "fingerprints": {
+                        "items": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "count": {
+                              "maximum": 1000000000,
+                              "minimum": 0,
+                              "type": "integer"
+                            },
+                            "errorClass": {
+                              "enum": [
+                                "Error",
+                                "TypeError",
+                                "RangeError",
+                                "ReferenceError",
+                                "SyntaxError",
+                                "EvalError",
+                                "URIError",
+                                "AggregateError",
+                                "ORPCError",
+                                "ZodError",
+                                "AbortError",
+                                "TimeoutError",
+                                "DOMException",
+                                "NonError"
+                              ],
+                              "type": "string"
+                            },
+                            "kind": {
+                              "enum": [
+                                "backend",
+                                "frontend"
+                              ],
+                              "type": "string"
+                            },
+                            "locationHash": {
+                              "maxLength": 16,
+                              "minLength": 16,
+                              "pattern": "^[0-9a-f]{16}$",
+                              "type": "string"
+                            },
+                            "pluginId": {
+                              "maxLength": 64,
+                              "minLength": 1,
+                              "pattern": "^[a-z0-9-]{1,64}$",
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "errorClass",
+                            "locationHash",
+                            "pluginId",
+                            "count"
+                          ],
+                          "type": "object"
+                        },
+                        "maxItems": 200,
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "fingerprints"
+                    ],
+                    "type": "object"
+                  },
+                  "installationId": {
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                    "type": "string"
+                  },
+                  "level": {
+                    "enum": [
+                      "basic",
+                      "usage",
+                      "errors"
+                    ],
+                    "type": "string"
+                  },
+                  "periodEnd": {
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+                    "type": "string"
+                  },
+                  "periodStart": {
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+                    "type": "string"
+                  },
+                  "schemaVersion": {
+                    "const": 1,
+                    "type": "number"
+                  },
+                  "usage": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "dropped": {
+                        "maximum": 1000000000,
+                        "minimum": 0,
+                        "type": "integer"
+                      },
+                      "features": {
+                        "additionalProperties": {
+                          "maximum": 1000000000,
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        "propertyNames": {
+                          "maxLength": 160,
+                          "pattern": "^[a-z0-9-]+\\.[a-zA-Z0-9_-]+(\\.[a-zA-Z0-9_:.-]+)?$",
+                          "type": "string"
+                        },
+                        "type": "object"
+                      },
+                      "ia": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "legacyRedirects": {
+                            "maximum": 1000000000,
+                            "minimum": 0,
+                            "type": "integer"
+                          },
+                          "navSource": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "breadcrumb": {
+                                "maximum": 1000000000,
+                                "minimum": 0,
+                                "type": "integer"
+                              },
+                              "commandPalette": {
+                                "maximum": 1000000000,
+                                "minimum": 0,
+                                "type": "integer"
+                              },
+                              "link": {
+                                "maximum": 1000000000,
+                                "minimum": 0,
+                                "type": "integer"
+                              },
+                              "other": {
+                                "maximum": 1000000000,
+                                "minimum": 0,
+                                "type": "integer"
+                              },
+                              "sidebar": {
+                                "maximum": 1000000000,
+                                "minimum": 0,
+                                "type": "integer"
+                              }
+                            },
+                            "required": [
+                              "sidebar",
+                              "commandPalette",
+                              "breadcrumb",
+                              "link",
+                              "other"
+                            ],
+                            "type": "object"
+                          },
+                          "notFound": {
+                            "maximum": 1000000000,
+                            "minimum": 0,
+                            "type": "integer"
+                          },
+                          "routeViews": {
+                            "additionalProperties": {
+                              "maximum": 1000000000,
+                              "minimum": 0,
+                              "type": "integer"
+                            },
+                            "propertyNames": {
+                              "maxLength": 100,
+                              "type": "string"
+                            },
+                            "type": "object"
+                          }
+                        },
+                        "required": [
+                          "routeViews",
+                          "navSource",
+                          "legacyRedirects",
+                          "notFound"
+                        ],
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "features",
+                      "ia"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "schemaVersion",
+                  "installationId",
+                  "level",
+                  "periodStart",
+                  "periodEnd",
+                  "basic"
+                ],
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "report"
+        ],
+        "type": "object"
+      }
+    },
+    "recordClientErrors": {
+      "input": {
+        "properties": {
+          "errors": {
+            "items": {
+              "properties": {
+                "count": {
+                  "maximum": 1000,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                "errorClass": {
+                  "maxLength": 80,
+                  "minLength": 1,
+                  "pattern": "^[A-Za-z0-9_$.]+$",
+                  "type": "string"
+                },
+                "locationHash": {
+                  "maxLength": 16,
+                  "minLength": 16,
+                  "pattern": "^[0-9a-f]{16}$",
+                  "type": "string"
+                },
+                "pluginId": {
+                  "maxLength": 64,
+                  "minLength": 1,
+                  "pattern": "^[a-z0-9-]{1,64}$",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "locationHash",
+                "errorClass",
+                "pluginId",
+                "count"
+              ],
+              "type": "object"
+            },
+            "maxItems": 50,
+            "type": "array"
+          }
+        },
+        "required": [
+          "errors"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "accepted": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "accepted"
+        ],
+        "type": "object"
+      }
+    },
+    "recordUiEvents": {
+      "input": {
+        "properties": {
+          "legacyRedirects": {
+            "maximum": 1000,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "navSources": {
+            "items": {
+              "properties": {
+                "count": {
+                  "maximum": 1000,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                "source": {
+                  "enum": [
+                    "sidebar",
+                    "commandPalette",
+                    "breadcrumb",
+                    "link",
+                    "other"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "source",
+                "count"
+              ],
+              "type": "object"
+            },
+            "maxItems": 10,
+            "type": "array"
+          },
+          "notFound": {
+            "maximum": 1000,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "routeViews": {
+            "items": {
+              "properties": {
+                "count": {
+                  "maximum": 1000,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                "routeId": {
+                  "maxLength": 100,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "routeId",
+                "count"
+              ],
+              "type": "object"
+            },
+            "maxItems": 100,
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "accepted": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "accepted"
+        ],
+        "type": "object"
+      }
+    },
+    "setLevel": {
+      "input": {
+        "properties": {
+          "level": {
+            "enum": [
+              "off",
+              "basic",
+              "usage",
+              "errors"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "level"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "categories": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "enum": [
+                    "basic",
+                    "usage",
+                    "errors"
+                  ],
+                  "type": "string"
+                },
+                "level": {
+                  "enum": [
+                    "basic",
+                    "usage",
+                    "errors"
+                  ],
+                  "type": "string"
+                },
+                "since": {
+                  "maximum": 9007199254740991,
+                  "minimum": -9007199254740991,
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "id",
+                "level",
+                "title",
+                "description",
+                "since"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "lastReportAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "lastReportStatus": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "level": {
+            "enum": [
+              "off",
+              "basic",
+              "usage",
+              "errors"
+            ],
+            "type": "string"
+          },
+          "needsDecision": {
+            "type": "boolean"
+          },
+          "schemaVersion": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "source": {
+            "enum": [
+              "admin",
+              "environment"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "level",
+          "source",
+          "needsDecision",
+          "schemaVersion",
+          "categories",
+          "lastReportAt",
+          "lastReportStatus"
+        ],
+        "type": "object"
+      }
+    }
+  },
+  "version": 1
+}

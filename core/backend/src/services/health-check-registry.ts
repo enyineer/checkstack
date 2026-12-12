@@ -4,6 +4,7 @@ import {
   HealthCheckStrategy,
   assertNoSecretTemplatableConflict,
   validateSecretIds,
+  enforceConfigBounds,
 } from "@checkstack/backend-api";
 import { rootLogger } from "../logger";
 
@@ -39,11 +40,12 @@ export class CoreHealthCheckRegistry {
       schemaName: `strategy:${qualifiedId}`,
     });
     // Load-time guard: every x-secret field must carry a stable, unique
-    // x-secret-id (configSecret), or its extracted secret would mis-key/orphan.
+    // x-secret-id (secret({ id })), or its extracted secret would mis-key/orphan.
     validateSecretIds({
       schema: strategy.config.schema,
       label: `strategy:${qualifiedId}`,
     });
+    enforceConfigBounds({ label: `strategy:${qualifiedId}`, schema: strategy.config.schema });
     if (this.strategies.has(qualifiedId)) {
       rootLogger.warn(
         `HealthCheckStrategy '${qualifiedId}' is already registered. Overwriting.`,
@@ -55,6 +57,18 @@ export class CoreHealthCheckRegistry {
       qualifiedId,
     });
     rootLogger.debug(`✅ Registered HealthCheckStrategy: ${qualifiedId}`);
+  }
+
+  /** Remove every strategy an uninstalled plugin registered (by metadata id). */
+  unregisterByOwner({ pluginId }: { pluginId: string }): void {
+    for (const [id, entry] of this.strategies) {
+      if (entry.ownerPlugin.pluginId === pluginId) {
+        this.strategies.delete(id);
+        rootLogger.debug(
+          `🗑️ Unregistered HealthCheckStrategy: ${id} (owner plugin unloaded)`,
+        );
+      }
+    }
   }
 
   getStrategy(qualifiedId: string) {
@@ -89,16 +103,14 @@ export class CoreHealthCheckRegistry {
 }
 
 /**
- * Creates a scoped HealthCheckRegistry that auto-prefixes strategy IDs with plugin ID.
+ * Creates the read-only HealthCheckRegistry service handed to plugins. Lookups
+ * accept a qualified id, or an id relative to the asking plugin.
  */
 export function createScopedHealthCheckRegistry(
   globalRegistry: CoreHealthCheckRegistry,
   ownerPlugin: PluginMetadata,
 ): HealthCheckRegistry {
   return {
-    register<S extends HealthCheckStrategy>(strategy: S) {
-      globalRegistry.registerWithOwner(strategy, ownerPlugin);
-    },
     getStrategy(id: string) {
       // Support both qualified and unqualified lookups
       return (

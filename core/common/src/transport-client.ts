@@ -14,3 +14,46 @@ export interface TransportClient<TCommand, TResult> {
    */
   exec(command: TCommand): Promise<TResult>;
 }
+
+/**
+ * Compile-time carrier of a transport client type. Never read at runtime: the
+ * field only exists so two {@link TransportPluginRef}s with different client
+ * types are not assignable to each other.
+ */
+export interface TransportClientType<TClient> {
+  readonly client?: TClient;
+}
+
+/**
+ * A health-check STRATEGY plugin, typed by the transport client its strategy
+ * hands to collectors. Collectors list these refs in `supportedPlugins`, so a
+ * collector cannot claim a strategy whose client it does not accept: a
+ * `TransportPluginRef<SshTransportClient>` is not assignable to the
+ * `supportedPlugins` of a collector that expects an HTTP client.
+ *
+ * Create it ONCE, next to the transport client type (the strategy plugin's
+ * `*-common` package when other plugins' collectors use it), with
+ * {@link defineTransportPlugin}; the strategy declares the same ref as its
+ * `transport`.
+ */
+export interface TransportPluginRef<TClient> {
+  readonly pluginId: string;
+  readonly transportClient: TransportClientType<TClient>;
+}
+
+/**
+ * Declare the {@link TransportPluginRef} of a strategy plugin:
+ *
+ * ```ts
+ * export const sshTransportPlugin = defineTransportPlugin<SshTransportClient>({
+ *   pluginMetadata,
+ * });
+ * ```
+ */
+export function defineTransportPlugin<TClient>({
+  pluginMetadata,
+}: {
+  pluginMetadata: { pluginId: string };
+}): TransportPluginRef<TClient> {
+  return { pluginId: pluginMetadata.pluginId, transportClient: {} };
+}

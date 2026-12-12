@@ -1,5 +1,6 @@
 import React from "react";
 import { ChevronDown } from "lucide-react";
+import { cn, focusRing } from "../../utils";
 
 import {
   Badge,
@@ -9,7 +10,7 @@ import {
   DialogTitle,
   DialogDescription,
   Input,
-  Label,
+  LabelWithHelp,
   Select,
   SelectContent,
   SelectItem,
@@ -31,6 +32,7 @@ export const DynamicOptionsField: React.FC<DynamicOptionsFieldProps> = ({
   id,
   label,
   description,
+  help,
   value,
   isRequired,
   resolverName,
@@ -156,9 +158,9 @@ export const DynamicOptionsField: React.FC<DynamicOptionsFieldProps> = ({
   const cleanDesc = getCleanDescription(description);
   const header = hideHeader ? undefined : (
     <div>
-      <Label htmlFor={id}>
+      <LabelWithHelp htmlFor={id} help={help} subject={label}>
         {label} {isRequired && "*"}
-      </Label>
+      </LabelWithHelp>
       {cleanDesc && (
         <p className="text-sm text-muted-foreground mt-0.5">{cleanDesc}</p>
       )}
@@ -190,7 +192,7 @@ export const DynamicOptionsField: React.FC<DynamicOptionsFieldProps> = ({
             id={id}
             type="button"
             onClick={() => setCatalogOpen(true)}
-            className="flex h-10 w-full items-center justify-between rounded-md border border-input bg-background px-3 py-2 text-sm text-left ring-offset-background focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2"
+            className={cn(focusRing, "flex h-10 w-full items-center justify-between rounded-md border border-input bg-background px-3 py-2 text-sm text-left")}
           >
             <span className={selected ? "" : "text-muted-foreground"}>
               {selected?.label ?? `Choose ${label}`}
@@ -213,7 +215,7 @@ export const DynamicOptionsField: React.FC<DynamicOptionsFieldProps> = ({
                     setCatalogOpen(false);
                   }}
                   className={`w-full rounded-md border px-3 py-2 text-left text-sm text-muted-foreground hover:border-primary ${
-                    valueString ? "" : "border-primary bg-primary/5"
+                    valueString ? "" : "border-primary bg-hover"
                   }`}
                 >
                   None
@@ -228,7 +230,7 @@ export const DynamicOptionsField: React.FC<DynamicOptionsFieldProps> = ({
                     setCatalogOpen(false);
                   }}
                   className={`flex w-full flex-col gap-1 rounded-md border p-3 text-left transition-colors hover:border-primary ${
-                    opt.value === valueString ? "border-primary bg-primary/5" : ""
+                    opt.value === valueString ? "border-primary bg-hover" : ""
                   }`}
                 >
                   <div className="flex items-center gap-2">
@@ -267,7 +269,7 @@ export const DynamicOptionsField: React.FC<DynamicOptionsFieldProps> = ({
           <button
             type="button"
             onClick={() => setOpen(!open)}
-            className="flex h-10 w-full items-center justify-between rounded-md border border-input bg-background px-3 py-2 text-sm text-left ring-offset-background placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+            className={cn(focusRing, "flex h-10 w-full items-center justify-between rounded-md border border-input bg-background px-3 py-2 text-sm text-left placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50")}
           >
             <span className={selectedLabel ? "" : "text-muted-foreground"}>
               {selectedLabel || `Select ${label}`}
@@ -275,7 +277,7 @@ export const DynamicOptionsField: React.FC<DynamicOptionsFieldProps> = ({
             <ChevronDown className="h-4 w-4 opacity-50" />
           </button>
           {open && (
-            <div className="absolute z-[100] mt-1 w-full rounded-md border border-border bg-popover shadow-lg">
+            <div className="absolute z-[100] mt-1 w-full rounded-md border border-border bg-popover shadow-float">
               <div className="p-2 border-b border-border">
                 <Input
                   type="text"

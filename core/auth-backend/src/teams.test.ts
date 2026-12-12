@@ -1,7 +1,8 @@
 import { describe, it, expect, mock } from "bun:test";
 import { createAuthRouter } from "./router";
 import { createNoopAuthCache, type AuthCache } from "./auth-cache";
-import { createMockRpcContext } from "@checkstack/backend-api";
+import { createMockRpcContext } from "@checkstack/test-utils-backend";
+import { authGrantHooks } from "@checkstack/auth-common";
 import { call } from "@orpc/server";
 import { z } from "zod";
 import * as schema from "./schema";
@@ -82,6 +83,7 @@ describe("Teams and Resource Access Control", () => {
       limit: mock(() => chain),
       offset: mock(() => chain),
       orderBy: mock(() => chain),
+      groupBy: mock(() => chain),
       onConflictDoUpdate: mock(() => Promise.resolve()),
       onConflictDoNothing: mock(() => Promise.resolve()),
       then: (resolve: (value: T[]) => void) => Promise.resolve(resolve(data)),
@@ -130,7 +132,6 @@ describe("Teams and Resource Access Control", () => {
         description: "Email and password authentication",
         configSchema: z.object({ enabled: z.boolean() }),
         configVersion: 1,
-        migrations: [],
         requiresManualRegistration: true,
       },
     ],
@@ -172,6 +173,63 @@ describe("Teams and Resource Access Control", () => {
 
       expect(Array.isArray(result)).toBe(true);
       expect(result).toHaveLength(0);
+    });
+
+    it("counts the systems each team looks after in ONE grouped query", async () => {
+      const mockDb = createMockDb();
+      const selectMock = mockDb.select as ReturnType<typeof mock>;
+      const queue: unknown[][] = [
+        // teams
+        [
+          { id: "team-1", name: "Platform", description: null },
+          { id: "team-2", name: "API", description: null },
+          { id: "team-3", name: "Empty", description: null },
+        ],
+        // member counts
+        [{ teamId: "team-1" }],
+        // managers
+        [],
+        // systems per team: the single grouped count (team-3 has none)
+        [
+          { teamId: "team-1", count: "3" },
+          { teamId: "team-2", count: 1 },
+        ],
+      ];
+      for (const rows of queue) {
+        selectMock.mockImplementationOnce(() => ({
+          from: mock(() => createChain(rows)),
+        }));
+      }
+      const router = createAuthRouter(
+        mockDb,
+        mockRegistry,
+        async () => {},
+        mockConfigService,
+        mockAccessRuleRegistry,
+        () => undefined,
+        undefined,
+        {
+          get: () => undefined,
+          inheritance: {
+            onLinksChanged: () => {},
+            list: () => [
+              { parentType: "catalog.system", childType: "incident.incident" },
+              { parentType: "catalog.system", childType: "slo.slo" },
+            ],
+          },
+        } as never,
+      );
+
+      const context = createMockRpcContext({ user: mockAdminUser });
+      const result = await call(router.getTeams, undefined, { context });
+
+      expect(result.map((t) => [t.id, t.systemCount])).toEqual([
+        ["team-1", 3],
+        ["team-2", 1],
+        ["team-3", 0],
+      ]);
+      // teams, members, managers and ONE count query: never one per team.
+      expect(selectMock).toHaveBeenCalledTimes(4);
     });
 
     it("returns teams with member counts", async () => {
@@ -228,6 +286,7 @@ describe("Teams and Resource Access Control", () => {
         description: "Core platform team",
         memberCount: 2,
         isManager: true,
+        systemCount: 0,
       });
       expect(result[1]).toEqual({
         id: "team-2",
@@ -235,6 +294,7 @@ describe("Teams and Resource Access Control", () => {
         description: null,
         memberCount: 1,
         isManager: false,
+        systemCount: 0,
       });
     });
 
@@ -295,6 +355,7 @@ describe("Teams and Resource Access Control", () => {
         description: "First team",
         memberCount: 1,
         isManager: false,
+        systemCount: 0,
       });
       expect(result[1]).toEqual({
         id: "team-beta",
@@ -302,6 +363,7 @@ describe("Teams and Resource Access Control", () => {
         description: "Second team",
         memberCount: 2,
         isManager: false,
+        systemCount: 0,
       });
     });
 
@@ -426,6 +488,7 @@ describe("Teams and Resource Access Control", () => {
         description: null,
         memberCount: 1,
         isManager: true,
+        systemCount: 0,
       });
     });
 
@@ -600,16 +663,16 @@ describe("Teams and Resource Access Control", () => {
       expect(result.isPublic).toBe(true);
     });
 
-    it("accessRules: reports isInAnyTeam=true for a member (no manager lookup)", async () => {
-      const mockDb = createMockDb();
-      // A user who is already a member short-circuits; no teamManager query runs.
+    it("accessRules: a plain member is in a team but does not manage one", async () => {
+      const mockDb = createMockDb(); // teamManager lookup returns [].
       const context = createMockRpcContext({
         user: { ...mockScopedUser, teamIds: ["team-1"] },
       });
-      const result = await call(makeRouter(mockDb).accessRules, undefined, {
+      const result = await call(makeRouter(mockDb).getMyAccessRules, undefined, {
         context,
       });
       expect(result.isInAnyTeam).toBe(true);
+      expect(result.managesAnyTeam).toBe(false);
     });
 
     it("accessRules: reports isInAnyTeam=true for a manager-only user (via lookup)", async () => {
@@ -619,19 +682,37 @@ describe("Teams and Resource Access Control", () => {
         from: mock(() => createChain([{ teamId: "team-1" }])),
       }));
       const context = createMockRpcContext({ user: mockScopedUser });
-      const result = await call(makeRouter(mockDb).accessRules, undefined, {
+      const result = await call(makeRouter(mockDb).getMyAccessRules, undefined, {
         context,
       });
       expect(result.isInAnyTeam).toBe(true);
+      expect(result.managesAnyTeam).toBe(true);
     });
 
     it("accessRules: reports isInAnyTeam=false for a user in no team", async () => {
       const mockDb = createMockDb(); // teamManager lookup returns [] by default.
       const context = createMockRpcContext({ user: mockScopedUser });
-      const result = await call(makeRouter(mockDb).accessRules, undefined, {
+      const result = await call(makeRouter(mockDb).getMyAccessRules, undefined, {
         context,
       });
       expect(result.isInAnyTeam).toBe(false);
+      expect(result.managesAnyTeam).toBe(false);
+    });
+
+    it("isTeamManager: S2S lookup is true only for a team manager", async () => {
+      const service = createMockRpcContext({
+        user: { type: "service", pluginId: "command" },
+      });
+      const managerDb = createMockDb();
+      (managerDb.select as ReturnType<typeof mock>).mockImplementationOnce(() => ({
+        from: mock(() => createChain([{ teamId: "team-1" }])),
+      }));
+      expect(
+        await call(makeRouter(managerDb).isTeamManager, { userId: "u1" }, { context: service }),
+      ).toEqual({ isTeamManager: true });
+      expect(
+        await call(makeRouter(createMockDb()).isTeamManager, { userId: "u2" }, { context: service }),
+      ).toEqual({ isTeamManager: false });
     });
 
     it("listObjectRelations: a caller WITH a stake sees the grants", async () => {
@@ -916,7 +997,7 @@ describe("Teams and Resource Access Control", () => {
       );
 
       const context = createMockRpcContext({ user: mockAdminUser });
-      await call(router.deleteTeam, "team-1", { context });
+      await call(router.deleteTeam, { id: "team-1" }, { context });
 
       expect(mockDb.transaction).toHaveBeenCalled();
       expect(deletedTables).toHaveLength(5);
@@ -1465,6 +1546,7 @@ describe("Teams and Resource Access Control", () => {
       );
 
     const grant = (subjectId: string, relation: string) => ({
+      objectId: "sys-1",
       relation,
       subjectType: "team",
       subjectId,
@@ -1508,6 +1590,11 @@ describe("Teams and Resource Access Control", () => {
       context.auth.check = mock().mockResolvedValue({ hasAccess: true });
       await call(makeRouter(mockDb).writeRelation, writeInput, { context });
       expect(mockDb.transaction).toHaveBeenCalled(); // handler ran
+      // Listeners (catalog's automation teams target) learn the grant changed.
+      expect(context.emitHook).toHaveBeenCalledWith(
+        authGrantHooks.teamGrantsChanged,
+        { teamIds: ["team-2"], objectType: "catalog.system", objectIds: ["sys-1"] },
+      );
     });
 
     it("FORBIDS a caller who cannot manage the object (viewer-only / no grant) - no elevation", async () => {
@@ -1534,7 +1621,7 @@ describe("Teams and Resource Access Control", () => {
         expect.objectContaining({
           objectType: "catalog.system",
           objectId: "sys-1",
-          action: "manage",
+          action: "share",
           hasGlobalAccess: true,
         })
       );
@@ -1595,7 +1682,7 @@ describe("Teams and Resource Access Control", () => {
     it("canManageObjectAccess (verdict query) returns true for a managing member", async () => {
       const mockDb = seedAuthz({
         memberTeams: [{ teamId: "team-1" }],
-        objectTuples: [grant("team-1", "editor")],
+        objectTuples: [grant("team-1", "owner")],
       });
       const context = createMockRpcContext({ user: mockScopedUser });
       const result = await call(
@@ -1637,6 +1724,7 @@ describe("Teams and Resource Access Control", () => {
         {
           resourceType: "catalog.system",
           label: "System",
+          labelPlural: "Systems",
           pluginId: "catalog",
           createCapable: false,
         },
@@ -1852,6 +1940,7 @@ describe("Teams and Resource Access Control", () => {
     }: {
       teamRows: Array<{ teamId: string }>;
       tupleRows: Array<{
+        objectId: string;
         relation: string;
         subjectType: string;
         subjectId: string;
@@ -1868,11 +1957,13 @@ describe("Teams and Resource Access Control", () => {
     };
 
     const team = (subjectId: string, relation: string) => ({
+      objectId: "sys-1",
       relation,
       subjectType: "team",
       subjectId,
     });
     const PRIVATE = {
+      objectId: "sys-1",
       relation: "private",
       subjectType: "public",
       subjectId: "*",
@@ -2466,6 +2557,79 @@ describe("Teams and Resource Access Control", () => {
     });
   });
 
+  describe("searchShareableResources", () => {
+    const matches = [
+      { id: "sys-1", name: "Checkout" },
+      { id: "sys-2", name: "Checkout API" },
+    ];
+    const registryWithResolver = {
+      get: () => ({ search: async () => matches }) as never,
+    };
+    const makeRouter = () =>
+      createAuthRouter(
+        createMockDb(),
+        mockRegistry,
+        async () => {},
+        mockConfigService,
+        mockAccessRuleRegistry,
+        () => undefined,
+        undefined,
+        registryWithResolver,
+      );
+
+    it("gives an administrator every match", async () => {
+      const result = await call(
+        makeRouter().searchShareableResources,
+        { resourceType: "catalog.system", query: "check" },
+        { context: createMockRpcContext({ user: mockAdminUser }) },
+      );
+      expect(result.results).toEqual(matches);
+    });
+
+    it("gives a team member with no Owner role nothing to share", async () => {
+      const result = await call(
+        makeRouter().searchShareableResources,
+        { resourceType: "catalog.system", query: "check" },
+        { context: createMockRpcContext({ user: mockRegularUser }) },
+      );
+      expect(result.results).toEqual([]);
+    });
+
+    it("gives a holder of the type's global manage rule the non-private matches", async () => {
+      const manager = {
+        ...mockRegularUser,
+        accessRules: ["catalog.system.manage"],
+      };
+      const result = await call(
+        makeRouter().searchShareableResources,
+        { resourceType: "catalog.system", query: "check", limit: 1 },
+        { context: createMockRpcContext({ user: manager }) },
+      );
+      expect(result.results).toEqual([matches[0]]);
+    });
+  });
+
+  describe("getTeamCoverage", () => {
+    it("returns no coverage when no type inherits through a system", async () => {
+      const mockDb = createMockDb();
+      const router = createAuthRouter(
+        mockDb,
+        mockRegistry,
+        async () => {},
+        mockConfigService,
+        mockAccessRuleRegistry,
+        () => undefined
+      );
+      const context = createMockRpcContext({ user: mockAdminUser });
+      const result = await call(
+        router.getTeamCoverage,
+        { teamId: "team-1" },
+        { context }
+      );
+      expect(result).toEqual({ parentTypes: [], covers: [] });
+    });
+  });
+
   describe("listSubjectRelations", () => {
     it("returns the concrete-object grants a team holds", async () => {
       const mockDb = createMockDb();
@@ -3008,6 +3172,86 @@ describe("Teams and Resource Access Control", () => {
     });
   });
 
+  describe("myAccessibleTypes (authenticated, level-aware surface gate)", () => {
+    const makeRouter = (mockDb: AuthDatabase) =>
+      createAuthRouter(
+        mockDb,
+        mockRegistry,
+        async () => {},
+        mockConfigService,
+        mockAccessRuleRegistry,
+        () => undefined
+      );
+    const ctx = () => createMockRpcContext({ user: mockRegularUser });
+
+    it("returns an empty list when the caller has no teams", async () => {
+      const mockDb = createMockDb();
+      (mockDb.select as ReturnType<typeof mock>).mockImplementationOnce(() => ({
+        from: mock(() => createChain([])),
+      }));
+      const result = await call(
+        makeRouter(mockDb).myAccessibleTypes,
+        { action: "read", objectGrantsOnly: true },
+        { context: ctx() }
+      );
+      expect(result).toEqual({ types: [] });
+    });
+
+    it("returns the distinct types the caller's teams hold grants on", async () => {
+      const mockDb = createMockDb();
+      (mockDb.select as ReturnType<typeof mock>).mockImplementationOnce(() => ({
+        from: mock(() => createChain([{ teamId: "team-beta" }])),
+      }));
+      (mockDb.select as ReturnType<typeof mock>).mockImplementationOnce(() => ({
+        from: mock(() =>
+          createChain([
+            { objectType: "catalog.system" },
+            { objectType: "catalog.system" },
+          ])
+        ),
+      }));
+      const result = await call(
+        makeRouter(mockDb).myAccessibleTypes,
+        { action: "read" },
+        { context: ctx() }
+      );
+      expect(result).toEqual({ types: ["catalog.system"] });
+    });
+
+    it("answers several levels in one call (byAction)", async () => {
+      const noTeams = createMockDb();
+      (noTeams.select as ReturnType<typeof mock>).mockImplementationOnce(() => ({
+        from: mock(() => createChain([])),
+      }));
+      expect(
+        await call(
+          makeRouter(noTeams).myAccessibleTypes,
+          { actions: ["read", "manage"] },
+          { context: ctx() }
+        )
+      ).toEqual({ types: [], byAction: { read: [], manage: [] } });
+
+      const mockDb = createMockDb();
+      (mockDb.select as ReturnType<typeof mock>).mockImplementationOnce(() => ({
+        from: mock(() => createChain([{ teamId: "team-beta" }])),
+      }));
+      (mockDb.select as ReturnType<typeof mock>).mockImplementation(() => ({
+        from: mock(() => createChain([{ objectType: "catalog.system" }])),
+      }));
+      const result = await call(
+        makeRouter(mockDb).myAccessibleTypes,
+        { actions: ["read", "operate", "manage"] },
+        { context: ctx() }
+      );
+      expect(Object.keys(result.byAction ?? {}).toSorted()).toEqual([
+        "manage",
+        "operate",
+        "read",
+      ]);
+      expect(result.byAction?.read).toEqual(["catalog.system"]);
+    });
+  });
+
   describe("setOwner (S2S)", () => {
     it("writes the owner tuple and a private marker when private", async () => {
       const mockDb = createMockDb();
@@ -3107,7 +3351,8 @@ describe("Teams and Resource Access Control", () => {
           user: { type: "user", id: "u1", accessRules: [] },
         }),
       });
-      expect(result).toEqual({ teams: [{ id: "team-1", name: "Platform" }] });
+      expect(result.teams).toEqual([{ id: "team-1", name: "Platform" }]);
+      expect(result.managedTeams).toEqual([]);
     });
   });
 

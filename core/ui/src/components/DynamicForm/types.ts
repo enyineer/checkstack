@@ -6,7 +6,13 @@ import type {
   AcquiredTypeFile,
 } from "../CodeEditor";
 import type { TemplateCompletionProvider } from "../TemplateValueInput";
-import type { EditorType } from "@checkstack/common";
+import type {
+  EditorType,
+  FieldDurationHint,
+  FieldEnumLabel,
+  FieldResourceHint,
+  FormSection,
+} from "@checkstack/common";
 
 // Re-export types used by multi-type editor
 export type { EditorType } from "./utils";
@@ -17,6 +23,7 @@ import type {
   JsonSchemaPropertyCore,
   JsonSchemaBase,
 } from "@checkstack/common";
+import type { FieldHelpContent } from "../FieldHelp.logic";
 import type { FieldErrorMap } from "./validation.logic";
 
 /**
@@ -34,10 +41,33 @@ export interface JsonSchemaProperty extends JsonSchemaPropertyCore<JsonSchemaPro
   "x-searchable"?: boolean; // Shows search input for filtering dropdown options
   "x-editor-types"?: EditorType[]; // Available editor types for multi-type input
   "x-hidden-when"?: Record<string, string[]>; // Conditionally hide based on sibling field values
-  "x-duration"?: boolean; // Render a DurationInput (single-unit duration object)
+  "x-duration"?: boolean | FieldDurationHint; // Render a DurationInput (`true` = single-unit object; the hint names the storage unit, presets and bounds)
   "x-script-testable"?: boolean; // Field is an inline script that can be tested in-UI
   "x-secret-env"?: boolean; // Record field is a secret -> env mapping (SecretEnvEditor)
+  "x-help"?: FieldHelpContent; // Rich help (summary, details, example, docsPath) shown behind an "i" button next to the label
   "x-templatable"?: boolean; // String value is rendered through the template engine at run time
+  // Field system hints (`field.*` / `defineForm` in @checkstack/common).
+  "x-section"?: string; // Section id the field belongs to
+  "x-advanced"?: boolean; // Under the section's "More options"
+  "x-order"?: number; // Position within the section
+  "x-placeholder"?: string; // Example text in an empty input
+  "x-width"?: "sm" | "md" | "full";
+  "x-enum-labels"?: Record<string, FieldEnumLabel>; // Labels of enum values
+  "x-enum-style"?: "select" | "segmented" | "cards";
+  "x-unit"?: string; // Unit shown next to a number
+  "x-multiline"?: boolean; // Multi-line text
+  "x-secret-reference"?: boolean; // Secret may reference a stored secret
+  "x-key-value"?: { keyLabel?: string; valueLabel?: string }; // Key-value record editor
+  "x-resource"?: FieldResourceHint; // Resource picker (contributed renderer)
+  "x-field-kind"?: string; // Plugin-defined field kind
+  "x-field-options"?: Record<string, unknown>; // Options of a plugin-defined kind
+  "x-sections"?: FormSection[]; // Sections, on the root
+  examples?: unknown[]; // JSON Schema examples (shown as an example)
+  minimum?: number;
+  maximum?: number;
+  minLength?: number;
+  maxLength?: number;
+  pattern?: string;
 }
 
 /**
@@ -96,14 +126,38 @@ export type OptionsResolver = (
 /**
  * JSON Schema for config forms with DynamicForm-specific extensions.
  */
-export type JsonSchema = JsonSchemaBase<JsonSchemaProperty>;
+export type JsonSchema = JsonSchemaBase<JsonSchemaProperty> & {
+  /** Sections of the form (`defineForm`), in order. */
+  "x-sections"?: FormSection[];
+};
 
 /**
- * Default starter templates per editor language. Used to populate empty
- * multi-type editor fields so users see a working example instead of a
- * blank canvas. Keyed by `EditorType` (e.g. "typescript", "shell").
+ * One named starter for a script editor language (e.g. "Return success",
+ * "Fetch a URL and check JSON"). The first choice of a language seeds an
+ * empty field; the rest are offered in the field's "Start from" menu while
+ * the script is empty or still an unchanged starter.
  */
-export type EditorStarterTemplates = Partial<Record<EditorType, string>>;
+export interface StarterTemplateChoice {
+  /** Stable id (unique within the language). */
+  id: string;
+  /** Sentence-case label shown in the menu. */
+  label: string;
+  /** Optional one-line hint. */
+  description?: string;
+  /** The script source the choice installs. */
+  content: string;
+}
+
+/**
+ * Starter templates per editor language. Used to populate empty
+ * multi-type editor fields so users see a working example instead of a
+ * blank canvas. Keyed by `EditorType` (e.g. "typescript", "shell"). A value
+ * is either one starter string, or a list of named choices (the first one
+ * seeds the empty field, all of them show in a "Start from" menu).
+ */
+export type EditorStarterTemplates = Partial<
+  Record<EditorType, string | ReadonlyArray<StarterTemplateChoice>>
+>;
 
 export interface DynamicFormProps {
   schema: JsonSchema;
@@ -248,11 +302,26 @@ export interface DynamicFormProps {
    * stay invalid. Drives both the validity boolean and the inline errors.
    */
   keepExistingSecretFields?: string[];
+  /** Prefix of field DOM ids. Set it when a page shows several forms. */
+  idPrefix?: string;
+  /**
+   * Render only one part of the form: `essential` (required fields without
+   * a default) or `rest` (everything else, flat). A page that splits a form
+   * renders it twice with the same value and `onChange`; validity
+   * (`onValidChange`) always covers the WHOLE schema, so wire it on one.
+   * Omit for the whole form.
+   */
+  part?: "essential" | "rest";
 }
 
 /** Props for the FormField component */
 export interface FormFieldProps {
   id: string;
+  /**
+   * The property key of the field in its object (`retentionDays`). Lets the
+   * renderer read the unit a plain time-keyed number is stored in.
+   */
+  fieldKey?: string;
   label: string;
   propSchema: JsonSchemaProperty;
   value: unknown;
@@ -315,6 +384,8 @@ export interface FormFieldProps {
    * the stored value instead of keeping it. Defaults to false.
    */
   clearableSecret?: boolean;
+  /** Called when the field's input loses focus (format checks run on blur). */
+  onBlur?: () => void;
   /** Callback when value changes. Omit val to clear the field. */
   onChange: (val?: unknown) => void;
 }
@@ -325,6 +396,8 @@ export interface DynamicOptionsFieldProps {
   id: string;
   label: string;
   description?: string;
+  /** Optional rich help (`x-help`) shown behind an "i" button next to the label. */
+  help?: FieldHelpContent;
   value: unknown;
   isRequired?: boolean;
   resolverName: string;

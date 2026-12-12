@@ -5,6 +5,9 @@
   ],
   "references": [
     {
+      "path": "../auth-common"
+    },
+    {
       "path": "../automation-backend"
     },
     {
@@ -32,22 +35,22 @@
       "path": "../gitops-common"
     },
     {
-      "path": "../healthcheck-common"
+      "path": "../notification-backend"
     },
     {
       "path": "../notification-common"
     },
     {
-      "path": "../queue-api"
+      "path": "../problems-backend"
+    },
+    {
+      "path": "../problems-common"
     },
     {
       "path": "../satellite"
     },
     {
       "path": "../satellite-common"
-    },
-    {
-      "path": "../script-packages-backend"
     },
     {
       "path": "../script-packages-common"

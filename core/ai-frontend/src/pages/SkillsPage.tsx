@@ -32,12 +32,11 @@ import {
   DialogDescription,
   DialogFooter,
   LoadingSpinner,
-  QueryErrorState,
   EmptyState,
-  ConfirmationModal,
-  useToast,
-  toastError,
+  useConfirm,
+  FormError,
   cn,
+  QueryBoundary,
 } from "@checkstack/ui";
 
 const TARGETS: { value: AiSkillTarget; label: string }[] = [
@@ -74,52 +73,59 @@ function toInput(form: SkillFormState): CreateSkillInput {
 const SkillsContent: React.FC = () => {
   const client = usePluginClient(AiApi);
   const accessApi = useApi(accessApiRef);
-  const toast = useToast();
 
   const { allowed: canRead, loading: accessLoading } = accessApi.useAccess(
     aiAccess.skillRead,
   );
-  const { allowed: canCreate } = accessApi.useAccess(aiAccess.skillCreate);
+  // One rule covers create, edit and delete (the handler still limits edit and
+  // delete to the skill's author).
   const { allowed: canManage } = accessApi.useAccess(aiAccess.skillManage);
+  const canCreate = canManage;
 
-  const query = client.listSkills.useQuery();
-  const skills = query.data?.skills ?? [];
+  const query = client.listSkills.useGatedQuery();
 
   const [form, setForm] = React.useState<SkillFormState | undefined>();
   const [editingId, setEditingId] = React.useState<string | undefined>();
-  const [pendingDelete, setPendingDelete] = React.useState<AiSkill | undefined>();
+  // Inline errors of the skill form (never toast-only): shown after a submit.
+  const [submitAttempted, setSubmitAttempted] = React.useState(false);
+  const confirm = useConfirm();
   // The skill whose full details (prompts, output fields) are open in a modal.
   const [viewing, setViewing] = React.useState<AiSkill | undefined>();
 
   const createMutation = client.createSkill.useMutation({
+    toast: { ok: "Skill created", fail: "Failed to create skill" },
     onSuccess: () => {
-      toast.success("Skill created");
       setForm(undefined);
     },
-    onError: (e) => toastError(toast, "Failed to create skill", e),
   });
   const updateMutation = client.updateSkill.useMutation({
+    toast: { ok: "Skill updated", fail: "Failed to update skill" },
     onSuccess: () => {
-      toast.success("Skill updated");
       setForm(undefined);
       setEditingId(undefined);
     },
-    onError: (e) => toastError(toast, "Failed to update skill", e),
   });
   const deleteMutation = client.deleteSkill.useMutation({
-    onSuccess: () => {
-      toast.success("Skill deleted");
-      setPendingDelete(undefined);
-    },
-    onError: (e) => toastError(toast, "Failed to delete skill", e),
+    toast: { ok: "Skill deleted", fail: "Failed to delete skill" },
   });
+  const requestDelete = async (skill: AiSkill) => {
+    const confirmed = await confirm({
+      title: "Delete skill",
+      description: `Delete "${skill.name}"? This cannot be undone.`,
+      confirmLabel: "Delete",
+      variant: "danger",
+    });
+    if (confirmed) deleteMutation.mutate({ id: skill.id });
+  };
 
   const startCreate = () => {
     setEditingId(undefined);
+    setSubmitAttempted(false);
     setForm({ ...EMPTY_FORM });
   };
   const startEdit = (skill: AiSkill) => {
     setEditingId(skill.id);
+    setSubmitAttempted(false);
     setForm({
       name: skill.name,
       description: skill.description,
@@ -142,8 +148,8 @@ const SkillsContent: React.FC = () => {
   };
   const submit = () => {
     if (!form) return;
+    setSubmitAttempted(true);
     if (!form.name.trim() || !form.description.trim() || form.targets.length === 0) {
-      toast.error("Name, description, and at least one target are required.");
       return;
     }
     if (editingId) {
@@ -154,12 +160,21 @@ const SkillsContent: React.FC = () => {
   };
 
   const saving = createMutation.isPending || updateMutation.isPending;
+  const nameError =
+    submitAttempted && form && !form.name.trim() ? "Enter a name." : undefined;
+  const descriptionError =
+    submitAttempted && form && !form.description.trim()
+      ? "Describe what this skill is for."
+      : undefined;
+  const targetsError =
+    submitAttempted && form && form.targets.length === 0
+      ? "Pick at least one target."
+      : undefined;
 
   return (
     <PageLayout
       title="AI skills"
       subtitle="Reusable prompt templates for the chat assistant and the AI Analyze action. Builtin skills ship with the platform; you can publish your own for everyone to use."
-      icon={Lightbulb}
       loading={accessLoading}
       allowed={canRead}
       actions={
@@ -191,22 +206,38 @@ const SkillsContent: React.FC = () => {
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="space-y-1">
-                <Label>Name</Label>
+                <Label htmlFor="skill-name" required>
+                  Name
+                </Label>
                 <Input
+                  id="skill-name"
                   value={form.name}
                   onChange={(e) => setForm({ ...form, name: e.target.value })}
                   placeholder="Incident commander"
+                  aria-invalid={nameError ? true : undefined}
+                  aria-describedby={nameError ? "skill-name-error" : undefined}
                 />
+                <FormError id="skill-name-error">{nameError}</FormError>
               </div>
               <div className="space-y-1">
-                <Label>Description</Label>
+                <Label htmlFor="skill-description" required>
+                  Description
+                </Label>
                 <Input
+                  id="skill-description"
                   value={form.description}
                   onChange={(e) =>
                     setForm({ ...form, description: e.target.value })
                   }
                   placeholder="What this skill is for and when to use it"
+                  aria-invalid={descriptionError ? true : undefined}
+                  aria-describedby={
+                    descriptionError ? "skill-description-error" : undefined
+                  }
                 />
+                <FormError id="skill-description-error">
+                  {descriptionError}
+                </FormError>
               </div>
               <div className="space-y-1">
                 <Label>Targets</Label>
@@ -224,6 +255,7 @@ const SkillsContent: React.FC = () => {
                     </label>
                   ))}
                 </div>
+                <FormError>{targetsError}</FormError>
               </div>
               <div className="space-y-1">
                 <Label>System prompt</Label>
@@ -256,32 +288,31 @@ const SkillsContent: React.FC = () => {
           </Card>
         )}
 
-        {query.isLoading ? (
-          <div className="p-6">
+        <QueryBoundary
+          query={query}
+          loading={<div className="p-6">
             <LoadingSpinner />
-          </div>
-        ) : query.isError ? (
-          <QueryErrorState error={query.error} onRetry={() => query.refetch()} />
-        ) : skills.length === 0 ? (
-          <EmptyState
+          </div>}
+          empty={<EmptyState
             icon={<Lightbulb className="h-8 w-8 text-muted-foreground" />}
             title="No skills yet"
             description="Publish a reusable prompt so you and your teammates can start from it in chat or the AI Analyze action."
-          />
-        ) : (
-          <div className="grid gap-3 sm:grid-cols-2">
-            {skills.map((skill) => {
+          />}
+          isEmpty={(data) => data.skills.length === 0}
+        >
+          {(data) => (<div className="grid gap-3 sm:grid-cols-2">
+            {data.skills.map((skill) => {
               const builtin = skill.source === "builtin";
               return (
                 <div key={skill.id} className="group h-full">
                   <button
                     type="button"
                     onClick={() => setViewing(skill)}
-                    className="relative flex h-full w-full flex-col gap-3 overflow-hidden rounded-[var(--d-card-r)] border border-border/70 bg-gradient-to-b from-surface-2 to-surface p-[var(--d-pad)] text-left shadow-[0_1px_2px_hsl(var(--foreground)/0.04),0_10px_30px_-14px_hsl(var(--foreground)/0.12)] transition-all duration-200 group-hover:-translate-y-0.5 group-hover:border-primary/40 group-hover:shadow-xl group-hover:shadow-primary/10"
+                    className="relative flex h-full w-full flex-col gap-3 overflow-hidden rounded-md border border-border bg-surface p-4 text-left group-hover:border-border-strong"
                   >
                     <div className="flex items-start justify-between gap-3">
                       <div className="flex min-w-0 items-center gap-2.5">
-                        <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                        <span className="flex size-8 shrink-0 items-center justify-center rounded border border-border bg-surface-inset text-foreground">
                           <Lightbulb className="h-4 w-4" />
                         </span>
                         <span className="truncate text-base font-semibold leading-snug">
@@ -290,10 +321,10 @@ const SkillsContent: React.FC = () => {
                       </div>
                       <span
                         className={cn(
-                          "inline-flex shrink-0 items-center rounded-full px-2.5 py-1 text-xs font-medium",
+                          "inline-flex shrink-0 items-center rounded border px-2 py-0.5 text-xs font-medium",
                           builtin
-                            ? "bg-surface-inset text-muted-foreground"
-                            : "bg-primary/10 text-primary",
+                            ? "border-border bg-surface-inset text-muted-foreground"
+                            : "border-border bg-surface text-foreground",
                         )}
                       >
                         {builtin ? "Builtin" : "User"}
@@ -306,7 +337,7 @@ const SkillsContent: React.FC = () => {
                       {skill.targets.map((t) => (
                         <span
                           key={t}
-                          className="inline-flex items-center rounded-full bg-surface-inset px-2 py-0.5 text-xs text-muted-foreground"
+                          className="inline-flex items-center rounded bg-surface-inset px-2 py-0.5 text-xs text-muted-foreground"
                         >
                           {t === "chat" ? "Chat" : "Analyze"}
                         </span>
@@ -316,8 +347,8 @@ const SkillsContent: React.FC = () => {
                 </div>
               );
             })}
-          </div>
-        )}
+          </div>)}
+        </QueryBoundary>
       </div>
 
       {/* Skill details: full prompts + output fields. Edit/Delete (user skills)
@@ -393,7 +424,7 @@ const SkillsContent: React.FC = () => {
               {viewing.source === "user" && canManage && (
                 <DialogFooter>
                   <Button
-                    variant="outline"
+                    variant="secondary"
                     onClick={() => {
                       const target = viewing;
                       setViewing(undefined);
@@ -406,7 +437,7 @@ const SkillsContent: React.FC = () => {
                   <Button
                     variant="destructive"
                     onClick={() => {
-                      setPendingDelete(viewing);
+                      void requestDelete(viewing);
                       setViewing(undefined);
                     }}
                   >
@@ -419,19 +450,6 @@ const SkillsContent: React.FC = () => {
           )}
         </DialogContent>
       </Dialog>
-
-      <ConfirmationModal
-        isOpen={Boolean(pendingDelete)}
-        onClose={() => setPendingDelete(undefined)}
-        title="Delete skill"
-        message={`Delete "${pendingDelete?.name}"? This cannot be undone.`}
-        confirmText="Delete"
-        variant="danger"
-        isLoading={deleteMutation.isPending}
-        onConfirm={() => {
-          if (pendingDelete) deleteMutation.mutate({ id: pendingDelete.id });
-        }}
-      />
     </PageLayout>
   );
 };

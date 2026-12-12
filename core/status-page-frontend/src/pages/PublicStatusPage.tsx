@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { useParams } from "react-router";
 import {
   EmptyState,
+  QueryErrorState,
   LoadingSpinner,
   Input,
   Button,
@@ -9,10 +10,13 @@ import {
   Label,
   cn,
   formatRelativeTime,
+  useDocumentStatusIcon,
   usePerformance,
+  StatusGlyph,
+  statusKindStyles,
 } from "@checkstack/ui";
 import { FileQuestion, Inbox, Mail, CheckCircle2 } from "lucide-react";
-import { usePluginClient } from "@checkstack/frontend-api";
+import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import {
   StatusPageApi,
   SUBSCRIPTION_CATEGORIES,
@@ -21,16 +25,19 @@ import {
   type SubscriptionCategory,
   type SubscribableSystem,
   type OverallStatusSummary,
+  type OverallStatus,
+  publicStatusToKind,
+  hasBannerBlock,
 } from "@checkstack/status-page-common";
 import {
   BlockRenderer,
   useStatusWidgetRenderers,
-  STATUS,
   StatusDetailLinkContext,
   StatusMentionContext,
   type BuildDetailHref,
 } from "../renderers";
 import { usePublicMentions } from "../use-public-mentions";
+import { brandColorStyle } from "../utils/brandColorStyle";
 import { buildInAppDetailHref } from "../public-detail-href";
 import { useLoadRendererRemotes } from "../remote-renderers";
 
@@ -42,6 +49,16 @@ import { useLoadRendererRemotes } from "../remote-renderers";
 const PUBLIC_REFRESH_INTERVAL_MS = 60_000;
 
 /**
+ * Live favicon for the public page: the Checkstack mark carrying the page's
+ * overall status glyph (degraded / down / maintenance). Only mounted when the
+ * page has no custom logo, so a branded page keeps its own favicon.
+ */
+function PublicStatusFavicon({ status }: { status: OverallStatus }) {
+  useDocumentStatusIcon({ status: publicStatusToKind({ status }) });
+  return null;
+}
+
+/**
  * The page-wide overall-status banner shown at the very top of the public page.
  * Reads the resolver-derived {@link OverallStatusSummary} (worst-status-wins
  * over the page's blocks) and renders it with the shared semantic status tokens,
@@ -50,32 +67,18 @@ const PUBLIC_REFRESH_INTERVAL_MS = 60_000;
 const OverallStatusBanner: React.FC<{ summary: OverallStatusSummary }> = ({
   summary,
 }) => {
-  const meta = STATUS[summary.status];
+  const kind = publicStatusToKind({ status: summary.status });
   return (
     <div
       role="status"
-      className="relative mb-8 overflow-hidden rounded-2xl border border-border/70 bg-gradient-to-b from-surface-2 to-surface shadow-[0_1px_2px_hsl(var(--foreground)/0.04),0_10px_30px_-14px_hsl(var(--foreground)/0.12)]"
+      className="mb-8 flex items-center gap-4 rounded-lg border border-border bg-surface px-5 py-4 sm:px-6 sm:py-5"
     >
-      {/* Status hue as a left accent stripe + a faint full-bleed wash so the
-          hue still dominates the page's one hero moment. */}
+      <StatusGlyph status={kind} size={16} />
       <span
-        aria-hidden
-        className={`absolute inset-y-0 left-0 w-1.5 ${meta.solid}`}
-      />
-      <span
-        aria-hidden
-        className={`pointer-events-none absolute inset-0 ${meta.solid} opacity-[0.06]`}
-      />
-      <div className="relative flex items-center gap-4 px-5 py-4 pl-6 sm:px-6 sm:py-5 sm:pl-7">
-        <span
-          className={`flex size-11 shrink-0 items-center justify-center rounded-full ${meta.soft}`}
-        >
-          <meta.Icon className="size-6" />
-        </span>
-        <span className="min-w-0 text-xl font-semibold leading-tight sm:text-2xl">
-          {summary.label}
-        </span>
-      </div>
+        className={`min-w-0 text-xl font-semibold leading-tight sm:text-2xl ${statusKindStyles[kind].text}`}
+      >
+        {summary.label}
+      </span>
     </div>
   );
 };
@@ -117,7 +120,7 @@ const FreshnessLine: React.FC<{
         key={dataUpdatedAt}
         aria-hidden
         className={cn(
-          "inline-block size-1.5 rounded-full bg-primary/60",
+          "inline-block size-1.5 rounded-sm bg-muted-foreground",
           !isLowPower && "animate-ping",
         )}
       />
@@ -219,7 +222,7 @@ const SubscribeSection: React.FC<{
   };
 
   return (
-    <section className="mt-10 rounded-[var(--d-card-r)] border border-border bg-surface p-5">
+    <section className="mt-10 rounded-lg border border-border bg-surface p-5">
       <div className="mb-3 flex items-center gap-2">
         <Mail className="size-4 text-muted-foreground" />
         <h3 className="text-sm font-semibold">Subscribe to updates</h3>
@@ -287,7 +290,7 @@ const SubscribeSection: React.FC<{
                   type="radio"
                   id="subscribe-systems-all"
                   name="subscribe-systems-mode"
-                  className="h-4 w-4 accent-[hsl(var(--primary))]"
+                  className="h-4 w-4 accent-link"
                   checked={systemsMode === "all"}
                   onChange={() => setSystemsMode("all")}
                 />
@@ -303,7 +306,7 @@ const SubscribeSection: React.FC<{
                   type="radio"
                   id="subscribe-systems-selected"
                   name="subscribe-systems-mode"
-                  className="h-4 w-4 accent-[hsl(var(--primary))]"
+                  className="h-4 w-4 accent-link"
                   checked={systemsMode === "selected"}
                   onChange={() => setSystemsMode("selected")}
                 />
@@ -359,11 +362,14 @@ export const PublicStatusPageView: React.FC<{
   const client = usePluginClient(StatusPageApi);
   const renderers = useStatusWidgetRenderers();
   const loadRendererRemotes = useLoadRendererRemotes();
-  const { data, isLoading, dataUpdatedAt } =
-    client.getPublishedStatusPage.useQuery(
-      { slug },
-      { refetchInterval: PUBLIC_REFRESH_INTERVAL_MS },
-    );
+  // Public: anonymous visitors hold the published-page rule by default, so the
+  // gate admits them (an admin revoking it switches public pages off).
+  const read = client.getPublishedStatusPage.useGatedQuery(
+    { slug },
+    { refetchInterval: PUBLIC_REFRESH_INTERVAL_MS },
+  );
+  const data = readyData(read) ?? undefined;
+  const dataUpdatedAt = read.state === "ready" ? read.dataUpdatedAt : 0;
 
   // Resolve `#` mentions across everything this page renders, in one batched
   // request. Scoped to THIS page: a reference resolves only when the page also
@@ -393,10 +399,23 @@ export const PublicStatusPageView: React.FC<{
     };
   }, [data?.title]);
 
-  if (isLoading) {
+  if (read.state === "loading") {
     return (
       <div className="flex min-h-screen items-center justify-center bg-background">
         <LoadingSpinner />
+      </div>
+    );
+  }
+
+  // A page that could not be loaded is never "not found" (nor an all-clear).
+  if (read.state === "error") {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-background px-4">
+        <QueryErrorState
+          error={read.error}
+          onRetry={() => void read.refetch()}
+          resource="this status page"
+        />
       </div>
     );
   }
@@ -413,18 +432,16 @@ export const PublicStatusPageView: React.FC<{
     );
   }
 
-  // Per-page brand color overrides the design token at the page root.
-  const style: React.CSSProperties & Record<string, string> = {};
-  if (data.theme.brandColorHsl) style["--primary"] = data.theme.brandColorHsl;
+  // Per-page brand colour = the page's link colour (links, focus ring). It
+  // never repaints `--primary` (ink) or any status colour.
+  const style: React.CSSProperties & Record<string, string> = brandColorStyle({
+    brandColorHsl: data.theme.brandColorHsl,
+  });
 
   return (
     <div style={style} className="min-h-screen bg-background text-foreground">
       {/* Brand accent + a soft wash behind the header for depth. */}
       <div className="relative">
-        <div
-          aria-hidden
-          className="pointer-events-none absolute inset-x-0 top-0 h-64 bg-gradient-to-b from-primary/[0.07] to-transparent"
-        />
         <div className="relative mx-auto w-full max-w-3xl px-4 pb-16 pt-14 sm:px-6">
           <header className="mb-10 flex flex-col items-center gap-4 text-center">
             {data.theme.logoUrl && (
@@ -443,7 +460,14 @@ export const PublicStatusPageView: React.FC<{
             />
           </header>
 
-          <OverallStatusBanner summary={data.overallStatus} />
+          {!data.theme.logoUrl && (
+            <PublicStatusFavicon status={data.overallStatus.status} />
+          )}
+          {/* A banner widget is the page's overall verdict; never show a
+              second one above it. */}
+          {!hasBannerBlock({ blocks: data.blocks }) && (
+            <OverallStatusBanner summary={data.overallStatus} />
+          )}
 
           {data.blocks.length === 0 ? (
             <EmptyState
@@ -481,7 +505,7 @@ export const PublicStatusPageView: React.FC<{
                 href="https://checkstack.dev"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="font-medium text-foreground hover:text-primary hover:underline"
+                className="font-medium text-foreground hover:text-link hover:underline"
               >
                 Checkstack
               </a>
@@ -494,7 +518,7 @@ export const PublicStatusPageView: React.FC<{
 };
 
 /**
- * Route wrapper: the in-app standalone route at `/status/:slug`. Reads the slug
+ * Route wrapper: the in-app standalone route at `/statuspage/view/:slug`. Reads the slug
  * from the URL and renders the shared view.
  */
 export const PublicStatusPage: React.FC = () => {

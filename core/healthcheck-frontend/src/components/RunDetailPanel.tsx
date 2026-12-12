@@ -1,37 +1,37 @@
-import React, { useState } from "react";
-import { ExtensionSlot, usePluginClient } from "@checkstack/frontend-api";
+import React, { useMemo, useState } from "react";
+import { ExtensionSlot, readyData, usePluginClient } from "@checkstack/frontend-api";
 import {
   HealthCheckApi,
   RunDetailExtrasSlot,
+  runToResultEnvelope,
+  type CollectorDto,
+  type HealthCheckRun,
+  type RunCaptures,
 } from "@checkstack/healthcheck-common";
+import type { ResultEnvelope } from "@checkstack/common";
 import {
   Button,
-  CodeEditor,
   ErrorState,
-  HealthBadge,
+  QueryErrorState,
+  ResultViewer,
   Skeleton,
-  Tabs,
 } from "@checkstack/ui";
 import { format } from "date-fns";
+import { ChevronDown, ChevronUp, GitCompare, SearchX, X } from "lucide-react";
+import { useCollectors } from "../hooks/useCollectors";
+import { useEnvironmentLabels } from "../hooks/useEnvironmentLabels";
+import { useCollectorCustomView } from "./result-viewers/useCollectorCustomView";
 import {
-  CheckCircle2,
-  ChevronDown,
-  ChevronUp,
-  SearchX,
-  X,
-  XCircle,
-} from "lucide-react";
-import { ExpandedResultView } from "./ExpandedResultView";
-import { SingleRunChartGrid } from "../auto-charts";
-import {
-  buildAssertionGroups,
-  type AssertionGroup,
-} from "./assertion-display.logic";
+  collectorInfosForRun,
+  findLastHealthyRun,
+  viewerKindsForRun,
+  type ViewerRun,
+} from "./run-viewer.logic";
 
 export interface RunDetailPanelProps {
   /** The run to load and render. Fetches `getRunById` itself. */
   runId: string;
-  /** Strategy id for the per-run auto-chart tiles (may still be loading). */
+  /** Strategy id for collector labels, custom viewers and per-run chart tiles. */
   strategyId?: string;
   /** Renders an X button when provided (desktop pane; a Sheet has its own). */
   onDismiss?: () => void;
@@ -40,128 +40,156 @@ export interface RunDetailPanelProps {
    * disabled; omit the whole prop to hide both buttons.
    */
   prevNext?: { onPrev?: () => void; onNext?: () => void };
+  /**
+   * An explicit run to compare against (marked in the list). Without it a
+   * failing run compares with the last healthy run at the same location
+   * found among `loadedRuns`.
+   */
+  compareRunId?: string;
+  /** The runs of the list page in hand, for the last-healthy default. */
+  loadedRuns?: ReadonlyArray<ViewerRun>;
+  /** Controlled compare toggle (the list's `d` key); uncontrolled when omitted. */
+  compareEnabled?: boolean;
+  onCompareEnabledChange?: (enabled: boolean) => void;
 }
 
-// Read-only editors still require an onChange.
-const noop = (): void => {
-  return;
-};
-
-/** One assertion row: pass/fail icon, identity, expected vs actual. */
-const AssertionRow: React.FC<{
-  row: AssertionGroup["rows"][number];
-}> = ({ row }) => (
-  <li className="flex items-start gap-2 border-b border-border/40 px-3 py-2 last:border-b-0">
-    {row.passed ? (
-      <CheckCircle2
-        className="mt-0.5 h-4 w-4 shrink-0 text-[hsl(var(--status-ok))]"
-        aria-hidden
-      />
-    ) : (
-      <XCircle
-        className="mt-0.5 h-4 w-4 shrink-0 text-[hsl(var(--status-down))]"
-        aria-hidden
-      />
-    )}
-    <div className="min-w-0 flex-1">
-      <p className="text-sm font-medium">
-        {row.label}
-        <span className="sr-only">{row.passed ? " passed" : " failed"}</span>
-      </p>
-      {(row.expected !== undefined || row.actual !== undefined) && (
-        <p className="mt-0.5 break-all font-mono text-xs text-muted-foreground">
-          {row.expected !== undefined && <>expected {row.expected}</>}
-          {row.expected !== undefined && row.actual !== undefined && " · "}
-          {row.actual !== undefined && <>got {row.actual}</>}
-        </p>
-      )}
-      {!row.passed && row.message && (
-        <p className="mt-0.5 text-xs text-[hsl(var(--status-down))]">
-          {row.message}
-        </p>
-      )}
-      {row.legacy && (
-        <p className="mt-0.5 text-xs text-muted-foreground">
-          Recorded before per-assertion outcomes; only the failure is known.
-        </p>
-      )}
-    </div>
-  </li>
-);
-
-/** The Assertions tab: per-collector groups of pass/fail rows. */
-const AssertionsView: React.FC<{ groups: AssertionGroup[] }> = ({ groups }) => (
-  <div className="space-y-4">
-    {groups.map((group) => (
-      <div key={group.collectorEntryId}>
-        <div
-          className="mb-2 flex flex-wrap items-baseline gap-2 border-b border-border/60 pb-2"
-          title={`${group.collectorId ?? ""} · ${group.collectorEntryId}`}
-        >
-          <h3 className="text-sm font-medium capitalize">
-            {group.collectorId?.split(".").pop() ?? group.collectorEntryId}
-          </h3>
-          <span
-            className={
-              group.failCount > 0
-                ? "text-xs font-medium text-[hsl(var(--status-down))]"
-                : "text-xs text-muted-foreground"
-            }
-          >
-            {group.failCount > 0
-              ? `${group.failCount} failing`
-              : "all passing"}
-          </span>
-        </div>
-        <ul className="rounded-md border border-border/60">
-          {group.rows.map((row) => (
-            <AssertionRow key={row.id} row={row} />
-          ))}
-        </ul>
-      </div>
-    ))}
-  </div>
-);
+/** Build a run's envelope from the stored run, its captures and collectors. */
+function useRunEnvelope({
+  run,
+  captures,
+  collectors,
+  environmentName,
+}: {
+  run: HealthCheckRun | undefined;
+  captures: RunCaptures | undefined;
+  collectors: ReadonlyArray<CollectorDto>;
+  environmentName: string | undefined;
+}): ResultEnvelope | undefined {
+  return useMemo(() => {
+    if (!run) return;
+    return runToResultEnvelope({
+      run: run.result,
+      at: new Date(run.timestamp).toISOString(),
+      location: { ...(run.sourceId ? { id: run.sourceId } : {}), label: run.sourceLabel ?? "Local" },
+      ...(run.environmentId
+        ? { environment: { id: run.environmentId, label: environmentName ?? run.environmentId } }
+        : {}),
+      collectors: collectorInfosForRun({
+        result: run.result,
+        collectors,
+        ...(run.explanation ? { explanation: run.explanation } : {}),
+      }),
+      ...(captures ? { captures } : {}),
+    });
+  }, [run, captures, collectors, environmentName]);
+}
 
 /**
- * The shared run-detail content: status header with prev/next navigation,
- * then Charts (timing waterfall + per-run metric tiles) and Raw payload tabs.
- * Chrome-free so it drops into the history split pane, a mobile Sheet, and
- * the drawer's nested sheet alike.
+ * The shared run-detail content: the `ResultViewer` (verdict and deciding
+ * rule first, then rules, response, timing), the per-run charts, a compare
+ * against the last healthy run (or a marked run) and Run again. Chrome-free
+ * so it drops into the history split pane, a mobile Sheet, and the drawer's
+ * nested sheet alike.
  */
 export const RunDetailPanel: React.FC<RunDetailPanelProps> = ({
   runId,
   strategyId,
   onDismiss,
   prevNext,
+  compareRunId,
+  loadedRuns,
+  compareEnabled: compareEnabledProp,
+  onCompareEnabledChange,
 }) => {
   const healthCheckClient = usePluginClient(HealthCheckApi);
-  const [activeTab, setActiveTab] = useState("charts");
+  const [localCompare, setLocalCompare] = useState(true);
+  const compareEnabled = compareEnabledProp ?? localCompare;
+  const setCompareEnabled = onCompareEnabledChange ?? setLocalCompare;
+  const [rerun, setRerun] = useState<ResultEnvelope>();
 
   // Authorization happens server-side against the run's own
   // configuration/system; an aged-out or unauthorized run resolves to
   // undefined on a SUCCESSFUL query.
-  const { data: run, isLoading } = healthCheckClient.getRunById.useQuery({
-    runId,
-  });
+  const runRead = healthCheckClient.getRunById.useGatedQuery({ runId });
+  const run = readyData(runRead);
+  // `readyData`: captures enrich the viewer; the run renders without them.
+  const captures = readyData(healthCheckClient.getRunCaptures.useGatedQuery({ runId }));
+  const { collectors } = useCollectors(strategyId ?? "");
+  const { environmentLabels } = useEnvironmentLabels();
+  const envName = (id: string | undefined) =>
+    id ? environmentLabels.find((environment) => environment.id === id)?.name : undefined;
 
-  if (isLoading) {
+  const lastHealthy = useMemo(
+    () => (run && run.status !== "healthy" && loadedRuns ? findLastHealthyRun({ runs: loadedRuns, run }) : undefined),
+    [run, loadedRuns],
+  );
+  const compareId = compareEnabled ? (compareRunId ?? lastHealthy?.id) : undefined;
+  // `readyData`: the comparison is optional (no diff while unknown).
+  const compareRun = readyData(
+    healthCheckClient.getRunById.useGatedQuery(
+      { runId: compareId ?? "" },
+      { enabled: !!compareId },
+    ),
+  );
+  const compareCaptures = readyData(
+    healthCheckClient.getRunCaptures.useGatedQuery(
+      { runId: compareId ?? "" },
+      { enabled: !!compareId },
+    ),
+  );
+
+  const envelope = useRunEnvelope({ run, captures, collectors, environmentName: envName(run?.environmentId) });
+  const compareEnvelope = useRunEnvelope({
+    run: compareId ? compareRun : undefined,
+    captures: compareCaptures,
+    collectors,
+    environmentName: envName(compareRun?.environmentId),
+  });
+  const viewerKinds = useMemo(
+    () => viewerKindsForRun({ result: run?.result, collectors }),
+    [run, collectors],
+  );
+  const shown = rerun ?? envelope;
+  const renderCustomView = useCollectorCustomView({ result: shown, viewerKinds });
+
+  // Run again: re-run the saved check once (nothing is stored) from the
+  // run's own location and environment.
+  // `readyData`: "Run again" only shows once the configuration is in hand.
+  const configuration = readyData(
+    healthCheckClient.getConfiguration.useGatedQuery(
+      { id: run?.configurationId ?? "" },
+      { enabled: !!run },
+    ),
+  );
+  const testNow = healthCheckClient.testNow.useGatedMutation({
+    onSuccess: (result) => setRerun(result),
+  });
+  const canRunAgain = !!configuration && testNow.allowed;
+
+  if (runRead.state === "loading") {
     return (
       <div className="space-y-4" aria-busy="true">
         <div className="flex items-center gap-3">
-          <Skeleton className="h-6 w-24 rounded-full" />
+          <Skeleton className="h-6 w-24 rounded-sm" />
           <Skeleton variant="text" className="w-48" />
         </div>
+        <Skeleton variant="card" />
         <Skeleton variant="chart" />
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <Skeleton variant="card" />
-          <Skeleton variant="card" />
-        </div>
       </div>
     );
   }
 
-  if (run === undefined) {
+  if (runRead.state === "error") {
+    return (
+      <QueryErrorState
+        error={runRead.error}
+        onRetry={() => void runRead.refetch()}
+        resource="run"
+      />
+    );
+  }
+
+  if (run === undefined || envelope === undefined) {
     return (
       <ErrorState
         icon={<SearchX className="h-10 w-10" />}
@@ -171,38 +199,38 @@ export const RunDetailPanel: React.FC<RunDetailPanelProps> = ({
     );
   }
 
-  const assertionGroups = buildAssertionGroups({ result: run.result });
-  const failingAssertions = assertionGroups.reduce(
-    (sum, group) => sum + group.failCount,
-    0,
-  );
-  const tabItems = [
-    { id: "charts", label: "Charts" },
-    ...(assertionGroups.length > 0
-      ? [
-          {
-            id: "assertions",
-            label:
-              failingAssertions > 0
-                ? `Assertions (${failingAssertions} failing)`
-                : "Assertions",
-          },
-        ]
-      : []),
-    { id: "payload", label: "Raw payload" },
-  ];
+  const compareLabel = rerun
+    ? `this run (${format(new Date(run.timestamp), "PPpp")})`
+    : compareRunId
+      ? "the marked run"
+      : "the last healthy run";
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-3">
-        <HealthBadge status={run.status} />
+      <div className="flex flex-wrap items-center gap-2">
         <span className="text-sm text-muted-foreground">
-          {format(new Date(run.timestamp), "PPpp")}
+          {rerun ? "Run again result" : format(new Date(run.timestamp), "PPpp")}
         </span>
         {/* Cross-plugin per-run actions (e.g. tracestream's "View trace" jump).
             Fillers self-hide when the run carries nothing for them. */}
         <ExtensionSlot slot={RunDetailExtrasSlot} context={{ run }} />
         <div className="ml-auto flex items-center gap-1">
+          {rerun && (
+            <Button variant="ghost" size="sm" onClick={() => setRerun(undefined)}>
+              Back to stored run
+            </Button>
+          )}
+          {!rerun && (compareRunId || lastHealthy) && (
+            <Button
+              variant={compareEnabled ? "secondary" : "ghost"}
+              size="sm"
+              aria-pressed={compareEnabled}
+              onClick={() => setCompareEnabled(!compareEnabled)}
+            >
+              <GitCompare className="mr-1 h-3.5 w-3.5" aria-hidden />
+              {compareRunId ? "Compare with marked run" : "Compare with last healthy"}
+            </Button>
+          )}
           {prevNext && (
             <>
               <Button
@@ -241,30 +269,36 @@ export const RunDetailPanel: React.FC<RunDetailPanelProps> = ({
         </div>
       </div>
 
-      <Tabs items={tabItems} activeTab={activeTab} onTabChange={setActiveTab} />
-
-      {activeTab === "charts" && (
-        <div className="space-y-4">
-          <ExpandedResultView result={run.result} />
-          {strategyId && (
-            <SingleRunChartGrid strategyId={strategyId} result={run.result} />
-          )}
-        </div>
+      <ResultViewer
+        result={shown ?? envelope}
+        {...(rerun
+          ? { compareTo: envelope, compareLabel }
+          : compareEnvelope
+            ? { compareTo: compareEnvelope, compareLabel }
+            : {})}
+        {...(renderCustomView ? { renderCustomView } : {})}
+        {...(canRunAgain
+          ? {
+              onRunAgain: () =>
+                testNow.mutate({
+                  strategyId: configuration.strategyId,
+                  config: configuration.config,
+                  ...(configuration.collectors ? { collectors: configuration.collectors } : {}),
+                  existingConfigurationId: configuration.id,
+                  systemId: run.systemId,
+                  ...(run.environmentId ? { environmentId: run.environmentId } : {}),
+                  ...(run.sourceId ? { satelliteId: run.sourceId } : {}),
+                }),
+              running: testNow.isPending,
+            }
+          : {})}
+      />
+      {testNow.error && (
+        <p className="text-sm text-status-down-text" role="alert">
+          Run again failed: {testNow.error.message}
+        </p>
       )}
 
-      {activeTab === "assertions" && (
-        <AssertionsView groups={assertionGroups} />
-      )}
-
-      {activeTab === "payload" && (
-        <CodeEditor
-          value={JSON.stringify(run.result, null, 2)}
-          onChange={noop}
-          language="json"
-          readOnly
-          minHeight="320px"
-        />
-      )}
     </div>
   );
 };

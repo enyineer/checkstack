@@ -17,16 +17,16 @@ import {
   SelectContent,
   SelectItem,
   DateTimePicker,
-  useToast,
+  FormError,
   Spinner,
-  toastError,
 } from "@checkstack/ui";
+import { extractErrorMessage } from "@checkstack/common";
 import { presentMaintenanceStatus } from "../utils/badges";
 import { MAINTENANCE_VISIBILITY_OPTIONS } from "../utils/visibilityOptions";
 
 interface MaintenanceUpdateFormProps {
   maintenanceId: string;
-  /** The maintenance's current status, shown inline on "Keep Current". */
+  /** The maintenance's current status, shown inline on "Keep current". */
   currentStatus: MaintenanceStatus;
   onSuccess: () => void;
   onCancel?: () => void;
@@ -49,7 +49,8 @@ export const MaintenanceUpdateForm: React.FC<MaintenanceUpdateFormProps> = ({
   editing,
 }) => {
   const maintenanceClient = usePluginClient(MaintenanceApi);
-  const toast = useToast();
+  // Inline errors (never toast-only): revealed by the first submit.
+  const [submitAttempted, setSubmitAttempted] = useState(false);
   // `#` opens a picker over every mentionable record type - incidents,
   // maintenances, anything a plugin registers. The reference is stored as WHAT
   // it points at, so it resolves correctly in the app, on a status page, and in
@@ -62,7 +63,7 @@ export const MaintenanceUpdateForm: React.FC<MaintenanceUpdateFormProps> = ({
   );
   // Audience for this update. Defaults to `public`; `logged_in` restricts it to
   // signed-in users and `internal` makes it an operator-only note that only
-  // maintenance managers can see and that never broadcasts to subscribers.
+  // maintenance managers can see and that never broadcasts to followers.
   const [visibility, setVisibility] = useState<MaintenanceVisibility>(
     editing?.visibility ?? "public",
   );
@@ -75,33 +76,33 @@ export const MaintenanceUpdateForm: React.FC<MaintenanceUpdateFormProps> = ({
   const isEditing = Boolean(editing);
 
   const addUpdateMutation = maintenanceClient.addUpdate.useMutation({
+    toast: { ok: "Update posted" },
     onSuccess: () => {
-      toast.success("Update posted");
       setMessage("");
       setStatusChange("");
       setVisibility("public");
+      setSubmitAttempted(false);
       onSuccess();
-    },
-    onError: (error) => {
-      toastError(toast, "Failed to post update", error);
     },
   });
 
   const editUpdateMutation = maintenanceClient.editUpdate.useMutation({
+    toast: { ok: "Update saved" },
     onSuccess: () => {
-      toast.success("Update saved");
       onSuccess();
-    },
-    onError: (error) => {
-      toastError(toast, "Failed to save update", error);
     },
   });
 
+  const messageError =
+    submitAttempted && !message.trim() ? "Write the update message." : undefined;
+  const failed = addUpdateMutation.error ?? editUpdateMutation.error;
+  const saveError = failed
+    ? extractErrorMessage(failed, "Could not save the update.")
+    : undefined;
+
   const handleSubmit = () => {
-    if (!message.trim()) {
-      toast.error("Update message is required");
-      return;
-    }
+    setSubmitAttempted(true);
+    if (!message.trim()) return;
 
     if (editing) {
       editUpdateMutation.mutate({
@@ -130,7 +131,9 @@ export const MaintenanceUpdateForm: React.FC<MaintenanceUpdateFormProps> = ({
   return (
     <div className="p-4 bg-surface-inset rounded-lg border space-y-3">
       <div className="grid gap-2">
-        <Label htmlFor="updateMessage">Update Message</Label>
+        <Label htmlFor="updateMessage" required>
+          Update message
+        </Label>
         <MarkdownEditor
           id="updateMessage"
           value={message}
@@ -139,13 +142,14 @@ export const MaintenanceUpdateForm: React.FC<MaintenanceUpdateFormProps> = ({
           placeholder="Describe the status update..."
           rows={3}
         />
+        <FormError id="updateMessage-error">{messageError}</FormError>
         <p className="text-xs text-muted-foreground">
           Markdown supported, and <code>#</code> links another incident or
           maintenance. Switch to Preview to check how it will render.
         </p>
       </div>
       <div className="grid gap-2">
-        <Label>Change Status (Optional)</Label>
+        <Label>Change status (optional)</Label>
         <Select
           value={statusChange || "__keep_current__"}
           onValueChange={(v) =>
@@ -159,10 +163,10 @@ export const MaintenanceUpdateForm: React.FC<MaintenanceUpdateFormProps> = ({
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="__keep_current__">
-              {`Keep Current (${presentMaintenanceStatus(currentStatus).label})`}
+              {`Keep current (${presentMaintenanceStatus(currentStatus).label})`}
             </SelectItem>
             <SelectItem value="scheduled">Scheduled</SelectItem>
-            <SelectItem value="in_progress">In Progress</SelectItem>
+            <SelectItem value="in_progress">In progress</SelectItem>
             <SelectItem value="completed">Completed</SelectItem>
             <SelectItem value="cancelled">Cancelled</SelectItem>
           </SelectContent>
@@ -195,7 +199,7 @@ export const MaintenanceUpdateForm: React.FC<MaintenanceUpdateFormProps> = ({
       </div>
       {isEditing && (
         <div className="grid gap-2">
-          <Label>Published Date &amp; Time</Label>
+          <Label>Published date &amp; time</Label>
           <DateTimePicker value={publishedAt} onChange={setPublishedAt} />
           <p className="text-xs text-muted-foreground">
             Adjust when this update was published. Changing it re-orders the
@@ -203,16 +207,17 @@ export const MaintenanceUpdateForm: React.FC<MaintenanceUpdateFormProps> = ({
           </p>
         </div>
       )}
+      <FormError>{saveError}</FormError>
       <div className="flex gap-2 justify-end">
         {onCancel && (
-          <Button variant="outline" size="sm" onClick={onCancel}>
+          <Button variant="secondary" size="sm" onClick={onCancel}>
             Cancel
           </Button>
         )}
         <Button
           size="sm"
           onClick={handleSubmit}
-          disabled={pending || !message.trim()}
+          disabled={pending}
         >
           {pending ? (
             <>
@@ -220,9 +225,9 @@ export const MaintenanceUpdateForm: React.FC<MaintenanceUpdateFormProps> = ({
               {isEditing ? "Saving..." : "Posting..."}
             </>
           ) : isEditing ? (
-            "Save Changes"
+            "Save changes"
           ) : (
-            "Post Update"
+            "Post update"
           )}
         </Button>
       </div>

@@ -1,0 +1,122 @@
+[
+  {
+    "kind": "System",
+    "source": "example[0]",
+    "yaml": "apiVersion: checkstack.io/v1alpha1\nkind: Group\nmetadata:\n  name: payments\n  title: Payments\nspec: {}\n---\napiVersion: checkstack.io/v1alpha1\nkind: Environment\nmetadata:\n  name: production\n  title: Production\nspec:\n  fields:\n    baseUrl: https://payments.example.com\n---\napiVersion: checkstack.io/v1alpha1\nkind: Environment\nmetadata:\n  name: staging\n  title: Staging\nspec:\n  fields:\n    baseUrl: https://payments.staging.example.com\n---\napiVersion: checkstack.io/v1alpha1\nkind: System\nmetadata:\n  name: payments-api\n  title: Payments API\n  description: Card and wallet payments for the checkout.\nspec:\n  fields:\n    tier: \"1\"\n    owner: payments-team\n  groups:\n    - kind: Group\n      name: payments\n  environments:\n    - kind: Environment\n      name: production\n    - kind: Environment\n      name: staging\n"
+  },
+  {
+    "kind": "System",
+    "source": "minimal",
+    "yaml": "apiVersion: checkstack.io/v1alpha1\nkind: System\nmetadata:\n  name: payments-api\nspec: {}\n"
+  },
+  {
+    "kind": "System",
+    "source": "extension:groups",
+    "yaml": "apiVersion: checkstack.io/v1alpha1\nkind: System\nmetadata:\n  name: payments-api\nspec:\n  groups:\n    - kind: Group\n      name: payments\n"
+  },
+  {
+    "kind": "System",
+    "source": "extension:environments",
+    "yaml": "apiVersion: checkstack.io/v1alpha1\nkind: System\nmetadata:\n  name: payments-api\nspec:\n  environments:\n    - kind: Environment\n      name: production\n    - kind: Environment\n      name: staging\n"
+  },
+  {
+    "kind": "System",
+    "source": "extension:healthchecks",
+    "yaml": "apiVersion: checkstack.io/v1alpha1\nkind: System\nmetadata:\n  name: payments-api\nspec:\n  healthchecks:\n    - ref:\n        kind: Healthcheck\n        name: payments-http\n      degradedThreshold: 2\n      unhealthyThreshold: 5\n      recoverySeconds: 600\n      includeLocal: true\n      notificationPolicy:\n        suppressDeEscalations: true\n"
+  },
+  {
+    "kind": "System",
+    "source": "extension:dependencies",
+    "yaml": "apiVersion: checkstack.io/v1alpha1\nkind: System\nmetadata:\n  name: payments-api\nspec:\n  dependencies:\n    - targetRef:\n        kind: System\n        name: payments-db\n      impactType: critical\n      transitive: false\n      label: primary store\n    - targetRef:\n        kind: System\n        name: email-gateway\n      impactType: informational\n"
+  },
+  {
+    "kind": "System",
+    "source": "extension:anomaly",
+    "yaml": "apiVersion: checkstack.io/v1alpha1\nkind: System\nmetadata:\n  name: payments-api\nspec:\n  anomaly:\n    - healthcheckRef:\n        kind: Healthcheck\n        name: payments-http\n      notify: false\n      fieldOverrides:\n        responseTimeMs:\n          sensitivity: 3\n"
+  },
+  {
+    "kind": "Group",
+    "source": "example[0]",
+    "yaml": "apiVersion: checkstack.io/v1alpha1\nkind: Group\nmetadata:\n  name: payments\n  title: Payments\nspec: {}\n"
+  },
+  {
+    "kind": "Group",
+    "source": "minimal",
+    "yaml": "apiVersion: checkstack.io/v1alpha1\nkind: Group\nmetadata:\n  name: payments\nspec: {}\n"
+  },
+  {
+    "kind": "Environment",
+    "source": "example[0]",
+    "yaml": "apiVersion: checkstack.io/v1alpha1\nkind: Environment\nmetadata:\n  name: production\n  title: Production\n  description: Live production traffic\nspec:\n  fields:\n    baseUrl: https://api.example.com\n    region: eu-west-1\n    tier: \"1\"\n"
+  },
+  {
+    "kind": "Environment",
+    "source": "minimal",
+    "yaml": "apiVersion: checkstack.io/v1alpha1\nkind: Environment\nmetadata:\n  name: production\nspec: {}\n"
+  },
+  {
+    "kind": "Automation",
+    "source": "example[0]",
+    "yaml": "apiVersion: checkstack.io/v1alpha1\nkind: Automation\nmetadata:\n  name: incident-log\n  title: Log new incidents\n  description: Writes a log line for each new incident during working hours.\n  labels:\n    group: incidents\nspec:\n  name: Log new incidents\n  triggers:\n    - id: created\n      event: incident.created\n  conditions:\n    - time:\n        after: \"08:00\"\n        before: \"18:00\"\n        weekday: [1, 2, 3, 4, 5]\n        timezone: Europe/Berlin\n  actions:\n    - id: log\n      action: automation.log\n      config:\n        message: \"New incident created\"\n  mode: single\n  concurrency_scope: automation\n  max_runs: 10\n"
+  },
+  {
+    "kind": "Automation",
+    "source": "minimal",
+    "yaml": "apiVersion: checkstack.io/v1alpha1\nkind: Automation\nmetadata:\n  name: incident-log\nspec:\n  name: incident-log\n  triggers:\n    - event: incident.created\n  actions:\n    - action: automation.log\n      config:\n        message: \"New incident created\"\n"
+  },
+  {
+    "kind": "Healthcheck",
+    "source": "example[0]",
+    "yaml": "apiVersion: checkstack.io/v1alpha1\nkind: Healthcheck\nmetadata:\n  name: payments-http\n  title: Payments API HTTP check\n  description: Probes the public health endpoint of the payments API.\nspec:\n  strategy: healthcheck-http.http\n  intervalSeconds: 60\n  config:\n    timeout: 10000\n    authType: token\n    authToken: ${{ secrets.PAYMENTS_API_TOKEN }}\n  collectors:\n    - collectorId: healthcheck-http.request\n      config:\n        url: \"{{ environment.baseUrl }}/healthz\"\n        method: GET\n      assertions:\n        - field: statusCode\n          operator: equals\n          value: 200\n        - field: responseTimeMs\n          operator: lessThan\n          value: 1000\n---\napiVersion: checkstack.io/v1alpha1\nkind: System\nmetadata:\n  name: payments-api\n  title: Payments API\nspec:\n  healthchecks:\n    - ref:\n        kind: Healthcheck\n        name: payments-http\n"
+  },
+  {
+    "kind": "Healthcheck",
+    "source": "minimal",
+    "yaml": "apiVersion: checkstack.io/v1alpha1\nkind: Healthcheck\nmetadata:\n  name: payments-http\nspec:\n  strategy: healthcheck-http.http\n  intervalSeconds: 60\n  config: {}\n  collectors:\n    - collectorId: healthcheck-http.request\n      config:\n        url: https://payments.example.com/healthz\n"
+  },
+  {
+    "kind": "Healthcheck",
+    "source": "extension:anomaly",
+    "yaml": "apiVersion: checkstack.io/v1alpha1\nkind: Healthcheck\nmetadata:\n  name: payments-http\nspec:\n  strategy: healthcheck-http.http\n  intervalSeconds: 60\n  config: {}\n  collectors:\n    - collectorId: healthcheck-http.request\n      config:\n        url: https://payments.example.com/healthz\n  anomaly:\n    enabled: true\n    baselineWindow: 7d\n    notify: true\n    fieldOverrides:\n      responseTimeMs:\n        sensitivity: 2\n        confirmationWindow: 3\n        direction: lower-is-better\n        minAbsoluteDelta: 50\n"
+  },
+  {
+    "kind": "SLO",
+    "source": "example[0]",
+    "yaml": "apiVersion: checkstack.io/v1alpha1\nkind: SLO\nmetadata:\n  name: payments-availability\n  title: Payments availability\nspec:\n  systemRef:\n    kind: System\n    name: payments-api\n  target: 99.9\n  windowDays: 30\n  dependencyExclusion: strict\n  excludedDependencyRefs:\n    - kind: System\n      name: third-party-payments\n  excludeMaintenanceWindows: true\n  burnRateThresholds:\n    warningPercent: 50\n    criticalPercent: 80\n    fastBurnMultiplier: 5\n"
+  },
+  {
+    "kind": "SLO",
+    "source": "example[1]",
+    "yaml": "apiVersion: checkstack.io/v1alpha1\nkind: SLO\nmetadata:\n  name: payments-http-availability\nspec:\n  systemRef:\n    kind: System\n    name: payments-api\n  healthcheckRef:\n    kind: Healthcheck\n    name: payments-http\n  target: 99.5\n  windowDays: 7\n"
+  },
+  {
+    "kind": "SLO",
+    "source": "minimal",
+    "yaml": "apiVersion: checkstack.io/v1alpha1\nkind: SLO\nmetadata:\n  name: payments-availability\nspec:\n  systemRef:\n    kind: System\n    name: payments-api\n  target: 99.9\n  windowDays: 30\n"
+  },
+  {
+    "kind": "Satellite",
+    "source": "example[0]",
+    "yaml": "apiVersion: checkstack.io/v1alpha1\nkind: Satellite\nmetadata:\n  name: eu-west-1\n  labels:\n    tier: prod\n    region-group: emea\nspec:\n  region: eu-west-1\n"
+  },
+  {
+    "kind": "Satellite",
+    "source": "minimal",
+    "yaml": "apiVersion: checkstack.io/v1alpha1\nkind: Satellite\nmetadata:\n  name: eu-west-1\nspec:\n  region: eu-west-1\n"
+  },
+  {
+    "kind": "System",
+    "source": "extension:anomaly",
+    "yaml": "apiVersion: checkstack.io/v1alpha1\nkind: System\nmetadata:\n  name: payments-api\nspec:\n  anomaly:\n    - healthcheckRef:\n        kind: Healthcheck\n        name: payments-http\n      notify: false\n      fieldOverrides:\n        responseTimeMs:\n          sensitivity: minimal\n"
+  },
+  {
+    "kind": "Healthcheck",
+    "source": "extension:anomaly",
+    "yaml": "apiVersion: checkstack.io/v1alpha1\nkind: Healthcheck\nmetadata:\n  name: payments-http\nspec:\n  strategy: healthcheck-http.http\n  intervalSeconds: 60\n  config: {}\n  collectors:\n    - collectorId: healthcheck-http.request\n      config:\n        url: https://payments.example.com/healthz\n  anomaly:\n    enabled: true\n    baselineWindow: 7d\n    notify: true\n    fieldOverrides:\n      responseTimeMs:\n        sensitivity: low\n        confirmationWindow: 3\n        direction: lower-is-better\n        minAbsoluteDelta: 50\n"
+  },
+  {
+    "kind": "Healthcheck",
+    "source": "example[1]",
+    "yaml": "apiVersion: checkstack.io/v1alpha1\nkind: Healthcheck\nmetadata:\n  name: payments-http\nspec:\n  strategy: healthcheck-http.http\n  intervalSeconds: 60\n  config: {}\n  collectors:\n    - collectorId: healthcheck-http.request\n      config:\n        url: \"{{ environment.baseUrl }}/healthz\"\n  assignmentDefaults:\n    stateThresholds:\n      mode: consecutive\n      degraded:\n        minFailureCount: 3\n      unhealthy:\n        minFailureCount: 6\n    recoverySeconds: 300\n    includeLocal: true\n    satelliteIds:\n      - 3f0c6c8e-2d4b-4f7a-9a51-0c1d2e3f4a5b\n    retentionConfig:\n      rawRetentionDays: 14\n      hourlyRetentionDays: 60\n      dailyRetentionDays: 730\n---\napiVersion: checkstack.io/v1alpha1\nkind: System\nmetadata:\n  name: payments-api\nspec:\n  healthchecks:\n    - ref:\n        kind: Healthcheck\n        name: payments-http\n---\napiVersion: checkstack.io/v1alpha1\nkind: System\nmetadata:\n  name: payments-admin\nspec:\n  healthchecks:\n    - ref:\n        kind: Healthcheck\n        name: payments-http\n      degradedThreshold: 1\n      unhealthyThreshold: 2\n"
+  }
+]

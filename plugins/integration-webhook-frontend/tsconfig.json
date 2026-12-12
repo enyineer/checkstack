@@ -1,0 +1,29 @@
+{
+  "extends": "@checkstack/tsconfig/frontend.json",
+  "include": [
+    "src"
+  ],
+  "references": [
+    {
+      "path": "../../core/automation-common"
+    },
+    {
+      "path": "../../core/common"
+    },
+    {
+      "path": "../../core/frontend-api"
+    },
+    {
+      "path": "../../core/problems-common"
+    },
+    {
+      "path": "../../core/problems-frontend"
+    },
+    {
+      "path": "../../core/test-utils-frontend"
+    },
+    {
+      "path": "../integration-webhook-common"
+    }
+  ]
+}

@@ -4,7 +4,10 @@
     "src",
     "src/components/CodeEditor/generated/stdlib-types.json",
     "src/components/CodeEditor/generated/builtin-modules.json",
-    "scripts"
+    "scripts",
+    "tailwind-preset.d.ts",
+    "stories",
+    ".storybook"
   ],
   "references": [
     {
@@ -17,7 +20,7 @@
       "path": "../template-engine"
     },
     {
-      "path": "../test-utils-frontend"
+      "path": "../test-dom-setup"
     }
   ]
 }

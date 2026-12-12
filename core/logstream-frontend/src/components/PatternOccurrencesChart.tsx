@@ -1,10 +1,12 @@
 import { memo, useMemo } from "react";
-import { usePluginClient } from "@checkstack/frontend-api";
+import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import {
   ChartCard,
   TimeSeriesChart,
   EmptyState,
+  QueryErrorState,
   Skeleton,
+  formatMetricUnitValue,
   type TimeSeries,
 } from "@checkstack/ui";
 import { LogstreamApi } from "@checkstack/logstream-common";
@@ -32,6 +34,9 @@ export interface PatternOccurrencesChartProps {
  * the skeleton only ever shows before the FIRST build - updates never cause a
  * skeleton flash / layout shift.
  *
+ * A failed read shows the error (never "No occurrences"); a caller who may not
+ * read the stream's patterns gets no chart.
+ *
  * Memoized: the explorer re-renders on every keystroke and row expansion, and
  * this chart's props (ids + the memoized, minute-quantized range) are stable
  * across those - so the whole chart subtree bails out instead of re-rendering.
@@ -46,10 +51,11 @@ export const PatternOccurrencesChart = memo(function PatternOccurrencesChart({
 
   // The contract has no per-pattern filter, so fetch the window's pattern
   // buckets and keep just this pattern's points in `toPatternSeries`.
-  const { data, isLoading } = client.getPatternBuckets.useQuery(
+  const read = client.getPatternBuckets.useGatedQuery(
     { streamId, from, to },
     { staleTime: 15_000, placeholderData: (prev) => prev },
   );
+  const data = readyData(read);
 
   const series: TimeSeries = useMemo(
     () => ({
@@ -72,18 +78,27 @@ export const PatternOccurrencesChart = memo(function PatternOccurrencesChart({
     [series],
   );
 
-  // All three states share the `chart` footprint height (skeleton variant,
+  if (read.state === "denied" || read.state === "idle") return null;
+
+  // Every state shares the `chart` footprint height (skeleton variant,
   // EmptyState footprint, and the chart's own 192px = min-h-48), so swapping
   // between them never shifts the layout below.
   return (
     <ChartCard title="Pattern occurrences">
-      {isLoading ? (
+      {read.state === "loading" ? (
         <Skeleton variant="chart" />
+      ) : read.state === "error" ? (
+        <QueryErrorState
+          error={read.error}
+          resource="pattern occurrences"
+          onRetry={() => void read.refetch()}
+        />
       ) : hasOccurrences ? (
         <TimeSeriesChart
           primary={series}
           ariaLabel="Pattern occurrences over time"
-          formatY={(v) => String(Math.round(v))}
+          integerTicks
+          formatY={(value) => formatMetricUnitValue({ value })}
           height={192}
         />
       ) : (

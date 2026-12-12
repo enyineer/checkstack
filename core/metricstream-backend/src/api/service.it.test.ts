@@ -4,8 +4,7 @@ import {
   withTestDb,
   isIntegrationEnabled,
   createMockLogger,
-  type TestDb,
-} from "@checkstack/test-utils-backend";
+  type TestDb, stubRpcClient } from "@checkstack/test-utils-backend";
 import type { RpcClient } from "@checkstack/backend-api";
 import { DEFAULT_METRIC_STREAM_CONFIG } from "@checkstack/metricstream-common";
 import { eq } from "drizzle-orm";
@@ -161,7 +160,7 @@ describe.skipIf(!isIntegrationEnabled())("metricstream service (integration)", (
     });
 
     let grantCleanup: { objectType: string; objectId: string } | undefined;
-    const rpcClient = {
+    const rpcClient = stubRpcClient({
       forPlugin: () => ({
         deleteObjectRelations: async (arg: {
           objectType: string;
@@ -170,7 +169,7 @@ describe.skipIf(!isIntegrationEnabled())("metricstream service (integration)", (
           grantCleanup = arg;
         },
       }),
-    } as unknown as RpcClient;
+    });
 
     const service = buildService({ rpcClient });
 
@@ -273,7 +272,7 @@ describe.skipIf(!isIntegrationEnabled())("metricstream service (integration)", (
       name,
       type: "gauge",
       counterKind: null,
-      unit: null,
+      unit: "ms",
       help: null,
       seriesCount: 1,
       lastSeenAt: NOW,
@@ -305,7 +304,7 @@ describe.skipIf(!isIntegrationEnabled())("metricstream service (integration)", (
     await db.insert(schema.metricMinuteBuckets).values(mk(fineMinute, 22));
 
     const service = buildService({ now: () => NOW });
-    const { grain, points } = await service.getMetricBuckets({
+    const { grain, points, unit } = await service.getMetricBuckets({
       streamId: STREAM,
       metricName: name,
       from: new Date(NOW.getTime() - 24 * HOUR),
@@ -313,6 +312,8 @@ describe.skipIf(!isIntegrationEnabled())("metricstream service (integration)", (
     });
     // A 24h window auto-selects hour grain and merges both tiers.
     expect(grain).toBe("hour");
+    // The registered metric unit rides along so charts can format values.
+    expect(unit).toBe("ms");
     const byHour = new Map(points.map((p) => [p.bucketStart.getTime(), p.sum]));
     // The coarse hourly point AND the fine minute point (folded to its hour) both appear.
     expect(byHour.get(coarseHour.getTime())).toBe(11);

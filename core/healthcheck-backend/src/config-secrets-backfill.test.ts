@@ -1,6 +1,6 @@
 import { describe, it, expect, mock } from "bun:test";
 import { z } from "zod";
-import { configSecret, Versioned } from "@checkstack/backend-api";
+import { secret, Versioned } from "@checkstack/backend-api";
 import type { InternalSecretsService } from "@checkstack/secrets-backend";
 import { internalSecretName } from "@checkstack/secrets-common";
 import { backfillConfigSecrets } from "./config-secrets-backfill";
@@ -11,7 +11,7 @@ import {
 
 const collectorSchema = z.object({
   url: z.string(),
-  password: configSecret({ id: "password" }).optional(),
+  password: secret({ id: "password" }).optional(),
 });
 
 function fakeInternalSecrets(): InternalSecretsService & {

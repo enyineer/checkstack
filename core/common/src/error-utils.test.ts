@@ -24,6 +24,27 @@ describe("extractErrorMessage", () => {
     expect(extractErrorMessage({ code: 500 })).toBe("An error occurred");
   });
 
+  // Regression: SMTP to localhost refused on ::1 and 127.0.0.1 throws an
+  // AggregateError with message "", and the test-notification card showed
+  // nothing at all.
+  it("uses the inner errors of an AggregateError with a blank message", () => {
+    const error = new AggregateError(
+      [new Error("connect ECONNREFUSED ::1:1025"), new Error("connect ECONNREFUSED 127.0.0.1:1025")],
+      "",
+    );
+    expect(extractErrorMessage(error)).toBe(
+      "connect ECONNREFUSED ::1:1025; connect ECONNREFUSED 127.0.0.1:1025",
+    );
+  });
+
+  it("never returns a blank message", () => {
+    expect(extractErrorMessage(new Error(""))).toBe("An error occurred");
+    expect(extractErrorMessage("  ", "Fallback")).toBe("Fallback");
+    expect(extractErrorMessage(new Error("", { cause: new Error("root cause") }))).toBe("root cause");
+    const coded = Object.assign(new Error(""), { code: "ESOCKET" });
+    expect(extractErrorMessage(coded)).toBe("ESOCKET");
+  });
+
   it("should return custom fallback when provided", () => {
     expect(extractErrorMessage(42, "Custom fallback")).toBe("Custom fallback");
   });

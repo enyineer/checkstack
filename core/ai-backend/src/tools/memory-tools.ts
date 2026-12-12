@@ -1,23 +1,21 @@
 import { z } from "zod";
 import {
-  qualifyAccessRuleId,
   qualifyResourceType,
   isAccessRuleSatisfied,
 } from "@checkstack/common";
 import type { AuthUser } from "@checkstack/backend-api";
-import { catalogAccess } from "@checkstack/catalog-common";
-import { aiAccess, pluginMetadata, type AiProposalPreview } from "@checkstack/ai-common";
+import { aiAccess, type AiProposalPreview, aiMemoryTools } from "@checkstack/ai-common";
 import type { RegisteredAiTool } from "../tool-registry";
 import {
   isMemoryVisibleTo,
   type AiMemoryStore,
   type AiMemoryScope,
 } from "../memory-store";
-import type { SystemAccessResolver } from "../system-signals-contributor";
+import type { ScopedSystemAccessResolver } from "../system-access-resolver";
 import { principalGrantedRuleIds } from "../extension-points";
 
-const MEMORY_READ = qualifyAccessRuleId(pluginMetadata, aiAccess.memoryRead);
-const MEMORY_MANAGE = qualifyAccessRuleId(pluginMetadata, aiAccess.memoryManage);
+const MEMORY_READ = aiAccess.memoryRead.qualifiedId;
+const MEMORY_MANAGE = aiAccess.memoryManage.qualifiedId;
 
 /**
  * Stable owner id for a memory: a real user or a service-account (application)
@@ -32,12 +30,6 @@ function ownerIdOf(principal: AuthUser): string {
     "Memory tools require a user or service-account principal (no owner identity for a trusted service).",
   );
 }
-
-/** Catalog "system" resource type the access resolver filters on (`catalog.system`). */
-const SYSTEM_RESOURCE_TYPE = qualifyResourceType(
-  catalogAccess.system.read.pluginId,
-  catalogAccess.system.read.resource,
-);
 
 /** The serialized shape of a recalled memory returned to the model / UI. */
 const MemoryViewSchema = z.object({
@@ -87,12 +79,12 @@ export async function accessibleSystems({
   action,
 }: {
   principal: AuthUser;
-  resolver: SystemAccessResolver;
+  resolver: ScopedSystemAccessResolver;
   candidateSystemIds: string[];
   action: "read" | "manage";
 }): Promise<Set<string>> {
   if (candidateSystemIds.length === 0) return new Set();
-  const rule = catalogAccess.system[action];
+  const rule = resolver.systemAccessRule({ action });
   if (isAccessRuleSatisfied(principalGrantedRuleIds(principal), rule)) {
     return new Set(candidateSystemIds);
   }
@@ -102,7 +94,7 @@ export async function accessibleSystems({
   const ids = await resolver.accessibleSystemIds({
     userId: principal.id,
     userType: principal.type,
-    resourceType: SYSTEM_RESOURCE_TYPE,
+    resourceType: qualifyResourceType(rule.pluginId, rule.resource),
     systemIds: candidateSystemIds,
     action,
     hasGlobalAccess: false,
@@ -161,7 +153,7 @@ export function createMemoryTools({
   resolver,
 }: {
   store: AiMemoryStore;
-  resolver: SystemAccessResolver;
+  resolver: ScopedSystemAccessResolver;
 }): RegisteredAiTool[] {
   // Writing a `system` memory requires read access to that system. Marking it
   // `alwaysInject` requires MANAGE: an always-injected system memory is shown
@@ -270,7 +262,7 @@ export function createMemoryTools({
   };
 
   const deleteMemory: RegisteredAiTool<{ id: string }, { deleted: boolean }> = {
-    name: "ai.deleteMemory",
+    name: aiMemoryTools.deleteMemory.name,
     description:
       "Delete a saved memory that is stale or wrong (find its id with {{tool:ai.searchMemory}}). " +
       "Always requires human confirmation. Prefer {{tool:ai.saveMemory}} to supersede a drifting " +

@@ -1,114 +1,117 @@
 import {
   createFrontendPlugin,
-  createSlotExtension,
-  NavbarRightSlot,
-  NavGroups,
+  extensionScope,
+  TopBarActionsSlot,
 } from "@checkstack/frontend-api";
 import {
+  NotificationApi,
   notificationRoutes,
+  notificationRoutingSettingsPage,
+  notificationsSettingsPage,
   pluginMetadata,
 } from "@checkstack/notification-common";
-import { CatalogBrowseDataBoundarySlot } from "@checkstack/catalog-common";
-import { Bell } from "lucide-react";
 import { NotificationBell } from "./components/NotificationBell";
-import { BulkSubscriptionStatusProvider } from "./components/BulkSubscriptionStatusProvider";
+import { TeamDetailSectionsSlot } from "@checkstack/auth-frontend";
+import {
+  FIRST_STEPS_CHAPTER_ID,
+} from "@checkstack/tips-common";
+import { useHasConnectedChannel, useHasEnabledDeliveryChannel } from "./first-steps-done";
+import { notificationTourContribution } from "@checkstack/notification-common";
 
-// Plugin-extensible kind registry — domain frontends call `registerSubjectKind`
-// at module load to bind their kinds (e.g., "catalog.system") to icon + label.
+const ext = extensionScope(pluginMetadata);
+
+// Plugin-extensible subject kinds: domain frontends contribute an extension of
+// `SubjectKindSlot` to bind their kinds (e.g., "catalog.system") to icon + label.
 export {
-  registerSubjectKind,
-  getSubjectKindRenderer,
-} from "./components/SubjectKindRegistry";
-export type { SubjectKindRenderer } from "./components/SubjectKindRegistry";
+  SubjectKindSlot,
+  useSubjectKindRenderer,
+  type SubjectKindMetadata,
+  type SubjectKindRenderer,
+} from "./components/SubjectKinds";
 export { NotificationSubjects } from "./components/NotificationSubjects";
+export { FollowButton, type FollowButtonProps } from "./components/follow/FollowButton";
+export type { FollowEnvironmentOption } from "./components/follow/followEnvironments.logic";
+export { FollowStatesProvider, useFollowState } from "./components/follow/FollowStates";
 export {
-  SubscriptionRow,
-  type SubscriptionRowProps,
-  type ResolvedInheritance,
-} from "./components/SubscriptionRow";
-export {
-  NotificationSubscriptionsManager,
-  type NotificationSubscriptionsManagerProps,
-} from "./components/NotificationSubscriptionsManager";
-export {
-  registerSubscriptionSubControls,
-  getSubscriptionSubControls,
-  type SubscriptionSubControlsComponent,
-} from "./components/SubscriptionSubControlsRegistry";
-export {
-  BulkSubscriptionStatusProvider,
-  useBulkSubscriptionStatusOptional,
-  type BulkSubscriptionStatusContextValue,
-  type BulkSubscriptionStatusProviderProps,
-} from "./components/BulkSubscriptionStatusProvider";
+  FollowDetailsSlot,
+  followDetails,
+  useFollowDetails,
+  type FollowDetailsComponent,
+  type FollowDetailsMetadata,
+} from "./components/follow/followDetails";
+
+
+const loadPreferences = () =>
+  import("./pages/NotificationSettingsPage").then((m) => ({
+    default: m.NotificationSettingsPage,
+  }));
+const loadRouting = () =>
+  import("./pages/NotificationRoutingPage").then((m) => ({
+    default: m.NotificationRoutingPage,
+  }));
 
 export const notificationPlugin = createFrontendPlugin({
   metadata: pluginMetadata,
   routes: [
     {
       route: notificationRoutes.routes.home,
+      // The personal inbox: a signed-in feature, hidden from guests.
+      gate: { signedIn: true },
       load: () =>
         import("./pages/NotificationsPage").then((m) => ({
           default: m.NotificationsPage,
         })),
     },
-    {
-      route: notificationRoutes.routes.settings,
-      load: () =>
-        import("./pages/NotificationSettingsPage").then((m) => ({
-          default: m.NotificationSettingsPage,
-        })),
-      nav: {
-        group: NavGroups.settings,
-        order: 1,
-        icon: Bell,
-        label: "Notification Settings",
-        // Notifications are per-user (channels + subscriptions), so this page is
-        // meaningless to anonymous users - they can't receive notifications.
-        // Show it only to authenticated users (admin sub-sections inside the
-        // page remain separately gated by notificationAccess.admin).
-        isVisible: ({ isAuthenticated }) => isAuthenticated,
-      },
-    },
-    {
-      route: notificationRoutes.routes.subscriptions,
-      load: () =>
-        import("./pages/NotificationSubscriptionsPage").then((m) => ({
-          default: m.NotificationSubscriptionsPage,
-        })),
-      nav: {
-        group: NavGroups.settings,
-        order: 0,
-        icon: Bell,
-        label: "Your Subscriptions",
-        // Subscriptions are per-user, so the surface is meaningless to
-        // anonymous users - mirror the settings page's authenticated-only gate.
-        isVisible: ({ isAuthenticated }) => isAuthenticated,
-      },
-    },
-    {
-      route: notificationRoutes.routes.deliveryAttempts,
-      load: () =>
-        import("./pages/DeliveryAttemptsPage").then((m) => ({
-          default: m.DeliveryAttemptsPage,
-        })),
-    },
   ],
+  settings: {
+    pages: [
+      {
+        descriptor: notificationsSettingsPage,
+        sectionLayout: "tabs",
+        load: loadPreferences,
+        sectionLoads: { subscriptions: loadPreferences },
+      },
+      {
+        descriptor: notificationRoutingSettingsPage,
+        sectionLayout: "tabs",
+        load: loadRouting,
+        sectionLoads: { attempts: loadRouting },
+      },
+    ],
+  },
+  tour: {
+    contribution: notificationTourContribution,
+        stepDone: {
+          [`${FIRST_STEPS_CHAPTER_ID}/enable-channel`]:
+            useHasEnabledDeliveryChannel,
+          [`${FIRST_STEPS_CHAPTER_ID}/connect-channel`]: useHasConnectedChannel,
+        },
+  },
   extensions: [
-    {
-      id: "notification.navbar.bell",
-      slot: NavbarRightSlot,
+    ext.slot(TopBarActionsSlot, {
+      id: "topbar.bell",
+      metadata: { position: "notifications" },
       component: NotificationBell,
-    },
-    // Fills catalog's browse-view data boundary: wraps the whole browse tree in
-    // the bulk subscription-status provider so every system row's / group
-    // header's collapsed notification bell reads its subscribed state from ONE
-    // shared query instead of firing its own per-bell request (fixes the N+1).
-    // Eager so the provider is in place before the first bell renders and no
-    // bell falls back to its singular query.
-    createSlotExtension(CatalogBrowseDataBoundarySlot, {
-      id: "notification.catalog.browse-subscription-status",
-      component: BulkSubscriptionStatusProvider,
+      // The bell is the unread count; its popover list degrades to an error.
+      reads: [NotificationApi.contract.getUnreadCount],
+      optionalReads: [NotificationApi.contract.getNotificationThreads],
+    }),
+    // A team's channels and follows on its page (managers and admins only).
+    ext.slot(TeamDetailSectionsSlot, {
+      id: "team.channels",
+      load: () =>
+        import("./components/team/TeamChannelsSection").then((m) => ({
+          default: m.TeamChannelsSection,
+        })),
+      // The access verdict decides whether the section shows at all; the
+      // cards inside handle their own reads (error / denied / empty).
+      reads: [NotificationApi.contract.getTeamChannelAccess],
+      optionalReads: [
+        NotificationApi.contract.listTeamChannels,
+        NotificationApi.contract.listTeamFollows,
+        NotificationApi.contract.listTeamChannelStrategies,
+        NotificationApi.contract.searchTeamDestinations,
+      ],
     }),
   ],
 });

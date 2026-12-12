@@ -1,3 +1,4 @@
+import { Versioned } from "@checkstack/backend-api";
 import { describe, it, expect } from "bun:test";
 import { createHmac } from "node:crypto";
 import { z } from "zod";
@@ -34,10 +35,10 @@ function registry(): TelemetrySourceRegistry {
   r.register(
     defineTelemetrySourceType({
       id: "hook",
-      displayName: "Hook",
+      label: "Hook",
       description: "",
       signals: ["logs"],
-      configSchema: z.object({}),
+      config: new Versioned({ version: 1, schema: z.object({}) }),
       webhook: { handle },
     }),
     { pluginId: "p" },
@@ -45,10 +46,10 @@ function registry(): TelemetrySourceRegistry {
   r.register(
     defineTelemetrySourceType({
       id: "pullonly",
-      displayName: "Pull only",
+      label: "Pull only",
       description: "",
       signals: ["logs"],
-      configSchema: z.object({}),
+      config: new Versioned({ version: 1, schema: z.object({}) }),
       pull: { defaultIntervalSeconds: 60, minIntervalSeconds: 30, execute: async () => {} },
     }),
     { pluginId: "p" },
@@ -57,10 +58,10 @@ function registry(): TelemetrySourceRegistry {
   r.register(
     defineTelemetrySourceType({
       id: "ghhook",
-      displayName: "GitHub hook",
+      label: "GitHub hook",
       description: "",
       signals: ["logs"],
-      configSchema: z.object({}),
+      config: new Versioned({ version: 1, schema: z.object({}) }),
       webhook: {
         handle,
         signature: {
@@ -78,10 +79,10 @@ function registry(): TelemetrySourceRegistry {
   r.register(
     defineTelemetrySourceType({
       id: "slackhook",
-      displayName: "Slack hook",
+      label: "Slack hook",
       description: "",
       signals: ["logs"],
-      configSchema: z.object({}),
+      config: new Versioned({ version: 1, schema: z.object({}) }),
       webhook: {
         handle,
         signature: {
@@ -101,10 +102,10 @@ function registry(): TelemetrySourceRegistry {
   r.register(
     defineTelemetrySourceType({
       id: "b64hook",
-      displayName: "Base64 hook",
+      label: "Base64 hook",
       description: "",
       signals: ["logs"],
-      configSchema: z.object({}),
+      config: new Versioned({ version: 1, schema: z.object({}) }),
       webhook: {
         handle,
         signature: {

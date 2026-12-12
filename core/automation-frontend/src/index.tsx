@@ -1,11 +1,27 @@
-import { createFrontendPlugin, NavGroups } from "@checkstack/frontend-api";
+import { createFrontendPlugin } from "@checkstack/frontend-api";
 import {
   automationRoutes,
+  automationSettingsPage,
   pluginMetadata,
   automationAccess,
-  automationResourceTypes,
+  automationContract,
 } from "@checkstack/automation-common";
-import { Workflow } from "lucide-react";
+import { automationTourContribution } from "@checkstack/automation-common";
+import {
+  automationProblemEvidence,
+  automationRunFailingEvidence,
+} from "./problem-evidence";
+
+// Run presentation helpers other plugins' automation surfaces reuse (e.g. the
+// catalog system hub's Automations tab), so they never re-implement them.
+export { RunStatusPill } from "./pages/run-status-pill";
+export { runElapsed } from "./pages/run-duration";
+// Artifact presentation the catalog system hub's "Automation records" reuses.
+export { ArtifactDataView } from "./components/ArtifactDataView";
+export {
+  artifactFiltersToParams,
+  artifactTypeLabel,
+} from "./pages/artifacts.logic";
 
 export {
   generateAutomationContextTypes,
@@ -20,13 +36,15 @@ export {
  *
  * Routes:
  *
- *   - `/automation/`                          → list view
- *   - `/automation/new`                       → template picker (create)
- *   - `/automation/new/blank`                 → blank / template-seeded editor
- *   - `/automation/:automationId`             → edit page
- *   - `/automation/:automationId/runs`        → run history
- *   - `/automation/:automationId/runs/:runId` → single run drill-down
- *   - `/automation/playground`                → template playground
+ *   - `/automations/`                          -> Automations tab
+ *   - `/automations/runs`                      -> Runs tab (every automation)
+ *   - `/automations/templates`                 -> Templates tab (create)
+ *   - `/automations/playground`                -> Playground tab
+ *   - `/automations/new/blank`                 -> blank / template-seeded editor
+ *   - `/automations/:automationId`             -> edit page
+ *   - `/automations/:automationId/runs`        -> run history
+ *   - `/automations/:automationId/artifacts`   -> Artifacts tab
+ *   - `/automations/:automationId/runs/:runId` -> single run drill-down
  *
  * Run history pages and the playground are gated on `automation.read`;
  * everything that mutates state (create/edit/delete/toggle, manual run,
@@ -40,61 +58,90 @@ export {
  * cross-domain signals matter later (e.g. invalidating the run list
  * when a remote incident closes), declare them here.
  */
+const loadSettingsPage = () =>
+  import("./pages/AutomationSettingsPage").then((m) => ({
+    default: m.AutomationSettingsPage,
+  }));
+
+/**
+ * One loader for creating and editing an automation: the shell shares a page
+ * between routes that pass the same `load`, so saving a new automation moves
+ * to its edit URL without remounting the editor.
+ */
+const loadAutomationEditPage = () =>
+  import("./pages/AutomationEditPage").then((m) => ({
+    default: m.AutomationEditPage,
+  }));
+
 export default createFrontendPlugin({
   metadata: pluginMetadata,
+  tour: { contribution: automationTourContribution },
+  // Evidence of the "Automation failing" and "Automation problem" kinds.
+  extensions: [automationRunFailingEvidence, automationProblemEvidence],
+  // Settings > Organization > Automations (run retention).
+  settings: {
+    pages: [{ descriptor: automationSettingsPage, load: loadSettingsPage }],
+  },
   routes: [
     {
       route: automationRoutes.routes.list,
       load: () =>
-        import("./pages/AutomationListPage").then((m) => ({
-          default: m.AutomationListPage,
+        import("./pages/AutomationsIndexPage").then((m) => ({
+          default: m.AutomationsPage,
         })),
-      title: "Automations",
-      accessRule: automationAccess.read,
       // Team-scoped: a team with any automation grant may reach the list; the
       // backend `listAutomations` post-filters it to their own automations.
-      manageCapability: { objectType: automationResourceTypes.automation },
-      nav: { group: NavGroups.automation, order: 0, icon: Workflow },
+      gate: { procedure: automationContract.listAutomations },
+    },
+    {
+      route: automationRoutes.routes.allRuns,
+      load: () =>
+        import("./pages/AutomationsIndexPage").then((m) => ({
+          default: m.AutomationRunsPage,
+        })),
+      // Every automation's runs: `listRuns` without an automation id needs the
+      // GLOBAL read rule (team grants read runs per automation instead), so no
+      // manageCapability here.
+      gate: { anyRule: [automationAccess.read] },
     },
     {
       route: automationRoutes.routes.create,
       load: () =>
-        import("./pages/AutomationTemplatePickerPage").then((m) => ({
-          default: m.AutomationTemplatePickerPage,
+        import("./pages/AutomationsIndexPage").then((m) => ({
+          default: m.AutomationTemplatesPage,
         })),
-      title: "New automation",
-      accessRule: automationAccess.manage,
       // Team-scoped: a team with an automation creator grant may reach create.
-      manageCapability: { objectType: automationResourceTypes.automation },
+      gate: { procedure: automationContract.createAutomation },
     },
     {
       route: automationRoutes.routes.createBlank,
-      load: () =>
-        import("./pages/AutomationEditPage").then((m) => ({
-          default: m.AutomationEditPage,
-        })),
-      title: "New automation",
-      accessRule: automationAccess.manage,
+      load: loadAutomationEditPage,
       // Team-scoped: a team with an automation creator grant may reach create.
-      manageCapability: { objectType: automationResourceTypes.automation },
+      gate: { procedure: automationContract.createAutomation },
     },
     {
       route: automationRoutes.routes.edit,
-      load: () =>
-        import("./pages/AutomationEditPage").then((m) => ({
-          default: m.AutomationEditPage,
-        })),
-      title: "Edit automation",
-      accessRule: automationAccess.read,
+      load: loadAutomationEditPage,
       // Team-scoped: a team manager of an automation may reach its edit page
       // (the page + backend enforce the per-instance manage grant).
-      manageCapability: { objectType: automationResourceTypes.automation },
+      gate: { procedure: automationContract.getAutomation },
     },
     {
       route: automationRoutes.routes.runs,
       load: () => import("./pages/RunsPage").then((m) => ({ default: m.RunsPage })),
-      title: "Run history",
-      accessRule: automationAccess.read,
+      // Per-automation runs are authorized on the automation (`parent`),
+      // so a team grant on it opens them without the global read rule.
+      gate: { procedure: automationContract.listRuns },
+    },
+    {
+      route: automationRoutes.routes.artifacts,
+      load: () =>
+        import("./pages/ArtifactsPage").then((m) => ({
+          default: m.ArtifactsPage,
+        })),
+      // The same gate as reading the automation: its Artifacts tab is part of
+      // the automation page (a team grant on it opens it).
+      gate: { procedure: automationContract.getAutomation },
     },
     {
       route: automationRoutes.routes.runDetail,
@@ -102,17 +149,17 @@ export default createFrontendPlugin({
         import("./pages/RunDetailPage").then((m) => ({
           default: m.RunDetailPage,
         })),
-      title: "Run details",
-      accessRule: automationAccess.read,
+      gate: { procedure: automationContract.getRun },
     },
     {
       route: automationRoutes.routes.playground,
       load: () =>
-        import("./pages/TemplatePlaygroundPage").then((m) => ({
-          default: m.TemplatePlaygroundPage,
+        import("./pages/AutomationsIndexPage").then((m) => ({
+          default: m.AutomationPlaygroundPage,
         })),
-      title: "Template playground",
-      accessRule: automationAccess.read,
+      // `renderTemplate` is type-scoped: any automation grant may use it, so a
+      // team-scoped user reaches the tab like the list.
+      gate: { procedure: automationContract.listAutomations },
     },
   ],
 });

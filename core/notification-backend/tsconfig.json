@@ -5,6 +5,12 @@
   ],
   "references": [
     {
+      "path": "../ai-backend"
+    },
+    {
+      "path": "../ai-common"
+    },
+    {
       "path": "../auth-backend"
     },
     {
@@ -35,13 +41,13 @@
       "path": "../notification-common"
     },
     {
-      "path": "../queue-api"
-    },
-    {
       "path": "../signal-common"
     },
     {
       "path": "../test-utils-backend"
+    },
+    {
+      "path": "../tips-backend"
     }
   ]
 }

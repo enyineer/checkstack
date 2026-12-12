@@ -9,12 +9,14 @@
   },
   "scripts": {
     "typecheck": "tsgo -b",
-    "generate": "drizzle-kit generate",
+    "generate": "checkstack-migrate-generate",
     "lint": "bun run lint:code",
     "lint:code": "eslint . --max-warnings 0",
     "test": "bun test"
   },
   "dependencies": {
+    "@checkstack/ai-backend": "workspace:*",
+    "@checkstack/ai-common": "workspace:*",
     "@checkstack/auth-common": "workspace:*",
     "@checkstack/backend-api": "workspace:*",
     "@checkstack/cache-api": "workspace:*",
@@ -24,21 +26,20 @@
     "@better-auth/mcp": "^1.7.7",
     "better-auth": "^1.7.7",
     "drizzle-orm": "^0.45.0",
-    "hono": "^4.13.16",
-    "kysely": "^0.28.17",
-    "jose": "^6.2.3",
     "zod": "^4.2.1",
     "@checkstack/common": "workspace:*",
-    "@orpc/server": "1.15.0"
+    "@orpc/server": "1.15.0",
+    "@checkstack/usage-reporting-backend": "workspace:*",
+    "@checkstack/drizzle-helper": "workspace:*",
+    "pg": "^8.21.0",
+    "@types/pg": "^8.20.0"
   },
   "devDependencies": {
-    "@checkstack/drizzle-helper": "workspace:*",
     "@checkstack/scripts": "workspace:*",
+    "@checkstack/test-utils-backend": "workspace:*",
     "@checkstack/tsconfig": "workspace:*",
     "@types/node": "^26.2.0",
-    "@types/pg": "^8.20.0",
     "drizzle-kit": "^0.31.10",
-    "pg": "^8.21.0",
     "typescript": "^5.0.0"
   }
 }

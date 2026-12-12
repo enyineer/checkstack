@@ -53,7 +53,7 @@ A background sweep flips expired `proposed` rows to `expired`, keeping them as a
 
 ## The flagship flow: automation.propose
 
-`automation.propose` is a hand-authored tool that now lives in and registers from **automation-backend** via `aiToolExtensionPoint` (see [Registering tools](/checkstack/developer-guide/ai/registering-tools/)); `ai-backend` no longer owns it. The model authors a structured draft automation definition; the tool validates it against the live trigger and action registries (the automation plugin's `validateDefinition` dry-run) and returns the validated draft. It never creates an automation at `propose` time. A human reviews the draft (in chat, the confirm card deep-links into the collapsed-card automation editor seeded with the draft) and applies it; only then does `apply` call `createAutomation`.
+`automation.propose` is a hand-authored tool that lives in and registers from **automation-backend** via `aiToolExtensionPoint` (see [Registering tools](/checkstack/developer-guide/ai/registering-tools/)); `ai-backend` does not own it. The model authors a structured draft automation definition; the tool validates it against the live trigger and action registries (the automation plugin's `validateDefinition` dry-run) and returns the validated draft. It never creates an automation at `propose` time. A human reviews the draft (in chat, the confirm card deep-links into the collapsed-card automation editor seeded with the draft) and applies it; only then does `apply` call `createAutomation`.
 
 ```ts
 // effect: "mutate"; requiredAccessRules: ["automation.automation.manage"]
@@ -100,21 +100,22 @@ So an agent setting up several checks with custom thresholds needs one `healthch
   "assignToSystemId": "<system uuid>",
   "stateThresholds": {
     "mode": "consecutive",
-    "healthy": { "minSuccessCount": 1 },
     "degraded": { "minFailureCount": 2 },
     "unhealthy": { "minFailureCount": 3 }
   },
+  "recoverySeconds": 600,
   "notificationPolicy": { "suppressDeEscalations": true }
 }
 ```
 
 The `dryRun` validates these options together with the configuration and reports every issue at once, each with a path and a fix:
 
-- `stateThresholds` or `notificationPolicy` without `assignToSystemId` is rejected, because there is no assignment to apply them to.
+- `stateThresholds`, `recoverySeconds` or `notificationPolicy` without `assignToSystemId` is rejected, because there is no assignment to apply them to.
 - A malformed shape (unknown `mode`, a count below 1, a `windowSize` outside 3-100) is rejected with the field path.
+- A `recoverySeconds` outside 60 (1 minute) to 86400 (24 hours) is rejected. Omit it for Automatic (about two runs, between 2 and 30 minutes).
 - A threshold that can never be reached is rejected: `degraded.minFailureCount` above `unhealthy.minFailureCount`, or a `window` mode failure count above `windowSize`.
 
-The confirm card lists the target system, the thresholds and the notification policy (or `default` when omitted), and the summary describes them in plain words.
+The confirm card lists the target system, the thresholds, the recovery time and the notification policy (or `default` when omitted), and the summary describes them in plain words.
 
 ## Full CRUD: update and delete tools
 
@@ -130,13 +131,34 @@ Beyond create, the assistant has update and delete tools for both resource types
 
 ## Always-visible changes: diffs and the applied card
 
-A change is always shown to the operator, in BOTH modes. An update tool's `dryRun` computes a before -> after field diff (`computeFieldDiff`) and returns it on the proposal preview; it threads through `ProposeResult` to the chat card. In approve mode the confirm card renders that diff (instead of the full payload) so the operator sees exactly what changes before approving. In auto mode the change auto-applies, but the result is NOT silent: the tool returns an `AutoAppliedResult` (`__applied: true`) carrying the same summary + diff, and the chat renders a read-only "Applied" card so the operator still sees what was created or changed. A create has no diff (the whole payload is new), so its card shows the created object.
+A change is always shown to the operator, in BOTH modes. An update tool's `dryRun` computes a before -> after field diff (`computeFieldDiff`) and returns it on the proposal preview; it threads through `ProposeResult` to the chat card. In approve mode the confirm card renders that diff (instead of the full payload) so the operator sees exactly what changes before approving. In auto mode the change auto-applies, but the result is NOT silent: the tool returns an `AutoAppliedResult` (`__applied: true`) carrying the same summary + diff, and the chat renders a read-only "Applied" card so the operator still sees what was created or changed. A create has no diff (the whole payload is new), so its card shows readable rows of what will be created.
 
 ```ts
-// dryRun -> AiProposalPreview { summary, payload, diff? }
-// approve mode: ConfirmCardResult { __confirm, ..., diff? }  -> confirm card + diff
-// auto mode:    AutoAppliedResult { __applied, summary, result, diff? } -> read-only applied card
+// dryRun -> AiProposalPreview { summary, payload, diff?, details? }
+// approve mode: ConfirmCardResult { __confirm, ..., diff?, details } -> confirm card
+// auto mode:    AutoAppliedResult { __applied, summary, result, diff?, details } -> read-only applied card
 ```
+
+### Readable previews, raw JSON behind "Raw"
+
+A card never shows the raw payload by default: ids, internal strategy ids, an empty `config` and escaped YAML say nothing to a reviewer. Every proposal carries `details`, a list of `{ label, value, multiline? }` rows the card renders, and the raw payload sits behind a "Raw" toggle.
+
+- A tool that understands its draft supplies its own `details` from `dryRun`. `healthcheck.propose` lists the check's name, its type (the strategy label), the interval, each collector's settings (the real target, such as the request URL), the rules, and the system it is assigned to by name.
+- Every other mutate tool, including the ones projected from a contract's `meta.ai`, gets rows derived by the propose/apply service (`previewDetailsFor`): `buildPreviewDetails` from `@checkstack/ai-common` walks the payload with the tool's input JSON Schema, takes labels from the schema's titles (else humanized keys), enum labels from `x-enum-labels`, masks `x-secret` fields, and shows the NAME of every `x-resource` id, resolved with `auth.resolveResourceNames` as the calling user (an id the caller cannot resolve stays an id).
+
+```ts
+return {
+  summary,
+  payload: draft,
+  details: [
+    { label: "Type", value: strategy.displayName },
+    { label: "HTTP request > URL", value: "https://checkout.example.test/healthz" },
+    { label: "Assigned to", value: "Checkout API" },
+  ],
+};
+```
+
+`healthcheck.propose` also rejects a draft that would validate but probe nothing (`draftTargetIssues`): a config key the strategy's current schema does not declare (strict validation migrates a draft as a v1 config, and a moved field such as the HTTP strategy's old `config.url` would be dropped silently) and a draft with no collector for a strategy whose every template starts with one.
 
 ## Authorization: every tool call runs as the originating user
 

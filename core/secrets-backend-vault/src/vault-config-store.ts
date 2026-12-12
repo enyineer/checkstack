@@ -1,6 +1,7 @@
 import { z } from "zod";
-import { configString, type ConfigService } from "@checkstack/backend-api";
-import { vaultAuthMethodSchema } from "@checkstack/secrets-common";
+import { type SettingsService, secret } from "@checkstack/backend-api";
+import { defineSettings } from "@checkstack/common";
+import { vaultAuthMethodSchema } from "./vault-config-form";
 
 /**
  * The Vault backend's own connection config, persisted via its
@@ -22,7 +23,20 @@ export const storedVaultConfigSchema = z.object({
   authMount: z.string().optional(),
   namespace: z.string().optional(),
   /** Encrypted at rest; stripped by getRedacted. */
-  credential: configString({ "x-secret": true }).optional(),
+  credential: secret().optional(),
+});
+
+/**
+ * The Vault connection as an INTERNAL settings store (no procedures: the
+ * secrets plugin's `setBackendConfig` writes it through the backend). `default`
+ * is a placeholder: a row that was never saved means "Vault is not configured",
+ * which is why the store reads with `find`, not `get`.
+ */
+export const vaultConfigSettings = defineSettings({
+  id: VAULT_CONFIG_ID,
+  version: VAULT_CONFIG_VERSION,
+  schema: storedVaultConfigSchema,
+  default: { address: "", mount: "secret", authMethod: "token" },
 });
 
 export type StoredVaultConfig = z.infer<typeof storedVaultConfigSchema>;
@@ -36,25 +50,16 @@ export interface VaultConfigStore {
 }
 
 export function createVaultConfigStore({
-  config,
+  settings,
 }: {
-  config: ConfigService;
+  settings: SettingsService;
 }): VaultConfigStore {
   return {
-    load: () =>
-      config.get(VAULT_CONFIG_ID, storedVaultConfigSchema, VAULT_CONFIG_VERSION),
-    loadRedacted: () =>
-      config.getRedacted(
-        VAULT_CONFIG_ID,
-        storedVaultConfigSchema,
-        VAULT_CONFIG_VERSION,
-      ),
-    save: (data) =>
-      config.set(
-        VAULT_CONFIG_ID,
-        storedVaultConfigSchema,
-        VAULT_CONFIG_VERSION,
-        data,
-      ),
+    load: async () => {
+      const stored = await settings.find(vaultConfigSettings);
+      return stored;
+    },
+    loadRedacted: () => settings.findRedacted(vaultConfigSettings),
+    save: (data) => settings.set(vaultConfigSettings, data),
   };
 }

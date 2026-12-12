@@ -1,6 +1,6 @@
 ---
 title: "Connect a satellite"
-description: "Mint a satellite token in the Checkstack UI, boot the satellite container, and confirm it shows up online so you can run checks from a remote vantage point."
+description: "Mint a satellite token in the Checkstack UI, boot the satellite container, and confirm it shows up online so you can run checks from a remote location."
 ---
 
 A satellite is a small Checkstack agent you run somewhere the core server cannot reach directly: another region, another VPC, a customer site, an air-gapped network. Once a satellite is connected, you can pin specific health checks to run from it instead of from the core. For the full mental model, see [Satellites](/checkstack/user-guide/concepts/satellites/).
@@ -9,17 +9,17 @@ This walkthrough mints a registration token in the UI, boots the satellite conta
 
 ## 1. Open the Satellites page
 
-From the user menu, open **Satellites**. The page lists every satellite registered on this instance, with name, region, status (online or offline), and version.
+Open **Settings > Platform > Satellites** (`/settings/satellites`). The page lists every satellite registered on this instance, with name, region, status (online or offline), and version.
 
-If this is your first satellite, the list shows an empty state explaining what satellites are and a **Create satellite** button.
+If this is your first satellite, the list shows an empty state explaining what satellites are and a **Add satellite** button.
 
 ## 2. Create the satellite record
 
-1. Click **Create satellite**.
+1. Click **Add satellite**.
 2. Fill in the dialog:
    - **Name** - human-readable, for example `EU West Production`.
    - **Region** - a descriptive identifier for the geographic location, for example `eu-west-1`, `us-east-2`, or `datacenter-fra`. This is free text, not an AWS region.
-3. Click **Create satellite**.
+3. Click **Add satellite**.
 
 Checkstack creates the satellite record and shows the credentials in a follow-up dialog.
 
@@ -28,7 +28,7 @@ Checkstack creates the satellite record and shows the credentials in a follow-up
 The credentials dialog shows a **Client ID** (a UUID) and a **Token** (the bcrypt-hashed pairing token). Both are required by the satellite at startup.
 
 > [!WARNING]
-> Copy the token now. Checkstack only stores the hashed form; the plaintext value cannot be retrieved later. If you lose it, click the **Reset token** key icon next to the satellite in the list to mint a new one (this invalidates the old token).
+> Copy the token now. Checkstack only stores the hashed form; the plaintext value cannot be retrieved later. If you lose it, click the **Rotate token** key icon next to the satellite in the list to mint a new one (this invalidates the old token).
 
 The dialog also prints the three environment variables the satellite container needs:
 
@@ -123,17 +123,16 @@ The status updates in real time via WebSocket signals. If the satellite drops th
 
 ## 8. Assign a health check to the satellite
 
-The point of the satellite is to run checks from its vantage point. Execution is a per-**assignment** property (a check on a specific system), NOT a property of the check template you edit under the **Health Checks** sidebar. So you pin execution from the system the check is assigned to:
+The point of the satellite is to run checks from its location. Execution is a per-**assignment** property (a check on a specific system), NOT a property of the check template itself. So you pin execution on the check's assignment to the system:
 
-1. Open **Catalog** and open the system whose check you want to run from the satellite.
-2. On that system, click **Health Checks** to open its assignment editor.
-3. In the sidebar, select the assigned check, then open its **Execution** node.
-4. Under **Execution Sources**, enable your new satellite in the **Assigned Satellites** list. Leave **Execute this health check on the core server** on to run from both, or turn it off to run only from the satellite (you must keep at least one source enabled).
-5. Click **Save**.
+1. Open **Monitors > Health checks** (`/health-checks`) and click the check to open its editor (`/health-checks/<configId>`).
+2. Under **Where it runs**, tick your new satellite in **Locations** under **For all systems** to run every system's check from it. To do it for one system only, select that system's row and choose **Override** next to **Locations**.
+3. Leave **Local (the Checkstack server)** ticked to run from both, or untick it to run only from the satellite (keep at least one location).
+4. Click **Save**.
 
 Only network strategies can run remotely (HTTP, TCP, ping, DNS, and similar). A check that must run on the core server does not offer a satellite.
 
-The next run executes on the satellite. The result returns through the WebSocket and lands in the check history alongside core-executed runs. The history detail page shows which satellite produced each run.
+The next run executes on the satellite. The result returns through the WebSocket and lands in the check history alongside core-executed runs. The run's page (open a run from the system's **Checks** tab) shows which satellite produced it.
 
 ## Telemetry forwarding and scraping
 
@@ -174,7 +173,7 @@ Whichever you enable, publish the matching ports so producers inside the zone ca
 reach them, for example `-p 4318:4318` for the HTTP receivers and `-p 6514:6514`
 for syslog when you boot the container in step 6. The satellite advertises the
 capabilities it can serve (`telemetry`, `log-receivers`, `syslog`, `telemetry-pull`)
-to the core, and they appear as badges on the satellite detail page.
+to the core, and they appear as badges next to the satellite in the list.
 
 > [!NOTE]
 > Pull execution needs no port published: the satellite polls the target outbound
@@ -190,9 +189,9 @@ and
 
 ## 9. Manage the satellite over time
 
-- **Reset token** - the key icon next to the satellite in the list mints a new token and invalidates the old one. Update the running container's env var and restart.
+- **Rotate token** - the key icon next to the satellite in the list mints a new token and invalidates the old one. Update the running container's env var and restart.
 - **Delete** - the trash icon removes the satellite. Any assignments pointing at it fall back to core execution.
-- **GitOps managed** - if you manage satellites declaratively, see the `kind: Satellite` schema in [GitOps kind reference](/checkstack/user-guide/reference/gitops-kinds/). The bcrypt token is never expressed in YAML; you still use the **Reset token** button to mint one.
+- **GitOps managed** - if you manage satellites declaratively, see the `kind: Satellite` schema in [GitOps kind reference](/checkstack/user-guide/reference/gitops-kinds/). The bcrypt token is never expressed in YAML; you still use the **Rotate token** button to mint one.
 
 ## See also
 

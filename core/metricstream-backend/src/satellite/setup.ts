@@ -15,7 +15,6 @@
 
 import type { Logger, SafeDatabase } from "@checkstack/backend-api";
 import type { IngestAuthenticator } from "@checkstack/ingest-utils";
-import { pluginMetadata } from "@checkstack/metricstream-common";
 import type { SatelliteCapabilityRegistry } from "@checkstack/satellite-backend";
 import type { PushTokenVerifier } from "@checkstack/telemetry-backend";
 import * as schema from "../schema";
@@ -45,9 +44,8 @@ export function registerSatelliteCapabilities({
       );
     });
   };
-  registry.registerCapability(
+  registry.register(
     createMetricstreamForwardHandler({ db, sink, auth, recordPushSeen, logger }),
-    pluginMetadata,
   );
   logger.debug("metricstream: registered satellite capability (metricstream)");
 }

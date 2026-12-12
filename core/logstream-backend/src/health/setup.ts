@@ -2,10 +2,11 @@ import type {
   SafeDatabase,
   Logger,
   InstanceRuntime,
-  HealthCheckRegistry,
-  CollectorRegistry,
+  HealthCheckStrategyExtensionPoint,
+  HealthCheckCollectorExtensionPoint,
   RpcService,
   RpcClient,
+  JobDefinition,
 } from "@checkstack/backend-api";
 import type { QueueManager } from "@checkstack/queue-api";
 import type { CacheManager } from "@checkstack/cache-api";
@@ -20,6 +21,7 @@ import { LogStreamHealthStrategy } from "./strategy";
 import { WindowMetricsCollector } from "./window-metrics-collector";
 import { PatternOccurrenceCollector } from "./pattern-occurrence-collector";
 import { PatternMetricCollector } from "./pattern-metric-collector";
+import { createPatternTemplateResolver } from "./pattern-templates";
 import {
   createFastPath,
   createHealthcheckAssignmentResolver,
@@ -29,7 +31,8 @@ import {
   createReferencedPatternResolver,
   type ResolveReferencedPatternIds,
 } from "./pattern-references";
-import { registerMaintenanceJobs } from "./maintenance";
+import { createPatternAlertCounter } from "./pattern-alerts";
+import { createMaintenanceJobs } from "./maintenance";
 import {
   HEALTH_CHECK_QUEUE,
   type HealthCheckJobPayload,
@@ -63,14 +66,14 @@ export interface HealthIntegration {
    */
   getReferencedPatternIds: ResolveReferencedPatternIds;
   /**
-   * Schedule the recurring silence/rollup/retention jobs. Call from the
-   * plugin's `afterPluginsReady` phase, NOT init: the retention pass resolves
-   * healthcheck-referenced patterns over cross-plugin RPC, and an overdue job
-   * firing during boot would 404 against a not-yet-registered healthcheck
-   * router (harmlessly skipping the sweep, but wasting the run and logging a
-   * warning). Rejections are logged, never thrown.
+   * The recurring silence/rollup/retention jobs. Register them with
+   * `env.registerJob` from the plugin's `afterPluginsReady` phase, NOT init:
+   * the retention pass resolves healthcheck-referenced patterns over
+   * cross-plugin RPC, and an overdue job firing during boot would 404 against a
+   * not-yet-registered healthcheck router (harmlessly skipping the sweep, but
+   * wasting the run and logging a warning).
    */
-  startMaintenance: () => Promise<void>;
+  maintenanceJobs: JobDefinition[];
 }
 
 /**
@@ -96,8 +99,8 @@ export function registerHealthIntegration({
   queueManager,
   cacheManager,
   logger,
-  healthCheckRegistry,
-  collectorRegistry,
+  strategies,
+  collectors,
   rpcClient,
 }: {
   rpc: RpcService;
@@ -109,15 +112,27 @@ export function registerHealthIntegration({
   signalService: SignalService;
   logger: Logger;
   instanceRuntime: InstanceRuntime;
-  healthCheckRegistry: HealthCheckRegistry;
-  collectorRegistry: CollectorRegistry;
+  strategies: HealthCheckStrategyExtensionPoint;
+  collectors: HealthCheckCollectorExtensionPoint;
   rpcClient?: RpcClient;
 }): HealthIntegration {
   // 1. Strategy + collectors (immediate).
-  healthCheckRegistry.register(new LogStreamHealthStrategy({ db, storage }));
-  collectorRegistry.register(new WindowMetricsCollector());
-  collectorRegistry.register(new PatternOccurrenceCollector());
-  collectorRegistry.register(new PatternMetricCollector());
+  strategies.register(new LogStreamHealthStrategy({ db, storage }));
+  collectors.register(new WindowMetricsCollector());
+  // Old runs (recorded before the pattern evidence field) are named from the
+  // CURRENT config: the pattern id is resolved to its template in one batched
+  // query (never one per instance) - see `resolveInstanceText`.
+  const resolvePatternTemplates = createPatternTemplateResolver({ db });
+  // The duplicate guard reads existing alerts over the cross-plugin RPC client;
+  // without one the guard is off (see PatternOccurrenceCollector).
+  collectors.register(
+    new PatternOccurrenceCollector(
+      undefined,
+      rpcClient ? createPatternAlertCounter({ rpcClient }) : undefined,
+      resolvePatternTemplates,
+    ),
+  );
+  collectors.register(new PatternMetricCollector(undefined, resolvePatternTemplates));
 
   // The referenced-pattern resolver requires the cross-plugin RPC client (it
   // enumerates health-check configs). Without it, referenced-pattern protection
@@ -134,26 +149,16 @@ export function registerHealthIntegration({
       })
     : async () => [];
 
-  // 2. Recurring maintenance (silence + rollup + retention), DEFERRED to the
-  // afterPluginsReady phase (see HealthIntegration.startMaintenance): retention
-  // consults `getReferencedPatternIds` over cross-plugin RPC, which is only
-  // guaranteed routable once every plugin has initialized.
-  const startMaintenance = async (): Promise<void> => {
-    try {
-      await registerMaintenanceJobs({
-        queueManager,
-        db,
-        storage,
-        recorder,
-        logger,
-        getReferencedPatternIds,
-      });
-    } catch (error) {
-      logger.error(
-        `logstream: failed to schedule maintenance jobs: ${String(error)}`,
-      );
-    }
-  };
+  // 2. Recurring maintenance (silence + rollup + retention), registered by the
+  // plugin in the afterPluginsReady phase (see HealthIntegration.maintenanceJobs):
+  // retention consults `getReferencedPatternIds` over cross-plugin RPC, which is
+  // only guaranteed routable once every plugin has initialized.
+  const maintenanceJobs = createMaintenanceJobs({
+    db,
+    storage,
+    recorder,
+    getReferencedPatternIds,
+  });
 
   // 3. Fast-path evaluation trigger. Requires the cross-plugin RPC client.
   if (!rpcClient) {
@@ -163,7 +168,7 @@ export function registerHealthIntegration({
     return {
       onIngestFlush() {},
       getReferencedPatternIds,
-      startMaintenance,
+      maintenanceJobs,
     };
   }
 
@@ -188,5 +193,5 @@ export function registerHealthIntegration({
     logger,
   });
 
-  return { onIngestFlush, getReferencedPatternIds, startMaintenance };
+  return { onIngestFlush, getReferencedPatternIds, maintenanceJobs };
 }

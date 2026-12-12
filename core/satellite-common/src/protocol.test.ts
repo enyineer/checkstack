@@ -360,3 +360,63 @@ describe("per-environment fan-out (version skew)", () => {
     }
   });
 });
+
+describe("test_run / test_result messages", () => {
+  const assignment = {
+    configId: "draft",
+    systemId: "",
+    strategyId: "http",
+    config: { url: "https://example.com" },
+    intervalSeconds: 60,
+  };
+
+  test("the core may send a test_run with resolved run secrets", () => {
+    const parsed = CoreToSatelliteMessageSchema.parse({
+      type: "test_run",
+      correlationId: "c-1",
+      assignment,
+      environment: null,
+      runSecrets: { "entry-1": { TOKEN: "x" } },
+    });
+    expect(parsed.type).toBe("test_run");
+  });
+
+  test("a test_run needs a correlation id and an assignment", () => {
+    expect(
+      CoreToSatelliteMessageSchema.safeParse({
+        type: "test_run",
+        correlationId: "",
+        assignment,
+        environment: null,
+      }).success,
+    ).toBe(false);
+    expect(
+      CoreToSatelliteMessageSchema.safeParse({
+        type: "test_run",
+        correlationId: "c-1",
+        environment: null,
+      }).success,
+    ).toBe(false);
+  });
+
+  test("a satellite answers with a raw result or an error", () => {
+    const ok = SatelliteToCoreMessageSchema.parse({
+      type: "test_result",
+      correlationId: "c-1",
+      result: {
+        type: "result",
+        configId: "draft",
+        systemId: "",
+        status: "healthy",
+        executedAt: new Date().toISOString(),
+      },
+    });
+    expect(ok.type).toBe("test_result");
+    const failed = SatelliteToCoreMessageSchema.parse({
+      type: "test_result",
+      correlationId: "c-1",
+      error: "Strategy http not found",
+    });
+    expect(failed.type).toBe("test_result");
+  });
+});

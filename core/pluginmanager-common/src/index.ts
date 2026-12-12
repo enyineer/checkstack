@@ -1,10 +1,10 @@
 export { pluginMetadata } from "./plugin-metadata";
 export { pluginManagerRoutes } from "./routes";
-export { pluginManagerAccess, pluginManagerAccessRules } from "./access";
+export * from "./access";
+export { pluginmanagerCapabilities } from "./capabilities";
 export {
   pluginManagerContract,
   PluginManagerApi,
-  type PluginManagerContract,
 } from "./rpc-contract";
 // Re-export source types from `@checkstack/common` so consumers only need
 // one import for the contract + its inputs/outputs.
@@ -35,3 +35,5 @@ export {
   type InstallEventPhase,
   type InstallEventStatus,
 } from "./schemas";
+export * from "./status-kind";
+export { pluginManagerSettingsPage } from "./settings";

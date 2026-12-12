@@ -1,10 +1,12 @@
-import { implement, ORPCError } from "@orpc/server";
+import { ORPCError } from "@orpc/server";
 import {
-  autoAuthMiddleware,
-  correlationMiddleware,
-  type RpcContext,
+  implementContract,
+  notFound,
 } from "@checkstack/backend-api";
-import { aiContract } from "@checkstack/ai-common";
+import {
+  aiContract,
+  DEFAULT_CONVERSATION_LIST_LIMIT,
+} from "@checkstack/ai-common";
 import type { AiToolResolver } from "./resolver";
 import { serializeTools } from "./serializer";
 import {
@@ -21,7 +23,7 @@ import type { AiConversationStore } from "./chat/conversation-store";
 import type { AiMemoryStore } from "./memory-store";
 import type { AiSkillStore } from "./skill-store";
 import type { AiSkillResolver } from "./skill-resolver";
-import type { SystemAccessResolver } from "./system-signals-contributor";
+import type { ScopedSystemAccessResolver } from "./system-access-resolver";
 import { accessibleSystems } from "./tools/memory-tools";
 import type {
   AiConversationRow,
@@ -80,7 +82,7 @@ interface AiRouterDeps {
   conversations: AiConversationStore;
   memoryStore: AiMemoryStore;
   /** Trusted-client-backed resolver for `system`-scoped memory access gating. */
-  systemAccessResolver: SystemAccessResolver;
+  systemAccessResolver: ScopedSystemAccessResolver;
   /** User-skill persistence (create/update/delete). */
   skillStore: AiSkillStore;
   /** Merged builtin + user skill catalogue (for listSkills). */
@@ -161,10 +163,7 @@ export function createAiRouter({
   integrations,
   internalUrl,
 }: AiRouterDeps) {
-  const os = implement(aiContract)
-    .$context<RpcContext>()
-    .use(correlationMiddleware)
-    .use(autoAuthMiddleware);
+  const os = implementContract(aiContract);
 
   return os.router({
     listTools: os.listTools.handler(async ({ context }) => {
@@ -172,7 +171,7 @@ export function createAiRouter({
       if (!principal) {
         return { tools: [] };
       }
-      const tools = resolver.resolveTools(principal);
+      const tools = await resolver.resolveToolsAsync(principal);
       return { tools: serializeTools({ tools }) };
     }),
 
@@ -200,6 +199,7 @@ export function createAiRouter({
           token: proposal.token,
           summary: proposal.summary,
           payload: proposal.payload,
+          details: proposal.details,
           toolCallId: proposal.toolCallId,
           expiresAt: proposal.expiresAt,
         };
@@ -246,13 +246,14 @@ export function createAiRouter({
       },
     ),
 
-    listConversations: os.listConversations.handler(async ({ context }) => {
+    listConversations: os.listConversations.handler(async ({ context, input }) => {
       const principal = context.user;
       if (!principal || principal.type !== "user") {
         throw new ORPCError("UNAUTHORIZED", { message: "Not authenticated" });
       }
       const rows = await conversations.listConversations({
         userId: principal.id,
+        limit: input?.limit ?? DEFAULT_CONVERSATION_LIST_LIMIT,
       });
       return { conversations: rows.map((r) => toConversationDto(r)) };
     }),
@@ -292,7 +293,7 @@ export function createAiRouter({
         userId: principal.id,
       });
       if (!conversation) {
-        throw new ORPCError("NOT_FOUND", { message: "Conversation not found" });
+        throw notFound("Conversation");
       }
       const messages = await conversations.listMessages({
         conversationId: input.id,
@@ -319,9 +320,7 @@ export function createAiRouter({
             userId: principal.id,
           });
           if (!existing) {
-            throw new ORPCError("NOT_FOUND", {
-              message: "Conversation not found",
-            });
+            throw notFound("Conversation");
           }
           model = await coerceConversationModel({
             integrations,
@@ -337,9 +336,7 @@ export function createAiRouter({
           permissionMode: input.permissionMode,
         });
         if (!row) {
-          throw new ORPCError("NOT_FOUND", {
-            message: "Conversation not found",
-          });
+          throw notFound("Conversation");
         }
         return toConversationDto(row);
       },
@@ -356,20 +353,6 @@ export function createAiRouter({
           userId: principal.id,
         });
         return { archived };
-      },
-    ),
-
-    deleteConversation: os.deleteConversation.handler(
-      async ({ context, input }) => {
-        const principal = context.user;
-        if (!principal || principal.type !== "user") {
-          throw new ORPCError("UNAUTHORIZED", { message: "Not authenticated" });
-        }
-        const deleted = await conversations.deleteConversation({
-          id: input.id,
-          userId: principal.id,
-        });
-        return { deleted };
       },
     ),
 
@@ -472,10 +455,7 @@ export function createAiRouter({
         allowAnyOwner,
       });
       if (!updated) {
-        throw new ORPCError("NOT_FOUND", {
-          message:
-            "Skill not found, or you are not its author (builtin skills cannot be edited).",
-        });
+        throw notFound("Skill", { message: "Skill not found, or you are not its author (builtin skills cannot be edited)." });
       }
       return updated;
     }),

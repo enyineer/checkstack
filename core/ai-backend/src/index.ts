@@ -1,36 +1,37 @@
 import {
   createBackendPlugin,
   coreServices,
+  runOnce,
+  configRegistryValidatorExtensionPoint,
+  type ConfigRegistryValidator,
   type SafeDatabase,
 } from "@checkstack/backend-api";
+import { countLabel } from "@checkstack/common";
+import { PLATFORM_GUIDANCE_SECTIONS } from "./platform-guidance";
 import {
-  aiAccessRules,
+  aiCapabilities,
   aiContract,
   pluginMetadata,
-  OPENAI_COMPATIBLE_PROVIDER_LOCAL_ID,
-} from "@checkstack/ai-common";
+  OPENAI_COMPATIBLE_PROVIDER_LOCAL_ID } from "@checkstack/ai-common";
 import {
   integrationProviderExtensionPoint,
   connectionStoreRef,
 } from "@checkstack/integration-backend";
-import type { IntegrationProvider } from "@checkstack/integration-backend";
 import type { OpenAiCompatibleConnection } from "@checkstack/ai-common";
 import {
   aiToolExtensionPoint,
   aiGuidanceExtensionPoint,
   aiSkillExtensionPoint,
-  systemSignalsExtensionPoint,
 } from "./extension-points";
 import { createAiSkillRegistry } from "./skill-registry";
 import { createAiSkillStore } from "./skill-store";
 import { createAiSkillResolver, aiSkillResolverRef } from "./skill-resolver";
 import { builtinAiSkills } from "./builtin-skills";
 import { createAiToolRegistry } from "./tool-registry";
-import { createAiToolResolver } from "./resolver";
+import { createAiToolResolver, type TeamGrantLookup } from "./resolver";
 import {
   createGuidanceExtensionPoint,
   createRegistryExtensionPoints,
-  createSystemSignalsExtensionPoint,
 } from "./registry-wiring";
 import { createGuidanceRegistry } from "./guidance";
 import { createContractToolSync } from "./contract-tools";
@@ -41,7 +42,6 @@ import {
 } from "./tool-executor";
 import { createFindToolsTool } from "./tools/find-tools";
 import { buildCompositeTools } from "./tools/composite-tools";
-import { createSystemIssuesTool } from "./tools/system-issues";
 import { createOpenAiCompatibleProvider } from "./openai-provider";
 import { createAiRouter } from "./router";
 import {
@@ -58,12 +58,19 @@ import { createAgentRunner, aiAgentRunnerRef } from "./agent-runner";
 import { createAiConversationStore } from "./chat/conversation-store";
 import { createAiMemoryStore } from "./memory-store";
 import { createMemoryTools } from "./tools/memory-tools";
-import { createSystemAccessResolver } from "./system-signals-contributor";
+import { createScopedSystemAccessResolver } from "./system-access-resolver";
+import {
+  AiSystemScopeRegistry,
+  aiSystemScopeExtensionPoint,
+} from "./system-scope";
 import { createChatService } from "./chat/chat-service";
 import type { ChatConnectionResolver } from "./chat/chat-service";
 import { createChatRequestHandler } from "./chat/chat-handler";
+import { createActiveChatStreams } from "./chat/active-streams";
 import { enforceToolBudget } from "./rate-limit/tool-budget";
 import { OpenAiCompatibleConnectionSchema } from "./openai-provider";
+import { usageMetricsExtensionPoint } from "@checkstack/usage-reporting-backend";
+import { aiToolCallsCounter } from "./usage-counter";
 import * as schema from "./schema";
 
 /** How often the background sweep flips expired `proposed` rows to `expired`. */
@@ -89,10 +96,41 @@ export default createBackendPlugin({
   metadata: pluginMetadata,
 
   register(env) {
+    // Chat turns are long-lived SSE responses. On a graceful shutdown they are
+    // ended with a "server restarting, resume" notice BEFORE the request drain
+    // (so a stream never holds the drain up and is never cut mid-event), and
+    // the client offers to resume on a surviving pod.
+    const chatStreams = createActiveChatStreams();
+    env.registerShutdownHook({
+      name: "end-chat-streams",
+      phase: "quiesce",
+      timeoutMs: 3000,
+      run: async () => {
+        await chatStreams.endAll();
+      },
+    });
+    // The proposal-expiry sweep timer (started in init). Idempotent: shared by
+    // the graceful shutdown hook and the plugin removal cleanup.
+    let sweepTimer: ReturnType<typeof setInterval> | undefined;
+    const stopProposalSweep = runOnce(async () => {
+      if (sweepTimer) clearInterval(sweepTimer);
+      sweepTimer = undefined;
+    });
+    env.registerShutdownHook({
+      name: "stop-proposal-sweep",
+      run: stopProposalSweep,
+    });
+    env.registerCleanup(stopProposalSweep);
     const registry = createAiToolRegistry();
-    const resolver = createAiToolResolver({ registry });
+    // The auth service resolves in init; the resolver reads it lazily so team
+    // grants can offer a tool to a caller who lacks the global rule.
+    let teamGrants: TeamGrantLookup | undefined;
+    const resolver = createAiToolResolver({
+      registry,
+      getTeamGrants: () => teamGrants,
+    });
 
-    env.registerAccessRules(aiAccessRules);
+    env.registerCapabilities(Object.values(aiCapabilities));
 
     const { toolExtensionPoint } = createRegistryExtensionPoints({ registry });
 
@@ -101,13 +139,13 @@ export default createBackendPlugin({
     const guidance = createGuidanceRegistry({
       resolveName: (name) => registry.resolveName(name),
     });
+    // Settings and secrets guidance (owners cannot depend on ai-backend).
+    for (const section of PLATFORM_GUIDANCE_SECTIONS) {
+      guidance.register(section);
+    }
 
-    // System-signals contributors: each plugin that owns a kind of problem state
-    // registers ONE contributor from its OWN init; the `system.issues` composite
-    // tool fans out across this SAME array at execute time. ai-backend imports no
-    // plugin's `*-common` to collect them.
-    const { systemSignalsExtensionPoint: systemSignalsExt, contributors } =
-      createSystemSignalsExtensionPoint();
+    // `system.issues` is the projected `triage.getIssues` procedure, so
+    // ai-backend registers no signal extension point of its own.
 
     // Path 1 — hand-authored composite tools.
     env.registerExtensionPoint(aiToolExtensionPoint, toolExtensionPoint);
@@ -119,16 +157,31 @@ export default createBackendPlugin({
       aiGuidanceExtensionPoint,
       createGuidanceExtensionPoint({ guidance }),
     );
-    env.registerExtensionPoint(systemSignalsExtensionPoint, systemSignalsExt);
+
+    // The access rules gating a "system" (for `system`-scoped memories) are
+    // contributed by the plugin that owns systems, so ai-backend imports no
+    // domain package. Buffered here; read lazily when a memory is accessed.
+    const systemScope = new AiSystemScopeRegistry();
+    env.registerExtensionPoint(aiSystemScopeExtensionPoint, () => systemScope);
+
+    // Validators of the opaque plugin configs a contract carries
+    // (`registryConfig` markers), contributed by the platform plugin that owns
+    // each registry; the generated dry runs check those configs with them.
+    const registryValidators = new Map<string, ConfigRegistryValidator>();
+    env.registerExtensionPoint(configRegistryValidatorExtensionPoint, () => ({
+      register: (validator) => {
+        registryValidators.set(validator.registry.id, validator);
+      },
+    }));
 
     // Builtin AI skills (reusable prompt templates). The registry is created in
     // register() so plugins can contribute via the extension point during their
     // own register/init; the DB-backed user-skill store + resolver are bound in
     // init() (after migrations).
     const skillRegistry = createAiSkillRegistry();
-    env.registerExtensionPoint(aiSkillExtensionPoint, {
-      registerSkill: (skill, metadata) => skillRegistry.register(skill, metadata),
-    });
+    env.registerExtensionPoint(aiSkillExtensionPoint, ({ plugin }) => ({
+      register: (skill) => skillRegistry.register(skill, plugin),
+    }));
     for (const skill of builtinAiSkills) {
       skillRegistry.register(skill, pluginMetadata);
     }
@@ -139,6 +192,7 @@ export default createBackendPlugin({
     let contractSync: ContractToolSync | undefined;
 
     env.registerInit({
+      clients: { auth: AuthApi },
       schema,
       deps: {
         logger: coreServices.logger,
@@ -148,7 +202,7 @@ export default createBackendPlugin({
         eventBus: coreServices.eventBus,
         contractRegistry: coreServices.contractRegistry,
       },
-      init: async ({
+      init: async ({ clients,
         logger,
         database,
         rpc,
@@ -157,7 +211,33 @@ export default createBackendPlugin({
         eventBus,
         contractRegistry,
       }) => {
+        // Opt-in anonymous usage reporting (see usage-reporting-backend).
+        aiToolCallsCounter.current = env
+          .getExtensionPoint(usageMetricsExtensionPoint)
+          .register({ kind: "counter",
+              name: "tool_calls",
+              // Labels are tool names that start with the owning plugin id; a
+              // third-party plugin's tool is reported as `third_party`.
+              pluginScopedLabels: { foldInto: "third_party" },
+            },
+          );
+
         logger.debug("🔌 Initializing AI Backend...");
+
+        teamGrants = {
+          hasTypeGrant: async ({ userId, userType, objectType, action }) => {
+            const { hasGrant } = await auth.hasAnyTypeGrant({
+              userId,
+              userType,
+              objectType,
+              action,
+              // A create-capability grant opens the authoring tools too, as
+              // the `type-scoped` gate does.
+              includeCreator: true,
+            });
+            return hasGrant;
+          },
+        };
 
         const db = database as SafeDatabase<typeof schema>;
 
@@ -186,7 +266,10 @@ export default createBackendPlugin({
         // `system`-scoped recall/save/delete by the SAME team grants the
         // catalog's own list endpoints apply.
         const memoryStore = createAiMemoryStore({ db });
-        const systemAccessResolver = createSystemAccessResolver(rpcClient);
+        const systemAccessResolver = createScopedSystemAccessResolver({
+          rpcClient,
+          systemScope,
+        });
 
         // AI skills: user-authored skills (DB) + builtin skills (registry),
         // merged by the resolver. Exposed as a service so automation-backend's
@@ -240,32 +323,19 @@ export default createBackendPlugin({
         // re-check (composite read tools) are the authorization authority.
         const toolExt = env.getExtensionPoint(aiToolExtensionPoint);
         for (const tool of buildCompositeTools()) {
-          toolExt.registerTool(tool, pluginMetadata);
+          toolExt.register(tool);
         }
-
-        // The `system.issues` aggregator: ONE "what are the current issues"
-        // read tool that fans out across every registered SystemSignalsContributor
-        // and merges their global maps. Registered through the same extension
-        // point external plugins use; gated by catalog.system.read (per-source
-        // access is enforced inside each contributor). The `contributors` array
-        // is the live register-scope array, read at execute time, so plugins that
-        // contribute during their own init are seen.
-        toolExt.registerTool(
-          createSystemIssuesTool({ contributors }),
-          pluginMetadata,
-        );
 
         // Tool discovery: only core tools are offered to chat / headless agents
         // at first; `ai.findTools` ranks the principal's allowed tools by keyword
         // and the loops activate what it returns. It lists exactly what the
         // resolver allows on the calling transport, so it can never disclose a
         // tool the principal may not call.
-        toolExt.registerTool(
+        toolExt.register(
           createFindToolsTool({
             getCandidates: ({ principal, transport }) =>
-              resolver.resolveTools(principal, { transport }),
+              resolver.resolveToolsAsync(principal, { transport }),
           }),
-          pluginMetadata,
         );
 
         // Projects every procedure with `ai` exposure into the registry. Run in
@@ -274,6 +344,8 @@ export default createBackendPlugin({
         contractSync = createContractToolSync({
           registry,
           getContracts: () => contractRegistry.getContracts(),
+          getVersion: (pluginId) => contractRegistry.getVersion?.(pluginId) ?? 1,
+          registryValidators,
           logger,
         });
 
@@ -284,9 +356,8 @@ export default createBackendPlugin({
           store: memoryStore,
           resolver: systemAccessResolver,
         })) {
-          toolExt.registerTool(tool, pluginMetadata);
+          toolExt.register(tool);
         }
-
 
         // Register the OpenAI-compatible integration provider so it appears in
         // the generic Connections settings UI (DynamicForm-driven). Done at
@@ -294,11 +365,10 @@ export default createBackendPlugin({
         const integrationExt = env.getExtensionPoint(
           integrationProviderExtensionPoint,
         );
-        integrationExt.addProvider(
+        integrationExt.register(
           createOpenAiCompatibleProvider({
             skillResolver,
-          }) as IntegrationProvider<unknown>,
-          pluginMetadata,
+          }),
         );
 
         // Expose the AI introspection + propose/apply + conversation contract.
@@ -344,8 +414,7 @@ export default createBackendPlugin({
           }),
           // The admin cap on write tools lives in auth-backend's shared config.
           getWriteToolsPolicy: async () => {
-            const { writeTools } = await rpcClient
-              .forPlugin(AuthApi)
+            const { writeTools } = await clients.auth
               .getMcpWriteToolsPolicy();
             return writeTools;
           },
@@ -468,7 +537,11 @@ export default createBackendPlugin({
           internalUrl,
         });
         rpc.registerHttpHandler(
-          createChatRequestHandler({ chatService, auth }),
+          createChatRequestHandler({
+            chatService,
+            auth,
+            streams: chatStreams,
+          }),
           "/chat",
         );
 
@@ -478,7 +551,7 @@ export default createBackendPlugin({
         // `proposed`, so correctness never depends on the sweep. Runs on every
         // pod against shared Postgres; the UPDATE is idempotent so concurrent
         // sweeps are harmless. `unref()` so it never holds the process open.
-        const sweepTimer = setInterval(() => {
+        sweepTimer = setInterval(() => {
           void store
             .expireStaleProposals()
             .catch((error: unknown) =>
@@ -490,7 +563,7 @@ export default createBackendPlugin({
         sweepTimer.unref?.();
 
         logger.debug(
-          `🤖 AI Backend init complete with ${registry.getTools().length} tools; MCP endpoint at /api/ai/mcp`,
+          `🤖 AI Backend init complete with ${countLabel({ count: registry.getTools().length, singular: "tool" })}; MCP endpoint at /api/ai/mcp`,
         );
       },
       // Every plugin has now run init and registered its router, so the contract
@@ -527,34 +600,28 @@ export {
   aiToolExtensionPoint,
   aiGuidanceExtensionPoint,
   aiSkillExtensionPoint,
-  systemSignalsExtensionPoint,
   principalGrantedRuleIds,
 } from "./extension-points";
 export type {
   AiToolExtensionPoint,
   AiGuidanceExtensionPoint,
   AiSkillExtensionPoint,
-  SystemSignalsExtensionPoint,
-  SystemSignalsContributor,
-  SystemSignalsContribution,
 } from "./extension-points";
 export { aiSkillResolverRef } from "./skill-resolver";
 export type { AiSkillResolver } from "./skill-resolver";
 export {
-  createGatedSystemSignalsContributor,
   createSystemAccessResolver,
-} from "./system-signals-contributor";
-export type { SystemAccessResolver } from "./system-signals-contributor";
+  createScopedSystemAccessResolver,
+} from "./system-access-resolver";
+export type {
+  SystemAccessResolver,
+  ScopedSystemAccessResolver,
+} from "./system-access-resolver";
 export {
-  createSystemIssuesTool,
-  mergeSystemSignalsMaps,
-  collectSystemSignals,
-  toSystemIssuesOutput,
-  SystemIssuesInputSchema,
-  SystemIssuesOutputSchema,
-  type SystemIssuesInput,
-  type SystemIssuesOutput,
-} from "./tools/system-issues";
+  aiSystemScopeExtensionPoint,
+  type AiSystemScope,
+  type AiSystemScopeExtensionPoint,
+} from "./system-scope";
 export {
   createAiToolRegistry,
   type AiToolRegistry,
@@ -569,6 +636,7 @@ export {
 export {
   buildProjectedTool,
   collectContractExposures,
+  deriveTeamGate,
   type AiToolExposure,
   type ProjectedToolSpec,
 } from "./projection";
@@ -588,6 +656,7 @@ export {
   type PrincipalRpcClients,
 } from "./tool-executor";
 export { validateToolInput, type ToolInputValidation } from "./tool-input";
+export { MAX_TOOL_RESULT_CHARS } from "./chat/result-clamp.logic";
 export {
   createGuidanceRegistry,
   renderGuidanceSections,
@@ -664,7 +733,7 @@ export {
 // automation-backend), registered via aiToolExtensionPoint.
 // The capability-summary + field-diff helpers now live in @checkstack/ai-common
 // (pure, shareable). Import them from there.
-export { aiHooks, type AiToolCalledPayload } from "./hooks";
+export { aiHooks } from "./hooks";
 export {
   aiToolCalls,
   aiConversations,
@@ -686,11 +755,6 @@ export {
   type ChatDecisionInput,
 } from "./chat/chat-service";
 export { createChatRequestHandler } from "./chat/chat-handler";
-export {
-  disposeAgentTool,
-  offeredTools,
-  type AgentToolDisposition,
-} from "./chat/agent-loop";
 export {
   buildLanguageModel,
   resolveModelId,

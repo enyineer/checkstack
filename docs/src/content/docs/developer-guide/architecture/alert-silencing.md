@@ -1,104 +1,73 @@
 ---
-title: "Alert Silencing"
-description: "How the `suppressNotifications` flag on incidents and maintenances filters notification dispatch - which read sites honour it, which dispatch paths it does NOT cover, and the active-only operational contract."
+title: "Alert silencing"
+description: "How the suppressNotifications flag on incidents and maintenances silences problems through mute sources, the per-problem rules and what it does not cover."
 ---
+
+Checkstack lets operators silence notifications for systems that already have a known disruption, so on-call channels are not flooded with redundant alerts. An incident or a maintenance window with **Suppress notifications** is a **mute source** of the [problems platform](/checkstack/developer-guide/backend/problems/): it silences problems, per problem and for their whole life, instead of filtering each message on its own.
 
 > [!NOTE]
 > Looking for the operator-facing version? See [Silence alerts](/checkstack/user-guide/guides/silence-alerts/).
 
-Checkstack lets operators silence notifications for systems that already have a
-known disruption so on-call channels are not flooded with redundant alerts.
-The mechanism is intentionally narrow - a boolean column on each incident or
-maintenance record, consulted by a fixed set of dispatch paths.
-
 ## The contract
 
-Setting `suppressNotifications = true` on an **active** incident or maintenance
-silences notifications dispatched from the read sites listed below **for
-systems associated with that incident or maintenance**.
+The rule is "you hear the end of what you heard the start of":
 
-- **Incidents** are "active" when `status != "resolved"`. Any of
-  `investigating`, `identified`, `fixing`, or `monitoring` qualifies. Schema:
-  [`core/incident-backend/src/schema.ts`](https://github.com/enyineer/checkstack/blob/main/core/incident-backend/src/schema.ts).
-- **Maintenances** are "active" when `status == "in_progress"`. Schedules in
-  `scheduled` or `completed` do not silence. Schema:
-  [`core/maintenance-backend/src/schema.ts`](https://github.com/enyineer/checkstack/blob/main/core/maintenance-backend/src/schema.ts).
+| Situation | Messages |
+| --- | --- |
+| A problem opens while a suppressing record covers its system, closes during it | none, ever |
+| It opens while muted, flaps for hours, and is still open when the record ends | one `still-open` |
+| It was announced before the record, gets worse and recovers during it | the escalation is silent, `recovered` is sent |
+| It closes while muted | none; it still shows on the incident it was silenced by |
+| Another suppressing record still covers it when the first ends | none until the last one ends |
 
-The check is one query per record type per dispatch attempt; cost is constant
-per affected system.
+A record covers a system while it is **active** and has `suppressNotifications = true`:
 
-## Write path
+- **Incidents** are active while `status != "resolved"`. Mute kind `incident.suppression`, answered by `IncidentService.findSuppressingIncident`.
+- **Maintenances** are active while `status == "in_progress"`. Mute kind `maintenance.window`, answered by `MaintenanceService.findSuppressingMaintenance`.
 
-Two editor surfaces toggle the flag:
+Both answer from their own Postgres tables, so every pod gives the same answer. Problems without a system (a satellite, a queue) are never muted by either.
 
-- `IncidentEditor` (frontend) → `createIncident` / `updateIncident` on the
-  incident-common contract.
-- `MaintenanceEditor` (frontend) → `createMaintenance` / `updateMaintenance`
-  on the maintenance-common contract.
+The stored `suppress_notifications` columns are the only source of truth; nothing was copied or migrated when silencing moved to the problems platform, so every existing flag keeps working.
 
-Both surface the boolean as a labelled "Suppress notifications" toggle. No
-other path mutates the column.
+## When a mute is asked again
 
-## Read sites (silenced)
+A mute source is asked when a problem opens. It is asked again, and a problem it no longer covers sends one `still-open`:
 
-Two dispatch loops consult the silencing flag before sending:
+- **Incidents**: on every incident change (resolved, suppression switched off, a system removed, deleted), from the API and from automations. incident-backend subscribes to `incidentLifecycleChangedHook` in `work-queue` mode and calls `mute.ended({ muteId: incidentId })`.
+- **Maintenances**: after every `MAINTENANCE_UPDATED` broadcast (router writes, the scheduled start and complete transitions, automation writes). The broadcast is sent after the write committed; `withMuteEnded` in `core/maintenance-backend/src/problems.ts` calls `mute.ended({ muteId: maintenanceId })`. A failure there never fails the write.
+- **Always**: the problems sweep asks again about every muted open problem every minute, so a missed call still ends in one `still-open`.
 
-1. **Healthcheck queue executor** - 
-   [`core/healthcheck-backend/src/queue-executor.ts`](https://github.com/enyineer/checkstack/blob/main/core/healthcheck-backend/src/queue-executor.ts).
-   On every health-state transition for a system, the executor calls
-   `maintenanceClient.hasActiveMaintenanceWithSuppression({ systemId })`
-   first, then
-   `incidentClient.hasActiveIncidentWithSuppression({ systemId })`. If either
-   returns `suppressed: true`, the executor logs a debug line and returns
-   without firing the notification.
-2. **Dependency notifications** - 
-   [`core/dependency-backend/src/notifications.ts`](https://github.com/enyineer/checkstack/blob/main/core/dependency-backend/src/notifications.ts).
-   When an upstream system state change would cascade alerts to downstream
-   dependents, the dispatcher checks the upstream's maintenance and incident
-   suppression. If the upstream is silenced, the cascade is skipped for all
-   downstreams in that batch.
+```ts
+// core/incident-backend/src/index.ts (afterPluginsReady)
+await eventBus.subscribe(
+  pluginMetadata.pluginId,
+  incidentLifecycleChangedHook,
+  async ({ incidentId }) => {
+    await initResult.incidentMute.ended({ muteId: incidentId });
+  },
+  { mode: "work-queue", workerGroup: "incident-problem-mutes" },
+);
+```
 
-If the suppression check itself errors (network blip, etc.), both sites log a
-warning and **proceed with the notification** - silencing is a best-effort
-filter, not a hard gate that can swallow alerts when the lookup fails.
+## Silenced problems on the incident
+
+The incident mute source declares the `incident.incident` link type, so every problem it silences is linked to the incident in the same transaction. The incident page lists it under **Linked problems** (to readers of the problem only) and its lifecycle lands on the incident timeline as INTERNAL updates, once per event (keyed by the outbox idempotency key in `incident_updates.source_key`). Internal updates never notify followers and never reach status pages.
+
+## Other read sites
+
+Dependency cascade notifications ([`core/dependency-backend/src/notifications.ts`](https://github.com/enyineer/checkstack/blob/main/core/dependency-backend/src/notifications.ts)) still ask `hasActiveMaintenanceWithSuppression` / `hasActiveIncidentWithSuppression` for the upstream system before sending a cascade. If that lookup fails, they log a warning and send.
 
 ## What silencing does NOT cover
 
-Silencing is read-path filtering: it only applies where a dispatcher explicitly
-calls `hasActiveIncidentWithSuppression()` or `hasActiveMaintenanceWithSuppression()`.
-The following dispatch paths bypass it by design:
+- **The record's own timeline.** Incident and maintenance lifecycle notifications (created, status changed, resolved) are always sent.
+- **Direct notification dispatch from other plugins** that call `notificationClient.notifyFollowers(...)` outside the problems platform.
+- **Manual or ad-hoc notifications** (test notifications, integration webhooks).
+- **Systems not attached to the record.** Silencing is per system.
 
-- **Direct notification dispatch from other plugins** that call
-  `notificationClient.notifyForSubscription(...)` (or the underlying router)
-  without first consulting the silencing check. Plugin authors that want
-  their dispatches to honour silencing must call the maintenance and incident
-  S2S endpoints themselves.
-- **Incident lifecycle notifications** about the incident itself - created,
-  status-changed, resolved updates dispatched by `incident-backend` are
-  intentionally always sent. Silencing only suppresses the health-state and
-  dependency-cascade noise that an *already-reported* incident would create;
-  it does not silence the incident's own update timeline.
-- **Manual or ad-hoc notifications** triggered outside the healthcheck and
-  dependency-notification loops (operator-initiated messages, integration
-  webhooks, etc.).
+A user's own **Mute** (from the Follow menu) is a different mechanism: it is part of follow resolution in `notifyFollowers`, applies to that user only, and blocks every alert about the muted thing. See [Follows and alert types](/checkstack/developer-guide/backend/notifications/follows/).
 
-If you create a silencing record and expect a particular channel to fall
-silent but it keeps firing, the dispatcher for that channel almost certainly
-does not consult the silencing check. File an issue with the dispatch site
-and we can extend coverage.
+## Guards
 
-## Operational notes
-
-Silencing is **active-only**. Resolving an incident (`status = "resolved"`) or
-ending a maintenance window (transitioning out of `in_progress`) removes the
-filter immediately - the next dispatch attempt sees the record as inactive
-and notifications resume without any extra action.
-
-There is no scheduled silencing - you cannot pre-arm a silencing window for a
-future incident. Maintenances do double as scheduling primitives, but
-silencing only kicks in once the maintenance is `in_progress`.
-
-Silencing is per-system. An incident or maintenance attached to multiple
-systems silences each of those systems independently. A system not associated
-with an active silenced record is unaffected, even if a sibling system on the
-same dependency graph is silenced.
+- `core/incident-backend/src/problem-suppression.it.test.ts`: one test per row of the table above for incidents, including a check flapping for four hours that sends nothing and then exactly one `still-open`, suppression switched off, a system removed, two overlapping incidents and a deleted incident (through the sweep).
+- `core/maintenance-backend/src/problem-suppression.it.test.ts`: the same for maintenance windows, through the real broadcast wrapper.
+- `core/problems-backend/src/mutes.it.test.ts`: the platform side (links, hand-over, sweep, a failing source).

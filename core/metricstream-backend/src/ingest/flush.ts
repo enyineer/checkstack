@@ -30,6 +30,7 @@ import {
   type MetricType,
   type NormalizedDatapoint,
 } from "@checkstack/metricstream-common";
+import { countLabel } from "@checkstack/common";
 import * as schema from "../schema";
 import type { StoredExemplar } from "../schema";
 import {
@@ -435,7 +436,7 @@ export function createMetricFlusher({
       );
     } catch (error) {
       logger.error(
-        `metricstream: flush write failed for ${streamId}, dropping ${items.length} datapoints: ${String(error)}`,
+        `metricstream: flush write failed for ${streamId}, dropping ${countLabel({ count: items.length, singular: "datapoint" })}: ${String(error)}`,
       );
       return;
     }

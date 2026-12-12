@@ -1,5 +1,6 @@
 import { test, expect } from "@checkstack/test-utils-frontend/playwright";
 import type { Page } from "@playwright/test";
+import { addMemberToOpenTeam, createTeamAndOpen } from "./support/teams";
 
 /**
  * RLAC / team-scoped GROUPS & ENVIRONMENTS, end to end through the UI.
@@ -9,8 +10,8 @@ import type { Page } from "@playwright/test";
  * SYSTEM create-capability (the "Allow System creation" toggle) can then, via the
  * `create.alsoAcceptCreatorOf` sibling gate:
  *
- *  - reach `/catalog/config` (create capability unlocks the surface);
- *  - see and use "Add Group" / "Add Environment" (the create verdict is true for a
+ *  - reach `/systems?configure=1` (create capability unlocks the surface);
+ *  - see and use "Add group" / "Add environment" (the create verdict is true for a
  *    system creator, even with no group/environment grant of its own);
  *  - create a group and an environment, owned by their team (single-team members
  *    auto-own on the backend);
@@ -42,12 +43,12 @@ const NAV = 60_000;
 async function registerMember(page: Page): Promise<void> {
   await page.goto("/auth/register", { timeout: NAV });
   await expect(
-    page.getByRole("heading", { name: "Create your account" }),
+    page.getByRole("heading", { name: "Sign up" }),
   ).toBeVisible({ timeout: NAV });
   await page.locator("#name").fill(MEMBER.name);
   await page.locator("#email").fill(MEMBER.email);
   await page.locator("#password").fill(MEMBER.password);
-  await page.getByRole("button", { name: "Create Account" }).click();
+  await page.getByRole("button", { name: "Create account" }).click();
   await page.waitForURL((url) => url.pathname === "/", { timeout: NAV });
   await expect(page.getByRole("button", { name: MEMBER.name })).toBeVisible({
     timeout: NAV,
@@ -56,26 +57,26 @@ async function registerMember(page: Page): Promise<void> {
 
 /** Create a group through the catalog Groups tab (works for admin and member). */
 async function createGroup(page: Page, name: string): Promise<void> {
-  await page.goto("/catalog/config", { timeout: NAV });
+  await page.goto("/systems?configure=1", { timeout: NAV });
   await expect(
-    page.getByRole("heading", { name: "Catalog Management" }),
+    page.getByRole("heading", { name: "Systems", exact: true }),
   ).toBeVisible({ timeout: NAV });
-  await page.getByRole("tab", { name: "Groups" }).click();
+  await page.goto("/systems/groups");
 
-  // Empty catalog shows "Add your first group"; otherwise "Add Group".
+  // Empty catalog shows "Add your first group"; otherwise "Add group".
   const addFirst = page.getByRole("button", { name: "Add your first group" });
   const useFirst = await addFirst.isVisible().catch(() => false);
   await (useFirst
     ? addFirst
-    : page.getByRole("button", { name: "Add Group" })
+    : page.getByRole("button", { name: "Add group" })
   ).click();
 
   const dialog = page.getByRole("dialog");
   await expect(
-    dialog.getByRole("heading", { name: "Create Group" }),
+    dialog.getByRole("heading", { name: "Add group" }),
   ).toBeVisible();
   await dialog.getByLabel("Name").fill(name);
-  await dialog.getByRole("button", { name: "Create Group" }).click();
+  await dialog.getByRole("button", { name: "Add group" }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0, { timeout: NAV });
   await expect(page.getByRole("table").getByText(name)).toBeVisible({
     timeout: NAV,
@@ -100,62 +101,24 @@ test("a system-creator team may also create & manage its own groups and environm
     await registerMember(memberPage);
 
     // Baseline: with no grant, the member cannot reach catalog management.
-    await memberPage.goto("/catalog/config", { timeout: NAV });
-    await expect(memberPage.getByText("Access Denied")).toBeVisible({
+    await memberPage.goto("/systems?configure=1", { timeout: NAV });
+    await expect(memberPage.getByText("Access denied")).toBeVisible({
       timeout: NAV,
     });
 
     // --- ADMIN: team + member + grant the SYSTEM create capability ---------
-    await page.goto("/auth/teams", { timeout: NAV });
+    await page.goto("/settings/access/teams", { timeout: NAV });
     await expect(page.getByRole("heading", { name: "Teams" })).toBeVisible({
       timeout: NAV,
     });
-    await page.getByRole("button", { name: "Create Team" }).click();
-    const createDialog = page.getByRole("dialog");
-    await expect(
-      createDialog.getByRole("heading", { name: "Create Team" }),
-    ).toBeVisible();
-    await createDialog.getByLabel("Name").fill(TEAM_NAME);
-    await createDialog
-      .getByRole("button", { name: "Create", exact: true })
-      .click();
-
-    // The teams list can lag the create: the success toast that used to be
-    // asserted here fires BEFORE the list refetches, so waiting on it never
-    // helped, and under full-suite load the lag has exceeded the test timeout.
-    // Reload if the row has not appeared rather than waiting indefinitely on a
-    // refetch that may already have settled elsewhere. Same pattern as
-    // rlac-automation-team.spec.ts, which is why that spec stays green under
-    // load while this one did not.
-    const manage = page.getByRole("dialog");
-    await expect(async () => {
-      const row = page.getByRole("row", { name: new RegExp(TEAM_NAME) });
-      if (!(await row.isVisible().catch(() => false))) {
-        await page.reload();
-      }
-      await row.getByRole("button", { name: /Manage/i }).click();
-      // SHORT: inside a `toPass` loop, so it must fail fast enough to retry.
-      await expect(
-        manage.getByRole("heading", { name: new RegExp(`Manage ${TEAM_NAME}`) }),
-      ).toBeVisible({ timeout: 5000 });
-    }).toPass({ timeout: NAV });
-
-    // Add the member by email.
-    await manage
-      .getByPlaceholder("Add a user by name or email")
-      .fill(MEMBER.email);
-    await page.getByRole("button", { name: new RegExp(MEMBER.name) }).click();
-    // Durable outcome, not the auto-dismissing toast: the member is now listed
-    // in the team's manage dialog.
-    await expect(
-      manage.getByText(MEMBER.email, { exact: false }),
-    ).toBeVisible({ timeout: NAV });
+    await createTeamAndOpen({ page, teamName: TEAM_NAME });
+    await addMemberToOpenTeam({ page, member: MEMBER });
 
     // Grant ONLY the System create-capability (the "Resource creation" toggle).
     // The member gets NO group/environment grant of its own - the sibling gate
     // (`create.alsoAcceptCreatorOf: ["catalog.system"]`) is what must authorize
     // creating groups/environments.
-    const systemToggle = manage.getByRole("switch", {
+    const systemToggle = page.getByRole("switch", {
       name: "Allow System creation",
     });
     await expect(systemToggle).toBeVisible({ timeout: NAV });
@@ -164,13 +127,13 @@ test("a system-creator team may also create & manage its own groups and environm
 
     // --- MEMBER: the system-create grant unlocks group/env self-service ----
     // Catalog management is now reachable (was Access Denied above).
-    await memberPage.goto("/catalog/config", { timeout: NAV });
+    await memberPage.goto("/systems?configure=1", { timeout: NAV });
     await expect(
-      memberPage.getByRole("heading", { name: "Catalog Management" }),
+      memberPage.getByRole("heading", { name: "Systems", exact: true }),
     ).toBeVisible({ timeout: NAV });
 
     // Create a GROUP as the member (single-team owner auto-assigns on the
-    // backend). "Add Group" is offered purely via the sibling create gate.
+    // backend). "Add group" is offered purely via the sibling create gate.
     await createGroup(memberPage, MEMBER_GROUP);
 
     // Manage-scope: the member owns MEMBER_GROUP (delete offered) but NOT
@@ -191,22 +154,22 @@ test("a system-creator team may also create & manage its own groups and environm
     ).toHaveCount(0);
 
     // Create an ENVIRONMENT as the member via the same sibling gate.
-    await memberPage.getByRole("tab", { name: "Environments" }).click();
+    await memberPage.goto("/systems/environments");
     const addEnvFirst = memberPage.getByRole("button", {
       name: "Add your first environment",
     });
     const useEnvFirst = await addEnvFirst.isVisible().catch(() => false);
     await (useEnvFirst
       ? addEnvFirst
-      : memberPage.getByRole("button", { name: "Add Environment" })
+      : memberPage.getByRole("button", { name: "Add environment" })
     ).click();
     const envDialog = memberPage.getByRole("dialog");
     await expect(
-      envDialog.getByRole("heading", { name: "Create Environment" }),
+      envDialog.getByRole("heading", { name: "Add environment" }),
     ).toBeVisible();
     await envDialog.getByLabel("Name").fill(MEMBER_ENV);
     await envDialog
-      .getByRole("button", { name: "Create Environment" })
+      .getByRole("button", { name: "Add environment" })
       .click();
     await expect(memberPage.getByRole("dialog")).toHaveCount(0, {
       timeout: NAV,

@@ -1,3 +1,4 @@
+import { defineCollectorResult } from "@checkstack/common";
 import {
   Versioned,
   z,
@@ -15,8 +16,10 @@ import {
   healthResultNumber,
   healthResultString,
 } from "@checkstack/healthcheck-common";
-import { pluginMetadata } from "../plugin-metadata";
-import type { RconTransportClient } from "@checkstack/healthcheck-rcon-common";
+import {
+  rconTransportPlugin,
+  type RconTransportClient,
+} from "@checkstack/healthcheck-rcon-common";
 
 // ============================================================================
 // CONFIGURATION SCHEMA
@@ -35,7 +38,7 @@ export type MinecraftPlayersConfig = z.infer<
 const minecraftPlayersResultSchema = z.object({
   onlinePlayers: healthResultNumber({
     "x-chart-type": "line",
-    "x-chart-label": "Online Players",
+    "x-chart-label": "Online players",
     // Player population swings widely run to run with no stable baseline and
     // no good or bad direction. Chart only, do not alert.
     "x-anomaly-enabled": false,
@@ -43,7 +46,7 @@ const minecraftPlayersResultSchema = z.object({
   }),
   maxPlayers: healthResultNumber({
     "x-chart-type": "counter",
-    "x-chart-label": "Max Players",
+    "x-chart-label": "Max players",
     // Slot limit is a static config echo, not a health signal. Chart only.
     "x-anomaly-enabled": false,
     "x-chart-priority": 90,
@@ -65,7 +68,7 @@ export type MinecraftPlayersResult = z.infer<
 const minecraftPlayersAggregatedFields = {
   avgOnlinePlayers: aggregatedAverage({
     "x-chart-type": "line",
-    "x-chart-label": "Avg Online Players",
+    "x-chart-label": "Avg online players",
     // Volatile player population, see the per-run online players field. Chart
     // only, do not alert.
     "x-anomaly-enabled": false,
@@ -73,7 +76,7 @@ const minecraftPlayersAggregatedFields = {
   }),
   maxOnlinePlayers: aggregatedMinMax({
     "x-chart-type": "line",
-    "x-chart-label": "Max Online Players",
+    "x-chart-label": "Max online players",
     "x-anomaly-enabled": false,
     "x-chart-priority": 30,
   }),
@@ -88,6 +91,15 @@ export type MinecraftPlayersAggregatedResult = InferAggregatedResult<
 // MINECRAFT PLAYERS COLLECTOR
 // ============================================================================
 
+/** What this result means to a user: assertable fields, default rules. */
+export const minecraftPlayersResultContract = defineCollectorResult({
+  schema: minecraftPlayersResultSchema,
+  assertable: {
+    onlinePlayers: { label: "Online players", kind: "number" },
+    maxPlayers: { label: "Max players", kind: "number" },
+  },
+});
+
 /**
  * Minecraft player list collector.
  * Runs the "list" command and parses the response.
@@ -99,18 +111,19 @@ export class MinecraftPlayersCollector implements CollectorStrategy<
   RconTransportClient,
   MinecraftPlayersConfig,
   MinecraftPlayersResult,
-  MinecraftPlayersAggregatedResult
+  typeof minecraftPlayersAggregatedFields
 > {
   id = "minecraft-players";
-  displayName = "Minecraft Players";
+  label = "Minecraft players";
   description =
     "Get player count and list from Minecraft server via RCON list command";
 
-  supportedPlugins = [pluginMetadata];
+  supportedPlugins = [rconTransportPlugin];
   allowMultiple = false;
 
   config = new Versioned({ version: 1, schema: minecraftPlayersConfigSchema });
   result = new Versioned({ version: 1, schema: minecraftPlayersResultSchema });
+  resultContract = minecraftPlayersResultContract;
   aggregatedResult = new VersionedAggregated({
     version: 1,
     fields: minecraftPlayersAggregatedFields,

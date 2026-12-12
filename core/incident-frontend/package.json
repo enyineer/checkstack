@@ -24,19 +24,20 @@
     "@checkstack/incident-common": "workspace:*",
     "@checkstack/notification-common": "workspace:*",
     "@checkstack/notification-frontend": "workspace:*",
-    "@checkstack/signal-frontend": "workspace:*",
+    "@checkstack/problems-common": "workspace:*",
     "@checkstack/tips-frontend": "workspace:*",
     "@checkstack/ui": "workspace:*",
     "date-fns": "^4.4.0",
     "lucide-react": "^1.17.0",
     "react": "19.2.7",
-    "react-router": "^8.5.1",
-    "@checkstack/automation-common": "workspace:*"
+    "react-router": "^8.5.1"
   },
   "devDependencies": {
     "typescript": "^5.0.0",
     "@types/react": "^19.0.0",
     "@checkstack/tsconfig": "workspace:*",
-    "@checkstack/scripts": "workspace:*"
+    "@checkstack/scripts": "workspace:*",
+    "@checkstack/test-utils-frontend": "workspace:*",
+    "@testing-library/react": "^16.3.2"
   }
 }

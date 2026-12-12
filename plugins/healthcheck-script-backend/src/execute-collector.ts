@@ -1,3 +1,4 @@
+import { defineCollectorResult } from "@checkstack/common";
 import {
   Versioned,
   z,
@@ -13,6 +14,14 @@ import {
   aggregatedRate,
   type InferAggregatedResult,
   type CollectorRunContext,
+  MAX_SCRIPT_CHARS,
+  MAX_PATH_CHARS,
+  MAX_KEY_CHARS,
+  MAX_VALUE_CHARS,
+  maxEntries,
+  migrationChain,
+  quoteInstanceValue,
+  firstScriptLine,
 } from "@checkstack/backend-api";
 import {
   healthResultNumber,
@@ -20,8 +29,10 @@ import {
   healthResultBoolean,
   healthResultSchema,
 } from "@checkstack/healthcheck-common";
-import { pluginMetadata } from "./plugin-metadata";
-import type { ScriptTransportClient } from "./transport-client";
+import {
+  scriptTransportPlugin,
+  type ScriptTransportClient,
+} from "./transport-client";
 import {
   secretEnvMappingSchema,
   maskScriptRunOutput,
@@ -147,36 +158,55 @@ const executeConfigSchemaV2 = z.object({
   script: configString({
     "x-editor-types": ["shell"],
     "x-script-testable": true,
-  }).describe(
-    "Shell script source. Executed via `sh -c`, so pipes, redirects, `if`/`for`/`while`, variable expansion, command substitution etc. all work. Exit non-zero to fail the check.",
-  ),
+  })
+    .max(MAX_SCRIPT_CHARS)
+    .describe(
+      "Shell script source. Executed via `sh -c`, so pipes, redirects, `if`/`for`/`while`, variable expansion, command substitution etc. all work. The exit code is recorded as the `exitCode` metric (the default rule `exitCode equals 0` marks any other code unhealthy); a script that cannot start or times out fails the run.",
+    ),
   // Templatable: a per-environment working directory (e.g.
   // `{{ environment.workdir }}`) so one check config fans out across N
   // environments. This is a plain path VALUE substitution - unlike the `script`
   // body (see below), rendering it cannot inject executable shell code.
   cwd: configString({ "x-templatable": true })
+    .max(MAX_PATH_CHARS)
     .optional()
     .describe(
-      "Working directory for the script (defaults to the satellite's CWD). Supports templating, e.g. {{ environment.workdir }}",
+      "Folder the script runs in (defaults to the folder Checkstack or the satellite runs in). Supports templating, e.g. {{ environment.workdir }}",
+    )
+    .meta({ title: "Working directory" }),
+  env: maxEntries({
+    schema: z.record(
+      z
+        .string()
+        .min(1)
+        .max(MAX_KEY_CHARS)
+        .describe("Environment variable name"),
+      z.string().max(MAX_VALUE_CHARS).describe("Environment variable value"),
     ),
-  env: z
-    .record(z.string(), z.string())
+  })
     .optional()
     .describe(
-      "Extra environment variables to expose to the script. Merged on top of the safe-vars whitelist (PATH, HOME, ...).",
-    ),
-  secretEnv: withConfigMeta(secretEnvMappingSchema, { "x-secret-env": true })
+      "Extra environment variables for the script. Added on top of the few safe variables every script gets (PATH, HOME, ...); the rest of the server's environment is not passed on.",
+    )
+    .meta({ title: "Environment variables" }),
+  secretEnv: withConfigMeta(maxEntries({ schema: secretEnvMappingSchema }), {
+    "x-secret-env": true,
+  })
     .optional()
     .describe(
-      'Secret → env mapping, e.g. { "API_TOKEN": "${{ secrets.token }}" }. Only the named secrets are resolved and injected for this run (read via process.env.API_TOKEN / $API_TOKEN); on a satellite they are delivered just-in-time over the encrypted channel, never persisted. Values are masked out of the collector output.',
-    ),
+      'Secrets passed to the script as environment variables, e.g. { "API_TOKEN": "${{ secrets.token }}" }. Only the named secrets are read, for this run only (process.env.API_TOKEN / $API_TOKEN); a satellite receives them over its encrypted channel and never stores them. Their values are hidden in the run output.',
+    )
+    .meta({ title: "Secret environment variables" }),
   timeout: z
     .number()
     .int()
     .min(100)
     .max(300_000)
     .default(30_000)
-    .describe("Maximum execution time in milliseconds"),
+    .describe(
+      "How long the script may run before it is stopped and the run fails, in milliseconds",
+    )
+    .meta({ title: "Script timeout" }),
 });
 
 export type ExecuteConfig = z.infer<typeof executeConfigSchemaV2>;
@@ -188,7 +218,7 @@ export type ExecuteConfig = z.infer<typeof executeConfigSchemaV2>;
 const executeResultSchema = healthResultSchema({
   exitCode: healthResultNumber({
     "x-chart-type": "counter",
-    "x-chart-label": "Exit Code",
+    "x-chart-label": "Exit code",
     // Exit codes are arbitrary integers (0, 1, 2, 127, -1, ...) with no
     // stable distribution; the pass/fail signal they carry is already
     // covered by `success`. Charting it stays useful; alerting on it just
@@ -199,17 +229,17 @@ const executeResultSchema = healthResultSchema({
   }),
   stdout: healthResultString({
     "x-chart-type": "text",
-    "x-chart-label": "Standard Output",
+    "x-chart-label": "Standard output",
     "x-anomaly-enabled": false,
   }),
   stderr: healthResultString({
     "x-chart-type": "text",
-    "x-chart-label": "Standard Error",
+    "x-chart-label": "Standard error",
     "x-anomaly-enabled": false,
   }),
   executionTimeMs: healthResultNumber({
     "x-chart-type": "line",
-    "x-chart-label": "Execution Time",
+    "x-chart-label": "Execution time",
     "x-chart-unit": "ms",
     "x-anomaly-enabled": true,
     "x-anomaly-direction": "lower-is-better",
@@ -233,7 +263,7 @@ const executeResultSchema = healthResultSchema({
   }),
   timedOut: healthResultBoolean({
     "x-chart-type": "boolean",
-    "x-chart-label": "Timed Out",
+    "x-chart-label": "Timed out",
     "x-chart-true-label": "timed out",
     "x-chart-false-label": "completed in time",
     // A timeout always implies `success: false`, so alerting here on top of
@@ -251,7 +281,7 @@ export type ExecuteResult = z.infer<typeof executeResultSchema>;
 const executeAggregatedFields = {
   avgExecutionTimeMs: aggregatedAverage({
     "x-chart-type": "line",
-    "x-chart-label": "Avg Execution Time",
+    "x-chart-label": "Avg execution time",
     "x-chart-unit": "ms",
     "x-anomaly-enabled": true,
     "x-anomaly-direction": "lower-is-better",
@@ -263,7 +293,7 @@ const executeAggregatedFields = {
   }),
   successRate: aggregatedRate({
     "x-chart-type": "gauge",
-    "x-chart-label": "Success Rate",
+    "x-chart-label": "Success rate",
     "x-chart-unit": "%",
     "x-anomaly-enabled": true,
     "x-anomaly-direction": "higher-is-better",
@@ -283,6 +313,38 @@ export type ExecuteAggregatedResult = InferAggregatedResult<
 // ============================================================================
 // EXECUTE COLLECTOR
 // ============================================================================
+
+/** A genuine v1 config blob: carries `command` and no `script`. */
+type ExecuteConfigV1 = Record<string, unknown> & {
+  command: unknown;
+  script?: undefined;
+};
+
+/** The stored v1 config: a genuine v1 blob or one already in the v2 shape. */
+type ExecuteConfigStoredV1 =
+  ExecuteConfigV1 | z.input<typeof executeConfigSchemaV2>;
+
+function isExecuteConfigV1(
+  data: ExecuteConfigStoredV1,
+): data is ExecuteConfigV1 {
+  return isRecord(data) && "command" in data && !("script" in data);
+}
+
+/** What this result means to a user: assertable fields, default rules. */
+export const executeResultContract = defineCollectorResult({
+  schema: executeResultSchema,
+  assertable: {
+    exitCode: { label: "Exit code", kind: "number" },
+    stdout: { label: "Standard output", kind: "string" },
+    stderr: { label: "Standard error", kind: "string" },
+    executionTimeMs: { label: "Execution time", kind: "duration", unit: "ms" },
+    success: { label: "Success", kind: "boolean" },
+    timedOut: { label: "Timed out", kind: "boolean" },
+  },
+  defaults: [
+    { field: "exitCode", operator: "equals", value: 0, expectedType: "number" },
+  ],
+});
 
 /**
  * Shell-script execute collector.
@@ -307,48 +369,60 @@ export class ExecuteCollector implements CollectorStrategy<
   ScriptTransportClient,
   ExecuteConfig,
   ExecuteResult,
-  ExecuteAggregatedResult
+  typeof executeAggregatedFields
 > {
   id = "execute";
-  displayName = "Shell Script";
+  label = "Shell script";
   description =
-    "Run a shell script and expose its exit code as an assertable metric";
+    "Run a shell script and check its exit code and output";
 
-  supportedPlugins = [pluginMetadata];
+  supportedPlugins = [scriptTransportPlugin];
 
   allowMultiple = true;
+
+  /** This instance's name in a run (see `CollectorStrategy.describeInstance`). */
+  describeInstance({
+    config,
+  }: {
+    config: ExecuteConfig | undefined;
+    result: ExecuteResult | undefined;
+  }): string | undefined {
+    const quoted = quoteInstanceValue({ value: firstScriptLine({ script: config?.script }) });
+    return quoted ? `Script ${quoted}` : undefined;
+  }
 
   config = new Versioned({
     version: 2,
     schema: executeConfigSchemaV2,
-    migrations: [
-      {
-        fromVersion: 1,
-        toVersion: 2,
-        description:
-          "Collapse {command, args} into a single shell script executed via `sh -c`",
-        // IDEMPOTENT + HIGHEST RISK: only reshape a genuine v1 blob — one that
-        // has `command` but NO `script`. An already-v2 blob carries `script`,
-        // so this guard prevents fabricating `script: "undefined"` from it by
-        // shell-quoting a missing `command`. Already-v2 data passes through.
-        migrate: (data: unknown): unknown => {
-          if (isRecord(data) && "command" in data && !("script" in data)) {
-            const parts = [readCommand(data), ...readArgs(data)].map((arg) =>
-              shellQuote(arg),
-            );
-            return {
-              script: parts.join(" "),
-              cwd: readCwd(data),
-              env: readEnv(data),
-              timeout: readTimeout(data),
-            };
-          }
-          return data;
-        },
+    migrations: migrationChain<ExecuteConfigStoredV1>({
+      examples: [{ command: "echo", args: ["hello world"], timeout: 5000 }],
+    }).step({
+      fromVersion: 1,
+      toVersion: 2,
+      description:
+        "Collapse {command, args} into a single shell script executed via `sh -c`",
+      // IDEMPOTENT + HIGHEST RISK: only reshape a genuine v1 blob — one that
+      // has `command` but NO `script`. An already-v2 blob carries `script`,
+      // so this guard prevents fabricating `script: "undefined"` from it by
+      // shell-quoting a missing `command`. Already-v2 data passes through.
+      migrate: (data) => {
+        if (isExecuteConfigV1(data)) {
+          const parts = [readCommand(data), ...readArgs(data)].map((arg) =>
+            shellQuote(arg),
+          );
+          return {
+            script: parts.join(" "),
+            cwd: readCwd(data),
+            env: readEnv(data),
+            timeout: readTimeout(data),
+          };
+        }
+        return data;
       },
-    ],
+    }),
   });
   result = new Versioned({ version: 1, schema: executeResultSchema });
+  resultContract = executeResultContract;
   aggregatedResult = new VersionedAggregated({
     version: 1,
     fields: executeAggregatedFields,

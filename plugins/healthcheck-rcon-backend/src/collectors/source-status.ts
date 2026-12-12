@@ -1,3 +1,4 @@
+import { defineCollectorResult } from "@checkstack/common";
 import {
   Versioned,
   z,
@@ -15,8 +16,10 @@ import {
   healthResultNumber,
   healthResultString,
 } from "@checkstack/healthcheck-common";
-import { pluginMetadata } from "../plugin-metadata";
-import type { RconTransportClient } from "@checkstack/healthcheck-rcon-common";
+import {
+  rconTransportPlugin,
+  type RconTransportClient,
+} from "@checkstack/healthcheck-rcon-common";
 
 // ============================================================================
 // CONFIGURATION SCHEMA
@@ -48,7 +51,7 @@ const sourceStatusResultSchema = z.object({
   }).optional(),
   humanPlayers: healthResultNumber({
     "x-chart-type": "line",
-    "x-chart-label": "Human Players",
+    "x-chart-label": "Human players",
     // Player population swings widely run to run with no stable baseline and
     // no good or bad direction. Chart only, do not alert.
     "x-anomaly-enabled": false,
@@ -56,7 +59,7 @@ const sourceStatusResultSchema = z.object({
   }),
   botPlayers: healthResultNumber({
     "x-chart-type": "counter",
-    "x-chart-label": "Bot Players",
+    "x-chart-label": "Bot players",
     // Bot count is a near-constant echo of server configuration. A baseline
     // over a constant is meaningless. Chart only.
     "x-anomaly-enabled": false,
@@ -64,7 +67,7 @@ const sourceStatusResultSchema = z.object({
   }),
   maxPlayers: healthResultNumber({
     "x-chart-type": "counter",
-    "x-chart-label": "Max Players",
+    "x-chart-label": "Max players",
     // Slot limit is a static config echo, not a health signal. Chart only.
     "x-anomaly-enabled": false,
     "x-chart-priority": 90,
@@ -77,7 +80,7 @@ export type SourceStatusResult = z.infer<typeof sourceStatusResultSchema>;
 const sourceStatusAggregatedFields = {
   avgHumanPlayers: aggregatedAverage({
     "x-chart-type": "line",
-    "x-chart-label": "Avg Human Players",
+    "x-chart-label": "Avg human players",
     // Volatile player population, see the per-run human players field. Chart
     // only, do not alert.
     "x-anomaly-enabled": false,
@@ -85,7 +88,7 @@ const sourceStatusAggregatedFields = {
   }),
   maxHumanPlayers: aggregatedMinMax({
     "x-chart-type": "line",
-    "x-chart-label": "Max Human Players",
+    "x-chart-label": "Max human players",
     "x-anomaly-enabled": false,
     "x-chart-priority": 30,
   }),
@@ -99,6 +102,19 @@ export type SourceStatusAggregatedResult = InferAggregatedResult<
 // ============================================================================
 // SOURCE STATUS COLLECTOR
 // ============================================================================
+
+/** What this result means to a user: assertable fields, default rules. */
+export const sourceStatusResultContract = defineCollectorResult({
+  schema: sourceStatusResultSchema,
+  assertable: {
+    hostname: { label: "Hostname", kind: "string" },
+    version: { label: "Version", kind: "string" },
+    map: { label: "Map", kind: "string" },
+    humanPlayers: { label: "Human players", kind: "number" },
+    botPlayers: { label: "Bot players", kind: "number" },
+    maxPlayers: { label: "Max players", kind: "number" },
+  },
+});
 
 /**
  * Source engine (CS:GO/CS2) status collector.
@@ -114,18 +130,19 @@ export class SourceStatusCollector implements CollectorStrategy<
   RconTransportClient,
   SourceStatusConfig,
   SourceStatusResult,
-  SourceStatusAggregatedResult
+  typeof sourceStatusAggregatedFields
 > {
   id = "source-status";
-  displayName = "Source Server Status";
+  label = "Source server status";
   description =
     "Get server status from Source engine games (CS:GO, CS2, etc.) via RCON";
 
-  supportedPlugins = [pluginMetadata];
+  supportedPlugins = [rconTransportPlugin];
   allowMultiple = false;
 
   config = new Versioned({ version: 1, schema: sourceStatusConfigSchema });
   result = new Versioned({ version: 1, schema: sourceStatusResultSchema });
+  resultContract = sourceStatusResultContract;
   aggregatedResult = new VersionedAggregated({
     version: 1,
     fields: sourceStatusAggregatedFields,
@@ -177,14 +194,16 @@ export class SourceStatusCollector implements CollectorStrategy<
       const trimmedLine = line.trim();
 
       // Parse hostname: "Server Name" or hostname : "Server Name"
-      const hostnameMatch = trimmedLine.match(/^hostname\s*:\s*"?([^"]+)"?$/i);
-      if (hostnameMatch) {
-        hostname = hostnameMatch[1].trim();
+      const hostnameValue = parseHostnameValue({ line: trimmedLine });
+      if (hostnameValue !== undefined) {
+        hostname = hostnameValue;
         continue;
       }
 
       // Parse version : X.X.X.X/X XXX...
-      const versionMatch = trimmedLine.match(/^version\s*:\s*(.+)$/i);
+      // `\S` keeps the quantifiers disjoint; on a trimmed line it is the same
+      // match as `\s*(.+)`.
+      const versionMatch = trimmedLine.match(/^version\s*:\s*(\S.*)$/i);
       if (versionMatch) {
         version = versionMatch[1].trim();
         continue;
@@ -229,4 +248,23 @@ export class SourceStatusCollector implements CollectorStrategy<
       ),
     };
   }
+}
+
+/**
+ * The server name of a trimmed `hostname: "Server Name"` status line (quotes
+ * optional), trimmed; `undefined` when the line is not a hostname line. The
+ * same result as `/^hostname\s*:\s*"?([^"]+)"?$/i` + `.trim()`, without that
+ * regex's overlapping quantifiers (polynomial backtracking on a long line).
+ */
+export function parseHostnameValue({ line }: { line: string }): string | undefined {
+  const prefix = /^hostname\s*:/i.exec(line);
+  if (!prefix) return undefined;
+  const rest = line.slice(prefix[0].length);
+  let value = rest.trimStart();
+  // A lone `"` after whitespace: the regex captures the whitespace instead.
+  if (value === '"') return value.length < rest.length ? "" : undefined;
+  if (value.startsWith('"')) value = value.slice(1);
+  if (value.endsWith('"')) value = value.slice(0, -1);
+  if (value === "" || value.includes('"')) return undefined;
+  return value.trim();
 }

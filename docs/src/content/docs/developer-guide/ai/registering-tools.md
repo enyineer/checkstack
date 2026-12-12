@@ -7,12 +7,12 @@ AI tools are owned by the plugins whose domain they act on, not by `ai-backend`.
 
 ## How tools reach the registry
 
-- **Contract `ai` metadata (default).** Every `public` / `authenticated` / `user` procedure declares an `ai` block in its contract: `{ effect, description }` to expose it, `{ exclude: "reason" }` to keep it out, or `{ coveredBy: "<tool name>" }` when a hand-authored tool already covers it. `ai-backend` reads `coreServices.contractRegistry` and builds the tool for you, including a real `execute` that calls the procedure as the user and a generic zod-validating `dryRun` for mutate/destructive tools. It re-syncs on `onChange` and on unregister, so there is nothing to register by hand.
-- `aiToolExtensionPoint` - register a hand-authored tool (a `RegisteredAiTool` with its own `execute` / `dryRun`): propose/apply mutations, capability catalogs, script-context tools, URL probes, anything self-contained.
+- **Contract `ai` metadata (default).** Every `public` / `authenticated` / `user` procedure declares an `ai` block in its contract: `{ effect, description }` to expose it, `{ exclude: "reason" }` to keep it out, or `{ handTool: <AiToolRef> }` when a hand-authored workflow tool already covers it. `ai-backend` reads `coreServices.contractRegistry` and builds the tool for you, including a real `execute` that calls the procedure as the user and, for mutate/destructive effects, a generated `dryRun` that validates the input against the procedure schema (every issue at once) and returns a readable confirm card (shape it with `ai.preview`). A plain single-procedure write therefore needs no hand-written tool. It re-syncs on `onChange` and on unregister, so there is nothing to register by hand.
+- `aiToolExtensionPoint` - register a hand-authored tool (a `RegisteredAiTool` with its own `execute` / `dryRun`) for what no single procedure expresses: cross-procedure propose/apply workflows, capability catalogs, script-context tools, URL probes, anything self-contained.
 - `aiGuidanceExtensionPoint` - contribute a guidance section (`{ id, title, body, tools }`) that is rendered into the prompt only for principals who can use one of the listed tools.
 
-> [!WARNING]
-> BREAKING: `aiToolProjectionExtensionPoint`, `deferredProjectionExecute` and `ProjectToolInput.execute` were removed. Move the exposure into the procedure's `ai` metadata. A `coveredBy` pointing at a tool that does not exist is reported at startup.
+> [!NOTE]
+> A `handTool` pointing at a tool that does not exist is reported at startup.
 
 Both extension points come from `@checkstack/ai-backend`. Because `ai-backend` registers them in its `register()`, and your plugin depends on `@checkstack/ai-backend`, your plugin loads after it - so `env.getExtensionPoint(...)` resolves.
 
@@ -20,8 +20,7 @@ Both extension points come from `@checkstack/ai-backend`. Because `ai-backend` r
 
 ```ts
 import { aiToolExtensionPoint, type RegisteredAiTool } from "@checkstack/ai-backend";
-import { pluginMetadata, MyApi, myAccess } from "@checkstack/my-common";
-import { qualifyAccessRuleId } from "@checkstack/common";
+import { MyApi, myAccess } from "@checkstack/my-common";
 
 function buildMyAiTools(): RegisteredAiTool[] {
   return [
@@ -30,7 +29,7 @@ function buildMyAiTools(): RegisteredAiTool[] {
       description: "Do the thing. Requires confirmation before it takes effect.",
       effect: "mutate", // "read" | "mutate" | "destructive"
       input: MyDoThingInputSchema,
-      requiredAccessRules: [qualifyAccessRuleId(pluginMetadata, myAccess.manage)],
+      requiredAccessRules: [myAccess.manage.qualifiedId],
       // `rpcClient` is the USER-SCOPED client: it re-enters the router as the
       // originating user, so the procedure's own handler authz (access rules +
       // per-resource/team scope) applies. Resolve the plugin client INSIDE the
@@ -46,7 +45,7 @@ function buildMyAiTools(): RegisteredAiTool[] {
 // in registerInit({ init }):
 const aiToolExt = env.getExtensionPoint(aiToolExtensionPoint);
 for (const tool of buildMyAiTools()) {
-  aiToolExt.registerTool(tool, pluginMetadata);
+  aiToolExt.register(tool);
 }
 ```
 
@@ -66,7 +65,6 @@ import { proc } from "@checkstack/backend-api";
 
 export const myContract = {
   listThings: proc({
-    operationType: "query",
     userType: "authenticated",
     access: [myAccess.thing.read],
     ai: {
@@ -117,8 +115,8 @@ attribution the model cannot answer "which of these belongs to system X" - it
 can only guess. Project the per-system read too, keyed by `systemId`, so the
 model can resolve the question instead of inferring it. The assistant resolves a
 system NAME to its id with `catalog.listSystems`, then calls your system-scoped
-tool with that id; a `parentScope` instance-access rule
-(`{ resourceType: "catalog.system", action: "read", idParam: "systemId" }`) on
+tool with that id; a `parent` instance-access mode
+(`{ by: "parent", type: catalogResourceTypes.system, action: "read", idParam: "systemId" }`) on
 the source procedure keeps it team-scoped for free.
 
 `healthcheck.listSystemChecks` (projecting `getSystemConfigurations`) is the
@@ -141,9 +139,9 @@ Keep one definition for UI and AI: put the schema and its AI guide in your `*-co
 
 ```ts
 // dashboards-backend register(): discovery + validated proposals + guidance
-aiToolExt.registerTool(createGetBuildingBlocksTool({ registry }), pluginMetadata);
-aiToolExt.registerTool(createDashboardsProposeTool({ registry }), pluginMetadata);
-for (const section of buildDashboardsGuidance()) aiGuidanceExt.contribute(section, pluginMetadata);
+aiToolExt.register(createGetBuildingBlocksTool({ registry }));
+aiToolExt.register(createDashboardsProposeTool({ registry }));
+for (const section of buildDashboardsGuidance()) aiGuidanceExt.register(section);
 ```
 
 ## Why ai-backend stays plugin-agnostic

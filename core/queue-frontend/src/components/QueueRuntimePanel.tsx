@@ -1,7 +1,9 @@
+import { formatDuration } from "@checkstack/common";
 import { useState } from "react";
-import { usePluginClient } from "@checkstack/frontend-api";
+import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import {
   QueueApi,
+  jobStateToKind,
   type JobStateDto,
   type JobSummaryDto,
 } from "@checkstack/queue-common";
@@ -21,6 +23,7 @@ import {
   EmptyState,
   QueryErrorState,
   formatRelativeTime,
+  QueryBoundary,
 } from "@checkstack/ui";
 import { CountTile } from "./CountTile";
 import { JobStatePill } from "./JobStatePill";
@@ -41,13 +44,15 @@ const PAGE_SIZE = 25;
 const formatRelative = (date?: Date) =>
   date ? formatRelativeTime(date) : "—";
 
-const formatDuration = (start?: Date, end?: Date) => {
+/** Elapsed job time in the shared compact style ("450ms", "12.3s", "2m 30s"). */
+const jobElapsed = (start?: Date, end?: Date) => {
   if (!start) return "—";
   const finish = end ?? new Date();
-  const ms = finish.getTime() - start.getTime();
-  if (ms < 1000) return `${ms}ms`;
-  if (ms < 60_000) return `${(ms / 1000).toFixed(1)}s`;
-  return `${Math.round(ms / 60_000)}m`;
+  return formatDuration({
+    ms: finish.getTime() - start.getTime(),
+    style: "compact",
+    fractional: true,
+  });
 };
 
 const truncateMiddle = (s: string, head = 8, tail = 6) => {
@@ -77,29 +82,44 @@ const JobsTable = ({ state }: JobsTableProps) => {
   const [page, setPage] = useState(1);
   const offset = (page - 1) * PAGE_SIZE;
 
-  const { data, isLoading, error, refetch } = queueClient.listJobs.useQuery(
+  const jobsQuery = queueClient.listJobs.useGatedQuery(
     { state, offset, limit: PAGE_SIZE },
     { refetchInterval: REFRESH_INTERVAL_MS },
   );
 
-  if (error) {
-    return (
-      <QueryErrorState
-        error={error}
-        onRetry={() => {
-          void refetch();
-        }}
-        resource="jobs"
-      />
-    );
-  }
-  if (isLoading) {
-    return <p className="text-sm text-muted-foreground">Loading…</p>;
-  }
-  if (!data || data.items.length === 0) {
-    return <EmptyState title={`No ${state} jobs.`} />;
-  }
+  return (
+    <QueryBoundary
+      query={jobsQuery}
+      resource="jobs"
+      loading={<p className="text-sm text-muted-foreground">Loading…</p>}
+      isEmpty={(data) => data.items.length === 0}
+      empty={<EmptyState title={`No ${state} jobs.`} />}
+    >
+      {(data) => (
+        <JobsTableBody
+          data={data}
+          state={state}
+          page={page}
+          onPageChange={setPage}
+        />
+      )}
+    </QueryBoundary>
+  );
+};
 
+const JobsTableBody = ({
+  data,
+  state,
+  page,
+  onPageChange: setPage,
+}: {
+  data: Awaited<
+    ReturnType<ReturnType<typeof usePluginClient<typeof QueueApi>>["listJobs"]["call"]>
+  >;
+  state: JobStateDto;
+  page: number;
+  onPageChange: (page: number) => void;
+}) => {
   const showFinished = state === "completed" || state === "failed";
   const showError = state === "failed";
   const showState = state === "pending";
@@ -119,7 +139,7 @@ const JobsTable = ({ state }: JobsTableProps) => {
     {
       id: "id",
       header: "Job ID",
-      headClassName: "w-[140px]",
+      width: "140px",
       cellClassName: "font-mono text-xs whitespace-nowrap",
       cell: (job) => <span title={job.id}>{truncateMiddle(job.id)}</span>,
     },
@@ -172,7 +192,7 @@ const JobsTable = ({ state }: JobsTableProps) => {
             header: "Running for",
             sortValue: (job) =>
               job.startedAt ? Date.now() - job.startedAt.getTime() : null,
-            cell: (job) => formatDuration(job.startedAt),
+            cell: (job) => jobElapsed(job.startedAt),
           } satisfies DataTableColumn<JobSummaryDto>,
         ]
       : []),
@@ -195,7 +215,7 @@ const JobsTable = ({ state }: JobsTableProps) => {
               job.startedAt && job.finishedAt
                 ? job.finishedAt.getTime() - job.startedAt.getTime()
                 : null,
-            cell: (job) => formatDuration(job.startedAt, job.finishedAt),
+            cell: (job) => jobElapsed(job.startedAt, job.finishedAt),
           } satisfies DataTableColumn<JobSummaryDto>,
         ]
       : []),
@@ -208,7 +228,7 @@ const JobsTable = ({ state }: JobsTableProps) => {
       cell: (job) => (
         <span
           className={cn(
-            hasRetried(job.attempts) && "font-medium text-status-warn",
+            hasRetried(job.attempts) && "font-medium text-status-degraded-text",
           )}
         >
           {job.attempts}
@@ -220,11 +240,11 @@ const JobsTable = ({ state }: JobsTableProps) => {
           {
             id: "error",
             header: "Error",
-            cellClassName: "max-w-[280px] text-status-down",
+            cellClassName: "max-w-[280px] text-status-down-text",
             cell: (job) => (
               <span className="flex items-center gap-1.5" title={job.failedReason}>
                 <AlertTriangle
-                  className="h-3.5 w-3.5 shrink-0 text-status-down"
+                  className="h-3.5 w-3.5 shrink-0 text-status-down-text"
                   aria-hidden
                 />
                 <span className="truncate">{job.failedReason ?? "—"}</span>
@@ -244,15 +264,15 @@ const JobsTable = ({ state }: JobsTableProps) => {
         getRowId={(job) => job.id}
         surface={false}
         renderMobileCard={(job) => (
-          <div className="relative overflow-hidden rounded-[var(--d-card-r)] border border-border/70 bg-gradient-to-b from-surface-2 to-surface p-[var(--d-pad)] shadow-[0_1px_2px_hsl(var(--foreground)/0.04),0_10px_30px_-14px_hsl(var(--foreground)/0.12)]">
-            {/* Accent stripe only on the down signal; color reserved for it. */}
-            {showError && (
-              <span
-                className="absolute inset-y-0 left-0 w-1 bg-status-down"
-                aria-hidden
-              />
+          <div
+            className={cn(
+              "rounded-lg border bg-card p-[var(--d-pad)]",
+              // The failed-jobs list marks each card with the down border:
+              // colour reserved for the one signal that needs it.
+              showError ? "border-status-down" : "border-border",
             )}
-            <div className={cn(showError && "pl-2")}>
+          >
+            <div>
               <div className="flex items-start justify-between gap-2">
                 <span
                   className="font-mono text-xs whitespace-nowrap"
@@ -270,7 +290,7 @@ const JobsTable = ({ state }: JobsTableProps) => {
                     className={cn(
                       "text-xs tabular-nums",
                       hasRetried(job.attempts)
-                        ? "font-medium text-status-warn"
+                        ? "font-medium text-status-degraded-text"
                         : "text-muted-foreground",
                     )}
                   >
@@ -291,7 +311,7 @@ const JobsTable = ({ state }: JobsTableProps) => {
                   </span>
                 )}
                 {state === "active" && (
-                  <span>Running {formatDuration(job.startedAt)}</span>
+                  <span>Running {jobElapsed(job.startedAt)}</span>
                 )}
                 {showFinished && (
                   <span title={job.finishedAt?.toString()}>
@@ -300,17 +320,17 @@ const JobsTable = ({ state }: JobsTableProps) => {
                 )}
                 {showFinished && (
                   <span>
-                    Took {formatDuration(job.startedAt, job.finishedAt)}
+                    Took {jobElapsed(job.startedAt, job.finishedAt)}
                   </span>
                 )}
               </div>
               {showError && job.failedReason && (
                 <div
-                  className="mt-1 flex items-start gap-1.5 text-xs text-status-down"
+                  className="mt-1 flex items-start gap-1.5 text-xs text-status-down-text"
                   title={job.failedReason}
                 >
                   <AlertTriangle
-                    className="mt-0.5 h-3.5 w-3.5 shrink-0 text-status-down"
+                    className="mt-0.5 h-3.5 w-3.5 shrink-0 text-status-down-text"
                     aria-hidden
                   />
                   <span className="break-words">{job.failedReason}</span>
@@ -347,20 +367,17 @@ const SUB_TABS = [
 ] as const;
 
 /**
- * Queue Runtime panel. Aggregated counts, then a paginated tabbed listing
+ * Queue runtime panel. Aggregated counts, then a paginated tabbed listing
  * of Active / Recent failed / Recent completed jobs. Job payloads are
  * deliberately not surfaced — they may carry secrets.
  */
 export const QueueRuntimePanel = () => {
   const queueClient = usePluginClient(QueueApi);
-  const {
-    data: stats,
-    isLoading,
-    error,
-    refetch,
-  } = queueClient.getStats.useQuery(undefined, {
+  const statsRead = queueClient.getStats.useGatedQuery(undefined, {
     refetchInterval: REFRESH_INTERVAL_MS,
   });
+  const stats = readyData(statsRead);
+  const isLoading = statsRead.state === "loading";
   const [activeSubTab, setActiveSubTab] = useState<JobStateDto>("pending");
 
   return (
@@ -375,7 +392,7 @@ export const QueueRuntimePanel = () => {
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Activity className="h-5 w-5" />
-            Queue Runtime
+            Queue runtime
           </CardTitle>
           <CardDescription>
             Live aggregated job counts. Refreshes every{" "}
@@ -383,11 +400,11 @@ export const QueueRuntimePanel = () => {
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-6">
-          {error ? (
+          {statsRead.state === "error" ? (
             <QueryErrorState
-              error={error}
+              error={statsRead.error}
               onRetry={() => {
-                void refetch();
+                void statsRead.refetch();
               }}
               resource="queue stats"
             />
@@ -397,25 +414,25 @@ export const QueueRuntimePanel = () => {
                 label="Pending"
                 value={isLoading ? undefined : stats?.pending}
                 icon={Clock}
-                tone="warning"
+                status={jobStateToKind({ state: "pending" })}
               />
               <CountTile
                 label="Processing"
                 value={isLoading ? undefined : stats?.processing}
                 icon={Loader2}
-                tone="default"
+                status={jobStateToKind({ state: "active" })}
               />
               <CountTile
                 label="Completed"
                 value={isLoading ? undefined : stats?.completed}
                 icon={CheckCircle2}
-                tone="success"
+                status={jobStateToKind({ state: "completed" })}
               />
               <CountTile
                 label="Failed"
                 value={isLoading ? undefined : stats?.failed}
                 icon={AlertTriangle}
-                tone="danger"
+                status={jobStateToKind({ state: "failed" })}
               />
             </div>
           )}

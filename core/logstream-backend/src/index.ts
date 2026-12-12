@@ -1,8 +1,18 @@
-import { dashboardBuildingBlocksExtensionPoint } from "@checkstack/dashboards-backend";
+import {
+  dashboardBlockExtensionPoint,
+} from "@checkstack/dashboards-backend";
+import {
+  catalogHooks,
+  CATALOG_SYSTEM_ENTITY_KIND,
+} from "@checkstack/catalog-backend";
+import { entityExtensionPoint } from "@checkstack/automation-backend";
+import { clearDeletedEnvironment } from "./environment-cleanup";
 import {
   createBackendPlugin,
   coreServices,
   type SafeDatabase,
+  healthCheckStrategyExtensionPoint,
+  healthCheckCollectorExtensionPoint,
 } from "@checkstack/backend-api";
 import { satelliteCapabilityExtensionPoint } from "@checkstack/satellite-backend";
 import {
@@ -18,13 +28,26 @@ import {
 } from "@checkstack/ai-backend";
 import {
   pluginMetadata,
-  logstreamAccessRules,
+  logstreamResource,
+  logstreamCapabilities,
   logsDataSourceSpec,
+  LOGSTREAM_IMPORTANT_EVENT,
+  logstreamSettingsSection,
+  logErrorSpikeProblem,
+  logstreamAlertType,
 } from "@checkstack/logstream-common";
+import { searchProviderExtensionPoint } from "@checkstack/command-backend";
+import { logsSnapshotReader } from "./dashboard-snapshot-readers";
 import { createSetPatternMutedTool } from "./ai/set-pattern-muted-tool";
 import { buildLogstreamGuidance } from "./ai/guidance";
 import { eq, inArray } from "drizzle-orm";
 import * as schema from "./schema";
+import {
+  createTriageChangeNotifier,
+  triageIssuesExtensionPoint,
+  withTriageNotify,
+} from "@checkstack/triage-backend";
+import { createLogstreamTriageSource } from "./triage-source";
 import { createStorage } from "./storage";
 import { createLogstreamTelemetrySink } from "./telemetry-sink";
 import { createImportantEventRecorder } from "./events/recorder";
@@ -36,6 +59,17 @@ import { pushSourceType } from "./ingest/push/source-type";
 import { createLogDeriveTap } from "./ingest/derive-tap";
 import { getIngestCounters } from "./ingest";
 import { registerApi } from "./api/setup";
+import { catalogSystemResource } from "@checkstack/catalog-common";
+import { notificationFollowExtensionPoint } from "@checkstack/notification-backend";
+import { NotificationApi } from "@checkstack/notification-common";
+import { problemsExtensionPoint } from "@checkstack/problems-backend";
+import {
+  buildLogSpikeDispatch,
+  logSpikeProblemReport,
+  withSpikeProblems,
+} from "./problems";
+import { tourChapterExtensionPoint } from "@checkstack/tips-backend";
+import { logstreamTourContribution } from "@checkstack/logstream-common";
 
 /**
  * Log stream backend plugin. Thin orchestration: it builds the shared storage,
@@ -47,57 +81,22 @@ export default createBackendPlugin({
   metadata: pluginMetadata,
 
   register(env) {
-    // Describe this plugin's dashboard building blocks to AI agents.
-    const dashboardBlocks = env.getExtensionPoint(dashboardBuildingBlocksExtensionPoint);
-    dashboardBlocks.registerDataSource(logsDataSourceSpec, pluginMetadata);
-
-    // How to alert on a log message - including one that has not occurred
-    // yet (author the pattern up front, then watch it). Buffered, so load
-    // order does not matter.
-    const aiGuidanceExt = env.getExtensionPoint(aiGuidanceExtensionPoint);
-    for (const section of buildLogstreamGuidance()) {
-      aiGuidanceExt.contribute(section, pluginMetadata);
-    }
-
-    env.registerAccessRules(logstreamAccessRules);
-
-    // Contribute the SYSLOG listener source type to the telemetry platform
-    // (the first listener registrant): instances carry port/TLS config and a
-    // stream BINDING - no env vars, no in-message tokens. Buffered, so load
-    // order does not matter.
-    env
-      .getExtensionPoint(telemetrySourceExtensionPoint)
-      .registerSourceType(syslogSourceType, pluginMetadata);
-
-    // Contribute the PUSH source type: shippers authenticate to the OTLP/native
-    // ingest endpoints with a per-instance bearer token the PLATFORM mints. This
-    // replaces logstream's former `log_stream_tokens` table - telemetry
-    // migration 0002 promoted every non-revoked token to a `logstream.push`
-    // instance. The verify path is wired in `registerIngestEndpoints` via the
-    // push-token verifier.
-    env
-      .getExtensionPoint(telemetrySourceExtensionPoint)
-      .registerSourceType(pushSourceType, pluginMetadata);
-
+    // Team access inheritance: a stream follows the system(s) it is linked to.
+    // Configuration kind: a role on ANY linked system reads it; changing it needs
+    // the Editor role on EVERY linked system.
+    const logstreamRegistration = env.registerResource(logstreamResource, {
+      inherits: { parent: catalogSystemResource, kind: "configuration" },
+    });
+    env.registerCapabilities(Object.values(logstreamCapabilities));
     // Connect the logs DERIVE TAP: the platform hands back the dispatch fn
     // once its derive dispatcher exists; the pipeline (built in init) calls
     // the tap post-commit with each flushed batch so log-to-metric /
     // log-to-trace sources can consume it. One holder shared by both phases.
     const deriveTap = createLogDeriveTap();
-    env.getExtensionPoint(telemetryDeriveTapExtensionPoint).connectTap(
-      { signal: "logs", onReady: (dispatch) => deriveTap.connect(dispatch) },
-      pluginMetadata,
-    );
-
-    // Bridges init() -> afterPluginsReady(): maintenance scheduling must wait
-    // until every plugin's router is registered, because the retention pass
-    // resolves healthcheck-referenced patterns over cross-plugin RPC (an
-    // overdue job firing mid-boot would 404 and skip its sweep). Repo
-    // precedent: notification-backend's module-scoped holder.
-    let startMaintenance: (() => Promise<void>) | null = null;
 
     env.registerInit({
       schema,
+      clients: { notification: NotificationApi },
       deps: {
         rpc: coreServices.rpc,
         logger: coreServices.logger,
@@ -107,10 +106,7 @@ export default createBackendPlugin({
         rpcClient: coreServices.rpcClient,
         eventBus: coreServices.eventBus,
         auth: coreServices.auth,
-        healthCheckRegistry: coreServices.healthCheckRegistry,
-        collectorRegistry: coreServices.collectorRegistry,
         instanceRuntime: coreServices.instanceRuntime,
-        resourceResolverRegistry: coreServices.resourceResolverRegistry,
         // The platform push-token verifier: drives the ingest authenticator's
         // token lookup over the `logstream.push` source type.
         pushTokenVerifier: telemetryPushTokenVerifierRef,
@@ -119,6 +115,7 @@ export default createBackendPlugin({
         sourceLifecycle: telemetrySourceLifecycleRef,
       },
       init: async ({
+        clients: { notification: notificationClient },
         database,
         rpc,
         logger,
@@ -128,24 +125,119 @@ export default createBackendPlugin({
         rpcClient,
         eventBus,
         auth,
-        healthCheckRegistry,
-        collectorRegistry,
         instanceRuntime,
-        resourceResolverRegistry,
         pushTokenVerifier,
         sourceLifecycle,
       }) => {
+        // Welcome-tour chapters (shown in the UI and listed by the assistant).
+        env.getExtensionPoint(tourChapterExtensionPoint).register(logstreamTourContribution);
+        // Describe this plugin's dashboard building blocks to AI agents.
+        // ... with its wall-screen snapshot reader. SUMMARY ONLY (counts by
+        // severity / pattern rank): no log line or attribute reaches a wall screen.
+        env.getExtensionPoint(dashboardBlockExtensionPoint).register({
+          ...logsDataSourceSpec,
+          snapshot: logsSnapshotReader,
+        });
+
+        // How to alert on a log message - including one that has not occurred
+        // yet (author the pattern up front, then watch it). Buffered, so load
+        // order does not matter.
+        const aiGuidanceExt = env.getExtensionPoint(aiGuidanceExtensionPoint);
+        for (const section of buildLogstreamGuidance()) {
+          aiGuidanceExt.register(section);
+        }
+
+        // Contribute the SYSLOG listener source type to the telemetry platform
+        // (the first listener registrant): instances carry port/TLS config and a
+        // stream BINDING - no env vars, no in-message tokens. Buffered, so load
+        // order does not matter.
+        env
+          .getExtensionPoint(telemetrySourceExtensionPoint)
+          .register(syslogSourceType);
+
+        // Contribute the PUSH source type: shippers authenticate to the OTLP/native
+        // ingest endpoints with a per-instance bearer token the PLATFORM mints. This
+        // replaces logstream's former `log_stream_tokens` table - telemetry
+        // migration 0002 promoted every non-revoked token to a `logstream.push`
+        // instance. The verify path is wired in `registerIngestEndpoints` via the
+        // push-token verifier.
+        env
+          .getExtensionPoint(telemetrySourceExtensionPoint)
+          .register(pushSourceType);
+        env.getExtensionPoint(telemetryDeriveTapExtensionPoint).register(
+          { signal: "logs", onReady: (dispatch) => deriveTap.connect(dispatch) },
+        );
+
+        // Settings > Organization > Telemetry (palette, findSettings).
+        env.getExtensionPoint(searchProviderExtensionPoint).register({
+          settings: { sections: [logstreamSettingsSection] },
+        });
         // The runtime injects the plugin's schema-scoped db typed as
         // `SafeDatabase<Record<string, unknown>>`; narrow it to this plugin's
         // schema. Established repo pattern (see e.g. announcement-backend).
         const db = database as SafeDatabase<typeof schema>;
 
         const storage = createStorage({ db });
-        const recorder = createImportantEventRecorder({
-          db,
+        // Every recorded important event (spike, ...) also tells triage its
+        // logstream issues may have changed (it evicts its shared-cache entry).
+        const triageNotifier = createTriageChangeNotifier();
+        const recorderSignals = withTriageNotify({
           signalService,
-          logger,
+          signals: [LOGSTREAM_IMPORTANT_EVENT],
+          notifier: triageNotifier,
         });
+        // Problems: "Log error spike". Every recorded spike reports `bad`; the
+        // problem closes after 15 min without one (`clear: "quiet"`). Its
+        // messages go to followers of the systems the stream is linked to.
+        // Registered in init (contributions are not allowed from register()).
+        const spikeProblems = env
+          .getExtensionPoint(problemsExtensionPoint)
+          .register(logErrorSpikeProblem, {
+            notify: async (context) => {
+              const links = await db
+                .select({ systemId: schema.logStreamSystemLinks.systemId })
+                .from(schema.logStreamSystemLinks)
+                .where(eq(schema.logStreamSystemLinks.streamId, context.problem.key.streamId));
+              const dispatch = buildLogSpikeDispatch({
+                context,
+                systemIds: links.map((link) => link.systemId),
+              });
+              if (dispatch) await notificationClient.notifyFollowers(dispatch);
+            },
+          });
+        env
+          .getExtensionPoint(notificationFollowExtensionPoint)
+          .registerAlertType(logstreamAlertType);
+        const recorder = withSpikeProblems({
+          recorder: createImportantEventRecorder({
+            db,
+            signalService: recorderSignals,
+            logger,
+          }),
+          onSpike: async (event) => {
+            try {
+              const [stream] = await db
+                .select({
+                  name: schema.logStreams.name,
+                  environmentId: schema.logStreams.environmentId,
+                })
+                .from(schema.logStreams)
+                .where(eq(schema.logStreams.id, event.streamId))
+                .limit(1);
+              const report = stream ? logSpikeProblemReport({ event, stream }) : null;
+              if (report) await spikeProblems.report(report);
+            } catch (error) {
+              logger.warn(
+                `logstream: failed to report the error-spike problem of ${event.streamId}: ${String(error)}`,
+              );
+            }
+          },
+        });
+        // Contribute streams with a recent signal-worthy event to triage
+        // (Home + the AI `system.issues` tool), gated per stream id.
+        env.getExtensionPoint(triageIssuesExtensionPoint).register(
+          createLogstreamTriageSource({ db, notifier: triageNotifier }),
+        );
         const drain = createDrainEngine({
           storage,
           cacheManager,
@@ -164,8 +256,8 @@ export default createBackendPlugin({
           signalService,
           logger,
           instanceRuntime,
-          healthCheckRegistry,
-          collectorRegistry,
+          strategies: env.getExtensionPoint(healthCheckStrategyExtensionPoint),
+          collectors: env.getExtensionPoint(healthCheckCollectorExtensionPoint),
         });
 
         const ingest = registerIngestEndpoints({
@@ -186,8 +278,16 @@ export default createBackendPlugin({
           // fresh id (and retention never deletes it).
           getReferencedPatternIds: health.getReferencedPatternIds,
         });
-        // Final flush + listener teardown on plugin deregister/shutdown so the
-        // last buffered lines are not dropped (stop() is idempotent).
+        // Final flush + listener teardown so the last buffered lines are not
+        // dropped: on a graceful process shutdown (the hook, with its own time
+        // budget, after telemetry stopped feeding the sinks) AND when the
+        // plugin is removed (the cleanup). stop() is idempotent. Only THIS
+        // pod's buffer is written; other pods flush their own on their own
+        // shutdown.
+        env.registerShutdownHook({
+          name: "flush-log-ingest",
+          run: () => ingest.stop(),
+        });
         env.registerCleanup(ingest.stop);
 
         // Contribute the "logstream" satellite telemetry handler so logs a
@@ -196,7 +296,7 @@ export default createBackendPlugin({
         // the implementation (dependency inversion - see dependencies.md).
         env
           .getExtensionPoint(satelliteCapabilityExtensionPoint)
-          .registerCapability(ingest.satelliteCapabilityHandler, pluginMetadata);
+          .register(ingest.satelliteCapabilityHandler);
 
         // Contribute the telemetry "logs" sink: telemetry sources route their
         // normalized records through the SAME pipeline + stream config the push
@@ -204,7 +304,7 @@ export default createBackendPlugin({
         // identically. Existence + display name resolve straight off the streams
         // table (the push path relies on the source token instead; there is no
         // shared "get stream by id" helper to reuse).
-        env.getExtensionPoint(telemetrySinkExtensionPoint).registerSink(
+        env.getExtensionPoint(telemetrySinkExtensionPoint).register(
           createLogstreamTelemetrySink({
             resolveStream: async (streamId) => {
               const [row] = await db
@@ -250,21 +350,23 @@ export default createBackendPlugin({
             auth,
             logger,
           }),
-          pluginMetadata,
         );
 
-        registerApi({
+        const { removeSystemLinks } = registerApi({
           rpc,
           db,
           storage,
           signalService,
           logger,
-          resourceResolverRegistry,
+          registration: logstreamRegistration,
           ingestCounters: getIngestCounters,
           rpcClient,
           sourceLifecycle,
           eventBus,
           internalUrl: process.env.INTERNAL_URL || "http://localhost:3000",
+          onStreamDeleted: async ({ streamId }) => {
+            await spikeProblems.deleteForSubject({ streamId });
+          },
         });
 
         // Mute / unmute a pattern for alerting (propose/apply, `mutate`).
@@ -272,17 +374,55 @@ export default createBackendPlugin({
         // `muteForHours` instead of an absolute timestamp.
         env
           .getExtensionPoint(aiToolExtensionPoint)
-          .registerTool(createSetPatternMutedTool(), pluginMetadata);
+          .register(createSetPatternMutedTool());
 
-        startMaintenance = health.startMaintenance;
 
         logger.debug("✅ Logstream backend init complete.");
+        return {
+          removeSystemLinks,
+          maintenanceJobs: health.maintenanceJobs,
+        };
       },
 
-      afterPluginsReady: async () => {
+      afterPluginsReady: async ({ database, logger, onHook, initResult }) => {
+        const { removeSystemLinks, maintenanceJobs } = initResult;
+        const { onEntityChanged } = env.getExtensionPoint(entityExtensionPoint);
+        const db = database as SafeDatabase<typeof schema>;
+        // A deleted system takes its stream links with it. Work-queue delivery:
+        // exactly one pod cleans per event.
+        onEntityChanged({
+          kind: CATALOG_SYSTEM_ENTITY_KIND,
+          handler: async (change) => {
+            if (change.next !== null) return; // tombstones only
+            const removed = await removeSystemLinks({ systemId: change.id });
+            if (removed) {
+              logger.debug(
+                `logstream: removed ${removed} stream link(s) of deleted system ${change.id}`,
+              );
+            }
+          },
+          delivery: {
+            mode: "work-queue",
+            workerGroup: "logstream-system-cleanup",
+          },
+        });
+        // A deleted catalog environment must not linger on streams as a
+        // dangling id. Work-queue mode: exactly one pod clears per event.
+        onHook(
+          catalogHooks.environmentDeleted,
+          async ({ environmentId }) => {
+            const cleared = await clearDeletedEnvironment({ db, environmentId });
+            if (cleared > 0) {
+              logger.info(
+                `logstream: cleared deleted environment ${environmentId} from ${cleared} stream(s)`,
+              );
+            }
+          },
+          { mode: "work-queue", workerGroup: "logstream-environment-cleanup" },
+        );
         // Phase 3: every plugin's router is now registered, so the retention
         // pass's cross-plugin reference resolution cannot 404.
-        await startMaintenance?.();
+        for (const job of maintenanceJobs) env.registerJob(job);
       },
     });
   },

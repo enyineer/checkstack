@@ -1,5 +1,9 @@
 import { useEffect, useState } from "react";
-import { usePluginClient } from "@checkstack/frontend-api";
+import {
+  readyData,
+  usePluginClient,
+  type ReadState,
+} from "@checkstack/frontend-api";
 import {
   Button,
   Input,
@@ -19,11 +23,45 @@ import {
   METRIC_AGGREGATION_LABELS,
   maxEditableLabelFilters,
   type MetricQuery,
-} from "./metric-data-source.logic";
+} from "@checkstack/metricstream-common";
 
 /** Radix Select forbids an empty item value; this stands in for "none". */
 const NONE = "__none__";
 const PICKER_LIMIT = 200;
+
+/**
+ * The stream picker's placeholder for each read state: a failed or denied read
+ * never reads as "No streams linked to this system", and a list filtered to
+ * the caller's grants says "you can see".
+ */
+export function streamPlaceholder({
+  read,
+  count,
+}: {
+  read: ReadState<unknown>;
+  count: number;
+}): string {
+  switch (read.state) {
+    case "loading": {
+      return "Loading streams...";
+    }
+    case "error": {
+      return "Streams could not be loaded";
+    }
+    case "denied": {
+      return "You cannot read this system's streams";
+    }
+    case "idle": {
+      return "Select a stream";
+    }
+    case "ready": {
+      if (count > 0) return "Select a stream";
+      return read.scope === "visible"
+        ? "No linked streams you can see"
+        : "No streams linked to this system";
+    }
+  }
+}
 
 /**
  * Compact query editor of the `metricstream.metric` data source: stream (scoped
@@ -37,9 +75,9 @@ export function MetricQueryEditor({
   const client = usePluginClient(MetricstreamApi);
   const patch = (next: Partial<MetricQuery>) => onChange({ ...query, ...next });
 
-  const { data: streamsData, isLoading: streamsLoading } =
-    client.listStreamsForSystem.useQuery({ systemId });
-  const streams = streamsData?.streams ?? [];
+  const streamsRead = client.listStreamsForSystem.useGatedQuery({ systemId });
+  // Picker options; the placeholder below names every non-ready state.
+  const streams = readyData(streamsRead)?.streams ?? [];
 
   // Auto-select the first stream for a fresh query - most systems link exactly
   // one stream. A stored selection is never overwritten.
@@ -51,20 +89,25 @@ export function MetricQueryEditor({
 
   const [search, setSearch] = useState("");
   const debouncedSearch = useDebouncedValue(search, 250);
-  const { data: namesData } = client.listMetricNames.useQuery(
-    {
-      streamId: query.streamId,
-      query: debouncedSearch.trim() || undefined,
-      limit: PICKER_LIMIT,
-    },
-    { enabled: !!query.streamId },
+  // Picker options (a failed read just offers no names to pick).
+  const namesData = readyData(
+    client.listMetricNames.useGatedQuery(
+      {
+        streamId: query.streamId,
+        query: debouncedSearch.trim() || undefined,
+        limit: PICKER_LIMIT,
+      },
+      { enabled: !!query.streamId },
+    ),
   );
   const names = namesData?.names ?? [];
   const selectedInfo = names.find((n) => n.name === query.metricName);
 
-  const { data: keysData } = client.listLabelKeys.useQuery(
-    { streamId: query.streamId, metricName: query.metricName },
-    { enabled: !!query.streamId && !!query.metricName },
+  const keysData = readyData(
+    client.listLabelKeys.useGatedQuery(
+      { streamId: query.streamId, metricName: query.metricName },
+      { enabled: !!query.streamId && !!query.metricName },
+    ),
   );
   const labelKeys = keysData?.keys ?? [];
 
@@ -92,13 +135,10 @@ export function MetricQueryEditor({
           >
             <SelectTrigger className="h-9">
               <SelectValue
-                placeholder={
-                  streamsLoading
-                    ? "Loading streams..."
-                    : streams.length === 0
-                      ? "No streams linked to this system"
-                      : "Select a stream"
-                }
+                placeholder={streamPlaceholder({
+                  read: streamsRead,
+                  count: streams.length,
+                })}
               />
             </SelectTrigger>
             <SelectContent>
@@ -199,7 +239,7 @@ export function MetricQueryEditor({
         ))}
         <Button
           type="button"
-          variant="outline"
+          variant="secondary"
           size="sm"
           disabled={
             !query.metricName || query.labelFilters.length >= maxFilters
@@ -277,9 +317,11 @@ function LabelFilterRow({
   onRemove: () => void;
 }) {
   const client = usePluginClient(MetricstreamApi);
-  const { data: valuesData } = client.listLabelValues.useQuery(
-    { streamId, metricName, key: filter.key, limit: PICKER_LIMIT },
-    { enabled: !!streamId && !!metricName && !!filter.key },
+  const valuesData = readyData(
+    client.listLabelValues.useGatedQuery(
+      { streamId, metricName, key: filter.key, limit: PICKER_LIMIT },
+      { enabled: !!streamId && !!metricName && !!filter.key },
+    ),
   );
   const values = valuesData?.values ?? [];
 

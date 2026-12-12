@@ -1,0 +1,40 @@
+import React from "react";
+import { Link } from "react-router";
+import type { SystemTabEmptyState as SystemTabEmptyStateModel } from "@checkstack/catalog-common";
+import { Button, EmptyState } from "@checkstack/ui";
+import type { ReportedAction } from "./systemActions.logic";
+
+/**
+ * The shared "add the first X" empty state of a configurable hub tab. The
+ * call to action is the reported `SystemActionsSlot` entry the tab named
+ * (`emptyState.action`): visible only when its own access gate allows it, so
+ * a manager who may not create the thing sees the explanation alone.
+ */
+export const SystemTabEmptyState: React.FC<{
+  emptyState: SystemTabEmptyStateModel;
+  action: ReportedAction | undefined;
+  onSelectAction: (id: string) => void;
+}> = ({ emptyState, action, onSelectAction }) => {
+  const state = action?.state;
+  const usable = state?.visible && !state.disabledReason ? state : undefined;
+  return (
+    <EmptyState
+      title={emptyState.title}
+      description={emptyState.description}
+      data-testid="system-tab-empty-state"
+      actions={
+        action && usable ? (
+          usable.href ? (
+            <Button asChild size="sm">
+              <Link to={usable.href}>{usable.label}</Link>
+            </Button>
+          ) : (
+            <Button size="sm" onClick={() => onSelectAction(action.id)}>
+              {usable.label}
+            </Button>
+          )
+        ) : undefined
+      }
+    />
+  );
+};

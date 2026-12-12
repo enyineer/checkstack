@@ -1,14 +1,14 @@
 ---
 title: Alert on an error rate from Prometheus counters
-description: Build a Metric Window ratio check that alerts on 5xx / all requests, saturation, or mean latency instead of absolute thresholds.
+description: Build a Metric window ratio check that alerts on 5xx / all requests, saturation, or mean latency instead of absolute thresholds.
 ---
 
 Absolute thresholds on counters need retuning whenever traffic changes: 3 errors out of 50 requests and 3 out of 50,000 look the same. A **ratio** check divides one metric selection by another over the same window, so you alert on the error rate itself. This guide builds a 5xx error-rate check from Traefik's `traefik_service_requests_total` counter, then shows the same pattern for saturation and mean latency. It assumes Traefik's metrics already flow into a [metric stream](/checkstack/user-guide/concepts/metric-streams/) (see [Ship metrics to a stream](/checkstack/user-guide/guides/ship-metrics/)).
 
 ## Create the check
 
-1. Open the system the check belongs to and add a health check of type **Metric Stream**. Pick your stream under **General**.
-2. Add a **Metric Window** check item.
+1. Open the system the check belongs to, open the menu in its header and choose **Add health check** (or open **Monitors > Health checks** and click **New health check**), then pick the **Metric stream** type under **What to check** (**More types** lists every type). Pick your stream in the type's settings.
+2. Under **What to check**, select **Also check** and choose **Metric window**.
 3. Set the **numerator**, the requests you count as failures:
    - **Metric name**: `traefik_service_requests_total`
    - **Label filters**: `code` = `502` (add more check items for `500` and `504`, or filter on another label your exporter sets for the status class)
@@ -17,7 +17,7 @@ Absolute thresholds on counters need retuning whenever traffic changes: 3 errors
    - **Numerator field** and **Denominator field**: `increase`
    - **Min denominator**: `20`
 5. Set **Window seconds** to `300` so each run looks at the last five whole minutes.
-6. Add the assertion `ratio` **less than** `0.02` (2%) and save.
+6. In the **Rules** section, add the rule `ratio` **less than** `0.02` (2%) and save.
 
 The same check as configuration, for GitOps or the `healthcheck_propose` tool:
 

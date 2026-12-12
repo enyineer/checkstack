@@ -16,8 +16,8 @@ import type { Page } from "@playwright/test";
  * because no spec mutates the default in-memory cache provider.
  *
  * The cache plugin contributes NO routes of its own: it registers a "Cache"
- * tab into the Infrastructure Settings page (`InfrastructureTabsSlot`), served
- * at `/infrastructure/config`. The page renders a left vertical nav of tab
+ * section into the Settings > Queue and cache page (by page id), served
+ * at `/settings/queue-and-cache`. The page renders a left vertical nav of tab
  * buttons; "Cache" has `order: 20`, so it is not the default-selected tab and
  * must be clicked to reveal its body.
  *
@@ -35,30 +35,33 @@ test.describe.configure({ mode: "serial" });
 const NAV_TIMEOUT = 30_000;
 
 /**
- * Open the Infrastructure Settings page and activate the Cache tab. The tab
+ * Open Settings > Queue and cache on the Cache section. The tab
  * bar is a column of plain `<button>`s labelled by the contributing plugin;
  * "Cache" is contributed by the cache plugin.
  */
 async function gotoCacheTab(page: Page): Promise<void> {
-  await page.goto("/infrastructure/config", { timeout: NAV_TIMEOUT });
+  await page.goto("/settings/queue-and-cache/cache", { timeout: NAV_TIMEOUT });
   await expect(
-    page.getByRole("heading", { name: "Infrastructure Settings" }),
+    page.getByRole("heading", { name: "Queue and cache" }),
   ).toBeVisible({ timeout: NAV_TIMEOUT });
-  await page.getByRole("button", { name: "Cache", exact: true }).click();
+  // The URL selects the Cache section; no tab click needed.
 }
 
 test.describe("Cache admin", () => {
-  test("Infrastructure page exposes the Cache tab", async ({ page }) => {
-    await page.goto("/infrastructure/config", { timeout: NAV_TIMEOUT });
+  test("Queue and cache page exposes the Cache tab", async ({ page }) => {
+    await page.goto("/settings/queue-and-cache", { timeout: NAV_TIMEOUT });
 
     // PageLayout renders the shell heading.
     await expect(
-      page.getByRole("heading", { name: "Infrastructure Settings" }),
+      page.getByRole("heading", { name: "Queue and cache" }),
     ).toBeVisible({ timeout: NAV_TIMEOUT });
 
-    // The cache plugin contributes a left-nav tab button labelled "Cache".
+    // The cache plugin contributes a section tab labelled "Cache".
     await expect(
-      page.getByRole("button", { name: "Cache", exact: true }),
+      page
+        .getByRole("tablist", { name: "Tabs" })
+        .first()
+        .getByRole("tab", { name: "Cache", exact: true }),
     ).toBeVisible();
   });
 
@@ -69,7 +72,7 @@ test.describe("Cache admin", () => {
 
     // The Runtime card heading.
     await expect(
-      page.getByRole("heading", { name: "Cache Runtime" }),
+      page.getByRole("heading", { name: "Cache runtime" }),
     ).toBeVisible();
 
     // The four always-present stat tiles (labels are static; their values are
@@ -122,10 +125,10 @@ test.describe("Cache admin", () => {
 
     // The Configuration card heading and its static info card.
     await expect(
-      page.getByRole("heading", { name: "Cache Configuration" }),
+      page.getByRole("heading", { name: "Cache configuration" }),
     ).toBeVisible();
     await expect(
-      page.getByRole("heading", { name: "Cache Usage" }),
+      page.getByRole("heading", { name: "Cache usage" }),
     ).toBeVisible();
 
     // The default in-memory backend surfaces its warning alert.
@@ -134,8 +137,8 @@ test.describe("Cache admin", () => {
     ).toBeVisible();
 
     // The always-present save control. Admin has manage access, so it is
-    // enabled (label is "Save Configuration" when idle).
-    const save = page.getByRole("button", { name: "Save Configuration" });
+    // enabled (label is "Save configuration" when idle).
+    const save = page.getByRole("button", { name: "Save configuration" });
     await expect(save).toBeVisible();
     await expect(save).toBeEnabled();
   });

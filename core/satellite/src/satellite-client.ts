@@ -11,8 +11,11 @@ import type {
   ScriptPackageSyncStateMessage,
   TelemetryBatchMessage,
   TelemetryAckMessage,
+  TestRunMessage,
+  TestResultMessage,
 } from "@checkstack/satellite-common";
 import type { SandboxPolicy } from "@checkstack/backend-api";
+import { countLabel } from "@checkstack/common";
 import { ResultBuffer } from "./result-buffer";
 
 interface ManifestEntryWire {
@@ -57,6 +60,11 @@ interface SatelliteClientConfig {
   onTelemetryAck?: (ack: TelemetryAckMessage) => void;
   /** Called when the core pushes a capability's configuration. */
   onCapabilityConfig?: (input: { kind: string; payload: unknown }) => void;
+  /**
+   * Called when the core asks for an ad-hoc test run ("Test now"). Answer with
+   * {@link SatelliteClient.sendTestResult} and the same `correlationId`.
+   */
+  onTestRun?: (message: TestRunMessage) => void;
   logger?: {
     info: (msg: string) => void;
     warn: (msg: string) => void;
@@ -362,6 +370,14 @@ export class SatelliteClient {
     this.sendMessage(msg);
   }
 
+  /**
+   * Answer a `test_run`. Never buffered: a test result is only useful to the
+   * request still waiting for it, so a disconnected send is dropped.
+   */
+  sendTestResult(message: TestResultMessage): void {
+    this.sendMessage(message);
+  }
+
   /** Forward a fire-and-forget capability status update to the core. */
   sendCapabilityStatus(input: { kind: string; payload: unknown }): void {
     this.sendMessage({
@@ -390,7 +406,7 @@ export class SatelliteClient {
     switch (msg.type) {
       case "authenticated": {
         this.config.logger?.info(
-          `Authenticated as ${msg.satelliteId}, received ${msg.assignments.length} assignments`,
+          `Authenticated as ${msg.satelliteId}, received ${countLabel({ count: msg.assignments.length, singular: "assignment" })}`,
         );
         this.connected = true;
         this.reconnectAttempt = 0;
@@ -423,7 +439,7 @@ export class SatelliteClient {
 
       case "config_updated": {
         this.config.logger?.info(
-          `Config updated: ${msg.assignments.length} assignments`,
+          `Config updated: ${countLabel({ count: msg.assignments.length, singular: "assignment" })}`,
         );
         this.config.onAssignments(msg.assignments);
         if (msg.scriptPackagesLockfileHash !== undefined) {
@@ -480,6 +496,11 @@ export class SatelliteClient {
         } else {
           pending.resolve(msg.env);
         }
+        break;
+      }
+
+      case "test_run": {
+        this.config.onTestRun?.(msg);
         break;
       }
 

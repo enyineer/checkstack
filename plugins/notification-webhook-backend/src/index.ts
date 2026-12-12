@@ -1,12 +1,13 @@
 import { z } from "zod";
+import { field } from "@checkstack/common";
 import {
   createBackendPlugin,
   configString,
-  configNumber,
   Versioned,
   type NotificationStrategy,
   type NotificationSendContext,
   type NotificationDeliveryResult,
+  secret,
 } from "@checkstack/backend-api";
 import {
   notificationStrategyExtensionPoint,
@@ -25,11 +26,17 @@ import { buildSignatureHeaders } from "./signing";
 
 /** Admin-global config: just the request timeout (no shared credentials). */
 const webhookConfigSchemaV1 = z.object({
-  timeoutSeconds: configNumber({})
-    .min(1)
-    .max(60)
-    .default(10)
-    .describe("Request timeout in seconds"),
+  timeoutSeconds: field
+    .duration({
+      label: "Request timeout",
+      description: "How long to wait for the receiver (stored in seconds)",
+      storedAs: "s",
+      integer: true,
+      presets: ["5s", "10s", "30s", "1m"],
+      min: "1s",
+      max: "1m",
+    })
+    .default(10),
 });
 
 type WebhookConfig = z.infer<typeof webhookConfigSchemaV1>;
@@ -38,8 +45,10 @@ type WebhookConfig = z.infer<typeof webhookConfigSchemaV1>;
 const webhookUserConfigSchemaV1 = z.object({
   url: configString({})
     .url()
+    .max(2048)
     .describe("Webhook URL to POST notifications to (https recommended)"),
-  signingSecret: configString({ "x-secret": true })
+  signingSecret: secret()
+    .max(1024)
     .optional()
     .describe(
       "Optional shared secret. When set, requests carry an HMAC-SHA256 signature header so your receiver can verify authenticity.",
@@ -92,10 +101,10 @@ function createWebhookStrategy({
   egress = {},
 }: {
   egress?: WebhookEgressOptions;
-} = {}): NotificationStrategy<WebhookConfig, WebhookUserConfig> {
+} = {}): NotificationStrategy<WebhookConfig, WebhookUserConfig, undefined, WebhookUserConfig> {
   return {
     id: "webhook",
-    displayName: "Webhook",
+    label: "Webhook",
     description: "POST notifications as JSON to a user-supplied URL",
     icon: "Webhook",
 
@@ -113,6 +122,23 @@ function createWebhookStrategy({
 
     adminInstructions,
     userInstructions,
+
+    // A team can point its alerts at a shared endpoint (same fields as a
+    // person's webhook; `send` reads them from `userConfig`).
+    team: {
+      address: new Versioned({ version: 1, schema: webhookUserConfigSchemaV1 }),
+      describe: ({ address }) => {
+        // The path carries the token: show only the host.
+        try {
+          return new URL(address.url).host;
+        } catch {
+          return "(invalid URL)";
+        }
+      },
+      toRecipient: ({ address }) => ({ contact: address.url, userConfig: address }),
+      instructions:
+        "Enter the URL of the endpoint that should receive the team's alerts as JSON. A verification code is POSTed there first; read it from the request body.",
+    },
 
     async send(
       context: NotificationSendContext<WebhookConfig, WebhookUserConfig>,
@@ -185,10 +211,15 @@ export default createBackendPlugin({
   metadata: pluginMetadata,
 
   register(env) {
-    const extensionPoint = env.getExtensionPoint(
-      notificationStrategyExtensionPoint,
-    );
-    extensionPoint.addStrategy(webhookStrategy, pluginMetadata);
+    env.registerInit({
+      deps: {},
+      init: async () => {
+        const extensionPoint = env.getExtensionPoint(
+          notificationStrategyExtensionPoint,
+        );
+        extensionPoint.register(webhookStrategy);
+      },
+    });
   },
 });
 

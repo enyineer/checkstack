@@ -1,9 +1,15 @@
 import React, { useMemo } from "react";
-import { usePluginClient, type SlotContext } from "@checkstack/frontend-api";
-import { SystemStateBadgesSlot } from "@checkstack/catalog-common";
+import {
+  readyData,
+  usePluginClient,
+  type SlotContext,
+} from "@checkstack/frontend-api";
+import {
+  SystemStateBadgesSlot,
+  systemBadgeOrderClass,
+} from "@checkstack/catalog-common";
 import { AnomalyApi } from "@checkstack/anomaly-common";
 import { StatusBadge } from "@checkstack/ui";
-import { ChartSpline } from "lucide-react";
 import { useAnomalyBadgeDataOptional } from "./AnomalyBadgeDataProvider";
 
 type Props = SlotContext<typeof SystemStateBadgesSlot>;
@@ -26,24 +32,26 @@ export const SystemAnomalyBadge: React.FC<Props> = ({ system }) => {
 
   // Fallback queries only when no bulk provider is present. Disabled (no live
   // observer created) on surfaces that install the provider.
-  const { data: confirmedAnomalies = [] } = anomalyClient.getAnomalies.useQuery(
+  // A badge is an additive marker: a failed or denied read shows no badge.
+  const confirmedRead = anomalyClient.getAnomalies.useGatedQuery(
     { state: "anomaly", limit: 500 },
     { staleTime: 30_000, enabled: !badgeCtx },
   );
-  const { data: suspiciousAnomalies = [] } =
-    anomalyClient.getAnomalies.useQuery(
-      { state: "suspicious", limit: 500 },
-      { staleTime: 30_000, enabled: !badgeCtx },
-    );
+  const suspiciousRead = anomalyClient.getAnomalies.useGatedQuery(
+    { state: "suspicious", limit: 500 },
+    { staleTime: 30_000, enabled: !badgeCtx },
+  );
+  const confirmedAnomalies = readyData(confirmedRead);
+  const suspiciousAnomalies = readyData(suspiciousRead);
 
   // Worst state for this system: from the provider's O(1) lookup when present,
   // else scan the (deduped) fallback results.
   const systemState = useMemo(() => {
     if (badgeCtx) return badgeCtx.getSystemState(system?.id ?? "");
-    if (confirmedAnomalies.some((a) => a.systemId === system?.id)) {
+    if (confirmedAnomalies?.some((a) => a.systemId === system?.id)) {
       return "anomaly" as const;
     }
-    if (suspiciousAnomalies.some((a) => a.systemId === system?.id)) {
+    if (suspiciousAnomalies?.some((a) => a.systemId === system?.id)) {
       return "suspicious" as const;
     }
     return;
@@ -52,8 +60,22 @@ export const SystemAnomalyBadge: React.FC<Props> = ({ system }) => {
   if (!systemState) return <></>;
 
   if (systemState === "anomaly") {
-    return <StatusBadge tone="warn" icon={ChartSpline} label="Anomaly detected" />;
+    return (
+      <StatusBadge
+        status="degraded"
+        size="sm"
+        label="Anomaly detected"
+        className={systemBadgeOrderClass({ status: "degraded" })}
+      />
+    );
   }
 
-  return <StatusBadge tone="info" icon={ChartSpline} label="Suspicious behaviour" />;
+  return (
+    <StatusBadge
+      status="neutral"
+      size="sm"
+      label="Suspicious behaviour"
+      className={systemBadgeOrderClass({ status: "neutral" })}
+    />
+  );
 };

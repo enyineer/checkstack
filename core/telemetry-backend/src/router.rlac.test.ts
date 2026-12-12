@@ -1,6 +1,8 @@
 import { describe, it, expect, mock } from "bun:test";
 import { call } from "@orpc/server";
-import { createMockRpcContext, type RpcContext } from "@checkstack/backend-api";
+import { type RpcContext } from "@checkstack/backend-api";
+import { filterIdsByReadScope } from "@checkstack/common";
+import { createMockRpcContext } from "@checkstack/test-utils-backend";
 import type { TelemetrySource } from "@checkstack/telemetry-common";
 import { createTelemetryRouter } from "./router";
 import type { TelemetryService } from "./service";
@@ -47,7 +49,12 @@ function stubService(overrides: Partial<TelemetryService> = {}): TelemetryServic
     updateSource: notImplemented("updateSource") as TelemetryService["updateSource"],
     deleteSource: async () => {},
     getSource: async ({ id }) => source(id),
-    listSources: async () => ({ sources: [source("src-1"), source("src-2")] }),
+    listSources: async ({ scope } = {}) => ({
+      sources: filterIdsByReadScope({
+        scope: scope ?? { kind: "all", except: [] },
+        ids: ["src-1", "src-2"],
+      }).map((id) => source(id)),
+    }),
     listBindableStreams: async () => ({ streams: [] }),
     rotateWebhookSecret: async ({ id }) => ({
       path: `/api/telemetry/hooks/${id}`,
@@ -83,6 +90,10 @@ function grantAuth(grantedIds: string[]): Partial<RpcContext> {
           objectIds.filter((id) => granted.has(id)),
       ),
       hasAnyTypeGrant: mock(async () => ({ hasGrant: granted.size > 0 })),
+      resolveReadScope: mock(async () => ({
+        kind: "ids" as const,
+        ids: [...granted],
+      })),
     } as unknown as RpcContext["auth"],
   };
 }
@@ -114,7 +125,7 @@ describe("getSource (idParam)", () => {
   });
 });
 
-describe("listSources (listKey) partitioning", () => {
+describe("listSources (listFilter) partitioning", () => {
   it("a team-scoped caller sees ONLY sources their team is granted", async () => {
     const context = createMockRpcContext({ user: teamUser, ...grantAuth(["src-1"]) });
     const result = await call(buildRouter().listSources, {}, { context });
@@ -122,25 +133,68 @@ describe("listSources (listKey) partitioning", () => {
   });
 });
 
-describe("update / delete / rotate gated on manage (idParam)", () => {
+describe("update / delete gated on manage (idParam)", () => {
   it("denies an ungranted id", async () => {
     const context = () => createMockRpcContext({ user: teamUser, ...grantAuth([]) });
     await expect(
       call(buildRouter().deleteSource, { id: "src-1" }, { context: context() }),
     ).rejects.toThrow(/FORBIDDEN|Access denied/i);
+  });
+});
+
+describe("rotating an ingest credential is an admin, global rule", () => {
+  const CREDENTIAL_RULE = "telemetry.source-credential.manage";
+  const credentialHolder = {
+    type: "user" as const,
+    id: "credential-holder",
+    accessRules: [CREDENTIAL_RULE],
+  };
+
+  it("denies a team that owns the source (a manage grant on the instance is not enough)", async () => {
+    const context = () =>
+      createMockRpcContext({ user: teamUser, ...grantAuth(["src-1"]) });
     await expect(
       call(buildRouter().rotateWebhookSecret, { id: "src-1" }, { context: context() }),
-    ).rejects.toThrow(/FORBIDDEN|Access denied/i);
+    ).rejects.toThrow(/FORBIDDEN|Missing access/i);
+    await expect(
+      call(buildRouter().rotatePushToken, { id: "src-1" }, { context: context() }),
+    ).rejects.toThrow(/FORBIDDEN|Missing access/i);
   });
 
-  it("allows a manage grant on the instance", async () => {
-    const context = createMockRpcContext({ user: teamUser, ...grantAuth(["src-1"]) });
-    const result = await call(
+  it("denies a global source manager who lacks the credential rule", async () => {
+    const manager = {
+      type: "user" as const,
+      id: "manager",
+      accessRules: [MANAGE_RULE],
+    };
+    const context = createMockRpcContext({
+      user: manager,
+      pluginMetadata: { pluginId: "telemetry" },
+      ...grantAuth([]),
+    });
+    await expect(
+      call(buildRouter().rotatePushToken, { id: "src-1" }, { context }),
+    ).rejects.toThrow(/FORBIDDEN|Missing access/i);
+  });
+
+  it("allows the credential rule holder", async () => {
+    const context = createMockRpcContext({
+      user: credentialHolder,
+      pluginMetadata: { pluginId: "telemetry" },
+      ...grantAuth([]),
+    });
+    const webhook = await call(
       buildRouter().rotateWebhookSecret,
       { id: "src-1" },
       { context },
     );
-    expect(result.secret).toBe("ckwh_secret");
+    expect(webhook.secret).toBe("ckwh_secret");
+    const push = await call(
+      buildRouter().rotatePushToken,
+      { id: "src-1" },
+      { context },
+    );
+    expect(push.token).toBe("ckpush_secret");
   });
 });
 

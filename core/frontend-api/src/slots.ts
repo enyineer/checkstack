@@ -1,4 +1,11 @@
 import type React from "react";
+import type {
+  AccessRule,
+  Gate,
+  IaNodeId,
+  StatusKind,
+  Text,
+} from "@checkstack/common";
 
 /**
  * A type-safe slot definition that can be exported from plugin common packages.
@@ -12,6 +19,12 @@ import type React from "react";
 export interface SlotDefinition<TContext = undefined, TMetadata = undefined> {
   /** Unique slot identifier, recommended format: "plugin-name.area.purpose" */
   readonly id: string;
+  /**
+   * Per-row slots only: the values that decide whether a filler must re-render
+   * (see {@link CreateSlotOptions.contextKey}). Declared as a method so slots
+   * of different context types stay assignable to `SlotDefinition<unknown>`.
+   */
+  contextKey?(context: TContext): readonly unknown[];
   /** Phantom type for context type inference - do not use directly */
   readonly _contextType?: TContext;
   /** Phantom type for metadata type inference - do not use directly */
@@ -23,8 +36,8 @@ export interface SlotDefinition<TContext = undefined, TMetadata = undefined> {
  *
  * @example
  * // Render-only slot (no metadata)
- * export const SystemDetailsSlot = createSlot<{ systemId: string }>(
- *   "catalog.system.details"
+ * export const MyPanelSlot = createSlot<{ systemId: string }>(
+ *   "my-plugin.panel"
  * );
  *
  * @example
@@ -32,8 +45,8 @@ export interface SlotDefinition<TContext = undefined, TMetadata = undefined> {
  * interface InfrastructureTabMetadata {
  *   label: string;
  *   icon: React.ComponentType<{ className?: string }>;
- *   readAccess: AccessRule;
- *   manageAccess: AccessRule;
+ *   // A serializable Gate, never a bare AccessRule (see CreateSlotArgs).
+ *   gate: Gate;
  *   order?: number;
  * }
  * export const InfrastructureTabsSlot = createSlot<
@@ -42,9 +55,93 @@ export interface SlotDefinition<TContext = undefined, TMetadata = undefined> {
  * >("infrastructure.tabs");
  */
 export function createSlot<TContext = undefined, TMetadata = undefined>(
-  id: string
+  id: string,
+  ...options: CreateSlotArgs<TContext, TMetadata>
+): SlotDefinition<TContext, TMetadata>;
+export function createSlot<TContext, TMetadata>(
+  id: string,
+  options: CreateSlotOptions<TContext> = {},
 ): SlotDefinition<TContext, TMetadata> {
-  return { id } as SlotDefinition<TContext, TMetadata>;
+  return {
+    id,
+    ...(options.contextKey ? { contextKey: options.contextKey } : {}),
+  } as SlotDefinition<TContext, TMetadata>;
+}
+
+type IsAnyType<T> = 0 extends 1 & T ? true : false;
+type GuardDepth = readonly unknown[];
+
+/**
+ * True when `T` carries a bare {@link AccessRule} anywhere a consumer could
+ * read it: a property, an array element or the return value of a function
+ * property, a few levels deep. A {@link Gate} is the one allowed carrier of
+ * rules (it is evaluated by `evaluateGate`, team-aware), so the walk stops at
+ * a gate.
+ */
+export type CarriesBareAccessRule<
+  T,
+  Depth extends GuardDepth = [],
+> = Depth["length"] extends 5
+  ? false
+  : IsAnyType<T> extends true
+    ? false
+    : T extends Gate
+      ? false
+      : T extends AccessRule
+        ? true
+        : T extends (...args: never[]) => infer R
+          ? CarriesBareAccessRule<R, [...Depth, 0]>
+          : T extends readonly (infer E)[]
+            ? CarriesBareAccessRule<E, [...Depth, 0]>
+            : T extends object
+              ? true extends {
+                  [K in keyof T]-?: CarriesBareAccessRule<T[K], [...Depth, 0]>;
+                }[keyof T]
+                ? true
+                : false
+              : false;
+
+/**
+ * The arguments after `id` of `createSlot`: slot metadata gates with a
+ * serializable {@link Gate} (`gate?: Gate`, evaluated with `useGateAccess` /
+ * `evaluateGate`), never with a bare `AccessRule`. A bare rule is checked
+ * against global rules only and silently hides the surface from team-scoped
+ * callers the target route admits (`.claude/rules/rlac.md`), so metadata that
+ * carries one turns the arguments into an unsatisfiable error tuple: the
+ * `createSlot` call does not compile.
+ */
+export type CreateSlotArgs<TContext, TMetadata> =
+  true extends CarriesBareAccessRule<TMetadata>
+    ? [
+        slotMetadataError: "Slot metadata must gate with `gate: Gate`, not a bare AccessRule",
+        never,
+      ]
+    : [options?: CreateSlotOptions<TContext>];
+
+/** Options of {@link createSlot}. */
+export interface CreateSlotOptions<TContext> {
+  /**
+   * Declare this on a slot mounted PER ROW of a list or table (every visible
+   * row hosts every registered filler, so a wasted render is multiplied by rows
+   * x fillers). Return the values a filler's output depends on: an array of
+   * primitives and referentially stable values (the row's id, the version of
+   * its record, a memoized list). `ExtensionSlot` re-renders the fillers only
+   * when an entry changes (`Object.is`), instead of comparing every context
+   * value, so a context that carries a fresh object for the same row (a
+   * refetched record) no longer re-renders the row.
+   *
+   * Everything a filler reads from the context must be reflected in the key;
+   * a value missing from it goes stale. Slots without a key compare their
+   * context values shallowly, and in development `ExtensionSlot` warns once per
+   * slot when a context value is rebuilt on every render.
+   *
+   * @example
+   * createSlot<{ system: System; resolvedStatus?: StatusKind }>(
+   *   "plugin.catalog.system-state-badges",
+   *   { contextKey: ({ system, resolvedStatus }) => [system.id, String(system.updatedAt), resolvedStatus] },
+   * );
+   */
+  contextKey?: (context: TContext) => readonly unknown[];
 }
 
 /**
@@ -69,24 +166,307 @@ export const DashboardSlot = createSlot<undefined, DashboardSectionMetadata>(
  */
 export interface DashboardSectionMetadata {
   priority?: number;
-  title?: string;
-  description?: string;
+  title?: Text;
+  description?: Text;
   icon?: React.ComponentType<{ className?: string }>;
   defaultSize?: { w: number; h: number };
 }
 
-/**
- * Replaces the platform's home page (`/`). When a plugin fills this slot, the
- * FIRST registered extension renders the home route instead of the stacked
- * {@link DashboardSlot} sections - e.g. the dashboards plugin renders a
- * configurable home dashboard composed of those same sections. With no
- * filler, `/` keeps rendering the sections in priority order.
- */
-export const HomePageSlot = createSlot("core.home-page");
+/** Metadata of a {@link HomeSectionSlot} extension. */
+export interface HomeSectionMetadata {
+  /** Stable section id, lowercase, e.g. `triage` or `pinned-dashboards`. */
+  id: string;
+  /**
+   * Position on Home (lower first). The triage list is `0`; the pinned
+   * dashboards are `100`. Leave room between sections for others.
+   */
+  order?: number;
+  /**
+   * The gate a visitor must pass to see this section, evaluated with
+   * `evaluateGate` (team-aware). Sections the visitor fails it for are left
+   * out, so a guest without the triage rule still gets the sections they may
+   * see. Omit it for a section everyone may see.
+   */
+  gate?: Gate;
+  /**
+   * The section renders Home's page header (a `PageLayout` with the page
+   * title, the one h1) and, as the first child under it, the
+   * {@link HomeTopSlot} cards (`<ExtensionSlot slot={HomeTopSlot} />`). When
+   * a visible section sets it, the shell renders neither a title nor the top
+   * cards itself, so the title is always the first thing on the page. With no
+   * such section the shell renders the "Home" title and the cards.
+   */
+  pageTitle?: boolean;
+}
 
-export const NavbarLeftSlot = createSlot("core.layout.navbar.left");
-export const NavbarCenterSlot = createSlot("core.layout.navbar.center");
-export const NavbarRightSlot = createSlot("core.layout.navbar.right");
+/**
+ * A section of the home page (`/`). Home renders EVERY section the visitor
+ * may see, stacked by `order`, under the page title and {@link HomeTopSlot}
+ * (see `pageTitle` for who renders them). The triage plugin
+ * contributes what needs attention (`triage`, order 0); the dashboards plugin
+ * contributes the dashboards the user pinned (`pinned-dashboards`, order 100).
+ * With no section at all, `/` renders the {@link DashboardSlot} sections
+ * stacked.
+ */
+export const HomeSectionSlot = createSlot<undefined, HomeSectionMetadata>(
+  "core.home-section",
+);
+
+/**
+ * Context for {@link AppStatusSlot}: a filler reports the worst status it
+ * knows about (or `undefined` when it has nothing to say / cannot see
+ * anything), keyed by its own source id so several fillers can contribute.
+ */
+export interface AppStatusSlotContext {
+  reportStatus: (sourceId: string, status?: StatusKind) => void;
+}
+
+/**
+ * Headless slot mounted ONCE by the app shell. Domain plugins fill it with a
+ * component that renders nothing and reports "the worst status across what
+ * this user can see"; the shell combines the reports with `worstStatus` and
+ * drives the live favicon from them. The shell stays ignorant of which
+ * domains register (dependency direction: the platform defines the slot,
+ * the owning plugin supplies the data).
+ */
+export const AppStatusSlot = createSlot<AppStatusSlotContext>(
+  "core.layout.app-status",
+);
+
+/**
+ * Headless components mounted ONCE by the app shell (synchronizers, guards,
+ * registrars). They render nothing visible. Use this instead of hiding a
+ * headless component inside a visible slot. Also mounted in kiosk mode.
+ */
+export const ShellHeadlessSlot = createSlot("core.shell.headless");
+
+/** The top bar's search entry (the command palette trigger). */
+export const TopBarSearchSlot = createSlot("core.shell.topbar.search");
+
+/** Metadata of a {@link TopBarScopeSlot} extension. */
+export interface TopBarScopeMetadata {
+  /** Which global scope control the extension renders. */
+  kind: "environment";
+}
+
+/**
+ * Global scope controls the shell cannot own because a domain plugin owns the
+ * data (the environment picker is contributed by the catalog plugin). Shown on
+ * every app page whose route keeps `scope.environment` on (the default).
+ */
+export const TopBarScopeSlot = createSlot<undefined, TopBarScopeMetadata>(
+  "core.shell.topbar.scope",
+);
+
+/** Metadata of a {@link TopBarActionsSlot} extension. */
+export interface TopBarActionsMetadata {
+  /** Fixed position group, left to right: notifications, then account. */
+  position: "notifications" | "account";
+  /** Order within the group (lower first, default 0). */
+  priority?: number;
+}
+
+/** Right-hand top bar actions: notification bell and account menu. */
+export const TopBarActionsSlot = createSlot<undefined, TopBarActionsMetadata>(
+  "core.shell.topbar.actions",
+);
+
+/**
+ * Content rendered at the top of Home (`/`), right under the page title and
+ * above the rest of the page. Used for one-time, dismissable cards such as the
+ * welcome tour. A filler renders nothing when it has nothing to say. The
+ * section that renders Home's title (`pageTitle` in
+ * {@link HomeSectionMetadata}) mounts it; otherwise the shell does.
+ */
+export const HomeTopSlot = createSlot("core.home.top");
+
+/** Metadata of a {@link ShellRightPanelSlot} extension. */
+export interface ShellRightPanelMetadata {
+  /** Stable id; the open panel is kept in the URL as `?panel=<id>`. */
+  id: string;
+  /** Label of the top bar toggle button and the panel heading. */
+  label: Text;
+  /** Keyboard shortcut, e.g. `"mod+j"` (mod = Cmd on macOS, Ctrl elsewhere). */
+  shortcut?: string;
+  /**
+   * Do not render a top bar toggle: the panel is opened from elsewhere (a
+   * menu entry, a card, a link such as `?panel=<id>`). Its shortcut still works.
+   */
+  hideToggle?: boolean;
+  /**
+   * Other URL params the panel owns (e.g. the tour's `chapter`). The shell
+   * keeps an open panel open across navigation and carries these along with
+   * `?panel=`, so a link that leaves them out does not reset the panel.
+   */
+  keepParams?: readonly string[];
+  /**
+   * Gate the panel needs. The shell shows the toggle, registers the shortcut
+   * and mounts the panel only for users who pass it (`useGateAccess`), so
+   * nobody gets a button that opens a "no access" screen.
+   */
+  gate?: Gate;
+}
+
+/** Context of a {@link ShellRightPanelSlot} extension. */
+export interface ShellRightPanelContext {
+  /** Close the panel. */
+  onClose: () => void;
+}
+
+/**
+ * Page-aware right-hand panels (the Assistant). The shell renders a toggle in
+ * the top bar for each registered panel and mounts the open one as a right
+ * column (a sheet on small screens).
+ */
+export const ShellRightPanelSlot = createSlot<
+  ShellRightPanelContext,
+  ShellRightPanelMetadata
+>("core.shell.right-panel");
+
+/** Context of a {@link SidebarTopBandSlot} extension. */
+export interface SidebarTopBandContext {
+  /** `docked` shows full rows; `rail` shows one compact item with a flyout. */
+  mode: "docked" | "rail";
+  /** Called after an entry was clicked (closes the mobile drawer). */
+  onNavigate?: () => void;
+}
+
+/** Metadata of a {@link SidebarTopBandSlot} extension. */
+export interface SidebarTopBandMetadata {
+  priority?: number;
+}
+
+/** The band above the level-1 sidebar entries (Starred and Recent). */
+export const SidebarTopBandSlot = createSlot<
+  SidebarTopBandContext,
+  SidebarTopBandMetadata
+>("core.shell.sidebar.top");
+
+/** Context of an {@link IaBadgeSlot} extension. */
+export interface IaBadgeContext {
+  /** `docked`: a count; `rail`: a small mark with an aria label. */
+  mode: "docked" | "rail";
+}
+
+/** Metadata of an {@link IaBadgeSlot} extension. */
+export interface IaBadgeMetadata {
+  /** The level-1 IA node the badge decorates. */
+  node: IaNodeId;
+}
+
+/**
+ * A live badge on a level-1 sidebar entry (e.g. open incidents). The filler
+ * renders nothing when there is nothing to report.
+ */
+export const IaBadgeSlot = createSlot<IaBadgeContext, IaBadgeMetadata>(
+  "core.shell.ia-badge",
+);
+
+/** Context of a {@link NavItemDecoratorSlot} extension. */
+export interface NavItemDecoratorContext {
+  resourceType: string;
+  resourceId: string;
+  /**
+   * Ids of EVERY Starred / Recent item of this resource type, sorted and
+   * referentially stable between renders. A decorator that needs data per
+   * resource issues ONE bulk read keyed on this list: every row then shares
+   * the same query (deduped) instead of fetching row by row.
+   */
+  siblingIds: readonly string[];
+}
+
+/** Metadata of a {@link NavItemDecoratorSlot} extension. */
+export interface NavItemDecoratorMetadata {
+  /** Qualified resource type the decorator handles, e.g. `catalog.system`. */
+  resourceType: string;
+}
+
+/**
+ * A small decoration (usually a status glyph) before a Starred / Recent entry
+ * that points at a resource. Domain plugins contribute one per resource type
+ * they own, so the navigation plugin never imports a domain package.
+ */
+export const NavItemDecoratorSlot = createSlot<
+  NavItemDecoratorContext,
+  NavItemDecoratorMetadata
+>("core.shell.nav-item.decorator", {
+  // Mounted once per Starred / Recent row: re-render only when the row or the
+  // (referentially stable) sibling list changes.
+  contextKey: ({ resourceType, resourceId, siblingIds }) => [
+    resourceType,
+    resourceId,
+    siblingIds,
+  ],
+});
+
+/**
+ * One row a plugin adds to the command palette. Structurally a subset of
+ * `SearchResult` (`@checkstack/command-common`), which frontend-api cannot
+ * import.
+ */
+export interface PaletteSlotResult {
+  id: string;
+  type: "entity" | "command" | "setting";
+  title: string;
+  subtitle?: string;
+  iconName?: string;
+  category: string;
+  /** Route the palette navigates to when the row is chosen. */
+  route: string;
+}
+
+/** Context of a {@link PaletteResultsSlot} extension. */
+export interface PaletteResultsContext {
+  /** The text typed into the palette (empty right after opening). */
+  query: string;
+  /**
+   * Report the rows this source contributes for the current query (call it
+   * again whenever they change; an empty list clears them). `sourceId` keeps
+   * one source from overwriting another.
+   */
+  onResults: (props: {
+    sourceId: string;
+    results: PaletteSlotResult[];
+  }) => void;
+}
+
+/**
+ * Headless sources of command palette rows that live on the client (the
+ * navigation plugin's Recent items). Mounted only while the palette is open.
+ * Rows from a source come first while the query is empty and after the page
+ * results once the user types.
+ */
+export const PaletteResultsSlot = createSlot<PaletteResultsContext>(
+  "core.shell.palette.results",
+);
+
+/**
+ * Small actions at the end of the shell's breadcrumb row (the navigation
+ * plugin's star toggle). Read the current page via `usePageContext()`.
+ */
+export const BreadcrumbActionsSlot = createSlot("core.shell.breadcrumb.actions");
+
+/** Context of an {@link IaLandingStatSlot} extension. */
+export interface IaLandingStatContext {
+  /** The child route the landing card links to. */
+  routeId: string;
+}
+
+/** Metadata of an {@link IaLandingStatSlot} extension. */
+export interface IaLandingStatMetadata {
+  /** Route ids (from `*-common` route definitions) the stat applies to. */
+  routeIds: string[];
+}
+
+/**
+ * A count on a shell landing page card (`/monitors`, `/explore`), e.g.
+ * "12 health checks". Contribute one only where a cheap read exists; the
+ * filler renders nothing while loading or on error.
+ */
+export const IaLandingStatSlot = createSlot<
+  IaLandingStatContext,
+  IaLandingStatMetadata
+>("core.shell.landing.stat");
 
 /**
  * Context for user menu item slots.

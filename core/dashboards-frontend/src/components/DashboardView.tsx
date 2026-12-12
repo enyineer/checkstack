@@ -9,9 +9,13 @@ import {
   Settings2,
   X,
 } from "lucide-react";
-import { usePluginClient } from "@checkstack/frontend-api";
+import {
+  readyData,
+  useBreadcrumbLabel,
+  usePluginClient,
+} from "@checkstack/frontend-api";
 import { resolveRoute } from "@checkstack/common";
-import { CatalogApi, catalogRoutes } from "@checkstack/catalog-common";
+import { CatalogApi } from "@checkstack/catalog-common";
 import {
   DASHBOARD_MAX_PANELS,
   DASHBOARD_WIDGET_PANEL_TYPE,
@@ -22,7 +26,7 @@ import {
 import {
   Badge,
   Button,
-  ConfirmationModal,
+  useConfirm,
   Dialog,
   DialogContent,
   DialogTitle,
@@ -40,7 +44,7 @@ import {
   newPanelId,
   replacePanel,
 } from "../lib/layout";
-import { widgetPanel } from "../lib/home";
+import { widgetPanel } from "../lib/widget-panels";
 import { readUrlState } from "../lib/url-state";
 import {
   BUILTIN_VISUALIZATION_IDS,
@@ -62,21 +66,22 @@ export interface DashboardViewProps {
   systemName?: string;
   /**
    * `page`: the dashboard's own page (breadcrumbs, full chrome).
-   * `home`: the start page (compact header, no breadcrumbs).
+   * `pinned`: pinned to Home: read-only, the grid only (the Home section
+   *   renders the title and actions), its own time range from the
+   *   dashboard's settings; opening a panel goes to the dashboard's page.
    * `public`: read-only, for visitors of a public dashboard.
+   * `kiosk`: wall mode (`?kiosk`): read-only, title only, no toolbar - the
+   *   time range and refresh come from the URL / global scope.
    */
-  variant: "page" | "home" | "public";
+  variant: "page" | "pinned" | "public" | "kiosk";
   canEdit: boolean;
   saving: boolean;
   /** Persist the draft; resolving leaves edit mode. */
   onSave: (draft: Dashboard) => Promise<void>;
   /** Present when the caller may delete it; called after confirmation. */
   onDelete?: () => void;
-  deleting?: boolean;
-  /** Extra toolbar actions (e.g. the home menu). */
+  /** Extra toolbar actions (e.g. the Home pin menu). */
   extraActions?: React.ReactNode;
-  /** Shown next to the title on the home variant. */
-  titleBadge?: React.ReactNode;
 }
 
 /** The full dashboard: toolbar, grid, panel/widget editors and viewer. */
@@ -88,18 +93,19 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   saving,
   onSave,
   onDelete,
-  deleting,
   extraActions,
-  titleBadge,
 }) => {
-  const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const dataSources = useDataSources();
   const visualizations = useVisualizations();
   const widgets = useDashboardWidgets();
-  const time = useDashboardTime({ defaults: dashboard.settings });
+  const pinned = variant === "pinned";
+  // Several dashboards can be pinned on Home: each keeps its own range.
+  const time = useDashboardTime({ defaults: dashboard.settings, standalone: pinned });
+  const navigate = useNavigate();
   const fetching = useIsFetching() > 0;
-  const canEdit = canEditProp && variant !== "public";
+  const readOnly = variant === "public" || variant === "kiosk" || pinned;
+  const canEdit = canEditProp && !readOnly;
 
   // Edit mode works on a draft copy; view mode renders the saved dashboard.
   const [draft, setDraft] = useState<Dashboard | null>(() =>
@@ -107,14 +113,22 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   );
   const editing = draft !== null && canEdit;
   const current = editing ? draft : dashboard;
+  // The shell's breadcrumb row (IA trail) shows the dashboard's title.
+  useBreadcrumbLabel({
+    routeId: dashboardsRoutes.routes.view.id,
+    label: variant === "page" ? current.title : undefined,
+  });
   const dirty = editing && draft !== dashboard;
   useUnsavedChanges({ isDirty: dirty });
 
   // A global dashboard's queries each pick a system: offer the readable ones.
   const catalogClient = usePluginClient(CatalogApi);
-  const { data: systemsData } = catalogClient.getSystems.useQuery(
-    {},
-    { enabled: editing && dashboard.systemId === null },
+  // Picker options: without ready data a query offers no system to pick.
+  const systemsData = readyData(
+    catalogClient.listSystems.useGatedQuery(
+      {},
+      { enabled: editing && dashboard.systemId === null },
+    ),
   );
   const systems = useMemo(
     () =>
@@ -131,10 +145,27 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   );
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [widgetPickerOpen, setWidgetPickerOpen] = useState(false);
-  const [confirmDelete, setConfirmDelete] = useState(false);
-  const [confirmDiscard, setConfirmDiscard] = useState(false);
+  const confirm = useConfirm();
+  const requestDelete = async () => {
+    const confirmed = await confirm({
+      title: "Delete dashboard?",
+      description: `"${dashboard.title}" and all its panels will be deleted. This cannot be undone.`,
+      confirmLabel: "Delete",
+      variant: "danger",
+    });
+    if (confirmed) onDelete?.();
+  };
+  const requestDiscard = async () => {
+    const confirmed = await confirm({
+      title: "Discard changes?",
+      description: "Your unsaved changes to this dashboard will be lost.",
+      confirmLabel: "Discard",
+      variant: "warning",
+    });
+    if (confirmed) exitEditing();
+  };
 
-  const viewPanelId = readUrlState({ params }).viewPanel;
+  const viewPanelId = pinned ? undefined : readUrlState({ params }).viewPanel;
   const viewPanel =
     current.panels.find(
       (p) => p.id === viewPanelId && p.type !== DASHBOARD_WIDGET_PANEL_TYPE,
@@ -169,13 +200,24 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     void onSave(draft).then(() => exitEditing());
   };
 
-  const openViewer = (panelId: string | null) =>
+  const openViewer = (panelId: string | null) => {
+    // Home holds several dashboards (panel ids repeat across them): open the
+    // panel on its own dashboard's page instead.
+    if (pinned) {
+      if (panelId) {
+        void navigate(
+          `${resolveRoute(dashboardsRoutes.routes.view, { dashboardId: dashboard.id })}?viewPanel=${encodeURIComponent(panelId)}`,
+        );
+      }
+      return;
+    }
     setParams((prev) => {
       const next = new URLSearchParams(prev);
       if (panelId) next.set("viewPanel", panelId);
       else next.delete("viewPanel");
       return next;
     });
+  };
 
   const handleAddPanel = () => {
     // Works from view mode too ("Add your first panel" enters edit mode).
@@ -228,23 +270,24 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     setWidgetPickerOpen(false);
   };
 
-  // Section headers open the editor to name them; dividers just drop in.
+  // Panels named by their title (section headers) open the editor to name
+  // them; other layout panels (dividers) just drop in.
   const handleAddLayout = (type: string) => {
     const visualization = visualizations.get(type);
     if (!visualization) return;
     const base = draft ?? dashboard;
     const id = newPanelId({ existing: base.panels.map((p) => p.id) });
-    const section = type === BUILTIN_VISUALIZATION_IDS.section;
+    const { newPanelTitle } = visualization.metadata;
     const panel: Panel = {
       id,
       type,
-      title: section ? "New section" : "",
+      title: newPanelTitle ?? "",
       gridPos: { x: 0, y: 0, ...visualization.metadata.defaultSize },
       queries: [],
       options: { ...visualization.metadata.defaultOptions },
     };
     setDraft({ ...base, panels: addPanel({ panels: base.panels, panel }) });
-    if (section) {
+    if (newPanelTitle !== undefined) {
       setPendingNewPanelId(id);
       setEditingPanelId(id);
     }
@@ -264,7 +307,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
   // Two groups that wrap as whole units, so a narrow screen gets one clean
   // row of time controls and one of edit actions instead of a ragged mix.
-  const timeControls = (hasQueryPanels || editing) && (
+  // On the dashboard's own page the shell's top bar carries the time range
+  // (route `scope.time`); public views keep their own controls. A pinned
+  // dashboard shows its saved range and has no toolbar.
+  const timeControls = variant === "public" &&
+    (hasQueryPanels || editing) && (
     <div className="flex items-center gap-2">
       <TimeRangePicker
         range={time.range}
@@ -292,7 +339,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       />
       <Tooltip content="Dashboard settings">
         <Button
-          variant="outline"
+          variant="secondary"
           size="sm"
           className="gap-1.5"
           aria-label="Settings"
@@ -306,7 +353,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         variant="ghost"
         size="sm"
         className="gap-1.5"
-        onClick={() => (dirty ? setConfirmDiscard(true) : exitEditing())}
+        onClick={() => (dirty ? void requestDiscard() : exitEditing())}
       >
         <X className="h-4 w-4" />
         {dirty ? "Discard" : "Done"}
@@ -326,13 +373,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       {extraActions}
       {canEdit && (
         <Button
-          variant="outline"
+          variant="secondary"
           size="sm"
           className="gap-1.5"
           onClick={startEditing}
         >
           <Pencil className="h-4 w-4" />
-          {variant === "home" ? "Customize" : "Edit"}
+          Edit
         </Button>
       )}
     </div>
@@ -346,7 +393,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
   const body = (
     <>
-      {variant !== "home" && current.tags.length > 0 && (
+      {!pinned && variant !== "kiosk" && current.tags.length > 0 && (
         <div className="mb-3 flex flex-wrap gap-1.5">
           {current.tags.map((tag) => (
             <Badge key={tag} variant="secondary">
@@ -481,54 +528,28 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             onDelete
               ? () => {
                   setSettingsOpen(false);
-                  setConfirmDelete(true);
+                  void requestDelete();
                 }
               : undefined
           }
         />
       )}
 
-      <ConfirmationModal
-        isOpen={confirmDelete}
-        onClose={() => setConfirmDelete(false)}
-        onConfirm={() => onDelete?.()}
-        title="Delete dashboard?"
-        message={`"${dashboard.title}" and all its panels will be deleted. This cannot be undone.`}
-        confirmText="Delete"
-        variant="danger"
-        isLoading={deleting}
-      />
-      <ConfirmationModal
-        isOpen={confirmDiscard}
-        onClose={() => setConfirmDiscard(false)}
-        onConfirm={() => {
-          setConfirmDiscard(false);
-          exitEditing();
-        }}
-        title="Discard changes?"
-        message="Your unsaved changes to this dashboard will be lost."
-        confirmText="Discard"
-        variant="warning"
-      />
     </>
   );
 
-  if (variant === "home") {
+  if (variant === "kiosk") {
     return (
-      <div className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex min-w-0 items-center gap-2">
-            <h1 className="truncate text-lg font-semibold text-foreground">
-              {current.title}
-            </h1>
-            {titleBadge}
-          </div>
-          {actions}
-        </div>
+      <div className="space-y-3">
+        <h1 className="truncate text-xl font-bold text-foreground">
+          {current.title}
+        </h1>
         {body}
       </div>
     );
   }
+
+  if (pinned) return body;
 
   return (
     <PageLayout
@@ -541,30 +562,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             ? "Global dashboard"
             : undefined)
       }
-      icon={LayoutDashboard}
       maxWidth="full"
-      breadcrumbs={
-        variant === "public"
-          ? undefined
-          : [
-              {
-                label: "Dashboards",
-                to: resolveRoute(dashboardsRoutes.routes.list, {}),
-              },
-              ...(systemName && dashboard.systemId
-                ? [
-                    {
-                      label: systemName,
-                      to: resolveRoute(catalogRoutes.routes.systemDetail, {
-                        systemId: dashboard.systemId,
-                      }),
-                    },
-                  ]
-                : []),
-              { label: current.title },
-            ]
-      }
-      onBreadcrumbNavigate={(to) => navigate(to)}
       actions={actions}
     >
       {body}

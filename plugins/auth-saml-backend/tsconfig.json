@@ -12,9 +12,6 @@
     },
     {
       "path": "../../core/common"
-    },
-    {
-      "path": "../../core/test-utils-backend"
     }
   ]
 }

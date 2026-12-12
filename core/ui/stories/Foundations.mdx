@@ -1,0 +1,187 @@
+import { Meta } from "@storybook/addon-docs/blocks";
+import { StatusGlyph } from "../src/components/status/StatusGlyph";
+import { KpiValue } from "../src/components/status/KpiValue";
+import { focusRing } from "../src/utils";
+
+<Meta title="Foundations" />
+
+# Foundations
+
+The Porcelain tokens every component is built from. Switch the theme in the
+toolbar to see the dark values. All swatches below use the real Tailwind
+classes, so what you see is what a component gets.
+
+## Surfaces
+
+Flat, opaque fills. Cards always declare their own background.
+
+<div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+  <div className="rounded-lg border border-border bg-background p-3 text-sm">
+    <div className="font-bold">background</div>
+    <div className="text-muted-foreground">Page ground</div>
+  </div>
+  <div className="rounded-lg border border-border bg-card p-3 text-sm">
+    <div className="font-bold">card / surface</div>
+    <div className="text-muted-foreground">Cards, panels</div>
+  </div>
+  <div className="rounded-lg border border-border bg-surface-inset p-3 text-sm">
+    <div className="font-bold">surface-inset</div>
+    <div className="text-muted-foreground">Recessed areas, skeletons</div>
+  </div>
+  <div className="rounded-lg border border-border bg-hover p-3 text-sm">
+    <div className="font-bold">hover</div>
+    <div className="text-muted-foreground">Row and item hover</div>
+  </div>
+  <div className="rounded-lg border border-border bg-selection p-3 text-sm">
+    <div className="font-bold">selection</div>
+    <div className="text-muted-foreground">Selected row or item</div>
+  </div>
+  <div className="rounded-lg border border-border bg-popover p-3 text-sm shadow-float">
+    <div className="font-bold">popover + shadow-float</div>
+    <div className="text-muted-foreground">The only shadow: floating layers</div>
+  </div>
+</div>
+
+## Ink and text
+
+<div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+  <div className="rounded-lg border border-border bg-card p-3 text-sm">
+    <div className="font-bold text-foreground">text-foreground</div>
+    <div className="text-muted-foreground">Ink: body text and headings</div>
+  </div>
+  <div className="rounded-lg border border-border bg-card p-3 text-sm">
+    <div className="font-bold text-muted-foreground">text-muted-foreground</div>
+    <div className="text-muted-foreground">Secondary text</div>
+  </div>
+  <div className="rounded-lg border border-border bg-card p-3 text-sm">
+    <div className="font-bold text-link">text-link</div>
+    <div className="text-muted-foreground">Cobalt: links, focus, selection only</div>
+  </div>
+  <div className="rounded-lg bg-primary p-3 text-sm text-primary-foreground">
+    <div className="font-bold">bg-primary</div>
+    <div>Ink fill: the one filled button</div>
+  </div>
+</div>
+
+## Borders
+
+<div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+  <div className="rounded-lg border border-border bg-card p-3 text-sm">
+    <div className="font-bold">border-border</div>
+    <div className="text-muted-foreground">Decorative hairline, 1px</div>
+  </div>
+  <div className="rounded-lg border border-border-strong bg-card p-3 text-sm">
+    <div className="font-bold">border-border-strong</div>
+    <div className="text-muted-foreground">Secondary buttons, dividers that matter (3:1)</div>
+  </div>
+  <div className="rounded-lg border border-input bg-card p-3 text-sm">
+    <div className="font-bold">border-input</div>
+    <div className="text-muted-foreground">Form controls (3:1 contrast)</div>
+  </div>
+</div>
+
+## Status colours
+
+Status is a shape plus a word plus a colour, never a colour alone. The fill is
+for glyphs, ticks and rules (3:1), the `-text` variant for words (4.5:1 on
+every light and dark surface; guarded by `themes.contrast.test.ts`).
+
+<div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+  <div className="flex items-center gap-2 rounded-lg border border-border bg-card p-3 text-sm">
+    <StatusGlyph status="up" size={12} />
+    <span className="font-medium text-status-up-text">Up</span>
+    <span className="ml-auto text-xs text-muted-foreground">status-up</span>
+  </div>
+  <div className="flex items-center gap-2 rounded-lg border border-border bg-card p-3 text-sm">
+    <StatusGlyph status="degraded" size={12} />
+    <span className="font-medium text-status-degraded-text">Degraded</span>
+    <span className="ml-auto text-xs text-muted-foreground">status-degraded</span>
+  </div>
+  <div className="flex items-center gap-2 rounded-lg border border-border bg-card p-3 text-sm">
+    <StatusGlyph status="down" size={12} />
+    <span className="font-medium text-status-down-text">Down</span>
+    <span className="ml-auto text-xs text-muted-foreground">status-down</span>
+  </div>
+  <div className="flex items-center gap-2 rounded-lg border border-border bg-card p-3 text-sm">
+    <StatusGlyph status="maintenance" size={12} />
+    <span className="font-medium text-status-maintenance-text">Maintenance</span>
+    <span className="ml-auto text-xs text-muted-foreground">status-maintenance</span>
+  </div>
+  <div className="flex items-center gap-2 rounded-lg border border-border bg-card p-3 text-sm">
+    <StatusGlyph status="nodata" size={12} />
+    <span className="font-medium text-status-nodata-text">No data</span>
+    <span className="ml-auto text-xs text-muted-foreground">status-nodata</span>
+  </div>
+  <div className="flex items-center gap-2 rounded-lg border border-border bg-card p-3 text-sm">
+    <StatusGlyph status="paused" size={12} />
+    <span className="font-medium text-status-neutral-text">Paused</span>
+    <span className="ml-auto text-xs text-muted-foreground">status-neutral</span>
+  </div>
+</div>
+
+## Type scale
+
+Sentence case everywhere, no uppercase eyebrows. Identifiers, times and numbers
+use the mono face.
+
+<div className="space-y-2 rounded-lg border border-border bg-card p-4">
+  <div className="text-wall font-mono font-bold numeric">64 wall</div>
+  <div className="text-kpi font-mono font-bold numeric">40 kpi</div>
+  <div className="text-2xl font-bold">26 page title</div>
+  <div className="text-xl font-bold">20 card number</div>
+  <div className="text-lg font-bold">16 dialog title</div>
+  <div className="text-base">14 base</div>
+  <div className="text-sm">13 body and card title</div>
+  <div className="text-xs text-muted-foreground">12 chips, table headers, captions</div>
+  <div className="font-mono text-sm">api-gateway-eu-1 14:22:07 mono 13</div>
+  <div className="flex items-center gap-4 pt-2">
+    <KpiValue size="card" value="99.95" unit="%" status="up" />
+    <KpiValue size="card" value="412" unit="ms" status="degraded" />
+    <KpiValue size="card" value="3" status="down" />
+  </div>
+</div>
+
+## Radii
+
+Only three steps: `rounded` (4px controls), `rounded-md` (4px) and
+`rounded-lg` (6px cards). No pills; `rounded-full` is for avatars only.
+
+<div className="flex flex-wrap items-center gap-4">
+  <div className="flex h-16 w-24 items-center justify-center rounded border border-border-strong bg-card text-xs">rounded 4px</div>
+  <div className="flex h-16 w-24 items-center justify-center rounded-md border border-border-strong bg-card text-xs">rounded-md 4px</div>
+  <div className="flex h-16 w-24 items-center justify-center rounded-lg border border-border-strong bg-card text-xs">rounded-lg 6px</div>
+</div>
+
+## Spacing and density
+
+A 4px grid. Layout reads the density variables so compact and comfortable stay
+consistent: `--d-row` 40px, `--d-pad` 16px, `--d-gap` 16px, `--d-spark-h`
+20px.
+
+<div className="flex flex-wrap items-end gap-3">
+  <div className="flex h-1 w-1 bg-foreground" title="4px" />
+  <div className="flex h-2 w-2 bg-foreground" title="8px" />
+  <div className="flex h-3 w-3 bg-foreground" title="12px" />
+  <div className="flex h-4 w-4 bg-foreground" title="16px" />
+  <div className="flex h-6 w-6 bg-foreground" title="24px" />
+  <div className="flex h-8 w-8 bg-foreground" title="32px" />
+  <span className="text-xs text-muted-foreground">4, 8, 12, 16, 24, 32 px</span>
+</div>
+
+## Focus ring
+
+Every interactive primitive uses the shared `focusRing` class string from
+`@checkstack/ui` (a 2px cobalt ring with a background offset, on
+`:focus-visible` only). Tab to the controls below.
+
+<div className="flex flex-wrap items-center gap-3">
+  <button type="button" className={`rounded border border-border-strong bg-card px-3 py-1.5 text-sm ${focusRing}`}>Button</button>
+  <input className={`h-8 rounded border border-input bg-card px-2.5 text-sm ${focusRing}`} placeholder="Input" />
+  <a href="#focus-ring" className={`rounded text-sm text-link underline ${focusRing}`}>Link</a>
+</div>
+
+```tsx
+import { cn, focusRing } from "@checkstack/ui";
+
+<button className={cn("rounded px-3 py-1.5", focusRing)} />
+```

@@ -1,14 +1,14 @@
 import { z } from "zod";
-import { qualifyAccessRuleId } from "@checkstack/common";
 import type { RpcClient } from "@checkstack/backend-api";
 import {
   CreateDashboardInputSchema,
   DashboardsApi,
   UpdateDashboardInputSchema,
   dashboardsAccess,
-  pluginMetadata,
   type Dashboard,
   type Panel,
+  describePublicAccessGap,
+  dashboardsAiTools,
 } from "@checkstack/dashboards-common";
 import type { AiFieldDiff, AiProposalPreview } from "@checkstack/ai-common";
 import { ToolValidationError, type RegisteredAiTool } from "@checkstack/ai-backend";
@@ -151,6 +151,34 @@ function appliedResult({
 }
 
 /**
+ * Warnings for a public draft: the data sources whose panels would be empty for
+ * a guest, with the capability the Anonymous role lacks. A failed check is
+ * skipped (it is advice, not validation).
+ */
+export async function publicAccessWarnings({
+  rpcClient,
+  panels,
+}: {
+  rpcClient: RpcClient;
+  panels: Panel[];
+}): Promise<DraftIssue[]> {
+  const dataSourceIds = [
+    ...new Set(panels.flatMap((p) => (p.queries ?? []).map((q) => q.dataSourceId))),
+  ];
+  try {
+    const { gaps } = await rpcClient
+      .forPlugin(DashboardsApi)
+      .getPublicAccessGaps({ dataSourceIds });
+    return gaps.map((gap) => ({
+      path: "visibility",
+      message: describePublicAccessGap({ gap }),
+    }));
+  } catch {
+    return [];
+  }
+}
+
+/**
  * `dashboards.propose` - create or edit a dashboard from a drafted panel list.
  * The dry run validates every panel against the registered data sources,
  * visualizations and widgets and the grid, and renders a text picture of the
@@ -166,13 +194,13 @@ export function createDashboardsProposeTool({
   baseUrl?: () => string;
 }): RegisteredAiTool<DashboardsProposeInput, DashboardsProposeResult> {
   return {
-    name: "dashboards.propose",
+    name: dashboardsAiTools.propose.name,
     description:
-      "Create a dashboard, or edit one (pass dashboardId), from a drafted list of panels. First call {{tool:dashboards.getBuildingBlocks}} for the panel types, data sources and their query fields, and use the discovery tools it names to find real ids (never invent ids). For an edit, read the dashboard with {{tool:dashboards.getDashboard}} and send the complete new panel list. The draft is validated (known panel types and data sources, valid queries and options, panels inside the 24-column grid without overlaps) and an invalid draft is rejected with every problem listed. A system dashboard sets systemId (from {{tool:catalog.listSystems}}); a global or home dashboard omits it and sets systemId on each query instead. Once applied, the result has the URL to open it in a browser tool and check it visually ({{tool:dashboards.inspect}} gives the same for any dashboard).",
+      "Create a dashboard, or edit one (pass dashboardId), from a drafted list of panels. First call {{tool:dashboards.getBuildingBlocks}} for the panel types, data sources and their query fields, and use the discovery tools it names to find real ids (never invent ids). For an edit, read the dashboard with {{tool:dashboards.getDashboard}} and send the complete new panel list. The draft is validated (known panel types and data sources, valid queries and options, panels inside the 24-column grid without overlaps) and an invalid draft is rejected with every problem listed. A system dashboard sets systemId (from {{tool:catalog.listSystems}}); a global dashboard omits it and sets systemId on each query instead. Once applied, the result has the URL to open it in a browser tool and check it visually ({{tool:dashboards.inspect}} gives the same for any dashboard).",
     effect: "mutate",
     input: DashboardsProposeInputSchema,
     requiredAccessRules: [
-      qualifyAccessRuleId(pluginMetadata, dashboardsAccess.dashboard.manage),
+      dashboardsAccess.dashboard.manage.qualifiedId,
     ],
     async dryRun({
       input,
@@ -199,6 +227,15 @@ export function createDashboardsProposeTool({
         registry,
       });
       if (errors.length > 0) throw draftError(errors);
+
+      // A public dashboard is queried as the visitor: warn (never block) about
+      // data sources the Anonymous role cannot use, naming the capability.
+      const visibility = input.visibility ?? current?.visibility;
+      if (visibility === "public") {
+        warnings.push(
+          ...(await publicAccessWarnings({ rpcClient, panels })),
+        );
+      }
 
       const layoutPreview = renderLayoutPreview({ panels });
       const warningText =

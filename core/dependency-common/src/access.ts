@@ -1,60 +1,38 @@
-import { access, accessPair } from "@checkstack/common";
+import { defineResource } from "@checkstack/common";
 import { pluginMetadata } from "./plugin-metadata";
 
 /**
- * Access rules for the Dependency plugin.
+ * A dependency edge: a team-scopable resource. An edge has no owning team of
+ * its own: it inherits through BOTH of its systems (`catalog.system`), so
+ * changing it needs a role on the source AND the target (see
+ * `docs/.../backend/teams.md`).
+ *
+ * Read is what "View dependencies" grants: dependency warnings and a system's
+ * dependency list AND the full dependency map (the map is another view of the
+ * same data, so it is no longer gated separately). It can be held by the
+ * Anonymous role: every read only returns edges whose systems the caller may
+ * read, so team-private systems never reach a guest.
  */
-export const dependencyAccess = {
-  /**
-   * Dependency access with both read and manage levels.
-   *
-   * Read is public by default so unauthenticated visitors can still see the
-   * dependency *warning* badges/alerts/signals on the catalog and dashboard.
-   * It does NOT grant the full topology map - that is gated separately by
-   * `dependencyAccess.map` (below).
-   */
-  dependency: accessPair(
-    "dependency",
-    {
-      read: {
-        description: "View dependency warnings on systems and the dashboard",
-        isDefault: true,
-        isPublic: true,
-      },
-      manage: {
-        description:
-          "Manage system dependencies - create, edit, and delete dependency relationships",
-      },
+export const dependencyResource = defineResource(pluginMetadata, "dependency", {
+  label: "Dependency",
+  labelPlural: "Dependencies",
+  levels: {
+    read: {
+      description: "View dependency warnings on systems and the dashboard",
     },
-    {
-      pluginId: pluginMetadata.pluginId,
+    manage: {
+      description:
+        "Manage system dependencies - create, edit, and delete dependency relationships",
     },
-  ),
+  },
+});
 
-  /**
-   * Access to the dependency map (the full system-topology graph) - its nav
-   * entry, page, and full-graph/canvas endpoints.
-   *
-   * Authenticated-only BY CONSTRUCTION: the map exposes the entire system
-   * topology, so anonymous visitors never get it. No map proc is `public`
-   * (see `getAllDependencies` / the node-position procs), which keeps this
-   * rule out of the anonymous-usable set - the role editor and auth-backend
-   * refuse to grant it to the anonymous role. Authenticated users get it by
-   * default (`isDefault`). Per-system dependency warnings stay on the public
-   * `dependency.read` rule, so withholding the map does not hide warning
-   * badges.
-   */
-  map: access("map", "read", "View the dependency map (full system topology)", {
-    isDefault: true,
-    pluginId: pluginMetadata.pluginId,
-  }),
+/** Rules by name, for `proc({ access: [...] })`. */
+export const dependencyAccess = {
+  dependency: dependencyResource.rules,
 };
 
-/**
- * All access rules for registration with the plugin system.
- */
-export const dependencyAccessRules = [
-  dependencyAccess.dependency.read,
-  dependencyAccess.dependency.manage,
-  dependencyAccess.map,
-];
+/** Resource types by name, for capability call sites (`useCanAccessType`, ...). */
+export const dependencyResourceTypes = {
+  dependency: dependencyResource.type,
+};

@@ -1,0 +1,55 @@
+import "@checkstack/test-utils-frontend/setup";
+import { describe, it, expect } from "bun:test";
+import {
+  adminPersona,
+  guestPersona,
+  mockApi,
+  renderPlugin,
+} from "@checkstack/test-utils-frontend";
+import {
+  {{pluginNameCamel}}Routes,
+  {{pluginNamePascal}}Api,
+} from "{{commonImport up=1}}";
+import {{pluginNameCamel}}Plugin from "../index";
+
+const item = {
+  id: "item-1",
+  name: "First item",
+  description: null,
+  createdAt: new Date("2026-01-01T00:00:00Z"),
+  updatedAt: new Date("2026-01-01T00:00:00Z"),
+};
+
+/**
+ * `renderPlugin` mounts the route the way the app shell does (real query
+ * layer, router, gate evaluation, toasts, confirm dialogs) and answers the
+ * procedures you mock. Pick WHO looks at the page with `as`.
+ */
+describe("{{pluginNamePascal}}ListPage", () => {
+  it("lists the items for a signed-in admin", async () => {
+    const view = await renderPlugin({
+      plugin: {{pluginNameCamel}}Plugin,
+      route: {{pluginNameCamel}}Routes.routes.home,
+      as: adminPersona(),
+      apis: [
+        mockApi({{pluginNamePascal}}Api, { listItems: async () => [item] }),
+      ],
+    });
+
+    expect(await view.findByText("First item")).toBeTruthy();
+  });
+
+  it("shows access denied to a guest and never calls the backend", async () => {
+    const view = await renderPlugin({
+      plugin: {{pluginNameCamel}}Plugin,
+      route: {{pluginNameCamel}}Routes.routes.home,
+      as: guestPersona(),
+      apis: [
+        mockApi({{pluginNamePascal}}Api, { listItems: async () => [item] }),
+      ],
+    });
+
+    expect(view.accessDenied).toBe(true);
+    expect(view.calls).toHaveLength(0);
+  });
+});

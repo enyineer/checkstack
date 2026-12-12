@@ -1,0 +1,11 @@
+{
+  "package": "@checkstack/about-frontend",
+  "hasExportsMap": false,
+  "entryPoints": {
+    ".": {
+      "aboutPlugin": "const",
+      "default": "const"
+    }
+  },
+  "patterns": []
+}

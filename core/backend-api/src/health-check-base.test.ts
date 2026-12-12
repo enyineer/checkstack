@@ -1,0 +1,151 @@
+import { describe, expect, it } from "bun:test";
+import { z } from "zod";
+import { defineCollectorResult } from "@checkstack/common";
+import { Versioned } from "./config-versioning";
+import { aggregatedCounter, VersionedAggregated } from "./aggregated-result";
+import { mergeCounter } from "./incremental-aggregation";
+import { baseStrategyConfigSchema } from "./base-strategy-config";
+import { HealthCheckStrategyBase, type ConnectedClient } from "./health-check";
+import type { CollectorStrategy } from "./collector-strategy";
+import {
+  defineTransportPlugin,
+  type TransportClient,
+} from "./transport-client";
+
+type PingClient = TransportClient<{ host: string }, { alive: boolean }>;
+type ShellClient = TransportClient<{ command: string }, { exitCode: number }>;
+
+const pingTransport = defineTransportPlugin<PingClient>({
+  pluginMetadata: { pluginId: "ping" },
+});
+const shellTransport = defineTransportPlugin<ShellClient>({
+  pluginMetadata: { pluginId: "shell" },
+});
+
+const pingConfigSchema = baseStrategyConfigSchema.extend({
+  host: z.string().min(1),
+});
+type PingConfig = z.infer<typeof pingConfigSchema>;
+
+const aggregatedFields = {
+  aliveCount: aggregatedCounter({
+    "x-chart-type": "counter",
+    "x-anomaly-enabled": false,
+  }),
+};
+
+class PingStrategy extends HealthCheckStrategyBase<
+  PingConfig,
+  PingClient,
+  { alive: boolean },
+  typeof aggregatedFields
+> {
+  id = "ping";
+  label = "Ping";
+  config = new Versioned({ version: 1, schema: pingConfigSchema });
+  aggregatedResult = new VersionedAggregated({
+    version: 1,
+    fields: aggregatedFields,
+  });
+  transport = pingTransport;
+  connectedWith: PingConfig[] = [];
+
+  protected async connect(
+    config: PingConfig,
+  ): Promise<ConnectedClient<PingClient>> {
+    this.connectedWith.push(config);
+    return {
+      client: { exec: async () => ({ alive: true }) },
+      close: () => {},
+    };
+  }
+
+  mergeResult(
+    existing: { aliveCount: ReturnType<typeof mergeCounter> } | undefined,
+    newRun: { metadata?: { alive: boolean } },
+  ) {
+    return {
+      aliveCount: mergeCounter(existing?.aliveCount, newRun.metadata?.alive ?? false),
+    };
+  }
+}
+
+describe("HealthCheckStrategyBase", () => {
+  it("validates the stored config (defaults applied) before connect", async () => {
+    const strategy = new PingStrategy();
+    await strategy.createClient({ host: "example.com" });
+    expect(strategy.connectedWith).toEqual([
+      { host: "example.com", timeout: 30_000 },
+    ]);
+  });
+
+  it("never connects with a config its schema rejects", async () => {
+    const strategy = new PingStrategy();
+    await expect(strategy.createClient({ host: "" })).rejects.toThrow();
+    expect(strategy.connectedWith).toEqual([]);
+  });
+});
+
+describe("type level: collectors are checked against their strategy and fields", () => {
+  it("rejects a mismatched transport ref or aggregate shape", () => {
+    const base = {
+      id: "c",
+      label: "C",
+      config: new Versioned({ version: 1, schema: z.object({}) }),
+      result: new Versioned({
+        version: 1,
+        schema: z.object({ alive: z.boolean() }),
+      }),
+      aggregatedResult: new VersionedAggregated({
+        version: 1,
+        fields: aggregatedFields,
+      }),
+      resultContract: defineCollectorResult({
+        schema: z.object({ alive: z.boolean() }),
+        assertable: { alive: { label: "Alive", kind: "boolean" } },
+      }),
+      execute: async () => ({ result: { alive: true } }),
+    };
+
+    const ok: CollectorStrategy<
+      PingClient,
+      Record<string, never>,
+      { alive: boolean },
+      typeof aggregatedFields
+    > = {
+      ...base,
+      supportedPlugins: [pingTransport],
+      mergeResult: (existing, run) => ({
+        aliveCount: mergeCounter(existing?.aliveCount, run.metadata?.alive ?? false),
+      }),
+    };
+    expect(ok.supportedPlugins[0]?.pluginId).toBe("ping");
+
+    const wrongTransport: CollectorStrategy<
+      PingClient,
+      Record<string, never>,
+      { alive: boolean },
+      typeof aggregatedFields
+    > = {
+      ...base,
+      // @ts-expect-error a shell strategy hands collectors a different client
+      supportedPlugins: [shellTransport],
+      mergeResult: (existing, run) => ({
+        aliveCount: mergeCounter(existing?.aliveCount, run.metadata?.alive ?? false),
+      }),
+    };
+
+    const wrongAggregate: CollectorStrategy<
+      PingClient,
+      Record<string, never>,
+      { alive: boolean },
+      typeof aggregatedFields
+    > = {
+      ...base,
+      supportedPlugins: [pingTransport],
+      // @ts-expect-error `aliveTotal` is not one of the declared aggregated fields
+      mergeResult: () => ({ aliveTotal: 1 }),
+    };
+    expect([wrongTransport, wrongAggregate]).toHaveLength(2);
+  });
+});

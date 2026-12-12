@@ -1,5 +1,4 @@
 import { describe, expect, test } from "bun:test";
-import { qualifyAccessRuleId } from "@checkstack/common";
 import type { AuthService, RealUser, ServiceUser } from "@checkstack/backend-api";
 import {
   incidentAccess,
@@ -11,13 +10,15 @@ import {
   filterByAudience,
   scopeEditHistory,
   resolveIncidentAudience,
+  resolveIncidentManage,
+  canEditIncidentUpdate,
   type ReadAudience,
 } from "./read-visibility";
 
-const MANAGE_ID = qualifyAccessRuleId(
-  pluginMetadata,
-  incidentAccess.incident.manage,
-);
+const MANAGE_ID = incidentAccess.incident.manage.qualifiedId;
+
+const INTERNAL_ID = incidentAccess.internal.qualifiedId;
+const OPERATE_ID = incidentAccess.incident.operate.qualifiedId;
 
 /** Auth stub whose `check` returns a fixed verdict and records its calls. */
 function fakeAuth(hasAccess: boolean): Pick<AuthService, "check"> {
@@ -154,5 +155,97 @@ describe("resolveIncidentAudience", () => {
       incidentId: "inc1",
     });
     expect(audience).toBe("authenticated");
+  });
+});
+
+describe("internal detail is its own rule (View internal incident updates)", () => {
+  test("holding only the internal rule => manager audience (sees internal)", async () => {
+    const user: RealUser = {
+      type: "user",
+      id: "u1",
+      accessRules: [INTERNAL_ID],
+    };
+    const audience = await resolveIncidentAudience({
+      context: { user, auth: fakeAuth(false) },
+      incidentId: "inc1",
+    });
+    expect(audience).toBe("manager");
+  });
+
+  test("responding (operate) alone does NOT reveal internal detail", async () => {
+    const user: RealUser = {
+      type: "user",
+      id: "u1",
+      accessRules: [OPERATE_ID],
+    };
+    const audience = await resolveIncidentAudience({
+      context: { user, auth: fakeAuth(false) },
+      incidentId: "inc1",
+    });
+    expect(audience).toBe("authenticated");
+  });
+
+  test("the internal rule does not make the caller a manager", async () => {
+    const user: RealUser = {
+      type: "user",
+      id: "u1",
+      accessRules: [INTERNAL_ID, OPERATE_ID],
+    };
+    expect(
+      await resolveIncidentManage({
+        context: { user, auth: fakeAuth(false) },
+        incidentId: "inc1",
+      }),
+    ).toBe(false);
+  });
+});
+
+describe("resolveIncidentManage", () => {
+  test("anonymous is not a manager", async () => {
+    expect(
+      await resolveIncidentManage({
+        context: { user: undefined, auth: fakeAuth(true) },
+        incidentId: "inc1",
+      }),
+    ).toBe(false);
+  });
+  test("global manage and a team grant both manage", async () => {
+    const withRule: RealUser = { type: "user", id: "u1", accessRules: [MANAGE_ID] };
+    const withoutRule: RealUser = { type: "user", id: "u2", accessRules: [] };
+    expect(
+      await resolveIncidentManage({
+        context: { user: withRule, auth: fakeAuth(false) },
+        incidentId: "inc1",
+      }),
+    ).toBe(true);
+    expect(
+      await resolveIncidentManage({
+        context: { user: withoutRule, auth: fakeAuth(true) },
+        incidentId: "inc1",
+      }),
+    ).toBe(true);
+  });
+});
+
+describe("canEditIncidentUpdate (respond edits own updates, manage edits any)", () => {
+  test("manager edits anyone's update", () => {
+    expect(
+      canEditIncidentUpdate({ isManager: true, updateCreatedBy: "a", userId: "b" }),
+    ).toBe(true);
+  });
+  test("responder edits their own update", () => {
+    expect(
+      canEditIncidentUpdate({ isManager: false, updateCreatedBy: "a", userId: "a" }),
+    ).toBe(true);
+  });
+  test("responder cannot edit someone else's update", () => {
+    expect(
+      canEditIncidentUpdate({ isManager: false, updateCreatedBy: "a", userId: "b" }),
+    ).toBe(false);
+  });
+  test("responder cannot edit an update with no recorded author", () => {
+    expect(
+      canEditIncidentUpdate({ isManager: false, updateCreatedBy: undefined, userId: "b" }),
+    ).toBe(false);
   });
 });

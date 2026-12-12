@@ -1,0 +1,148 @@
+import { defineSettingsPage } from "@checkstack/common";
+import { pluginMetadata } from "./plugin-metadata";
+import { notificationContract } from "./rpc-contract";
+
+/**
+ * Settings > Personal > Notifications (`/settings/notifications`): how the
+ * signed-in user is reached and what about.
+ */
+export const notificationsSettingsPage = defineSettingsPage({
+  pluginId: pluginMetadata.pluginId,
+  id: "notifications",
+  group: "personal",
+  label: "Notifications",
+  description: "How you are reached (your channels) and what about (what you follow).",
+  icon: "Bell",
+  routes: {
+    page: "settings",
+    section: "settingsSection",
+    legacy: ["/notification/settings"],
+  },
+  keywords: ["notification preferences", "alerts", "email", "slack"],
+  order: 1,
+  sections: [
+    {
+      id: "channels",
+      label: "Your channels",
+      description: "Connect accounts and turn delivery channels on or off.",
+      keywords: ["connect", "slack dm", "telegram", "test notification"],
+      gate: { signedIn: true },
+      aiTools: [
+        "notification.getUserDeliveryChannels",
+        "notification.setUserDeliveryPreference",
+        "notification.unlinkDeliveryChannel",
+        "notification.sendTestNotification",
+      ],
+    },
+    {
+      id: "schedule",
+      label: "Delivery schedule",
+      description:
+        "Quiet hours and digests: hold notifications on your external channels and get one summary instead.",
+      keywords: [
+        "quiet hours",
+        "do not disturb",
+        "digest",
+        "summary",
+        "night",
+        "time zone",
+        "hourly",
+        "daily",
+      ],
+      gate: { signedIn: true },
+      aiTools: [
+        "notification.getMyDeliverySchedule",
+        "notification.setMyDeliverySchedule",
+      ],
+      order: 1,
+    },
+    {
+      id: "chat-accounts",
+      label: "Linked chat accounts",
+      description:
+        "The Slack, Discord and Telegram accounts whose Acknowledge button acts as you.",
+      keywords: ["acknowledge button", "link slack", "link discord", "link telegram"],
+      gate: { signedIn: true },
+      aiTools: [
+        "notification.listMyChatAccounts",
+        "notification.unlinkMyChatAccount",
+      ],
+      order: 2,
+    },
+    {
+      id: "subscriptions",
+      route: {
+        key: "subscriptions",
+        legacy: ["/notification/subscriptions"],
+      },
+      label: "Following",
+      description: "Everything you follow or muted, and what you hear about each.",
+      keywords: ["follow", "unfollow", "mute", "subscribe", "unsubscribe", "subscriptions"],
+      gate: { signedIn: true },
+      aiTools: [
+        "notification.listMyFollows",
+        "notification.setFollow",
+        "notification.unfollow",
+        "notification.listAlertTypes",
+      ],
+      order: 3,
+    },
+  ],
+});
+
+/**
+ * Settings > Organization > Notification routing
+ * (`/settings/notification-routing`): delivery channels for everyone,
+ * retention and the delivery attempts inspector. Notification admins only.
+ */
+export const notificationRoutingSettingsPage = defineSettingsPage({
+  pluginId: pluginMetadata.pluginId,
+  id: "notification-routing",
+  group: "organization",
+  label: "Notification routing",
+  description:
+    "Delivery channels for everyone, how long notifications are kept, and delivery attempts.",
+  icon: "Send",
+  routes: { page: "routing", section: "routingSection" },
+  keywords: ["delivery", "smtp", "webhook", "notification admin"],
+  order: 2,
+  sections: [
+    {
+      id: "channels",
+      label: "Delivery channels",
+      description: "Turn delivery channels on for everyone and configure them.",
+      keywords: ["email", "slack", "teams", "telegram", "strategy"],
+      gate: { procedure: notificationContract.getDeliveryStrategies },
+      aiTools: [
+        "notification.getDeliveryStrategies",
+        "notification.updateDeliveryStrategy",
+      ],
+    },
+    {
+      id: "retention",
+      label: "Retention",
+      description: "How long notifications are kept.",
+      keywords: ["cleanup", "delete old"],
+      gate: { procedure: notificationContract.setRetentionSettings },
+      fields: [{ id: "retentionDays", label: "Retention days" }],
+      aiTools: [
+        "notification.getRetentionSettings",
+        "notification.setRetentionSettings",
+      ],
+      order: 1,
+    },
+    {
+      id: "attempts",
+      route: {
+        key: "deliveryAttempts",
+        legacy: ["/notification/delivery-attempts"],
+      },
+      label: "Delivery attempts",
+      description: "Per-channel outcomes of recent deliveries, to debug failures.",
+      keywords: ["failed", "debug", "not delivered"],
+      gate: { procedure: notificationContract.getDeliveryAttempts },
+      aiTools: ["notification.getDeliveryAttempts"],
+      order: 2,
+    },
+  ],
+});

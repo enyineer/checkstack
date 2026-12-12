@@ -5,13 +5,10 @@
   ],
   "references": [
     {
-      "path": "../auth-backend"
-    },
-    {
       "path": "../backend-api"
     },
     {
-      "path": "../common"
+      "path": "../command-backend"
     },
     {
       "path": "../drizzle-helper"

@@ -11,7 +11,7 @@
  * const aggregatedSchema = z.object({
  *   avgResponseTime: z.number().meta({
  *     "x-chart-type": "line",
- *     "x-chart-label": "Avg Response Time",
+ *     "x-chart-label": "Avg response time",
  *     "x-chart-unit": "ms"
  *   }),
  *   statusCodeCounts: z.record(z.string(), z.number()).meta({
@@ -41,14 +41,3 @@ export interface ChartMeta {
   "x-chart-unit"?: string;
 }
 
-/**
- * Type guard to check if metadata contains chart information.
- */
-export function isChartMeta(meta: unknown): meta is ChartMeta {
-  return (
-    typeof meta === "object" &&
-    meta !== null &&
-    "x-chart-type" in meta &&
-    typeof (meta as ChartMeta)["x-chart-type"] === "string"
-  );
-}

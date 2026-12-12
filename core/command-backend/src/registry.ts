@@ -1,11 +1,18 @@
+import { createExtensionPoint } from "@checkstack/backend-api";
 import type { SearchResult } from "@checkstack/command-common";
 import type { FilterAccessibleIds } from "./search-access";
 import {
-  qualifyAccessRuleId,
   type PluginMetadata,
   type AccessRule,
   type LucideIconName,
+  type ContributedSettingsSection,
+  type SettingsPageDescriptor,
+  type SettingsKeywordContribution,
 } from "@checkstack/common";
+import {
+  registerSettings,
+  unregisterSettingsByPluginId,
+} from "./settings-registry";
 
 // =============================================================================
 // TYPES
@@ -77,12 +84,11 @@ export interface BackendSearchProvider {
 }
 
 /**
- * Options for registering a search provider.
+ * What a plugin contributes to the command palette. The contributing plugin is
+ * known from the extension point handle, so ids and access rules are qualified
+ * with it automatically.
  */
 export interface RegisterSearchProviderOptions {
-  /** The plugin's metadata - used to qualify access rule IDs */
-  pluginMetadata: PluginMetadata;
-
   /**
    * Simple command definitions. These will be automatically:
    * - Converted to a search provider
@@ -100,7 +106,48 @@ export interface RegisterSearchProviderOptions {
     /** Provider ID (will be prefixed with plugin ID) */
     id: string;
   };
+
+  /**
+   * Settings page descriptors this plugin owns (from its `*-common`, built
+   * with `defineSettingsPage`) and sections it contributes to other plugins'
+   * pages (`defineSettingsSection`). They become palette results of type
+   * `setting` and are listed by the `command.findSettings` agent tool, gated
+   * by each section's `SettingsGate` - so do NOT also register a navigation
+   * command for the same page.
+   */
+  settings?: {
+    pages?: SettingsPageDescriptor[];
+    sections?: ContributedSettingsSection[];
+    /**
+     * Search keywords only known at runtime (e.g. the names of the backends
+     * registered on this instance) for this plugin's own pages or the
+     * sections it contributes. Read on every settings lookup: keep it cheap
+     * and derived from state every pod builds the same way.
+     */
+    keywords?: () => readonly SettingsKeywordContribution[];
+  };
 }
+
+// =============================================================================
+// EXTENSION POINT
+// =============================================================================
+
+/**
+ * The command palette's extension point. Contribute from `init`:
+ * `env.getExtensionPoint(searchProviderExtensionPoint).register({...})`.
+ */
+export interface SearchProviderExtensionPoint {
+  register(contribution: RegisterSearchProviderOptions): void;
+}
+
+/**
+ * Contribute commands, search results and settings pages to the command
+ * palette and the `command.findSettings` agent tool.
+ */
+export const searchProviderExtensionPoint =
+  createExtensionPoint<SearchProviderExtensionPoint>(
+    "command.searchProvider",
+  );
 
 // =============================================================================
 // INTERNAL REGISTRY
@@ -109,19 +156,17 @@ export interface RegisterSearchProviderOptions {
 const searchProviders = new Map<string, BackendSearchProvider>();
 
 /**
- * Register a search provider with the command palette.
+ * Register a search provider with the command palette on behalf of `plugin`.
+ * Plugins do not call this directly; they use
+ * `env.getExtensionPoint(searchProviderExtensionPoint)`.
  *
- * This is the main API for plugins to contribute to command palette search.
- * Access rules are automatically qualified with the plugin's ID.
- *
- * @example Simple command registration:
+ * @example Simple command registration (in `init`):
  * ```ts
- * registerSearchProvider({
- *   pluginMetadata,
+ * env.getExtensionPoint(searchProviderExtensionPoint).register({
  *   commands: [
  *     {
  *       id: "create",
- *       title: "Create Incident",
+ *       title: "Create incident",
  *       subtitle: "Report a new incident",
  *       iconName: "AlertCircle",
  *       shortcuts: ["meta+shift+i", "ctrl+shift+i"],
@@ -134,8 +179,7 @@ const searchProviders = new Map<string, BackendSearchProvider>();
  *
  * @example Custom entity provider:
  * ```ts
- * registerSearchProvider({
- *   pluginMetadata,
+ * env.getExtensionPoint(searchProviderExtensionPoint).register({
  *   provider: {
  *     id: "systems",
  *     name: "Systems",
@@ -154,17 +198,30 @@ const searchProviders = new Map<string, BackendSearchProvider>();
  *         type: "entity",
  *         title: s.name,
  *         category: "Systems",
- *         route: `/catalog/systems/${s.id}`,
+ *         route: `/systems/${s.id}`,
  *       }));
  *     },
  *   },
  * });
  * ```
  */
-export function registerSearchProvider(
-  options: RegisterSearchProviderOptions
-): void {
-  const { pluginMetadata, commands, provider } = options;
+export function registerSearchProviderFor({
+  plugin: pluginMetadata,
+  contribution,
+}: {
+  plugin: PluginMetadata;
+  contribution: RegisterSearchProviderOptions;
+}): void {
+  const { commands, provider, settings } = contribution;
+
+  if (settings) {
+    registerSettings({
+      pluginId: pluginMetadata.pluginId,
+      pages: settings.pages,
+      sections: settings.sections,
+      keywords: settings.keywords,
+    });
+  }
 
   // Register commands as a search provider
   if (commands && commands.length > 0) {
@@ -178,6 +235,9 @@ export function registerSearchProvider(
     searchProviders.set(qualifiedProvider.id, qualifiedProvider);
   }
 }
+
+/** The palette group every registered command is listed under. */
+export const COMMAND_CATEGORY = "Actions";
 
 /**
  * Create a search provider from command definitions.
@@ -193,11 +253,13 @@ function createCommandProvider(
     title: cmd.title,
     subtitle: cmd.subtitle,
     iconName: cmd.iconName,
-    category: capitalize(pluginMetadata.pluginId),
+    // One glossary group for every command, never the plugin id
+    // ("Healthcheck", "Statuspage" read as internals; UX critic M6).
+    category: COMMAND_CATEGORY,
     shortcuts: cmd.shortcuts,
     route: cmd.route,
     requiredAccessRules: cmd.requiredAccessRules?.map((rule) =>
-      qualifyAccessRuleId(pluginMetadata, rule)
+      rule.qualifiedId
     ),
     manageCapability: cmd.manageCapability,
   }));
@@ -261,18 +323,12 @@ function capitalize(str: string): string {
 }
 
 /**
- * Unregister a search provider.
- */
-export function unregisterSearchProvider(providerId: string): void {
-  searchProviders.delete(providerId);
-}
-
-/**
  * Unregister all search providers for a given plugin ID.
  * Called automatically when a plugin is deregistered.
  * @returns The number of providers removed
  */
 export function unregisterProvidersByPluginId(pluginId: string): number {
+  unregisterSettingsByPluginId(pluginId);
   let removed = 0;
   for (const [id] of searchProviders) {
     if (id.startsWith(`${pluginId}.`)) {
@@ -291,11 +347,4 @@ export function getSearchProviders(): BackendSearchProvider[] {
   return [...searchProviders.values()].toSorted(
     (a, b) => (b.priority ?? 0) - (a.priority ?? 0)
   );
-}
-
-/**
- * Clear all registrations. Useful for testing.
- */
-export function clearRegistry(): void {
-  searchProviders.clear();
 }

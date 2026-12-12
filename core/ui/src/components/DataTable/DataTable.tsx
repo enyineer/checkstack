@@ -7,7 +7,7 @@ import {
   useReactTable,
 } from "@tanstack/react-table";
 import { ChevronDown, ChevronUp, ChevronsUpDown } from "lucide-react";
-import { cn } from "../../utils";
+import { cn, focusRing } from "../../utils";
 import {
   Table,
   TableBody,
@@ -17,6 +17,7 @@ import {
   TableRow,
 } from "../Table";
 import { compareSortValues, toSortValue } from "./helpers";
+import { tableMinWidth } from "./table-min-width";
 import { DataTableFilterBar } from "./DataTableFilterBar";
 import {
   EMPTY_TABLE_FILTERS,
@@ -68,6 +69,7 @@ export function DataTable<TData>({
   emptyState,
   noResultsState,
   surface = true,
+  fixedLayout = false,
   className,
 }: DataTableProps<TData>): React.ReactElement {
   const [sorting, setSorting] = React.useState<SortingState>(
@@ -153,6 +155,15 @@ export function DataTable<TData>({
 
   const rows = table.getRowModel().rows;
 
+  // Below this width the table scrolls sideways instead of squeezing its
+  // flexible columns to nothing (see `table-min-width.ts`).
+  const minWidthNarrow = tableMinWidth({ columns, fixedLayout, includeDesktopOnly: false });
+  const minWidthWide = tableMinWidth({ columns, fixedLayout, includeDesktopOnly: true });
+  const minWidthStyle: React.CSSProperties & Record<`--${string}`, string> = {
+    ...(minWidthNarrow ? { "--dt-min": minWidthNarrow } : {}),
+    ...(minWidthWide ? { "--dt-min-md": minWidthWide } : {}),
+  };
+
   const headerRow = (
     <TableRow>
       {columns.map((col) => {
@@ -167,6 +178,7 @@ export function DataTable<TData>({
               col.truncate && "w-full max-w-0",
               col.headClassName,
             )}
+            style={col.width ? { width: col.width } : undefined}
             aria-sort={
               sorted === "asc"
                 ? "ascending"
@@ -179,7 +191,7 @@ export function DataTable<TData>({
               <button
                 type="button"
                 onClick={(event) => column?.getToggleSortingHandler()?.(event)}
-                className="-ml-1 inline-flex items-center gap-1 rounded px-1 py-0.5 font-medium transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className={cn("-ml-1 inline-flex items-center gap-1 rounded px-1 py-0.5 font-medium transition-colors hover:text-foreground", focusRing)}
               >
                 {col.header}
                 {sorted === "asc" ? (
@@ -208,6 +220,17 @@ export function DataTable<TData>({
         data-state={selected ? "selected" : undefined}
         className={cn(onRowClick && "cursor-pointer", rowClassName)}
         onClick={onRowClick ? () => onRowClick(row.original) : undefined}
+        tabIndex={onRowClick ? 0 : undefined}
+        onKeyDown={
+          onRowClick
+            ? (event) => {
+                // Only the row itself: Enter on a nested button/link keeps its own meaning.
+                if (event.target === event.currentTarget && event.key === "Enter") {
+                  onRowClick(row.original);
+                }
+              }
+            : undefined
+        }
         {...rowRest}
       >
         {columns.map((col) => (
@@ -280,10 +303,19 @@ export function DataTable<TData>({
             className={cn(
               renderMobileCard && "hidden sm:block",
               surface &&
-                "overflow-hidden rounded-lg border border-border bg-card",
+                // `overflow-clip`, not `overflow-hidden`: a clipping scroll
+                // container would stop the table's scrollbar from sticking.
+                "overflow-clip rounded-lg border border-border bg-card",
             )}
           >
-            <Table>
+            <Table
+              className={cn(
+                fixedLayout && "table-fixed",
+                minWidthNarrow && "min-w-[var(--dt-min)]",
+                minWidthWide && "md:min-w-[var(--dt-min-md)]",
+              )}
+              style={minWidthStyle}
+            >
               <TableHeader>{headerRow}</TableHeader>
               <TableBody>{bodyRows}</TableBody>
             </Table>

@@ -9,19 +9,21 @@
   },
   "scripts": {
     "typecheck": "tsgo -b",
-    "generate": "drizzle-kit generate",
+    "generate": "checkstack-migrate-generate",
     "lint": "bun run lint:code",
     "lint:code": "eslint . --max-warnings 0",
     "test": "bun test"
   },
   "dependencies": {
-    "@checkstack/tips-common": "workspace:*",
+    "@checkstack/ai-backend": "workspace:*",
+    "@checkstack/ai-common": "workspace:*",
+    "@checkstack/auth-common": "workspace:*",
     "@checkstack/backend-api": "workspace:*",
-    "@checkstack/auth-backend": "workspace:*",
+    "@checkstack/command-backend": "workspace:*",
     "@checkstack/common": "workspace:*",
-    "drizzle-orm": "^0.45.0",
-    "zod": "^4.2.1",
-    "@orpc/server": "1.15.0"
+    "@checkstack/tips-common": "workspace:*",
+    "@orpc/server": "1.15.0",
+    "drizzle-orm": "^0.45.0"
   },
   "devDependencies": {
     "@checkstack/drizzle-helper": "workspace:*",

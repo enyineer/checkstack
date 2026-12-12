@@ -8,6 +8,7 @@ import {
   createHealthcheckListCapabilitiesTool,
   createHealthcheckGetCapabilitySchemaTool,
 } from "./healthcheck-capabilities";
+import { stubRpcClient } from "@checkstack/test-utils-backend";
 
 const principal: AuthUser = {
   type: "user",
@@ -52,15 +53,22 @@ const HTTP_COLLECTOR = {
   configSchema: HTTP_COLLECTOR_SCHEMA,
   resultSchema: HTTP_RESULT_SCHEMA,
   allowMultiple: true,
+  result: {
+    assertable: [
+      { field: "statusCode", label: "Status code", kind: "number" },
+      { field: "body", label: "Response body", kind: "json" },
+    ],
+    defaults: [],
+  },
 };
 
 function fakeHealthcheckRpcClient(): RpcClient {
-  return {
+  return stubRpcClient({
     forPlugin: () => ({
       getStrategies: mock(() => Promise.resolve([HTTP_STRATEGY])),
       getCollectors: mock(() => Promise.resolve([HTTP_COLLECTOR])),
     }),
-  } as unknown as RpcClient;
+  });
 }
 
 describe("healthcheck.listCapabilities tool", () => {
@@ -128,9 +136,9 @@ describe("healthcheck.getCapabilitySchema tool", () => {
     // A collector ALSO exposes the assertable result fields + operator vocabulary
     // so the model authors assertions correctly instead of guessing field/operator.
     expect(out.resultSchema).toEqual(HTTP_RESULT_SCHEMA);
-    expect(out.assertionOperators?.number).toContain("equals");
-    expect(out.assertionOperators?.number).toContain("greaterThanOrEqual");
-    expect(out.assertionOperators?.string).toContain("contains");
+    const statusCode = out.assertable?.find((field) => field.field === "statusCode");
+    expect(statusCode?.operators).toContain("equals");
+    expect(statusCode?.operators).toContain("greaterThanOrEqual");
   });
 
   test("a non-collector kind (strategy) omits resultSchema + assertionOperators", async () => {
@@ -142,7 +150,7 @@ describe("healthcheck.getCapabilitySchema tool", () => {
     });
     expect(out.role).toBe("strategy");
     expect(out.resultSchema).toBeUndefined();
-    expect(out.assertionOperators).toBeUndefined();
+    expect(out.assertable).toBeUndefined();
   });
 
   test("throws a clear error for an unknown kind", async () => {

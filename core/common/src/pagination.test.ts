@@ -1,6 +1,10 @@
 import { describe, it, expect } from "bun:test";
 import { z } from "zod";
-import { PaginationInput, PaginatedResult } from "./pagination";
+import {
+  PaginationInput,
+  PaginatedResult,
+  collectAllPages,
+} from "./pagination";
 
 describe("PaginationInput (canonical)", () => {
   it("applies default limit and offset when omitted", () => {
@@ -154,3 +158,43 @@ describe("PaginatedResult (canonical)", () => {
   });
 });
 
+
+describe("collectAllPages", () => {
+  const source = (n: number) => {
+    const calls: Array<{ limit: number; offset: number }> = [];
+    return {
+      calls,
+      fetchPage: ({ limit, offset }: { limit: number; offset: number }) => {
+        calls.push({ limit, offset });
+        const all = Array.from({ length: n }, (_, i) => i);
+        return Promise.resolve({
+          items: all.slice(offset, offset + limit),
+          total: n,
+        });
+      },
+    };
+  };
+
+  it("reads every page and never drops a row", async () => {
+    const src = source(250);
+    const out = await collectAllPages({ fetchPage: src.fetchPage });
+    expect(out.items).toHaveLength(250);
+    expect(out.truncated).toBe(false);
+    expect(src.calls.map((c) => c.offset)).toEqual([0, 100, 200]);
+  });
+
+  it("makes one call for an empty list", async () => {
+    const src = source(0);
+    const out = await collectAllPages({ fetchPage: src.fetchPage });
+    expect(out).toEqual({ items: [], total: 0, truncated: false });
+    expect(src.calls).toHaveLength(1);
+  });
+
+  it("flags truncation instead of dropping silently", async () => {
+    const src = source(250);
+    const out = await collectAllPages({ fetchPage: src.fetchPage, maxItems: 200 });
+    expect(out.items).toHaveLength(200);
+    expect(out.total).toBe(250);
+    expect(out.truncated).toBe(true);
+  });
+});

@@ -57,7 +57,7 @@ export const ErrorState: React.FC<ErrorStateProps> = ({
         stateFootprintClass(footprint),
       )}
     >
-      <div className="text-status-down mb-4" aria-hidden="true">
+      <div className="text-status-down-text mb-4" aria-hidden="true">
         {icon ?? <AlertTriangle className="size-8" />}
       </div>
       <p className="text-foreground font-medium">{title}</p>
@@ -68,7 +68,7 @@ export const ErrorState: React.FC<ErrorStateProps> = ({
       )}
       {onRetry && (
         <div className="mt-6">
-          <Button variant="outline" size="sm" onClick={onRetry}>
+          <Button variant="secondary" size="sm" onClick={onRetry}>
             {retryLabel}
           </Button>
         </div>

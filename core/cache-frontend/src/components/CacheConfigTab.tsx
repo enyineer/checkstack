@@ -1,5 +1,4 @@
-import { useState } from "react";
-import { usePluginClient } from "@checkstack/frontend-api";
+import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import {
   type CachePluginDto,
   CacheApi,
@@ -15,9 +14,7 @@ import {
   CardHeader,
   CardTitle,
   PluginConfigForm,
-  useInitOnceForKey,
-  useToast,
-  toastError,
+  useEditorForm,
 } from "@checkstack/ui";
 import {
   AlertTriangle,
@@ -39,7 +36,7 @@ interface DefinitionRowProps {
 }
 
 /**
- * A single reference row in the Cache Usage card: a leading icon chip, the term
+ * A single reference row in the Cache usage card: a leading icon chip, the term
  * as the emphasized line, and its description demoted beneath. Rendered inside a
  * `<dl>` with low-contrast dividers so the card reads as scannable reference.
  */
@@ -61,46 +58,36 @@ const DefinitionRow = ({ icon: Icon, term, description }: DefinitionRowProps) =>
 /**
  * Cache configuration tab component.
  *
- * Renders inside the Infrastructure Config page as a registered tab.
+ * Renders as a registered tab of its settings page.
  * Provides plugin selection and configuration form for the cache backend.
  */
 export const CacheConfigTab = ({ canUpdate }: { canUpdate: boolean }) => {
   const cacheClient = usePluginClient(CacheApi);
-  const toast = useToast();
 
   // Fetch plugins and configuration. gcTime: 0 so a stale cached value can't
   // race the one-shot seed below when this tab remounts.
-  const { data: pluginsList } = cacheClient.getPlugins.useQuery();
-  const { data: configuration, refetch: refetchConfig } =
-    cacheClient.getConfiguration.useQuery(undefined, { gcTime: 0 });
-  const updateConfigMutation = cacheClient.updateConfiguration.useMutation();
-
-  const [selectedPluginId, setSelectedPluginId] = useState<string>("");
-  const [config, setConfig] = useState<Record<string, unknown>>({});
-
-  // Seed the editable form once when the configuration loads; ignores
-  // background refetches so in-progress edits are never wiped mid-session.
-  useInitOnceForKey(
-    configuration,
-    configuration ? "cache-config-loaded" : null,
-    (cfg) => {
-      setSelectedPluginId(cfg.pluginId);
-      setConfig(cfg.config);
+  // `readyData`: the plugin picker's options only.
+  const pluginsList = readyData(cacheClient.getPlugins.useGatedQuery());
+  const editor = useEditorForm({
+    useLoader: (options) =>
+      cacheClient.getConfiguration.useGatedQuery(undefined, options),
+    toForm: (loaded) => ({
+      pluginId: loaded.pluginId,
+      config: loaded.config as Record<string, unknown>,
+    }),
+    initial: { pluginId: "", config: {} as Record<string, unknown> },
+  });
+  const updateConfigMutation = cacheClient.updateConfiguration.useMutation({
+    toast: {
+      ok: "Cache configuration saved successfully!",
+      fail: "Failed to save cache configuration",
     },
-  );
+  });
+  const { pluginId: selectedPluginId, config } = editor.form;
 
-  const handleSave = async () => {
+  const handleSave = () => {
     if (!selectedPluginId) return;
-    try {
-      await updateConfigMutation.mutateAsync({
-        pluginId: selectedPluginId,
-        config,
-      });
-      toast.success("Cache configuration saved successfully!");
-      refetchConfig();
-    } catch (error) {
-      toastError(toast, "Failed to save cache configuration", error);
-    }
+    void editor.submit((form) => updateConfigMutation.mutateAsync(form));
   };
 
   const isMemoryCache = selectedPluginId === "memory";
@@ -111,7 +98,7 @@ export const CacheConfigTab = ({ canUpdate }: { canUpdate: boolean }) => {
     <div className="space-y-6">
       <Card>
         <CardHeader>
-          <CardTitle>Cache Configuration</CardTitle>
+          <CardTitle>Cache configuration</CardTitle>
           <p className="text-sm text-muted-foreground">
             Select and configure the cache backend
           </p>
@@ -141,32 +128,31 @@ export const CacheConfigTab = ({ canUpdate }: { canUpdate: boolean }) => {
           )}
 
           <PluginConfigForm
-            label="Cache Plugin"
+            label="Cache plugin"
             plugins={plugins}
             selectedPluginId={selectedPluginId}
-            onPluginChange={(value) => {
-              setSelectedPluginId(value);
-              setConfig({});
-            }}
+            onPluginChange={(value) =>
+              editor.setForm({ pluginId: value, config: {} })
+            }
             config={config}
-            onConfigChange={setConfig}
+            onConfigChange={(next) => editor.patch({ config: next })}
             disabled={!canUpdate}
           />
         </CardContent>
         <CardFooter className="flex justify-end gap-2">
           <Button onClick={handleSave} disabled={!canUpdate || isSaving}>
             <Save className="mr-2 h-4 w-4" />
-            {isSaving ? "Saving..." : "Save Configuration"}
+            {isSaving ? "Saving..." : "Save configuration"}
           </Button>
         </CardFooter>
       </Card>
 
       {/* Info Card */}
-      <Card className="bg-surface border-border/70 rounded-[var(--d-card-r)] shadow-[0_1px_2px_hsl(var(--foreground)/0.04)]">
+      <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Info className="h-5 w-5" />
-            Cache Usage
+            Cache usage
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -174,12 +160,12 @@ export const CacheConfigTab = ({ canUpdate }: { canUpdate: boolean }) => {
             <div className="space-y-3">
               <h4 className="flex items-center gap-2 font-medium">
                 <HardDrive className="h-4 w-4" />
-                How Cache is Used
+                How cache is used
               </h4>
               <dl className="divide-y divide-border/60">
                 <DefinitionRow
                   icon={Database}
-                  term="Anomaly Detection"
+                  term="Anomaly detection"
                   description="Stores computed baselines for metric comparison"
                 />
                 <DefinitionRow
@@ -189,7 +175,7 @@ export const CacheConfigTab = ({ canUpdate }: { canUpdate: boolean }) => {
                 />
                 <DefinitionRow
                   icon={Boxes}
-                  term="Plugin Data"
+                  term="Plugin data"
                   description="Scoped key-value storage for plugin-specific state"
                 />
               </dl>
@@ -198,17 +184,17 @@ export const CacheConfigTab = ({ canUpdate }: { canUpdate: boolean }) => {
             <div className="space-y-3">
               <h4 className="flex items-center gap-2 font-medium">
                 <AlertTriangle className="h-4 w-4" />
-                Configuration Notes
+                Configuration notes
               </h4>
               <dl className="divide-y divide-border/60">
                 <DefinitionRow
                   icon={Gauge}
-                  term="Max Entries"
+                  term="Max entries"
                   description="Limits memory usage; oldest entries are evicted first"
                 />
                 <DefinitionRow
                   icon={Timer}
-                  term="Sweep Interval"
+                  term="Sweep interval"
                   description="How often expired entries are cleaned up"
                 />
                 <DefinitionRow

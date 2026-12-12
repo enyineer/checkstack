@@ -1,6 +1,6 @@
 import Redis from "ioredis";
 import {
-  HealthCheckStrategy,
+  HealthCheckStrategyBase,
   HealthCheckRunForAggregation,
   Versioned,
   VersionedAggregated,
@@ -14,13 +14,17 @@ import {
   mergeMinMax,
   z,
   configString,
-  configSecret,
+  secret,
   configNumber,
   configBoolean,
   type ConnectedClient,
   type TransportTimings,
   type InferAggregatedResult,
   baseStrategyConfigSchema,
+  MAX_HOSTNAME_CHARS,
+  MAX_CREDENTIAL_CHARS,
+  migrationChain,
+  type StrategyTemplate,
 } from "@checkstack/backend-api";
 import {
   healthResultBoolean,
@@ -29,10 +33,11 @@ import {
   healthResultSchema,
   StrategyCategory,
 } from "@checkstack/healthcheck-common";
-import type {
-  RedisTransportClient,
-  RedisCommand,
-  RedisCommandResult,
+import {
+  redisTransportPlugin,
+  type RedisTransportClient,
+  type RedisCommand,
+  type RedisCommandResult,
 } from "./transport-client";
 import { extractErrorMessage } from "@checkstack/common";
 
@@ -47,28 +52,34 @@ export const redisConfigSchema = baseStrategyConfigSchema.extend({
   // Templatable connection field: supports `{{ environment.host }}` etc. so one
   // config covers N environments. Presence is enforced POST-RENDER in
   // `createClient`. `password` stays a secret (never templatable).
-  host: configString({ "x-templatable": true, "x-destination": true }).describe(
-    "Redis server hostname. Supports templating, e.g. {{ environment.host }}",
-  ),
+  host: configString({ "x-templatable": true, "x-destination": true })
+    .max(MAX_HOSTNAME_CHARS)
+    .describe(
+      "Redis server hostname. Supports templating, e.g. {{ environment.host }}",
+    ),
   port: configNumber({ "x-destination": true })
     .int()
     .min(1)
     .max(65_535)
     .default(6379)
     .describe("Redis port"),
-  password: configSecret({ id: "password" })
+  password: secret({ id: "password" })
+    .max(MAX_CREDENTIAL_CHARS)
     .optional()
     .describe("Redis password"),
   database: configNumber({})
     .int()
     .min(0)
+    .max(255)
     .default(0)
-    .describe("Redis database number"),
-  tls: configBoolean({}).default(false).describe("Use TLS connection"),
+    .describe("Redis database number (0 to 255)"),
+  tls: configBoolean({}).default(false).describe(
+      "Connect with TLS (encrypted)",
+    )
+    .meta({ title: "Use TLS" }),
 });
 
 export type RedisConfig = z.infer<typeof redisConfigSchema>;
-export type RedisConfigInput = z.input<typeof redisConfigSchema>;
 
 /**
  * Post-render validator for the required `host`. The stored value is a plain
@@ -95,7 +106,7 @@ const redisResultSchema = healthResultSchema({
   }),
   connectionTimeMs: healthResultNumber({
     "x-chart-type": "line",
-    "x-chart-label": "Connection Time",
+    "x-chart-label": "Connection time",
     "x-chart-unit": "ms",
     "x-anomaly-enabled": true,
     "x-anomaly-direction": "lower-is-better",
@@ -118,7 +129,7 @@ type RedisResult = z.infer<typeof redisResultSchema>;
 const redisAggregatedFields = {
   avgConnectionTime: aggregatedAverage({
     "x-chart-type": "line",
-    "x-chart-label": "Avg Connection Time",
+    "x-chart-label": "Avg connection time",
     "x-chart-unit": "ms",
     "x-anomaly-enabled": true,
     "x-anomaly-direction": "lower-is-better",
@@ -133,7 +144,7 @@ const redisAggregatedFields = {
   }),
   maxConnectionTime: aggregatedMinMax({
     "x-chart-type": "line",
-    "x-chart-label": "Max Connection Time",
+    "x-chart-label": "Max connection time",
     "x-chart-unit": "ms",
     // Per-bucket max captures the single worst sample, which spikes
     // run-to-run with no stable baseline. Keep it chartable but do not alert
@@ -144,7 +155,7 @@ const redisAggregatedFields = {
   }),
   successRate: aggregatedRate({
     "x-chart-type": "gauge",
-    "x-chart-label": "Success Rate",
+    "x-chart-label": "Success rate",
     "x-chart-unit": "%",
     "x-anomaly-enabled": true,
     "x-anomaly-direction": "higher-is-better",
@@ -228,47 +239,57 @@ const defaultRedisClient: RedisClient = {
 // STRATEGY
 // ============================================================================
 
-export class RedisHealthCheckStrategy implements HealthCheckStrategy<
+export class RedisHealthCheckStrategy extends HealthCheckStrategyBase<
   RedisConfig,
   RedisTransportClient,
   RedisResult,
   typeof redisAggregatedFields
 > {
   id = "redis";
-  displayName = "Redis Health Check";
-  description = "Redis server connectivity and health monitoring";
+  transport = redisTransportPlugin;
+  label = "Redis";
+  description = "Connect to a Redis server and run a command";
   category = StrategyCategory.DATABASE;
+  /** Starting points shown as type chips in the health-check editor. */
+  templates: ReadonlyArray<StrategyTemplate> = [
+    {
+      id: "redis",
+      label: "Redis",
+      description: "Connect to Redis and run a command.",
+      icon: "Database",
+      collectors: [{ collectorId: "healthcheck-redis.command" }],
+    },
+  ];
 
   private redisClient: RedisClient;
 
   constructor(redisClient: RedisClient = defaultRedisClient) {
+    super();
     this.redisClient = redisClient;
   }
 
   config: Versioned<RedisConfig> = new Versioned({
     version: 2, // Bumped for createClient pattern
     schema: redisConfigSchema,
-    migrations: [
-      {
+    migrations: migrationChain<z.input<typeof redisConfigSchema>>()
+      .step({
         fromVersion: 1,
         toVersion: 2,
         description: "Migrate to createClient pattern (no config changes)",
-        migrate: (data: unknown) => data,
-      },
-    ],
+        migrate: (data) => data,
+      }),
   });
 
   result: Versioned<RedisResult> = new Versioned({
     version: 2,
     schema: redisResultSchema,
-    migrations: [
-      {
+    migrations: migrationChain<z.input<typeof redisResultSchema>>()
+      .step({
         fromVersion: 1,
         toVersion: 2,
         description: "Migrate to createClient pattern (no result changes)",
-        migrate: (data: unknown) => data,
-      },
-    ],
+        migrate: (data) => data,
+      }),
   });
 
   aggregatedResult = new VersionedAggregated({
@@ -301,11 +322,9 @@ export class RedisHealthCheckStrategy implements HealthCheckStrategy<
     return { avgConnectionTime, maxConnectionTime, successRate, errorCount };
   }
 
-  async createClient(
-    config: RedisConfigInput,
+  protected async connect(
+    validatedConfig: RedisConfig,
   ): Promise<ConnectedClient<RedisTransportClient>> {
-    const validatedConfig = this.config.validate(config);
-
     // Post-render guard: `host` is a templatable string, so its presence cannot
     // be checked at store time. The executor has already rendered
     // `{{ environment.* }}`; reject a render that collapsed to empty so the run

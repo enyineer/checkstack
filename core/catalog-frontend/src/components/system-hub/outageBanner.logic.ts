@@ -1,0 +1,220 @@
+import { getDisplayIntlZone } from "@checkstack/ui";
+import {
+  formatDuration,
+  type StatusKind,
+} from "@checkstack/common";
+import { resolveSystemStatus } from "@checkstack/triage-common";
+import type { SystemSituation } from "@checkstack/catalog-common";
+
+/** An outage length in the shared compact style: "45s", "34m", "2h 5m". */
+function outageDuration(ms: number): string {
+  return formatDuration({ ms: Math.max(0, ms), style: "compact", smallest: "s" });
+}
+
+/** "6 min ago" / "just now". */
+export function formatAgoLong({ from, now }: { from: Date; now: Date }): string {
+  const ms = now.getTime() - from.getTime();
+  if (ms < 60_000) return "just now";
+  return `${outageDuration(ms)} ago`;
+}
+
+function plural(count: number, one: string, many: string): string {
+  return `${count} ${count === 1 ? one : many}`;
+}
+
+/** Statuses that raise the banner. Up, no data and paused stay quiet. */
+const BANNER_STATUSES = new Set<StatusKind>(["down", "degraded", "maintenance"]);
+
+/** Which fact of the banner grid a cell is. */
+export type BannerFactId = "since" | "failing" | "response" | "reach";
+
+/**
+ * One cell of the banner's two-column fact grid: a muted label over a line
+ * made of an optional mono lead ("34 min"), an optional link ("INC-208") and
+ * plain text.
+ */
+export interface BannerFact {
+  id: BannerFactId;
+  /** "Down for", "Failing", "Response", "Reach". */
+  label: string;
+  /** Mono, bold: the number the eye lands on ("34 min"). */
+  lead?: string;
+  /** App-relative link, rendered with `link.text` as its text. */
+  link?: { text: string; href: string };
+  /** The rest of the line ("since 13:48 in production"). */
+  text: string;
+}
+
+/** The banner's content, or null when the system needs no banner. */
+export interface OutageBannerModel {
+  status: StatusKind;
+  /** Facts in grid order; a fact with nothing to say is omitted. */
+  facts: BannerFact[];
+}
+
+/**
+ * The system's status on its page (PLAN D10 and the one status model): the
+ * worst of triage's issue verdict and what the hub's own rollup measured
+ * (`resolveSystemStatus`), so the header agrees with the Systems list, Home
+ * and the wall. `triageStatus` is `null` when triage reports no problem issue
+ * for the system (a minor incident is neutral); `undefined` means triage is
+ * unavailable (no access, still loading, failed): the hub's rollup stands
+ * alone.
+ */
+export function resolveBannerStatus({
+  triageStatus,
+  situationStatus,
+}: {
+  triageStatus: StatusKind | null | undefined;
+  situationStatus: StatusKind | undefined;
+}): StatusKind | undefined {
+  if (triageStatus === undefined) return situationStatus;
+  return resolveSystemStatus({
+    issueStatus: triageStatus,
+    healthStatus: situationStatus,
+  });
+}
+
+function sinceFact({
+  status,
+  situation,
+  now,
+  formatTime,
+}: {
+  status: StatusKind;
+  situation: SystemSituation | undefined;
+  now: Date;
+  formatTime: (date: Date) => string;
+}): BannerFact | null {
+  if (status === "maintenance") {
+    const window = situation?.response.maintenances.find(
+      (maintenance) => maintenance.startsAt.getTime() <= now.getTime(),
+    );
+    if (!window) return { id: "since", label: "In maintenance", text: "" };
+    const until = window.endsAt ? `until ${formatTime(window.endsAt)} · ` : "";
+    return {
+      id: "since",
+      label: "In maintenance",
+      text: `${until}${window.title}`,
+    };
+  }
+  const word = status === "down" ? "Down" : "Degraded";
+  const since = situation?.since;
+  if (!since) return null;
+  const environment = situation.environments.find(
+    (env) => env.environmentId === situation.sinceEnvironmentId,
+  );
+  const where = environment ? ` in ${environment.name}` : "";
+  return {
+    id: "since",
+    label: `${word} for`,
+    lead: outageDuration(now.getTime() - since.getTime()),
+    text: `since ${formatTime(since)}${where}`,
+  };
+}
+
+function failingFact(situation: SystemSituation | undefined): BannerFact | null {
+  const worst = situation?.failing[0];
+  if (!worst) return null;
+  const parts: string[] = [];
+  const locations = worst.locations;
+  parts.push(
+    locations && locations.total > 0
+      ? `${worst.name} from ${locations.failing} of ${plural(locations.total, "location", "locations")}`
+      : worst.name,
+  );
+  if (worst.lastResult) parts.push(worst.lastResult);
+  const more = (situation?.failing.length ?? 0) - 1;
+  if (more > 0) parts.push(`${more} more failing`);
+  return { id: "failing", label: "Failing", text: parts.join(" · ") };
+}
+
+function responseFact({
+  situation,
+  now,
+}: {
+  situation: SystemSituation | undefined;
+  now: Date;
+}): BannerFact | null {
+  const incidents = situation?.response.incidents ?? [];
+  const incident =
+    incidents.find((candidate) => candidate.forcesStatus) ?? incidents[0];
+  if (!incident) return null;
+  const updated = incident.lastUpdateAt
+    ? ` · updated ${formatAgoLong({ from: incident.lastUpdateAt, now })}`
+    : "";
+  const more = incidents.length > 1 ? ` · ${incidents.length - 1} more open` : "";
+  return {
+    id: "response",
+    label: "Response",
+    link: { text: incident.reference, href: incident.href },
+    text: `${incident.status}${updated}${more}`,
+  };
+}
+
+function reachFact(situation: SystemSituation | undefined): BannerFact | null {
+  if (!situation) return null;
+  const { downstream, hiddenDownstreamCount, statusPageComponents } =
+    situation.reach;
+  const systems = downstream.length + hiddenDownstreamCount;
+  const parts: string[] = [];
+  if (systems > 0) {
+    parts.push(plural(systems, "dependent system", "dependent systems"));
+  }
+  if (statusPageComponents.length > 0) {
+    parts.push(
+      plural(
+        statusPageComponents.length,
+        "status page component",
+        "status page components",
+      ),
+    );
+  }
+  return parts.length > 0
+    ? { id: "reach", label: "Reach", text: parts.join(" · ") }
+    : null;
+}
+
+const defaultFormatTime = (date: Date) =>
+  date.toLocaleTimeString(undefined, {
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone: getDisplayIntlZone(),
+  });
+
+/**
+ * Build the outage banner: shown for down, degraded and maintenance only.
+ * Every fact comes from ONE situation read; the status itself from triage.
+ */
+export function buildOutageBanner({
+  status,
+  situation,
+  now,
+  formatTime = defaultFormatTime,
+}: {
+  status: StatusKind | undefined;
+  situation: SystemSituation | undefined;
+  now: Date;
+  formatTime?: (date: Date) => string;
+}): OutageBannerModel | null {
+  if (!status || !BANNER_STATUSES.has(status)) return null;
+  const inMaintenance = status === "maintenance";
+  const facts = [
+    sinceFact({ status, situation, now, formatTime }),
+    inMaintenance ? null : failingFact(situation),
+    responseFact({ situation, now }),
+    inMaintenance ? null : reachFact(situation),
+  ].filter((fact): fact is BannerFact => fact !== null);
+  return { status, facts };
+}
+
+/**
+ * One fact as a plain line for compact surfaces (the preview drawer):
+ * "Down for: 34m · since 13:48 in production", "Response: INC-208 investigating".
+ */
+export function bannerFactLine({ fact }: { fact: BannerFact }): string {
+  const lead = fact.lead ? `${fact.lead} · ` : "";
+  const link = fact.link ? `${fact.link.text} ` : "";
+  const body = `${lead}${link}${fact.text}`.trim();
+  return body ? `${fact.label}: ${body}` : fact.label;
+}

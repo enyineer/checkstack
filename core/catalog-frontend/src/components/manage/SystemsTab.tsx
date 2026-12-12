@@ -5,13 +5,17 @@ import {
   Checkbox,
   DataTable,
   type DataTableColumn,
-  EmptyState,
   ListEmptyState,
   RowAction,
   RowActions,
   Skeleton,
 } from "@checkstack/ui";
-import { ExtensionSlot, useApi, accessApiRef } from "@checkstack/frontend-api";
+import {
+  ExtensionSlot,
+  useApi,
+  accessApiRef,
+  type ReadScope,
+} from "@checkstack/frontend-api";
 import {
   CatalogSystemActionsSlot,
   CatalogSystemBulkActionsSlot,
@@ -24,10 +28,11 @@ import {
   GitOpsSourceBadge,
   type ProvenanceLock,
 } from "@checkstack/gitops-frontend";
-import { Plus, Server, Pencil, Copy, Trash2, Trash } from "lucide-react";
+import { Server, Pencil, Copy, Trash2, Trash } from "lucide-react";
 import type { Environment, Group, System } from "../../api";
 import { CatalogApi } from "../../api";
 import { AssignMenu } from "./AssignMenu";
+import { NoSystemsEmptyState } from "../systems/NoSystemsEmptyState";
 import { MembershipChips } from "./MembershipChips";
 import { CatalogBrowseDataBoundary } from "../browse/CatalogBrowseDataBoundary";
 
@@ -39,6 +44,8 @@ export interface SystemsTabProps {
   systems: System[];
   /** Total systems before filtering (distinguishes empty-catalog vs no-matches). */
   totalCount: number;
+  /** Scope of the systems read (a team-filtered read is "you can see"). */
+  scope: ReadScope;
   /** Whether the shared health filler is still bulk-fetching (shows a Health
    * column placeholder instead of badges popping in onto an empty cell). */
   healthLoading: boolean;
@@ -48,7 +55,6 @@ export interface SystemsTabProps {
   systemGroupMap: Map<string, string[]>;
   /** systemId -> the environment ids it's attached to. */
   systemEnvMap: Map<string, string[]>;
-  onAddSystem: () => void;
   onCloneSystem: (system: System) => void;
   onEditSystem: (system: System) => void;
   onDeleteSystem: (id: string) => void;
@@ -68,7 +74,6 @@ export function SystemsTab(props: SystemsTabProps): React.ReactElement {
     allEnvironments,
     systemGroupMap,
     systemEnvMap,
-    onAddSystem,
     onCloneSystem,
     onBulkDeleteSystems,
     onAddToGroup,
@@ -135,19 +140,14 @@ export function SystemsTab(props: SystemsTabProps): React.ReactElement {
           {totalCount}
         </span>
       </h2>
-      {canCreate && (
-        <Button size="sm" onClick={onAddSystem}>
-          <Plus className="mr-2 h-4 w-4" />
-          Add System
-        </Button>
-      )}
+      {/* "Add system" lives once, in the page header (UX critic M5). */}
     </div>
   );
 
   const columns: DataTableColumn<System>[] = [
     {
       id: "select",
-      headClassName: "w-10",
+      width: "2.5rem",
       header: (
         <Checkbox
           checked={allSelected}
@@ -210,7 +210,7 @@ export function SystemsTab(props: SystemsTabProps): React.ReactElement {
         // Hold a placeholder until the shared health fetch settles, so the
         // status badges swap in instead of popping onto an empty cell.
         props.healthLoading ? (
-          <Skeleton className="h-5 w-16 rounded-full" />
+          <Skeleton className="h-5 w-16 rounded" />
         ) : (
           <div className="flex items-center gap-1">
             <ExtensionSlot slot={SystemStateBadgesSlot} context={{ system }} />
@@ -250,7 +250,8 @@ export function SystemsTab(props: SystemsTabProps): React.ReactElement {
     {
       id: "actions",
       header: "Actions",
-      headClassName: "w-px text-right",
+      width: "1px",
+      headClassName: "text-right",
       cellClassName: "text-right",
       cell: (system) => (
         <SystemActions
@@ -271,24 +272,7 @@ export function SystemsTab(props: SystemsTabProps): React.ReactElement {
     return (
       <div>
         {header}
-        <EmptyState
-          icon={<Server className="size-10" />}
-          title="No systems yet"
-          description="Systems are the things you monitor. Add one, then attach health checks, SLOs, maintenance windows and incident history to it."
-          steps={[
-            "Click “Add System” to register your first service, host or job.",
-            "Group related systems so dashboards and on-call rotations stay tidy.",
-            "Wire health checks so a system's status reflects reality.",
-          ]}
-          actions={
-            canCreate ? (
-              <Button onClick={onAddSystem}>
-                <Plus className="mr-2 h-4 w-4" />
-                Add your first system
-              </Button>
-            ) : undefined
-          }
-        />
+        <NoSystemsEmptyState scope={props.scope} />
       </div>
     );
   }
@@ -379,7 +363,7 @@ export function SystemsTab(props: SystemsTabProps): React.ReactElement {
               resource="systems"
               description="No systems match the current search and filters."
               actions={
-                <Button variant="outline" onClick={props.onClearFilters}>
+                <Button variant="secondary" onClick={props.onClearFilters}>
                   Clear filters
                 </Button>
               }

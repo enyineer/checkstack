@@ -43,40 +43,34 @@ function evaluateConsecutive(props: {
 }): HealthCheckStatus {
   const { runs, thresholds } = props;
 
-  // Count consecutive identical results from most recent
+  // Count consecutive failures from the most recent run. A passing latest run
+  // ends the streak, so the check reads healthy at once. How long it has to
+  // STAY healthy before its problem closes is the assignment's recovery time,
+  // not a threshold here.
   let consecutiveFailures = 0;
-  let consecutiveSuccesses = 0;
-
   for (const run of runs) {
-    if (run.status === "healthy") {
-      if (consecutiveFailures === 0) {
-        consecutiveSuccesses++;
-      } else {
-        break; // Streak ended
-      }
-    } else {
-      // degraded or unhealthy both count as failures for threshold purposes
-      if (consecutiveSuccesses === 0) {
-        consecutiveFailures++;
-      } else {
-        break; // Streak ended
-      }
-    }
+    // degraded or unhealthy both count as failures for threshold purposes
+    if (run.status === "healthy") break;
+    consecutiveFailures++;
+  }
+  // Only UNHEALTHY runs escalate to unhealthy: a check whose failing rules are
+  // all "degraded" can never make the system unhealthy by repetition.
+  let consecutiveUnhealthy = 0;
+  for (const run of runs) {
+    if (run.status !== "unhealthy") break;
+    consecutiveUnhealthy++;
   }
 
   // Evaluate thresholds (unhealthy > degraded > healthy)
-  if (consecutiveFailures >= thresholds.unhealthy.minFailureCount) {
+  if (consecutiveUnhealthy >= thresholds.unhealthy.minFailureCount) {
     return "unhealthy";
   }
   if (consecutiveFailures >= thresholds.degraded.minFailureCount) {
     return "degraded";
   }
-  if (consecutiveSuccesses >= thresholds.healthy.minSuccessCount) {
-    return "healthy";
-  }
 
-  // Not enough consecutive failures to reach the degraded threshold (and not
-  // enough successes to confirm healthy). The thresholds exist precisely so a
+  // Not enough consecutive failures to reach the degraded threshold. The
+  // thresholds exist precisely so a
   // transient blip (e.g. a single failing run that recovers on the next run)
   // does NOT escalate the system status. Returning the raw latest run status
   // here would let one failure flip the system to "degraded"/"unhealthy" and
@@ -99,9 +93,13 @@ function evaluateWindow(props: {
   // Take only the window size worth of runs
   const windowRuns = runs.slice(0, thresholds.windowSize);
   const failureCount = windowRuns.filter((r) => r.status !== "healthy").length;
+  // A degraded run (only degraded rules failed) never counts toward unhealthy.
+  const unhealthyCount = windowRuns.filter(
+    (r) => r.status === "unhealthy",
+  ).length;
 
   // Evaluate thresholds (unhealthy > degraded > healthy)
-  if (failureCount >= thresholds.unhealthy.minFailureCount) {
+  if (unhealthyCount >= thresholds.unhealthy.minFailureCount) {
     return "unhealthy";
   }
   if (failureCount >= thresholds.degraded.minFailureCount) {

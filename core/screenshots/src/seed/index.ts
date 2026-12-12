@@ -1,26 +1,37 @@
-import { onboardAndAuthenticate } from "./client.ts";
+import { onboardSession } from "./client.ts";
+import { seedDashboardWall } from "./dashboards.ts";
 import { seedEntities } from "./entities.ts";
 import { seedHistory } from "./history.ts";
 import { desc, eq } from "drizzle-orm";
 import { seedAiChat, AI_CHAT_TITLE } from "./ai-chat.ts";
+import { seedHomeFollowUps } from "./home-strip.ts";
 import { seedNotificationInbox } from "./notifications-inbox.ts";
 import { createSeedDb, schema } from "./db.ts";
-import type { SeedRefs } from "./types.ts";
+import type { SatelliteCredentials, SeedRefs } from "./types.ts";
 
 /**
  * Seed the running instance end to end: create every entity through the API,
  * then write the historic time-series straight into the database. Returns the
- * ids the capturer needs for deep-link routes.
+ * ids the capturer needs for deep-link routes and the credentials a real
+ * satellite agent connects with.
  */
 export async function seed({
   databaseUrl,
 }: {
   databaseUrl: string;
-}): Promise<SeedRefs> {
+}): Promise<{ refs: SeedRefs; satellite: SatelliteCredentials }> {
    
   console.log("  onboarding admin + creating entities...");
-  const client = await onboardAndAuthenticate();
+  const { client, cookie } = await onboardSession();
   const result = await seedEntities({ client });
+  const wall = await seedDashboardWall({
+    client,
+    cookie,
+    systemId: result.refs.systemId,
+    paymentsSystemId:
+      result.notificationSystems.find((s) => s.name === "payments-service")?.id ??
+      result.refs.systemId,
+  });
 
    
   console.log("  writing historic runs / aggregates / SLO / anomaly data...");
@@ -59,7 +70,20 @@ export async function seed({
     if (!latestRun) {
       throw new Error("Seed invariant broken: no runs for the flagship check");
     }
-    return { ...result.refs, historyRunId: latestRun.id };
+    // Home's follow-ups (an acknowledged and a snoozed system), after the
+    // history so their fingerprints match the final seeded problems.
+    const paymentsId = result.notificationSystems.find(
+      (s) => s.name === "payments-service",
+    )?.id;
+    await seedHomeFollowUps({
+      cookie,
+      acknowledgedSystemId: result.refs.systemId,
+      snoozedSystemId: paymentsId ?? result.refs.systemId,
+    });
+    return {
+      refs: { ...result.refs, ...wall, historyRunId: latestRun.id },
+      satellite: result.satellite,
+    };
   } finally {
     await close();
   }

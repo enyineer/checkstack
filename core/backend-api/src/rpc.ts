@@ -1,16 +1,27 @@
-import { os as baseOs, ORPCError, Router } from "@orpc/server";
-import { AnyContractRouter } from "@orpc/contract";
+import {
+  implement,
+  os as baseOs,
+  ORPCError,
+  Router,
+  type ImplementerInternal,
+} from "@orpc/server";
+import type { AnyContractProcedure, AnyContractRouter } from "@orpc/contract";
 import { HealthCheckRegistry } from "./health-check";
 import { CollectorRegistry } from "./collector-registry";
-import { QueuePluginRegistry, QueueManager } from "@checkstack/queue-api";
-import {
-  CachePluginRegistry,
-  CacheManager,
-} from "@checkstack/cache-api";
+import { QueueManager } from "@checkstack/queue-api";
+import { CacheManager } from "@checkstack/cache-api";
 import {
   type AccessLevel,
+  type AccessRule,
+  type InstanceAccess,
+  type InstanceAccessMode,
+  type ObjectAccessAction,
+  type ReadScope,
+  EMPTY_READ_SCOPE,
+  UNRESTRICTED_READ_SCOPE,
+  isEmptyReadScope,
+  type TeamAccessAction,
   ProcedureMetadata,
-  qualifyAccessRuleId,
   qualifyResourceType,
 } from "@checkstack/common";
 import { SafeDatabase } from "./plugin-system";
@@ -22,8 +33,15 @@ import {
   RealUser,
   ServiceUser,
 } from "./types";
-import type { PluginMetadata } from "@checkstack/common";
+import {
+  isRuleGranted,
+  teamActionForLevel,
+  type PluginMetadata,
+} from "@checkstack/common";
 import type { Hook } from "./hooks";
+import { runDeclaredEffects } from "./declared-effects";
+import { assertNotGitOpsLocked, type GitOpsLockService } from "./gitops-lock";
+import type { Signal } from "@checkstack/signal-common";
 
 // =============================================================================
 // CONTEXT TYPES
@@ -33,6 +51,15 @@ import type { Hook } from "./hooks";
  * Function type for emitting hooks from request handlers.
  */
 export type EmitHookFn = <T>(hook: Hook<T>, payload: T) => Promise<void>;
+
+/**
+ * Function type for broadcasting a realtime signal from the request pipeline
+ * (what `meta.emits` uses). Best-effort: it never throws into a committed call.
+ */
+export type BroadcastSignalFn = <T>(
+  signal: Signal<T>,
+  payload: T,
+) => Promise<void>;
 
 export interface RpcContext {
   /**
@@ -48,12 +75,23 @@ export interface RpcContext {
   user?: AuthUser;
   healthCheckRegistry: HealthCheckRegistry;
   collectorRegistry: CollectorRegistry;
-  queuePluginRegistry: QueuePluginRegistry;
   queueManager: QueueManager;
-  cachePluginRegistry: CachePluginRegistry;
   cacheManager: CacheManager;
   /** Emit a hook event for cross-plugin communication */
   emitHook: EmitHookFn;
+  /**
+   * Broadcast a realtime signal to every connected client. Used by the
+   * framework to honour a procedure's `meta.emits`; handlers declare `emits`
+   * instead of calling this. Absent in contexts without a signal service
+   * (some tests, scheduled jobs).
+   */
+  broadcastSignal?: BroadcastSignalFn;
+  /**
+   * Answers whether an object is GitOps-managed, so the framework can enforce a
+   * procedure's `meta.gitops` lock. Absent when the GitOps plugin is not
+   * loaded (nothing is locked then).
+   */
+  gitopsLock?: GitOpsLockService;
   /**
    * Inbound HTTP request headers (read-only view). Populated by the
    * `/api/*` and `/rest/*` Hono handlers in `core/backend`. Optional
@@ -65,14 +103,16 @@ export interface RpcContext {
    * Mutable response headers. Middleware (e.g. `correlationMiddleware`)
    * can set headers here, and the Hono handler that drives the oRPC
    * `RPCHandler` / `OpenAPIHandler` merges them onto the actual
-   * `Response` after the procedure has run. Optional for the same
-   * reason as `requestHeaders`.
+   * `Response` after the procedure has run (each `set-cookie` is appended
+   * separately, so a handler can set several cookies). Optional for the
+   * same reason as `requestHeaders`: a handler that MUST set a header (for
+   * example a session cookie) refuses the call when it is missing.
    */
   responseHeaders?: Headers;
 
   /**
-   * Per-request result of the `bulkManage` instance-access mode. For each
-   * `bulkManage` rule the middleware pre-partitions `input[idsParam]` into the
+   * Per-request result of the `bulk` instance-access mode. For each
+   * `bulk` rule the middleware pre-partitions `input[idsParam]` into the
    * caller's manageable subset and the denied remainder, keyed by that
    * `idsParam`. A bulk WRITE handler MUST read this and mutate ONLY
    * `authorizedIds` (reporting `deniedIds` as forbidden), so an unauthorized id
@@ -85,24 +125,12 @@ export interface RpcContext {
   >;
 
   /**
-   * Per-request read-visibility hook for each `listKey` rule, keyed by the
-   * rule's output key (e.g. `"incidents"`). `filterReadableIds` returns the
-   * subset of `ids` the caller may read, using EXACTLY the decision the
-   * `listKey` post-filter makes (global rule, team grant, private objects,
-   * anonymous visibility; fail-closed on auth errors).
-   *
-   * This is an OPTIMIZATION hook, never a substitute for the post-filter. A
-   * limited list handler can use it to keep fetching until it has `limit`
-   * READABLE rows (see `fillReadablePage`) instead of returning fewer rows
-   * because a SQL `LIMIT` ran before the filter. It only ever narrows; the
-   * post-filter still runs on the handler's final output, so a handler that
-   * ignores (or misuses) this hook can never return an unreadable item.
-   * Absent for endpoints with no `listKey` rule.
+   * The caller's read scope for a `listFilter` procedure, resolved by the
+   * middleware BEFORE the handler runs. Read it with `readScopeOf({ context })`
+   * and apply it to the list query (`readScopeSql` for drizzle). Absent for every
+   * other procedure.
    */
-  listAccess?: Record<
-    string,
-    { filterReadableIds: (params: { ids: string[] }) => Promise<string[]> }
-  >;
+  readScope?: ReadScopeHandle;
 }
 
 /** Context with authenticated real user */
@@ -206,78 +234,101 @@ export function isServiceAllowedByScope({
  *   - Global access OR team grants (when resource is NOT teamOnly)
  *   - Team grants only (when resource IS teamOnly)
  *
- * Use this in backend routers: `implement(contract).$context<RpcContext>().use(autoAuthMiddleware)`
+ * Not exported from the package: routers get it through `implementContract` /
+ * `rpc.implement`, which applies it so it can never be forgotten.
  */
 export const autoAuthMiddleware = os.middleware(
-  async ({ next, context, procedure }, input: unknown) => {
+  async ({ next: rawNext, context, procedure }, input: unknown) => {
     const meta = procedure["~orpc"]?.meta as ProcedureMetadata | undefined;
+    // A procedure that declares `deletes` drops the deleted objects' team grants
+    // once its handler has succeeded, on EVERY path through this middleware
+    // (user, application and service callers alike), so each `return next(...)`
+    // below is wrapped once instead of repeated.
+    const deletes = meta?.deletes;
+    // A procedure that declares `emits` broadcasts its signal(s) once its
+    // handler has succeeded, on the same terms.
+    const emits = meta?.emits;
+    // A procedure that declares `gitops` is refused (FORBIDDEN) when the object
+    // it names is managed by a GitOps repository. The check runs here, after
+    // authorization succeeded (every path below reaches the handler only
+    // through `next`) and before the handler, so no handler repeats it.
+    const gitops = meta?.gitops;
+    const next =
+      deletes || emits || gitops
+        ? (async (...args: Parameters<typeof rawNext>) => {
+            if (gitops) {
+              await assertNotGitOpsLocked({
+                gitops,
+                input,
+                lock: context.gitopsLock,
+              });
+            }
+            const result = await rawNext(...args);
+            // The same routine an internal caller of a shared write runs
+            // (`runDeclaredProcedureEffects`), so the two cannot diverge.
+            await runDeclaredEffects({
+              declared: { deletes, emits },
+              input,
+              output: result.output,
+              broadcast: context.broadcastSignal,
+              auth: context.auth,
+              logger: context.logger,
+            });
+            return result;
+          }) as unknown as typeof rawNext
+        : rawNext;
     const requiredUserType = meta?.userType || "authenticated";
     const accessRules = meta?.access || [];
-    // Contract-level instanceAccess override (used for bulk endpoints)
-    const instanceAccessOverride = meta?.instanceAccess;
+    // The procedure's ONE instance-access mode (a discriminated union on `by`),
+    // applied to every access rule it names.
+    const ia = meta?.instanceAccess;
 
-    // Build qualified access rule IDs for each access rule
-    // If contract has instanceAccess override, apply it to ALL rules
+    // Every rule is qualified by the plugin that OWNS it (`rule.qualifiedId`): a
+    // contract may reference another plugin's rule (e.g. anomaly reading a
+    // health check configuration), whose grants live under the owner's id.
     const qualifiedRules = accessRules.map((rule) => ({
       ...rule,
-      // Use contract-level override if provided, otherwise use rule's config
-      instanceAccess: instanceAccessOverride ?? rule.instanceAccess,
-      qualifiedId: qualifyAccessRuleId(context.pluginMetadata, rule),
-      qualifiedResourceType: qualifyResourceType(
-        context.pluginMetadata.pluginId,
-        rule.resource,
-      ),
+      qualifiedResourceType: qualifyResourceType(rule.pluginId, rule.resource),
     }));
 
-    // Separate rules by type. A rule with no instanceAccess, OR an explicit
-    // `instanceAccess: { global: true }` (the deliberate "this endpoint is not
-    // team-scoped" marker), is enforced purely at the global-rule level — no
-    // per-resource team check. `global` and the scoping modes are mutually
-    // exclusive (enforced by the boot validator).
-    const globalOnlyRules = qualifiedRules.filter(
-      (r) => !r.instanceAccess || r.instanceAccess.global === true,
-    );
-    const instanceRules = qualifiedRules.filter(
-      (r) => r.instanceAccess && r.instanceAccess.global !== true,
-    );
-    const singleResourceRules = instanceRules.filter(
-      (r) =>
-        r.instanceAccess?.idParam &&
-        !r.instanceAccess?.listKey &&
-        !r.instanceAccess?.recordKey,
-    );
-    const listResourceRules = instanceRules.filter(
-      (r) => r.instanceAccess?.listKey,
-    );
-    const recordResourceRules = instanceRules.filter(
-      (r) => r.instanceAccess?.recordKey,
-    );
-    const createResourceRules = instanceRules.filter(
-      (r) => r.instanceAccess?.create,
-    );
-    // Bulk-manage rules pre-partition an id ARRAY into the caller's authorized
-    // subset before the handler runs (mass delete / mass resolve).
-    const bulkManageRules = instanceRules.filter(
-      (r) => r.instanceAccess?.bulkManage,
-    );
-    // Parent-scoped rules delegate the per-resource decision to a PARENT type
-    // (e.g. "you may see incidents for system X iff you may see system X").
-    const parentScopeRules = instanceRules.filter(
-      (r) => r.instanceAccess?.parentScope,
-    );
+    // A rule with no instanceAccess, OR an explicit `{ by: "global" }` (the
+    // deliberate "this endpoint is not team-scoped" marker), is enforced purely
+    // at the global-rule level: no per-resource team check.
+    const globalOnlyRules =
+      !ia || ia.by === "global" ? qualifiedRules : [];
+    const instanceRules =
+      ia && ia.by !== "global" ? qualifiedRules : [];
+    /** The rules of one mode, each paired with that mode's typed config. */
+    const rulesOf = <K extends InstanceAccessMode>(
+      by: K,
+    ): Array<
+      (typeof qualifiedRules)[number] & { cfg: Extract<InstanceAccess, { by: K }> }
+    > =>
+      ia && ia.by === by
+        ? qualifiedRules.map((rule) => ({
+            ...rule,
+            cfg: ia as Extract<InstanceAccess, { by: K }>,
+          }))
+        : [];
+    const singleResourceRules = rulesOf("id");
+    // List rules: the caller's read scope is resolved BEFORE the handler, which
+    // applies it to its own database query (no post-filtering).
+    const listResourceRules = rulesOf("listFilter");
+    const recordResourceRules = rulesOf("record");
+    const createResourceRules = rulesOf("create");
+    // Bulk rules pre-partition an id ARRAY into the caller's authorized subset
+    // before the handler runs (mass delete / mass resolve).
+    const bulkManageRules = rulesOf("bulk");
+    // Parent rules delegate the per-resource decision to a PARENT type (e.g.
+    // "you may see incidents for system X iff you may see system X").
+    const parentScopeRules = rulesOf("parent");
+    const parentRecordRules = rulesOf("parentRecord");
     // Type-scoped rules gate a no-instance utility/catalog endpoint by ANY team
-    // grant of the type (or the global rule) - the correct gate for an endpoint
-    // a team-scoped manager needs but that has no id/list/record to scope on.
-    const typeScopedRules = instanceRules.filter(
-      (r) => r.instanceAccess?.typeScoped,
-    );
-    // Object-ref rules scope by the object NAMED IN THE INPUT (both type and id
-    // from the request body) - for generic access-administration endpoints
-    // (writeRelation / removeRelation / setObjectPublic). The rule itself is the
-    // global admin OR-override.
-    const objectRefRules = instanceRules.filter(
-      (r) => r.instanceAccess?.objectRef,
-    );
+    // grant of the type (or the global rule).
+    const typeScopedRules = rulesOf("type");
+    // Object rules scope by the object NAMED IN THE INPUT (type and id both
+    // from the request body) - generic access-administration endpoints.
+    const objectRefRules = rulesOf("object");
 
     // 1. Handle anonymous endpoints - no auth required, no access checks
     if (requiredUserType === "anonymous") {
@@ -295,8 +346,7 @@ export const autoAuthMiddleware = os.middleware(
           const userAccessRules = user.accessRules || [];
           for (const rule of globalOnlyRules) {
             const hasAccess =
-              userAccessRules.includes("*") ||
-              userAccessRules.includes(rule.qualifiedId);
+              isRuleGranted({ granted: userAccessRules, rule: rule.qualifiedId });
             if (!hasAccess) {
               throw new ORPCError("FORBIDDEN", {
                 message: `Missing access: ${rule.qualifiedId}`,
@@ -310,7 +360,12 @@ export const autoAuthMiddleware = os.middleware(
           const anonymousAccessRules =
             await context.auth.getAnonymousAccessRules();
           for (const rule of globalOnlyRules) {
-            if (!anonymousAccessRules.includes(rule.qualifiedId)) {
+            if (
+              !isRuleGranted({
+                granted: anonymousAccessRules,
+                rule: rule.qualifiedId,
+              })
+            ) {
               throw new ORPCError("FORBIDDEN", {
                 message: `Anonymous access not permitted for this resource`,
               });
@@ -367,6 +422,14 @@ export const autoAuthMiddleware = os.middleware(
           message: `Service '${user.pluginId}' is not allowed to call this endpoint`,
         });
       }
+      // A trusted service reads everything: an unrestricted scope for a
+      // `listFilter` list (the handler still applies it, uniformly).
+      if (ia?.by === "listFilter") {
+        const serviceScope = createReadScopeHandle({
+          scope: UNRESTRICTED_READ_SCOPE,
+        });
+        return next({ context: { readScope: serviceScope } });
+      }
       return next({});
     }
 
@@ -379,8 +442,7 @@ export const autoAuthMiddleware = os.middleware(
     if (requiredUserType !== "public") {
       for (const rule of globalOnlyRules) {
         const hasAccess =
-          userAccessRules.includes("*") ||
-          userAccessRules.includes(rule.qualifiedId);
+          isRuleGranted({ granted: userAccessRules, rule: rule.qualifiedId });
         if (!hasAccess) {
           // Dev/e2e drift signal: a real user denied a GLOBAL-ONLY gate is the
           // canonical "global-only team-grant" case (the rule may be team-scoped
@@ -410,17 +472,18 @@ export const autoAuthMiddleware = os.middleware(
     // procedure with other instance rules still runs their handlers below.
     for (const rule of typeScopedRules) {
       const hasGlobalAccess =
-        userAccessRules.includes("*") ||
-        userAccessRules.includes(rule.qualifiedId);
+        isRuleGranted({ granted: userAccessRules, rule: rule.qualifiedId });
       if (hasGlobalAccess) continue;
       // A team grant requires a real (user/application) principal. Anonymous
-      // callers on a (mis)configured public typeScoped endpoint have none.
+      // callers on a (mis)configured public type-scoped endpoint have none.
       if (!userId || !userType) {
         throw new ORPCError("FORBIDDEN", {
           message: `Missing access: ${rule.qualifiedId}`,
         });
       }
-      const action = rule.instanceAccess?.typeScoped?.action ?? rule.level;
+      const action =
+        rule.cfg.action ??
+        teamActionForLevel({ level: rule.level });
       const { hasGrant } = await context.auth.hasAnyTypeGrant({
         userId,
         userType,
@@ -438,7 +501,7 @@ export const autoAuthMiddleware = os.middleware(
     // Pre-check: Single resource access rules
     // For these, user MUST have either global access OR team grant
     for (const rule of singleResourceRules) {
-      const resourceId = getNestedValue(input, rule.instanceAccess!.idParam!);
+      const resourceId = getNestedValue(input, rule.cfg.param);
 
       // Resolve the caller's global-rule verdict once (anonymous callers use
       // the anonymous role's rules; everyone else uses their own granted set).
@@ -447,12 +510,10 @@ export const autoAuthMiddleware = os.middleware(
         const anonymousAccessRules =
           await context.auth.getAnonymousAccessRules();
         hasGlobalAccess =
-          anonymousAccessRules.includes("*") ||
-          anonymousAccessRules.includes(rule.qualifiedId);
+          isRuleGranted({ granted: anonymousAccessRules, rule: rule.qualifiedId });
       } else {
         hasGlobalAccess =
-          userAccessRules.includes("*") ||
-          userAccessRules.includes(rule.qualifiedId);
+          isRuleGranted({ granted: userAccessRules, rule: rule.qualifiedId });
       }
 
       // FAIL CLOSED: if the configured idParam does not resolve to a resource
@@ -465,7 +526,7 @@ export const autoAuthMiddleware = os.middleware(
       if (!resourceId) {
         if (hasGlobalAccess) continue;
         throw new ORPCError("FORBIDDEN", {
-          message: `Access denied: missing resource identifier '${rule.instanceAccess!.idParam!}' for ${rule.resource}`,
+          message: `Access denied: missing resource identifier '${rule.cfg.param}' for ${rule.resource}`,
         });
       }
 
@@ -492,7 +553,7 @@ export const autoAuthMiddleware = os.middleware(
         userType,
         resourceType: rule.qualifiedResourceType,
         resourceId,
-        action: rule.level,
+        action: teamActionForLevel({ level: rule.level }),
         hasGlobalAccess,
       });
 
@@ -505,16 +566,43 @@ export const autoAuthMiddleware = os.middleware(
 
     // Pre-check: Parent-scoped endpoints (single/multi parent id).
     // "You may access this resource iff you may access its PARENT (e.g. system)."
-    // The endpoint's own rule was already checked globally above; here we add the
-    // per-resource decision against the parent type, consulting the parent's
-    // global rule AND the caller's team grants on the parent.
+    // Two checks, BOTH required:
+    //  1. The procedure's OWN rule (e.g. `incident.incident.read`): held
+    //     globally (anonymous: via the Anonymous role), OR - real users and
+    //     applications only - satisfied by a TEAM grant on EVERY parent at the
+    //     action the rule's level maps to (a team that can read system S may read
+    //     S's incidents; a team that can manage S may manage S's attached data).
+    //  2. Access to every PARENT at `ps.action` (the parent's global rule or a
+    //     team grant; team-private parents are closed to anonymous callers).
     for (const rule of parentScopeRules) {
-      const ps = rule.instanceAccess!.parentScope!;
-      // The recordKey variant is a post-filter, handled after the handler runs.
-      if (!ps.idParam) continue;
+      const ps = rule.cfg;
       const action = ps.action ?? "read";
-      const parentGlobalRuleId = `${ps.resourceType}.${action}`;
+      const parentGlobalRuleId = `${ps.type}.${action}`;
       const parentIds = getNestedValues(input, ps.idParam);
+
+      const callerRules =
+        !userId || !userType
+          ? await context.auth.getAnonymousAccessRules()
+          : userAccessRules;
+      if (!isRuleGranted({ granted: callerRules, rule: rule.qualifiedId })) {
+        const grantedViaTeam =
+          !!userId &&
+          !!userType &&
+          parentIds.length > 0 &&
+          (await hasTeamGrantOnEveryParent({
+            auth: context.auth,
+            userId,
+            userType,
+            parentType: ps.type,
+            parentIds,
+            action: teamActionForLevel({ level: rule.level }),
+          }));
+        if (!grantedViaTeam) {
+          throw new ORPCError("FORBIDDEN", {
+            message: `Missing access: ${rule.qualifiedId}`,
+          });
+        }
+      }
 
       // Caller's GLOBAL verdict on the PARENT type (anonymous uses the anonymous
       // role's rules; everyone else uses their own granted set).
@@ -522,18 +610,17 @@ export const autoAuthMiddleware = os.middleware(
       if (!userId || !userType) {
         const anon = await context.auth.getAnonymousAccessRules();
         hasGlobalParentAccess =
-          anon.includes("*") || anon.includes(parentGlobalRuleId);
+          isRuleGranted({ granted: anon, rule: parentGlobalRuleId });
       } else {
         hasGlobalParentAccess =
-          userAccessRules.includes("*") ||
-          userAccessRules.includes(parentGlobalRuleId);
+          isRuleGranted({ granted: userAccessRules, rule: parentGlobalRuleId });
       }
 
       // FAIL CLOSED: no resolvable parent id means we cannot evaluate scope.
       if (parentIds.length === 0) {
         if (hasGlobalParentAccess) continue;
         throw new ORPCError("FORBIDDEN", {
-          message: `Access denied: missing parent identifier '${ps.idParam}' for ${ps.resourceType}`,
+          message: `Access denied: missing parent identifier '${ps.idParam}' for ${ps.type}`,
         });
       }
 
@@ -544,12 +631,12 @@ export const autoAuthMiddleware = os.middleware(
           hasGlobalParentAccess &&
           (await isAllPublicForAnonymous({
             auth: context.auth,
-            objectType: ps.resourceType,
+            objectType: ps.type,
             objectIds: parentIds,
           }));
         if (visible) continue;
         throw new ORPCError("FORBIDDEN", {
-          message: `Authentication required to access ${ps.resourceType}`,
+          message: `Authentication required to access ${ps.type}`,
         });
       }
 
@@ -559,14 +646,14 @@ export const autoAuthMiddleware = os.middleware(
           auth: context.auth,
           userId,
           userType,
-          resourceType: ps.resourceType,
+          resourceType: ps.type,
           resourceId: parentId,
           action,
           hasGlobalAccess: hasGlobalParentAccess,
         });
         if (!ok) {
           throw new ORPCError("FORBIDDEN", {
-            message: `Access denied to ${ps.resourceType}:${parentId}`,
+            message: `Access denied to ${ps.type}:${parentId}`,
           });
         }
       }
@@ -581,13 +668,12 @@ export const autoAuthMiddleware = os.middleware(
     // native scoping uses. Anonymous callers hold no grants, so they need the
     // override. Fail CLOSED when the params do not resolve.
     for (const rule of objectRefRules) {
-      const objectRef = rule.instanceAccess!.objectRef!;
+      const objectRef = rule.cfg;
       const action = objectRef.action ?? "manage";
 
       // Global admin override = this endpoint's own access rule (e.g. teams.manage).
       const hasAdminOverride =
-        userAccessRules.includes("*") ||
-        userAccessRules.includes(rule.qualifiedId);
+        isRuleGranted({ granted: userAccessRules, rule: rule.qualifiedId });
       if (hasAdminOverride) continue;
 
       const objectType = getNestedValue(input, objectRef.typeParam);
@@ -606,9 +692,12 @@ export const autoAuthMiddleware = os.middleware(
       }
 
       // The object's OWN global rule, derived by the RLAC keying convention.
-      const hasResourceGlobal =
-        userAccessRules.includes("*") ||
-        userAccessRules.includes(`${objectType}.${action}`);
+      // `share` (owner-only) has no rule level of its own: the object's global
+      // path for it is its `manage` rule.
+      const hasResourceGlobal = isRuleGranted({
+        granted: userAccessRules,
+        rule: `${objectType}.${action === "share" ? "manage" : action}`,
+      });
 
       const ok = await checkResourceAccessViaS2S({
         auth: context.auth,
@@ -641,14 +730,13 @@ export const autoAuthMiddleware = os.middleware(
     }> = [];
     if (createResourceRules.length > 0 && userId && userType) {
       for (const rule of createResourceRules) {
-        const createCfg = rule.instanceAccess!.create!;
+        const createCfg = rule.cfg;
         const requestedTeamId = getNestedValue(
           input,
           createCfg.teamIdParam ?? "teamId",
         );
         const hasGlobalManage =
-          userAccessRules.includes("*") ||
-          userAccessRules.includes(rule.qualifiedId);
+          isRuleGranted({ granted: userAccessRules, rule: rule.qualifiedId });
 
         // Parent-gated create: a caller who can MANAGE the referenced parent
         // resource(s) (e.g. the system(s) an incident is "for") is authorized to
@@ -658,10 +746,14 @@ export const autoAuthMiddleware = os.middleware(
         if (createCfg.parent) {
           const parentIds = getNestedValues(input, createCfg.parent.idParam);
           if (parentIds.length > 0) {
-            const parentType = createCfg.parent.resourceType;
+            const parentType = createCfg.parent.type;
+            // The role needed on the parent is the create rule's own level: a
+            // team Responder on a system may create what an `operate` rule
+            // ("respond to incidents") creates for it; a `manage`-level create
+            // (configuration) still needs an Editor.
+            const parentAction = teamActionForLevel({ level: rule.level });
             const hasGlobalParentManage =
-              userAccessRules.includes("*") ||
-              userAccessRules.includes(`${parentType}.manage`);
+              isRuleGranted({ granted: userAccessRules, rule: `${parentType}.${parentAction}` });
             const checks = await Promise.all(
               parentIds.map((parentId) =>
                 checkResourceAccessViaS2S({
@@ -670,7 +762,7 @@ export const autoAuthMiddleware = os.middleware(
                   userType,
                   resourceType: parentType,
                   resourceId: parentId,
-                  action: "manage",
+                  action: parentAction,
                   hasGlobalAccess: hasGlobalParentManage,
                 }),
               ),
@@ -746,11 +838,10 @@ export const autoAuthMiddleware = os.middleware(
     > = {};
     if (bulkManageRules.length > 0 && userId && userType) {
       for (const rule of bulkManageRules) {
-        const idsParam = rule.instanceAccess!.bulkManage!.idsParam;
+        const idsParam = rule.cfg.idsParam;
         const requestedIds = [...new Set(getNestedValues(input, idsParam))];
         const hasGlobalAccess =
-          userAccessRules.includes("*") ||
-          userAccessRules.includes(rule.qualifiedId);
+          isRuleGranted({ granted: userAccessRules, rule: rule.qualifiedId });
 
         // A global-manage caller is authorized for every id; a team-scoped
         // caller gets only the ids their grants cover (fail-closed on S2S
@@ -763,7 +854,7 @@ export const autoAuthMiddleware = os.middleware(
               userType,
               resourceType: rule.qualifiedResourceType,
               resourceIds: requestedIds,
-              action: rule.level,
+              action: teamActionForLevel({ level: rule.level }),
               hasGlobalAccess,
             });
 
@@ -775,41 +866,63 @@ export const autoAuthMiddleware = os.middleware(
       }
     }
 
-    // Pre-handler: list read-visibility hooks (optimization only). Lazy - no
-    // auth call happens unless the handler invokes `filterReadableIds`. The
-    // post-filter below remains the enforcement on the final output.
-    const listAccess: NonNullable<RpcContext["listAccess"]> = {};
+    // Pre-handler: `listFilter` read scope. The caller's grants are resolved
+    // ONCE into a `ReadScope` (everything-except / these-ids) and handed to the
+    // handler, which applies it to its own database query so pages are filtered
+    // before limit/offset. Nothing is post-filtered; `readScopeOf` marks the
+    // scope as used and a handler that never reads it fails the request below
+    // (a forgotten scope must never return an unfiltered list).
+    let readScope: ReadScopeHandle | undefined;
     for (const rule of listResourceRules) {
-      listAccess[rule.instanceAccess!.listKey!] = {
-        filterReadableIds: async ({ ids }) => {
-          const { readableIds } = await resolveReadableIdsForRule({
-            auth: context.auth,
-            rule,
-            userId,
-            userType,
-            userAccessRules,
-            ids,
-          });
-          return readableIds;
-        },
-      };
+      const resolved = await resolveListReadScope({
+        auth: context.auth,
+        rule,
+        userId,
+        userType,
+        userAccessRules,
+      });
+      // G11: a caller with no global rule AND no team grant of the type is
+      // categorically unauthorized: a meaningful 403, not a silent empty list.
+      if (
+        userId &&
+        userType &&
+        !resolved.hasGlobalAccess &&
+        isEmptyReadScope({ scope: resolved.scope }) &&
+        (await isCategoricallyUnauthorizedViaS2S({
+          auth: context.auth,
+          userId,
+          userType,
+          resourceType: rule.qualifiedResourceType,
+          action: teamActionForLevel({ level: rule.level }),
+          hasGlobalAccess: false,
+        }))
+      ) {
+        throw resourceScopeDenied(rule);
+      }
+      readScope = createReadScopeHandle({ scope: resolved.scope });
     }
 
     // Execute handler. Partial-merge style (no `...context` spread) so the
-    // bulkAccess partition / listAccess hooks reach the handler without
-    // widening the inferred context chain type (see correlationMiddleware for
-    // the rationale).
+    // bulkAccess partition / readScope reach the handler without widening the
+    // inferred context chain type (see correlationMiddleware for the rationale).
     const hasBulk = Object.keys(bulkAccess).length > 0;
-    const hasList = Object.keys(listAccess).length > 0;
     const result =
-      hasBulk || hasList
+      hasBulk || readScope
         ? await next({
             context: {
               ...(hasBulk ? { bulkAccess } : {}),
-              ...(hasList ? { listAccess } : {}),
+              ...(readScope ? { readScope } : {}),
             },
           })
         : await next({});
+    if (readScope && !readScope.used) {
+      context.logger.error(
+        `listFilter: the handler of ${context.pluginMetadata.pluginId} never read its read scope (call readScopeOf and filter the query)`,
+      );
+      throw new ORPCError("INTERNAL_SERVER_ERROR", {
+        message: "Handler did not apply the caller's read scope",
+      });
+    }
 
     // Post-grant: write the owning-team grant for newly-created resources, now
     // that the handler has produced the resource id. The handler has ALREADY
@@ -841,87 +954,6 @@ export const autoAuthMiddleware = os.middleware(
       }
     }
 
-    // Post-filter: List endpoints
-    // For these, return only resources user has access to (via global perm OR team grant)
-    if (
-      listResourceRules.length > 0 &&
-      result.output &&
-      typeof result.output === "object"
-    ) {
-      const mutableOutput = result.output as Record<string, unknown>;
-
-      for (const rule of listResourceRules) {
-        const outputKey = rule.instanceAccess!.listKey!;
-        const items = mutableOutput[outputKey];
-
-        if (items === undefined) {
-          context.logger.error(
-            `resourceAccess: expected "${outputKey}" in response but not found`,
-          );
-          throw new ORPCError("INTERNAL_SERVER_ERROR", {
-            message: "Invalid response shape for filtered endpoint",
-          });
-        }
-
-        if (!Array.isArray(items)) {
-          context.logger.error(
-            `resourceAccess: "${outputKey}" must be an array`,
-          );
-          throw new ORPCError("INTERNAL_SERVER_ERROR", {
-            message: "Invalid response shape for filtered endpoint",
-          });
-        }
-
-        const resourceIds = items
-          .map((item) => (item as { id?: string }).id)
-          .filter((id): id is string => typeof id === "string");
-
-        const { readableIds, hasGlobalAccess } =
-          await resolveReadableIdsForRule({
-            auth: context.auth,
-            rule,
-            userId,
-            userType,
-            userAccessRules,
-            ids: resourceIds,
-          });
-        const readableSet = new Set(readableIds);
-        const filtered = items.filter((item) => {
-          const id = (item as { id?: string }).id;
-          // Anonymous: any defined id; authenticated: a non-empty id (as before).
-          return !userId || !userType
-            ? id !== undefined && readableSet.has(id)
-            : Boolean(id) && readableSet.has(id as string);
-        });
-
-        // Anonymous callers cannot hold team grants: no G11 disambiguation.
-        if (!userId || !userType) {
-          mutableOutput[outputKey] = filtered;
-          continue;
-        }
-
-        // G11: an empty result for an authenticated caller with no global
-        // access could mean "scoped to an empty subset" (200) OR "categorically
-        // unauthorized" (403). Disambiguate via a type-level grant check and
-        // surface a meaningful 403 in the latter case instead of a silent [].
-        if (
-          filtered.length === 0 &&
-          (await isCategoricallyUnauthorizedViaS2S({
-            auth: context.auth,
-            userId,
-            userType,
-            resourceType: rule.qualifiedResourceType,
-            action: rule.level,
-            hasGlobalAccess,
-          }))
-        ) {
-          throw resourceScopeDenied(rule);
-        }
-
-        mutableOutput[outputKey] = filtered;
-      }
-    }
-
     // Post-filter: Record endpoints (bulk queries returning Record<resourceId, data>)
     // For these, remove record keys user doesn't have access to
     if (
@@ -932,7 +964,7 @@ export const autoAuthMiddleware = os.middleware(
       const mutableOutput = result.output as Record<string, unknown>;
 
       for (const rule of recordResourceRules) {
-        const outputKey = rule.instanceAccess!.recordKey!;
+        const outputKey = rule.cfg.key;
         const record = mutableOutput[outputKey];
 
         if (record === undefined) {
@@ -965,8 +997,7 @@ export const autoAuthMiddleware = os.middleware(
           const anonymousAccessRules =
             await context.auth.getAnonymousAccessRules();
           const hasGlobalAccess =
-            anonymousAccessRules.includes("*") ||
-            anonymousAccessRules.includes(rule.qualifiedId);
+            isRuleGranted({ granted: anonymousAccessRules, rule: rule.qualifiedId });
 
           if (!hasGlobalAccess) {
             // No global access and can't have team grants - return empty record
@@ -988,8 +1019,7 @@ export const autoAuthMiddleware = os.middleware(
         }
 
         const hasGlobalAccess =
-          userAccessRules.includes("*") ||
-          userAccessRules.includes(rule.qualifiedId);
+          isRuleGranted({ granted: userAccessRules, rule: rule.qualifiedId });
 
         const accessibleIds = await getAccessibleResourceIdsViaS2S({
           auth: context.auth,
@@ -997,7 +1027,7 @@ export const autoAuthMiddleware = os.middleware(
           userType,
           resourceType: rule.qualifiedResourceType,
           resourceIds,
-          action: rule.level,
+          action: teamActionForLevel({ level: rule.level }),
           hasGlobalAccess,
         });
 
@@ -1018,7 +1048,7 @@ export const autoAuthMiddleware = os.middleware(
             userId,
             userType,
             resourceType: rule.qualifiedResourceType,
-            action: rule.level,
+            action: teamActionForLevel({ level: rule.level }),
             hasGlobalAccess,
           }))
         ) {
@@ -1032,19 +1062,17 @@ export const autoAuthMiddleware = os.middleware(
     // Post-filter: Parent-scoped record endpoints (bulk queries returning
     // Record<parentId, data>). Strip keys whose PARENT the caller cannot access.
     if (
-      parentScopeRules.length > 0 &&
+      parentRecordRules.length > 0 &&
       result.output &&
       typeof result.output === "object"
     ) {
       const mutableOutput = result.output as Record<string, unknown>;
 
-      for (const rule of parentScopeRules) {
-        const ps = rule.instanceAccess!.parentScope!;
-        // The idParam variant is a pre-check, handled before the handler ran.
-        if (!ps.recordKey) continue;
+      for (const rule of parentRecordRules) {
+        const ps = rule.cfg;
         const action = ps.action ?? "read";
-        const parentGlobalRuleId = `${ps.resourceType}.${action}`;
-        const outputKey = ps.recordKey;
+        const parentGlobalRuleId = `${ps.type}.${action}`;
+        const outputKey = ps.key;
         const record = mutableOutput[outputKey];
 
         if (record === undefined) {
@@ -1074,14 +1102,16 @@ export const autoAuthMiddleware = os.middleware(
         if (!userId || !userType) {
           const anon = await context.auth.getAnonymousAccessRules();
           const hasGlobalParentAccess =
-            anon.includes("*") || anon.includes(parentGlobalRuleId);
+            isRuleGranted({ granted: anon, rule: parentGlobalRuleId }) &&
+            // The procedure's OWN rule must be in the Anonymous role too.
+            isRuleGranted({ granted: anon, rule: rule.qualifiedId });
           mutableOutput[outputKey] = hasGlobalParentAccess
             ? pickRecordKeys({
                 record: recordObj,
                 keep: new Set(
                   await filterPublicIdsForAnonymous({
                     auth: context.auth,
-                    objectType: ps.resourceType,
+                    objectType: ps.type,
                     objectIds: parentIds,
                   }),
                 ),
@@ -1091,23 +1121,66 @@ export const autoAuthMiddleware = os.middleware(
         }
 
         const hasGlobalParentAccess =
-          userAccessRules.includes("*") ||
-          userAccessRules.includes(parentGlobalRuleId);
+          isRuleGranted({ granted: userAccessRules, rule: parentGlobalRuleId });
 
         const accessibleIds = await getAccessibleResourceIdsViaS2S({
           auth: context.auth,
           userId,
           userType,
-          resourceType: ps.resourceType,
+          resourceType: ps.type,
           resourceIds: parentIds,
           action,
           hasGlobalAccess: hasGlobalParentAccess,
         });
 
         const accessibleSet = new Set(accessibleIds);
+
+        // The procedure's OWN rule: without it globally, a record survives only
+        // where the caller holds a TEAM grant on that parent at the action the
+        // rule's level maps to (see the pre-check above).
+        const ownRuleGranted = isRuleGranted({
+          granted: userAccessRules,
+          rule: rule.qualifiedId,
+        });
+        let ownRuleSet: Set<string> | undefined;
+        if (!ownRuleGranted) {
+          ownRuleSet = new Set(
+            await getAccessibleResourceIdsViaS2S({
+              auth: context.auth,
+              userId,
+              userType,
+              resourceType: ps.type,
+              resourceIds: parentIds,
+              action: teamActionForLevel({ level: rule.level }),
+              hasGlobalAccess: false,
+            }),
+          );
+          // Forbidden only when the caller holds NO team grant of the parent
+          // type at that action. Deciding by the OUTPUT keys alone threw for an
+          // empty result (a system with no maintenance windows in range) at a
+          // team that owns the system: the records were empty, not forbidden.
+          if (
+            ownRuleSet.size === 0 &&
+            (await isCategoricallyUnauthorizedViaS2S({
+              auth: context.auth,
+              userId,
+              userType,
+              resourceType: ps.type,
+              action: teamActionForLevel({ level: rule.level }),
+              hasGlobalAccess: false,
+            }))
+          ) {
+            throw new ORPCError("FORBIDDEN", {
+              message: `Missing access: ${rule.qualifiedId}`,
+            });
+          }
+        }
+
         const filteredRecord: Record<string, unknown> = {};
         for (const [key, value] of Object.entries(recordObj)) {
-          if (accessibleSet.has(key)) filteredRecord[key] = value;
+          if (accessibleSet.has(key) && (!ownRuleSet || ownRuleSet.has(key))) {
+            filteredRecord[key] = value;
+          }
         }
 
         if (
@@ -1116,16 +1189,16 @@ export const autoAuthMiddleware = os.middleware(
             auth: context.auth,
             userId,
             userType,
-            resourceType: ps.resourceType,
+            resourceType: ps.type,
             action,
             hasGlobalAccess: hasGlobalParentAccess,
           }))
         ) {
           throw resourceScopeDenied({
-            resource: ps.resourceType,
+            resource: ps.type,
             level: action,
             qualifiedId: parentGlobalRuleId,
-            qualifiedResourceType: ps.resourceType,
+            qualifiedResourceType: ps.type,
           });
         }
 
@@ -1173,16 +1246,9 @@ export const CORRELATION_ID_HEADER = "x-correlation-id";
  * tests), the echo silently no-ops; the ID is still bound to the child
  * logger so server-side correlation still works.
  *
- * Order matters: in plugin routers, `.use(correlationMiddleware)` MUST
- * appear BEFORE `.use(autoAuthMiddleware)` so that auth failures still log
- * with the correlation ID attached.
- *
- * Usage:
- *
- *   const os = implement(myContract)
- *     .$context<RpcContext>()
- *     .use(correlationMiddleware)
- *     .use(autoAuthMiddleware);
+ * Order matters: it runs BEFORE `autoAuthMiddleware` so that auth failures
+ * still log with the correlation ID attached. `implementContract` applies both
+ * in that order; routers never compose them by hand.
  */
 export const correlationMiddleware = os.middleware(
   async ({ next, context }) => {
@@ -1258,6 +1324,41 @@ function getNestedValues(obj: unknown, path: string): string[] {
 /**
  * Check resource access via auth service S2S endpoint.
  */
+/**
+ * True iff the caller holds a TEAM grant (no global rule) at `action` on EVERY
+ * id in `parentIds`. Used for a parent procedure whose own rule the caller
+ * lacks globally: a team's role on a system extends to what is attached to it.
+ */
+async function hasTeamGrantOnEveryParent({
+  auth,
+  userId,
+  userType,
+  parentType,
+  parentIds,
+  action,
+}: {
+  auth: AuthService;
+  userId: string;
+  userType: "user" | "application";
+  parentType: string;
+  parentIds: string[];
+  action: TeamAccessAction;
+}): Promise<boolean> {
+  for (const parentId of parentIds) {
+    const ok = await checkResourceAccessViaS2S({
+      auth,
+      userId,
+      userType,
+      resourceType: parentType,
+      resourceId: parentId,
+      action,
+      hasGlobalAccess: false,
+    });
+    if (!ok) return false;
+  }
+  return true;
+}
+
 async function checkResourceAccessViaS2S({
   auth,
   userId,
@@ -1272,7 +1373,7 @@ async function checkResourceAccessViaS2S({
   userType: "user" | "application";
   resourceType: string;
   resourceId: string;
-  action: "read" | "manage";
+  action: ObjectAccessAction;
   hasGlobalAccess: boolean;
 }): Promise<boolean> {
   try {
@@ -1292,65 +1393,134 @@ async function checkResourceAccessViaS2S({
 }
 
 /**
- * The single per-rule id-visibility decision behind `listKey`: which of `ids`
- * may this caller read? Used by BOTH the post-filter (enforcement) and the
- * pre-handler `context.listAccess` hook (optimization), so the two can never
- * disagree.
+ * A request-scoped read scope. `read()` hands the scope to the handler and
+ * records that it did, so the middleware can fail a `listFilter` handler that
+ * never applied it.
+ */
+export interface ReadScopeHandle {
+  read(): ReadScope;
+  readonly used: boolean;
+}
+
+function createReadScopeHandle({ scope }: { scope: ReadScope }): ReadScopeHandle {
+  let used = false;
+  return {
+    read: () => {
+      used = true;
+      return scope;
+    },
+    get used() {
+      return used;
+    },
+  };
+}
+
+/**
+ * The read scope of a `listFilter` handler: the caller's readable objects of the
+ * procedure's resource type (global rule, team grants, private objects,
+ * anonymous visibility, service callers). Apply it to the list query so the page
+ * is filtered before limit/offset; `readScopeSql` turns it into a drizzle
+ * predicate.
+ */
+export function readScopeOf({
+  context,
+}: {
+  context: { readScope?: ReadScopeHandle };
+}): ReadScope {
+  if (!context.readScope) {
+    throw new ORPCError("INTERNAL_SERVER_ERROR", {
+      message:
+        'readScopeOf was called on a procedure that does not declare instanceAccess: { by: "listFilter" }',
+    });
+  }
+  return context.readScope.read();
+}
+
+/**
+ * The caller's read scope over the objects ONE access rule guards, for a
+ * handler that must filter by several resource types at once (and so cannot
+ * declare one `listFilter` rule), e.g. GitOps provenance spanning systems,
+ * health checks and SLOs, or a `{ by: "type" }` editor picker that a
+ * creator-only manager may open but that must not list unreadable objects.
+ * Same verdict as the `listFilter` middleware: a
+ * service caller reads everything, an anonymous caller without the anonymous
+ * role's rule reads nothing, otherwise the global rule plus team grants.
+ * FAILS CLOSED on an auth-service error.
+ */
+export async function resolveCallerReadScope({
+  context,
+  rule,
+}: {
+  context: Pick<RpcContext, "auth" | "user">;
+  rule: Pick<AccessRule, "qualifiedId" | "pluginId" | "resource" | "level">;
+}): Promise<ReadScope> {
+  const user = context.user;
+  if (user?.type === "service") return UNRESTRICTED_READ_SCOPE;
+  const resolved = await resolveListReadScope({
+    auth: context.auth,
+    rule: {
+      qualifiedId: rule.qualifiedId,
+      qualifiedResourceType: qualifyResourceType(rule.pluginId, rule.resource),
+      level: rule.level,
+    },
+    userId: user?.id,
+    userType: user?.type,
+    userAccessRules: user?.accessRules ?? [],
+  });
+  return resolved.scope;
+}
+
+/**
+ * Resolve the caller's read scope for one `listFilter` rule.
  *
  * - Anonymous: no global anonymous-role rule => nothing; otherwise every
- *   non-private id (`filterPublicIdsForAnonymous`, fail-closed).
- * - Authenticated: global rule => all ids that pass the S2S check; otherwise
- *   the ids covered by a team grant (`getAccessibleResourceIdsViaS2S`,
- *   fail-closed).
+ *   non-private object.
+ * - Authenticated: global rule => everything except the team-private objects
+ *   with no team grant; otherwise exactly the objects their team grants reach.
  *
- * Returns the readable ids plus whether the caller holds the global rule (the
- * post-filter needs it for the G11 categorical-403 decision).
+ * FAILS CLOSED: an auth-service error yields the empty scope.
  */
-async function resolveReadableIdsForRule({
+async function resolveListReadScope({
   auth,
   rule,
   userId,
   userType,
   userAccessRules,
-  ids,
 }: {
   auth: AuthService;
-  rule: { qualifiedId: string; qualifiedResourceType: string; level: "read" | "manage" };
+  rule: {
+    qualifiedId: string;
+    qualifiedResourceType: string;
+    level: AccessLevel;
+  };
   userId: string | undefined;
   userType: "user" | "application" | undefined;
   userAccessRules: string[];
-  ids: string[];
-}): Promise<{ readableIds: string[]; hasGlobalAccess: boolean }> {
-  if (!userId || !userType) {
-    const anonymousAccessRules = await auth.getAnonymousAccessRules();
-    const hasGlobalAccess =
-      anonymousAccessRules.includes("*") ||
-      anonymousAccessRules.includes(rule.qualifiedId);
-    if (!hasGlobalAccess) return { readableIds: [], hasGlobalAccess };
-    return {
-      readableIds: await filterPublicIdsForAnonymous({
-        auth,
-        objectType: rule.qualifiedResourceType,
-        objectIds: ids,
-      }),
-      hasGlobalAccess,
-    };
+}): Promise<{ scope: ReadScope; hasGlobalAccess: boolean }> {
+  const anonymous = !userId || !userType;
+  const granted = anonymous
+    ? await auth.getAnonymousAccessRules()
+    : userAccessRules;
+  const hasGlobalAccess = isRuleGranted({
+    granted,
+    rule: rule.qualifiedId,
+  });
+  // Anonymous callers hold no team grants: without the global rule, nothing.
+  if (anonymous && !hasGlobalAccess) {
+    return { scope: EMPTY_READ_SCOPE, hasGlobalAccess };
   }
-
-  const hasGlobalAccess =
-    userAccessRules.includes("*") || userAccessRules.includes(rule.qualifiedId);
-  return {
-    readableIds: await getAccessibleResourceIdsViaS2S({
-      auth,
-      userId,
-      userType,
-      resourceType: rule.qualifiedResourceType,
-      resourceIds: ids,
-      action: rule.level,
+  try {
+    const scope = await auth.resolveReadScope({
+      ...(anonymous ? {} : { userId, userType }),
+      objectType: rule.qualifiedResourceType,
+      action: teamActionForLevel({ level: rule.level }),
       hasGlobalAccess,
-    }),
-    hasGlobalAccess,
-  };
+    });
+    return { scope, hasGlobalAccess };
+  } catch {
+    // SECURITY: Fail-Closed - hide everything when the scope cannot be resolved.
+    return { scope: EMPTY_READ_SCOPE, hasGlobalAccess };
+  }
 }
 
 /**
@@ -1429,7 +1599,7 @@ async function getAccessibleResourceIdsViaS2S({
   userType: "user" | "application";
   resourceType: string;
   resourceIds: string[];
-  action: "read" | "manage";
+  action: TeamAccessAction;
   hasGlobalAccess: boolean;
 }): Promise<string[]> {
   if (resourceIds.length === 0) return [];
@@ -1472,7 +1642,7 @@ async function isCategoricallyUnauthorizedViaS2S({
   userId: string;
   userType: "user" | "application";
   resourceType: string;
-  action: "read" | "manage";
+  action: TeamAccessAction;
   hasGlobalAccess: boolean;
 }): Promise<boolean> {
   if (hasGlobalAccess) return false;
@@ -1551,14 +1721,116 @@ function resourceScopeDenied(rule: {
  */
 export const baseContractBuilder = os.use(autoAuthMiddleware).meta({});
 
+/** True for a get / update procedure that `defineSettings` emitted. */
+export function isSettingsProcedure(procedure: unknown): boolean {
+  const meta = (
+    procedure as { "~orpc"?: { meta?: { settings?: unknown } } } | undefined
+  )?.["~orpc"]?.meta;
+  return meta?.settings !== undefined;
+}
+
+/**
+ * The contract without the procedures `defineSettings` emitted. The host
+ * implements those from `env.registerSettings`, so a plugin's router and its
+ * `implementContract` builder cover only the rest.
+ */
+export type WithoutSettings<C extends AnyContractRouter> = {
+  [K in keyof C as C[K] extends {
+    "~orpc": { meta: { settings: { id: string } } };
+  }
+    ? never
+    : K]: C[K];
+} extends infer R extends AnyContractRouter
+  ? R
+  : never;
+
+/**
+ * The router a plugin builds for contract `C` with {@link implementContract}
+ * and hands to `rpc.registerRouter`. Annotate a router factory's return type
+ * with it so the emitted declaration names this package instead of oRPC
+ * internals (an inferred oRPC type is not portable in an isolated install).
+ *
+ * @example
+ * export function createWidgetRouter(): ContractRouter<typeof widgetContract> {
+ *   return os.router({ ... });
+ * }
+ */
+export type ContractRouter<C extends AnyContractRouter> = Router<
+  WithoutSettings<C>,
+  RpcContext
+>;
+
+/**
+ * The ONE way to implement a plugin contract. Returns the oRPC builder with the
+ * request context typed as {@link RpcContext} and the correlation and
+ * authorization middleware already applied, in the right order. A router built
+ * from it therefore enforces every procedure's `userType`, `access` and
+ * `instanceAccess` metadata; there is no way to forget the middleware, and a
+ * handler can never run for a caller the contract does not admit.
+ *
+ * Also available as `rpc.implement` on the `rpc` core service.
+ *
+ * @example
+ * const os = implementContract(incidentContract);
+ * export const router = os.router({
+ *   listIncidents: os.listIncidents.handler(async ({ context }) => { ... }),
+ * });
+ */
+export function implementContract<C extends AnyContractRouter>(
+  contract: C,
+): ImplementerInternal<WithoutSettings<C>, RpcContext, RpcContext> {
+  // The generic contract type defers oRPC's conditional builder type, which
+  // cannot be chained with `.use` until `C` is concrete. Callers see the
+  // concrete type through the return annotation.
+  //
+  // The procedures `defineSettings` emitted are implemented by the host
+  // (`env.registerSettings`), so the plugin's router never lists them.
+  const own: Record<string, AnyContractProcedure> = {};
+  for (const [name, procedure] of Object.entries(
+    contract as unknown as Record<string, AnyContractProcedure>,
+  )) {
+    if (!isSettingsProcedure(procedure)) own[name] = procedure;
+  }
+  const builder = implement(own)
+    .$context<RpcContext>()
+    .use(correlationMiddleware)
+    .use(autoAuthMiddleware);
+  return builder as unknown as ImplementerInternal<
+    WithoutSettings<C>,
+    RpcContext,
+    RpcContext
+  >;
+}
+
 // =============================================================================
 // RPC SERVICE INTERFACE
 // =============================================================================
 
 /**
+ * Options for `registerRouter`.
+ */
+export interface RegisterRouterOptions {
+  /**
+   * Contract version this router serves, at `/api/<pluginId>/v<N>/...` and
+   * `/rest/<pluginId>/v<N>/...`. Defaults to the plugin's declared
+   * `pluginMetadata.apiVersion` (default 1). Register one router per version
+   * to serve several versions side by side during a deprecation window. The
+   * unversioned `/api/<pluginId>/...` path is always an alias of v1.
+   */
+  version?: number;
+}
+
+/**
  * Service interface for the RPC registry.
  */
 export interface RpcService {
+  /**
+   * Implement a plugin contract with correlation + authorization middleware
+   * already applied (see {@link implementContract}). Use the returned builder
+   * for the plugin's router; never compose the middleware yourself.
+   */
+  implement: typeof implementContract;
+
   /**
    * Registers an oRPC router and its contract for this plugin.
    * Routes are automatically prefixed with /api/{pluginName}/
@@ -1567,8 +1839,9 @@ export interface RpcService {
    * @param contract - The oRPC contract definition (from *-common package)
    */
   registerRouter<C extends AnyContractRouter>(
-    router: Router<C, RpcContext>,
+    router: ContractRouter<C>,
     contract: C,
+    options?: RegisterRouterOptions,
   ): void;
 
   /**
@@ -1602,4 +1875,3 @@ export interface RpcService {
 }
 
 export { z as zod } from "zod";
-export * from "./contract";

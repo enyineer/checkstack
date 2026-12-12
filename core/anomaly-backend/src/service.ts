@@ -1,6 +1,23 @@
-import { eq, and, desc, inArray, isNull, isNotNull, or } from "drizzle-orm";
+import {
+  eq,
+  and,
+  desc,
+  inArray,
+  isNull,
+  isNotNull,
+  or,
+  gte,
+  lte,
+  ne,
+  sql,
+  count,
+} from "drizzle-orm";
 import type { SafeDatabase, ScopedQueryRunner } from "@checkstack/backend-api";
 import * as schema from "./schema";
+import {
+  directAnomalyEntityWriter,
+  type AnomalyEntityWriter,
+} from "./anomaly-entity";
 import {
   anomalySettingsConfig,
   anomalyAssignmentConfig,
@@ -8,9 +25,34 @@ import {
 } from "./config";
 import type { VersionedRecord } from "@checkstack/backend-api";
 import type {
+  AnomalyCounts,
+  AnomalyDto,
+  AnomalyPage,
+  AnomalyRule,
   AnomalySettings,
+  ListAnomaliesPageInput,
   PartialAnomalySettings,
 } from "@checkstack/anomaly-common";
+import {
+  buildAnomalyRules,
+  scopeAnomalyRuleSystemParts,
+  decodeAnomalyCursor,
+  encodeAnomalyCursor,
+  foldAnomalyCounts,
+} from "./rules.logic";
+
+type AnomalyRow = typeof schema.anomalies.$inferSelect;
+
+/** Project a stored anomaly row to its DTO (ISO timestamps). */
+function toAnomalyDto(row: AnomalyRow): AnomalyDto {
+  return {
+    ...row,
+    startedAt: row.startedAt.toISOString(),
+    confirmedAt: row.confirmedAt?.toISOString() ?? null,
+    recoveredAt: row.recoveredAt?.toISOString() ?? null,
+    suppressedAt: row.suppressedAt?.toISOString() ?? null,
+  };
+}
 
 /**
  * Composite map key for an assignment's (systemId, configurationId) pair.
@@ -26,10 +68,69 @@ export function anomalyAssignmentKey(
 }
 
 export class AnomalyService {
-  constructor(private readonly db: SafeDatabase<typeof schema>) {}
+  constructor(
+    private readonly db: SafeDatabase<typeof schema>,
+    /**
+     * Routes suppression writes (which flip the `anomaly` entity's `active`)
+     * through the entity. Defaults to a plain write.
+     */
+    private readonly entityWriter: AnomalyEntityWriter = directAnomalyEntityWriter,
+  ) {}
+
+  /**
+   * Ids of the ACTIVE (open, unsuppressed) anomalies on these systems, in one
+   * set-based query. `environmentIds` keeps only those environment slices;
+   * `excludeEnvironmentIds` drops them (an env-less anomaly is never dropped
+   * by an exclusion). Powers the automation outcome condition "System has an
+   * active anomaly".
+   */
+  async listActiveAnomalyIdsForSystems({
+    systemIds,
+    environmentIds,
+    excludeEnvironmentIds,
+  }: {
+    systemIds: ReadonlyArray<string>;
+    environmentIds?: ReadonlyArray<string>;
+    excludeEnvironmentIds?: ReadonlyArray<string>;
+  }): Promise<string[]> {
+    if (systemIds.length === 0) return [];
+    if (environmentIds !== undefined && environmentIds.length === 0) return [];
+    const rows = await this.db
+      .select({
+        id: schema.anomalies.id,
+        environmentId: schema.anomalies.environmentId,
+      })
+      .from(schema.anomalies)
+      .where(
+        and(
+          inArray(schema.anomalies.systemId, [...new Set(systemIds)]),
+          ne(schema.anomalies.state, "recovered"),
+          isNull(schema.anomalies.suppressedAt),
+          environmentIds
+            ? inArray(schema.anomalies.environmentId, [...environmentIds])
+            : undefined,
+        ),
+      );
+    const exclude = new Set(excludeEnvironmentIds);
+    return rows
+      .filter(
+        (row) => row.environmentId === null || !exclude.has(row.environmentId),
+      )
+      .map((row) => row.id);
+  }
+
+  /** Distinct system ids that have anomaly rows (any state). */
+  async listAnomalySystemIds(): Promise<string[]> {
+    const rows = await this.db
+      .selectDistinct({ systemId: schema.anomalies.systemId })
+      .from(schema.anomalies);
+    return rows.map((row) => row.systemId);
+  }
 
   async getAnomalies(params: {
     systemId?: string;
+    /** Restrict to these systems (the caller's readable scope). */
+    systemIds?: string[];
     configurationId?: string;
     state?: schema.AnomalyState;
     kind?: schema.AnomalyKind;
@@ -52,6 +153,10 @@ export class AnomalyService {
   }) {
     const conditions = [];
 
+    if (params.systemIds !== undefined) {
+      if (params.systemIds.length === 0) return [];
+      conditions.push(inArray(schema.anomalies.systemId, params.systemIds));
+    }
     if (params.systemId) {
       conditions.push(eq(schema.anomalies.systemId, params.systemId));
     }
@@ -100,6 +205,188 @@ export class AnomalyService {
 
       suppressedAt: r.suppressedAt?.toISOString() ?? null,
     }));
+  }
+
+  /**
+   * One keyset page of the anomaly feed, newest first (`started_at DESC, id
+   * DESC`, served by `anomalies_started_id_idx`). The cursor carries the last
+   * row's `started_at` as Postgres prints it, so microsecond timestamps never
+   * skip or repeat rows at a page boundary.
+   */
+  async listAnomaliesPage(
+    params: Omit<ListAnomaliesPageInput, "limit"> & { limit?: number },
+  ): Promise<AnomalyPage> {
+    const limit = params.limit ?? 50;
+    const conditions = [];
+    if (params.systemIds !== undefined) {
+      if (params.systemIds.length === 0) return { items: [], nextCursor: null };
+      conditions.push(inArray(schema.anomalies.systemId, params.systemIds));
+    }
+    if (params.configurationId) {
+      conditions.push(
+        eq(schema.anomalies.configurationId, params.configurationId),
+      );
+    }
+    if (params.environmentId !== undefined) {
+      conditions.push(
+        params.environmentId === null
+          ? isNull(schema.anomalies.environmentId)
+          : eq(schema.anomalies.environmentId, params.environmentId),
+      );
+    }
+    if (params.states !== undefined && params.states.length > 0) {
+      conditions.push(inArray(schema.anomalies.state, params.states));
+    }
+    if (params.kind) {
+      conditions.push(eq(schema.anomalies.kind, params.kind));
+    }
+    const suppression = params.suppression ?? "active";
+    if (suppression === "active") {
+      conditions.push(isNull(schema.anomalies.suppressedAt));
+    } else if (suppression === "suppressed") {
+      conditions.push(isNotNull(schema.anomalies.suppressedAt));
+    }
+    if (params.startDate) conditions.push(gte(schema.anomalies.startedAt, params.startDate));
+    if (params.endDate) conditions.push(lte(schema.anomalies.startedAt, params.endDate));
+    const cursor = params.cursor ? decodeAnomalyCursor(params.cursor) : undefined;
+    if (cursor) {
+      conditions.push(
+        sql`(${schema.anomalies.startedAt}, ${schema.anomalies.id}) < (${cursor.startedAt}::timestamp, ${cursor.id}::uuid)`,
+      );
+    }
+
+    const rows = await this.db
+      .select({
+        row: schema.anomalies,
+        startedAtText: sql<string>`${schema.anomalies.startedAt}::text`,
+      })
+      .from(schema.anomalies)
+      .where(conditions.length > 0 ? and(...conditions) : undefined)
+      .orderBy(desc(schema.anomalies.startedAt), desc(schema.anomalies.id))
+      .limit(limit + 1);
+
+    const page = rows.slice(0, limit);
+    const last = page.at(-1);
+    return {
+      items: page.map(({ row }) => toAnomalyDto(row)),
+      nextCursor:
+        rows.length > limit && last
+          ? encodeAnomalyCursor({ startedAt: last.startedAtText, id: last.row.id })
+          : null,
+    };
+  }
+
+  /**
+   * Open-anomaly counts (active, suspicious, suppressed), optionally for some
+   * systems. One grouped read; recovered rows are excluded in SQL.
+   */
+  async getAnomalyCounts({
+    systemIds,
+  }: {
+    systemIds?: string[];
+  }): Promise<AnomalyCounts> {
+    if (systemIds !== undefined && systemIds.length === 0) {
+      return { active: 0, suspicious: 0, suppressed: 0 };
+    }
+    const suppressed = sql<boolean>`${schema.anomalies.suppressedAt} IS NOT NULL`;
+    const conditions = [ne(schema.anomalies.state, "recovered")];
+    if (systemIds !== undefined) {
+      conditions.push(inArray(schema.anomalies.systemId, systemIds));
+    }
+    const rows = await this.db
+      .select({
+        state: schema.anomalies.state,
+        suppressed,
+        count: count(),
+      })
+      .from(schema.anomalies)
+      .where(and(...conditions))
+      .groupBy(schema.anomalies.state, suppressed);
+    return foldAnomalyCounts({
+      rows: rows.map((row) => ({
+        state: row.state,
+        suppressed: Boolean(row.suppressed),
+        count: Number(row.count),
+      })),
+    });
+  }
+
+  /**
+   * The anomaly rules of every health check that has stored settings, a
+   * per-system exception or an open anomaly, keyed by configuration id. Three
+   * set-based reads (no per-check queries).
+   *
+   * `readableSystems` narrows the system-attached parts (exceptions and open
+   * anomaly counts) to the systems the caller can read; `undefined` from it
+   * means "no restriction". A check listed only because of an unreadable
+   * system's exception or anomaly is omitted, so neither a private system's
+   * id nor its anomaly count leaks.
+   */
+  async listAnomalyRules({
+    readableSystems,
+  }: {
+    readableSystems: (
+      systemIds: string[],
+    ) => Promise<ReadonlySet<string> | undefined>;
+  }): Promise<Record<string, AnomalyRule>> {
+    const [templateRows, allAssignmentRows, allActiveRows] = await Promise.all([
+      this.db.select().from(schema.anomalyConfigurations),
+      this.db.select().from(schema.anomalyAssignments),
+      this.db
+        .select({
+          configurationId: schema.anomalies.configurationId,
+          systemId: schema.anomalies.systemId,
+          count: count(),
+        })
+        .from(schema.anomalies)
+        .where(
+          and(
+            inArray(schema.anomalies.state, ["anomaly", "suspicious"]),
+            isNull(schema.anomalies.suppressedAt),
+          ),
+        )
+        .groupBy(schema.anomalies.configurationId, schema.anomalies.systemId),
+    ]);
+    const readable = await readableSystems([
+      ...new Set([
+        ...allAssignmentRows.map((row) => row.systemId),
+        ...allActiveRows.map((row) => row.systemId),
+      ]),
+    ]);
+    const { assignments: assignmentRows, activeCounts } =
+      scopeAnomalyRuleSystemParts({
+        assignments: allAssignmentRows,
+        activeRows: allActiveRows.map((row) => ({
+          ...row,
+          count: Number(row.count),
+        })),
+        readable,
+      });
+    const templates = await Promise.all(
+      templateRows.map(async (row) => {
+        const parsed = await anomalySettingsConfig.parseRecord(
+          toVersionedRecord(row.config),
+        );
+        return { configurationId: row.configurationId, settings: parsed.data };
+      }),
+    );
+    const assignments = await Promise.all(
+      assignmentRows.map(async (row) => {
+        const parsed = await anomalyAssignmentConfig.parseRecord(
+          toVersionedRecord(row.config),
+        );
+        return {
+          systemId: row.systemId,
+          configurationId: row.configurationId,
+          override: parsed.data,
+        };
+      }),
+    );
+    return buildAnomalyRules({
+      templates,
+      assignments,
+      activeCounts,
+    });
   }
 
   /**
@@ -180,21 +467,26 @@ export class AnomalyService {
 
     const observedNumeric = Number(existing.observedValue);
 
-    await this.db
-      .update(schema.anomalies)
-      .set({
-        suppressedAt: new Date(),
-        suppressedValue: Number.isFinite(observedNumeric)
-          ? observedNumeric
-          : null,
-        suppressedBaseline: existing.baselineValue,
-      })
-      .where(
-        and(
-          eq(schema.anomalies.id, anomalyId),
-          eq(schema.anomalies.systemId, systemId),
-        ),
-      );
+    await this.entityWriter.write({
+      id: anomalyId,
+      apply: async () => {
+        await this.db
+          .update(schema.anomalies)
+          .set({
+            suppressedAt: new Date(),
+            suppressedValue: Number.isFinite(observedNumeric)
+              ? observedNumeric
+              : null,
+            suppressedBaseline: existing.baselineValue,
+          })
+          .where(
+            and(
+              eq(schema.anomalies.id, anomalyId),
+              eq(schema.anomalies.systemId, systemId),
+            ),
+          );
+      },
+    });
 
     return true;
   }
@@ -223,19 +515,24 @@ export class AnomalyService {
 
     if (!existing) return false;
 
-    await this.db
-      .update(schema.anomalies)
-      .set({
-        suppressedAt: null,
-        suppressedValue: null,
-        suppressedBaseline: null,
-      })
-      .where(
-        and(
-          eq(schema.anomalies.id, anomalyId),
-          eq(schema.anomalies.systemId, systemId),
-        ),
-      );
+    await this.entityWriter.write({
+      id: anomalyId,
+      apply: async () => {
+        await this.db
+          .update(schema.anomalies)
+          .set({
+            suppressedAt: null,
+            suppressedValue: null,
+            suppressedBaseline: null,
+          })
+          .where(
+            and(
+              eq(schema.anomalies.id, anomalyId),
+              eq(schema.anomalies.systemId, systemId),
+            ),
+          );
+      },
+    });
 
     return true;
   }
@@ -538,9 +835,23 @@ export class AnomalyService {
    *
    * `candidateUserIds` is optional — when omitted, returns every user
    * that ever muted this (system, field). The notification backend
-   * intersects against actual subscribers anyway, so a broader exclude
+   * intersects against actual followers anyway, so a broader exclude
    * set is harmless.
    */
+  /** One anomaly row by id (the problem report of a suppression change). */
+  async getAnomalyRow({
+    anomalyId,
+  }: {
+    anomalyId: string;
+  }): Promise<typeof schema.anomalies.$inferSelect | undefined> {
+    const [row] = await this.db
+      .select()
+      .from(schema.anomalies)
+      .where(eq(schema.anomalies.id, anomalyId))
+      .limit(1);
+    return row;
+  }
+
   async getMutedUserIds({
     systemId,
     fieldPath,

@@ -1,13 +1,17 @@
 import type { Meta, StoryObj } from "@storybook/react";
-import { Badge } from "../src/components/Badge";
+import { Check } from "lucide-react";
+import { StatusBadge } from "../src/components/status/StatusBadge";
+import { statusKindStyles } from "../src/components/status/status-styles";
 import {
   StatusUpdateTimeline,
   Timeline,
+  TimelineDot,
   type StatusUpdate,
 } from "../src/components/StatusUpdateTimeline";
 
 const meta: Meta = {
   title: "Components/Display/StatusUpdateTimeline",
+  tags: ["autodocs"],
 };
 
 export default meta;
@@ -52,9 +56,10 @@ export const Updates: Story = {
       <StatusUpdateTimeline
         updates={updates}
         renderStatusBadge={(status) => (
-          <Badge variant={status === "resolved" ? "success" : "secondary"}>
-            {status}
-          </Badge>
+          <StatusBadge
+            status={status === "resolved" ? "up" : "neutral"}
+            label={status}
+          />
         )}
       />
     </div>
@@ -68,6 +73,34 @@ export const GenericTimeline: Story = {
         items={updates.map((u) => ({ id: u.id, date: u.createdAt, msg: u.message }))}
         renderItem={(item) => (
           <div className="rounded-md border border-border p-3">
+            <p className="text-sm">{item.msg}</p>
+          </div>
+        )}
+      />
+    </div>
+  ),
+};
+
+/**
+ * Custom dots through `renderDot`: `TimelineDot` owns the position on the rail,
+ * the caller passes only the colour (and optionally an icon).
+ */
+export const CustomDots: Story = {
+  render: () => (
+    <div className="max-w-xl">
+      <Timeline
+        items={updates.map((u) => ({ id: u.id, date: u.createdAt, msg: u.message, status: u.statusChange }))}
+        renderDot={(item) =>
+          item.status === "resolved" ? (
+            <TimelineDot className={statusKindStyles.up.fill}>
+              <Check className="size-3.5 text-background" />
+            </TimelineDot>
+          ) : (
+            <TimelineDot className={statusKindStyles.degraded.fill} />
+          )
+        }
+        renderItem={(item) => (
+          <div className="rounded-md border border-border bg-card p-3">
             <p className="text-sm">{item.msg}</p>
           </div>
         )}

@@ -1,0 +1,18 @@
+{
+  "package": "@checkstack/satellite-backend",
+  "hasExportsMap": false,
+  "entryPoints": {
+    ".": {
+      "SatelliteCapabilityHandler": "interface",
+      "SatelliteCapabilityRegistry": "interface",
+      "SatelliteCheckBridge": "interface",
+      "SatelliteCheckBridgeRegistry": "interface",
+      "SatelliteConfigSecrets": "interface",
+      "default": "const",
+      "satelliteCapabilityExtensionPoint": "const",
+      "satelliteCheckBridgeExtensionPoint": "const",
+      "satelliteHooks": "const"
+    }
+  },
+  "patterns": []
+}

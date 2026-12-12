@@ -190,16 +190,6 @@ export async function evaluateAchievements({
   return newlyUnlocked;
 }
 
-/**
- * Get metadata for all achievement types (for display in the frontend).
- */
-export function getAchievementDefinitions() {
-  return ACHIEVEMENT_DEFINITIONS.map((d) => ({
-    type: d.type,
-    description: d.description,
-  }));
-}
-
 // Export for testing
 export { ACHIEVEMENT_DEFINITIONS };
 export type { AchievementContext };

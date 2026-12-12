@@ -1,0 +1,989 @@
+{
+  "pluginId": "problems",
+  "procedures": {
+    "getProblem": {
+      "input": {
+        "properties": {
+          "id": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "backfilled": {
+            "type": "boolean"
+          },
+          "closeAt": {
+            "anyOf": [
+              {},
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "closedAt": {
+            "anyOf": [
+              {},
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "environmentId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "events": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "at": {},
+                "note": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "seq": {
+                  "maximum": 9007199254740991,
+                  "minimum": -9007199254740991,
+                  "type": "integer"
+                },
+                "severity": {
+                  "anyOf": [
+                    {
+                      "enum": [
+                        "info",
+                        "warning",
+                        "error",
+                        "critical"
+                      ],
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "type": {
+                  "enum": [
+                    "opened",
+                    "failing",
+                    "recovering",
+                    "relapsed",
+                    "reopened",
+                    "escalated",
+                    "deescalated",
+                    "closed",
+                    "muted",
+                    "unmuted",
+                    "linked",
+                    "unlinked"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "seq",
+                "at",
+                "type",
+                "severity",
+                "note"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "eventsTruncated": {
+            "type": "boolean"
+          },
+          "evidenceAtClose": {
+            "anyOf": [
+              {
+                "additionalProperties": {},
+                "propertyNames": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "evidenceAtOpen": {
+            "additionalProperties": {},
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "evidenceLatest": {
+            "additionalProperties": {},
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "flapCount": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "flapLookbackMs": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "flapStartedAt": {
+            "anyOf": [
+              {},
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "href": {
+            "type": "string"
+          },
+          "icon": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "key": {
+            "additionalProperties": {},
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "kindId": {
+            "type": "string"
+          },
+          "kindLabel": {
+            "type": "string"
+          },
+          "lastBadAt": {},
+          "links": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "createdAt": {},
+                "href": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "label": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "linkTypeId": {
+                  "type": "string"
+                },
+                "linkTypeLabel": {
+                  "type": "string"
+                },
+                "objectId": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "linkTypeId",
+                "linkTypeLabel",
+                "objectId",
+                "label",
+                "href",
+                "createdAt"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "mutedBy": {
+            "anyOf": [
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "id"
+                ],
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "occurrence": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "openedAt": {},
+          "previousOccurrences": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "backfilled": {
+                  "type": "boolean"
+                },
+                "closeAt": {
+                  "anyOf": [
+                    {},
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "closedAt": {
+                  "anyOf": [
+                    {},
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "environmentId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "flapCount": {
+                  "maximum": 9007199254740991,
+                  "minimum": -9007199254740991,
+                  "type": "integer"
+                },
+                "flapStartedAt": {
+                  "anyOf": [
+                    {},
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "href": {
+                  "type": "string"
+                },
+                "icon": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "kindId": {
+                  "type": "string"
+                },
+                "kindLabel": {
+                  "type": "string"
+                },
+                "lastBadAt": {},
+                "occurrence": {
+                  "maximum": 9007199254740991,
+                  "minimum": -9007199254740991,
+                  "type": "integer"
+                },
+                "openedAt": {},
+                "recoveringSince": {
+                  "anyOf": [
+                    {},
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "severity": {
+                  "enum": [
+                    "info",
+                    "warning",
+                    "error",
+                    "critical"
+                  ],
+                  "type": "string"
+                },
+                "state": {
+                  "enum": [
+                    "open",
+                    "recovering",
+                    "flapping",
+                    "closed"
+                  ],
+                  "type": "string"
+                },
+                "summary": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "systemId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "kindId",
+                "kindLabel",
+                "icon",
+                "title",
+                "summary",
+                "severity",
+                "state",
+                "systemId",
+                "environmentId",
+                "openedAt",
+                "lastBadAt",
+                "recoveringSince",
+                "closeAt",
+                "closedAt",
+                "flapCount",
+                "flapStartedAt",
+                "occurrence",
+                "href"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "recoveringSince": {
+            "anyOf": [
+              {},
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "recoveryMs": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "severity": {
+            "enum": [
+              "info",
+              "warning",
+              "error",
+              "critical"
+            ],
+            "type": "string"
+          },
+          "stableMs": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "state": {
+            "enum": [
+              "open",
+              "recovering",
+              "flapping",
+              "closed"
+            ],
+            "type": "string"
+          },
+          "summary": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "systemId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "kindId",
+          "kindLabel",
+          "icon",
+          "title",
+          "summary",
+          "severity",
+          "state",
+          "systemId",
+          "environmentId",
+          "openedAt",
+          "lastBadAt",
+          "recoveringSince",
+          "closeAt",
+          "closedAt",
+          "flapCount",
+          "flapStartedAt",
+          "occurrence",
+          "href",
+          "key",
+          "evidenceAtOpen",
+          "evidenceAtClose",
+          "evidenceLatest",
+          "recoveryMs",
+          "flapLookbackMs",
+          "stableMs",
+          "mutedBy",
+          "events",
+          "previousOccurrences",
+          "links",
+          "eventsTruncated"
+        ],
+        "type": "object"
+      }
+    },
+    "getProblemCounts": {
+      "input": {
+        "properties": {
+          "environmentId": {
+            "anyOf": [
+              {
+                "maxLength": 255,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "systemIds": {
+            "items": {
+              "maxLength": 255,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 500,
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "flapping": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "open": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "recovering": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "total": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "open",
+          "recovering",
+          "flapping",
+          "total"
+        ],
+        "type": "object"
+      }
+    },
+    "getRetentionSettings": {
+      "input": null,
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "retentionDays": {
+            "maximum": 3650,
+            "minimum": 7,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "retentionDays"
+        ],
+        "type": "object"
+      }
+    },
+    "listLinkedProblems": {
+      "input": {
+        "properties": {
+          "linkTypeId": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          },
+          "objectId": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "linkTypeId",
+          "objectId"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "problems": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "backfilled": {
+                  "type": "boolean"
+                },
+                "closeAt": {
+                  "anyOf": [
+                    {},
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "closedAt": {
+                  "anyOf": [
+                    {},
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "environmentId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "flapCount": {
+                  "maximum": 9007199254740991,
+                  "minimum": -9007199254740991,
+                  "type": "integer"
+                },
+                "flapStartedAt": {
+                  "anyOf": [
+                    {},
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "href": {
+                  "type": "string"
+                },
+                "icon": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "kindId": {
+                  "type": "string"
+                },
+                "kindLabel": {
+                  "type": "string"
+                },
+                "lastBadAt": {},
+                "occurrence": {
+                  "maximum": 9007199254740991,
+                  "minimum": -9007199254740991,
+                  "type": "integer"
+                },
+                "openedAt": {},
+                "recoveringSince": {
+                  "anyOf": [
+                    {},
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "severity": {
+                  "enum": [
+                    "info",
+                    "warning",
+                    "error",
+                    "critical"
+                  ],
+                  "type": "string"
+                },
+                "state": {
+                  "enum": [
+                    "open",
+                    "recovering",
+                    "flapping",
+                    "closed"
+                  ],
+                  "type": "string"
+                },
+                "summary": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "systemId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "kindId",
+                "kindLabel",
+                "icon",
+                "title",
+                "summary",
+                "severity",
+                "state",
+                "systemId",
+                "environmentId",
+                "openedAt",
+                "lastBadAt",
+                "recoveringSince",
+                "closeAt",
+                "closedAt",
+                "flapCount",
+                "flapStartedAt",
+                "occurrence",
+                "href"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "total": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "problems",
+          "total"
+        ],
+        "type": "object"
+      }
+    },
+    "listProblemKinds": {
+      "input": null,
+      "operationType": "query",
+      "output": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "clear": {
+              "enum": [
+                "edge",
+                "quiet"
+              ],
+              "type": "string"
+            },
+            "icon": {
+              "type": "string"
+            },
+            "kindId": {
+              "type": "string"
+            },
+            "label": {
+              "type": "string"
+            },
+            "ownerPluginId": {
+              "type": "string"
+            },
+            "recoveryDefaultMs": {
+              "maximum": 9007199254740991,
+              "minimum": -9007199254740991,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "kindId",
+            "ownerPluginId",
+            "label",
+            "description",
+            "icon",
+            "recoveryDefaultMs",
+            "clear"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      }
+    },
+    "listProblems": {
+      "input": {
+        "properties": {
+          "environmentId": {
+            "anyOf": [
+              {
+                "maxLength": 255,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "includeUnscoped": {
+            "type": "boolean"
+          },
+          "kindIds": {
+            "items": {
+              "maxLength": 255,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 100,
+            "type": "array"
+          },
+          "limit": {
+            "maximum": 200,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "offset": {
+            "maximum": 100000,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "since": {},
+          "states": {
+            "items": {
+              "enum": [
+                "open",
+                "recovering",
+                "flapping",
+                "closed"
+              ],
+              "type": "string"
+            },
+            "maxItems": 4,
+            "minItems": 1,
+            "type": "array"
+          },
+          "systemIds": {
+            "items": {
+              "maxLength": 255,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 500,
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "problems": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "backfilled": {
+                  "type": "boolean"
+                },
+                "closeAt": {
+                  "anyOf": [
+                    {},
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "closedAt": {
+                  "anyOf": [
+                    {},
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "environmentId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "flapCount": {
+                  "maximum": 9007199254740991,
+                  "minimum": -9007199254740991,
+                  "type": "integer"
+                },
+                "flapStartedAt": {
+                  "anyOf": [
+                    {},
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "href": {
+                  "type": "string"
+                },
+                "icon": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "kindId": {
+                  "type": "string"
+                },
+                "kindLabel": {
+                  "type": "string"
+                },
+                "lastBadAt": {},
+                "occurrence": {
+                  "maximum": 9007199254740991,
+                  "minimum": -9007199254740991,
+                  "type": "integer"
+                },
+                "openedAt": {},
+                "recoveringSince": {
+                  "anyOf": [
+                    {},
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "severity": {
+                  "enum": [
+                    "info",
+                    "warning",
+                    "error",
+                    "critical"
+                  ],
+                  "type": "string"
+                },
+                "state": {
+                  "enum": [
+                    "open",
+                    "recovering",
+                    "flapping",
+                    "closed"
+                  ],
+                  "type": "string"
+                },
+                "summary": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "systemId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "kindId",
+                "kindLabel",
+                "icon",
+                "title",
+                "summary",
+                "severity",
+                "state",
+                "systemId",
+                "environmentId",
+                "openedAt",
+                "lastBadAt",
+                "recoveringSince",
+                "closeAt",
+                "closedAt",
+                "flapCount",
+                "flapStartedAt",
+                "occurrence",
+                "href"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "total": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "problems",
+          "total"
+        ],
+        "type": "object"
+      }
+    },
+    "setRetentionSettings": {
+      "input": {
+        "properties": {
+          "retentionDays": {
+            "maximum": 3650,
+            "minimum": 7,
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "retentionDays": {
+            "maximum": 3650,
+            "minimum": 7,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "retentionDays"
+        ],
+        "type": "object"
+      }
+    }
+  },
+  "version": 1
+}

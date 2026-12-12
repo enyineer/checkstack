@@ -6,12 +6,15 @@ import {
   type ModelMessage,
   type LanguageModelUsage,
 } from "ai";
+import { toRecord } from "@checkstack/common";
 import { formatAlwaysInjectPreamble } from "./memory-preamble";
 import type { AuthUser, SafeDatabase, Logger } from "@checkstack/backend-api";
 import type {
   OpenAiCompatibleConnection,
   AiPermissionMode,
+  ChatPageContext,
 } from "@checkstack/ai-common";
+import { buildPageContextPreamble } from "./page-context-preamble";
 import type { AiToolResolver } from "../resolver";
 import type { ProposeApplyService } from "../propose-apply/service";
 import { enforceToolBudget } from "../rate-limit/tool-budget";
@@ -61,7 +64,7 @@ import {
 import { buildChatSystemPrompt } from "./system-prompt";
 import { createUserScopedRpcClient } from "@checkstack/backend-api";
 import type { AiMemoryStore } from "../memory-store";
-import type { SystemAccessResolver } from "../system-signals-contributor";
+import type { ScopedSystemAccessResolver } from "../system-access-resolver";
 import type { AiSkillResolver } from "../skill-resolver";
 import { accessibleSystems } from "../tools/memory-tools";
 
@@ -271,6 +274,8 @@ export interface ChatTurnInput {
   timeZone?: string;
   /** Optional active skill (reusable prompt) whose system-prompt seeds this turn. */
   skillId?: string;
+  /** The page the operator is looking at (Assistant panel), untrusted. */
+  pageContext?: ChatPageContext;
 }
 
 /**
@@ -443,6 +448,7 @@ export function buildChatToolCallbacks({
         token: proposal.token,
         payload: proposal.payload,
         diff: proposal.diff,
+        details: proposal.details,
         expiresAt: proposal.expiresAt.toISOString(),
         note:
           "A confirmation card for this change has been shown to the operator. " +
@@ -509,6 +515,7 @@ export function buildChatToolCallbacks({
         toolCallId: applied.toolCallId,
         result: applied.result,
         diff: proposal.diff,
+        details: proposal.details,
         note:
           "This change was applied, so there is no need to call this tool again " +
           "for the same change. Briefly confirm to the operator what changed.",
@@ -545,7 +552,7 @@ export function createChatService({
   proposeApply: ProposeApplyService;
   conversations: AiConversationStore;
   memoryStore: AiMemoryStore;
-  systemAccessResolver: SystemAccessResolver;
+  systemAccessResolver: ScopedSystemAccessResolver;
   /** Merged builtin + user skill catalogue (chat skill picker → system prompt). */
   skillResolver: AiSkillResolver;
   connections: ChatConnectionResolver;
@@ -780,7 +787,7 @@ export function createChatService({
    * and `streamDecision` (a post-confirm-card acknowledgment). Persists the
    * assistant turn on completion and surfaces the real provider error.
    */
-  const streamModel = ({
+  const streamModel = async ({
     principal,
     conversation,
     conversationId,
@@ -793,6 +800,7 @@ export function createChatService({
     memoryPreamble,
     skillPreamble,
     summaryPreamble,
+    pageContextPreamble,
     resultCharBudget,
     staleSinceMs,
   }: {
@@ -822,17 +830,21 @@ export function createChatService({
      * dropped from the verbatim `modelMessages` to fit the context window.
      */
     summaryPreamble?: string;
+    /** The operator's current page as an untrusted block (may be ""). */
+    pageContextPreamble?: string;
     /**
      * Idle time (ms) since the conversation's last activity before this turn.
      * When it crosses the staleness threshold, the system prompt tells the model
      * to re-fetch rather than trust tool results from earlier in the thread.
      */
     staleSinceMs?: number;
-  }): Response => {
+  }): Promise<Response> => {
     // Build the SDK tools from the resolver-allowed set only. The model is never
     // offered a tool the principal cannot use. Tool callbacks (budget + audit +
     // propose) are built by the pure, unit-tested helper.
-    const allowed = resolver.resolveTools(principal, { transport: "chat" });
+    const allowed = await resolver.resolveToolsAsync(principal, {
+      transport: "chat",
+    });
     // Only core tools are offered initially; tools the agent discovers through
     // `ai.findTools` (or already used) are activated for the rest of the
     // conversation. The SDK tool map holds every allowed tool so a discovered
@@ -888,6 +900,7 @@ export function createChatService({
         memoryPreamble,
         skillPreamble,
         summaryPreamble,
+        pageContextPreamble,
       ]
         .filter(Boolean)
         .join("\n\n"),
@@ -920,7 +933,7 @@ export function createChatService({
         const replayMessages: Array<Record<string, unknown>> = [];
         for (const step of steps) {
           for (const m of step.response.messages) {
-            replayMessages.push(m as unknown as Record<string, unknown>);
+            replayMessages.push(toRecord(m));
           }
         }
         // Persist the assistant turn. Secrets never appear here: the model only
@@ -1038,6 +1051,7 @@ export function createChatService({
         userText,
         timeZone,
         skillId,
+        pageContext,
       } = input;
 
       // Ownership: the conversation MUST belong to the principal.
@@ -1200,6 +1214,7 @@ export function createChatService({
         memoryPreamble,
         skillPreamble,
         summaryPreamble,
+        pageContextPreamble: buildPageContextPreamble({ pageContext }),
         resultCharBudget: toolResultCharBudget({
           contextWindowTokens: connection.contextWindowTokens,
         }),

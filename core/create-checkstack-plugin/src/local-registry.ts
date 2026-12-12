@@ -41,15 +41,25 @@ function readPackageJson(pkgPath: string): z.infer<typeof packageJsonSchema> {
  * anything.
  */
 
+/**
+ * The Verdaccio release the harness runs. Pinned so a new major cannot change
+ * the auth/publish protocol under the tests (7.x started rejecting unknown
+ * tokens). Keep in step with `VERDACCIO_VERSION` in
+ * `.github/workflows/pr-checks.yml`; Renovate updates both.
+ */
+// renovate: datasource=npm depName=verdaccio
+export const VERDACCIO_VERSION = "7.1.3";
+
 /** Default host:port the throwaway Verdaccio listens on. */
 export const DEFAULT_REGISTRY_PORT = 4873;
 export const DEFAULT_REGISTRY_URL = `http://localhost:${DEFAULT_REGISTRY_PORT}`;
 
 /**
- * Build a Verdaccio `config.yaml` that allows anonymous publish for the
- * scope(s) the test publishes, with auth disabled (a throwaway token still
- * satisfies the publish protocol — see {@link buildNpmrc}). Uglify/web UI
- * are off to keep the boot fast.
+ * Build a Verdaccio `config.yaml` for the throwaway registry. Reads are open
+ * to everyone; publishing needs a logged-in user, created right after boot
+ * with {@link createRegistryUser}. Verdaccio 7 rejects every request that
+ * carries an unknown token (reads included), so a fake token no longer works
+ * and the harness uses a real one from the registry's own htpasswd store.
  */
 export function buildVerdaccioConfig({
   storageDir,
@@ -58,28 +68,30 @@ export function buildVerdaccioConfig({
   storageDir: string;
   port?: number;
 }): string {
-  // Anonymous publish is intentional: this registry is ephemeral, bound to
-  // localhost, and never persists past the test. `$all` / `$anonymous`
-  // groups let the publish step skip a real login flow.
+  // The registry is ephemeral and never persists past the test; the htpasswd
+  // file lives in its storage dir and dies with it.
   return [
     `storage: ${JSON.stringify(storageDir)}`,
+    "auth:",
+    "  htpasswd:",
+    `    file: ${JSON.stringify(path.join(storageDir, "htpasswd"))}`,
     "uplinks:",
     "  npmjs:",
     "    url: https://registry.npmjs.org/",
     "packages:",
     "  '@checkstack/*':",
     "    access: $all",
-    "    publish: $anonymous",
-    "    unpublish: $anonymous",
+    "    publish: $authenticated",
+    "    unpublish: $authenticated",
     "  'create-checkstack-plugin':",
     "    access: $all",
-    "    publish: $anonymous",
-    "    unpublish: $anonymous",
+    "    publish: $authenticated",
+    "    unpublish: $authenticated",
     // Everything else proxies to the public registry so transitive
     // third-party deps (drizzle-orm, @orpc/*, vite, ...) still resolve.
     "  '**':",
     "    access: $all",
-    "    publish: $anonymous",
+    "    publish: $authenticated",
     "    proxy: npmjs",
     // Bundled platform packages (e.g. @checkstack/frontend, @checkstack/ui)
     // ship large tarballs that blow past Verdaccio's 10mb default body cap and
@@ -94,19 +106,20 @@ export function buildVerdaccioConfig({
 /**
  * Build a throwaway `.npmrc` that (a) pins the `@checkstack` scope +
  * `create-checkstack-plugin` fetches to the local registry and (b) carries
- * a fake `_authToken` so the publish protocol is satisfied even though the
- * registry accepts anonymous writes.
+ * the registry user's token (see {@link createRegistryUser}).
  */
 export function buildNpmrc({
   registryUrl = DEFAULT_REGISTRY_URL,
+  token,
 }: {
   registryUrl?: string;
-} = {}): string {
+  token: string;
+}): string {
   const hostPath = registryUrl.replace(/^https?:/, "");
   return [
     `registry=${registryUrl}`,
     `@checkstack:registry=${registryUrl}`,
-    `${hostPath}/:_authToken=fake-checkstack-it-token`,
+    `${hostPath}/:_authToken=${token}`,
     "always-auth=false",
     "",
   ].join("\n");
@@ -247,6 +260,53 @@ export interface RegistryHandle {
 }
 
 /**
+ * Token for a registry CI booted itself (`CHECKSTACK_SCAFFOLD_REGISTRY`): the
+ * workflow creates the user and exports its token as
+ * `CHECKSTACK_SCAFFOLD_REGISTRY_TOKEN`.
+ */
+export function ciRegistryToken({
+  env = process.env,
+}: { env?: Record<string, string | undefined> } = {}): string {
+  const token = env.CHECKSTACK_SCAFFOLD_REGISTRY_TOKEN;
+  if (!token) {
+    throw new Error(
+      "CHECKSTACK_SCAFFOLD_REGISTRY is set but CHECKSTACK_SCAFFOLD_REGISTRY_TOKEN is not: " +
+        "export the token of a user on that registry.",
+    );
+  }
+  return token;
+}
+
+const registryLoginSchema = z.object({ token: z.string().min(1) });
+
+/**
+ * Create a user on a freshly booted throwaway registry and return its auth
+ * token (the same request `npm adduser` sends). The registry must be empty:
+ * an existing name answers 409.
+ */
+export async function createRegistryUser({
+  url = DEFAULT_REGISTRY_URL,
+  name = "checkstack-it",
+  password = "checkstack-it-local-registry",
+  fetchImpl = fetch,
+}: {
+  url?: string;
+  name?: string;
+  password?: string;
+  fetchImpl?: typeof fetch;
+} = {}): Promise<string> {
+  const res = await fetchImpl(`${url}/-/user/org.couchdb.user:${encodeURIComponent(name)}`, {
+    method: "PUT",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ name, password }),
+  });
+  if (!res.ok) {
+    throw new Error(`Creating registry user ${name} failed: ${res.status} ${await res.text()}`);
+  }
+  return registryLoginSchema.parse(await res.json()).token;
+}
+
+/**
  * Spawn Verdaccio via `npx verdaccio --config <file>` and wait until the
  * registry answers HTTP. Used by the integration test only.
  */
@@ -259,7 +319,7 @@ export async function startVerdaccio({
   url?: string;
   readyTimeoutMs?: number;
 }): Promise<RegistryHandle> {
-  const child = spawn("npx", ["--yes", "verdaccio", "--config", configPath], {
+  const child = spawn("npx", ["--yes", `verdaccio@${VERDACCIO_VERSION}`, "--config", configPath], {
     stdio: ["ignore", "pipe", "pipe"],
   });
 

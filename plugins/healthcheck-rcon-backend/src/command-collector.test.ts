@@ -109,7 +109,7 @@ describe("CommandCollector", () => {
       const collector = new CommandCollector();
 
       expect(collector.id).toBe("command");
-      expect(collector.displayName).toBe("RCON Command");
+      expect(collector.label).toBe("RCON command");
       expect(collector.allowMultiple).toBe(true);
       expect(collector.supportedPlugins).toHaveLength(1);
     });

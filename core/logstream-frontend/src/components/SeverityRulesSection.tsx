@@ -1,12 +1,6 @@
-import { useRef, useState } from "react";
-import { usePluginClient } from "@checkstack/frontend-api";
+import { useRef } from "react";
+import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import {
-  Card,
-  CardHeader,
-  CardTitle,
-  CardDescription,
-  CardContent,
-  CardFooter,
   Input,
   Label,
   Button,
@@ -15,9 +9,8 @@ import {
   SelectValue,
   SelectContent,
   SelectItem,
-  useToast,
-  toastError,
-  useInitOnceForKey,
+  useEditorForm,
+  SettingsSection,
 } from "@checkstack/ui";
 import {
   LogstreamApi,
@@ -96,27 +89,27 @@ export function SeverityRulesSection({
   canManage,
 }: SeverityRulesSectionProps) {
   const client = usePluginClient(LogstreamApi);
-  const toast = useToast();
-  const [form, setForm] = useState<SeverityRulesFormState>(() =>
-    severityRulesToForm(stream.config.severityRules),
-  );
+  // Seeded once per stream id: a background refetch never clobbers edits.
+  const { form, setForm } = useEditorForm<LogStream, SeverityRulesFormState>({
+    data: stream,
+    key: (s) => s.id,
+    toForm: (s) => severityRulesToForm(s.config.severityRules),
+    initial: severityRulesToForm(stream.config.severityRules),
+  });
   // Fresh ids for rows added after the initial seed (which uses index ids).
   const nextId = useRef(0);
   const mintId = (prefix: string) => `${prefix}-new-${nextId.current++}`;
 
-  useInitOnceForKey(stream, stream.id, (s) =>
-    setForm(severityRulesToForm(s.config.severityRules)),
-  );
-
-  const { data: patterns } = client.listPatterns.useQuery({
+  // Picker options only: an unread list offers no patterns to choose.
+  const patternsRead = client.listPatterns.useGatedQuery({
     streamId: stream.id,
     limit: 500,
   });
+  const patterns = readyData(patternsRead);
 
   const updateMutation = client.updateStream.useGatedMutation({
+    toast: { ok: "Severity rules saved", fail: "Failed to save severity rules" },
     gateInput: { id: stream.id },
-    onSuccess: () => toast.success("Severity rules saved"),
-    onError: (error) => toastError(toast, "Failed to save severity rules", error),
   });
 
   const disabled = !canManage || updateMutation.isPending;
@@ -136,17 +129,20 @@ export function SeverityRulesSection({
   };
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Severity rules</CardTitle>
-        <CardDescription>
-          Fix mislabeled severities for this stream. Use a value mapping when your
-          app logs at the wrong level (for example, errors emitted at INFO, or a
-          framework that uses WARNING instead of warn). Use a pattern override to
-          re-band every line of one pattern. Matching is case-insensitive.
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-6">
+    <SettingsSection
+      id="severity-rules"
+      title="Severity rules"
+      description={
+        <>
+          Fix mislabeled severities for this stream. Use a value mapping when
+          your app logs at the wrong level (for example, errors emitted at INFO,
+          or a framework that uses WARNING instead of warn). Use a pattern
+          override to re-band every line of one pattern. Matching is
+          case-insensitive.
+        </>
+      }
+    >
+      <div className="space-y-6">
         <div className="space-y-2">
           <Label>Value mapping</Label>
           <p className="text-xs text-muted-foreground">
@@ -202,7 +198,7 @@ export function SeverityRulesSection({
           </div>
           <Button
             type="button"
-            variant="outline"
+            variant="secondary"
             size="sm"
             disabled={disabled}
             onClick={() =>
@@ -287,7 +283,7 @@ export function SeverityRulesSection({
           </div>
           <Button
             type="button"
-            variant="outline"
+            variant="secondary"
             size="sm"
             disabled={disabled}
             onClick={() =>
@@ -301,14 +297,14 @@ export function SeverityRulesSection({
             Add override
           </Button>
         </div>
-      </CardContent>
+      </div>
       {canManage && (
-        <CardFooter className="justify-end">
+        <div className="mt-4 flex justify-end">
           <Button type="button" onClick={handleSave} disabled={disabled}>
             {updateMutation.isPending ? "Saving..." : "Save severity rules"}
           </Button>
-        </CardFooter>
+        </div>
       )}
-    </Card>
+    </SettingsSection>
   );
 }

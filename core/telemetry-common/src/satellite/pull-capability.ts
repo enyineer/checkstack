@@ -98,19 +98,6 @@ export const WireSpanSchema = NormalizedSpanSchema.extend({
 });
 export type WireSpan = z.infer<typeof WireSpanSchema>;
 
-export const WIRE_RECORD_SCHEMAS = {
-  logs: WireLogRecordSchema,
-  metrics: WireMetricPointSchema,
-  traces: WireSpanSchema,
-} as const;
-
-/** Map from a signal to its wire record type. */
-export interface WireRecordMap {
-  logs: WireLogRecord;
-  metrics: WireMetricPoint;
-  traces: WireSpan;
-}
-
 /**
  * Records produced by one pull run, keyed by signal (JSON-safe). The shape is
  * `satisfies`-checked against {@link TELEMETRY_SIGNALS} so adding a signal to
@@ -222,20 +209,6 @@ export function normalizedMetricPointToWire(
   };
 }
 
-export function normalizedSpanToWire(span: NormalizedSpan): WireSpan {
-  return {
-    ...span,
-    startTs: span.startTs.toISOString(),
-    endTs: span.endTs.toISOString(),
-    startUnixNano: span.startUnixNano?.toString(),
-    endUnixNano: span.endUnixNano?.toString(),
-    events: span.events?.map((event) => ({
-      ...event,
-      ts: event.ts.toISOString(),
-    })),
-  };
-}
-
 /**
  * Convert one wire records bundle back to normalized records per signal. The
  * literal is `satisfies`-checked so a new signal cannot be silently skipped.
@@ -320,7 +293,6 @@ export type TelemetryPullBatchEntry = z.infer<
 
 /** `telemetry_batch` payload for kind "telemetry-pull". */
 export const TelemetryPullBatchSchema = z.array(TelemetryPullBatchEntrySchema);
-export type TelemetryPullBatch = z.infer<typeof TelemetryPullBatchSchema>;
 
 // =============================================================================
 // capability_status payload (agent -> core)
@@ -336,9 +308,6 @@ export const TelemetryPullStatusEntrySchema = z.object({
   lastError: z.string().nullable().optional(),
   consecutiveFailures: z.number().int().min(0),
 });
-export type TelemetryPullStatusEntry = z.infer<
-  typeof TelemetryPullStatusEntrySchema
->;
 
 export const TelemetryPullStatusSchema = z.array(
   TelemetryPullStatusEntrySchema,

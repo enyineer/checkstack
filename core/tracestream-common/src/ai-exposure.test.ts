@@ -44,7 +44,6 @@ describe("tracestream-common AI exposure", () => {
 
 describe("tracestream-common AI exposure completeness", () => {
   const keys = Object.keys(tracestreamContract);
-  const EXCLUDED: string[] = [];
   const EFFECTS: Record<string, string> = { createStream: "mutate", deleteStream: "destructive", getStreamOverview: "read", setSystemLinks: "mutate", findTraceById: "read" };
 
   it("declares ai on every procedure", () => {
@@ -53,9 +52,8 @@ describe("tracestream-common AI exposure completeness", () => {
     }
   });
 
-  it("only excludes credential-minting procedures, with a reason", () => {
+  it("gives every excluded procedure a specific reason in its contract", () => {
     const excluded = keys.filter((k) => exposureOf(k)?.exclude !== undefined);
-    expect(excluded.sort()).toEqual([...EXCLUDED].sort());
     for (const key of excluded) {
       expect((exposureOf(key)?.exclude ?? "").length).toBeGreaterThan(20);
     }

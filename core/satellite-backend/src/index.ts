@@ -1,28 +1,35 @@
+import {
+  createRuleGatedAccessResolver,
+  notificationFollowExtensionPoint,
+  notificationResourceAccessExtensionPoint,
+} from "@checkstack/notification-backend";
+import { AuthApi } from "@checkstack/auth-common";
 import * as schema from "./schema";
 import type { SafeDatabase } from "@checkstack/backend-api";
 import { createBackendPlugin, coreServices } from "@checkstack/backend-api";
 import {
-  satelliteAccessRules,
+  satelliteCapabilities,
   satelliteAccess,
   satelliteRoutes,
   satelliteContract,
   pluginMetadata,
-  HEARTBEAT_INTERVAL_MS,
+  satelliteSettingsPage,
 } from "@checkstack/satellite-common";
 import { resolveRoute } from "@checkstack/common";
-import { registerSearchProvider } from "@checkstack/command-backend";
-import { HealthCheckApi } from "@checkstack/healthcheck-common";
-import { healthCheckHooks } from "@checkstack/healthcheck-backend";
-import { ScriptPackagesApi } from "@checkstack/script-packages-common";
+import { searchProviderExtensionPoint } from "@checkstack/command-backend";
 import {
+  ScriptPackagesApi,
   scriptPackagesChangedHook,
   sandboxPolicyChangedHook,
-} from "@checkstack/script-packages-backend";
-import { secretResolverRef, internalSecretsRef } from "@checkstack/secrets-backend";
+} from "@checkstack/script-packages-common";
 import { resolveSatelliteRunSecrets } from "./run-secret-resolver";
-import { resolveSatelliteConfigSecrets } from "./config-secret-resolver";
+import {
+  SatelliteCheckBridgeRegistryImpl,
+  satelliteCheckBridgeExtensionPoint,
+} from "./check-bridge";
 import { SatelliteService } from "./service";
 import { createSatelliteRouter } from "./router";
+import { createSatelliteFollowResourceSync } from "./follow-resource-sync";
 import { createSatelliteLivenessCache } from "./liveness-cache";
 import { HeartbeatMonitor } from "./heartbeat-monitor";
 import { SatelliteWsHandler } from "./satellite-ws-handler";
@@ -30,45 +37,46 @@ import { ConfigRelay } from "./config-relay";
 import { entityKindExtensionPoint } from "@checkstack/gitops-backend";
 import { registerSatelliteGitOpsKinds } from "./satellite-gitops-kinds";
 import {
-  automationTriggerExtensionPoint,
   entityExtensionPoint,
   withEntityWrite,
   type EntityHandle,
 } from "@checkstack/automation-backend";
 import {
-  SATELLITE_CONNECTION_ENTITY_KIND,
   createSatelliteConnectionRead,
-  deriveSatelliteConnectionEvents,
   satelliteChangeToPayload,
-  satelliteConnectionStateSchema,
+  satelliteConnectionEntity,
   type SatelliteConnectionState,
 } from "./entity";
 import { satelliteTriggers } from "./automations";
-import { buildSatelliteConnectionNotification } from "./connection-notifications";
+import { buildSatelliteProblemDispatch, satelliteProblemReport } from "./problems";
+import { problemsExtensionPoint } from "@checkstack/problems-backend";
 import {
   NotificationApi,
   targetToRegistration,
 } from "@checkstack/notification-common";
 import {
-  createSatelliteSubject,
-  satelliteConnectionSubscription,
+  satelliteAlertType,
+  satelliteOfflineProblem,
   satelliteTarget,
 } from "@checkstack/satellite-common";
 import {
   SatelliteCapabilityRegistryImpl,
   satelliteCapabilityExtensionPoint,
 } from "./capability-registry";
-import { satelliteCapabilityConfigChangedHook } from "./hooks";
-
-// Queue and job constants
-const HEARTBEAT_QUEUE = "satellite-heartbeat";
-const HEARTBEAT_JOB_ID = "satellite-heartbeat-check";
-const HEARTBEAT_WORKER_GROUP = "satellite-heartbeat-worker";
+import {
+  satelliteCapabilityConfigChangedHook,
+  satelliteHooks,
+  satelliteTestRunRequestedHook,
+} from "./hooks";
+import { createSatelliteLifecycle } from "./satellite-lifecycle";
+import { createScopedCache } from "@checkstack/cache-api";
+import { createSatelliteTestRunRouter } from "./test-run-router";
+import { heartbeatCheckJob } from "./jobs";
 
 export default createBackendPlugin({
   metadata: pluginMetadata,
   register(env) {
-    env.registerAccessRules(satelliteAccessRules);
+    env.registerCapabilities(Object.values(satelliteCapabilities));
 
     // ─── Satellite capability extension point (dependency inversion) ─────
     // satellite-backend OWNS the telemetry/capability contract; domain plugins
@@ -77,90 +85,146 @@ export default createBackendPlugin({
     // handler + the broadcast config-change relay are wired in
     // afterPluginsReady. See capability-registry.ts.
     const capabilityRegistry = new SatelliteCapabilityRegistryImpl();
-    env.registerExtensionPoint(satelliteCapabilityExtensionPoint, {
-      registerCapability: (handler, meta) =>
-        capabilityRegistry.registerCapability(handler, meta),
+    env.registerExtensionPoint(satelliteCapabilityExtensionPoint, ({ plugin }) => ({
+      register: (handler) =>
+        capabilityRegistry.register({ handler, plugin }),
       notifyCapabilityConfigChanged: (input) =>
         capabilityRegistry.notifyCapabilityConfigChanged(input),
-    });
+    }));
 
-    // ─── Automation Platform: reactive connection entity ─────────────
-    // Satellite connection state is the `satellite-connection` entity
-    // (reactive automation engine §10.6, §9.1), PLUGIN-BACKED (Model B) and
-    // COMPUTE-ON-READ: its `status` is DERIVED on read from the DURABLE, shared
-    // `satellites.lastHeartbeatAt` column (the single liveness source of truth,
-    // same as the admin list), and `lastConnectionEvent` is the only extra
-    // durable column (the deriver's event discriminator). There is NO stored
-    // status copy and NO framework `entity_state` mirror, so EVERY pod computes
-    // the same state AND a stale row self-heals to offline once the heartbeat
-    // ages out (this fixes the horizontal-scaling bug twice: the old in-memory
-    // map made pod A's satellite invisible to pod B, and the prior fix's stored
-    // status got stuck `online` after a pod crash because the heartbeat-lost
-    // EDGE was detected pod-locally). The three lifecycle sites (connect /
-    // disconnect / heartbeat-lost) write the liveness inputs through
-    // `handle.mutate`, and the framework records full transition HISTORY in
-    // `entity_transitions`.
-    //
-    // The `satellite.connected` / `.disconnected` / `.heartbeat_lost` trigger
-    // events are DERIVED from its changes (no hook-backed triggers). The
-    // ENTITY-DRIVEN triggers below stay registered so they remain in the
-    // editor's trigger catalog + payload-introspectable, and a `toPayload`
-    // mapper makes the runtime `trigger.payload` match their `payloadSchema`
-    // (mirroring incident / catalog / dependency / healthcheck).
-    const automationTriggers = env.getExtensionPoint(
-      automationTriggerExtensionPoint,
-    );
-    for (const trigger of satelliteTriggers) {
-      automationTriggers.registerTrigger(trigger, pluginMetadata);
-    }
+    // ─── Satellite check bridge (dependency inversion) ───────────────────
+    // satellite-backend OWNS the health-check bridge contract (assignments out,
+    // results in, config secrets on request); the plugin that owns health
+    // checks CONTRIBUTES the implementation. Satellite never imports it. See
+    // check-bridge.ts.
+    const checkBridge = new SatelliteCheckBridgeRegistryImpl();
+    env.registerExtensionPoint(satelliteCheckBridgeExtensionPoint, () => checkBridge);
 
-    const entity = env.getExtensionPoint(entityExtensionPoint);
-    entity.registerChangeDeriver({
-      kind: SATELLITE_CONNECTION_ENTITY_KIND,
-      derive: deriveSatelliteConnectionEvents,
-      toPayload: satelliteChangeToPayload,
-    });
-    entity.declareNonReactiveState({
-      table: "satellites",
-      reason: "bookkeeping",
-      note: "lastHeartbeatAt is the raw liveness timestamp; the satellite-connection entity's reactive status is computed from it on read.",
-    });
     // Created once in init; reused by the WS handler + heartbeat monitor.
-    let satelliteEntityHandle: EntityHandle<SatelliteConnectionState>;
-
-    // ─── GitOps Entity Kind Registration ─────────────────────────────
-    let gitopsService: SatelliteService | undefined;
-    const kindRegistry = env.getExtensionPoint(entityKindExtensionPoint);
-    registerSatelliteGitOpsKinds({
-      kindRegistry,
-      getService: () => {
-        if (!gitopsService) throw new Error("SatelliteService not initialized");
-        return gitopsService;
-      },
-    });
-
     env.registerInit({
+      clients: {
+        notification: NotificationApi,
+        scriptPackages: ScriptPackagesApi,
+        auth: AuthApi,
+      },
       schema,
       deps: {
         logger: coreServices.logger,
         rpc: coreServices.rpc,
-        rpcClient: coreServices.rpcClient,
         signalService: coreServices.signalService,
-        queueManager: coreServices.queueManager,
         cacheManager: coreServices.cacheManager,
         wsRegistry: coreServices.wsRegistry,
-        secretResolver: secretResolverRef,
-        internalSecrets: internalSecretsRef,
-        healthCheckRegistry: coreServices.healthCheckRegistry,
-        collectorRegistry: coreServices.collectorRegistry,
+        secrets: coreServices.secrets,
       },
-      init: async ({ logger, database, rpc, signalService, cacheManager }) => {
+      init: async ({
+        clients: { notification: notificationClient, auth: authClient },
+        logger,
+        database,
+        rpc,
+        signalService,
+        cacheManager,
+      }) => {
+        // ─── Problems: "Satellite offline" ──────────────────────────────────
+        // The heartbeat-lost edge reports `bad`, a reconnect reports `clear`;
+        // the problems platform owns the lifecycle (recovery time, flapping)
+        // and calls `notify` from its outbox for the messages that are due.
+        // Registered in init: contributions are not allowed from register().
+        const offlineProblems = env
+          .getExtensionPoint(problemsExtensionPoint)
+          .register(satelliteOfflineProblem, {
+            notify: async (context) => {
+              await notificationClient.notifyFollowers(
+                buildSatelliteProblemDispatch({ context }),
+              );
+            },
+          });
+        // Declare the followable satellite target and the connectivity alert
+        // type: notifyFollowers rejects an alert type no plugin registered, so
+        // without this every connected / offline notification is dropped.
+        const follows = env.getExtensionPoint(notificationFollowExtensionPoint);
+        follows.registerTarget(satelliteTarget);
+        follows.registerAlertType(satelliteAlertType);
+        // Satellites carry no per-object grants: a person reads their
+        // notifications with the satellite read rule; a team channel only
+        // while a current manager of the team holds it.
+        env.getExtensionPoint(notificationResourceAccessExtensionPoint).register(
+          createRuleGatedAccessResolver({
+            targetTypeIds: [satelliteTarget.targetTypeId],
+            readRule: satelliteAccess.satellite.read,
+            authClient,
+          }),
+        );
+        // ─── Automation Platform: reactive connection entity ─────────────
+        // Satellite connection state is the `satellite-connection` entity
+        // (reactive automation engine §10.6, §9.1), PLUGIN-BACKED (Model B) and
+        // COMPUTE-ON-READ: its `status` is DERIVED on read from the DURABLE, shared
+        // `satellites.lastHeartbeatAt` column (the single liveness source of truth,
+        // same as the admin list), and `lastConnectionEvent` is the only extra
+        // durable column (the deriver's event discriminator). There is NO stored
+        // status copy and NO framework `entity_state` mirror, so EVERY pod computes
+        // the same state AND a stale row self-heals to offline once the heartbeat
+        // ages out (this fixes the horizontal-scaling bug twice: the old in-memory
+        // map made pod A's satellite invisible to pod B, and the prior fix's stored
+        // status got stuck `online` after a pod crash because the heartbeat-lost
+        // EDGE was detected pod-locally). The three lifecycle sites (connect /
+        // disconnect / heartbeat-lost) write the liveness inputs through
+        // `handle.mutate`, and the framework records full transition HISTORY in
+        // `entity_transitions`.
+        //
+        // The `satellite.connected` / `.disconnected` / `.heartbeat_lost` trigger
+        // events are DERIVED from its changes (no hook-backed triggers). The
+        // ENTITY-DRIVEN triggers below stay registered so they remain in the
+        // editor's trigger catalog + payload-introspectable, and a `toPayload`
+        // mapper makes the runtime `trigger.payload` match their `payloadSchema`
+        // (mirroring incident / catalog / dependency / healthcheck).
+        const entity = env.getExtensionPoint(entityExtensionPoint);
+        entity.declareNonReactiveState({
+          table: "satellites",
+          reason: "bookkeeping",
+          note: "lastHeartbeatAt is the raw liveness timestamp; the satellite-connection entity's reactive status is computed from it on read.",
+        });
         logger.debug("🛰️ Initializing Satellite Backend...");
 
+        // ONE service instance for the whole plugin: the follow-resource sync
+        // is attached to it in afterPluginsReady, so router / GitOps writes
+        // keep the notification resources in step too.
         const service = new SatelliteService(
           database as SafeDatabase<typeof schema>,
         );
-        gitopsService = service;
+
+        // `satellite.removed` can only be emitted once hooks are available
+        // (afterPluginsReady binds it). Deletes cannot happen before then: the
+        // RPC server and GitOps syncs start after every plugin is ready.
+        let emitSatelliteRemoved:
+          | ((payload: { satelliteId: string }) => Promise<void>)
+          | undefined;
+
+        // The ONE write path for satellites, shared by the RPC router and
+        // the GitOps kind so their side effects cannot diverge.
+        const lifecycle = createSatelliteLifecycle({
+          service,
+          signalService,
+          logger,
+          removeProblems: async ({ satelliteId }) => {
+            await offlineProblems.deleteForSubject({ satelliteId });
+          },
+          emitRemoved: async (payload) => {
+            if (!emitSatelliteRemoved) {
+              logger.warn(
+                `satellite.removed for ${payload.satelliteId} not emitted: hooks are not ready yet`,
+              );
+              return;
+            }
+            await emitSatelliteRemoved(payload);
+          },
+        });
+
+        // ─── GitOps Entity Kind Registration ─────────────────────────────
+        const kindRegistry = env.getExtensionPoint(entityKindExtensionPoint);
+        registerSatelliteGitOpsKinds({
+          kindRegistry,
+          getLifecycle: () => lifecycle,
+        });
 
         // Declare the reactive `satellite-connection` entity once. PLUGIN-
         // BACKED, COMPUTE-ON-READ: `read` computes status from the durable
@@ -170,15 +234,17 @@ export default createBackendPlugin({
         // is the only typed path that drives connection-state changes (reactive
         // automation engine §4.2); it is reused by the WS handler + heartbeat
         // monitor wired in afterPluginsReady.
-        satelliteEntityHandle = entity.defineEntity({
-          kind: SATELLITE_CONNECTION_ENTITY_KIND,
-          state: satelliteConnectionStateSchema,
+        const satelliteEntityHandle: EntityHandle<SatelliteConnectionState> =
+          entity.defineEntity({
+          ...satelliteConnectionEntity,
           read: createSatelliteConnectionRead(service),
+          triggers: satelliteTriggers,
+          toPayload: satelliteChangeToPayload,
         });
 
         const router = createSatelliteRouter({
           service,
-          signalService,
+          lifecycle,
           logger,
           livenessCache: createSatelliteLivenessCache({ cacheManager }),
         });
@@ -187,8 +253,8 @@ export default createBackendPlugin({
         // Register the "Satellites" navigation command in the command palette
         // so the sidebar destination is reachable from Cmd+K. Gated on manage
         // (the page is entirely manage-gated, mirroring the nav entry).
-        registerSearchProvider({
-          pluginMetadata,
+        env.getExtensionPoint(searchProviderExtensionPoint).register({
+          settings: { pages: [satelliteSettingsPage] },
           commands: [
             {
               id: "list",
@@ -202,60 +268,69 @@ export default createBackendPlugin({
         });
 
         logger.debug("✅ Satellite Backend initialized.");
+        return {
+          satelliteEntityHandle,
+          offlineProblems,
+          service,
+          bindSatelliteRemovedEmitter: (
+            emit: (payload: { satelliteId: string }) => Promise<void>,
+          ) => {
+            emitSatelliteRemoved = emit;
+          },
+        };
       },
-      afterPluginsReady: async ({
-        database,
-        queueManager,
+      afterPluginsReady: async ({ clients: { notification: notificationClient, scriptPackages: scriptPackagesClient },
+        initResult,
         logger,
         signalService,
         wsRegistry,
-        rpcClient,
-        secretResolver,
-        internalSecrets,
-        healthCheckRegistry,
-        collectorRegistry,
+        secrets,
+        cacheManager,
         onHook,
         emitHook,
       }) => {
-        const service = new SatelliteService(
-          database as SafeDatabase<typeof schema>,
+        const { resolver: secretResolver } = secrets;
+        const {
+          satelliteEntityHandle,
+          offlineProblems,
+          service,
+          bindSatelliteRemovedEmitter,
+        } = initResult;
+        bindSatelliteRemovedEmitter((payload) =>
+          emitHook(satelliteHooks.satelliteRemoved, payload),
         );
 
-        // Wire ConfigRelay via RPC loopback to healthcheck-backend
-        const configRelay = new ConfigRelay(async () => {
-          const hcClient = rpcClient.forPlugin(HealthCheckApi);
-          return {
-            getAssignmentsForSatellite: async (satelliteId: string) => {
-              return hcClient.getAssignmentsForSatellite({ satelliteId });
-            },
-          };
-        });
+        // Wire ConfigRelay to the contributed health-check bridge
+        const configRelay = new ConfigRelay(async () => ({
+          getAssignmentsForSatellite: async (satelliteId: string) =>
+            checkBridge.getAssignmentsForSatellite({ satelliteId }),
+        }));
 
         // Wire result handler — ingests satellite results into healthcheck-backend
         // Declared before the WS handler because its `mirror` closure notifies
         // on recovery. The closure only runs after a connection, so ordering is
         // not a correctness issue - but reading a `const` declared 150 lines
         // below the closure that captures it is needlessly hard to verify.
-        const notificationClient = rpcClient.forPlugin(NotificationApi);
+
+        // "Test now" on a satellite location: routed across pods through the
+        // SHARED cache + a broadcast hook (see test-run-router.ts).
+        const testRunRouter = createSatelliteTestRunRouter({
+          cache: createScopedCache({
+            pluginId: pluginMetadata.pluginId,
+            provider: cacheManager.getProvider(),
+          }),
+          emitRequest: (input) => emitHook(satelliteTestRunRequestedHook, input),
+        });
 
         const wsHandler = new SatelliteWsHandler(
           service,
           configRelay,
           {
             handleResult: async ({ satelliteId, sourceLabel, result }) => {
-              const hcClient = rpcClient.forPlugin(HealthCheckApi);
-              await hcClient.ingestSatelliteResult({
-                configId: result.configId,
-                systemId: result.systemId,
-                status: result.status,
-                latencyMs: result.latencyMs,
-                result: result.result,
-                executedAt: result.executedAt,
-                sourceId: satelliteId,
+              await checkBridge.ingestResult({
+                satelliteId,
                 sourceLabel,
-                // The environment this satellite ran for. Absent from an older
-                // satellite, which stores the run env-less exactly as before.
-                environmentId: result.environmentId ?? null,
+                result,
               });
               logger.debug(
                 `Ingested result from satellite ${satelliteId} (${sourceLabel}): ` +
@@ -272,17 +347,7 @@ export default createBackendPlugin({
             // from `lastHeartbeatAt`). The framework snapshots `prev` via
             // `read`, records the transition (durable history), and emits the
             // change; the deriver re-fires the equivalent trigger events.
-            mirror: async ({ satelliteId, lastEvent, lastHeartbeatAt }) => {
-              // Snapshot liveness BEFORE the write so a RECOVERY can be told
-              // apart from a routine reconnect. Only a satellite that was
-              // actually offline produces a "back online" notification -
-              // otherwise every redeploy would notify subscribers about a
-              // satellite that was never missed.
-              const before =
-                lastEvent === "connected"
-                  ? await service.getSatellite(satelliteId)
-                  : undefined;
-
+            mirror: async ({ satelliteId, lastEvent, lastHeartbeatAt, connectionId }) => {
               await withEntityWrite({
                 handle: satelliteEntityHandle,
                 id: satelliteId,
@@ -291,35 +356,32 @@ export default createBackendPlugin({
                     satelliteId,
                     lastEvent,
                     lastHeartbeatAt,
+                    connectionId,
                   }),
               });
 
-              if (before?.status !== "offline") return;
+              if (lastEvent !== "connected") return;
 
-              // Best-effort: a failed recovery notice must never surface as a
-              // failed connection.
+              // A reconnect clears its "Satellite offline" problem (a clear with
+              // nothing open is a no-op, so a routine redeploy notifies nobody).
+              // Best-effort: a failed report must never fail the connection.
               try {
-                const notification = buildSatelliteConnectionNotification({
-                  event: "connected",
-                  satelliteId,
-                  name: before.name,
-                  region: before.region,
-                });
-                await notificationClient.notifyForSubscription({
-                  specId: satelliteConnectionSubscription.specId,
-                  resourceKeys: [satelliteId],
-                  subjects: [
-                    createSatelliteSubject({
-                      id: satelliteId,
-                      name: before.name,
-                      url: resolveRoute(satelliteRoutes.routes.list),
+                const satellite = await service.getSatellite(satelliteId);
+                if (satellite) {
+                  await offlineProblems.report(
+                    satelliteProblemReport({
+                      satelliteId,
+                      name: satellite.name,
+                      region: satellite.region,
+                      lastHeartbeatAt: lastHeartbeatAt ?? null,
+                      condition: "clear",
+                      observedAt: new Date(),
                     }),
-                  ],
-                  ...notification,
-                });
+                  );
+                }
               } catch (error) {
                 logger.debug(
-                  `Failed to notify satellite recovery for ${satelliteId}: ${String(error)}`,
+                  `Failed to clear the offline problem of satellite ${satelliteId}: ${String(error)}`,
                 );
               }
             },
@@ -330,23 +392,19 @@ export default createBackendPlugin({
             // Satellites pull blobs from CORE (getManifest/downloadBlob),
             // never the registry.
             getDesiredLockfileHash: async () => {
-              const spClient = rpcClient.forPlugin(ScriptPackagesApi);
-              const state = await spClient.getInstallState();
+              const state = await scriptPackagesClient.getInstallState();
               return state.lockfileHash;
             },
             reportSyncState: async (input) => {
-              const spClient = rpcClient.forPlugin(ScriptPackagesApi);
-              await spClient.reportSatelliteSyncState(input);
+              await scriptPackagesClient.reportSatelliteSyncState(input);
             },
             getManifest: async ({ lockfileHash }) => {
-              const spClient = rpcClient.forPlugin(ScriptPackagesApi);
-              const res = await spClient.getManifest({ lockfileHash });
+              const res = await scriptPackagesClient.getManifest({ lockfileHash });
               return res.entries;
             },
             getBlobBase64: async ({ integrity }) => {
-              const spClient = rpcClient.forPlugin(ScriptPackagesApi);
               try {
-                const res = await spClient.downloadBlob({ integrity });
+                const res = await scriptPackagesClient.downloadBlob({ integrity });
                 return res.data;
               } catch {
                 return null;
@@ -370,15 +428,7 @@ export default createBackendPlugin({
             // JIT config-secret delivery: resolve the `x-secret` fields of the
             // satellite's own assignment (markers / references) to values.
             resolveConfigSecrets: async ({ satelliteId, configId }) =>
-              resolveSatelliteConfigSecrets({
-                satelliteId,
-                configId,
-                getAssignmentsForSatellite: (id) =>
-                  configRelay.getAssignmentsForSatellite(id),
-                registry: healthCheckRegistry,
-                collectorRegistry,
-                deps: { internalSecrets, secretResolver },
-              }),
+              checkBridge.resolveConfigSecrets({ satelliteId, configId }),
           },
           {
             // Global sandbox-policy relay: carry the resolved cluster-wide
@@ -387,25 +437,39 @@ export default createBackendPlugin({
             // FAIL-CLOSED (deny egress) until this first relay arrives, so a
             // read failure here can never loosen its sandbox.
             getCurrentPolicy: async () => {
-              const spClient = rpcClient.forPlugin(ScriptPackagesApi);
-              return spClient.getSandboxPolicy();
+              return scriptPackagesClient.getSandboxPolicy();
             },
           },
           // Telemetry / capability routing: buffered handler registry from the
           // register phase. Routes telemetry_batch / capability_status by kind
           // and builds capability_config; entirely off the health-result path.
           capabilityRegistry,
+          testRunRouter,
         );
 
         // Register satellite WebSocket endpoint via the scoped WS registry
         // pluginId "satellite" is auto-prefixed → available at /api/ws/satellite
         wsRegistry.register("/", wsHandler);
+        // Runs BEFORE the request drain and the dependents' flushes: satellites
+        // get a 1001 close frame (they reconnect to another pod), and message
+        // handlers still running (results, forwarded telemetry) finish before
+        // the plugins that consume them flush. Idempotent.
+        env.registerShutdownHook({
+          name: "close-satellite-connections",
+          phase: "quiesce",
+          timeoutMs: 5000,
+          run: ({ signal }) => wsHandler.shutdown({ signal }),
+        });
         logger.debug("✅ Satellite WebSocket endpoint registered at /api/ws/satellite");
 
-        // Register the satellite notification target + seed its resources, so a
-        // user can subscribe to a specific satellite's connectivity. Best-effort
-        // and never fatal: a satellite that cannot be subscribed to is far less
-        // bad than a satellite plugin that refuses to boot.
+        // Register the satellite notification target (idempotent; also on the
+        // follow extension point) + seed its resources, so a user can follow a
+        // specific satellite's connectivity. Best-effort and never fatal: a
+        // satellite that cannot be followed is far less bad than a satellite
+        // plugin that refuses to boot.
+        service.setFollowResourceSync(
+          createSatelliteFollowResourceSync({ notificationClient, logger }),
+        );
         try {
           await notificationClient.registerNotificationTarget(
             targetToRegistration(satelliteTarget),
@@ -459,64 +523,50 @@ export default createBackendPlugin({
             // A satellite going quiet is the one connectivity event an operator
             // must not miss: the checks it runs simply stop producing results,
             // so without this the failure is visible only as a flat graph.
-            notifyOffline: async ({ satelliteId, name, region }) => {
-              const notification = buildSatelliteConnectionNotification({
-                event: "heartbeat_lost",
-                satelliteId,
-                name,
-                region,
-              });
-              await notificationClient.notifyForSubscription({
-                specId: satelliteConnectionSubscription.specId,
-                resourceKeys: [satelliteId],
-                subjects: [
-                  createSatelliteSubject({
-                    id: satelliteId,
-                    name,
-                    url: resolveRoute(satelliteRoutes.routes.list),
-                  }),
-                ],
-                ...notification,
-              });
+            notifyOffline: async ({ satelliteId, name, region, lastHeartbeatAt }) => {
+              await offlineProblems.report(
+                satelliteProblemReport({
+                  satelliteId,
+                  name,
+                  region,
+                  lastHeartbeatAt,
+                  condition: "bad",
+                  observedAt: new Date(),
+                }),
+              );
             },
           },
         );
 
-        const queue = queueManager.getQueue<Record<string, never>>(
-          HEARTBEAT_QUEUE,
-        );
-
-        // Subscribe to heartbeat check jobs
-        await queue.consume(
-          async () => {
+        // Check heartbeats at the same interval as the heartbeat itself.
+        env.registerJob({
+          ...heartbeatCheckJob,
+          run: async () => {
             await heartbeatMonitor.checkHeartbeats();
           },
-          {
-            consumerGroup: HEARTBEAT_WORKER_GROUP,
-            maxRetries: 0,
-          },
+        });
+
+        // Push config to connected satellites on assignment changes
+        // (the health-check plugin calls `notifyAssignmentsChanged` when its
+        // assignments change; satellite does not know where they come from).
+        checkBridge.bindAssignmentPusher(() =>
+          wsHandler.pushConfigUpdateToAll(),
         );
 
-        // Schedule heartbeat check at the same interval as the heartbeat itself
-        const intervalSeconds = Math.round(HEARTBEAT_INTERVAL_MS / 1000);
-        await queue.scheduleRecurring(
-          {},
-          {
-            jobId: HEARTBEAT_JOB_ID,
-            intervalSeconds,
-          },
-        );
-
-        logger.debug(
-          `✅ Satellite heartbeat monitor scheduled (every ${intervalSeconds}s).`,
-        );
-
-        // Subscribe to assignment changes to push config to connected satellites
+        // Deliver a test run when THIS pod holds the satellite's socket; every
+        // pod receives the hook (broadcast), the others ignore it.
+        checkBridge.bindTestRunner((input) => testRunRouter.request(input));
         onHook(
-          healthCheckHooks.assignmentChanged,
-          async () => {
-            await wsHandler.pushConfigUpdateToAll();
+          satelliteTestRunRequestedHook,
+          async ({ correlationId, satelliteId }) => {
+            await testRunRouter.deliver({
+              correlationId,
+              satelliteId,
+              isConnectedHere: (id) => wsHandler.isConnectedHere(id),
+              send: (id, message) => wsHandler.sendTestRun(id, message),
+            });
           },
+          { mode: "broadcast" },
         );
 
         // Fan the script-packages.changed broadcast out to THIS instance's
@@ -576,3 +626,13 @@ export {
   type SatelliteCapabilityHandler,
   type SatelliteCapabilityRegistry,
 } from "./capability-registry";
+
+// Satellite check bridge: the plugin that owns health checks imports these to
+// contribute assignments / result ingest / config-secret resolution, so the
+// satellite platform never imports a health-check package.
+export {
+  satelliteCheckBridgeExtensionPoint,
+  type SatelliteCheckBridge,
+  type SatelliteCheckBridgeRegistry,
+  type SatelliteConfigSecrets,
+} from "./check-bridge";

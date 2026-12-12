@@ -41,6 +41,9 @@
       "path": "../drizzle-helper"
     },
     {
+      "path": "../embed-backend"
+    },
+    {
       "path": "../gitops-backend"
     },
     {
@@ -53,16 +56,22 @@
       "path": "../healthcheck-execution"
     },
     {
-      "path": "../incident-backend"
-    },
-    {
       "path": "../incident-common"
     },
     {
       "path": "../maintenance-common"
     },
     {
+      "path": "../notification-backend"
+    },
+    {
       "path": "../notification-common"
+    },
+    {
+      "path": "../problems-backend"
+    },
+    {
+      "path": "../problems-common"
     },
     {
       "path": "../queue-api"
@@ -96,6 +105,18 @@
     },
     {
       "path": "../test-utils-backend"
+    },
+    {
+      "path": "../tips-backend"
+    },
+    {
+      "path": "../triage-backend"
+    },
+    {
+      "path": "../triage-common"
+    },
+    {
+      "path": "../usage-reporting-backend"
     }
   ]
 }

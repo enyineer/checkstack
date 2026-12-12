@@ -1,20 +1,20 @@
 import React from "react";
+import type { StatusOrNeutral } from "@checkstack/common";
 import {
   MarkdownBlock,
-  pillToneStyles,
+  statusKindStyles,
   resolveEffectiveStatuses,
   type MentionResolver,
-  type StatusPillTone,
 } from "@checkstack/ui";
 import { formatAt } from "../utils/formatAt";
 import {
   incidentStatusLabel,
-  incidentStatusTone,
-} from "../utils/incidentStatusTone";
+  incidentStatusKind,
+} from "../utils/incidentStatusKind";
 import {
   maintenanceStatusLabel,
-  maintenanceStatusTone,
-} from "../utils/maintenanceStatusTone";
+  maintenanceStatusKind,
+} from "../utils/maintenanceStatusKind";
 
 /**
  * The chronological "history" of an incident / maintenance: one entry per
@@ -34,21 +34,21 @@ export type PublicUpdate = {
 
 /**
  * Maps an update's `statusChange` (a raw incident / maintenance status) to its
- * tone + label, so the timeline colours the status line by domain. Incidents
+ * status + label, so the timeline colours the status line by domain. Incidents
  * pass the incident mapping, maintenance the maintenance one.
  */
 export interface StatusChangePresenter {
-  tone: (status: string) => StatusPillTone;
+  kind: (status: string) => StatusOrNeutral;
   label: (status: string) => string;
 }
 
 export const INCIDENT_STATUS_PRESENTER: StatusChangePresenter = {
-  tone: incidentStatusTone,
+  kind: incidentStatusKind,
   label: incidentStatusLabel,
 };
 
 export const MAINTENANCE_STATUS_PRESENTER: StatusChangePresenter = {
-  tone: maintenanceStatusTone,
+  kind: maintenanceStatusKind,
   label: maintenanceStatusLabel,
 };
 
@@ -56,11 +56,11 @@ export const UpdatesTimeline: React.FC<{
   updates: PublicUpdate[];
   status: StatusChangePresenter;
   /**
-   * The event's OWN tone - an incident's severity, a maintenance's status -
+   * The event's OWN status - an incident's severity, a maintenance's status -
    * used for entries older than every status change in the published window.
    * See {@link resolveEffectiveStatuses}.
    */
-  fallbackTone: StatusPillTone;
+  fallbackStatus: StatusOrNeutral;
   /**
    * Resolves `#` mentions inside the update body. Omitted means "resolve
    * nothing", so mentions render as plain text - the safe default.
@@ -68,7 +68,7 @@ export const UpdatesTimeline: React.FC<{
   resolveMention?: MentionResolver;
   /** Spacing for the surrounding list; callers set their own density. */
   className?: string;
-}> = ({ updates, status, fallbackTone, resolveMention, className }) => {
+}> = ({ updates, status, fallbackStatus, resolveMention, className }) => {
   // The status IN EFFECT at each entry, so a changeless update keeps the colour
   // of the status still standing rather than dropping to a near-invisible grey.
   const effective = React.useMemo(
@@ -81,16 +81,17 @@ export const UpdatesTimeline: React.FC<{
     <ol className={`space-y-4 border-l border-border pl-4 ${className ?? ""}`}>
       {updates.map((u, i) => {
         const inEffect = effective[i];
-        const dotTone = inEffect ? status.tone(inEffect) : fallbackTone;
+        const dotStatus = inEffect ? status.kind(inEffect) : fallbackStatus;
         return (
         <li key={i} className="relative">
           {/* The dot shows the status the event was IN at this point, so the
               rail reads as a coloured history at a glance. An update that
               changes nothing inherits the last status set before it; only an
               entry older than every change in the window falls back to the
-              event's own tone. */}
+              event's own status. */}
           <span
-            className={`absolute -left-[21px] top-1.5 size-2 rounded-full ${pillToneStyles[dotTone].dot}`}
+            data-rail-dot
+            className={`absolute -left-[21px] top-1.5 size-2 rounded-sm ${statusKindStyles[dotStatus].fill}`}
           />
           {u.statusChange && (
             // `block`, NOT `inline-block`: the message below renders as block
@@ -99,7 +100,7 @@ export const UpdatesTimeline: React.FC<{
             // The label owns its own line so the entry reads status -> message
             // -> time.
             <span
-              className={`mb-1.5 block text-[11px] font-semibold uppercase tracking-wide ${pillToneStyles[status.tone(u.statusChange)].text}`}
+              className={`mb-1.5 block text-xs font-semibold ${statusKindStyles[status.kind(u.statusChange)].text}`}
             >
               {status.label(u.statusChange)}
             </span>

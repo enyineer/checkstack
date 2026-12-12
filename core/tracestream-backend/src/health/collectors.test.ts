@@ -1,6 +1,5 @@
 import { describe, it, expect } from "bun:test";
 import {
-  evaluateAssertion,
   toJsonSchema,
   type CollectorRunContext,
 } from "@checkstack/backend-api";
@@ -13,6 +12,25 @@ import type {
 } from "./reader";
 import { TraceWindowCollector } from "./window-collector";
 import { OperationLatencyCollector } from "./operation-latency-collector";
+import { evaluateAssertionSet, normalizeAssertionSet } from "@checkstack/common";
+/** Evaluate one rule with the v2 engine; `passed` mirrors the old helper. */
+function ruleOutcome({
+  rule,
+  result,
+}: {
+  rule: unknown;
+  result: object;
+}): { passed: boolean; actual: unknown } {
+  const evaluation = evaluateAssertionSet({
+    set: normalizeAssertionSet([rule]),
+    result: { ...result },
+  });
+  return {
+    passed: evaluation.verdict === "healthy",
+    actual: evaluation.rules[0]?.actual,
+  };
+}
+
 
 const STREAM_CREATED = new Date("2026-01-01T00:00:00.000Z");
 const NOW = new Date("2026-01-01T12:03:00.000Z");
@@ -141,10 +159,7 @@ describe("TraceWindowCollector", () => {
       pluginId: "tracestream.tracestream",
       runContext: runContext(60),
     });
-    const evaluated = evaluateAssertion(
-      { field: "errorSpanCount", operator: "greaterThanOrEqual", value: 5 },
-      result as unknown as Record<string, unknown>,
-    );
+    const evaluated = ruleOutcome({ rule: { field: "errorSpanCount", operator: "greaterThanOrEqual", value: 5 }, result: result });
     expect(evaluated.passed).toBe(true);
     expect(evaluated.actual).toBe(7);
   });
@@ -161,10 +176,7 @@ describe("TraceWindowCollector", () => {
     });
     // 13 minutes of silence = 780s; assert "no spans for 10 min" => fails.
     expect(result.secondsSinceLastSpan).toBe(780);
-    const evaluated = evaluateAssertion(
-      { field: "secondsSinceLastSpan", operator: "lessThan", value: 600 },
-      result as unknown as Record<string, unknown>,
-    );
+    const evaluated = ruleOutcome({ rule: { field: "secondsSinceLastSpan", operator: "lessThan", value: 600 }, result: result });
     expect(evaluated.passed).toBe(false);
   });
 });
@@ -180,9 +192,9 @@ describe("OperationLatencyCollector", () => {
     const jsonSchema = toJsonSchema(collector.config.schema);
     expect(jsonSchema).toMatchObject({
       properties: {
-        serviceName: { "x-options-resolver": "tracestreamServiceName" },
+        serviceName: { "x-options-resolver": "tracestream.service-names" },
         spanName: {
-          "x-options-resolver": "tracestreamSpanName",
+          "x-options-resolver": "tracestream.span-names",
           "x-depends-on": ["serviceName"],
         },
       },
@@ -244,10 +256,7 @@ describe("OperationLatencyCollector", () => {
     });
     // p95Ms is 0 on an empty window, so `p95Ms < 100` would falsely pass;
     // pairing it with `spanCount > 0` distinguishes "no data" from a real low.
-    const hasSpans = evaluateAssertion(
-      { field: "spanCount", operator: "greaterThan", value: 0 },
-      result as unknown as Record<string, unknown>,
-    );
+    const hasSpans = ruleOutcome({ rule: { field: "spanCount", operator: "greaterThan", value: 0 }, result: result });
     expect(hasSpans.passed).toBe(false);
   });
 

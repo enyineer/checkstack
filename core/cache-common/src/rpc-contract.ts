@@ -23,7 +23,6 @@ export const cacheContract = {
       description:
         "List the available cache backends (in-memory, Redis) with their config schemas.",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [cacheAccess.settings.read],
   }).output(z.array(CachePluginDtoSchema)),
@@ -34,7 +33,6 @@ export const cacheContract = {
       description:
         "Get the active cache backend and its configuration, with secrets redacted.",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [cacheAccess.settings.read],
   }).output(CacheConfigurationDtoSchema),
@@ -46,7 +44,6 @@ export const cacheContract = {
       description:
         "Switch the cache backend or change its configuration. Read {{tool:cache.getConfiguration}} first.",
     },
-    operationType: "mutation",
     userType: "authenticated",
     access: [cacheAccess.settings.manage],
   })
@@ -61,7 +58,6 @@ export const cacheContract = {
       description:
         "Get cache runtime statistics such as hits, misses and entry counts.",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [cacheAccess.settings.read],
   }).output(CacheRuntimeStatsSchema),
@@ -74,16 +70,12 @@ export const cacheContract = {
       description:
         "List cache entries (keys and metadata, no values) when the backend supports enumeration; reports unsupported otherwise.",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [cacheAccess.settings.read],
   })
     .input(ListCacheEntriesInputSchema)
     .output(ListCacheEntriesResultSchema),
 };
-
-// Export contract type
-export type CacheContract = typeof cacheContract;
 
 // Export client definition for type-safe forPlugin usage
 export const CacheApi = createClientDefinition(cacheContract, pluginMetadata);

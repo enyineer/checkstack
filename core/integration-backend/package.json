@@ -9,7 +9,7 @@
   },
   "scripts": {
     "typecheck": "tsgo -b",
-    "generate": "drizzle-kit generate",
+    "generate": "checkstack-migrate-generate",
     "lint": "bun run lint:code",
     "lint:code": "eslint . --max-warnings 0",
     "test": "bun test"
@@ -17,8 +17,6 @@
   "dependencies": {
     "@checkstack/integration-common": "workspace:*",
     "@checkstack/backend-api": "workspace:*",
-    "@checkstack/signal-common": "workspace:*",
-    "@checkstack/queue-api": "workspace:*",
     "@checkstack/common": "workspace:*",
     "@checkstack/command-backend": "workspace:*",
     "@checkstack/secrets-common": "workspace:*",

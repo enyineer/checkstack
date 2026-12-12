@@ -9,7 +9,7 @@ export function newPanelId({ existing }: { existing: Iterable<string> }): string
   const taken = new Set(existing);
   let id = "";
   do {
-    id = `panel-${Math.random().toString(36).slice(2, 8)}`;
+    id = `panel-${crypto.randomUUID().slice(0, 8)}`;
   } while (taken.has(id));
   return id;
 }

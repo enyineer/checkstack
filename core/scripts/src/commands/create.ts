@@ -1,269 +1,320 @@
 #!/usr/bin/env bun
 import inquirer from "inquirer";
 import path from "node:path";
+import { existsSync } from "node:fs";
 import {
   validatePluginName,
   pluginExists,
   packageExists,
   extractBaseName,
 } from "../utils/validation";
-import { registerHelpers, prepareTemplateData } from "../utils/template";
+import { registerHelpers } from "../utils/template";
 import {
-  scaffoldPlugin,
+  scaffoldPluginSet,
+  scaffoldSinglePackage,
   refreshMonorepoReferences,
+  writeMonorepoChangeset,
+  type PackageType,
   type ScaffoldMode,
 } from "../scaffold/scaffold-plugin";
+import {
+  CREATE_HELP,
+  DEFAULT_KIND,
+  DEFAULT_LOCATION,
+  KINDS,
+  parseCreateArgs,
+  typesForKind,
+  type CreateArgs,
+} from "./create-args";
 
-interface PluginTypeChoice {
-  name: string;
-  value: string;
-  description: string;
-}
+type Kind = (typeof KINDS)[number];
+type Location = "core" | "plugins";
 
-interface LocationChoice {
-  name: string;
-  value: "core" | "plugins";
-  description: string;
-}
-
-const PACKAGE_LOCATIONS: LocationChoice[] = [
+const KIND_CHOICES: { name: string; value: Kind }[] = [
   {
-    name: "core/    - Core platform component (essential, non-replaceable)",
-    value: "core",
-    description: "Core platform component",
+    name: "full      - Whole plugin: common + backend + frontend",
+    value: "full",
   },
-  {
-    name: "plugins/ - Replaceable provider (optional, swappable)",
-    value: "plugins",
-    description: "Replaceable provider plugin",
-  },
-];
-
-const PLUGIN_TYPES: PluginTypeChoice[] = [
-  {
-    name: "backend   - Backend plugin with oRPC router",
-    value: "backend",
-    description: "Backend plugin with oRPC router",
-  },
+  { name: "backend   - Backend plugin with oRPC router", value: "backend" },
   {
     name: "frontend  - Frontend plugin with React components",
     value: "frontend",
-    description: "Frontend plugin with React components",
   },
   {
     name: "common    - Common plugin with contracts and types",
     value: "common",
-    description: "Common plugin with contracts and types",
+  },
+  { name: "node      - Node.js utility package", value: "node" },
+  { name: "react     - React component library package", value: "react" },
+];
+
+const LOCATION_CHOICES: { name: string; value: Location }[] = [
+  {
+    name: "plugins/ - Replaceable provider (optional, swappable)",
+    value: "plugins",
   },
   {
-    name: "node      - Node.js utility plugin",
-    value: "node",
-    description: "Node.js utility plugin",
-  },
-  {
-    name: "react     - React component library plugin",
-    value: "react",
-    description: "React component library plugin",
+    name: "core/    - Core platform component (essential, non-replaceable)",
+    value: "core",
   },
 ];
 
-export async function createCommand() {
-  console.log("\n🚀 Checkstack Package Generator\n");
+interface Answers {
+  baseName: string;
+  kind: Kind;
+  /** Whole plugin as one `checkstack.type: "plugin"` package. */
+  single: boolean;
+  location: Location;
+  description: string;
+}
 
-  // Register Handlebars helpers
-  registerHelpers();
+function defaultDescription({
+  baseName,
+  location,
+}: {
+  baseName: string;
+  location: Location;
+}): string {
+  const title = baseName.charAt(0).toUpperCase() + baseName.slice(1);
+  return `${title} ${location === "core" ? "package" : "plugin"}`;
+}
 
-  // Prompt for package location
-  const { packageLocation } = await inquirer.prompt<{
-    packageLocation: "core" | "plugins";
-  }>([
-    {
-      type: "list",
-      name: "packageLocation",
-      message: "Where should the package be created?",
-      choices: PACKAGE_LOCATIONS,
-    },
-  ]);
-
-  // Show guidance based on choice
-  if (packageLocation === "core") {
-    console.log(
-      "\n📦 Core packages are essential platform components that cannot be removed."
-    );
-    console.log(
-      "   Examples: auth, catalog, notifications, queue, healthcheck, theme\n"
-    );
-  } else {
-    console.log(
-      "\n🔌 Plugins are replaceable providers that can be swapped or removed."
-    );
-    console.log(
-      "   Examples: auth-github, auth-ldap, queue-bullmq, healthcheck-http\n"
-    );
+/** Resolve every answer from flags, prompting only for what is missing. */
+async function gatherAnswers({ args }: { args: CreateArgs }): Promise<Answers> {
+  if (args.yes && args.name === undefined) {
+    throw new Error("--yes needs a name: bun run create <name> --yes");
   }
 
-  // Prompt for plugin type
-  const { pluginType } = await inquirer.prompt<{ pluginType: string }>([
-    {
-      type: "list",
-      name: "pluginType",
-      message: "What type of package do you want to create?",
-      choices: PLUGIN_TYPES,
-    },
-  ]);
-
-  // Prompt for plugin name
-  const { pluginBaseName } = await inquirer.prompt<{ pluginBaseName: string }>([
-    {
-      type: "input",
-      name: "pluginBaseName",
-      message: `Package name (e.g., 'catalog' for 'catalog-${pluginType}'):`,
-      validate: (input: string) => {
-        const extracted = extractBaseName(input);
-        const validation = validatePluginName(extracted);
-        return validation.valid || validation.error || false;
+  let kind: Kind = args.kind ?? DEFAULT_KIND;
+  if (args.kind === undefined && !args.yes && !args.single) {
+    const answer = await inquirer.prompt<{ kind: Kind }>([
+      {
+        type: "list",
+        name: "kind",
+        message: "What do you want to create?",
+        choices: KIND_CHOICES,
       },
-      filter: (input: string) => extractBaseName(input.trim()),
-    },
-  ]);
+    ]);
+    kind = answer.kind;
+  }
 
-  // Check if plugin already exists
-  const rootDir = process.cwd();
-  const existsInPlugins = pluginExists({
-    baseName: pluginBaseName,
-    pluginType,
-    rootDir,
-  });
-  const existsInPackages = packageExists({
-    baseName: pluginBaseName,
-    pluginType,
-    rootDir,
-  });
+  let location: Location = args.location ?? DEFAULT_LOCATION;
+  if (args.location === undefined && !args.yes) {
+    const answer = await inquirer.prompt<{ location: Location }>([
+      {
+        type: "list",
+        name: "location",
+        message: "Where should it be created?",
+        choices: LOCATION_CHOICES,
+      },
+    ]);
+    location = answer.location;
+  }
 
-  if (existsInPlugins || existsInPackages) {
-    const existingLocation = existsInPackages ? "core" : "plugins";
-    console.error(
-      `\n❌ Error: '${pluginBaseName}-${pluginType}' already exists in ${existingLocation}/!\n`
+  let baseName = args.name === undefined ? "" : extractBaseName(args.name);
+  if (args.name === undefined) {
+    const answer = await inquirer.prompt<{ baseName: string }>([
+      {
+        type: "input",
+        name: "baseName",
+        message: "Name (e.g. 'catalog' for 'catalog-backend'):",
+        validate: (input: string) => {
+          const validation = validatePluginName(extractBaseName(input.trim()));
+          return validation.valid || validation.error || false;
+        },
+        filter: (input: string) => extractBaseName(input.trim()),
+      },
+    ]);
+    baseName = answer.baseName;
+  }
+
+  const fallback = defaultDescription({ baseName, location });
+  let description = args.description ?? fallback;
+  if (args.description === undefined && !args.yes) {
+    const answer = await inquirer.prompt<{ description: string }>([
+      {
+        type: "input",
+        name: "description",
+        message: "Description (optional):",
+        default: fallback,
+      },
+    ]);
+    description = answer.description;
+  }
+
+  return { baseName, kind, single: args.single, location, description };
+}
+
+function findExisting({
+  baseName,
+  types,
+  rootDir,
+}: {
+  baseName: string;
+  types: readonly PackageType[];
+  rootDir: string;
+}): string[] {
+  return types
+    .filter(
+      (pluginType) =>
+        pluginExists({ baseName, pluginType, rootDir }) ||
+        packageExists({ baseName, pluginType, rootDir }),
+    )
+    .map((pluginType) => `${baseName}-${pluginType}`);
+}
+
+/** A single-package plugin is named after the plugin: `<location>/<baseName>`. */
+function findExistingSingle({
+  baseName,
+  rootDir,
+}: {
+  baseName: string;
+  rootDir: string;
+}): string[] {
+  return ["core", "plugins"]
+    .filter((location) => existsSync(path.join(rootDir, location, baseName)))
+    .map((location) => `${location}/${baseName}`);
+}
+
+async function scaffoldOnePackage({
+  mode,
+  baseName,
+  description,
+}: {
+  mode: ScaffoldMode;
+  baseName: string;
+  description: string;
+}): Promise<{ createdFiles: string[]; packageNames: string[] }> {
+  const result = await scaffoldSinglePackage({ mode, baseName, description });
+  return {
+    createdFiles: result.createdFiles,
+    packageNames: [`@checkstack/${result.templateData.pluginName}`],
+  };
+}
+
+function printSinglePackageNextSteps({ baseName }: { baseName: string }) {
+  console.log("Next steps:");
+  console.log("  1. bun install");
+  console.log(
+    `  2. Define the contract in ${baseName}/src/common (access.ts, schemas.ts, rpc-contract.ts)`,
+  );
+  console.log(
+    `  3. Implement ${baseName}/src/backend/router.ts and schema.ts, then run`,
+  );
+  console.log(`     bun run --filter '@checkstack/${baseName}' generate`);
+  console.log(`  4. Build your pages in ${baseName}/src/frontend/components/`);
+  console.log(
+    "  5. Review the changeset in .changeset/, then run bun run typecheck && bun run lint\n",
+  );
+}
+
+function printNextSteps({ kind, baseName }: { kind: Kind; baseName: string }) {
+  console.log("Next steps:");
+  console.log("  1. bun install");
+  if (kind === "full" || kind === "common") {
+    console.log(
+      `  2. Define the contract in ${baseName}-common/src (access.ts, schemas.ts, rpc-contract.ts)`,
     );
+  }
+  if (kind === "full" || kind === "backend") {
+    console.log(
+      `  3. Implement ${baseName}-backend/src/router.ts and src/schema.ts, then run`,
+    );
+    console.log(
+      `     bun run --filter '@checkstack/${baseName}-backend' generate`,
+    );
+  }
+  if (kind === "full" || kind === "frontend") {
+    console.log(
+      `  4. Build your pages in ${baseName}-frontend/src/components/`,
+    );
+  }
+  console.log(
+    "  5. Review the changeset in .changeset/, then run bun run typecheck && bun run lint\n",
+  );
+}
+
+export async function createCommand({ argv }: { argv: string[] }) {
+  let args: CreateArgs;
+  try {
+    args = parseCreateArgs({ argv });
+  } catch (error) {
+    console.error(`\nError: ${(error as Error).message}\n`);
+    console.error(CREATE_HELP);
+    process.exit(1);
+  }
+  if (args.help) {
+    console.log(CREATE_HELP);
+    return;
+  }
+
+  console.log("\nCheckstack package generator\n");
+  registerHelpers();
+
+  const rootDir = process.cwd();
+  const answers = await gatherAnswers({ args });
+  const { baseName, kind, single, location, description } = answers;
+  const types = typesForKind({ kind });
+
+  const existing = single
+    ? findExistingSingle({ baseName, rootDir })
+    : findExisting({ baseName, types, rootDir });
+  if (existing.length > 0) {
+    console.error(`\nError: ${existing.join(", ")} already exist.\n`);
     process.exit(1);
   }
 
-  // Prompt for description
-  const { description } = await inquirer.prompt<{ description: string }>([
-    {
-      type: "input",
-      name: "description",
-      message: "Package description (optional):",
-      default: `${
-        pluginBaseName.charAt(0).toUpperCase() + pluginBaseName.slice(1)
-      } ${packageLocation === "core" ? "package" : "plugin"}`,
-    },
-  ]);
-
-  // Prepare template data
-  const templateData = prepareTemplateData({
-    baseName: pluginBaseName,
-    pluginType,
-    description,
-  });
-
-  // Confirm before generation
-  const locationLabel = packageLocation === "core" ? "package" : "plugin";
-  const { confirmed } = await inquirer.prompt<{ confirmed: boolean }>([
-    {
-      type: "confirm",
-      name: "confirmed",
-      message: `Create ${pluginType} ${locationLabel} '${templateData.pluginName}' in ${packageLocation}/?`,
-      default: true,
-    },
-  ]);
-
-  if (!confirmed) {
-    console.log("\n❌ Creation cancelled.\n");
-    process.exit(0);
+  if (!args.yes) {
+    const { confirmed } = await inquirer.prompt<{ confirmed: boolean }>([
+      {
+        type: "confirm",
+        name: "confirmed",
+        message: `Create ${single ? baseName : types.map((type) => `${baseName}-${type}`).join(", ")} in ${location}/?`,
+        default: true,
+      },
+    ]);
+    if (!confirmed) {
+      console.log("\nCreation cancelled.\n");
+      process.exit(0);
+    }
   }
 
-  // Generate plugin from template
-  console.log(
-    `\n📦 Creating ${pluginType} ${locationLabel}: ${templateData.pluginName}`
-  );
-
-  const mode: ScaffoldMode = {
-    kind: "monorepo",
-    rootDir,
-    location: packageLocation,
-  };
+  const mode: ScaffoldMode = { kind: "monorepo", rootDir, location };
 
   try {
-    const { targetDir, createdFiles } = await scaffoldPlugin({
-      mode,
-      baseName: pluginBaseName,
-      description,
-      pluginType,
-    });
-
-    console.log(
-      `  ✓ Created directory: ${packageLocation}/${templateData.pluginName}`
-    );
-
-    // Show created files
-    const relativeFiles = createdFiles.map((file) =>
-      path.relative(targetDir, file)
-    );
-    for (const file of relativeFiles) {
-      console.log(`  ✓ Generated ${file}`);
+    const { createdFiles, packageNames } = single
+      ? await scaffoldOnePackage({ mode, baseName, description })
+      : await scaffoldPluginSet({ mode, baseName, description, types });
+    for (const file of createdFiles) {
+      console.log(`  created ${path.relative(rootDir, file)}`);
     }
 
-    // Success message with next steps
-    // Refresh project-references in every package's tsconfig + the root
-    // solution tsconfig so the new package is wired into the typecheck
-    // graph. Affects only tsconfig.json files; safe to rerun any time.
-    console.log("\n🔗 Refreshing TypeScript project references...");
-    const refStatus = refreshMonorepoReferences({ mode });
-    if (refStatus !== 0) {
+    const changeset = writeMonorepoChangeset({
+      rootDir,
+      baseName,
+      description,
+      packageNames,
+    });
+    console.log(`  created ${path.relative(rootDir, changeset)}`);
+
+    // Wire the new packages into the typecheck graph (tsconfig references).
+    console.log("\nRefreshing TypeScript project references...");
+    if (refreshMonorepoReferences({ mode }) !== 0) {
       console.warn(
-        "⚠️  Failed to refresh references automatically. " +
-          "Run `bun run typecheck:references:generate` manually before typechecking.",
+        "Failed to refresh references automatically. Run `bun run typecheck:references:generate` manually before typechecking.",
       );
     }
 
-    console.log(
-      `\n✅ ${
-        locationLabel.charAt(0).toUpperCase() + locationLabel.slice(1)
-      } created successfully!\n`
-    );
-    console.log("Next steps:");
-    console.log(`  1. cd ${packageLocation}/${templateData.pluginName}`);
-    console.log(`  2. bun install`);
-
-    // Type-specific instructions
-    switch (pluginType) {
-      case "backend": {
-        console.log(`  3. Update src/schema.ts with your database schema`);
-        console.log(`  4. Update src/router.ts with your RPC procedures`);
-        console.log(`  5. Generate migrations: bun run drizzle-kit generate`);
-        break;
-      }
-      case "frontend": {
-        console.log(`  3. Update src/api.ts with your API client`);
-        console.log(`  4. Create your page components in src/components/`);
-        break;
-      }
-      case "common": {
-        console.log(`  3. Define your access rules in src/access.ts`);
-        console.log(`  4. Define your schemas in src/schemas.ts`);
-        console.log(`  5. Define your contract in src/rpc-contract.ts`);
-        break;
-      }
-      // No additional steps for node and react types
-    }
-
-    console.log(`  6. Review the initial changeset in .changeset/initial.md\n`);
+    console.log(`\nCreated ${packageNames.join(", ")}.\n`);
+    if (single) printSinglePackageNextSteps({ baseName });
+    else printNextSteps({ kind, baseName });
   } catch (error) {
-    console.error(`\n❌ Error creating ${locationLabel}: ${error}\n`);
+    console.error(`\nError creating ${baseName}: ${error}\n`);
     process.exit(1);
   }
 }
 
 // Run the command when executed directly
-await createCommand();
+if (import.meta.main) {
+  await createCommand({ argv: process.argv.slice(2) });
+}

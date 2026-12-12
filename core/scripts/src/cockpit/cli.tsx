@@ -6,7 +6,7 @@ import { extractErrorMessage } from "@checkstack/common";
 import { parseCockpitArgs } from "./args.ts";
 import { createBunExec } from "./pr-preview/exec.ts";
 import { resolveDbCopyConfig, wipeSnapshot } from "./pr-preview/db-copy.ts";
-import { previewDataDir } from "./pr-preview/paths.ts";
+import { previewStatePaths } from "./pr-preview/paths.ts";
 import { createCockpitSession } from "./session.ts";
 import { createGracefulShutdown } from "../dev-tui/graceful-shutdown.ts";
 import { runPlainDev, runPlainPreview } from "./plain.ts";
@@ -30,8 +30,12 @@ async function main(): Promise<void> {
       previewDbName: `checkstack_${args.namespace}`,
     });
     await wipeSnapshot({ exec, config });
-    // Also drop the seeded script-package store so the next run reseeds fresh.
-    fs.rmSync(previewDataDir(repoRoot), { recursive: true, force: true });
+    // Also drop the preview's state (seeded script-package store, runtime
+    // plugins) so the next run starts fresh.
+    fs.rmSync(previewStatePaths({ repoRoot, namespace: args.namespace }).root, {
+      recursive: true,
+      force: true,
+    });
     process.stdout.write(`Wiped preview database ${config.previewDb}.\n`);
     process.exit(0);
   }

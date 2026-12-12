@@ -26,9 +26,9 @@
     "@checkstack/common": "workspace:*",
     "@checkstack/dashboards-common": "workspace:*",
     "@checkstack/frontend-api": "workspace:*",
-    "@checkstack/healthcheck-frontend": "workspace:*",
     "@checkstack/metricstream-common": "workspace:*",
-    "@checkstack/signal-common": "workspace:*",
+    "@checkstack/problems-common": "workspace:*",
+    "@checkstack/problems-frontend": "workspace:*",
     "@checkstack/telemetry-common": "workspace:*",
     "@checkstack/telemetry-frontend": "workspace:*",
     "@checkstack/tracestream-common": "workspace:*",
@@ -36,13 +36,13 @@
     "@tanstack/react-query": "^5.100.14",
     "lucide-react": "^1.17.0",
     "react": "19.2.7",
-    "react-router": "^8.5.1",
-    "zod": "^4.2.1"
+    "react-router": "^8.5.1"
   },
   "devDependencies": {
     "@checkstack/scripts": "workspace:*",
     "@checkstack/tsconfig": "workspace:*",
     "@types/react": "^19.0.0",
-    "typescript": "^5.0.0"
+    "typescript": "^5.0.0",
+    "@checkstack/test-utils-frontend": "workspace:*"
   }
 }

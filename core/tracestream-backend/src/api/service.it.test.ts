@@ -4,8 +4,7 @@ import {
   withTestDb,
   isIntegrationEnabled,
   createMockLogger,
-  type TestDb,
-} from "@checkstack/test-utils-backend";
+  type TestDb, stubRpcClient } from "@checkstack/test-utils-backend";
 import type { RpcClient } from "@checkstack/backend-api";
 import type { TelemetrySourceLifecycle } from "@checkstack/telemetry-backend";
 import { DEFAULT_TRACE_STREAM_CONFIG } from "@checkstack/tracestream-common";
@@ -140,7 +139,7 @@ describe.skipIf(!isIntegrationEnabled())("tracestream service (integration)", ()
 
   it("deleteStream cleans grants AND cascades the deletion to bound telemetry sources", async () => {
     let grantCleanup: { objectType: string; objectId: string } | undefined;
-    const rpcClient = {
+    const rpcClient = stubRpcClient({
       forPlugin: () => ({
         deleteObjectRelations: async (arg: {
           objectType: string;
@@ -149,7 +148,7 @@ describe.skipIf(!isIntegrationEnabled())("tracestream service (integration)", ()
           grantCleanup = arg;
         },
       }),
-    } as unknown as RpcClient;
+    });
     // Push tokens are platform-owned now: instead of surviving untouched, a
     // stream deletion drives the telemetry platform's source cascade. Assert the
     // lifecycle is invoked with this signal + stream id (a stub records it - the

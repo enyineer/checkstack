@@ -65,6 +65,7 @@ function createDowntimeEvent(
     upstreamSystemId: null,
     // eslint-disable-next-line unicorn/no-null -- Zod schema uses .nullable()
     upstreamSystemName: null,
+    source: "healthcheck",
     ...overrides,
   };
 }

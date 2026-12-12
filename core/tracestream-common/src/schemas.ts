@@ -1,10 +1,19 @@
 import {
+  telemetrySampleRateKind,
   NormalizedSpanEventSchema,
   NormalizedSpanLinkSchema,
   TelemetrySpanKindSchema,
   TelemetrySpanStatusCodeSchema,
 } from "@checkstack/telemetry-common";
 import { z } from "zod";
+import {
+  defineFieldKind,
+  field,
+  MAX_RESOURCE_ID_CHARS,
+  ResourceIdSchema,
+  withConfigMeta,
+} from "@checkstack/common";
+import { TraceStreamIdSchema, TraceIdSchema, ServiceNameSchema, SpanNameSchema } from "./ids";
 
 // =============================================================================
 // STREAM CONFIG (sampling + caps + tiered retention)
@@ -18,27 +27,67 @@ import { z } from "zod";
  */
 export const TraceSamplingConfigSchema = z.object({
   /** Always retain a trace that has at least one error span. */
-  keepErrorTraces: z.boolean().default(true),
+  keepErrorTraces: field
+    .boolean({
+      label: "Keep every trace with an error",
+      description: "Retain a trace when at least one of its spans failed.",
+    })
+    .default(true),
   /**
    * Retain any trace whose root duration is at least this many ms. `null`
    * disables the slow-trace rule (only error + baseline sampling then apply).
    */
-  slowTraceThresholdMs: z.number().min(0).max(3_600_000).nullable().default(1000),
+  // Rendered as a duration in ms; built from the plain number (not
+  // `field.duration`, which adds `.int()`) so a stored fractional threshold
+  // keeps loading.
+  slowTraceThresholdMs: field
+    .ui(
+      withConfigMeta(z.number().min(0).max(3_600_000), {
+        "x-duration": { storedAs: "ms", presets: ["500ms", "1s", "5s"], max: "1h" },
+      }),
+      {
+        label: "Keep traces slower than",
+        description:
+          "Retain a trace whose root span takes at least this long. Off keeps no trace for being slow.",
+      },
+    )
+    .nullable()
+    .default(1000),
   /** Fraction (0..1) of the remaining (non-error, non-slow) traces to retain. */
-  baselineSampleRate: z.number().min(0).max(1).default(0.01),
+  baselineSampleRate: field
+    .custom(telemetrySampleRateKind, {
+      label: "Baseline sample rate",
+      description:
+        "Share of the remaining traces retained, as a fraction from 0 to 1.",
+    })
+    .default(0.01),
   /**
    * Hard ceiling on retained traces per stream per hour (overflow is dropped to
    * summary only). `null` = no ceiling beyond the sampling rules above.
    */
-  maxRetainedTracesPerHour: z
-    .number()
-    .int()
-    .min(1)
-    .max(10_000_000)
+  maxRetainedTracesPerHour: field
+    .number({
+      label: "Max retained traces per hour",
+      description: "Hard ceiling on retained traces; the rest keep only their summary. Off means no ceiling.",
+      unit: "traces/h",
+      integer: true,
+      min: 1,
+      max: 10_000_000,
+    })
     .nullable()
     .default(null),
 });
 export type TraceSamplingConfig = z.infer<typeof TraceSamplingConfigSchema>;
+
+/**
+ * The tail-sampling policy as one form field: the trace stream frontend
+ * renders it as a policy editor (rule toggles, the threshold as a duration, the
+ * sample rate as a percentage) with a plain-language summary.
+ */
+export const traceSamplingPolicyKind = defineFieldKind({
+  id: "tracestream.sampling-policy",
+  valueSchema: TraceSamplingConfigSchema,
+});
 
 /**
  * Per-stream sampling, cardinality, rate and retention policy. Every field has
@@ -54,41 +103,162 @@ export type TraceSamplingConfig = z.infer<typeof TraceSamplingConfigSchema>;
  */
 export const TraceStreamConfigSchema = z.object({
   /** Hours to keep in-flight (not-yet-complete) trace assembly state. */
-  hotRetentionHours: z.number().int().min(1).max(72).default(6),
+  hotRetentionHours: field
+    .duration({
+      label: "In-flight assembly window",
+      description: "How long an incomplete trace is assembled before it is completed anyway.",
+      storedAs: "h",
+      presets: ["1h", "6h", "24h"],
+      min: "1h",
+      max: "72h",
+      section: "retention",
+      advanced: true,
+    })
+    .int()
+    .default(6),
   /** Days to keep raw spans of RETAINED traces. */
-  retainedTraceRetentionDays: z.number().int().min(1).max(90).default(7),
+  retainedTraceRetentionDays: field
+    .duration({
+      label: "Retained traces",
+      description: "How long the spans of retained traces are kept.",
+      storedAs: "d",
+      presets: ["3d", "7d", "30d"],
+      min: "1d",
+      max: "90d",
+      section: "retention",
+    })
+    .int()
+    .default(7),
   /** Days to keep lightweight trace summaries (every trace, retained or not). */
-  summaryRetentionDays: z.number().int().min(1).max(365).default(30),
+  summaryRetentionDays: field
+    .duration({
+      label: "Trace summaries",
+      description: "How long the summary of every trace (retained or not) is kept.",
+      storedAs: "d",
+      presets: ["7d", "30d", "90d"],
+      min: "1d",
+      max: "365d",
+      section: "retention",
+    })
+    .int()
+    .default(30),
   /** Hours to keep minute-grain operation buckets before rolling to hourly. */
-  minuteRetentionHours: z.number().int().min(1).max(24 * 30).default(48),
+  minuteRetentionHours: field
+    .duration({
+      label: "Minute buckets",
+      description: "How long minute operation buckets are kept before they roll up to hourly buckets.",
+      storedAs: "h",
+      presets: ["24h", "48h", "7d"],
+      min: "1h",
+      max: "30d",
+      section: "retention",
+    })
+    .int()
+    .default(48),
   /** Days to keep hourly operation buckets and important events. */
-  hourlyRetentionDays: z.number().int().min(1).max(730).default(90),
+  hourlyRetentionDays: field
+    .duration({
+      label: "Hourly buckets and events",
+      description: "How long hourly operation buckets and important events are kept.",
+      storedAs: "d",
+      presets: ["30d", "90d", "365d"],
+      min: "1d",
+      max: "730d",
+      section: "retention",
+    })
+    .int()
+    .default(90),
   /**
    * Seconds to wait after the last span of a trace before force-completing it
    * (assembling + sampling) when no root span has arrived.
    */
-  completionGraceSeconds: z.number().int().min(5).max(600).default(30),
+  completionGraceSeconds: field
+    .duration({
+      label: "Completion grace period",
+      description: "How long to wait after the last span before a trace without a root span is completed.",
+      storedAs: "s",
+      presets: ["15s", "30s", "1m", "5m"],
+      min: "5s",
+      max: "10m",
+      section: "sampling",
+      advanced: true,
+    })
+    .int()
+    .default(30),
   /**
    * Tail-based sampling policy (see {@link TraceSamplingConfigSchema}).
    * `prefault` (not `default`) so an omitted `sampling` is PARSED through the
    * nested schema and picks up its per-field defaults - zod v4's `.default`
    * short-circuits parsing and would store a bare `{}` instead.
    */
-  sampling: TraceSamplingConfigSchema.prefault({}),
+  sampling: field
+    .custom(traceSamplingPolicyKind, {
+      label: "Sampling policy",
+      description: "Which complete traces keep their spans. Every trace keeps its summary.",
+      section: "sampling",
+    })
+    .prefault({}),
   /** Max distinct service names tracked per stream (overflow surfaced). */
-  serviceCap: z.number().int().min(1).max(100_000).default(100),
+  serviceCap: field
+    .number({
+      label: "Service cap",
+      description: "Maximum distinct service names tracked.",
+      unit: "services",
+      integer: true,
+      min: 1,
+      max: 100_000,
+      section: "caps",
+    })
+    .default(100),
   /** Max distinct operation (span name) values tracked per service. */
-  operationCapPerService: z.number().int().min(1).max(100_000).default(500),
+  operationCapPerService: field
+    .number({
+      label: "Operations per service",
+      description: "Maximum distinct operations (span names) tracked per service.",
+      unit: "operations",
+      integer: true,
+      min: 1,
+      max: 100_000,
+      section: "caps",
+    })
+    .default(500),
   /** Hard cap on spans assembled into a single trace (overflow dropped). */
-  maxSpansPerTrace: z.number().int().min(1).max(1_000_000).default(2000),
+  maxSpansPerTrace: field
+    .number({
+      label: "Max spans per trace",
+      description: "Spans assembled into one trace; the rest are dropped.",
+      unit: "spans",
+      integer: true,
+      min: 1,
+      max: 1_000_000,
+      section: "caps",
+    })
+    .default(2000),
   /** Truncate a single span's serialized size to this many bytes. */
-  maxSpanBytes: z.number().int().min(256).max(1_048_576).default(32_768),
+  maxSpanBytes: field
+    .number({
+      label: "Max span size",
+      description: "A larger span is truncated to this size.",
+      unit: "bytes",
+      integer: true,
+      min: 256,
+      max: 1_048_576,
+      section: "caps",
+      advanced: true,
+    })
+    .default(32_768),
   /** Soft ingest rate limit per stream per minute (429 + Retry-After above it). */
-  softRateLimitPerMinute: z
-    .number()
-    .int()
-    .min(0)
-    .max(10_000_000)
+  softRateLimitPerMinute: field
+    .number({
+      label: "Soft rate limit",
+      description: "Spans accepted per minute before senders are asked to back off. 0 turns the limit off.",
+      unit: "spans/min",
+      integer: true,
+      min: 0,
+      max: 10_000_000,
+      section: "caps",
+      advanced: true,
+    })
     .default(60_000),
 });
 export type TraceStreamConfig = z.infer<typeof TraceStreamConfigSchema>;
@@ -111,6 +281,8 @@ export const TraceStreamSchema = z.object({
   id: z.string(),
   name: z.string(),
   description: z.string().nullable(),
+  /** Catalog environment the stream belongs to; `null` = every environment. */
+  environmentId: ResourceIdSchema.nullable(),
   config: TraceStreamConfigSchema,
   createdAt: z.date(),
   updatedAt: z.date(),
@@ -120,6 +292,11 @@ export type TraceStream = z.infer<typeof TraceStreamSchema>;
 export const CreateTraceStreamSchema = z.object({
   name: z.string().min(1).max(255),
   description: z.string().max(2000).optional(),
+  environmentId: ResourceIdSchema
+    .optional()
+    .describe(
+      "Id of the catalog environment of the stream. It MUST be an environment that exists in the catalog (find ids with the catalog's list environments tool); an unknown id is rejected. Omit for a stream shown in all environments.",
+    ),
   config: TraceStreamConfigInputSchema.optional(),
 });
 export type CreateTraceStream = z.infer<typeof CreateTraceStreamSchema>;
@@ -127,6 +304,12 @@ export type CreateTraceStream = z.infer<typeof CreateTraceStreamSchema>;
 export const UpdateTraceStreamSchema = z.object({
   name: z.string().min(1).max(255).optional(),
   description: z.string().max(2000).nullable().optional(),
+  environmentId: ResourceIdSchema
+    .nullable()
+    .optional()
+    .describe(
+      "Id of the catalog environment of the stream. It MUST be an environment that exists in the catalog (find ids with the catalog's list environments tool); an unknown id is rejected. null clears it (the stream is then shown in all environments). Omit to keep the current value.",
+    ),
   config: TraceStreamConfigInputSchema.optional(),
 });
 export type UpdateTraceStream = z.infer<typeof UpdateTraceStreamSchema>;
@@ -197,7 +380,7 @@ export type TraceSummary = z.infer<typeof TraceSummarySchema>;
 /** Keyset cursor for trace search: page after this `(startTs, traceId)`. */
 export const TraceSearchCursorSchema = z.object({
   startTs: z.coerce.date(),
-  traceId: z.string(),
+  traceId: TraceIdSchema,
 });
 export type TraceSearchCursor = z.infer<typeof TraceSearchCursorSchema>;
 
@@ -206,15 +389,15 @@ export const TraceStatusFilterSchema = z.enum(["error", "ok"]);
 export type TraceStatusFilter = z.infer<typeof TraceStatusFilterSchema>;
 
 export const SearchTracesSchema = z.object({
-  streamId: z.string(),
+  streamId: TraceStreamIdSchema,
   from: z.coerce.date(),
   to: z.coerce.date(),
-  serviceName: z.string().optional(),
-  spanName: z.string().optional(),
+  serviceName: ServiceNameSchema.optional(),
+  spanName: SpanNameSchema.optional(),
   status: TraceStatusFilterSchema.optional(),
   minDurationMs: z.number().min(0).optional(),
   maxDurationMs: z.number().min(0).optional(),
-  traceId: z.string().optional(),
+  traceId: TraceIdSchema.optional(),
   cursor: TraceSearchCursorSchema.optional(),
   limit: z.number().int().min(1).max(100).default(50),
 });
@@ -231,8 +414,8 @@ export type SearchTracesResult = z.infer<typeof SearchTracesResultSchema>;
 // =============================================================================
 
 export const GetTraceSchema = z.object({
-  streamId: z.string(),
-  traceId: z.string(),
+  streamId: TraceStreamIdSchema,
+  traceId: TraceIdSchema,
 });
 export type GetTrace = z.infer<typeof GetTraceSchema>;
 
@@ -266,9 +449,9 @@ export const TraceOpBucketSchema = z.object({
 export type TraceOpBucket = z.infer<typeof TraceOpBucketSchema>;
 
 export const GetOpBucketsSchema = z.object({
-  streamId: z.string(),
-  serviceName: z.string().optional(),
-  spanName: z.string().optional(),
+  streamId: TraceStreamIdSchema,
+  serviceName: ServiceNameSchema.optional(),
+  spanName: SpanNameSchema.optional(),
   from: z.coerce.date(),
   to: z.coerce.date(),
   /** Omitted = auto-pick minute vs hour tier from the window width. */
@@ -295,7 +478,7 @@ export const TraceServiceInfoSchema = z.object({
 export type TraceServiceInfo = z.infer<typeof TraceServiceInfoSchema>;
 
 export const ListServicesSchema = z.object({
-  streamId: z.string(),
+  streamId: TraceStreamIdSchema,
 });
 export type ListServices = z.infer<typeof ListServicesSchema>;
 
@@ -313,8 +496,8 @@ export const TraceOperationInfoSchema = z.object({
 export type TraceOperationInfo = z.infer<typeof TraceOperationInfoSchema>;
 
 export const ListOperationsSchema = z.object({
-  streamId: z.string(),
-  serviceName: z.string(),
+  streamId: TraceStreamIdSchema,
+  serviceName: ServiceNameSchema,
 });
 export type ListOperations = z.infer<typeof ListOperationsSchema>;
 
@@ -366,9 +549,8 @@ export const StreamOverviewSchema = z.object({
 export type StreamOverview = z.infer<typeof StreamOverviewSchema>;
 
 export const GetStreamOverviewSchema = z.object({
-  streamId: z.string(),
+  streamId: TraceStreamIdSchema,
 });
-export type GetStreamOverview = z.infer<typeof GetStreamOverviewSchema>;
 
 // =============================================================================
 // STREAM SUMMARIES (batch row data for the streams list page)
@@ -378,12 +560,12 @@ export type GetStreamOverview = z.infer<typeof GetStreamOverviewSchema>;
  * One row of the streams-list summary.
  *
  * IMPORTANT: the identifier field MUST be `id` (the stream id). The RLAC
- * `listKey` post-filter keys every list item on `item.id` (see
+ * `listFilter` post-filter keys every list item on `item.id` (see
  * `.claude/rules/rlac.md`); a `streamId`-named field would leave `id` undefined
  * and the filter would drop every row for a team-scoped caller.
  */
 export const TraceStreamSummarySchema = z.object({
-  /** The stream id (drives the `listKey` RLAC filter). */
+  /** The stream id (drives the `listFilter` RLAC filter). */
   id: z.string(),
   name: z.string(),
   lastReceivedAt: z.date().nullable(),
@@ -409,10 +591,10 @@ export type ListStreamSummariesResult = z.infer<
  *
  * IMPORTANT: the identifier field MUST be `id` (the STREAM id). `findTraceById`
  * is a cross-stream read post-filtered by the caller's stream grants via
- * `listKey` - the item field the filter keys on is `id`.
+ * `listFilter` - the item field the filter keys on is `id`.
  */
 export const FindTraceByIdMatchSchema = z.object({
-  /** The stream id (drives the `listKey` RLAC filter). */
+  /** The stream id (drives the `listFilter` RLAC filter). */
   id: z.string(),
   streamName: z.string(),
   summary: TraceSummarySchema,
@@ -420,7 +602,7 @@ export const FindTraceByIdMatchSchema = z.object({
 export type FindTraceByIdMatch = z.infer<typeof FindTraceByIdMatchSchema>;
 
 export const FindTraceByIdSchema = z.object({
-  traceId: z.string().min(1),
+  traceId: ResourceIdSchema,
 });
 export type FindTraceById = z.infer<typeof FindTraceByIdSchema>;
 
@@ -478,12 +660,12 @@ export type RecordImportantEventInput = z.infer<
  */
 export const ImportantEventCursorSchema = z.object({
   ts: z.coerce.date(),
-  id: z.string(),
+  id: z.string().min(1).max(MAX_RESOURCE_ID_CHARS),
 });
 export type ImportantEventCursor = z.infer<typeof ImportantEventCursorSchema>;
 
 export const ListImportantEventsSchema = z.object({
-  streamId: z.string(),
+  streamId: TraceStreamIdSchema,
   cursor: ImportantEventCursorSchema.optional(),
   limit: z.number().int().min(1).max(200).default(50),
 });

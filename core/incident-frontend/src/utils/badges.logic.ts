@@ -1,25 +1,19 @@
+import { incidentSeverityLabel } from "@checkstack/incident-common";
 import type {
   IncidentStatus,
   IncidentSeverity,
   IncidentHealthOverride,
 } from "@checkstack/incident-common";
-import {
-  pillToneStyles as toneStyles,
-  type StatusPillTone as StatusTone,
-} from "@checkstack/ui";
+import { STATUS_WORD, type StatusOrNeutral } from "@checkstack/common";
 
 /**
  * Pure mapping from incident status/severity to the shared, colorblind-safe
- * status tones. `StatusTone` + `toneStyles` are hoisted into `@checkstack/ui`
- * (a DOM-free module) so both this plugin and maintenance consume ONE copy - the
- * type import is erased at runtime and the value import carries no React.
+ * status model (`StatusOrNeutral` from `@checkstack/common`), the same one
+ * every plugin uses; the type import is erased at runtime, so this module stays
+ * free of React.
  *
- * Status is multi-encoded (hue + a dot + a text label, and a left accent stripe
- * on cards/rows) so it never reads by color alone.
+ * Status is carried by the glyph + word (`StatusPill`), never by colour alone.
  */
-export { pillToneStyles as toneStyles } from "@checkstack/ui";
-export type { StatusPillTone as StatusTone } from "@checkstack/ui";
-
 /**
  * Impact rank for incident severity: highest impact sorts first (lowest
  * number), mirroring the severity badge/dot order. Derived from the raw enum
@@ -45,11 +39,11 @@ export const incidentStatusRank: Record<IncidentStatus, number> = {
 };
 
 /**
- * Maps an incident status to its human label - and deliberately NOT to a tone.
+ * Maps an incident status to its human label - and deliberately NOT to a status kind.
  *
  * An incident carries two dimensions, and at most one may own hue. Severity
  * answers "how bad is this" and is the thing a reader scans for, so it keeps the
- * colour; the lifecycle is stated in words on a neutral pill. Returning a tone
+ * colour; the lifecycle is stated in words on a neutral pill. Returning a status
  * here would be dead weight that invites re-colouring the status later and
  * putting two competing scales back on one line.
  *
@@ -81,59 +75,46 @@ export function presentIncidentStatus(status: IncidentStatus): {
   }
 }
 
-/** Maps an incident severity to its triad tone + human label. */
+/** Maps an incident severity to its status + human label. */
 export function presentIncidentSeverity(severity: IncidentSeverity): {
-  tone: StatusTone;
+  status: StatusOrNeutral;
   label: string;
 } {
   switch (severity) {
     case "critical": {
-      return { tone: "down", label: "Critical" };
+      return { status: "down", label: incidentSeverityLabel({ severity }) };
     }
     case "major": {
-      return { tone: "warn", label: "Major" };
+      return { status: "degraded", label: incidentSeverityLabel({ severity }) };
     }
     case "minor": {
-      // Blue "info" tone: a minor incident is the lowest-impact problem, sitting
-      // below major on the severity ramp. Mapping it to info gives a clean ramp
-      // blue(minor) -> amber(major) -> red(critical) with no minor/major amber
-      // collision (Item 7 fix).
-      return { tone: "info", label: "Minor" };
+      // The stored value stays `minor`; it is PRESENTED as "Informational".
+      // Informational is neutral (no status hue).
+      return { status: "neutral", label: incidentSeverityLabel({ severity }) };
     }
     default: {
-      return { tone: "unknown", label: severity };
+      return { status: "nodata", label: severity };
     }
   }
 }
 
-/** Maps an incident health override to its triad tone + human label. */
+/** Maps an incident health override to its status + human label. */
 export function presentIncidentHealthOverride(
   healthOverride: IncidentHealthOverride,
 ): {
-  tone: StatusTone;
+  status: StatusOrNeutral;
   label: string;
 } {
   switch (healthOverride) {
     case "unhealthy": {
-      return { tone: "down", label: "Unhealthy" };
+      // The glossary word of the status the override sets (UX critic M1).
+      return { status: "down", label: STATUS_WORD.down };
     }
     case "degraded": {
-      return { tone: "warn", label: "Degraded" };
+      return { status: "degraded", label: STATUS_WORD.degraded };
     }
     default: {
-      return { tone: "unknown", label: healthOverride };
+      return { status: "nodata", label: healthOverride };
     }
   }
-}
-
-/**
- * Returns the Tailwind background class for a left accent stripe / dot tinted by
- * an incident's severity, driven by the same triad tone as the severity badge.
- * Lets cards and list rows be multi-encoded by hue + position without
- * re-deriving the severity-to-tone mapping.
- */
-export function getIncidentSeverityAccentClass(
-  severity: IncidentSeverity,
-): string {
-  return toneStyles[presentIncidentSeverity(severity).tone].accent;
 }

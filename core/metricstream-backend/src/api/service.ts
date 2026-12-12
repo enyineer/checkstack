@@ -5,8 +5,15 @@ import type {
   Logger,
   RpcClient,
 } from "@checkstack/backend-api";
-import { withScopedTransaction } from "@checkstack/backend-api";
-import type { TelemetrySourceLifecycle } from "@checkstack/telemetry-backend";
+import { readScopeSql, withScopedTransaction, notFound,
+  containsPattern,
+} from "@checkstack/backend-api";
+import type { ReadScope } from "@checkstack/common";
+import {
+  acceptAnyEnvironment,
+  type EnvironmentValidator,
+  type TelemetrySourceLifecycle,
+} from "@checkstack/telemetry-backend";
 import { AuthApi } from "@checkstack/auth-common";
 import {
   MAX_CHART_EXEMPLARS,
@@ -48,6 +55,10 @@ import {
 } from "../schema";
 import type { Storage } from "../storage";
 import {
+  createMetricMultiStreamReads,
+  type MetricMultiStreamReads,
+} from "./multi-stream";
+import {
   chunk,
   STORAGE_CHUNK_SIZE,
   listMetricNames as listMetricNamesStorage,
@@ -73,14 +84,18 @@ const MAX_SELECTED_SERIES = 20_000;
 /** Top metric names surfaced on the overview page. */
 const OVERVIEW_TOP_METRICS = 5;
 
-export interface MetricstreamService {
+export interface MetricstreamService extends MetricMultiStreamReads {
   createStream(input: CreateMetricStream): Promise<MetricStream>;
   updateStream(input: { id: string; body: UpdateMetricStream }): Promise<MetricStream>;
   deleteStream(input: { id: string }): Promise<void>;
-  listStreams(): Promise<{ streams: MetricStream[] }>;
-  listStreamSummaries(): Promise<{ summaries: MetricStreamSummary[] }>;
+  /** `scope`: the caller's read scope, applied in the query (absent = trusted internal read). */
+  listStreams(input?: { scope?: ReadScope }): Promise<{ streams: MetricStream[] }>;
+  listStreamSummaries(input?: {
+    scope?: ReadScope;
+  }): Promise<{ summaries: MetricStreamSummary[] }>;
   getStream(input: { id: string }): Promise<MetricStream>;
-  listStreamsForPicker(): Promise<StreamForPicker[]>;
+  /** Streams the caller can read (`scope` from `resolveCallerReadScope`). */
+  listStreamsForPicker(input: { scope: ReadScope }): Promise<StreamForPicker[]>;
 
   listMetricNames(input: ListMetricNames): Promise<{ names: MetricNameInfo[] }>;
   listLabelKeys(input: ListLabelKeys): Promise<{ keys: string[] }>;
@@ -101,9 +116,11 @@ export interface MetricstreamService {
   }): Promise<void>;
   listStreamsForSystem(input: {
     systemId: string;
+    scope?: ReadScope;
   }): Promise<ListStreamsForSystemResult>;
   listLinkedStreamStatuses(input: {
     systemIds: string[];
+    scope?: ReadScope;
   }): Promise<ListLinkedStreamStatusesResult>;
 }
 
@@ -113,6 +130,8 @@ export function createMetricstreamService({
   logger,
   rpcClient,
   sourceLifecycle,
+  validateEnvironment = acceptAnyEnvironment,
+  onLinksChanged,
   now = () => new Date(),
 }: {
   db: SafeDatabase<typeof schema>;
@@ -129,12 +148,24 @@ export function createMetricstreamService({
    * cascade (the stream deletion itself already succeeded).
    */
   sourceLifecycle?: TelemetrySourceLifecycle;
+  /**
+   * Gate for a stream's `environmentId` on create/update: rejects an id the
+   * catalog does not know. Optional so lightweight tests can omit it (any id
+   * is then accepted); `registerApi` wires the catalog-backed validator.
+   */
+  validateEnvironment?: EnvironmentValidator;
+  /**
+   * Announces a committed change to the stream -> system links (system links
+   * edited, a stream deleted) to the team-access inheritance edge.
+   */
+  onLinksChanged?: () => Promise<void>;
   /** Injectable clock for deterministic tests. */
   now?: () => Date;
 }): MetricstreamService {
   const systemLinkOps: SystemLinkOperations = createSystemLinkOperations({
     db,
     now,
+    onLinksChanged,
   });
 
   async function getStreamRowOrThrow(id: string) {
@@ -144,7 +175,7 @@ export function createMetricstreamService({
       .where(eq(metricStreams.id, id))
       .limit(1);
     if (!row) {
-      throw new ORPCError("NOT_FOUND", { message: "Metric stream not found" });
+      throw notFound("Metric stream");
     }
     return row;
   }
@@ -178,10 +209,32 @@ export function createMetricstreamService({
     return rows.map((r) => r.id);
   }
 
-  return {
+  /** The unit registered for a metric name (null when it has none). */
+  async function readMetricUnit({
+    streamId,
+    metricName,
+  }: {
+    streamId: string;
+    metricName: string;
+  }): Promise<string | null> {
+    const [row] = await db
+      .select({ unit: metricNames.unit })
+      .from(metricNames)
+      .where(
+        and(
+          eq(metricNames.streamId, streamId),
+          eq(metricNames.name, metricName),
+        ),
+      )
+      .limit(1);
+    return row?.unit ?? null;
+  }
+
+  const singleStream: Omit<MetricstreamService, keyof MetricMultiStreamReads> = {
     ...systemLinkOps,
 
     async createStream(input) {
+      await validateEnvironment({ environmentId: input.environmentId });
       const config = MetricStreamConfigSchema.parse(input.config ?? {});
       const id = crypto.randomUUID();
       const [row] = await db
@@ -190,6 +243,7 @@ export function createMetricstreamService({
           id,
           name: input.name,
           description: input.description ?? null,
+          environmentId: input.environmentId ?? null,
           config,
         })
         .returning();
@@ -203,6 +257,7 @@ export function createMetricstreamService({
 
     async updateStream({ id, body }) {
       const existing = await getStreamRowOrThrow(id);
+      await validateEnvironment({ environmentId: body.environmentId });
       const nextConfig = body.config
         ? MetricStreamConfigSchema.parse({ ...existing.config, ...body.config })
         : existing.config;
@@ -214,13 +269,17 @@ export function createMetricstreamService({
             body.description === undefined
               ? existing.description
               : body.description,
+          environmentId:
+            body.environmentId === undefined
+              ? existing.environmentId
+              : body.environmentId,
           config: nextConfig,
           updatedAt: now(),
         })
         .where(eq(metricStreams.id, id))
         .returning();
       if (!row) {
-        throw new ORPCError("NOT_FOUND", { message: "Metric stream not found" });
+        throw notFound("Metric stream");
       }
       return mapStreamRow(row);
     },
@@ -268,6 +327,14 @@ export function createMetricstreamService({
         await tx.delete(metricStreams).where(eq(metricStreams.id, id));
       });
 
+      // The stream's links went with it: announce so the inheritance edge drops
+      // what it derived from them (best-effort, never fails the delete).
+      try {
+        await onLinksChanged?.();
+      } catch (error) {
+        logger.warn(`metricstream: link-change announcement failed: ${String(error)}`);
+      }
+
       // Clean up the stream's ReBAC team grants (best-effort).
       await deleteStreamGrants({ rpcClient, streamId: id, logger });
 
@@ -283,15 +350,20 @@ export function createMetricstreamService({
       });
     },
 
-    async listStreams() {
-      const rows = await db.select().from(metricStreams);
+    async listStreams({ scope } = {}) {
+      const rows = await db
+        .select()
+        .from(metricStreams)
+        .where(
+          scope ? readScopeSql({ scope, column: metricStreams.id }) : undefined,
+        );
       return { streams: rows.map((row) => mapStreamRow(row)) };
     },
 
-    async listStreamSummaries() {
+    async listStreamSummaries({ scope } = {}) {
       // ONE set-based batch: base on every stream, then LEFT-fold the activity
-      // row and the distinct series count. `listKey` filters by each summary's
-      // `id` (the stream id) to the caller's readable set.
+      // row and the distinct series count. The caller's read scope is part of the
+      // stream query, so only readable streams are summarized.
       const summaries = await withScopedTransaction(db, async (tx) => {
         // SEQUENTIAL on purpose: the three queries share this transaction's ONE
         // pg client, and pg serializes (and deprecates, removing in pg@9)
@@ -299,7 +371,10 @@ export function createMetricstreamService({
         // clients (standalone scoped queries), never within a tx.
         const streamRows = await tx
           .select({ id: metricStreams.id, config: metricStreams.config })
-          .from(metricStreams);
+          .from(metricStreams)
+          .where(
+            scope ? readScopeSql({ scope, column: metricStreams.id }) : undefined,
+          );
         const activityRows = await tx
           .select({
             streamId: metricStreamActivity.streamId,
@@ -344,10 +419,11 @@ export function createMetricstreamService({
       return mapStreamRow(await getStreamRowOrThrow(id));
     },
 
-    async listStreamsForPicker() {
+    async listStreamsForPicker({ scope }) {
       const rows = await db
         .select({ id: metricStreams.id, name: metricStreams.name })
         .from(metricStreams)
+        .where(readScopeSql({ scope, column: metricStreams.id }))
         .orderBy(metricStreams.name);
       return rows.map((r) => ({ id: r.id, name: r.name }));
     },
@@ -389,7 +465,7 @@ export function createMetricstreamService({
       ];
       if (query) {
         conditions.push(
-          sql`(${metricSeries.labels} ->> ${key}) ilike ${`%${escapeLikePattern(query)}%`}`,
+          sql`(${metricSeries.labels} ->> ${key}) ilike ${containsPattern(query)}`,
         );
       }
       const rows = await db
@@ -437,7 +513,11 @@ export function createMetricstreamService({
         to: input.to,
         explicit: input.grain,
       });
-      if (seriesIds.length === 0) return { grain, points: [], exemplars: [] };
+      const unit = await readMetricUnit({
+        streamId: input.streamId,
+        metricName: input.metricName,
+      });
+      if (seriesIds.length === 0) return { grain, unit, points: [], exemplars: [] };
 
       // Union the matching series' recent exemplars over the window - the chart's
       // click-through-to-trace markers. Independent of the bucket aggregation, so
@@ -458,7 +538,7 @@ export function createMetricstreamService({
           to: input.to,
           grain: "minute",
         });
-        return { grain, points, exemplars };
+        return { grain, unit, points, exemplars };
       }
 
       // Hour grain: coarse part from the hourly tier, recent fine part folded
@@ -497,7 +577,7 @@ export function createMetricstreamService({
           : [];
         return mergeMetricPoints(coarsePoints, finePoints);
       });
-      return { grain: "hour", points, exemplars };
+      return { grain: "hour", unit, points, exemplars };
     },
 
     async listImportantEvents({ streamId, cursor, limit }) {
@@ -563,18 +643,18 @@ export function createMetricstreamService({
       };
     },
   };
+
+  return {
+    ...singleStream,
+    // Multi-stream reads for the Signals explorer (see ./multi-stream). The
+    // router authorizes the stream scope before calling them.
+    ...createMetricMultiStreamReads({ db }),
+  };
 }
 
 // =============================================================================
 // HELPERS
 // =============================================================================
-
-/**
- * Escape LIKE/ILIKE metacharacters so a search term is matched literally.
- */
-export function escapeLikePattern(text: string): string {
-  return text.replaceAll(/[\\%_]/g, (c) => `\\${c}`);
-}
 
 async function deleteStreamGrants({
   rpcClient,
@@ -646,6 +726,7 @@ function mapStreamRow(row: typeof metricStreams.$inferSelect): MetricStream {
     id: row.id,
     name: row.name,
     description: row.description,
+    environmentId: row.environmentId,
     config: MetricStreamConfigSchema.parse(row.config ?? {}),
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,

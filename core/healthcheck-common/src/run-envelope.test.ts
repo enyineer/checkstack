@@ -1,0 +1,131 @@
+import { describe, expect, it } from "bun:test";
+import { ResultEnvelopeSchema } from "@checkstack/common";
+import { runToResultEnvelope } from "./run-envelope";
+
+const contract = {
+  assertable: [
+    { field: "statusCode", label: "Status code", kind: "number" as const },
+    { field: "body", label: "Response body", kind: "json" as const },
+  ],
+  defaults: [],
+};
+
+describe("runToResultEnvelope", () => {
+  it("builds a degraded run with rules located in the captured body", () => {
+    const envelope = runToResultEnvelope({
+      run: {
+        status: "degraded",
+        latencyMs: 120,
+        message: "Degraded: $.status should be \"ok\", but was \"slow\"",
+        metadata: {
+          connected: true,
+          timings: { dnsMs: 3, waitMs: 90 },
+          collectors: {
+            e1: {
+              _collectorId: "healthcheck-http.request",
+              statusCode: 200,
+              _assertions: [
+                {
+                  key: "k",
+                  field: "body",
+                  jsonPath: "$.status",
+                  operator: "equals",
+                  value: "ok",
+                  passed: false,
+                  actual: '"slow"',
+                  ruleId: "r1",
+                  state: "fail",
+                  severity: "degraded",
+                  actualPath: "$.status",
+                },
+              ],
+              _verdict: { verdict: "degraded", decidedBy: ["r1"], groups: [] },
+            },
+          },
+        },
+      },
+      collectors: [{ entryId: "e1", label: "HTTP request", contract }],
+      captures: {
+        e1: { sections: [{ kind: "body", field: "body", text: '{"status":"slow"}', byteLength: 17 }] },
+      },
+    });
+    expect(ResultEnvelopeSchema.safeParse(envelope).success).toBe(true);
+    expect(envelope.verdict).toBe("degraded");
+    expect(envelope.decidedBy).toEqual(["r1"]);
+    expect(envelope.rules?.[0]?.location).toEqual({ sectionId: "e1:body", path: "$.status" });
+    expect(envelope.sections.map((section) => section.id)).toEqual(["e1", "e1:body"]);
+    expect(envelope.timings?.phases.map((phase) => phase.id)).toEqual(["dnsMs", "waitMs"]);
+    expect(envelope.assertable?.find((field) => field.field === "body")?.sectionId).toBe("e1:body");
+  });
+
+  it("restores the value's type and carries unit and match for the rule sentence", () => {
+    const envelope = runToResultEnvelope({
+      run: {
+        status: "unhealthy",
+        metadata: {
+          collectors: {
+            e1: {
+              statusCode: 500,
+              _assertions: [
+                { key: "a", field: "statusCode", operator: "lessThan", value: "400", valueType: "number", passed: false, state: "fail" },
+                { key: "b", field: "body", jsonPath: "$.items[*].ok", operator: "isTrue", match: "any", passed: true, state: "pass" },
+                { key: "c", field: "timeMs", operator: "lessThan", value: "60", passed: true, state: "pass" },
+              ],
+            },
+          },
+        },
+      },
+      collectors: [
+        {
+          entryId: "e1",
+          label: "HTTP request",
+          contract: {
+            ...contract,
+            assertable: [...contract.assertable, { field: "timeMs", label: "Time", kind: "duration" as const, unit: "ms" }],
+          },
+        },
+      ],
+    });
+    expect(ResultEnvelopeSchema.safeParse(envelope).success).toBe(true);
+    expect(envelope.rules?.[0]?.value).toBe(400);
+    expect(envelope.rules?.[1]?.match).toBe("any");
+    // Recorded before valueType existed: the text stays.
+    expect(envelope.rules?.[2]).toMatchObject({ value: "60", unit: "ms" });
+  });
+
+  it("marks a transport failure with its stage", () => {
+    const envelope = runToResultEnvelope({
+      run: {
+        status: "unhealthy",
+        latencyMs: 5,
+        message: "getaddrinfo ENOTFOUND x",
+        metadata: { connected: false, transport: { stage: "dns", timedOut: false, message: "ENOTFOUND" } },
+      },
+    });
+    expect(envelope.verdict).toBe("transportFailure");
+    expect(envelope.stage?.steps[0]).toMatchObject({ id: "dns", status: "failed" });
+  });
+
+  it("reads pre-v2 outcomes and legacy runs", () => {
+    const envelope = runToResultEnvelope({
+      run: {
+        status: "unhealthy",
+        latencyMs: 1,
+        message: "Check failed: Assertion failed: statusCode equals 200",
+        metadata: {
+          connected: true,
+          collectors: {
+            e1: {
+              statusCode: 404,
+              _assertionFailed: "statusCode equals 200",
+              _assertions: [{ key: "k", field: "statusCode", operator: "equals", value: "200", passed: false, actual: "404" }],
+            },
+          },
+        },
+      },
+    });
+    expect(envelope.verdict).toBe("failed");
+    expect(envelope.rules?.[0]).toMatchObject({ ruleId: "e1#0", state: "fail", location: { sectionId: "e1", path: "$.statusCode" } });
+    expect(envelope.decidedBy).toEqual(["e1#0"]);
+  });
+});

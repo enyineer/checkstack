@@ -1,11 +1,10 @@
 import { createExtensionPoint } from "@checkstack/backend-api";
-import type { PluginMetadata } from "@checkstack/common";
 
 /**
- * External-audience fan-out for `notifyForSubscription`.
+ * External-audience fan-out for `notifyFollowers`.
  *
  * Every notification source (incident, maintenance, health) funnels through
- * `notifyForSubscription`, which fans a notification out to the subscribed AUTH
+ * `notifyFollowers`, which fans a notification out to the following AUTH
  * USERS. Some audiences are NOT auth users though - e.g. anonymous status-page
  * email subscribers. Rather than have each domain plugin know about those
  * audiences, notification-backend (platform) DEFINES this extension point and an
@@ -24,14 +23,15 @@ export interface NotificationAudienceEvent {
   body: string;
   importance: "info" | "warning" | "critical";
   /**
-   * Concrete affected catalog system ids (from `catalog.system` subjects, else
-   * the spec's resourceKeys). A group-scoped audience (e.g. a status page)
-   * expands groups itself against its OWN live source at send time, so the event
-   * intentionally carries only the concrete systems - notification-backend never
-   * expands catalog groups (which would be a second, drift-prone source).
+   * Ids of the affected resources of the sink's own `resourceType`: the
+   * notification's subjects of that type, else the resources (or their
+   * parents) it is about. A group-scoped audience (e.g. a status page) expands
+   * groups itself against its OWN live source at send time, so the event
+   * carries only concrete ids - notification-backend never expands a domain
+   * hierarchy and never names a domain resource type.
    */
-  systemIds: string[];
-  /** The subscription spec's owning plugin (incident / maintenance / healthcheck). */
+  resourceIds: string[];
+  /** The alert type's owning plugin (incident / maintenance / healthcheck). */
   sourcePluginId: string;
   /**
    * The catalog ENVIRONMENT id an env-scoped change (a per-environment health
@@ -46,15 +46,53 @@ export interface NotificationAudienceEvent {
 }
 
 export interface NotificationAudienceSink {
+  /**
+   * The qualified resource type (`<pluginId>.<kind>`) this audience is scoped
+   * by, e.g. the catalog system type for a status page. The dispatcher fills
+   * `event.resourceIds` with the affected ids of this type.
+   */
+  resourceType: string;
   /** Deliver a notification to an external (non-auth-user) audience. */
   deliver(event: NotificationAudienceEvent): Promise<void>;
 }
 
+/** What a notification is about, before it is narrowed to one sink's type. */
+export interface NotificationAffected {
+  subjects?: ReadonlyArray<{ kind: string; id: string }>;
+  about: ReadonlyArray<{
+    targetTypeId: string;
+    resourceKey: string;
+    parents?: ReadonlyArray<{ targetTypeId: string; resourceKey: string }>;
+  }>;
+}
+
+/**
+ * The affected ids of one resource type: the notification's subjects of that
+ * type when it names any, else the resources (or parents) it is about. Pure.
+ */
+export function affectedResourceIds({
+  resourceType,
+  affected,
+}: {
+  resourceType: string;
+  affected: NotificationAffected;
+}): string[] {
+  const subjectIds = (affected.subjects ?? [])
+    .filter((subject) => subject.kind === resourceType)
+    .map((subject) => subject.id);
+  if (subjectIds.length > 0) return [...new Set(subjectIds)];
+  return [
+    ...new Set(
+      affected.about
+        .flatMap((resource) => [resource, ...(resource.parents ?? [])])
+        .filter((resource) => resource.targetTypeId === resourceType)
+        .map((resource) => resource.resourceKey),
+    ),
+  ];
+}
+
 export interface NotificationAudienceExtensionPoint {
-  registerAudienceSink(
-    sink: NotificationAudienceSink,
-    pluginMetadata: PluginMetadata,
-  ): void;
+  register(sink: NotificationAudienceSink): void;
 }
 
 export interface NotificationAudienceRegistry {
@@ -68,7 +106,7 @@ export function createNotificationAudienceRegistry(): NotificationAudienceRegist
   const sinks: NotificationAudienceSink[] = [];
   return {
     extensionPoint: {
-      registerAudienceSink: (sink) => {
+      register: (sink) => {
         sinks.push(sink);
       },
     },
@@ -76,7 +114,11 @@ export function createNotificationAudienceRegistry(): NotificationAudienceRegist
   };
 }
 
+/**
+ * Register an audience sink that receives the resolved audience of a
+ * notification.
+ */
 export const notificationAudienceExtensionPoint =
   createExtensionPoint<NotificationAudienceExtensionPoint>(
-    "notification.audienceExtensionPoint",
+    "notification.audience",
   );

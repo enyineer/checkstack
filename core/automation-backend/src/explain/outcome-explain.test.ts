@@ -1,0 +1,135 @@
+import { describe, expect, it } from "bun:test";
+import {
+  HEALTH_OUTCOME_ID,
+  healthChange,
+  makeOutcomeHarness,
+  outcomeAutomation,
+} from "../dispatch/outcome-test-fixtures";
+import { buildMemberChange, explainOutcomeTrigger } from "./outcome-explain";
+import { explainOutcomeFiring } from "./explain-run";
+
+type Harness = ReturnType<typeof makeOutcomeHarness>;
+
+async function explain({
+  h,
+  trigger,
+  changed,
+}: {
+  h: Harness;
+  trigger: Record<string, unknown>;
+  changed?: ReturnType<typeof healthChange>;
+}) {
+  const automation = outcomeAutomation({ trigger });
+  return explainOutcomeTrigger({
+    deps: h.deps,
+    automation,
+    trigger: automation.definition.triggers[0]!,
+    triggerId: "t0",
+    source: changed
+      ? { kind: "change", changed }
+      : { kind: "none", note: "No sample change." },
+  });
+}
+
+const titles = (items: Array<{ title: string }>) => items.map((i) => i.title);
+
+describe("explainOutcomeTrigger", () => {
+  it("each: walks target -> edge -> behaviour with the membership reason", async () => {
+    const h = makeOutcomeHarness();
+    h.setState("s1", "unhealthy");
+    const result = await explain({
+      h,
+      trigger: { target: { groups: ["g_pay"] } },
+      changed: healthChange({ systemId: "s1", prevStatus: "healthy", nextStatus: "unhealthy" }),
+    });
+    expect(result.matched).toBe(true);
+    const all = titles(result.items).join("\n");
+    expect(all).toContain("Target:");
+    expect(all).toContain("Outcome edge:");
+    expect(all).toContain("Behaviour");
+    expect(JSON.stringify(result.items)).toContain("Payments");
+    expect(result.outcome.edge?.verdict).toBeDefined();
+  });
+
+  it("each: a member outside the target does not match and says why", async () => {
+    const h = makeOutcomeHarness();
+    h.setState("s5", "unhealthy");
+    const result = await explain({
+      h,
+      trigger: { target: { groups: ["g_pay"] } },
+      changed: healthChange({ systemId: "s5", prevStatus: "healthy", nextStatus: "unhealthy" }),
+    });
+    expect(result.matched).toBe(false);
+  });
+
+  it("all: reports holding / total over the target", async () => {
+    const h = makeOutcomeHarness();
+    h.setState("s1", "unhealthy");
+    h.setState("s2", "healthy");
+    h.setState("s3", "unhealthy");
+    const result = await explain({
+      h,
+      trigger: { target: { groups: ["g_pay"] }, behavior: "all" },
+      changed: healthChange({ systemId: "s1", prevStatus: "healthy", nextStatus: "unhealthy" }),
+    });
+    expect(result.outcome.aggregate).toMatchObject({ holding: 2, total: 3, met: false });
+    expect(result.matched).toBe(false);
+  });
+
+  it("an unknown outcome fails with a clear step", async () => {
+    const h = makeOutcomeHarness();
+    const automation = outcomeAutomation({ trigger: { target: { groups: ["g_pay"] } } });
+    const result = await explainOutcomeTrigger({
+      deps: h.deps,
+      automation,
+      trigger: { ...automation.definition.triggers[0]!, event: "nope.missing" },
+      triggerId: "t0",
+      source: { kind: "none", note: "" },
+    });
+    expect(result.matched).toBe(false);
+    expect(result.items[0]?.title).toContain("not available");
+  });
+});
+
+describe("buildMemberChange", () => {
+  const at = new Date("2026-01-01T10:00:00Z");
+  it("reverts the fields of the latest change set into prev", () => {
+    const change = buildMemberChange({
+      kind: "health",
+      instanceId: "s1",
+      current: { systemId: "s1", status: "unhealthy" },
+      transitions: [
+        { field: "status", fromValue: "healthy", transitionedAt: at },
+        { field: "status", fromValue: "unknown", transitionedAt: new Date("2025-12-01T00:00:00Z") },
+      ],
+    });
+    expect(change.prev).toEqual({ systemId: "s1", status: "healthy" });
+    expect(change.next).toEqual({ systemId: "s1", status: "unhealthy" });
+    expect(change.changedFields).toEqual(["status"]);
+    expect(change.occurredAt).toBe(at.toISOString());
+  });
+
+  it("without transitions the instance reads as just created", () => {
+    const change = buildMemberChange({
+      kind: "health",
+      instanceId: "s1",
+      current: { systemId: "s1", status: "healthy" },
+      transitions: [],
+      now: at,
+    });
+    expect(change.prev).toBeNull();
+    expect(change.changedFields).toEqual(["systemId", "status"]);
+  });
+});
+
+describe("explainOutcomeFiring", () => {
+  it("names target, edge and behaviour from the run payload", () => {
+    const items = explainOutcomeFiring({
+      trigger: { event: HEALTH_OUTCOME_ID, target: { groups: ["g_pay"] }, behavior: "all" },
+      payload: { systemId: "s1", outcome: { id: HEALTH_OUTCOME_ID, holding: 3, total: 3 } },
+    } as Parameters<typeof explainOutcomeFiring>[0]);
+    const all = titles(items).join("\n");
+    expect(all).toContain("Target");
+    expect(all).toContain("Behaviour");
+  });
+});

@@ -1,8 +1,8 @@
-import { createRoutes } from "@checkstack/common";
+import { settingsRouteMap } from "@checkstack/common";
+import { announcementSettingsPage } from "./settings";
 
 /**
- * Route definitions for the announcement plugin.
+ * Route definitions for the announcement plugin (Settings > Organization),
+ * derived from its settings page descriptor.
  */
-export const announcementRoutes = createRoutes("announcement", {
-  manage: "/manage",
-});
+export const announcementRoutes = settingsRouteMap(announcementSettingsPage);

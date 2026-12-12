@@ -22,6 +22,8 @@
     "@checkstack/common": "workspace:*",
     "@checkstack/dashboards-common": "workspace:*",
     "@checkstack/frontend-api": "workspace:*",
+    "@checkstack/triage-common": "workspace:*",
+    "@checkstack/triage-frontend": "workspace:*",
     "@checkstack/ui": "workspace:*",
     "@tanstack/react-query": "^5.100.14",
     "date-fns": "^4.4.0",
@@ -29,7 +31,6 @@
     "react": "19.2.7",
     "react-grid-layout": "2.3.0",
     "react-router": "^8.5.1",
-    "recharts": "^3.8.1",
     "zod": "^4.2.1"
   },
   "devDependencies": {
@@ -37,6 +38,8 @@
     "@types/react": "^19.0.0",
     "@checkstack/test-utils-frontend": "workspace:*",
     "@checkstack/tsconfig": "workspace:*",
-    "@checkstack/scripts": "workspace:*"
+    "@checkstack/scripts": "workspace:*",
+    "@testing-library/react": "^16.3.2",
+    "@storybook/react": "^10.5.9"
   }
 }

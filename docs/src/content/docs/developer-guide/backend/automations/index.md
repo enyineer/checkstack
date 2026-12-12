@@ -38,6 +38,21 @@ How it works:
 - **Service-account permissions.** Grant the service account the access rules its actions need via roles - e.g. `notification.send` for the built-in `notify_user` action. Trusted backend services still bypass access checks; only principal-typed callers (users and service accounts) are gated.
 - **Per-action access rules.** An action declares the rules its runAs must hold via `requiredAccessRules`, and the dispatch engine enforces them against the resolved runAs principal BEFORE the action runs (failing the step if missing). This is the ONLY authorization point for actions that resolve credentials through a trusted service rather than the bounded `rpcClient` - notably the integration actions (`integration-jira.create_issue` / `search_issues` / `transition_issue` / `add_comment`, `integration-teams.post_message`, `integration-webex.post_message`). Without it, merely being able to author automations would grant the ability to act on any configured connection. So creating Jira tickets, etc., requires the matching rule (e.g. `integration-jira.create_issue.manage`) granted to the service account's role. `automation.propose` checks the same up front, so an author sees a missing-permission error on the review card instead of a first-run failure.
 
+- **Dry run.** An action may declare `dryRun(context)`, a simulation that receives the same rendered context as `execute`. Declaring it sets `supportsDryRun` on the action's registry info and enables the editor's **Dry run** button and `automation.testStep` mode `dryRun`. An action without it can only be previewed (rendered inputs) or executed after an explicit `confirm`. The `testStep` procedure re-checks `requiredAccessRules` against the service account, so a test cannot do more than a real run. Every leaf action that makes sense to simulate declares one; see [How to add a dry run](/checkstack/developer-guide/backend/automations/extending/#adding-a-dry-run-to-an-action).
+
+```ts
+export const logAction = defineAction({
+  id: "log",
+  // ...
+  dryRun: async ({ config }) =>
+    dryRunPlan({
+      summary: `Would write a ${config.level} line to the run log.`,
+      payload: { level: config.level, message: config.message },
+    }),
+  execute: async ({ config, logger }) => { /* writes the log line */ },
+});
+```
+
 > [!NOTE]
 > Trigger and condition evaluation (event delivery, e.g. reading live health
 > state to decide whether to fire) runs on the platform's internal client, not
@@ -86,14 +101,16 @@ tools auto-apply through the service account's own client.
   the `aiAgentRunnerRef` service; `automation-backend` (which already depends on
   ai-backend) drives it. The runner resolves the allowed tools for the run's
   principal and executes them through the run's `rpcClient`.
-- **Notifying subscribers**: the health-check plugin contributes
-  `healthcheck.notifySystemSubscribers` / `notifySystemGroupSubscribers` tools
-  (and the chat assistant can use them too). They call
-  `notification.notifyForSubscription`, gated by the `notification.send` access
+- **Notifying followers**: the health-check plugin contributes
+  `healthcheck.notifySystemFollowers` / `notifySystemGroupFollowers` tools
+  (and the chat assistant can use them too). The system variant reaches people
+  who follow the system, one of its groups or everything; the group variant
+  reaches people who follow the group itself or everything. They call
+  `notification.notifyFollowers`, gated by the `notification.send` access
   rule, so the service account must hold it.
 
 Example: a "system degraded" trigger -> an `ai_analyze` action that reads the
-incident/system state, opens an incident, notifies the system's subscribers, and
+incident/system state, opens an incident, notifies the system's followers, and
 emits a `severity` field a following action branches on.
 
 The agent is offered the service account's read + mutate tools - both
@@ -174,11 +191,11 @@ These guarantees keep suspended runs from being re-run or resurrected:
 
 Plugins register into these in their `register()` phase:
 
-- `automationTriggerExtensionPoint.registerTrigger(...)`
-- `automationActionExtensionPoint.registerAction(...)`
-- `automationArtifactTypeExtensionPoint.registerArtifactType(...)`
-- `automationFilterExtensionPoint.registerFilter(...)` - pure template filters.
-- `entityExtensionPoint.defineEntity(...)` / `declareNonReactiveState(...)` / `onEntityChanged(...)` / `registerChangeDeriver(...)` - declare reactive entity state and react to cross-plugin changes. See [the entity state machine](/checkstack/developer-guide/backend/automations/entity-state-machine/).
+- `automationTriggerExtensionPoint.register(...)`
+- `automationActionExtensionPoint.register(...)`
+- `automationArtifactTypeExtensionPoint.register(...)`
+- `automationFilterExtensionPoint.register(...)` - pure template filters.
+- `entityExtensionPoint.defineEntity(...)` / `declareNonReactiveState(...)` / `onEntityChanged(...)` / `defineEntityTrigger(...)` - declare reactive entity state, the triggers its changes fire, and react to cross-plugin changes. See [the entity state machine](/checkstack/developer-guide/backend/automations/entity-state-machine/).
 
 The automation backend also exposes read-only service refs (`automationRegistriesRef`, `automationArtifactStoreRef`) for cross-plugin introspection and artifact lookups, and a GitOps `Automation` entity kind so automations can be declared in Git.
 

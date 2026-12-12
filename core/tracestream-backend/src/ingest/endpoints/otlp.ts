@@ -12,10 +12,8 @@ import {
   parseOtlpTracesJson,
   exportTraceServiceResponseJson,
 } from "@checkstack/tracestream-common";
-import {
-  encodeExportServiceResponse,
-  type IngestAuthenticator,
-} from "@checkstack/ingest-utils";
+import type { IngestAuthenticator } from "@checkstack/ingest-utils";
+import { encodeExportServiceResponse } from "@checkstack/otlp-wire";
 import { readCappedBody, BodyTooLargeError } from "@checkstack/ingest-utils";
 import type { IngestPipeline } from "../pipeline";
 import type { StreamConfigResolver } from "../stream-config";
@@ -27,7 +25,7 @@ import {
   payloadTooLarge,
   protobufResponse,
   rateLimited,
-} from "./respond";
+} from "@checkstack/ingest-utils";
 
 export function createOtlpTracesHandler({
   auth,

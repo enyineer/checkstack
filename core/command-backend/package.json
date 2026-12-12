@@ -13,11 +13,12 @@
     "lint:code": "eslint . --max-warnings 0"
   },
   "dependencies": {
+    "@checkstack/api-docs-common": "workspace:*",
+    "@checkstack/auth-common": "workspace:*",
     "@checkstack/backend-api": "workspace:*",
     "@checkstack/command-common": "workspace:*",
     "@checkstack/common": "workspace:*",
-    "@orpc/server": "1.15.0",
-    "zod": "^4.2.1"
+    "@checkstack/pluginmanager-common": "workspace:*"
   },
   "devDependencies": {
     "@checkstack/scripts": "workspace:*",

@@ -38,15 +38,17 @@ const NAV_TIMEOUT = 30_000;
 
 test.describe("status page - announcement block renders on the public bundle (#2)", () => {
   test("create a public announcement", async ({ page }) => {
-    await page.goto("/announcement/manage", { waitUntil: "domcontentloaded" });
+    await page.goto("/settings/announcements", { waitUntil: "domcontentloaded" });
     await expect(
-      page.getByRole("heading", { name: "Announcement Management" }),
+      page
+        .getByRole("heading", { name: "Announcements", level: 1 })
+        .first(),
     ).toBeVisible({ timeout: NAV_TIMEOUT });
 
-    await page.getByRole("button", { name: "New Announcement" }).click();
+    await page.getByRole("button", { name: "New announcement" }).click();
     const dialog = page.getByRole("dialog");
     await expect(
-      dialog.getByRole("heading", { name: "Create Announcement" }),
+      dialog.getByRole("heading", { name: "New announcement" }),
     ).toBeVisible();
 
     await dialog.getByLabel("Title").fill(ANNOUNCEMENT_TITLE);

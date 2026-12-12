@@ -24,16 +24,16 @@ listLinkedStreamStatuses({ systemIds })  // -> { matches: [...] } (bulk)
 ```
 
 - `listSystemLinks` / `setSystemLinks` are scoped by the STREAM
-  (`instanceAccess: { idParam: "streamId" }`, read/manage).
+  (`instanceAccess: { by: "id", param: "streamId" }`, read/manage).
 - The write additionally verifies the caller can READ every NEWLY ADDED
   system (the diff against the persisted set), using a USER-scoped catalog
-  client (the handler re-enters the router as the caller, one `getSystems`
+  client (the handler re-enters the router as the caller, one `listSystems`
   membership pass) BEFORE anything persists - a stream manager cannot
   expose a system they cannot see. Retained and removed links need no
   readability, so a manager is never dead-locked by a link a
   broader-privileged user authorized earlier.
-- The two reverse lookups are post-filtered to the caller's readable
-  streams (`listKey`), so the system page and dashboard only ever reveal
+- The two reverse lookups are filtered to the caller's readable
+  streams in the query (`listFilter`), so the system page and dashboard only ever reveal
   streams the viewer may read.
 
 Storage is a per-plugin junction table with a bare-text `systemId` (no
@@ -59,15 +59,15 @@ operator explicitly clicks to add; nothing is ever auto-applied.
 
 ## Catalog surfaces
 
-- **System detail page**: each stream plugin fills `SystemDetailsSlot`
-  with a compact card (Logs / Metrics / Traces) listing the system's
-  linked streams; the card self-hides when the system has none.
-- **Dashboard signals**: each plugin fills `SystemSignalsSlot` with a
-  headless bulk filler backed by `listLinkedStreamStatuses` - one query
-  for all visible systems. The mapping is deliberately conservative
-  (e.g. a recent log/trace error spike -> an "error" signal; anything
-  ambiguous is skipped) so the "needs attention" view stays signal, not
-  noise.
+- **System page**: each stream plugin fills `SystemTabSectionsSlot`
+  with a section of the hub's **Signals** tab (Logs / Metrics / Traces)
+  listing the system's linked streams. The section's state hook counts the
+  streams, so the Signals tab hides when no plugin has any.
+- **Home and system issues**: each plugin contributes a triage issue source
+  backed by `listLinkedStreamStatuses` - one query for all systems. The mapping
+  is deliberately conservative (e.g. a recent log/trace error spike -> an
+  "error" issue; anything ambiguous is skipped) so the "needs attention" view
+  stays signal, not noise.
 
 > [!NOTE]
 > Health-check ASSIGNMENTS remain the mechanism for "this check probes

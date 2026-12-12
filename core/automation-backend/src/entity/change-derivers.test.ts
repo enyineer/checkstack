@@ -85,11 +85,16 @@ describe("ChangeDeriverRegistry", () => {
   });
 });
 
+/** A builder that always maps successfully. */
+function ok(payload: (c: EntityChanged) => Record<string, unknown>) {
+  return (c: EntityChanged) => ({ ok: true as const, payload: payload(c) });
+}
+
 describe("ChangeDeriverRegistry — payload mapper", () => {
   it("returns undefined when the kind has no registered mapper", () => {
     const reg = createChangeDeriverRegistry();
     reg.register({ kind: "fake", derive: () => ["fake.evt"] });
-    expect(reg.payload(change())).toBeUndefined();
+    expect(reg.payload({ changed: change() })).toBeUndefined();
   });
 
   it("maps a change to the domain-named payload via the registered mapper", () => {
@@ -97,12 +102,11 @@ describe("ChangeDeriverRegistry — payload mapper", () => {
     reg.register({
       kind: "fake",
       derive: () => ["fake.evt"],
-      toPayload: (c) => ({ fakeId: c.id, status: c.next?.["status"] }),
+      toPayload: ok((c) => ({ fakeId: c.id, status: c.next?.["status"] })),
     });
-    expect(reg.payload(change({ id: "x", next: { status: "open" } }))).toEqual({
-      fakeId: "x",
-      status: "open",
-    });
+    expect(
+      reg.payload({ changed: change({ id: "x", next: { status: "open" } }) }),
+    ).toEqual({ ok: true, payload: { fakeId: "x", status: "open" } });
   });
 
   it("only applies the mapper for the matching kind", () => {
@@ -110,38 +114,64 @@ describe("ChangeDeriverRegistry — payload mapper", () => {
     reg.register({
       kind: "fake",
       derive: () => [],
-      toPayload: () => ({ mapped: true }),
+      toPayload: ok(() => ({ mapped: true })),
     });
-    expect(reg.payload(change({ kind: "other" }))).toBeUndefined();
+    expect(reg.payload({ changed: change({ kind: "other" }) })).toBeUndefined();
   });
 
-  it("allows registering the deriver and mapper in one call", () => {
+  it("prefers a trigger's own payload builder over the kind mapper", () => {
     const reg = createChangeDeriverRegistry();
     reg.register({
       kind: "fake",
       derive: () => ["fake.evt"],
-      toPayload: (c) => ({ id: c.id }),
+      toPayload: ok(() => ({ from: "kind" })),
+      triggerPayloads: new Map([["p.evt", ok(() => ({ from: "trigger" }))]]),
     });
-    expect(reg.derive(change())).toEqual(["fake.evt"]);
-    expect(reg.payload(change({ id: "id-1" }))).toEqual({ id: "id-1" });
+    expect(reg.payload({ changed: change(), triggerId: "p.evt" })).toEqual({
+      ok: true,
+      payload: { from: "trigger" },
+    });
+    // Another trigger of the same kind falls back to the kind mapper.
+    expect(reg.payload({ changed: change(), triggerId: "p.other" })).toEqual({
+      ok: true,
+      payload: { from: "kind" },
+    });
+  });
+
+  it("passes a builder's drift verdict through unchanged", () => {
+    const reg = createChangeDeriverRegistry();
+    reg.register({
+      kind: "fake",
+      derive: () => [],
+      triggerPayloads: new Map([
+        ["p.evt", () => ({ ok: false as const, reason: "status is missing" })],
+      ]),
+    });
+    expect(reg.payload({ changed: change(), triggerId: "p.evt" })).toEqual({
+      ok: false,
+      reason: "status is missing",
+    });
   });
 
   it("re-registering the SAME mapper for a kind is harmless", () => {
     const reg = createChangeDeriverRegistry();
-    const toPayload = (c: EntityChanged) => ({ id: c.id });
+    const toPayload = ok((c) => ({ id: c.id }));
     reg.register({ kind: "fake", derive: () => [], toPayload });
     reg.register({ kind: "fake", derive: () => [], toPayload });
-    expect(reg.payload(change({ id: "id-1" }))).toEqual({ id: "id-1" });
+    expect(reg.payload({ changed: change({ id: "id-1" }) })).toEqual({
+      ok: true,
+      payload: { id: "id-1" },
+    });
   });
 
   it("throws on a second DISTINCT mapper for the same kind", () => {
     const reg = createChangeDeriverRegistry();
-    reg.register({ kind: "fake", derive: () => [], toPayload: () => ({ a: 1 }) });
+    reg.register({ kind: "fake", derive: () => [], toPayload: ok(() => ({ a: 1 })) });
     expect(() =>
       reg.register({
         kind: "fake",
         derive: () => [],
-        toPayload: () => ({ b: 2 }),
+        toPayload: ok(() => ({ b: 2 })),
       }),
     ).toThrow();
   });

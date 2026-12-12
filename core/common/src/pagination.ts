@@ -53,3 +53,47 @@ export const PaginatedResult = <T extends z.ZodTypeAny>(itemSchema: T) =>
     limit: z.number().int(),
     offset: z.number().int(),
   });
+
+/** Page size used by {@link collectAllPages} (the platform maximum). */
+const COLLECT_PAGE_SIZE = 100;
+
+/**
+ * Read EVERY page of a canonical paginated list, for an internal consumer that
+ * genuinely needs the whole set (a status-page widget, a dashboard snapshot, an
+ * options resolver). Pages until `total` rows are collected or a page comes
+ * back empty, so it never silently drops rows. `maxItems` bounds a runaway
+ * list: when it is hit, `truncated` is `true` and `total` still reports the
+ * real size so the caller can say so instead of pretending the list is whole.
+ *
+ * @example
+ * ```typescript
+ * const { items } = await collectAllPages({
+ *   fetchPage: ({ limit, offset }) =>
+ *     client.listIncidents({ includeResolved: true, limit, offset }),
+ * });
+ * ```
+ */
+export async function collectAllPages<T>({
+  fetchPage,
+  maxItems = 10_000,
+}: {
+  fetchPage: (params: {
+    limit: number;
+    offset: number;
+  }) => Promise<{ items: T[]; total: number }>;
+  maxItems?: number;
+}): Promise<{ items: T[]; total: number; truncated: boolean }> {
+  const items: T[] = [];
+  let total = 0;
+  while (items.length < maxItems) {
+    const page = await fetchPage({
+      limit: COLLECT_PAGE_SIZE,
+      offset: items.length,
+    });
+    total = page.total;
+    if (page.items.length === 0) break;
+    items.push(...page.items);
+    if (items.length >= total) break;
+  }
+  return { items, total, truncated: items.length < total };
+}

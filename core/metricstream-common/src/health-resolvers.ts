@@ -1,3 +1,5 @@
+import { defineOptionsResolver } from "@checkstack/common";
+
 /**
  * Shared identifiers for the metric-stream health-check integration. Kept here
  * (a leaf common package) so the BACKEND that registers the strategy / annotates
@@ -12,24 +14,24 @@
  */
 export const METRICSTREAM_STRATEGY_ID = "metricstream";
 
-/** Stream picker for the `metricstream` strategy's `streamId` config field. */
-export const METRICSTREAM_STREAM_OPTIONS_RESOLVER = "metricstreamStreamId";
-
 /**
  * Metric-name picker for the `metric-window` collector's `metricName` field.
  * The options are the metric names of the stream chosen in the strategy form.
  * Rendered as a SEARCHABLE dropdown (`x-searchable`), since a stream can carry
  * many metric names.
  */
-export const METRICSTREAM_METRIC_NAME_OPTIONS_RESOLVER =
-  "metricstreamMetricName";
+export const METRICSTREAM_METRIC_NAME_OPTIONS_RESOLVER = defineOptionsResolver({
+  id: "metricstream.metric-names",
+});
 
 /**
  * Label-KEY picker for a `metric-window` collector `labelFilters[].key` field.
  * Options are the DISTINCT label keys of the metric chosen in the SAME collector
  * form (the resolver reads `metricName` from the collector's `formValues`).
  */
-export const METRICSTREAM_LABEL_KEY_OPTIONS_RESOLVER = "metricstreamLabelKey";
+export const METRICSTREAM_LABEL_KEY_OPTIONS_RESOLVER = defineOptionsResolver({
+  id: "metricstream.label-keys",
+});
 
 /**
  * Label-VALUE picker for a `metric-window` collector `labelFilters[].value`
@@ -39,20 +41,23 @@ export const METRICSTREAM_LABEL_KEY_OPTIONS_RESOLVER = "metricstreamLabelKey";
  * resolver sees its own row's siblings merged over the whole-form values). See
  * the UI investigation decision in the metricstream plan.
  */
-export const METRICSTREAM_LABEL_VALUE_OPTIONS_RESOLVER =
-  "metricstreamLabelValue";
+export const METRICSTREAM_LABEL_VALUE_OPTIONS_RESOLVER = defineOptionsResolver({
+  id: "metricstream.label-values",
+});
 
 /**
  * Label-KEY picker for the `metric-window` collector's
  * `denominatorLabelFilters[].key` field. Like the numerator's, but it reads
  * `denominatorMetricName` from the collector's `formValues`.
  */
-export const METRICSTREAM_DENOMINATOR_LABEL_KEY_OPTIONS_RESOLVER =
-  "metricstreamDenominatorLabelKey";
+export const METRICSTREAM_DENOMINATOR_LABEL_KEY_OPTIONS_RESOLVER = defineOptionsResolver({
+  id: "metricstream.denominator-label-keys",
+});
 
 /**
  * Label-VALUE picker for `denominatorLabelFilters[].value`: the DISTINCT values
  * for `(denominatorMetricName, row key)`, via row-scoped formValues.
  */
-export const METRICSTREAM_DENOMINATOR_LABEL_VALUE_OPTIONS_RESOLVER =
-  "metricstreamDenominatorLabelValue";
+export const METRICSTREAM_DENOMINATOR_LABEL_VALUE_OPTIONS_RESOLVER = defineOptionsResolver({
+  id: "metricstream.denominator-label-values",
+});

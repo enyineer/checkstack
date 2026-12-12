@@ -4,7 +4,7 @@ import {
   type ConfigSection,
   type OptionsResolver,
 } from "@checkstack/ui";
-import { usePluginClient } from "@checkstack/frontend-api";
+import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import { AuthApi } from "@checkstack/auth-common";
 import type { AuthStrategy } from "../api";
 
@@ -36,7 +36,9 @@ export function AuthStrategyCard({
   const authClient = usePluginClient(AuthApi);
 
   // Fetch all roles once for the dropdown options
-  const { data: roles = [] } = authClient.getRoles.useQuery({});
+  // Picker options only (a neutral fallback): no roles offered until read.
+  const rolesData = readyData(authClient.getRoles.useGatedQuery({}));
+  const roles = useMemo(() => rolesData ?? [], [rolesData]);
 
   // Create resolver for dynamic role selection in group mapping
   // Uses the already-fetched roles data

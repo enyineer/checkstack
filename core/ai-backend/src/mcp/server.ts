@@ -1,4 +1,4 @@
-import { extractErrorMessage, qualifyAccessRuleId } from "@checkstack/common";
+import { extractErrorMessage, trimTrailingSlashes } from "@checkstack/common";
 import {
   opaqueBearerToken,
   toInputJsonSchema,
@@ -8,10 +8,13 @@ import {
 import type { AiSkill } from "@checkstack/ai-common";
 import {
   aiAccess,
-  FindToolsOutputSchema,
-  pluginMetadata,
-} from "@checkstack/ai-common";
-import type { McpWriteToolsPolicy } from "@checkstack/auth-common";
+  FindToolsOutputSchema } from "@checkstack/ai-common";
+import {
+  MCP_WRITE_TOOLS_MARKER,
+  mcpWriteToolsPolicySchema,
+  resolveEffectiveWriteTools,
+  type McpWriteToolsPolicy,
+} from "@checkstack/auth-common";
 import { hashToolArgs } from "../propose-apply/args-hash";
 import { ToolValidationError } from "../propose-apply/validation-error";
 import type { ToolValidationIssue } from "../propose-apply/validation-error";
@@ -29,7 +32,7 @@ import {
   findDocsEntry,
   renderDocsMarkdown,
 } from "./docs-resources";
-import { buildMcpInstructions } from "./instructions";
+import { buildMcpInstructions, withWorkingRulesGuide } from "./instructions";
 import type { McpToolMutator } from "./mutator";
 import { InvalidCursorError, MCP_PAGE_SIZE, paginate } from "./pagination";
 import {
@@ -192,7 +195,7 @@ export function buildMcpResourceMetadataUrl({
 }: {
   baseUrl: string;
 }): string {
-  return `${baseUrl.replace(/\/+$/, "")}/.well-known/oauth-protected-resource${MCP_ENDPOINT_PATH}`;
+  return `${trimTrailingSlashes(baseUrl)}/.well-known/oauth-protected-resource${MCP_ENDPOINT_PATH}`;
 }
 
 function formatIssues({
@@ -218,7 +221,7 @@ function canReadSkills({ principal }: { principal: AuthUser }): boolean {
   return principalSatisfiesRules({
     principalAccessRules:
       "accessRules" in principal ? (principal.accessRules ?? []) : [],
-    requiredAccessRules: [qualifyAccessRuleId(pluginMetadata, aiAccess.skillRead)],
+    requiredAccessRules: [aiAccess.skillRead.qualifiedId],
   });
 }
 
@@ -252,12 +255,26 @@ function withInputSchemas({
   return {
     ...parsed.data,
     tools: parsed.data.tools.map((found) => {
-      const tool = registry.getTool(found.name);
+      const tool = registry.findTool(found.name);
       return tool
         ? { ...found, inputSchema: toInputJsonSchema(tool.input) }
         : found;
     }),
   };
+}
+
+/**
+ * The write level the user chose for the connection, from the marker the auth
+ * strategy attaches to a narrowed OAuth principal. A principal without it (not
+ * an OAuth token, or a token issued before the per-connection choice existed)
+ * reads as `all`, which the MCP handler then caps at the admin ceiling.
+ */
+function readConnectionWriteTools(principal: AuthUser): McpWriteToolsPolicy {
+  if (principal.type !== "user") return "all";
+  const parsed = mcpWriteToolsPolicySchema.safeParse(
+    principal[MCP_WRITE_TOOLS_MARKER],
+  );
+  return parsed.success ? parsed.data : "all";
 }
 
 export interface McpRequestHandlerOptions {
@@ -269,9 +286,10 @@ export interface McpRequestHandlerOptions {
   mutator: McpToolMutator;
   auth: AuthService;
   /**
-   * The admin `writeTools` cap. Read from shared config on every request so a
-   * change applies on every pod at once. A failure to read it is treated as
-   * `none` (fail closed).
+   * The admin `writeTools` CEILING: the most any connection may change. Read
+   * from shared config on every request so a change applies on every pod at
+   * once. The effective level is `min(connection choice, ceiling)`. A failure
+   * to read it is treated as `none` (fail closed).
    */
   getWriteToolsPolicy: () => Promise<McpWriteToolsPolicy>;
   /** Domain guidance sections relevant to the principal's tools. */
@@ -306,7 +324,8 @@ export interface McpRequestHandlerOptions {
  * to a NARROWED principal.
  *
  * Tool visibility is the resolver's (the principal only sees tools it may call
- * over transport `mcp`), further capped by the admin `writeTools` policy.
+ * over transport `mcp`), further capped by the connection's write level, which
+ * is `min(the level the user chose for this connection, the admin ceiling)`.
  * Read tools run through the shared executor; mutate / destructive tools apply
  * directly through the propose/apply service (the MCP client's own approval is
  * the consent) so they are audited like every other AI change. Both re-enter the
@@ -342,7 +361,8 @@ export function createMcpRequestHandler({
       },
     });
 
-  const readPolicy = async (): Promise<McpWriteToolsPolicy> => {
+  /** The admin ceiling, read from shared config on every request (fail closed). */
+  const readCeiling = async (): Promise<McpWriteToolsPolicy> => {
     try {
       return await getWriteToolsPolicy();
     } catch {
@@ -351,38 +371,56 @@ export function createMcpRequestHandler({
   };
 
   /**
+   * The write level this request may use: the level the user chose for the
+   * connection (carried on the OAuth principal), capped at the admin ceiling.
+   * A principal with no choice (a token issued before the per-connection choice
+   * existed) reads as `all`, so it keeps its previous, ceiling-capped level.
+   */
+  const readPolicy = async (
+    principal: AuthUser,
+  ): Promise<McpWriteToolsPolicy> =>
+    resolveEffectiveWriteTools({
+      choice: readConnectionWriteTools(principal),
+      ceiling: await readCeiling(),
+    });
+
+  /**
    * Every tool the principal may call over MCP, capped by the write policy. A
    * mutate / destructive tool without a `dryRun` cannot go through propose/apply,
    * so it is not offered (every listed tool is callable).
    */
-  const listableTools = ({
+  const listableTools = async ({
     principal,
     policy,
   }: {
     principal: AuthUser;
     policy: McpWriteToolsPolicy;
-  }): RegisteredAiTool[] =>
-    resolver
-      .resolveTools(principal, { transport: "mcp" })
-      .filter(
+  }): Promise<RegisteredAiTool[]> =>
+    resolver.resolveToolsAsync(principal, { transport: "mcp" }).then((tools) =>
+      tools.filter(
         (tool) =>
           isEffectPermittedByPolicy({ effect: tool.effect, policy }) &&
           (tool.effect === "read" || tool.dryRun !== undefined),
-      );
+      ),
+    );
 
   const guidanceFor = ({
     principalTools,
   }: {
     principalTools: readonly RegisteredAiTool[];
   }): ResolvedGuidanceSection[] =>
-    getGuidanceSections?.({ principalTools }) ?? [];
+    withWorkingRulesGuide({
+      sections: getGuidanceSections?.({ principalTools }) ?? [],
+      availableNames: new Set(principalTools.map((tool) => tool.name)),
+      resolveName: (name) => registry.resolveName(name),
+    });
 
   /**
    * The `tools/list` entries for a toolset. `full`: every listable tool.
    * `compact`: only the core tools, plus the gateway that calls the rest. Both
    * list `ai_getGuidance` when the principal has a guide to read.
    */
-  const listedDescriptors = ({
+  const listedDescriptors = async ({
     principal,
     policy,
     toolset,
@@ -390,8 +428,8 @@ export function createMcpRequestHandler({
     principal: AuthUser;
     policy: McpWriteToolsPolicy;
     toolset: McpToolset;
-  }): McpToolDescriptor[] => {
-    const listable = listableTools({ principal, policy });
+  }): Promise<McpToolDescriptor[]> => {
+    const listable = await listableTools({ principal, policy });
     const guidance =
       guidanceFor({ principalTools: listable }).length > 0
         ? [describeGetGuidanceTool()]
@@ -460,9 +498,9 @@ export function createMcpRequestHandler({
     }
     // Re-parse for the typed value (validateToolInput returns `unknown`).
     const { topic } = GetGuidanceInputSchema.parse(validated.data);
-    const policy = await readPolicy();
+    const policy = await readPolicy(principal);
     const sections = guidanceFor({
-      principalTools: listableTools({ principal, policy }),
+      principalTools: await listableTools({ principal, policy }),
     });
     const section = sections.find(
       (candidate) => candidate.id === topic,
@@ -525,8 +563,8 @@ export function createMcpRequestHandler({
     }
     // Re-parse for the typed value (validateToolInput returns `unknown`).
     const call = CallToolInputSchema.parse(validated.data);
-    const targetName = registry.resolveName(call.name) ?? call.name;
-    const target = registry.getTool(targetName);
+    const target = registry.findTool(call.name);
+    const targetName = target?.name ?? call.name;
     if (!target) {
       return jsonResponse(
         rpcResult(
@@ -601,7 +639,7 @@ export function createMcpRequestHandler({
         toolset,
       });
     }
-    const tool = registry.getTool(name);
+    const tool = registry.findTool(name);
     if (!tool) {
       return jsonResponse(
         rpcError(id, RPC_INVALID_PARAMS, `Unknown tool: ${name}`),
@@ -610,13 +648,13 @@ export function createMcpRequestHandler({
     // Resolver gate: the model can only call a tool the principal may see on
     // this transport. (Handler-side authz is the authority and re-runs below;
     // this gate refuses a misbehaving model server-side BEFORE re-entry.)
-    if (!resolver.isAllowed({ principal, tool, transport: "mcp" })) {
+    if (!(await resolver.isAllowedAsync({ principal, tool, transport: "mcp" }))) {
       return jsonResponse(rpcError(id, RPC_FORBIDDEN, `Forbidden: ${name}`), {
         status: 403,
       });
     }
     // Admin cap on writes.
-    const policy = await readPolicy();
+    const policy = await readPolicy(principal);
     if (!isEffectPermittedByPolicy({ effect: tool.effect, policy })) {
       return jsonResponse(
         rpcError(
@@ -790,8 +828,8 @@ export function createMcpRequestHandler({
 
     switch (payload.method) {
       case "initialize": {
-        const policy = await readPolicy();
-        const principalTools = listableTools({ principal, policy });
+        const policy = await readPolicy(principal);
+        const principalTools = await listableTools({ principal, policy });
         const instructions = buildMcpInstructions({
           availableNames: new Set(principalTools.map((tool) => tool.name)),
           guidanceSections: guidanceFor({ principalTools }),
@@ -820,10 +858,10 @@ export function createMcpRequestHandler({
       }
 
       case "tools/list": {
-        const policy = await readPolicy();
+        const policy = await readPolicy(principal);
         try {
           const { page, nextCursor } = paginated({
-            items: listedDescriptors({ principal, policy, toolset }),
+            items: await listedDescriptors({ principal, policy, toolset }),
             getKey: (descriptor) => descriptor.name,
             params,
           });

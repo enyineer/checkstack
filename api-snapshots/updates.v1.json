@@ -1,0 +1,221 @@
+{
+  "pluginId": "updates",
+  "procedures": {
+    "checkNow": {
+      "input": null,
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "checkedAt": {
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+            "type": "string"
+          },
+          "latestVersion": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "outcome": {
+            "enum": [
+              "ok",
+              "error"
+            ],
+            "type": "string"
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "updateAvailable": {
+            "type": "boolean"
+          },
+          "url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "checkedAt",
+          "outcome",
+          "latestVersion",
+          "updateAvailable",
+          "url",
+          "reason"
+        ],
+        "type": "object"
+      }
+    },
+    "getStatus": {
+      "input": null,
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "lastCheck": {
+            "anyOf": [
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "checkedAt": {
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+                    "type": "string"
+                  },
+                  "latestVersion": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "outcome": {
+                    "enum": [
+                      "ok",
+                      "error"
+                    ],
+                    "type": "string"
+                  },
+                  "reason": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "updateAvailable": {
+                    "type": "boolean"
+                  },
+                  "url": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "checkedAt",
+                  "outcome",
+                  "latestVersion",
+                  "updateAvailable",
+                  "url",
+                  "reason"
+                ],
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "releaseLine": {
+            "enum": [
+              "stable",
+              "rc"
+            ],
+            "type": "string"
+          },
+          "runningVersion": {
+            "type": "string"
+          },
+          "source": {
+            "enum": [
+              "admin",
+              "environment"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "runningVersion",
+          "releaseLine",
+          "enabled",
+          "source",
+          "lastCheck"
+        ],
+        "type": "object"
+      }
+    },
+    "getUpdatesSettings": {
+      "input": null,
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "notifyAdmins": {
+            "type": "boolean"
+          },
+          "releaseLine": {
+            "enum": [
+              "stable",
+              "rc"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "enabled",
+          "releaseLine",
+          "notifyAdmins"
+        ],
+        "type": "object"
+      }
+    },
+    "updateUpdatesSettings": {
+      "input": {
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "notifyAdmins": {
+            "type": "boolean"
+          },
+          "releaseLine": {
+            "enum": [
+              "stable",
+              "rc"
+            ],
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "notifyAdmins": {
+            "type": "boolean"
+          },
+          "releaseLine": {
+            "enum": [
+              "stable",
+              "rc"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "enabled",
+          "releaseLine",
+          "notifyAdmins"
+        ],
+        "type": "object"
+      }
+    }
+  },
+  "version": 1
+}

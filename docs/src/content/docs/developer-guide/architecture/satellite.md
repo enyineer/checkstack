@@ -122,10 +122,16 @@ The satellite reports each run with a `result` message:
 }
 ```
 
-The core forwards accepted results to healthcheck-backend's
-`ingestSatelliteResult`, tagged with the satellite's id and a human-readable
-source label, so a satellite-collected result is recorded exactly like a
-locally-executed one. If the connection drops, the client buffers results in a
+The core forwards accepted results to the health-check plugin through the
+satellite check bridge (`satelliteCheckBridgeExtensionPoint`, owned by
+satellite-backend and supplied by healthcheck-backend, which keeps the platform
+free of health-check imports; see
+[Dependency direction](/checkstack/developer-guide/architecture/dependency-direction/)),
+tagged with the satellite's id and a human-readable source label, so a
+satellite-collected result is recorded exactly like a locally-executed one. The
+same bridge serves a satellite's assignments and resolves its config secrets.
+The wire schema of `result` is owned by satellite-common and kept structurally
+identical to the canonical health-check run result by a compile-time parity test. If the connection drops, the client buffers results in a
 bounded FIFO ring and flushes them on reconnect, so a brief network outage does
 not lose data.
 
@@ -172,6 +178,38 @@ offline. The pod-local live-socket registry exists only to route control
 messages (config pushes, script-package refreshes, shutdowns) to a socket this
 pod physically holds; it is transport infrastructure, never the queryable state.
 
+### Detecting a lost satellite
+
+The heartbeat-check job runs once per tick on whichever pod claims it, so the
+monitor reads only durable columns of `satellites`:
+
+| Column | Written by | Used for |
+| --- | --- | --- |
+| `last_heartbeat_at` | every heartbeat and the `connected` edge; cleared by a clean disconnect | the computed status |
+| `last_connection_event` | each edge (`connected`, `disconnected`, `heartbeat_lost`) | which edge happened last |
+| `last_connection_event_at` | each edge | how long a disconnected satellite has been gone |
+| `connection_id` | the `connected` edge (a random id per authenticated socket) | ignoring the late close of an old socket |
+
+A satellite is lost when it is computed offline and its last edge is
+`connected`, or when its last edge is `disconnected` and older than its offline
+threshold (a clean disconnect that did not come back). The monitor opens the
+"Satellite offline" problem, then flips the edge to `heartbeat_lost`, which
+makes the check idempotent on every pod. A failed problem report skips the
+flip, so the next tick retries both.
+
+Two cross-pod races are closed in durable state, not in memory:
+
+- A `disconnected` edge is applied only when `connection_id` still names the
+  closing socket. During a rolling deploy the satellite reconnects to pod B
+  before pod A's close lands; that late close is a no-op.
+- A heartbeat returns the recorded edge. When it is not `connected` (the
+  monitor saw a pause longer than the threshold, or an older release's late
+  close landed), the WebSocket handler re-applies `connected`, which also
+  clears the offline problem.
+
+`heartbeat-monitor.it.test.ts` pins both races, the clean-disconnect case and
+the migration backfill against a real Postgres.
+
 ## Control messages
 
 Beyond assignments and results, the core can push:
@@ -186,3 +224,16 @@ Beyond assignments and results, the core can push:
   packages from the core over the authenticated channel rather than a separate
   HTTP surface.
 - `shutdown` - sent on token revocation; the satellite disconnects cleanly.
+
+## Test runs
+
+"Test now" on a satellite location sends a `test_run` message: a one-off assignment with every secret already resolved on the core (`runSecrets`, keyed by collector entry id), correlated by `correlationId`. The satellite runs it once through `executeAssignment`, never fetches config secrets for it, and answers `test_result` with either the raw `result` or an `error`. The core grades that result through the same `postProcessCollectorResult` path as a stored run, so every secret of the check is masked out of it before it reaches the editor. Nothing is scheduled, buffered or reported as a run.
+
+The pod that serves the request usually does not hold the satellite's socket, so `satellite-backend` routes it through shared infrastructure (`createSatelliteTestRunRouter`):
+
+1. The requesting pod writes the message to the shared cache under `test-run:req:<id>` (TTL = the timeout) and emits the broadcast hook `satellite.testRunRequested` with only the correlation and satellite ids. The cached message is SEALED with the platform secret encryption (AES-256-GCM under `ENCRYPTION_MASTER_KEY`, the same key every pod holds), so the resolved secrets never sit in clear in Redis or any other cache backend; a cache entry that is not sealed is refused. No secret travels on the event bus.
+2. Every pod receives the hook; the one holding the satellite's socket takes the request out of the cache (so it is sent once) and sends it.
+3. That pod accepts a `test_result` only from the satellite it sent the test to, once, and writes it, sealed the same way, to `test-run:res:<id>`.
+4. The requesting pod polls the cache until the answer arrives or the timeout (the test timeout plus 15 seconds) passes, then deletes both keys. An offline satellite fails at once with a clear error; a timeout fails with `SatelliteTestRunTimeoutError`.
+
+The owning plugin reaches this through `SatelliteCheckBridgeRegistry.runTest`, so `healthcheck-backend` never imports the satellite transport.

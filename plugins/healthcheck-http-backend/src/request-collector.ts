@@ -1,3 +1,4 @@
+import { field } from "@checkstack/common";
 import {
   Versioned,
   z,
@@ -11,6 +12,13 @@ import {
   aggregatedAverage,
   aggregatedRate,
   type InferAggregatedResult,
+  MAX_URL_CHARS,
+  MAX_KEY_CHARS,
+  MAX_VALUE_CHARS,
+  MAX_LIST_ENTRIES,
+  MAX_REQUEST_BODY_CHARS,
+  MAX_TIMEOUT_MS,
+  urlForInstanceName,
 } from "@checkstack/backend-api";
 import {
   healthResultNumber,
@@ -18,10 +26,14 @@ import {
   healthResultBoolean,
   healthResultJSONPath,
   healthResultSchema,
+  healthResultHeaders,
 } from "@checkstack/healthcheck-common";
+import { defineCollectorResult } from "@checkstack/common";
 import crypto from "node:crypto";
-import { pluginMetadata } from "./plugin-metadata";
-import type { HttpTransportClient } from "./transport-client";
+import {
+  httpTransportPlugin,
+  type HttpTransportClient,
+} from "./transport-client";
 
 // ============================================================================
 // TRACE CONTEXT
@@ -53,35 +65,54 @@ const requestConfigSchema = z.object({
   // covers N environments. The `.url()` validation moves to POST-RENDER (see
   // `execute`) because the stored value `{{ environment.baseUrl }}/healthz` is
   // not itself a valid URL.
-  url: configString({ "x-templatable": true, "x-destination": true }).describe(
-    "Full URL to request. Supports templating, e.g. {{ environment.baseUrl }}/healthz",
-  ),
-  method: z
-    .enum(["GET", "POST", "PUT", "DELETE", "HEAD"])
-    .default("GET")
-    .describe("HTTP method"),
+  url: configString({ "x-templatable": true, "x-destination": true })
+    .max(MAX_URL_CHARS)
+    .describe(
+      "Full URL to request. Supports templating, e.g. {{ environment.baseUrl }}/healthz",
+    )
+    .meta({ title: "URL" }),
+  method: field
+    .enum(["GET", "POST", "PUT", "DELETE", "HEAD"], {
+      label: "Method",
+      description: "HTTP method",
+      labels: { GET: "GET", POST: "POST", PUT: "PUT", DELETE: "DELETE", HEAD: "HEAD" },
+    })
+    .default("GET"),
   headers: z
     .array(
       z.object({
-        name: z.string(),
+        name: z
+          .string()
+          .min(1)
+          .max(MAX_KEY_CHARS)
+          .describe("Header name, e.g. Authorization"),
         // Templatable: header values are a natural per-env case (auth hosts,
         // tenant ids). `name` stays literal.
-        value: configString({ "x-templatable": true }),
+        value: configString({ "x-templatable": true })
+          .max(MAX_VALUE_CHARS)
+          .describe("Header value. Supports templating."),
       }),
     )
+    .max(MAX_LIST_ENTRIES)
     .optional()
-    .describe("Request headers"),
+    .describe("Request headers (at most 100)"),
   body: configString({
     "x-editor-types": ["none", "raw", "json", "yaml", "xml", "formdata"],
     "x-templatable": true,
   })
+    .max(MAX_REQUEST_BODY_CHARS)
     .optional()
     .describe("Request body. Supports templating, e.g. {{ environment.* }}"),
   timeout: z
     .number()
+    .int()
     .min(100)
+    .max(MAX_TIMEOUT_MS)
     .default(30_000)
-    .describe("Timeout in milliseconds"),
+    .describe(
+      "How long to wait for this request's response before it counts as failed, in milliseconds (100 to 600000)",
+    )
+    .meta({ title: "Request timeout" }),
   // Default-ON with opt-out: emit a fresh W3C `traceparent` header on every
   // request so a traced backend can correlate the probe with its server-side
   // spans. Unchecking it stops emission. Additive + defaulted: stored configs
@@ -92,8 +123,9 @@ const requestConfigSchema = z.object({
     .boolean()
     .default(true)
     .describe(
-      "Emit a W3C traceparent header so a traced backend can correlate this probe with its server-side spans",
-    ),
+      "Send a trace header (W3C traceparent) with each request, so a backend with tracing can link this request to its own traces",
+    )
+    .meta({ title: "Send a trace header" }),
 });
 
 /**
@@ -114,7 +146,7 @@ export type RequestConfig = z.infer<typeof requestConfigSchema>;
 const requestResultSchema = healthResultSchema({
   statusCode: healthResultNumber({
     "x-chart-type": "counter",
-    "x-chart-label": "Status Code",
+    "x-chart-label": "Status code",
     "x-chart-priority": 30,
     // Off by default: the raw status code is an identifier, not a quantity
     // with a meaningful baseline. Legitimate shifts (200 -> 301/302 redirects,
@@ -139,7 +171,7 @@ const requestResultSchema = healthResultSchema({
   }).optional(),
   responseTimeMs: healthResultNumber({
     "x-chart-type": "line",
-    "x-chart-label": "Response Time",
+    "x-chart-label": "Response time",
     "x-chart-unit": "ms",
     "x-chart-priority": 10,
     "x-anomaly-enabled": true,
@@ -150,16 +182,32 @@ const requestResultSchema = healthResultSchema({
     "x-anomaly-min-relative-delta": 0.5,
   }),
   body: healthResultJSONPath({ "x-ephemeral": true }),
+  /**
+   * Exact size of the response body in UTF-8 bytes (the stored body capture
+   * and the in-memory body may be cut; this count never is).
+   */
   bodyLength: healthResultNumber({
     "x-chart-type": "counter",
-    "x-chart-label": "Body Length",
+    "x-chart-label": "Body size",
     "x-chart-unit": "bytes",
     "x-chart-priority": 90,
     "x-anomaly-enabled": false,
   }),
+  /** True when the body exceeded the 5 MiB memory cap and was cut. */
+  bodyTruncated: healthResultBoolean({
+    "x-chart-type": "boolean",
+    "x-chart-label": "Body truncated",
+    "x-anomaly-enabled": false,
+  }).optional(),
+  /**
+   * Response headers. Ephemeral: never stored on the run; the core captures
+   * them (sensitive values masked) for the runs viewer, and rules can read
+   * them with a JSONPath such as `$["content-type"]`.
+   */
+  headers: healthResultHeaders({ "x-chart-label": "Response headers" }).optional(),
   success: healthResultBoolean({
     "x-chart-type": "boolean",
-    "x-chart-label": "HTTP Success",
+    "x-chart-label": "HTTP success",
     "x-chart-true-label": "successful",
     "x-chart-false-label": "failing",
     "x-chart-priority": 20,
@@ -171,11 +219,30 @@ const requestResultSchema = healthResultSchema({
 
 export type RequestResult = z.infer<typeof requestResultSchema>;
 
+/** What a request result means to a user: assertable fields and defaults. */
+export const requestResultContract = defineCollectorResult({
+  schema: requestResultSchema,
+  assertable: {
+    statusCode: { label: "Status code", kind: "number" },
+    statusText: { label: "Status text", kind: "string" },
+    responseTimeMs: { label: "Response time", kind: "duration", unit: "ms" },
+    body: { label: "Response body", kind: "json" },
+    bodyLength: { label: "Body size", kind: "bytes", unit: "bytes" },
+    bodyTruncated: { label: "Body truncated", kind: "boolean" },
+    headers: { label: "Response headers", kind: "json" },
+    success: { label: "HTTP success (2xx/3xx)", kind: "boolean" },
+    traceId: { label: "Trace ID", kind: "string" },
+  },
+  defaults: [
+    { field: "statusCode", operator: "lessThan", value: 400, expectedType: "number" },
+  ],
+});
+
 // Aggregated result fields definition
 const requestAggregatedFields = {
   avgResponseTimeMs: aggregatedAverage({
     "x-chart-type": "line",
-    "x-chart-label": "Avg Response Time",
+    "x-chart-label": "Avg response time",
     "x-chart-unit": "ms",
     "x-chart-priority": 10,
     "x-anomaly-enabled": true,
@@ -190,7 +257,7 @@ const requestAggregatedFields = {
   }),
   successRate: aggregatedRate({
     "x-chart-type": "gauge",
-    "x-chart-label": "Success Rate",
+    "x-chart-label": "Success rate",
     "x-chart-unit": "%",
     "x-chart-priority": 20,
     "x-anomaly-enabled": true,
@@ -220,18 +287,31 @@ export class RequestCollector implements CollectorStrategy<
   HttpTransportClient,
   RequestConfig,
   RequestResult,
-  RequestAggregatedResult
+  typeof requestAggregatedFields
 > {
   id = "request";
-  displayName = "HTTP Request";
+  label = "HTTP request";
   description = "Make an HTTP request and check the response";
 
-  supportedPlugins = [pluginMetadata];
+  supportedPlugins = [httpTransportPlugin];
 
   allowMultiple = true;
 
+  /** This instance's name in a run (see `CollectorStrategy.describeInstance`). */
+  describeInstance({
+    config,
+  }: {
+    config: RequestConfig | undefined;
+    result: RequestResult | undefined;
+  }): string | undefined {
+    const url = urlForInstanceName({ url: config?.url });
+    if (!config || !url) return undefined;
+    return `${config.method ?? "GET"} ${url}`;
+  }
+
   config = new Versioned({ version: 1, schema: requestConfigSchema });
   result = new Versioned({ version: 1, schema: requestResultSchema });
+  resultContract = requestResultContract;
   aggregatedResult = new VersionedAggregated({
     version: 1,
     fields: requestAggregatedFields,
@@ -314,7 +394,11 @@ export class RequestCollector implements CollectorStrategy<
         statusText: response.statusText,
         responseTimeMs,
         body: response.body ?? "",
-        bodyLength: response.body?.length ?? 0,
+        bodyLength:
+          response.bodyBytes ??
+          new TextEncoder().encode(response.body ?? "").byteLength,
+        ...(response.bodyTruncated ? { bodyTruncated: true } : {}),
+        headers: response.headers,
         success,
         // Only present when this run actually emitted the header (same id).
         ...(emittedTraceId === undefined ? {} : { traceId: emittedTraceId }),

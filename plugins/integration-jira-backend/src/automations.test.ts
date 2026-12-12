@@ -6,8 +6,9 @@
  * resolution + the success/error mapping.
  */
 import { describe, it, expect, beforeEach, mock } from "bun:test";
+import { toJsonSchema } from "@checkstack/backend-api";
 import type { Logger } from "@checkstack/backend-api";
-import { createMockLogger } from "@checkstack/test-utils-backend";
+import { createMockLogger, createMockRpcClient } from "@checkstack/test-utils-backend";
 
 import {
   createJiraActions,
@@ -64,7 +65,7 @@ function setupFetchSequence(responses: StagedResponse[]) {
  * action factory doesn't reach into the real DB.
  */
 function makeConnectionStore(): ConnectionStore {
-  return {
+  const store = {
     listConnections: mock(async () => []),
     getConnection: mock(async () => undefined),
     getConnectionWithCredentials: mock(async (id: string) =>
@@ -92,6 +93,15 @@ function makeConnectionStore(): ConnectionStore {
     }),
     deleteConnection: mock(async () => false),
     findConnectionProvider: mock(async () => undefined),
+  };
+  // The actions read through the typed accessor; the stub resolves it from
+  // the same canned connection (the real store parses it via the schema).
+  return {
+    ...store,
+    getConnectionForProvider: mock(
+      async ({ connectionId }: { connectionId: string }) =>
+        store.getConnectionWithCredentials(connectionId),
+    ),
   } as unknown as ConnectionStore;
 }
 
@@ -120,7 +130,7 @@ function makeCtx(store: ConnectionStore) {
       }
       throw new Error(`Unstubbed service requested: ${ref.id}`);
     },
-    rpcClient: { forPlugin: () => ({}) } as unknown as RpcClient,
+    rpcClient: createMockRpcClient(),
   };
 }
 
@@ -282,7 +292,7 @@ describe("jira automation actions", () => {
         config: { connectionId: "conn-1", body: "Resolved" } as never,
       });
       expect(result.success).toBe(true);
-      expect((result.artifact as { commentId: string }).commentId).toBe("5001");
+      expect(result.externalId).toBe("5001");
     });
   });
 
@@ -427,5 +437,43 @@ describe("jiraIssueSearchArtifactType", () => {
       issues: [],
     });
     expect(ok.success).toBe(true);
+  });
+});
+
+
+/**
+ * The fields of an action's served config JSON Schema that carry no `x-help`
+ * with a summary. The form and AI agents both read the served schema.
+ */
+function fieldsWithoutHelp({
+  schema,
+  fields,
+}: {
+  schema: unknown;
+  fields: string[];
+}): string[] {
+  const json = toJsonSchema(schema as never) as {
+    properties: Record<string, Record<string, unknown>>;
+  };
+  return fields.filter((field) => {
+    const help = json.properties[field]?.["x-help"] as
+      | { summary?: unknown }
+      | undefined;
+    return typeof help?.summary !== "string" || help.summary.length === 0;
+  });
+}
+
+describe("Jira actions config field help", () => {
+  it("serves x-help in the config JSON Schema for fields that need explaining", () => {
+    const [createIssue, transition, comment, search] = createJiraActions();
+    const cases = [
+      { schema: createIssue!.config.schema, fields: ["connectionId", "summary", "description", "fieldMappings"] },
+      { schema: transition!.config.schema, fields: ["connectionId", "issueKey", "transitionId", "comment"] },
+      { schema: comment!.config.schema, fields: ["connectionId", "issueKey", "body"] },
+      { schema: search!.config.schema, fields: ["connectionId", "status", "statusCategory", "labels", "jql"] },
+    ];
+    for (const { schema, fields } of cases) {
+      expect(fieldsWithoutHelp({ schema, fields })).toEqual([]);
+    }
   });
 });

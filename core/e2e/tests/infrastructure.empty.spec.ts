@@ -6,22 +6,25 @@ import {
 } from "@checkstack/test-utils-frontend/playwright";
 
 /**
- * The left tab-rail entry ("Queue" / "Cache"), scoped to the tab-rail nav so it
- * never collides with a same-named column-header sort button in the active
- * tab's data table (e.g. the Queue runtime table's "Queue" column).
+ * A section tab of the settings page ("Queue" / "Cache"). The section tabs are
+ * the first tablist on the page; scoping to it keeps the locator from
+ * colliding with the job-state sub-tabs or a same-named column-header sort
+ * button in the Queue runtime table.
  */
 const infraTab = (page: Page, name: string): Locator =>
   page
-    .getByRole("navigation", { name: "Infrastructure settings" })
-    .getByRole("button", { name, exact: true });
+    .getByRole("tablist", { name: "Tabs" })
+    .first()
+    .getByRole("tab", { name, exact: true });
 
 /**
- * Infrastructure Settings (queue / cache) E2E.
+ * Settings > Platform > Queue and cache E2E.
  *
- * The page at `/infrastructure/config` is a plugin-agnostic shell that renders
- * a vertical tab bar; each tab is contributed by a plugin via the
- * `InfrastructureTabsSlot` (queue → "Queue", cache → "Cache"). The admin used
- * by the harness has every access rule, so all registered tabs are visible.
+ * The page at `/settings/queue-and-cache` is owned by the queue plugin; the
+ * cache plugin contributes the Cache section through the settings descriptors.
+ * The settings shell renders one tab per visible section ("Queue", "Cache"),
+ * each a deep link `/settings/queue-and-cache/<section>`. The admin used by the
+ * harness has every access rule, so both sections are visible.
  *
  * These tests assert the shell + tabs render, the Queue tab shows its runtime
  * status (counts + job sub-tabs) without crashing, tab switching works, and the
@@ -37,7 +40,7 @@ const infraTab = (page: Page, name: string): Locator =>
  */
 test.describe.configure({ mode: "serial" });
 
-const CONFIG_ROUTE = "/infrastructure/config";
+const CONFIG_ROUTE = "/settings/queue-and-cache";
 
 test.describe("infrastructure settings", () => {
   test("renders the page shell with the Queue and Cache tabs", async ({
@@ -47,12 +50,12 @@ test.describe("infrastructure settings", () => {
 
     // The PageLayout title is the strongest signal the shell mounted.
     await expect(
-      page.getByRole("heading", { name: "Infrastructure Settings" }),
+      page.getByRole("heading", { name: "Queue and cache" }),
     ).toBeVisible({ timeout: 30_000 });
 
     // Not the catch-all 404 and not the per-page access-denied state.
     await expect(page.locator("body")).not.toContainText("Route not found");
-    await expect(page.locator("body")).not.toContainText("Access Denied");
+    await expect(page.locator("body")).not.toContainText("Access denied");
 
     // Admin has all access, so every registered tab is present.
     await expect(
@@ -68,7 +71,7 @@ test.describe("infrastructure settings", () => {
   }) => {
     await page.goto(CONFIG_ROUTE, { waitUntil: "domcontentloaded" });
     await expect(
-      page.getByRole("heading", { name: "Infrastructure Settings" }),
+      page.getByRole("heading", { name: "Queue and cache" }),
     ).toBeVisible({ timeout: 30_000 });
 
     // Queue is the lowest-order tab (order 10), so it is the default active tab.
@@ -76,7 +79,7 @@ test.describe("infrastructure settings", () => {
 
     // Runtime panel header.
     await expect(
-      page.getByRole("heading", { name: "Queue Runtime" }),
+      page.getByRole("heading", { name: "Queue runtime" }),
     ).toBeVisible();
 
     // Aggregated count tiles (labels rendered by CountTile). The processor /
@@ -94,10 +97,10 @@ test.describe("infrastructure settings", () => {
 
     // The Configuration sub-section also lives in the Queue tab.
     await expect(
-      page.getByRole("heading", { name: "Queue Configuration" }),
+      page.getByRole("heading", { name: "Queue configuration" }),
     ).toBeVisible();
     await expect(
-      page.getByRole("button", { name: "Save Configuration" }),
+      page.getByRole("button", { name: "Save configuration" }),
     ).toBeVisible();
   });
 
@@ -106,12 +109,12 @@ test.describe("infrastructure settings", () => {
   }) => {
     await page.goto(CONFIG_ROUTE, { waitUntil: "domcontentloaded" });
     await expect(
-      page.getByRole("heading", { name: "Infrastructure Settings" }),
+      page.getByRole("heading", { name: "Queue and cache" }),
     ).toBeVisible({ timeout: 30_000 });
 
     await infraTab(page, "Queue").click();
     await expect(
-      page.getByRole("heading", { name: "Queue Runtime" }),
+      page.getByRole("heading", { name: "Queue runtime" }),
     ).toBeVisible();
 
     // The runtime panel exposes a job-state Tabs control. On a fresh boot the
@@ -147,24 +150,24 @@ test.describe("infrastructure settings", () => {
   }) => {
     await page.goto(CONFIG_ROUTE, { waitUntil: "domcontentloaded" });
     await expect(
-      page.getByRole("heading", { name: "Infrastructure Settings" }),
+      page.getByRole("heading", { name: "Queue and cache" }),
     ).toBeVisible({ timeout: 30_000 });
 
     // Start on Queue, verify its content, then switch to Cache and verify the
     // Queue runtime content is gone (the tab body is swapped, not stacked).
     await infraTab(page, "Queue").click();
     await expect(
-      page.getByRole("heading", { name: "Queue Runtime" }),
+      page.getByRole("heading", { name: "Queue runtime" }),
     ).toBeVisible();
 
     await infraTab(page, "Cache").click();
     await expect(
-      page.getByRole("heading", { name: "Queue Runtime" }),
+      page.getByRole("heading", { name: "Queue runtime" }),
     ).toHaveCount(0);
 
-    // Still on the infrastructure shell, no error / 404.
+    // Still on the Queue and cache page, no error / 404.
     await expect(
-      page.getByRole("heading", { name: "Infrastructure Settings" }),
+      page.getByRole("heading", { name: "Queue and cache" }),
     ).toBeVisible();
     await expect(page.locator("body")).not.toContainText("Route not found");
   });

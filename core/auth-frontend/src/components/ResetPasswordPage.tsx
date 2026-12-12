@@ -3,7 +3,7 @@ import { Link, useSearchParams, useNavigate } from "react-router";
 import { Lock, ArrowLeft, CheckCircle, AlertCircle } from "lucide-react";
 import { AuthApi, authRoutes, passwordSchema } from "@checkstack/auth-common";
 import { resolveRoute, extractErrorMessage} from "@checkstack/common";
-import { usePluginClient } from "@checkstack/frontend-api";
+import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import {
   Button,
   Input,
@@ -40,11 +40,14 @@ export const ResetPasswordPage = () => {
   // Pre-validate token on load so users see invalid/expired errors before
   // entering a password. Token entropy is high enough that exposing validity
   // does not enable enumeration.
-  const { data: tokenValidation, isLoading: validatingToken } =
-    authApiClient.validateResetToken.useQuery(
-      { token: token ?? "" },
-      { enabled: Boolean(token) },
-    );
+  // A failed pre-check falls back to the form: the reset call itself
+  // validates the token again and reports an invalid one.
+  const tokenRead = authApiClient.validateResetToken.useGatedQuery(
+    { token: token ?? "" },
+    { enabled: Boolean(token) },
+  );
+  const tokenValidation = readyData(tokenRead);
+  const validatingToken = tokenRead.state === "loading";
 
   // Validate password on change
   useEffect(() => {
@@ -111,11 +114,11 @@ export const ResetPasswordPage = () => {
       <div className="min-h-[80vh] flex items-center justify-center">
         <Card className="w-full max-w-md">
           <CardHeader className="space-y-1 text-center">
-            <div className="mx-auto w-12 h-12 rounded-full bg-destructive/10 flex items-center justify-center mb-2">
+            <div className="mx-auto w-12 h-12 rounded-lg bg-surface-inset flex items-center justify-center mb-2">
               <AlertCircle className="h-6 w-6 text-destructive" />
             </div>
-            <CardTitle className="text-2xl font-bold">
-              {isExpired ? "Link Expired" : "Invalid Link"}
+            <CardTitle as="h1" className="text-2xl font-bold">
+              {isExpired ? "Link expired" : "Invalid link"}
             </CardTitle>
             <CardDescription>
               {isExpired
@@ -131,14 +134,14 @@ export const ResetPasswordPage = () => {
                 navigate(resolveRoute(authRoutes.routes.forgotPassword))
               }
             >
-              Request New Link
+              Request a new link
             </Button>
             <Link
               to={resolveRoute(authRoutes.routes.login)}
               className="text-sm text-primary hover:underline flex items-center justify-center gap-1"
             >
               <ArrowLeft className="h-4 w-4" />
-              Back to Login
+              Back to sign in
             </Link>
           </CardFooter>
         </Card>
@@ -162,11 +165,11 @@ export const ResetPasswordPage = () => {
       <div className="min-h-[80vh] flex items-center justify-center">
         <Card className="w-full max-w-md">
           <CardHeader className="space-y-1 text-center">
-            <div className="mx-auto w-12 h-12 rounded-full bg-primary/10 flex items-center justify-center mb-2">
+            <div className="mx-auto w-12 h-12 rounded-lg bg-surface-inset flex items-center justify-center mb-2">
               <CheckCircle className="h-6 w-6 text-primary" />
             </div>
-            <CardTitle className="text-2xl font-bold">
-              Password Reset Successfully
+            <CardTitle as="h1" className="text-2xl font-bold">
+              Password reset
             </CardTitle>
             <CardDescription>
               Your password has been reset. You can now log in with your new
@@ -178,7 +181,7 @@ export const ResetPasswordPage = () => {
               className="w-full"
               onClick={() => navigate(resolveRoute(authRoutes.routes.login))}
             >
-              Go to Login
+              Go to sign in
             </Button>
           </CardFooter>
         </Card>
@@ -190,7 +193,7 @@ export const ResetPasswordPage = () => {
     <div className="min-h-[80vh] flex items-center justify-center">
       <Card className="w-full max-w-md">
         <CardHeader className="space-y-1">
-          <CardTitle className="text-2xl font-bold">Reset Password</CardTitle>
+          <CardTitle as="h1" className="text-2xl font-bold">Reset password</CardTitle>
           <CardDescription>Enter your new password below.</CardDescription>
         </CardHeader>
         <form onSubmit={handleSubmit}>
@@ -208,7 +211,7 @@ export const ResetPasswordPage = () => {
             )}
 
             <div className="space-y-2">
-              <Label htmlFor="password">New Password</Label>
+              <Label htmlFor="password">New password</Label>
               <div className="relative">
                 <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <Input
@@ -234,7 +237,7 @@ export const ResetPasswordPage = () => {
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="confirmPassword">Confirm Password</Label>
+              <Label htmlFor="confirmPassword">Confirm password</Label>
               <div className="relative">
                 <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <Input
@@ -273,14 +276,14 @@ export const ResetPasswordPage = () => {
                 password !== confirmPassword
               }
             >
-              {loading ? "Resetting..." : "Reset Password"}
+              {loading ? "Resetting..." : "Reset password"}
             </Button>
             <Link
               to={resolveRoute(authRoutes.routes.login)}
               className="text-sm text-primary hover:underline flex items-center justify-center gap-1"
             >
               <ArrowLeft className="h-4 w-4" />
-              Back to Login
+              Back to sign in
             </Link>
           </CardFooter>
         </form>

@@ -8,16 +8,13 @@
       "path": "../ai-backend"
     },
     {
-      "path": "../ai-common"
-    },
-    {
-      "path": "../auth-backend"
-    },
-    {
       "path": "../auth-common"
     },
     {
       "path": "../automation-backend"
+    },
+    {
+      "path": "../automation-common"
     },
     {
       "path": "../backend-api"
@@ -41,6 +38,9 @@
       "path": "../drizzle-helper"
     },
     {
+      "path": "../embed-backend"
+    },
+    {
       "path": "../gitops-backend"
     },
     {
@@ -53,10 +53,31 @@
       "path": "../notification-common"
     },
     {
+      "path": "../problems-backend"
+    },
+    {
       "path": "../signal-common"
     },
     {
+      "path": "../status-page-backend"
+    },
+    {
+      "path": "../status-page-common"
+    },
+    {
       "path": "../test-utils-backend"
+    },
+    {
+      "path": "../tips-backend"
+    },
+    {
+      "path": "../triage-backend"
+    },
+    {
+      "path": "../triage-common"
+    },
+    {
+      "path": "../usage-reporting-backend"
     }
   ]
 }

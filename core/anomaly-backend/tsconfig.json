@@ -11,6 +11,9 @@
       "path": "../anomaly-common"
     },
     {
+      "path": "../automation-backend"
+    },
+    {
       "path": "../backend-api"
     },
     {
@@ -44,16 +47,31 @@
       "path": "../healthcheck-common"
     },
     {
+      "path": "../notification-backend"
+    },
+    {
       "path": "../notification-common"
     },
     {
-      "path": "../queue-api"
+      "path": "../problems-backend"
+    },
+    {
+      "path": "../problems-common"
     },
     {
       "path": "../signal-common"
     },
     {
       "path": "../test-utils-backend"
+    },
+    {
+      "path": "../tips-backend"
+    },
+    {
+      "path": "../triage-backend"
+    },
+    {
+      "path": "../triage-common"
     }
   ]
 }

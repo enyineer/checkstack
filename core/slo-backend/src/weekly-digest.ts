@@ -1,69 +1,32 @@
 import type { SloService } from "./service";
 import type { SloEngine } from "./slo-engine";
-import type { Logger, EmitHookFn } from "@checkstack/backend-api";
-import type { QueueManager } from "@checkstack/queue-api";
+import type { Logger, EmitHookFn, Hook } from "@checkstack/backend-api";
+import { countLabel, extractErrorMessage } from "@checkstack/common";
 import { sloHooks } from "./hooks";
 
-const DIGEST_QUEUE = "slo-weekly-digest";
-const DIGEST_JOB_ID = "slo-weekly-digest-run";
-const WORKER_GROUP = "slo-digest-worker";
-
-interface WeeklyDigestDeps {
-  service: SloService;
-  engine: SloEngine;
-  logger: Logger;
-  queueManager: QueueManager;
-  emitHook: EmitHookFn;
-}
-
-/**
- * Setup the weekly SLO digest cron job.
- * Runs every Monday at 09:00 UTC — summarizes the previous week's SLO performance
- * and emits a hook that integration channels (Slack, Teams, etc.) can deliver.
- */
-export async function setupWeeklyDigestJob(deps: WeeklyDigestDeps) {
-  const { queueManager, logger, service, engine, emitHook } = deps;
-
-  const queue =
-    queueManager.getQueue<{ trigger: "scheduled" }>(DIGEST_QUEUE);
-
-  // Register consumer
-  await queue.consume(
-    async () => {
-      logger.info("[slo] Running weekly SLO digest...");
-      await runWeeklyDigest({ service, engine, logger, emitHook });
-      logger.info("[slo] Weekly SLO digest complete.");
-    },
-    { consumerGroup: WORKER_GROUP, maxRetries: 0 },
-  );
-
-  // Schedule: every Monday at 09:00 UTC
-  await queue.scheduleRecurring(
-    { trigger: "scheduled" },
-    {
-      jobId: DIGEST_JOB_ID,
-      cronPattern: "0 9 * * 1", // Monday 09:00 UTC
-    },
-  );
-
-  logger.debug("[slo] Weekly digest cron job registered (Monday 09:00 UTC)");
-}
+/** The weekly digest, as the `slo.weekly.digest` hook carries it. */
+export type WeeklyDigestPayload =
+  typeof sloHooks.sloWeeklyDigest extends Hook<infer T> ? T : never;
 
 /**
  * Core logic for the weekly SLO digest.
- * Computes status for all objectives, categorizes them, and emits the digest hook.
+ * Computes status for all objectives, categorizes them, emits the digest hook
+ * (automations react to it) and hands it to `deliver`, which sends it to the
+ * "SLO digest" followers. A delivery failure is logged and
+ * never fails the job: the hook has already been emitted.
  */
 export async function runWeeklyDigest(deps: {
   service: SloService;
   engine: SloEngine;
   logger: Logger;
   emitHook: EmitHookFn;
+  deliver?: (digest: WeeklyDigestPayload) => Promise<void>;
 }) {
-  const { service, engine, logger, emitHook } = deps;
+  const { service, engine, logger, emitHook, deliver } = deps;
 
   const objectives = await service.listObjectives();
   if (objectives.length === 0) {
-    logger.info("[slo] No SLO objectives — skipping weekly digest.");
+    logger.info("No SLO objectives — skipping weekly digest.");
     return;
   }
 
@@ -125,16 +88,24 @@ export async function runWeeklyDigest(deps: {
       budgetRemainingPercent: s.status.errorBudgetRemainingPercent,
     }));
 
-  await emitHook(sloHooks.sloWeeklyDigest, {
+  const digest: WeeklyDigestPayload = {
     totalObjectives: objectives.length,
     breachingCount,
     atRiskCount,
     healthyCount,
     topPerformers,
     worstPerformers,
-  });
+  };
+  await emitHook(sloHooks.sloWeeklyDigest, digest);
+  if (deliver) {
+    try {
+      await deliver(digest);
+    } catch (error) {
+      logger.warn(`Failed to deliver the weekly SLO digest: ${extractErrorMessage(error)}`);
+    }
+  }
 
   logger.info(
-    `[slo] Weekly digest emitted: ${objectives.length} objectives, ${breachingCount} breaching, ${atRiskCount} at risk, ${healthyCount} healthy`,
+    `Weekly digest emitted: ${countLabel({ count: objectives.length, singular: "objective" })}, ${breachingCount} breaching, ${atRiskCount} at risk, ${healthyCount} healthy`,
   );
 }

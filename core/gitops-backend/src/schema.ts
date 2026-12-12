@@ -4,10 +4,11 @@ import {
   text,
   timestamp,
   integer,
+  index,
+  uniqueIndex,
+  jsonb,
 } from "drizzle-orm/pg-core";
-
-/** Enum for GitOps provider types. */
-export const providerTypeEnum = pgEnum("provider_type", ["github", "gitlab"]);
+import { sql } from "drizzle-orm";
 
 /** Enum for deletion policy when descriptors disappear from git. */
 export const deletionPolicyEnum = pgEnum("deletion_policy", [
@@ -25,7 +26,8 @@ export const provenanceStatusEnum = pgEnum("provenance_status", [
 /** GitOps provider configurations (GitHub, GitLab, etc.) */
 export const providers = pgTable("providers", {
   id: text("id").primaryKey(),
-  type: providerTypeEnum("type").notNull(),
+  /** Provider type id from the provider-type registry (`github`, `gitlab`, ...). */
+  type: text("type").notNull(),
   target: text("target").notNull(), // "my-org" or "my-org/my-repo"
   pathPattern: text("path_pattern").notNull(), // e.g., ".checkstack/**/*.yaml"
   /** Encrypted auth token (DynamicForm secret field). */
@@ -37,6 +39,14 @@ export const providers = pgTable("providers", {
   deletionPolicy: deletionPolicyEnum("deletion_policy")
     .notNull()
     .default("orphan"),
+  /**
+   * Type-specific config beyond the shared columns (plan v2, decision 3): a
+   * provider type may declare extra config fields (for example the Backstage
+   * namespace/kind allow-list) that the shared columns cannot hold. A secret
+   * field among them is stored encrypted. Existing providers and stored rows
+   * migrate unchanged (`config` is null).
+   */
+  config: jsonb("config"),
   lastSyncAt: timestamp("last_sync_at"),
   lastSyncError: text("last_sync_error"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
@@ -65,7 +75,62 @@ export const provenance = pgTable("provenance", {
   warnings: text("warnings").array().default([]),
   lastSyncedAt: timestamp("last_synced_at").defaultNow().notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
-});
+}, (t) => ({
+  /**
+   * Provenance is scoped by provider: each provider has at most one row per
+   * (kind, name), its own view of that manifest (synced, error, orphaned).
+   */
+  providerKindNameUnique: uniqueIndex("provenance_provider_kind_name_unique").on(
+    t.providerId,
+    t.kind,
+    t.entityName,
+  ),
+  /**
+   * One OWNER per (kind, name) across all providers: only one row may hold a
+   * real object id. A second provider declaring the same name gets a
+   * `pending-` placeholder row with a conflict error, never the object. A
+   * `claimed-` row (a name claimed before its object is created) counts as
+   * the owner too.
+   */
+  ownerKindNameUnique: uniqueIndex("provenance_owner_kind_name_unique")
+    .on(t.kind, t.entityName)
+    .where(sql`${t.entityId} NOT LIKE 'pending-%'`),
+}));
+
+/**
+ * Sync history of GitOps-managed entities (append-only, bounded per entity -
+ * see `provenance-event.logic.ts`). One row per content change, failed
+ * reconcile or deletion; never for a no-op resync of the same hash.
+ */
+export const provenanceEvents = pgTable(
+  "provenance_events",
+  {
+    id: text("id").primaryKey(),
+    /** The provenance row at write time; null once that row is deleted. */
+    provenanceId: text("provenance_id").references(() => provenance.id, {
+      onDelete: "set null",
+    }),
+    kind: text("kind").notNull(),
+    entityId: text("entity_id").notNull(),
+    entityName: text("entity_name").notNull(),
+    providerId: text("provider_id").notNull(),
+    repository: text("repository").notNull(),
+    filePath: text("file_path").notNull(),
+    at: timestamp("at").defaultNow().notNull(),
+    hash: text("hash").notNull(),
+    previousHash: text("previous_hash"),
+    /** "created" | "updated" | "failed" | "deleted" */
+    outcome: text("outcome").notNull(),
+    errorMessage: text("error_message"),
+  },
+  (t) => ({
+    entityAtIdx: index("provenance_events_entity_at_idx").on(
+      t.kind,
+      t.entityId,
+      t.at.desc(),
+    ),
+  }),
+);
 
 /** Secret store for ${{ secrets.NAME }} template values in YAML descriptors. */
 export const secrets = pgTable("secrets", {

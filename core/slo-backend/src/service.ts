@@ -1,7 +1,9 @@
-import { eq, and, isNull, desc, gte, lte, or } from "drizzle-orm";
+import { eq, and, inArray, isNull, desc, gte, lte, or } from "drizzle-orm";
 import type { SafeDatabase } from "@checkstack/backend-api";
 import { withScopedTransaction } from "@checkstack/backend-api";
 import * as schema from "./schema";
+import { notifyLinksChanged } from "./links-changed";
+import { notifyObjectiveDeleted } from "./objective-deleted";
 import {
   aggregateWindowedDowntime,
   type MaintenanceWindowInput,
@@ -12,6 +14,7 @@ import {
   sloDailySnapshots,
   sloStreaks,
   sloAchievements,
+  sloBudgetEvaluations,
 } from "./schema";
 import type {
   CreateSloObjectiveInput,
@@ -107,6 +110,7 @@ export class SloService {
       });
     });
 
+    await notifyLinksChanged();
     return (await this.getObjective({ id }))!;
   }
 
@@ -168,6 +172,8 @@ export class SloService {
 
     // Cascade delete handles downtime events, snapshots, streaks
     await this.db.delete(sloObjectives).where(eq(sloObjectives.id, id));
+    await notifyLinksChanged();
+    await notifyObjectiveDeleted({ objectiveId: id });
     return true;
   }
 
@@ -179,6 +185,106 @@ export class SloService {
     await this.db
       .delete(sloObjectives)
       .where(eq(sloObjectives.systemId, systemId));
+    await notifyLinksChanged();
+  }
+
+  /**
+   * The system of each of these objectives (ONE set-based query): the
+   * `parentsOf` half of the team-access inheritance edge. An objective has
+   * exactly one system, so "any" and "every" linked system coincide.
+   */
+  async listSystemIdsByObjective(
+    objectiveIds: string[],
+  ): Promise<Map<string, string[]>> {
+    const byObjective = new Map<string, string[]>();
+    if (objectiveIds.length === 0) return byObjective;
+    const rows = await this.db
+      .select({ id: sloObjectives.id, systemId: sloObjectives.systemId })
+      .from(sloObjectives)
+      .where(inArray(sloObjectives.id, [...new Set(objectiveIds)]));
+    for (const r of rows) byObjective.set(r.id, [r.systemId]);
+    return byObjective;
+  }
+
+  /**
+   * The objectives of each of these systems (ONE set-based query): the
+   * `childrenOf` half of the team-access inheritance edge. Systems with no
+   * objective are absent from the map.
+   */
+  async listObjectiveIdsBySystems(
+    systemIds: string[],
+  ): Promise<Map<string, string[]>> {
+    const bySystem = new Map<string, string[]>();
+    if (systemIds.length === 0) return bySystem;
+    const rows = await this.db
+      .select({ id: sloObjectives.id, systemId: sloObjectives.systemId })
+      .from(sloObjectives)
+      .where(inArray(sloObjectives.systemId, [...new Set(systemIds)]));
+    for (const r of rows) {
+      const list = bySystem.get(r.systemId);
+      if (list) list.push(r.id);
+      else bySystem.set(r.systemId, [r.id]);
+    }
+    return bySystem;
+  }
+
+  // ===========================================================================
+  // PUBLISHED BUDGET (the `slo` entity's budgetRemainingPercent)
+  // ===========================================================================
+
+  /** The last published budget of each objective; unpublished ones are absent. */
+  async getBudgetEvaluations(
+    objectiveIds: ReadonlyArray<string>,
+  ): Promise<Map<string, { budgetRemainingPercent: number; evaluatedAt: Date }>> {
+    const out = new Map<
+      string,
+      { budgetRemainingPercent: number; evaluatedAt: Date }
+    >();
+    if (objectiveIds.length === 0) return out;
+    const rows = await this.db
+      .select()
+      .from(sloBudgetEvaluations)
+      .where(inArray(sloBudgetEvaluations.objectiveId, [...new Set(objectiveIds)]));
+    for (const row of rows) {
+      out.set(row.objectiveId, {
+        budgetRemainingPercent: row.budgetRemainingPercent,
+        evaluatedAt: row.evaluatedAt,
+      });
+    }
+    return out;
+  }
+
+  /**
+   * Publish an evaluated budget. A write never replaces a NEWER evaluation, so
+   * two evaluations that finish out of order cannot move the budget backwards
+   * in time.
+   */
+  async publishBudgetEvaluation({
+    objectiveId,
+    budgetRemainingPercent,
+    evaluatedAt,
+  }: {
+    objectiveId: string;
+    budgetRemainingPercent: number;
+    evaluatedAt: Date;
+  }): Promise<void> {
+    await this.db
+      .insert(sloBudgetEvaluations)
+      .values({ objectiveId, budgetRemainingPercent, evaluatedAt })
+      .onConflictDoUpdate({
+        target: sloBudgetEvaluations.objectiveId,
+        set: { budgetRemainingPercent, evaluatedAt },
+        setWhere: lte(sloBudgetEvaluations.evaluatedAt, evaluatedAt),
+      });
+  }
+
+  /** Objectives with at least one open downtime event (budget is falling). */
+  async listObjectiveIdsWithOpenDowntime(): Promise<string[]> {
+    const rows = await this.db
+      .selectDistinct({ objectiveId: sloDowntimeEvents.objectiveId })
+      .from(sloDowntimeEvents)
+      .where(isNull(sloDowntimeEvents.endTime));
+    return rows.map((row) => row.objectiveId);
   }
 
   // ===========================================================================

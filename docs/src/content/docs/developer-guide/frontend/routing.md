@@ -1,231 +1,229 @@
 ---
-title: "Frontend Routing"
-description: "This guide covers the routing system for frontend plugins in Checkstack."
+title: "Frontend routing"
+description: "Define plugin routes with createRoutes, place them in the information architecture, resolve links and keep old URLs working."
 ---
 
-This guide covers the routing system for frontend plugins in Checkstack.
+A frontend plugin's routes are data: a `*-common` package declares every path once with `createRoutes`, together with where the page sits in the information architecture (IA) and which old URLs it replaces. The frontend plugin attaches pages to those definitions, and the shell derives the sidebar, breadcrumbs, redirects and the `check:ia` audit from the same data. See [Information architecture](/checkstack/developer-guide/frontend/information-architecture/) for the tree itself and [Migrating a plugin to IA routes](/checkstack/developer-guide/frontend/ia-migration/) if you maintain a plugin written against the old API.
 
-## Route Definition Pattern
+## Define routes in the common package
 
-Routes are defined in **common packages** using `createRoutes`, which establishes a contract between the common package (which defines the routes) and the frontend plugin (which provides the components).
+`createRoutes(pluginId, routes, options?)` takes a map of route names to a `RouteSpec` (`{ path, ia, legacy? }`). `ia` is required:
 
-### Defining Routes (Common Package)
-
-```typescript
-// In your-plugin-common/src/routes.ts
-import { createRoutes } from "@checkstack/common";
+```ts
+// your-plugin-common/src/routes.ts
+import { createRoutes, IaNodes } from "@checkstack/common";
 
 export const yourPluginRoutes = createRoutes("your-plugin", {
-  home: "/",
-  config: "/config",
-  detail: "/detail/:id",  // Path parameters are supported
+  home: {
+    path: "/",
+    ia: {
+      parent: IaNodes.explore,
+      label: "Your plugin",
+      icon: "Boxes",
+      keywords: ["example"],
+    },
+    legacy: ["/your-plugin/overview"],
+  },
+  detail: {
+    path: "/items/:itemId",
+    ia: { parentRoute: "home", label: "Item" },
+  },
 });
 ```
 
-Export from your index:
-```typescript
-// In your-plugin-common/src/index.ts
-export { yourPluginRoutes } from "./routes";
+- `path` is relative to the plugin's **mount**. Without a `mount` option the mount is `/<pluginId>`, so `home` above serves `/your-plugin` and `detail` serves `/your-plugin/items/:itemId`.
+- `ia` places the page in the IA. It is required for every route (a missing `ia` is a type error) and typed: a listed page must name its `icon`, and `parentRoute` is checked against the keys of the same call. The shapes are described below.
+- `legacy` lists absolute old paths that redirect to this route. Every param of the canonical path must appear in each legacy path.
+
+Every definition carries `id` (`"your-plugin.home"`), `pluginId`, `path` (relative), `fullPath` (mounted, absolute), `params`, `ia` and `legacy`.
+
+### IA placement
+
+```ts
+// A page under an IA node, shown in the sidebar (or settings nav).
+// `icon` is any Lucide icon name and is required for a listed page.
+{ parent: IaNodes.monitors, label: "Health checks", icon: "HeartPulse", order: 0 }
+
+// Same, but not listed as a child entry (reachable by link only). No icon.
+{ parent: IaNodes.settingsPersonal, label: "Notifications inbox", listed: false }
+
+// A child page (detail, create, edit) whose breadcrumb runs through another
+// route. Name a key of the same createRoutes call...
+{ parentRoute: "config", label: "Health check" }
+// ...or, for a route of another plugin or call, the route itself.
+{ parentRoute: catalogRoutes.routes.systemDetail, label: "Health check" }
+
+// Outside the app IA: public pages and sign-in flows.
+{ exempt: "public", reason: "Anonymous status page" }
 ```
 
-### Using Routes (Frontend Plugin)
+Labels are glossary names in sentence case ("Health checks", not "Health Checks"); `check:ia` enforces this, with an allowlist for proper nouns and acronyms such as SLO, API, GitOps.
 
-Each route declares a `load` thunk that imports its page module. The framework
-code-splits the page and wraps it in a Suspense boundary plus a per-plugin error
-boundary, so the page's JavaScript is fetched on navigation (never in the
-initial app load) and a page that fails to load degrades gracefully instead of
-crashing the shell. Plugins do NOT call `React.lazy` themselves.
+### Mounts and reserved nouns
+
+Core plugins that own a top-level noun pass a `mount`:
+
+```ts
+export const sloRoutes = createRoutes(
+  "slo",
+  {
+    overview: {
+      path: "/",
+      ia: { parent: IaNodes.monitors, label: "SLOs", icon: "Target", order: 1 },
+    },
+    detail: { path: "/:sloId", ia: { parentRoute: "overview", label: "SLO" } },
+  },
+  { mount: "/slos" },
+);
+```
+
+The allowed mounts are listed in `RESERVED_MOUNTS` (`core/common/src/ia.ts`): a map from a noun (`/systems`, `/health-checks`, `/settings`, ...) to the core plugin ids that may mount there. Any other plugin may only use its default `/<pluginId>` mount. `mount` is typed from `RESERVED_MOUNTS`, so a plugin that does not own a noun gets a type error, and `createRoutes` still throws on a violation at runtime. A plugin that serves pages under two mounts (for example `/notifications` and `/settings`) calls `createRoutes` once per mount and combines the results with `mergeRoutes(a, b)`.
+
+> [!IMPORTANT]
+> Plugins outside the core tree never claim a reserved noun. They live under `/<pluginId>` and place their pages in the IA with `ia.parent`, picking the feature node by what the user does on the page (`IaNodes.explore`, `IaNodes.monitors`, ...). A configuration page is never a route under a settings node: declare it once with `defineSettingsPage` and derive its routes with `settingsRouteMap`, so it shows in the settings area. `bun run check:ia` rejects a listed route whose `ia.parent` is a settings node.
+
+## Attach pages in the frontend plugin
+
+Each route declares a `load` thunk that imports its page module. The framework code-splits the page and wraps it in a Suspense boundary plus a per-plugin error boundary. Plugins do not call `React.lazy` themselves.
 
 ```tsx
-// In your-plugin-frontend/src/index.tsx
+// your-plugin-frontend/src/index.tsx
 import { createFrontendPlugin } from "@checkstack/frontend-api";
-import { yourPluginRoutes, pluginMetadata, yourPluginAccess } from "@checkstack/your-plugin-common";
+import {
+  yourPluginRoutes,
+  pluginMetadata,
+  yourPluginAccess,
+} from "@checkstack/your-plugin-common";
 
 export default createFrontendPlugin({
   metadata: pluginMetadata,
   routes: [
     {
       route: yourPluginRoutes.routes.home,
-      // `load` returns the page module. For a named export, map it to `default`:
       load: () => import("./pages/HomePage").then((m) => ({ default: m.HomePage })),
-    },
-    {
-      route: yourPluginRoutes.routes.config,
-      load: () => import("./pages/ConfigPage").then((m) => ({ default: m.ConfigPage })),
-      accessRule: yourPluginAccess.manage,
+      gate: { anyRule: [yourPluginAccess.read] },
     },
     {
       route: yourPluginRoutes.routes.detail,
       load: () => import("./pages/DetailPage").then((m) => ({ default: m.DetailPage })),
+      gate: { anyRule: [yourPluginAccess.read] },
     },
   ],
 });
 ```
 
+Every route takes a required `gate`: one serializable value that guards the page, shows or hides its sidebar entry and decides whether the command palette offers it. See [Access gating](/checkstack/developer-guide/frontend/access-gating/) for the gate clauses.
+
 > [!NOTE]
-> A route may instead provide an eager `element: <Page />` (mutually exclusive
-> with `load`). Reserve this for the rare page that must paint without a chunk
-> fetch - e.g. the login page on the unauthenticated critical path. Everything
-> else should use `load`.
+> A route may instead provide an eager `element: <Page />` (mutually exclusive with `load`). Reserve this for the rare page that must paint without a chunk fetch, such as the login page on the unauthenticated critical path.
+
+`chrome` controls the shell around the page: `"app"` (default, sidebar and header), `"minimal"` (sign-in, sign-up and onboarding: only the brand mark above the page, which renders in the same `<main>` the skip link targets; `core/frontend/src/minimal-chrome.test.ts` keeps every auth-flow route on it) or `"none"` (no shell at all, for kiosk and public views).
+
+### One page on several routes
+
+When two routes render the same page (a list, and the same list with a row
+selected), pass them ONE shared `load` function. The shell builds one page
+component per distinct `load`, so moving between the routes keeps the page
+mounted, with its pagination, date range and scroll. Two inline loaders make
+React remount the page on every click. `scripts/shared-page-loader.test.ts`
+fails when two routes load the same page export inline.
+
+```tsx
+const loadHistoryPage = () =>
+  import("./pages/HistoryPage").then((m) => ({ default: m.HistoryPage }));
+
+routes: [
+  { route: myRoutes.routes.history, load: loadHistoryPage, gate },
+  { route: myRoutes.routes.historyRun, load: loadHistoryPage, gate },
+],
+```
+
+Navigating between them, keep the query string (`navigate({ pathname, search })`)
+when it holds the page's filters.
 
 ## Sidebar navigation
 
-The left sidebar is the app's primary navigation. A route opts into it by adding
-`nav` metadata - there is no separate nav registry, and the user menu is
-account-only (profile, theme, logout). Routes without `nav` are still reachable
-(deep links, detail pages) but are not listed in the sidebar.
+The sidebar is built from the IA, not from plugin-chosen groups. A route appears in the sidebar when its `ia` is a listed `parent` placement and its gate admits the caller. Its section is the IA node (`Systems`, `Monitors`, `Incidents`, `Explore`, `Automations`, `Settings: Personal`, `Settings: Organization`, `Settings: Platform`), its label is `ia.label`, its icon is `ia.icon` and its position is `ia.order`. There is no separate `nav` object.
 
-```tsx
-import { Activity } from "lucide-react";
-import { NavGroups } from "@checkstack/frontend-api";
+The route's `gate` is the only visibility rule. The sidebar filters entries with the same evaluator the route guard uses (`evaluateGate`), hides sections whose entries are all filtered out, and renders a section with a single entry flat. Visitors who are not signed in are default deny: only a `{ public: true }` gate (or a rule the Anonymous role holds) shows an entry to them. The same evaluator drives the settings nav and the command palette's page results, and the Settings entry itself is hidden when the visitor can open no settings page. The `Settings: Platform` section starts collapsed; an explicit expand or collapse is persisted per browser.
 
-{
-  route: yourPluginRoutes.routes.config,
-  load: () => import("./pages/ConfigPage").then((m) => ({ default: m.ConfigPage })),
-  title: "Health Checks",
-  accessRule: yourPluginAccess.configuration.manage,
-  nav: {
-    group: NavGroups.monitoring,   // section heading (see canonical groups below)
-    icon: Activity,                // any lucide-react icon (or ComponentType<{className?}>)
-    // label defaults to the route `title`; set to override.
-    // order defaults to 0 (lower sorts first within the group).
-    // accessRule defaults to the route's accessRule; override to show the entry
-    // on a BROADER rule than the page needs (e.g. nav on `read`, page on `manage`).
-    accessRule: yourPluginAccess.configuration.read,
-  },
-},
-```
-
-The sidebar filters entries by the user's access rules (via the same check as
-page guards, so nav visibility matches page accessibility), groups them, and
-highlights the active route. A group whose every entry is filtered out is not
-rendered, and a group with a single visible entry renders flat (no header).
-
-### Canonical groups
-
-Sections are organised by what the user is doing, not by which plugin owns the
-page. Use a `NavGroups` constant from `@checkstack/frontend-api` rather than a
-string literal:
-
-| Constant | Heading | What belongs there |
-|----------|---------|--------------------|
-| `NavGroups.monitoring` | Monitoring | Catalog, health checks, SLOs, dependency map |
-| `NavGroups.response` | Response | Incidents, maintenances, status pages, announcements |
-| `NavGroups.telemetry` | Telemetry | Log / metric / trace streams and their sources |
-| `NavGroups.automation` | Automation & AI | Automations, the AI assistant, its memory and skills |
-| `NavGroups.settings` | Settings | Personal and access settings (notifications, teams, auth, secrets) |
-| `NavGroups.platform` | Platform | Platform administration (infrastructure, integrations, plugins, satellites) |
-| `NavGroups.developer` | Developer | Script tooling and developer reference (API docs, kind registry) |
-
-Groups render in that order (`NAV_GROUP_ORDER`); a custom string creates a
-plugin-specific section appended after them, alphabetically. Set `nav.order` to
-place your entry within its group (lower first, ties sorted by label).
-
-`Platform` and `Developer` start collapsed (`NAV_GROUPS_COLLAPSED_BY_DEFAULT`)
-so everyday sections are what a new user sees. An explicit expand/collapse by
-the user is persisted per browser and always wins; without one, the group that
-contains the current page is expanded automatically.
+Active state follows the IA: the sidebar matches the current URL to a route, then walks up `parentRoute` links to the nearest listed ancestor. A health-check edit page (`parentRoute: "config"`) keeps **Health checks** highlighted, whatever its URL looks like.
 
 ### One entry per feature
 
-Give a feature ONE sidebar entry. Do not add a second "Manage X" entry next to a
-read-only "X" entry: register `nav` on the feature's landing route only, and let
-that page adapt to the caller. Incidents and maintenances do this by rendering
-the management table for users who pass the manage surface gate
-(`useCanAccessType`) and the read-only overview for everyone else; SLOs keep a
-dashboard landing page that shows a gated "Manage SLOs" link. Sub-routes without
-`nav` keep the parent entry highlighted, because the sidebar highlights the
-LONGEST nav path that prefixes the current URL (`/incident/` stays active on
-`/incident/config` and `/incident/:id`).
+Give a feature one sidebar entry. Do not add a second "Manage X" entry next to a read-only "X" entry: list the landing route only and let that page adapt to the caller (incidents and maintenance render the management table for managers and a read-only overview for everyone else).
 
-For entries whose visibility cannot be expressed as one static `accessRule`, add
-a dynamic `nav.isVisible` predicate. It receives the user's `accessRules` (rule
-ids) and `isAuthenticated`, and is evaluated IN ADDITION to `accessRule` (both
-must pass). Use it when visibility depends on runtime contributions or on auth
-state rather than a single rule:
+## Settings pages synthesize their routes
+
+A configuration page is not a route spec. You declare a settings descriptor with `defineSettingsPage` and the routes (the page at `/settings/` plus its id, for example `/settings/secrets`, a section deep link such as `/settings/access/:section`, dedicated section pages and sub-pages) are derived from it, together with their IA placement, label, icon, order, keywords, legacy paths and gate. In the common package, expose them with `settingsRouteMap`:
 
 ```ts
-nav: {
-  group: NavGroups.platform,
-  icon: Server,
-  // Show only when the user can read at least one tab contributed by other
-  // plugins (the Infrastructure page aggregates them via a slot):
-  isVisible: ({ accessRules }) =>
-    pluginRegistry
-      .getExtensions(InfrastructureTabsSlot.id)
-      .some((ext) => isAccessRuleSatisfied(accessRules, ext.metadata.readAccess)),
-  // Or, for a per-user page that needs a login but no specific rule:
-  // isVisible: ({ isAuthenticated }) => isAuthenticated,
-},
+// your-plugin-common/src/routes.ts
+import { mergeRoutes, createRoutes, settingsRouteMap } from "@checkstack/common";
+import { yourPluginSettingsPage } from "./settings";
+
+export const yourPluginRoutes = mergeRoutes(
+  createRoutes("your-plugin", { /* non-settings routes */ }),
+  settingsRouteMap(yourPluginSettingsPage),
+);
 ```
 
-For gating buttons/links INSIDE a page on auth state (not a specific rule), use
-`accessApi.useIsAuthenticated()` (alongside `accessApi.useAccess(rule)`).
+Call sites keep writing `yourPluginRoutes.routes.<key>`, with typed params. The keys come from the descriptor (`routes.page`, `routes.section`, `section.route.key`, `subRoutes[].key`); see [Settings descriptors](/checkstack/developer-guide/frontend/settings/). A plugin with only a settings page writes `export const yourPluginRoutes = settingsRouteMap(yourPluginSettingsPage);`.
 
-> [!NOTE]
-> `nav.icon` is a component (`React.ComponentType<{ className?: string }>`), so
-> lucide-react icons work directly. Keep it imported in the plugin's
-> `index.tsx`, alongside the route registration.
+## Resolve links
 
-## Route Resolution
+Never hard-code a path. Resolve it from the definition:
 
-Routes can be resolved using `resolveRoute` from `@checkstack/common`:
-
-### In Components
 ```tsx
 import { resolveRoute } from "@checkstack/common";
 import { catalogRoutes } from "@checkstack/catalog-common";
 
-// Simple route
-const configPath = resolveRoute(catalogRoutes.routes.config);
-// Returns: "/catalog/config"
+resolveRoute(catalogRoutes.routes.groups);
+// "/systems/groups"
 
-// With parameters
-const detailPath = resolveRoute(catalogRoutes.routes.systemDetail, { systemId: "abc-123" });
-// Returns: "/catalog/system/abc-123"
+resolveRoute(catalogRoutes.routes.systemDetail, { systemId: "abc-123" });
+// "/systems/abc-123"
 ```
 
-### Using the Hook
-```tsx
-import { usePluginRoute } from "@checkstack/frontend-api";
-import { maintenanceRoutes } from "@checkstack/maintenance-common";
+`resolveRoute` returns the mounted `fullPath` with params filled whole-segment. Backends use the same call for links they put in notifications or redirects (for example the notification OAuth callback lands on `resolveRoute(notificationRoutes.routes.settings)`).
 
-function MyComponent() {
-  const getRoute = usePluginRoute();
-  
-  return (
-    <Link to={getRoute(maintenanceRoutes.routes.config)}>
-      Maintenances
-    </Link>
-  );
-}
+## Legacy URLs
+
+Old URLs keep working through client-side redirects that the shell registers before its catch-all route. The redirect uses `replace`, so the old URL does not stay in history, and it preserves the query string and hash.
+
+- A plain rename is a `legacy` entry on the route spec (shown above).
+- When the target depends on the query string (an old `?tab=` that now maps to separate pages), declare a function redirect on the plugin:
+
+```ts
+createFrontendPlugin({
+  metadata: pluginMetadata,
+  routes: [/* ... */],
+  redirects: [
+    {
+      from: "/auth/settings",
+      to: ({ search }) =>
+        search.get("tab") === "teams" ? "/settings/access/teams" : "/settings/access",
+    },
+  ],
+});
 ```
 
-## Runtime Validation
+Function redirects win over a `legacy` entry for the same old path. A canonical path always wins over any legacy path.
 
-The plugin registry automatically validates that route `pluginId` matches the frontend plugin name. For example, if a plugin named `maintenance-frontend` registers a route with `pluginId: "maintenence"` (typo), an error is thrown:
+## Registry validation
 
-```text
-❌ Route pluginId mismatch: route "maintenence.config" has pluginId "maintenence" 
-but plugin is "maintenance-frontend" (base: "maintenance")
+`pluginRegistry.register()` validates the whole route table before mutating anything and throws a `RouteConflictError` on:
+
+- two routes with the same full path,
+- a legacy path that shadows a canonical path,
+- two routes claiming the same legacy path,
+- a route whose `pluginId` does not match the plugin that registers it.
+
+## Checks
+
+```bash
+bun run check:ia                    # every route has a valid IA placement
+bun run check:manage-capabilities   # gates of team-scopable surfaces match the backend
 ```
 
-This ensures consistency between common package definitions and frontend plugins.
-
-## Auto-Prefixing
-
-All routes are automatically prefixed with `/{pluginId}`:
-
-- Route path `/config` in plugin `maintenance` → `/maintenance/config`
-- Route path `/` in plugin `catalog` → `/catalog/`
-- Route path `/system/:systemId` in plugin `catalog` → `/catalog/system/:systemId`
-
-## Best Practices
-
-1. **Define routes in common packages** - This allows both frontend and backend to share route definitions.
-
-2. **Use `resolveRoute` for links** - Instead of hardcoding paths, use `resolveRoute` to get the full path.
-
-3. **Use path parameters** - Define dynamic segments with `:paramName` syntax for type-safe parameter substitution.
-
-4. **Export routes from common index** - Make routes easily importable.
+`check:ia` reports unknown placements, parent cycles, duplicate and shadowed paths, invalid mounts, labels that are not sentence case, and every `/config` path.

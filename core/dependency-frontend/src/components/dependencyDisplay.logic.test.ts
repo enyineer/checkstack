@@ -1,13 +1,25 @@
 import { describe, expect, test } from "bun:test";
 import {
+  FIT_VIEW_OPTIONS,
+  gridBlock,
+  layoutSaveStatusText,
   autoLayout,
   centerLayout,
   combineStatus,
   getBadgeLabel,
-  getBadgeTone,
+  getBadgeStatus,
+  nodeStatusKind,
   type SavedNodePosition,
   sugiyamaLayout,
 } from "./dependencyDisplay.logic";
+
+describe("nodeStatusKind", () => {
+  test("maps the combined node status onto a Porcelain status kind", () => {
+    expect(nodeStatusKind({ status: "operational" })).toBe("up");
+    expect(nodeStatusKind({ status: "degraded" })).toBe("degraded");
+    expect(nodeStatusKind({ status: "down" })).toBe("down");
+  });
+});
 
 describe("combineStatus", () => {
   test("defaults to operational when nothing is provided", () => {
@@ -43,11 +55,11 @@ describe("combineStatus", () => {
   });
 });
 
-describe("getBadgeTone", () => {
+describe("getBadgeStatus", () => {
   test("maps each derived state to a tone", () => {
-    expect(getBadgeTone({ state: "down" })).toBe("error");
-    expect(getBadgeTone({ state: "degraded" })).toBe("warn");
-    expect(getBadgeTone({ state: "info" })).toBe("info");
+    expect(getBadgeStatus({ state: "down" })).toBe("down");
+    expect(getBadgeStatus({ state: "degraded" })).toBe("degraded");
+    expect(getBadgeStatus({ state: "info" })).toBe("neutral");
   });
 });
 
@@ -205,5 +217,39 @@ describe("autoLayout", () => {
     expect(
       autoLayout({ systemIds: [], savedPositions: [], edges: [] }).size,
     ).toBe(0);
+  });
+});
+
+describe("unconnected systems (UX critic M7)", () => {
+  test("lay out in a grid, not one long column", () => {
+    const ids = Array.from({ length: 20 }, (_, i) => `s${i}`);
+    const map = sugiyamaLayout({ systemIds: ids, edges: [] });
+    const xs = new Set([...map.values()].map((p) => p.x));
+    const ys = new Set([...map.values()].map((p) => p.y));
+    expect(xs.size).toBe(5);
+    expect(ys.size).toBe(4);
+  });
+
+  test("gridBlock places one system at the origin", () => {
+    expect(gridBlock({ ids: ["a"], origin: { x: 10, y: 20 } }).get("a")).toEqual({
+      x: 10,
+      y: 20,
+    });
+  });
+
+  test("Fit never zooms out past half size", () => {
+    expect(FIT_VIEW_OPTIONS.minZoom).toBeGreaterThanOrEqual(0.5);
+  });
+});
+
+describe("layoutSaveStatusText (UX critic M7)", () => {
+  test("names the automatic save state", () => {
+    expect(layoutSaveStatusText({ saving: true, unsaved: true })).toBe("Saving layout...");
+    expect(layoutSaveStatusText({ saving: false, unsaved: true })).toBe(
+      "Layout changed, saving shortly",
+    );
+    expect(layoutSaveStatusText({ saving: false, unsaved: false })).toBe(
+      "Layout saves automatically",
+    );
   });
 });

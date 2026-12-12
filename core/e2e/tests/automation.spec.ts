@@ -35,18 +35,20 @@ async function createServiceAccount({
   page: import("@playwright/test").Page;
   name: string;
 }): Promise<void> {
-  await page.goto("/auth/settings?tab=applications");
+  await page.goto("/settings/access/applications");
   await expect(
-    page.getByRole("heading", { name: "External Applications" }),
+    page.getByRole("heading", { name: "External applications" }),
   ).toBeVisible({ timeout: 20_000 });
 
-  await page.getByRole("button", { name: "Create Application" }).click();
+  await page.getByRole("button", { name: "New application" }).click();
 
   const dialog = page.getByRole("dialog");
-  await expect(dialog.getByText("Create Application")).toBeVisible();
-  await dialog.getByPlaceholder("My Application").fill(name);
+  await expect(
+    dialog.getByRole("heading", { name: "New application" }),
+  ).toBeVisible();
+  await dialog.getByPlaceholder("My application").fill(name);
   // The dialog's confirm button is the only "Create" (the page's opener button
-  // reads "Create Application").
+  // reads "New application").
   await dialog.getByRole("button", { name: "Create", exact: true }).click();
 
   // On success the one-time secret dialog appears; dismiss it.
@@ -63,26 +65,35 @@ async function createServiceAccount({
 
 test.describe("automations", () => {
   test("create page blocks save without a trigger", async ({ page }) => {
-    // `/automation/new` is the template picker; the blank editor lives at
-    // `/automation/new/blank`. Deep-link straight to the editor under test.
-    await page.goto("/automation/new/blank");
+    // `/automations/new` is the template picker; the blank editor lives at
+    // `/automations/new/blank`. Deep-link straight to the editor under test.
+    await page.goto("/automations/new/blank");
 
     await expect(
       page.getByRole("heading", { name: "New automation" }),
     ).toBeVisible({ timeout: 20_000 });
 
+    // A brand-new draft is incomplete by definition. Save stays clickable (a
+    // greyed-out button would be a dead end); the header summarizes what is
+    // missing in neutral wording until a save is attempted.
     const saveButton = page.getByRole("button", { name: "Save" });
-    // With no name AND no trigger, save must be disabled (name is required and
-    // the definition validator rejects an empty triggers array).
-    await expect(saveButton).toBeDisabled();
-
-    // Filling a name alone is not enough — the missing trigger still blocks it.
-    await page.getByLabel("Name").fill(`No Trigger-${NS}`);
-    await expect(saveButton).toBeDisabled();
-
-    // The triggers section spells out the requirement.
     await expect(
-      page.getByText("An automation needs at least one trigger."),
+      page.getByRole("button", { name: /things? to finish before saving/ }),
+    ).toBeVisible();
+
+    // Filling a name alone is not enough - the missing trigger still blocks the
+    // save. Attempting it saves nothing, stays on the editor and reveals the
+    // problems as "N issues to fix".
+    await page.getByRole("textbox", { name: "Name", exact: true }).fill(`No Trigger-${NS}`);
+    await saveButton.click();
+    await expect(page).toHaveURL(/\/automations\/new\/blank$/);
+    const issues = page.getByRole("button", { name: /issues? to fix/ });
+    await expect(issues).toBeVisible();
+
+    // The summary spells out the requirement.
+    await issues.click();
+    await expect(
+      page.getByRole("button", { name: "Add at least one trigger." }),
     ).toBeVisible();
   });
 
@@ -92,48 +103,51 @@ test.describe("automations", () => {
     // Prerequisite: a bindable service account for the "Run as" picker.
     await createServiceAccount({ page, name: SERVICE_ACCOUNT_NAME });
 
-    // `/automation/new` is the template picker; the blank editor lives at
-    // `/automation/new/blank`. Deep-link straight to the editor under test.
-    await page.goto("/automation/new/blank");
+    // `/automations/new` is the template picker; the blank editor lives at
+    // `/automations/new/blank`. Deep-link straight to the editor under test.
+    await page.goto("/automations/new/blank");
     await expect(
       page.getByRole("heading", { name: "New automation" }),
     ).toBeVisible({ timeout: 20_000 });
 
     // Name.
-    await page.getByLabel("Name").fill(AUTOMATION_NAME);
+    await page.getByRole("textbox", { name: "Name", exact: true }).fill(AUTOMATION_NAME);
 
-    // Run as (Service Account) — pick the one we just created.
-    await page.getByLabel("Run as (Service Account)").click();
+    // Run as (Service Account) — pick the one we just created. It lives in
+    // the collapsed "Advanced" card after When / If / Then.
+    await page.getByRole("button", { name: /^Advanced/ }).click();
+    await page.getByLabel("Run as (service account)").click();
     await page
       .getByRole("option", { name: SERVICE_ACCOUNT_NAME })
       .click();
 
-    // Add a trigger via the Add trigger picker.
+    // Add a trigger via the Add trigger dialog. It opens on Outcomes; the raw
+    // Interval trigger lives under "Advanced: events".
     await page.getByRole("button", { name: "Add trigger" }).click();
-    const triggerPicker = page.getByRole("dialog");
-    await expect(triggerPicker.getByText("Add trigger")).toBeVisible();
-    await triggerPicker.getByText("Interval", { exact: true }).click();
+    const triggerPicker = page.getByRole("dialog", { name: "Add trigger" });
+    await expect(triggerPicker).toBeVisible();
+    await triggerPicker.getByRole("tab", { name: "Advanced: events" }).click();
+    await triggerPicker.getByRole("option", { name: /Interval/ }).first().click();
 
-    // The trigger card appears. Open its sheet to fill the required interval.
-    const triggerCard = page.getByRole("button", { name: /Interval/ });
-    await expect(triggerCard.first()).toBeVisible();
-    await triggerCard.first().click();
-
-    // Trigger configuration form (DynamicForm) renders the required field,
-    // labelled with the humanized key (`intervalSeconds` -> "Interval seconds").
-    const intervalField = page.getByLabel("Interval seconds");
+    // Adding opens the item's editor panel; fill the required interval.
+    const triggerPanel = page.getByRole("complementary", { name: /Edit Interval/ });
+    await expect(triggerPanel).toBeVisible({ timeout: 15_000 });
+    const intervalField = triggerPanel.getByLabel("Interval seconds");
     await expect(intervalField).toBeVisible({ timeout: 15_000 });
     await intervalField.fill("60");
-    // Close the trigger sheet.
-    await page.keyboard.press("Escape");
+    await triggerPanel.getByRole("button", { name: "Close editor" }).click();
 
     // Add an action: a "Delay" building block (self-contained, no provider
-    // config needed) from the Blocks tab.
+    // config needed).
     await page.getByRole("button", { name: "Add step" }).click();
-    const actionDialog = page.getByRole("dialog");
-    await expect(actionDialog.getByText("Add action")).toBeVisible();
-    await actionDialog.getByRole("tab", { name: "Blocks" }).click();
-    await actionDialog.getByText("Delay", { exact: true }).click();
+    const actionDialog = page.getByRole("dialog", { name: "Add step" });
+    await expect(actionDialog).toBeVisible();
+    await actionDialog.getByRole("tab", { name: "Building blocks" }).click();
+    await actionDialog.getByRole("option", { name: /Delay/ }).first().click();
+    const delayPanel = page.getByRole("complementary", { name: /Edit Delay/ });
+    if (await delayPanel.isVisible()) {
+      await delayPanel.getByRole("button", { name: "Close editor" }).click();
+    }
 
     // The action card is present.
     await expect(
@@ -150,14 +164,14 @@ test.describe("automations", () => {
     await expect(page.getByText(`Created ${AUTOMATION_NAME}`)).toBeVisible({
       timeout: 15_000,
     });
-    await expect(page).toHaveURL(/\/automation\/[^/]+$/);
+    await expect(page).toHaveURL(/\/automations\/[^/]+$/);
     await expect(
       page.getByRole("heading", { name: AUTOMATION_NAME }),
     ).toBeVisible();
   });
 
   test("the new automation appears in the list", async ({ page }) => {
-    await page.goto("/automation/");
+    await page.goto("/automations");
 
     await expect(
       page.getByRole("heading", { name: "Automations", exact: true }),
@@ -180,7 +194,7 @@ test.describe("automations", () => {
   });
 
   test("toggle enable/disable from the list", async ({ page }) => {
-    await page.goto("/automation/");
+    await page.goto("/automations");
     const row = page
       .getByRole("row")
       .filter({ hasText: AUTOMATION_NAME });
@@ -209,7 +223,7 @@ test.describe("automations", () => {
   });
 
   test("Visual ↔ YAML round-trips without data loss", async ({ page }) => {
-    await page.goto("/automation/");
+    await page.goto("/automations");
     await page
       .getByRole("row")
       .filter({ hasText: AUTOMATION_NAME })
@@ -249,7 +263,7 @@ test.describe("automations", () => {
   });
 
   test("invalid YAML blocks switching back to Visual", async ({ page }) => {
-    await page.goto("/automation/");
+    await page.goto("/automations");
     await page
       .getByRole("row")
       .filter({ hasText: AUTOMATION_NAME })
@@ -287,7 +301,7 @@ test.describe("automations", () => {
   });
 
   test("the runs page renders an empty state", async ({ page }) => {
-    await page.goto("/automation/");
+    await page.goto("/automations");
     await page
       .getByRole("row")
       .filter({ hasText: AUTOMATION_NAME })
@@ -311,7 +325,7 @@ test.describe("automations", () => {
   });
 
   test("delete an automation with confirmation", async ({ page }) => {
-    await page.goto("/automation/");
+    await page.goto("/automations");
     const row = page
       .getByRole("row")
       .filter({ hasText: AUTOMATION_NAME });
@@ -331,5 +345,23 @@ test.describe("automations", () => {
     await expect(page.getByText(AUTOMATION_NAME)).toHaveCount(0, {
       timeout: 15_000,
     });
+  });
+});
+
+test.describe("Automations page tabs", () => {
+  test("each tab opens at its own URL", async ({ page }) => {
+    for (const [path, tab] of [
+      ["/automations/runs", "Runs"],
+      ["/automations/templates", "Templates"],
+      ["/automations/playground", "Playground"],
+    ] as const) {
+      await page.goto(path);
+      await expect(
+        page.getByRole("tab", { name: tab, selected: true }),
+      ).toBeVisible({ timeout: 20_000 });
+      await expect(
+        page.getByRole("heading", { name: "Route not found" }),
+      ).toHaveCount(0);
+    }
   });
 });

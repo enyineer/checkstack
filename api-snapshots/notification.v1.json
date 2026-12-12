@@ -1,0 +1,4999 @@
+{
+  "pluginId": "notification",
+  "procedures": {
+    "claimChatLink": {
+      "input": {
+        "properties": {
+          "clicker": {
+            "maxLength": 300,
+            "minLength": 1,
+            "type": "string"
+          },
+          "id": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "clicker"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "channelName": {
+                "type": "string"
+              },
+              "status": {
+                "const": "claimed",
+                "type": "string"
+              }
+            },
+            "required": [
+              "status",
+              "channelName"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "status": {
+                "const": "expired",
+                "type": "string"
+              }
+            },
+            "required": [
+              "status"
+            ],
+            "type": "object"
+          }
+        ]
+      }
+    },
+    "confirmChannelIdentityCode": {
+      "input": {
+        "properties": {
+          "challengeId": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          },
+          "code": {
+            "maxLength": 20,
+            "minLength": 6,
+            "type": "string"
+          },
+          "strategyId": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "strategyId",
+          "challengeId",
+          "code"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "address": {
+                "type": "string"
+              },
+              "status": {
+                "const": "connected",
+                "type": "string"
+              }
+            },
+            "required": [
+              "status",
+              "address"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "attemptsLeft": {
+                "type": "number"
+              },
+              "status": {
+                "const": "wrong-code",
+                "type": "string"
+              }
+            },
+            "required": [
+              "status",
+              "attemptsLeft"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "status": {
+                "enum": [
+                  "expired",
+                  "locked",
+                  "not-found",
+                  "other-user",
+                  "taken"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "status"
+            ],
+            "type": "object"
+          }
+        ]
+      }
+    },
+    "confirmChatLink": {
+      "input": {
+        "properties": {
+          "clicker": {
+            "maxLength": 300,
+            "minLength": 1,
+            "type": "string"
+          },
+          "code": {
+            "maxLength": 20,
+            "minLength": 6,
+            "type": "string"
+          },
+          "id": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "code"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "status": {
+                "const": "linked",
+                "type": "string"
+              }
+            },
+            "required": [
+              "status"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "attemptsLeft": {
+                "maximum": 10,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "status": {
+                "const": "wrong-code",
+                "type": "string"
+              }
+            },
+            "required": [
+              "status",
+              "attemptsLeft"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "status": {
+                "enum": [
+                  "expired",
+                  "locked",
+                  "other-user",
+                  "linked-to-other-user"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "status"
+            ],
+            "type": "object"
+          }
+        ]
+      }
+    },
+    "confirmTeamChannel": {
+      "input": {
+        "properties": {
+          "challengeId": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          },
+          "code": {
+            "maxLength": 20,
+            "minLength": 1,
+            "type": "string"
+          },
+          "id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "challengeId",
+          "code"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "ok": {
+                "const": true,
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "ok"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "attemptsLeft": {
+                "type": "number"
+              },
+              "ok": {
+                "const": false,
+                "type": "boolean"
+              },
+              "reason": {
+                "enum": [
+                  "wrong",
+                  "expired",
+                  "locked",
+                  "not-yours",
+                  "not-found"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "ok",
+              "reason"
+            ],
+            "type": "object"
+          }
+        ]
+      }
+    },
+    "createTeamChannel": {
+      "input": {
+        "properties": {
+          "address": {
+            "additionalProperties": {},
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "name": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          },
+          "strategyQualifiedId": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          },
+          "teamId": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "teamId",
+          "strategyQualifiedId",
+          "name",
+          "address"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "oneOf": [
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "challengeId": {
+                    "type": "string"
+                  },
+                  "expiresAt": {},
+                  "status": {
+                    "const": "sent",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "status",
+                  "challengeId",
+                  "expiresAt"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "retryAfterMs": {
+                    "type": "number"
+                  },
+                  "status": {
+                    "const": "rate-limited",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "status",
+                  "retryAfterMs"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "error": {
+                    "type": "string"
+                  },
+                  "status": {
+                    "const": "failed",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "status",
+                  "error"
+                ],
+                "type": "object"
+              }
+            ]
+          },
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "code"
+        ],
+        "type": "object"
+      }
+    },
+    "deleteNotification": {
+      "input": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {}
+    },
+    "deleteNotificationThread": {
+      "input": {
+        "properties": {
+          "threadKey": {
+            "maxLength": 300,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "threadKey"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {}
+    },
+    "deleteTeamChannel": {
+      "input": {
+        "properties": {
+          "id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {}
+    },
+    "disconnectChannelIdentity": {
+      "input": {
+        "properties": {
+          "strategyId": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "strategyId"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {}
+    },
+    "getChannelIdentityAdmin": {
+      "input": {
+        "properties": {
+          "strategyId": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "strategyId"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "coverage": {
+            "additionalProperties": false,
+            "properties": {
+              "active": {
+                "type": "number"
+              },
+              "conflicts": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "address": {
+                      "type": "string"
+                    },
+                    "users": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "address",
+                    "users"
+                  ],
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "lastSync": {
+                "additionalProperties": false,
+                "properties": {
+                  "at": {},
+                  "error": {
+                    "type": "string"
+                  },
+                  "ok": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "at",
+                  "ok"
+                ],
+                "type": "object"
+              },
+              "notFound": {
+                "type": "number"
+              },
+              "paused": {
+                "type": "number"
+              },
+              "suggested": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "active",
+              "suggested",
+              "paused",
+              "notFound",
+              "conflicts"
+            ],
+            "type": "object"
+          },
+          "customField": {
+            "additionalProperties": false,
+            "properties": {
+              "label": {
+                "type": "string"
+              },
+              "placeholder": {
+                "type": "string"
+              },
+              "prefix": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "prefix",
+              "label"
+            ],
+            "type": "object"
+          },
+          "directoryFields": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "label": {
+                  "type": "string"
+                },
+                "path": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "path",
+                "label"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "discovery": {
+            "additionalProperties": false,
+            "properties": {
+              "directoryField": {
+                "maxLength": 300,
+                "minLength": 1,
+                "type": "string"
+              },
+              "mode": {
+                "enum": [
+                  "off",
+                  "email",
+                  "account"
+                ],
+                "type": "string"
+              },
+              "providerId": {
+                "maxLength": 100,
+                "minLength": 1,
+                "type": "string"
+              },
+              "vouch": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "mode",
+              "vouch"
+            ],
+            "type": "object"
+          },
+          "displayName": {
+            "type": "string"
+          },
+          "emailField": {
+            "type": "string"
+          },
+          "hasDirectory": {
+            "type": "boolean"
+          },
+          "hasLogin": {
+            "type": "boolean"
+          },
+          "login": {
+            "additionalProperties": false,
+            "properties": {
+              "checkedAt": {},
+              "probe": {
+                "enum": [
+                  "unknown",
+                  "oauth-server",
+                  "no-oauth-server",
+                  "unreachable"
+                ],
+                "type": "string"
+              },
+              "reason": {
+                "type": "string"
+              },
+              "redirectUri": {
+                "type": "string"
+              },
+              "status": {
+                "enum": [
+                  "untested",
+                  "available",
+                  "unavailable",
+                  "not-configured"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "status",
+              "probe",
+              "redirectUri"
+            ],
+            "type": "object"
+          },
+          "strategyId": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "strategyId",
+          "displayName",
+          "discovery",
+          "directoryFields",
+          "hasDirectory",
+          "hasLogin",
+          "login",
+          "coverage"
+        ],
+        "type": "object"
+      }
+    },
+    "getChatLinkRequest": {
+      "input": {
+        "properties": {
+          "clicker": {
+            "maxLength": 300,
+            "minLength": 1,
+            "type": "string"
+          },
+          "id": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "attemptsLeft": {
+                "maximum": 10,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "channelName": {
+                "type": "string"
+              },
+              "displayName": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "expiresAt": {},
+              "externalUserId": {
+                "type": "string"
+              },
+              "id": {
+                "maxLength": 255,
+                "minLength": 1,
+                "type": "string"
+              },
+              "status": {
+                "const": "pending",
+                "type": "string"
+              },
+              "strategyId": {
+                "maxLength": 255,
+                "minLength": 1,
+                "type": "string"
+              }
+            },
+            "required": [
+              "status",
+              "id",
+              "strategyId",
+              "channelName",
+              "externalUserId",
+              "displayName",
+              "expiresAt",
+              "attemptsLeft"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "status": {
+                "const": "other-user",
+                "type": "string"
+              }
+            },
+            "required": [
+              "status"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "status": {
+                "const": "expired",
+                "type": "string"
+              }
+            },
+            "required": [
+              "status"
+            ],
+            "type": "object"
+          }
+        ]
+      }
+    },
+    "getDeliveryAttempts": {
+      "input": {
+        "properties": {
+          "from": {},
+          "limit": {
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "notificationId": {
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          },
+          "offset": {
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "success",
+              "failure"
+            ],
+            "type": "string"
+          },
+          "strategyQualifiedId": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "to": {}
+        },
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "attemptedAt": {},
+                "durationMs": {
+                  "maximum": 9007199254740991,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "errorMessage": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "id": {
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                  "type": "string"
+                },
+                "notificationId": {
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                  "type": "string"
+                },
+                "status": {
+                  "enum": [
+                    "success",
+                    "failure"
+                  ],
+                  "type": "string"
+                },
+                "strategyQualifiedId": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "notificationId",
+                "strategyQualifiedId",
+                "attemptedAt",
+                "status",
+                "errorMessage",
+                "durationMs"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "limit": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "offset": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "statusCounts": {
+            "additionalProperties": false,
+            "properties": {
+              "failure": {
+                "type": "number"
+              },
+              "success": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "success",
+              "failure"
+            ],
+            "type": "object"
+          },
+          "total": {
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "limit",
+          "offset"
+        ],
+        "type": "object"
+      }
+    },
+    "getDeliveryOAuthUrl": {
+      "input": {
+        "properties": {
+          "returnUrl": {
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "strategyId": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "strategyId"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "authUrl": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "authUrl"
+        ],
+        "type": "object"
+      }
+    },
+    "getDeliveryStrategies": {
+      "input": null,
+      "operationType": "query",
+      "output": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "adminInstructions": {
+              "type": "string"
+            },
+            "config": {
+              "additionalProperties": {},
+              "propertyNames": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            "configSchema": {
+              "additionalProperties": {},
+              "propertyNames": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            "contactResolution": {
+              "additionalProperties": false,
+              "properties": {
+                "field": {
+                  "type": "string"
+                },
+                "provider": {
+                  "type": "string"
+                },
+                "type": {
+                  "enum": [
+                    "auth-email",
+                    "auth-provider",
+                    "user-config",
+                    "oauth-link",
+                    "identity",
+                    "custom"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "type"
+              ],
+              "type": "object"
+            },
+            "displayName": {
+              "type": "string"
+            },
+            "enabled": {
+              "type": "boolean"
+            },
+            "icon": {
+              "type": "string"
+            },
+            "layoutConfig": {
+              "additionalProperties": {},
+              "propertyNames": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            "layoutConfigSchema": {
+              "additionalProperties": {},
+              "propertyNames": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            "ownerPluginId": {
+              "maxLength": 255,
+              "minLength": 1,
+              "type": "string"
+            },
+            "qualifiedId": {
+              "maxLength": 255,
+              "minLength": 1,
+              "type": "string"
+            },
+            "requiresOAuthLink": {
+              "type": "boolean"
+            },
+            "requiresUserConfig": {
+              "type": "boolean"
+            },
+            "userConfigSchema": {
+              "additionalProperties": {},
+              "propertyNames": {
+                "type": "string"
+              },
+              "type": "object"
+            }
+          },
+          "required": [
+            "qualifiedId",
+            "displayName",
+            "ownerPluginId",
+            "contactResolution",
+            "requiresUserConfig",
+            "requiresOAuthLink",
+            "configSchema",
+            "enabled"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      }
+    },
+    "getFollowStates": {
+      "input": {
+        "properties": {
+          "items": {
+            "items": {
+              "properties": {
+                "environmentIds": {
+                  "items": {
+                    "maxLength": 200,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "maxItems": 50,
+                  "type": "array"
+                },
+                "parents": {
+                  "items": {
+                    "properties": {
+                      "resourceKey": {
+                        "maxLength": 200,
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "targetTypeId": {
+                        "maxLength": 200,
+                        "minLength": 1,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "targetTypeId",
+                      "resourceKey"
+                    ],
+                    "type": "object"
+                  },
+                  "maxItems": 200,
+                  "type": "array"
+                },
+                "resourceKey": {
+                  "maxLength": 200,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "targetTypeId": {
+                  "maxLength": 200,
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "targetTypeId",
+                "resourceKey"
+              ],
+              "type": "object"
+            },
+            "maxItems": 500,
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "alertTypes": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "alertTypeId": {
+                    "type": "string"
+                  },
+                  "state": {
+                    "enum": [
+                      "following",
+                      "muted",
+                      "off"
+                    ],
+                    "type": "string"
+                  },
+                  "via": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "label": {
+                        "type": "string"
+                      },
+                      "resourceKey": {
+                        "maxLength": 200,
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "targetTypeId": {
+                        "maxLength": 200,
+                        "minLength": 1,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "targetTypeId",
+                      "resourceKey",
+                      "label"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "alertTypeId",
+                  "state"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "direct": {
+              "anyOf": [
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "alertTypeIds": {
+                      "anyOf": [
+                        {
+                          "items": {
+                            "maxLength": 200,
+                            "minLength": 1,
+                            "type": "string"
+                          },
+                          "maxItems": 100,
+                          "type": "array"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "environmentIds": {
+                      "anyOf": [
+                        {
+                          "items": {
+                            "maxLength": 200,
+                            "minLength": 1,
+                            "type": "string"
+                          },
+                          "maxItems": 100,
+                          "minItems": 1,
+                          "type": "array"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "includeUnscoped": {
+                      "type": "boolean"
+                    },
+                    "minImportance": {
+                      "enum": [
+                        "info",
+                        "warning",
+                        "critical"
+                      ],
+                      "type": "string"
+                    },
+                    "mode": {
+                      "enum": [
+                        "follow",
+                        "mute"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "mode",
+                    "alertTypeIds",
+                    "minImportance"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "inheritedByEnvironment": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "alertTypes": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "alertTypeId": {
+                          "type": "string"
+                        },
+                        "state": {
+                          "enum": [
+                            "following",
+                            "muted",
+                            "off"
+                          ],
+                          "type": "string"
+                        },
+                        "via": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "label": {
+                              "type": "string"
+                            },
+                            "resourceKey": {
+                              "maxLength": 200,
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "targetTypeId": {
+                              "maxLength": 200,
+                              "minLength": 1,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "targetTypeId",
+                            "resourceKey",
+                            "label"
+                          ],
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "alertTypeId",
+                        "state"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "environmentId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "environmentId",
+                  "alertTypes"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "resourceKey": {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            },
+            "targetTypeId": {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          "required": [
+            "targetTypeId",
+            "resourceKey",
+            "direct",
+            "alertTypes"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      }
+    },
+    "getMyChannelIdentities": {
+      "input": null,
+      "operationType": "query",
+      "output": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "address": {
+              "type": "string"
+            },
+            "canSignIn": {
+              "type": "boolean"
+            },
+            "displayName": {
+              "type": "string"
+            },
+            "emailIsPlaceholder": {
+              "type": "boolean"
+            },
+            "emailVerified": {
+              "type": "boolean"
+            },
+            "icon": {
+              "type": "string"
+            },
+            "inputHint": {
+              "type": "string"
+            },
+            "reason": {
+              "type": "string"
+            },
+            "snoozedUntil": {},
+            "source": {
+              "enum": [
+                "login",
+                "code",
+                "vouched",
+                "legacy",
+                "legacy-guess"
+              ],
+              "type": "string"
+            },
+            "status": {
+              "enum": [
+                "none",
+                "active",
+                "suggested",
+                "paused"
+              ],
+              "type": "string"
+            },
+            "strategyId": {
+              "maxLength": 255,
+              "minLength": 1,
+              "type": "string"
+            },
+            "suggestion": {
+              "additionalProperties": false,
+              "properties": {
+                "address": {
+                  "type": "string"
+                },
+                "displayName": {
+                  "type": "string"
+                },
+                "vouched": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "address",
+                "vouched"
+              ],
+              "type": "object"
+            },
+            "verifiedAt": {}
+          },
+          "required": [
+            "strategyId",
+            "displayName",
+            "status",
+            "canSignIn",
+            "emailVerified",
+            "emailIsPlaceholder"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      }
+    },
+    "getMyDeliverySchedule": {
+      "input": null,
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "channels": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "dailyAt": {
+                  "maxLength": 5,
+                  "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+                  "type": "string"
+                },
+                "displayName": {
+                  "type": "string"
+                },
+                "mode": {
+                  "enum": [
+                    "instant",
+                    "hourly",
+                    "daily"
+                  ],
+                  "type": "string"
+                },
+                "pendingCount": {
+                  "maximum": 9007199254740991,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "respectQuietHours": {
+                  "type": "boolean"
+                },
+                "strategyId": {
+                  "maxLength": 255,
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "strategyId",
+                "mode",
+                "dailyAt",
+                "respectQuietHours",
+                "displayName",
+                "pendingCount"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "quietHours": {
+            "additionalProperties": false,
+            "properties": {
+              "criticalBypass": {
+                "type": "boolean"
+              },
+              "enabled": {
+                "type": "boolean"
+              },
+              "end": {
+                "maxLength": 5,
+                "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+                "type": "string"
+              },
+              "start": {
+                "maxLength": 5,
+                "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+                "type": "string"
+              },
+              "timeZone": {
+                "maxLength": 64,
+                "minLength": 1,
+                "type": "string"
+              }
+            },
+            "required": [
+              "enabled",
+              "timeZone",
+              "start",
+              "end",
+              "criticalBypass"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "quietHours",
+          "channels"
+        ],
+        "type": "object"
+      }
+    },
+    "getNotificationThreads": {
+      "input": {
+        "properties": {
+          "limit": {
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "offset": {
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "unreadOnly": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "count": {
+                  "maximum": 9007199254740991,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                "key": {
+                  "type": "string"
+                },
+                "notifications": {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "action": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "label": {
+                            "type": "string"
+                          },
+                          "url": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "label",
+                          "url"
+                        ],
+                        "type": "object"
+                      },
+                      "body": {
+                        "type": "string"
+                      },
+                      "collapseKey": {
+                        "type": "string"
+                      },
+                      "createdAt": {},
+                      "id": {
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                        "type": "string"
+                      },
+                      "importance": {
+                        "enum": [
+                          "info",
+                          "warning",
+                          "critical"
+                        ],
+                        "type": "string"
+                      },
+                      "isRead": {
+                        "type": "boolean"
+                      },
+                      "subjects": {
+                        "items": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "id": {
+                              "maxLength": 255,
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "kind": {
+                              "maxLength": 200,
+                              "pattern": "^[a-z][a-z0-9_-]*\\.[a-z][a-z0-9_-]*$",
+                              "type": "string"
+                            },
+                            "name": {
+                              "maxLength": 1000,
+                              "type": "string"
+                            },
+                            "status": {
+                              "enum": [
+                                "healthy",
+                                "unhealthy",
+                                "degraded",
+                                "unknown"
+                              ],
+                              "type": "string"
+                            },
+                            "url": {
+                              "maxLength": 2000,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "id",
+                            "name"
+                          ],
+                          "type": "object"
+                        },
+                        "type": "array"
+                      },
+                      "userId": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "userId",
+                      "title",
+                      "body",
+                      "importance",
+                      "isRead",
+                      "createdAt"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "representative": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "action": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "label": {
+                          "type": "string"
+                        },
+                        "url": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "label",
+                        "url"
+                      ],
+                      "type": "object"
+                    },
+                    "body": {
+                      "type": "string"
+                    },
+                    "collapseKey": {
+                      "type": "string"
+                    },
+                    "createdAt": {},
+                    "id": {
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                      "type": "string"
+                    },
+                    "importance": {
+                      "enum": [
+                        "info",
+                        "warning",
+                        "critical"
+                      ],
+                      "type": "string"
+                    },
+                    "isRead": {
+                      "type": "boolean"
+                    },
+                    "subjects": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "id": {
+                            "maxLength": 255,
+                            "minLength": 1,
+                            "type": "string"
+                          },
+                          "kind": {
+                            "maxLength": 200,
+                            "pattern": "^[a-z][a-z0-9_-]*\\.[a-z][a-z0-9_-]*$",
+                            "type": "string"
+                          },
+                          "name": {
+                            "maxLength": 1000,
+                            "type": "string"
+                          },
+                          "status": {
+                            "enum": [
+                              "healthy",
+                              "unhealthy",
+                              "degraded",
+                              "unknown"
+                            ],
+                            "type": "string"
+                          },
+                          "url": {
+                            "maxLength": 2000,
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "id",
+                          "name"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "userId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "userId",
+                    "title",
+                    "body",
+                    "importance",
+                    "isRead",
+                    "createdAt"
+                  ],
+                  "type": "object"
+                },
+                "unreadCount": {
+                  "maximum": 9007199254740991,
+                  "minimum": 0,
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "key",
+                "representative",
+                "count",
+                "unreadCount",
+                "notifications"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "limit": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "offset": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "total": {
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "limit",
+          "offset"
+        ],
+        "type": "object"
+      }
+    },
+    "getNotifications": {
+      "input": {
+        "properties": {
+          "limit": {
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "offset": {
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "unreadOnly": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "action": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "label": {
+                      "type": "string"
+                    },
+                    "url": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "label",
+                    "url"
+                  ],
+                  "type": "object"
+                },
+                "body": {
+                  "type": "string"
+                },
+                "collapseKey": {
+                  "type": "string"
+                },
+                "createdAt": {},
+                "id": {
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                  "type": "string"
+                },
+                "importance": {
+                  "enum": [
+                    "info",
+                    "warning",
+                    "critical"
+                  ],
+                  "type": "string"
+                },
+                "isRead": {
+                  "type": "boolean"
+                },
+                "subjects": {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "id": {
+                        "maxLength": 255,
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "kind": {
+                        "maxLength": 200,
+                        "pattern": "^[a-z][a-z0-9_-]*\\.[a-z][a-z0-9_-]*$",
+                        "type": "string"
+                      },
+                      "name": {
+                        "maxLength": 1000,
+                        "type": "string"
+                      },
+                      "status": {
+                        "enum": [
+                          "healthy",
+                          "unhealthy",
+                          "degraded",
+                          "unknown"
+                        ],
+                        "type": "string"
+                      },
+                      "url": {
+                        "maxLength": 2000,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "id",
+                      "name"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "userId": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "userId",
+                "title",
+                "body",
+                "importance",
+                "isRead",
+                "createdAt"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "limit": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "offset": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "total": {
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "limit",
+          "offset"
+        ],
+        "type": "object"
+      }
+    },
+    "getRetentionSettings": {
+      "input": null,
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "retentionDays": {
+            "maximum": 365,
+            "minimum": 1,
+            "type": "number"
+          }
+        },
+        "required": [
+          "enabled",
+          "retentionDays"
+        ],
+        "type": "object"
+      }
+    },
+    "getTeamChannelAccess": {
+      "input": {
+        "properties": {
+          "teamId": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "teamId"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "canManage": {
+            "type": "boolean"
+          },
+          "canView": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "canManage",
+          "canView"
+        ],
+        "type": "object"
+      }
+    },
+    "getTeamFollowStates": {
+      "input": {
+        "properties": {
+          "items": {
+            "items": {
+              "properties": {
+                "environmentIds": {
+                  "items": {
+                    "maxLength": 200,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "maxItems": 50,
+                  "type": "array"
+                },
+                "parents": {
+                  "items": {
+                    "properties": {
+                      "resourceKey": {
+                        "maxLength": 200,
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "targetTypeId": {
+                        "maxLength": 200,
+                        "minLength": 1,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "targetTypeId",
+                      "resourceKey"
+                    ],
+                    "type": "object"
+                  },
+                  "maxItems": 200,
+                  "type": "array"
+                },
+                "resourceKey": {
+                  "maxLength": 200,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "targetTypeId": {
+                  "maxLength": 200,
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "targetTypeId",
+                "resourceKey"
+              ],
+              "type": "object"
+            },
+            "maxItems": 500,
+            "type": "array"
+          },
+          "teamId": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "teamId",
+          "items"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "alertTypes": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "alertTypeId": {
+                    "type": "string"
+                  },
+                  "state": {
+                    "enum": [
+                      "following",
+                      "muted",
+                      "off"
+                    ],
+                    "type": "string"
+                  },
+                  "via": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "label": {
+                        "type": "string"
+                      },
+                      "resourceKey": {
+                        "maxLength": 200,
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "targetTypeId": {
+                        "maxLength": 200,
+                        "minLength": 1,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "targetTypeId",
+                      "resourceKey",
+                      "label"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "alertTypeId",
+                  "state"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "direct": {
+              "anyOf": [
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "alertTypeIds": {
+                      "anyOf": [
+                        {
+                          "items": {
+                            "maxLength": 200,
+                            "minLength": 1,
+                            "type": "string"
+                          },
+                          "maxItems": 100,
+                          "type": "array"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "environmentIds": {
+                      "anyOf": [
+                        {
+                          "items": {
+                            "maxLength": 200,
+                            "minLength": 1,
+                            "type": "string"
+                          },
+                          "maxItems": 100,
+                          "minItems": 1,
+                          "type": "array"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "includeUnscoped": {
+                      "type": "boolean"
+                    },
+                    "minImportance": {
+                      "enum": [
+                        "info",
+                        "warning",
+                        "critical"
+                      ],
+                      "type": "string"
+                    },
+                    "mode": {
+                      "enum": [
+                        "follow",
+                        "mute"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "mode",
+                    "alertTypeIds",
+                    "minImportance"
+                  ],
+                  "type": "object"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "inheritedByEnvironment": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "alertTypes": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "alertTypeId": {
+                          "type": "string"
+                        },
+                        "state": {
+                          "enum": [
+                            "following",
+                            "muted",
+                            "off"
+                          ],
+                          "type": "string"
+                        },
+                        "via": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "label": {
+                              "type": "string"
+                            },
+                            "resourceKey": {
+                              "maxLength": 200,
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "targetTypeId": {
+                              "maxLength": 200,
+                              "minLength": 1,
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "targetTypeId",
+                            "resourceKey",
+                            "label"
+                          ],
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "alertTypeId",
+                        "state"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "environmentId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "environmentId",
+                  "alertTypes"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "resourceKey": {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            },
+            "targetTypeId": {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          "required": [
+            "targetTypeId",
+            "resourceKey",
+            "direct",
+            "alertTypes"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      }
+    },
+    "getUnreadCount": {
+      "input": null,
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "count": {
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "count"
+        ],
+        "type": "object"
+      }
+    },
+    "getUserDeliveryChannels": {
+      "input": null,
+      "operationType": "query",
+      "output": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "contactResolution": {
+              "additionalProperties": false,
+              "properties": {
+                "type": {
+                  "enum": [
+                    "auth-email",
+                    "auth-provider",
+                    "user-config",
+                    "oauth-link",
+                    "identity"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "type"
+              ],
+              "type": "object"
+            },
+            "displayName": {
+              "type": "string"
+            },
+            "enabled": {
+              "type": "boolean"
+            },
+            "icon": {
+              "type": "string"
+            },
+            "isConfigured": {
+              "type": "boolean"
+            },
+            "linkedAt": {},
+            "strategyId": {
+              "maxLength": 255,
+              "minLength": 1,
+              "type": "string"
+            },
+            "userConfig": {
+              "additionalProperties": {},
+              "propertyNames": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            "userConfigSchema": {
+              "additionalProperties": {},
+              "propertyNames": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            "userInstructions": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "strategyId",
+            "displayName",
+            "contactResolution",
+            "enabled",
+            "isConfigured"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      }
+    },
+    "inviteToChannel": {
+      "input": {
+        "properties": {
+          "strategyId": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "strategyId"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "invited": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "invited"
+        ],
+        "type": "object"
+      }
+    },
+    "listAlertTypes": {
+      "input": null,
+      "operationType": "query",
+      "output": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "aboutTargetTypeIds": {
+              "items": {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              "maxItems": 50,
+              "type": "array"
+            },
+            "alertTypeId": {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            },
+            "followableOn": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "iconName": {
+              "maxLength": 100,
+              "type": "string"
+            },
+            "localId": {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            },
+            "ownerPlugin": {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            },
+            "readRuleIds": {
+              "items": {
+                "maxLength": 300,
+                "minLength": 1,
+                "type": "string"
+              },
+              "maxItems": 20,
+              "type": "array"
+            },
+            "replacesSpecLocalIds": {
+              "items": {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              "maxItems": 50,
+              "type": "array"
+            }
+          },
+          "required": [
+            "alertTypeId",
+            "ownerPlugin",
+            "localId",
+            "title",
+            "description",
+            "aboutTargetTypeIds",
+            "followableOn"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      }
+    },
+    "listChannelIdentities": {
+      "input": {
+        "properties": {
+          "strategyId": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "strategyId"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "identities": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "address": {},
+                "userId": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "userId",
+                "address"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "identities"
+        ],
+        "type": "object"
+      }
+    },
+    "listMyChatAccounts": {
+      "input": null,
+      "operationType": "query",
+      "output": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "channelName": {
+              "type": "string"
+            },
+            "displayName": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "externalUserId": {
+              "type": "string"
+            },
+            "linkedAt": {},
+            "strategyId": {
+              "maxLength": 255,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          "required": [
+            "strategyId",
+            "channelName",
+            "externalUserId",
+            "displayName",
+            "linkedAt"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      }
+    },
+    "listMyFollows": {
+      "input": null,
+      "operationType": "query",
+      "output": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "alertTypeIds": {
+              "anyOf": [
+                {
+                  "items": {
+                    "maxLength": 200,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "maxItems": 100,
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "environmentIds": {
+              "anyOf": [
+                {
+                  "items": {
+                    "maxLength": 200,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "maxItems": 100,
+                  "minItems": 1,
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "href": {
+              "type": "string"
+            },
+            "includeUnscoped": {
+              "type": "boolean"
+            },
+            "label": {
+              "type": "string"
+            },
+            "minImportance": {
+              "enum": [
+                "info",
+                "warning",
+                "critical"
+              ],
+              "type": "string"
+            },
+            "mode": {
+              "enum": [
+                "follow",
+                "mute"
+              ],
+              "type": "string"
+            },
+            "resourceKey": {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            },
+            "targetLabel": {
+              "type": "string"
+            },
+            "targetTypeId": {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            },
+            "updatedAt": {}
+          },
+          "required": [
+            "targetTypeId",
+            "resourceKey",
+            "mode",
+            "alertTypeIds",
+            "minImportance",
+            "label",
+            "targetLabel",
+            "updatedAt"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      }
+    },
+    "listNotificationResources": {
+      "input": {
+        "properties": {
+          "targetTypeId": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "targetTypeId"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "displayLabel": {
+              "maxLength": 500,
+              "type": "string"
+            },
+            "resourceKey": {
+              "maxLength": 500,
+              "type": "string"
+            }
+          },
+          "required": [
+            "resourceKey",
+            "displayLabel"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      }
+    },
+    "listNotificationTargets": {
+      "input": null,
+      "operationType": "query",
+      "output": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "ownerPlugin": {
+              "maxLength": 200,
+              "type": "string"
+            },
+            "parentTargetTypeId": {
+              "maxLength": 255,
+              "minLength": 1,
+              "type": "string"
+            },
+            "resourceKind": {
+              "maxLength": 200,
+              "type": "string"
+            },
+            "targetTypeId": {
+              "maxLength": 255,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          "required": [
+            "targetTypeId",
+            "ownerPlugin",
+            "resourceKind"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      }
+    },
+    "listTeamChannelStrategies": {
+      "input": {
+        "properties": {
+          "teamId": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "teamId"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "addressSchema": {
+              "additionalProperties": {},
+              "propertyNames": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            "displayName": {
+              "type": "string"
+            },
+            "icon": {
+              "type": "string"
+            },
+            "instructions": {
+              "type": "string"
+            },
+            "qualifiedId": {
+              "maxLength": 255,
+              "minLength": 1,
+              "type": "string"
+            },
+            "supportsSearch": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "qualifiedId",
+            "displayName",
+            "addressSchema",
+            "supportsSearch"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      }
+    },
+    "listTeamChannels": {
+      "input": {
+        "properties": {
+          "teamId": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "teamId"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "address": {
+              "additionalProperties": {},
+              "propertyNames": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            "createdAt": {},
+            "destination": {
+              "type": "string"
+            },
+            "enabled": {
+              "type": "boolean"
+            },
+            "id": {
+              "type": "string"
+            },
+            "lastDeliveredAt": {},
+            "lastError": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "pendingCount": {
+              "maximum": 9007199254740991,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "schedule": {
+              "additionalProperties": false,
+              "properties": {
+                "dailyAt": {
+                  "maxLength": 5,
+                  "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+                  "type": "string"
+                },
+                "mode": {
+                  "enum": [
+                    "instant",
+                    "hourly",
+                    "daily"
+                  ],
+                  "type": "string"
+                },
+                "quietHours": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "criticalBypass": {
+                      "type": "boolean"
+                    },
+                    "enabled": {
+                      "type": "boolean"
+                    },
+                    "end": {
+                      "maxLength": 5,
+                      "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+                      "type": "string"
+                    },
+                    "start": {
+                      "maxLength": 5,
+                      "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+                      "type": "string"
+                    },
+                    "timeZone": {
+                      "maxLength": 64,
+                      "minLength": 1,
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "enabled",
+                    "timeZone",
+                    "start",
+                    "end",
+                    "criticalBypass"
+                  ],
+                  "type": "object"
+                }
+              },
+              "required": [
+                "mode",
+                "dailyAt",
+                "quietHours"
+              ],
+              "type": "object"
+            },
+            "strategyAvailable": {
+              "type": "boolean"
+            },
+            "strategyDisplayName": {
+              "type": "string"
+            },
+            "strategyQualifiedId": {
+              "type": "string"
+            },
+            "teamId": {
+              "type": "string"
+            },
+            "verified": {
+              "type": "boolean"
+            },
+            "verifiedAt": {}
+          },
+          "required": [
+            "id",
+            "teamId",
+            "strategyQualifiedId",
+            "strategyDisplayName",
+            "name",
+            "destination",
+            "enabled",
+            "verified",
+            "createdAt",
+            "strategyAvailable",
+            "schedule",
+            "pendingCount",
+            "address"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      }
+    },
+    "listTeamFollows": {
+      "input": {
+        "properties": {
+          "teamId": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "teamId"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "alertTypeIds": {
+              "anyOf": [
+                {
+                  "items": {
+                    "maxLength": 200,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "maxItems": 100,
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "environmentIds": {
+              "anyOf": [
+                {
+                  "items": {
+                    "maxLength": 200,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "maxItems": 100,
+                  "minItems": 1,
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "href": {
+              "type": "string"
+            },
+            "includeUnscoped": {
+              "type": "boolean"
+            },
+            "label": {
+              "type": "string"
+            },
+            "minImportance": {
+              "enum": [
+                "info",
+                "warning",
+                "critical"
+              ],
+              "type": "string"
+            },
+            "mode": {
+              "enum": [
+                "follow",
+                "mute"
+              ],
+              "type": "string"
+            },
+            "resourceKey": {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            },
+            "targetLabel": {
+              "type": "string"
+            },
+            "targetTypeId": {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            },
+            "updatedAt": {}
+          },
+          "required": [
+            "targetTypeId",
+            "resourceKey",
+            "mode",
+            "alertTypeIds",
+            "minImportance",
+            "label",
+            "targetLabel",
+            "updatedAt"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      }
+    },
+    "markAsRead": {
+      "input": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          },
+          "threadKey": {
+            "maxLength": 300,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {}
+    },
+    "notifyFollowers": {
+      "input": {
+        "properties": {
+          "about": {
+            "items": {
+              "properties": {
+                "parents": {
+                  "items": {
+                    "properties": {
+                      "resourceKey": {
+                        "maxLength": 200,
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "targetTypeId": {
+                        "maxLength": 200,
+                        "minLength": 1,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "targetTypeId",
+                      "resourceKey"
+                    ],
+                    "type": "object"
+                  },
+                  "maxItems": 200,
+                  "type": "array"
+                },
+                "resourceKey": {
+                  "maxLength": 200,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "targetTypeId": {
+                  "maxLength": 200,
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "targetTypeId",
+                "resourceKey"
+              ],
+              "type": "object"
+            },
+            "maxItems": 1000,
+            "type": "array"
+          },
+          "acknowledge": {
+            "properties": {
+              "actionId": {
+                "maxLength": 100,
+                "minLength": 1,
+                "type": "string"
+              },
+              "params": {
+                "additionalProperties": {},
+                "propertyNames": {
+                  "type": "string"
+                },
+                "type": "object"
+              }
+            },
+            "required": [
+              "actionId",
+              "params"
+            ],
+            "type": "object"
+          },
+          "action": {
+            "properties": {
+              "label": {
+                "maxLength": 100,
+                "minLength": 1,
+                "type": "string"
+              },
+              "url": {
+                "maxLength": 2000,
+                "minLength": 1,
+                "type": "string"
+              }
+            },
+            "required": [
+              "label",
+              "url"
+            ],
+            "type": "object"
+          },
+          "alertTypeId": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          },
+          "body": {
+            "maxLength": 20000,
+            "type": "string"
+          },
+          "collapseKey": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "defaultFollowerUserIds": {
+            "items": {
+              "maxLength": 255,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 1000,
+            "type": "array"
+          },
+          "excludeUserIds": {
+            "items": {
+              "maxLength": 255,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 10000,
+            "type": "array"
+          },
+          "fields": {
+            "items": {
+              "properties": {
+                "inline": {
+                  "type": "boolean"
+                },
+                "name": {
+                  "maxLength": 100,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "value": {
+                  "maxLength": 1000,
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "name",
+                "value"
+              ],
+              "type": "object"
+            },
+            "maxItems": 10,
+            "type": "array"
+          },
+          "idempotencyKey": {
+            "maxLength": 300,
+            "minLength": 1,
+            "type": "string"
+          },
+          "imageUrl": {
+            "format": "uri",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "importance": {
+            "enum": [
+              "info",
+              "warning",
+              "critical"
+            ],
+            "type": "string"
+          },
+          "originEnvironmentId": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          },
+          "subjects": {
+            "items": {
+              "properties": {
+                "id": {
+                  "maxLength": 255,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "kind": {
+                  "maxLength": 200,
+                  "pattern": "^[a-z][a-z0-9_-]*\\.[a-z][a-z0-9_-]*$",
+                  "type": "string"
+                },
+                "name": {
+                  "maxLength": 1000,
+                  "type": "string"
+                },
+                "status": {
+                  "enum": [
+                    "healthy",
+                    "unhealthy",
+                    "degraded",
+                    "unknown"
+                  ],
+                  "type": "string"
+                },
+                "url": {
+                  "maxLength": 2000,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "kind",
+                "id",
+                "name"
+              ],
+              "type": "object"
+            },
+            "maxItems": 500,
+            "minItems": 1,
+            "type": "array"
+          },
+          "thread": {
+            "properties": {
+              "event": {
+                "enum": [
+                  "start",
+                  "update",
+                  "resolve"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "event"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "alertTypeId",
+          "about",
+          "title",
+          "body",
+          "subjects"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "notifiedCount": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "notifiedCount"
+        ],
+        "type": "object"
+      }
+    },
+    "registerAlertType": {
+      "input": {
+        "properties": {
+          "aboutTargetTypeIds": {
+            "items": {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 50,
+            "type": "array"
+          },
+          "alertTypeId": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "iconName": {
+            "maxLength": 100,
+            "type": "string"
+          },
+          "localId": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "ownerPlugin": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "readRuleIds": {
+            "items": {
+              "maxLength": 300,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 20,
+            "type": "array"
+          },
+          "replacesSpecLocalIds": {
+            "items": {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 50,
+            "type": "array"
+          }
+        },
+        "required": [
+          "alertTypeId",
+          "ownerPlugin",
+          "localId",
+          "title",
+          "description",
+          "aboutTargetTypeIds"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "success": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "success"
+        ],
+        "type": "object"
+      }
+    },
+    "registerNotificationTarget": {
+      "input": {
+        "properties": {
+          "ownerPlugin": {
+            "maxLength": 200,
+            "type": "string"
+          },
+          "parentTargetTypeId": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          },
+          "resourceKind": {
+            "maxLength": 200,
+            "type": "string"
+          },
+          "targetTypeId": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "targetTypeId",
+          "ownerPlugin",
+          "resourceKind"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "success": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "success"
+        ],
+        "type": "object"
+      }
+    },
+    "removeNotificationResource": {
+      "input": {
+        "properties": {
+          "resourceKey": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          },
+          "targetTypeId": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "targetTypeId",
+          "resourceKey"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "removedFollows": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "removedFollows"
+        ],
+        "type": "object"
+      }
+    },
+    "respondToChannelIdentitySuggestion": {
+      "input": {
+        "properties": {
+          "response": {
+            "enum": [
+              "turn-on",
+              "not-me",
+              "later"
+            ],
+            "type": "string"
+          },
+          "strategyId": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "strategyId",
+          "response"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "status": {
+            "enum": [
+              "connected",
+              "dismissed",
+              "snoozed",
+              "needs-code",
+              "no-suggestion"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "type": "object"
+      }
+    },
+    "searchTeamDestinations": {
+      "input": {
+        "properties": {
+          "query": {
+            "maxLength": 200,
+            "type": "string"
+          },
+          "strategyQualifiedId": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          },
+          "teamId": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "teamId",
+          "strategyQualifiedId"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "address": {
+              "additionalProperties": {},
+              "propertyNames": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            "label": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "address",
+            "label"
+          ],
+          "type": "object"
+        },
+        "type": "array"
+      }
+    },
+    "sendRawEmail": {
+      "input": {
+        "properties": {
+          "body": {
+            "maxLength": 100000,
+            "type": "string"
+          },
+          "importance": {
+            "enum": [
+              "info",
+              "warning",
+              "critical"
+            ],
+            "type": "string"
+          },
+          "subject": {
+            "maxLength": 300,
+            "minLength": 1,
+            "type": "string"
+          },
+          "to": {
+            "format": "email",
+            "maxLength": 320,
+            "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$",
+            "type": "string"
+          },
+          "unsubscribeUrl": {
+            "format": "uri",
+            "maxLength": 2000,
+            "type": "string"
+          }
+        },
+        "required": [
+          "to",
+          "subject",
+          "body",
+          "unsubscribeUrl"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "deliveredCount": {
+            "type": "number"
+          },
+          "results": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "error": {
+                  "type": "string"
+                },
+                "strategyId": {
+                  "maxLength": 255,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "success": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "strategyId",
+                "success"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "deliveredCount",
+          "results"
+        ],
+        "type": "object"
+      }
+    },
+    "sendTeamChannelCode": {
+      "input": {
+        "properties": {
+          "id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "challengeId": {
+                "type": "string"
+              },
+              "expiresAt": {},
+              "status": {
+                "const": "sent",
+                "type": "string"
+              }
+            },
+            "required": [
+              "status",
+              "challengeId",
+              "expiresAt"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "retryAfterMs": {
+                "type": "number"
+              },
+              "status": {
+                "const": "rate-limited",
+                "type": "string"
+              }
+            },
+            "required": [
+              "status",
+              "retryAfterMs"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "error": {
+                "type": "string"
+              },
+              "status": {
+                "const": "failed",
+                "type": "string"
+              }
+            },
+            "required": [
+              "status",
+              "error"
+            ],
+            "type": "object"
+          }
+        ]
+      }
+    },
+    "sendTestNotification": {
+      "input": {
+        "properties": {
+          "strategyId": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "strategyId"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "error": {
+            "type": "string"
+          },
+          "success": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "success"
+        ],
+        "type": "object"
+      }
+    },
+    "sendTransactional": {
+      "input": {
+        "properties": {
+          "notification": {
+            "properties": {
+              "action": {
+                "properties": {
+                  "label": {
+                    "maxLength": 100,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "url": {
+                    "maxLength": 2000,
+                    "minLength": 1,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "label",
+                  "url"
+                ],
+                "type": "object"
+              },
+              "body": {
+                "maxLength": 20000,
+                "type": "string"
+              },
+              "importance": {
+                "enum": [
+                  "info",
+                  "warning",
+                  "critical"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "title",
+              "body"
+            ],
+            "type": "object"
+          },
+          "userId": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "userId",
+          "notification"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "deliveredCount": {
+            "type": "number"
+          },
+          "results": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "error": {
+                  "type": "string"
+                },
+                "strategyId": {
+                  "maxLength": 255,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "success": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "strategyId",
+                "success"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "deliveredCount",
+          "results"
+        ],
+        "type": "object"
+      }
+    },
+    "setFollow": {
+      "input": {
+        "properties": {
+          "label": {
+            "maxLength": 200,
+            "type": "string"
+          },
+          "resourceKey": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "setting": {
+            "properties": {
+              "alertTypeIds": {
+                "anyOf": [
+                  {
+                    "items": {
+                      "maxLength": 200,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "maxItems": 100,
+                    "type": "array"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "environmentIds": {
+                "anyOf": [
+                  {
+                    "items": {
+                      "maxLength": 200,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "maxItems": 100,
+                    "minItems": 1,
+                    "type": "array"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "includeUnscoped": {
+                "type": "boolean"
+              },
+              "minImportance": {
+                "enum": [
+                  "info",
+                  "warning",
+                  "critical"
+                ],
+                "type": "string"
+              },
+              "mode": {
+                "enum": [
+                  "follow",
+                  "mute"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "mode",
+              "alertTypeIds",
+              "minImportance"
+            ],
+            "type": "object"
+          },
+          "targetTypeId": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "targetTypeId",
+          "resourceKey",
+          "setting"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {}
+    },
+    "setMyDeliverySchedule": {
+      "input": {
+        "properties": {
+          "channels": {
+            "items": {
+              "properties": {
+                "dailyAt": {
+                  "maxLength": 5,
+                  "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+                  "type": "string"
+                },
+                "mode": {
+                  "enum": [
+                    "instant",
+                    "hourly",
+                    "daily"
+                  ],
+                  "type": "string"
+                },
+                "respectQuietHours": {
+                  "type": "boolean"
+                },
+                "strategyId": {
+                  "maxLength": 255,
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "strategyId",
+                "mode",
+                "dailyAt",
+                "respectQuietHours"
+              ],
+              "type": "object"
+            },
+            "maxItems": 100,
+            "type": "array"
+          },
+          "quietHours": {
+            "properties": {
+              "criticalBypass": {
+                "type": "boolean"
+              },
+              "enabled": {
+                "type": "boolean"
+              },
+              "end": {
+                "maxLength": 5,
+                "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+                "type": "string"
+              },
+              "start": {
+                "maxLength": 5,
+                "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+                "type": "string"
+              },
+              "timeZone": {
+                "maxLength": 64,
+                "minLength": 1,
+                "type": "string"
+              }
+            },
+            "required": [
+              "enabled",
+              "timeZone",
+              "start",
+              "end",
+              "criticalBypass"
+            ],
+            "type": "object"
+          }
+        },
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "channels": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "dailyAt": {
+                  "maxLength": 5,
+                  "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+                  "type": "string"
+                },
+                "displayName": {
+                  "type": "string"
+                },
+                "mode": {
+                  "enum": [
+                    "instant",
+                    "hourly",
+                    "daily"
+                  ],
+                  "type": "string"
+                },
+                "pendingCount": {
+                  "maximum": 9007199254740991,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "respectQuietHours": {
+                  "type": "boolean"
+                },
+                "strategyId": {
+                  "maxLength": 255,
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "strategyId",
+                "mode",
+                "dailyAt",
+                "respectQuietHours",
+                "displayName",
+                "pendingCount"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "quietHours": {
+            "additionalProperties": false,
+            "properties": {
+              "criticalBypass": {
+                "type": "boolean"
+              },
+              "enabled": {
+                "type": "boolean"
+              },
+              "end": {
+                "maxLength": 5,
+                "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+                "type": "string"
+              },
+              "start": {
+                "maxLength": 5,
+                "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+                "type": "string"
+              },
+              "timeZone": {
+                "maxLength": 64,
+                "minLength": 1,
+                "type": "string"
+              }
+            },
+            "required": [
+              "enabled",
+              "timeZone",
+              "start",
+              "end",
+              "criticalBypass"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "quietHours",
+          "channels"
+        ],
+        "type": "object"
+      }
+    },
+    "setNotificationResourceParents": {
+      "input": {
+        "properties": {
+          "childResourceKey": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          },
+          "childTargetTypeId": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          },
+          "parents": {
+            "items": {
+              "properties": {
+                "parentResourceKey": {
+                  "maxLength": 255,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "parentTargetTypeId": {
+                  "maxLength": 255,
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "parentTargetTypeId",
+                "parentResourceKey"
+              ],
+              "type": "object"
+            },
+            "maxItems": 100,
+            "type": "array"
+          }
+        },
+        "required": [
+          "childTargetTypeId",
+          "childResourceKey",
+          "parents"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "success": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "success"
+        ],
+        "type": "object"
+      }
+    },
+    "setRetentionSettings": {
+      "input": {
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "retentionDays": {
+            "maximum": 365,
+            "minimum": 1,
+            "type": "number"
+          }
+        },
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "retentionDays": {
+            "maximum": 365,
+            "minimum": 1,
+            "type": "number"
+          }
+        },
+        "required": [
+          "enabled",
+          "retentionDays"
+        ],
+        "type": "object"
+      }
+    },
+    "setTeamFollow": {
+      "input": {
+        "properties": {
+          "label": {
+            "maxLength": 200,
+            "type": "string"
+          },
+          "resourceKey": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "setting": {
+            "properties": {
+              "alertTypeIds": {
+                "anyOf": [
+                  {
+                    "items": {
+                      "maxLength": 200,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "maxItems": 100,
+                    "type": "array"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "environmentIds": {
+                "anyOf": [
+                  {
+                    "items": {
+                      "maxLength": 200,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "maxItems": 100,
+                    "minItems": 1,
+                    "type": "array"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "includeUnscoped": {
+                "type": "boolean"
+              },
+              "minImportance": {
+                "enum": [
+                  "info",
+                  "warning",
+                  "critical"
+                ],
+                "type": "string"
+              },
+              "mode": {
+                "enum": [
+                  "follow",
+                  "mute"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "mode",
+              "alertTypeIds",
+              "minImportance"
+            ],
+            "type": "object"
+          },
+          "targetTypeId": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "teamId": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "targetTypeId",
+          "resourceKey",
+          "teamId",
+          "setting"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {}
+    },
+    "setUserDeliveryPreference": {
+      "input": {
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "strategyId": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          },
+          "userConfig": {
+            "additionalProperties": {},
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          }
+        },
+        "required": [
+          "strategyId",
+          "enabled"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {}
+    },
+    "startChannelIdentityCode": {
+      "input": {
+        "properties": {
+          "input": {
+            "maxLength": 500,
+            "minLength": 1,
+            "type": "string"
+          },
+          "strategyId": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "strategyId"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "challengeId": {
+                "maxLength": 255,
+                "minLength": 1,
+                "type": "string"
+              },
+              "expiresAt": {},
+              "sentTo": {
+                "type": "string"
+              },
+              "status": {
+                "const": "sent",
+                "type": "string"
+              }
+            },
+            "required": [
+              "status",
+              "challengeId",
+              "sentTo",
+              "expiresAt"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "retryAfterMs": {
+                "type": "number"
+              },
+              "status": {
+                "const": "rate-limited",
+                "type": "string"
+              }
+            },
+            "required": [
+              "status",
+              "retryAfterMs"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "message": {
+                "type": "string"
+              },
+              "status": {
+                "const": "not-found",
+                "type": "string"
+              }
+            },
+            "required": [
+              "status",
+              "message"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "message": {
+                "type": "string"
+              },
+              "status": {
+                "const": "invalid-input",
+                "type": "string"
+              }
+            },
+            "required": [
+              "status",
+              "message"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "message": {
+                "type": "string"
+              },
+              "status": {
+                "const": "taken",
+                "type": "string"
+              }
+            },
+            "required": [
+              "status",
+              "message"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "message": {
+                "type": "string"
+              },
+              "status": {
+                "const": "send-failed",
+                "type": "string"
+              }
+            },
+            "required": [
+              "status",
+              "message"
+            ],
+            "type": "object"
+          }
+        ]
+      }
+    },
+    "startChannelIdentitySignIn": {
+      "input": {
+        "properties": {
+          "returnUrl": {
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "strategyId": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "strategyId"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "authUrl": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "authUrl"
+        ],
+        "type": "object"
+      }
+    },
+    "startChannelIdentitySignInTest": {
+      "input": {
+        "properties": {
+          "returnUrl": {
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "strategyId": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "strategyId"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "authUrl": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "authUrl"
+        ],
+        "type": "object"
+      }
+    },
+    "syncChannelDirectory": {
+      "input": {
+        "properties": {
+          "strategyId": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "strategyId"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "queued": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "queued"
+        ],
+        "type": "object"
+      }
+    },
+    "unfollow": {
+      "input": {
+        "properties": {
+          "resourceKey": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "targetTypeId": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "targetTypeId",
+          "resourceKey"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {}
+    },
+    "unfollowTeam": {
+      "input": {
+        "properties": {
+          "resourceKey": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "targetTypeId": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "teamId": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "targetTypeId",
+          "resourceKey",
+          "teamId"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {}
+    },
+    "unlinkDeliveryChannel": {
+      "input": {
+        "properties": {
+          "strategyId": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "strategyId"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {}
+    },
+    "unlinkMyChatAccount": {
+      "input": {
+        "properties": {
+          "externalUserId": {
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "strategyId": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "strategyId",
+          "externalUserId"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {}
+    },
+    "updateChannelIdentitySettings": {
+      "input": {
+        "properties": {
+          "discovery": {
+            "properties": {
+              "directoryField": {
+                "maxLength": 300,
+                "minLength": 1,
+                "type": "string"
+              },
+              "mode": {
+                "enum": [
+                  "off",
+                  "email",
+                  "account"
+                ],
+                "type": "string"
+              },
+              "providerId": {
+                "maxLength": 100,
+                "minLength": 1,
+                "type": "string"
+              },
+              "vouch": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "mode"
+            ],
+            "type": "object"
+          },
+          "strategyId": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "strategyId",
+          "discovery"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {}
+    },
+    "updateDeliveryStrategy": {
+      "input": {
+        "properties": {
+          "config": {
+            "additionalProperties": {},
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "layoutConfig": {
+            "additionalProperties": {},
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "strategyId": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "strategyId",
+          "enabled"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {}
+    },
+    "updateTeamChannel": {
+      "input": {
+        "properties": {
+          "address": {
+            "additionalProperties": {},
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "id": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          },
+          "schedule": {
+            "properties": {
+              "dailyAt": {
+                "maxLength": 5,
+                "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+                "type": "string"
+              },
+              "mode": {
+                "enum": [
+                  "instant",
+                  "hourly",
+                  "daily"
+                ],
+                "type": "string"
+              },
+              "quietHours": {
+                "properties": {
+                  "criticalBypass": {
+                    "type": "boolean"
+                  },
+                  "enabled": {
+                    "type": "boolean"
+                  },
+                  "end": {
+                    "maxLength": 5,
+                    "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+                    "type": "string"
+                  },
+                  "start": {
+                    "maxLength": 5,
+                    "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+                    "type": "string"
+                  },
+                  "timeZone": {
+                    "maxLength": 64,
+                    "minLength": 1,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "enabled",
+                  "timeZone",
+                  "start",
+                  "end",
+                  "criticalBypass"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "mode",
+              "dailyAt",
+              "quietHours"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "oneOf": [
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "challengeId": {
+                    "type": "string"
+                  },
+                  "expiresAt": {},
+                  "status": {
+                    "const": "sent",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "status",
+                  "challengeId",
+                  "expiresAt"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "retryAfterMs": {
+                    "type": "number"
+                  },
+                  "status": {
+                    "const": "rate-limited",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "status",
+                  "retryAfterMs"
+                ],
+                "type": "object"
+              },
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "error": {
+                    "type": "string"
+                  },
+                  "status": {
+                    "const": "failed",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "status",
+                  "error"
+                ],
+                "type": "object"
+              }
+            ]
+          }
+        },
+        "type": "object"
+      }
+    },
+    "upsertNotificationResource": {
+      "input": {
+        "properties": {
+          "resource": {
+            "properties": {
+              "displayLabel": {
+                "maxLength": 500,
+                "type": "string"
+              },
+              "resourceKey": {
+                "maxLength": 500,
+                "type": "string"
+              }
+            },
+            "required": [
+              "resourceKey",
+              "displayLabel"
+            ],
+            "type": "object"
+          },
+          "targetTypeId": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "targetTypeId",
+          "resource"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "success": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "success"
+        ],
+        "type": "object"
+      }
+    },
+    "upsertNotificationResources": {
+      "input": {
+        "properties": {
+          "resources": {
+            "items": {
+              "properties": {
+                "displayLabel": {
+                  "maxLength": 500,
+                  "type": "string"
+                },
+                "resourceKey": {
+                  "maxLength": 500,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "resourceKey",
+                "displayLabel"
+              ],
+              "type": "object"
+            },
+            "maxItems": 1000,
+            "type": "array"
+          },
+          "targetTypeId": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "targetTypeId",
+          "resources"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "upserted": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "upserted"
+        ],
+        "type": "object"
+      }
+    },
+    "vouchChannelIdentity": {
+      "input": {
+        "properties": {
+          "address": {},
+          "matchedBy": {
+            "maxLength": 500,
+            "type": "string"
+          },
+          "strategyId": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          },
+          "userId": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "strategyId",
+          "userId",
+          "address"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "ok",
+          "reason"
+        ],
+        "type": "object"
+      }
+    }
+  },
+  "version": 1
+}

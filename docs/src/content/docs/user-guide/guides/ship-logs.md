@@ -7,7 +7,7 @@ This guide takes you from nothing to logs flowing into a Checkstack log stream. 
 
 ## 1. Create a stream
 
-Sign in as a user who can manage log streams (the `logstream.stream.manage` access rule, held by team owners of the stream and by global stream managers). Open **Telemetry > Log Streams** in the sidebar and create a stream. Give it a name; you can leave the sampling and retention settings on their defaults and change them later.
+Sign in as a user who can manage log streams (the `logstream.stream.manage` access rule, held by team owners of the stream and by global stream managers). Open **Settings > Organization > Telemetry > Log streams** (`/settings/telemetry/log-streams`) and click **New stream**. Give it a name; you can leave the sampling and retention settings on their defaults and change them later.
 
 ## 2. Add a push source
 
@@ -209,4 +209,4 @@ token belongs to. Confirm ingestion the same way as step 5, on the stream's
 
 ## Next steps
 
-With logs flowing, attach a **Log Stream** health check to a system and assert on the stream's metrics. See [Log health checks](/checkstack/user-guide/concepts/log-streams/#log-health-checks) for the collectors and example assertions, including how to alert when a stream goes silent.
+With logs flowing, attach a **Log stream** health check to a system and assert on the stream's metrics. See [Log health checks](/checkstack/user-guide/concepts/log-streams/#log-health-checks) for the collectors and example assertions, including how to alert when a stream goes silent.

@@ -24,7 +24,7 @@ export const TIMELINE_RAIL_LEFT = "left-4";
 
 export interface TimelineDotProps {
   /**
-   * Tone classes for the dot - typically `pillToneStyles[tone].dot`. Positioning
+   * Tone classes for the dot - typically `statusKindStyles[kind].fill`. Positioning
    * and sizing are owned by this component; pass colour only.
    */
   className?: string;
@@ -46,7 +46,7 @@ export function TimelineDot({
   const size = children ? "size-6" : "size-3";
   return (
     <span
-      className={`absolute top-0.5 -translate-x-1/2 inline-flex items-center justify-center rounded-full border-2 border-background ${TIMELINE_RAIL_LEFT} ${size} ${className}`}
+      className={`absolute top-0.5 -translate-x-1/2 inline-flex items-center justify-center rounded-sm border-2 border-background ${TIMELINE_RAIL_LEFT} ${size} ${className}`}
     >
       {children}
     </span>
@@ -222,7 +222,7 @@ export interface StatusUpdateTimelineProps<
    * Optional per-item rail dot.
    *
    * The owning plugin decides WHICH dimension gets the hue - see the "at most
-   * one coloured dimension per row" rule in `status-tone.ts`. A domain with
+   * one coloured dimension per row" rule on `StatusPill`. A domain with
    * both an urgency and a lifecycle (incidents) colours the URGENCY here;
    * a domain with only a lifecycle (maintenance) colours that. Build the dot
    * with {@link TimelineDot} so it stays centred on the rail.
@@ -370,8 +370,8 @@ function StatusUpdateTimelineItem<
     <div
       className={
         showTimeline
-          ? "p-4 rounded-lg border border-border bg-muted/20"
-          : "p-3 bg-muted/20 rounded-lg border text-sm"
+          ? "p-4 rounded-lg border border-border bg-card"
+          : "p-3 bg-card rounded-lg border border-border text-sm"
       }
     >
       <div className="flex items-start justify-between gap-2 mb-2">
@@ -439,7 +439,7 @@ function StatusUpdateTimelineItem<
       </div>
 
       {hasHistory && historyOpen && (
-        <div className="mt-3 space-y-2 border-t border-border/60 pt-3">
+        <div className="mt-3 space-y-2 border-t border-border pt-3">
           <p className="text-xs font-medium text-muted-foreground">
             Edit history
           </p>
@@ -448,7 +448,7 @@ function StatusUpdateTimelineItem<
           {history.toReversed().map((snapshot, index) => (
             <div
               key={index}
-              className="rounded-md border border-border/60 bg-background/40 p-2 text-xs"
+              className="rounded-md border border-border bg-surface-inset p-2 text-xs"
             >
               <div className="mb-1 flex flex-wrap items-center gap-1.5 text-muted-foreground">
                 <span>

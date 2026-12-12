@@ -1,6 +1,6 @@
 ---
 title: "Entity state machine"
-description: "Expose a plugin's domain state as a reactive entity with defineEntity, the non-reactive escape hatch, cross-plugin change subscriptions, and change derivers."
+description: "Expose a plugin's domain state as a reactive entity with defineEntity, the non-reactive escape hatch, cross-plugin change subscriptions, and entity-driven triggers."
 ---
 
 The entity state machine is the framework primitive every plugin uses to make its domain state reactive. `defineEntity` is a reactive WRAPPER: it owns NO current-state storage of its own. Each plugin keeps its state where it already lives (its own table, an in-memory map, or a computed aggregate) and supplies a `read` accessor; every reactive-state write goes through the single `handle.mutate` entry point, which snapshots the previous state via `read`, runs the plugin's own write, and records the change. One `defineEntity` declaration replaces an ad-hoc change hook, a current-state query helper, and the since/duration bookkeeping that domains used to reimplement on their own - without duplicating the state itself. The automation engine consumes the resulting reactive surface for trigger routing, condition scope, and reactive waits, so state declared this way is automatically visible to automations and state declared off-pattern is structurally invisible to them. This page is the plugin-author guide; for the queue/wake machinery the change events drive, see [the reactive dispatch pipeline](/checkstack/developer-guide/backend/automations/reactive-dispatch/).
@@ -15,8 +15,8 @@ The framework NEVER owns a plugin's current state. There is no framework-managed
 
 A kind's `read` resolves one of two ways, both plugin-backed:
 
-- **Plugin-table-backed** - the reactive subset is projected straight off the plugin's own table(s). Incident, maintenance, catalog (system + group), and dependency all read this way.
-- **Compute-on-read** - the reactive subset has no stored status row at all; it is derived on demand from the plugin's own durable data. The per-system `health` aggregate, the `slo` budget/streak view, and `satellite-connection` (status computed from `last_heartbeat_at`) compute this way, so there is no second materialized copy to drift from the source or get stuck after a pod crash.
+- **Plugin-table-backed** - the reactive subset is projected straight off the plugin's own table(s). Incident, maintenance, catalog (system + group), dependency and anomaly all read this way.
+- **Compute-on-read** - the reactive subset has no stored status row at all; it is derived on demand from the plugin's own durable data. The per-system `health` aggregate and `satellite-connection` (status computed from `last_heartbeat_at`) compute this way, so there is no second materialized copy to drift from the source or get stuck after a pod crash. The `slo` view reads its streak tables plus a published budget (see below).
 
 ## When to use defineEntity vs the escape hatch
 
@@ -41,20 +41,22 @@ entity.declareNonReactiveState({
 ```
 
 > [!NOTE]
-> The declaration is consumed by the `no-unmanaged-entity-state` lint rule, which flags `createHook`-based change-ish emits and direct writes to a migrated domain's former state column. Declaring the table suppresses the false positive. The lint rule informs at the project's chosen severity; it is not escalated to an error.
+> The declaration is consumed by the `no-unmanaged-entity-state` lint rule, which flags `defineHook`-based change-ish emits and direct writes to a migrated domain's former state column. Declaring the table suppresses the false positive. The lint rule informs at the project's chosen severity; it is not escalated to an error.
 
 ## Defining an entity
 
-Resolve the `automation.entity` extension point and call `defineEntity` with a globally-unique `kind`, a zod object describing the reactive state, and the required `read` accessor that points at wherever the plugin already keeps that state. The zod schema is the single source of truth for typing, validation, scope projection, and the change-event shape, so it MUST be a `z.object`. The call returns a typed `EntityHandle` you keep on your service and mutate through.
+Declare the entity type once with `defineEntityType({ kind, state })`: a globally-unique, branded `kind` (`entityKind("incident")`) and a zod object describing the reactive state. Then resolve the `automation.entity` extension point and call `defineEntity` with that type and the required `read` accessor that points at wherever the plugin already keeps that state. The zod schema is the single source of truth for typing, validation, scope projection, and the change-event shape, so it MUST be a `z.object`. The call returns a typed `EntityHandle` you keep on your service and mutate through.
 
 ```ts
 import { z } from "zod";
+import { entityKind } from "@checkstack/common";
 import {
+  defineEntityType,
   entityExtensionPoint,
   type EntityHandle,
 } from "@checkstack/automation-backend";
 
-export const INCIDENT_ENTITY_KIND = "incident";
+export const INCIDENT_ENTITY_KIND = entityKind("incident");
 
 export const IncidentEntityStateSchema = z.object({
   status: z.enum(["open", "acknowledged", "resolved"]),
@@ -63,15 +65,20 @@ export const IncidentEntityStateSchema = z.object({
 });
 export type IncidentEntityState = z.infer<typeof IncidentEntityStateSchema>;
 
+/** Kind + state schema: triggers and outcomes bind to this same object. */
+export const incidentEntityType = defineEntityType({
+  kind: INCIDENT_ENTITY_KIND,
+  state: IncidentEntityStateSchema,
+});
+
 let incidentEntity: EntityHandle<IncidentEntityState> | undefined;
 
 export default createBackendPlugin({
   metadata: pluginMetadata,
   register(env) {
     const entity = env.getExtensionPoint(entityExtensionPoint);
-    incidentEntity = entity.defineEntity<IncidentEntityState>({
-      kind: INCIDENT_ENTITY_KIND,
-      state: IncidentEntityStateSchema,
+    incidentEntity = entity.defineEntity({
+      ...incidentEntityType,
       // PLUGIN-BACKED: read straight from the incident service's own tables.
       // There is no framework copy of this state.
       read: (ids) => incidentService.getManyEntityStates(ids),
@@ -177,9 +184,8 @@ const read: EntityRead<HealthEntityState> = async (ids) => {
   return out;
 };
 
-const handle = entity.defineEntity<HealthEntityState>({
-  kind: "health",
-  state: HealthEntityStateSchema,
+const handle = entity.defineEntity({
+  ...healthEntity, // defineEntityType({ kind: HEALTH_ENTITY_KIND, state: HealthEntityStateSchema })
   read,
 });
 
@@ -199,7 +205,26 @@ await handle.mutate({
 > [!IMPORTANT]
 > A COMPUTE-ON-READ kind whose state can be evaluated by more than one pod at once must serialize the snapshot-`prev` + `apply` + diff + emit per entity id. Without a lock, two concurrent evaluations of one id both snapshot the same `prev`, both write, and both diff the same transition - emitting two `ENTITY_CHANGED` (and two transition rows) for one logical change. The `health` kind wraps each system's `handle.mutate` in a transaction-scoped advisory lock keyed `health:<systemId>` (`withXactLock` from `@checkstack/backend-api`), so concurrent per-config jobs across pods (or at-least-once redelivery) collapse to exactly one emit.
 
-The `slo` entity computes the same way: its `budgetRemainingPercent` is a pure function of the objective's append-only downtime history, so the `read` recomputes it via the SLO engine rather than storing a second copy.
+The `slo` entity is the exception that publishes a derived value. The live budget is a function of the clock (an open downtime consumes it every minute), so a compute-on-read `read` would snapshot `prev` and `next` at the same instant and never see a crossing. Its `read` therefore reports the PUBLISHED budget from `slo_budget_evaluations` (one row per objective, falling back to the live computation for an objective never evaluated). Every evaluation computes the live budget first, outside any lock because it issues RPCs (health, maintenance windows), then publishes it through `handle.mutate` inside a per-objective `pg_advisory_xact_lock` (`slo.entity:<objectiveId>`), so two concurrent evaluations emit one transition. Evaluations run on every downtime write (open, close, upstream split, orphan close) through the engine's budget writer, in the daily snapshot, and in the `open-downtime-budget` job, which re-evaluates every objective with an open downtime event every 5 minutes (once per tick cluster-wide). A publish never replaces a newer evaluation.
+
+### A reactive subset of a busy table: `anomaly`
+
+The `anomaly` kind has one entity per row of the anomaly plugin's `anomalies` table (id = the row uuid). Its `read` projects a small subset off the row: `systemId`, `environmentId`, `configurationId`, `signal` (the result field), `kind` (`spike` / `drift`), `state` (`suspicious` / `anomaly` / `recovered`), `active` (open and not suppressed), `suppressed`, `severity` (`suspicious` until confirmed, then `confirmed`), `startedAt` and `confirmedAt`.
+
+The detectors update the row on every health-check run (observed value, deviation, suspicious run count, the rolling self-resolution window). Those fields are deliberately NOT in the reactive subset, and the writes that touch only them stay plain table writes, so the transition log is not flooded with per-run noise. Every write that changes the subset goes through an `AnomalyEntityWriter`: creating a row (the id is generated before the insert so the handle knows it), confirming, recovering, suppressing / unsuppressing (`handle.mutate`), and deleting a cleared suspicion (`handle.remove`). The writer is fail-soft after the table write commits, so a reactivity failure never breaks detection.
+
+```ts
+const handle = entity.defineEntity({
+  ...anomalyEntity, // defineEntityType({ kind: entityKind("anomaly"), state: AnomalyEntityStateSchema })
+  read: (ids) => readAnomalyEntityStates({ db, ids }),
+});
+
+await entityWriter.write({
+  id: anomaly.id,
+  apply: () => db.update(anomalies).set({ state: "anomaly", confirmedAt: new Date() })
+    .where(eq(anomalies.id, anomaly.id)),
+});
+```
 
 ### Compute-on-read status with a pod-local live socket
 
@@ -209,9 +234,8 @@ A kind can compute its status on read AND still keep some genuinely pod-local in
 const read: EntityRead<SatelliteConnectionState> = (ids) =>
   service.getManyConnectionStates(ids); // computes status from last_heartbeat_at
 
-const handle = entity.defineEntity<SatelliteConnectionState>({
-  kind: "satellite-connection",
-  state: satelliteConnectionStateSchema,
+const handle = entity.defineEntity({
+  ...satelliteConnectionEntity, // defineEntityType({ kind, state: satelliteConnectionStateSchema })
   read,
 });
 
@@ -274,81 +298,100 @@ Pick the delivery mode by what the handler does:
 
 Subscriptions are registered eagerly during your plugin's `register()` / `init()`; the underlying hook wiring is deferred until automation-backend reaches `afterPluginsReady` (the only place `onHook` is injected). The call returns an idempotent unsubscribe handle.
 
-## Change derivers
+## Entity-driven triggers
 
-A change deriver maps "this entity kind changed like THIS" to the qualified trigger event id(s) Stage-1 routing should fan out to fresh automation runs. This mapping is domain knowledge - incident's `incident.created` / `.resolved`, health's `healthcheck.system_degraded` - so it cannot live in the kind-agnostic engine. Register one per kind with `registerChangeDeriver`. A deriver is pure and synchronous, receives the validated `EntityChanged`, and returns the trigger event id(s) (an empty array means "fire nothing").
+A reactive entity already knows when it changes, so the domain declares WHICH changes are automation triggers once, as data on the entity. Declare the entity's kind and state schema once with `defineEntityType`; `defineEntity`, `defineEntityTrigger` and `defineOutcome` all bind to that one object, so every callback is typed from the state schema. `defineEntity` takes `triggers` (built with `defineEntityTrigger`) and an optional kind-level `toPayload` mapper. The extension point registers each trigger in the trigger registry, qualified with your plugin id (`incident` + `created` becomes `incident.created`), and Stage-1 routing derives the fired trigger ids by evaluating each trigger's `when` against the change. There is no second place to keep a trigger definition, a deriver and an event id constant in step.
 
 ```ts
+import { z } from "zod";
 import {
+  defineEntityTrigger,
+  defineEntityType,
   entityExtensionPoint,
-  type EntityChangeDeriver,
+  type EntityChangeOf,
 } from "@checkstack/automation-backend";
 
-const INCIDENT_TRIGGER_EVENTS = {
-  created: "incident.created",
-  updated: "incident.updated",
-  resolved: "incident.resolved",
-} as const;
+export const incidentEntity = defineEntityType({
+  kind: INCIDENT_ENTITY_KIND, // a branded EntityKind: entityKind("incident")
+  state: IncidentEntityStateSchema,
+});
+type IncidentEntityState = z.infer<typeof IncidentEntityStateSchema>;
 
-const deriveIncidentTriggerEvents: EntityChangeDeriver = (changed) => {
-  if (changed.prev === null && changed.next !== null) {
-    return [INCIDENT_TRIGGER_EVENTS.created];
-  }
-  if (changed.next === null) return []; // tombstone, no event
-  const prev = changed.prev?.["status"];
-  const next = changed.next?.["status"];
-  if (next === "resolved" && prev !== "resolved") {
-    return [INCIDENT_TRIGGER_EVENTS.resolved];
-  }
-  return [INCIDENT_TRIGGER_EVENTS.updated];
-};
+/** One typed mapper from a change to the domain payload. */
+export function incidentChangeToPayload(changed: EntityChangeOf<IncidentEntityState>) {
+  const state = changed.next ?? changed.prev; // a tombstone describes the incident as it was
+  return {
+    incidentId: changed.id,
+    systemIds: state?.systemIds ?? [],
+    severity: state?.severity,
+    status: state?.status,
+  };
+}
+
+const incidentCreatedTrigger = defineEntityTrigger({
+  entity: incidentEntity,
+  id: "created", // qualified to `incident.created`
+  label: "Incident created",
+  description: "Fires when an incident is opened.",
+  category: "Incidents",
+  payloadSchema: z.object({
+    incidentId: z.string(),
+    severity: z.string().optional(),
+  }),
+  toPayload: incidentChangeToPayload, // its return type must fit payloadSchema
+  // Pure and synchronous. `prev === null` is a create, `next === null` a tombstone.
+  when: (changed) => changed.prev === null && changed.next !== null,
+});
+
+const incidentResolvedTrigger = defineEntityTrigger({
+  entity: incidentEntity,
+  id: "resolved",
+  label: "Incident resolved",
+  description: "Fires when an incident moves to resolved.",
+  category: "Incidents",
+  payloadSchema: z.object({ incidentId: z.string() }),
+  toPayload: incidentChangeToPayload,
+  // `prev` / `next` are typed from the state schema: a typo is a compile error.
+  when: (changed) =>
+    changed.next?.status === "resolved" && changed.prev?.status !== "resolved",
+});
 
 const entity = env.getExtensionPoint(entityExtensionPoint);
-entity.registerChangeDeriver({
-  kind: INCIDENT_ENTITY_KIND,
-  derive: deriveIncidentTriggerEvents,
-  toPayload: incidentChangeToPayload, // see "Trigger payload mappers" below
+entity.defineEntity({
+  ...incidentEntity,
+  read: (ids) => incidentService.getManyEntityStates(ids),
+  toPayload: incidentChangeToPayload, // the kind's domain payload (outcome triggers)
+  triggers: [incidentCreatedTrigger, incidentResolvedTrigger],
 });
 ```
 
-> [!CAUTION]
-> The deriver must return the qualified TRIGGER event id (`${pluginId}.${trigger.id}`) that automations store in `trigger.event` and that Stage-1 routing matches on - NOT the dotted hook id. The healthcheck triggers use underscore ids, so the health deriver emits `healthcheck.system_degraded` (not `healthcheck.system.degraded`); the catalog system triggers use ids `created` / `updated` / `deleted`, so the catalog deriver emits `catalog.created` (not `catalog.system.created`). Returning the wrong shape means the migrated automations never fire. Verify the exact ids against your plugin's registered triggers.
+`defineEntity` throws at registration when a trigger is defined for another entity kind.
 
-Multiple derivers may be registered per kind; their outputs union (de-duplicated, registration order). A deriver that throws is skipped so it cannot wedge routing for the others.
+> [!IMPORTANT]
+> The qualified trigger id (`${pluginId}.${trigger.id}`) is what automations store in `trigger.event`, so it is persisted. Keep each trigger's local `id` unchanged when you move a trigger to `defineEntity`. The healthcheck triggers use underscore ids (`healthcheck.system_degraded`), the catalog ones `created` / `updated` / `deleted`. Several triggers may fire for one change; their ids are returned in declaration order.
 
 ### Trigger payload mappers
 
-The generic entity-change shape (`{ kind, id, prev, next, delta, changedFields, ... }`) is engine-internal. Operators author filters and templates against the DOMAIN-named payload your trigger declares via `payloadSchema` - `trigger.payload.incidentId`, `trigger.payload.systemId`, `trigger.payload.previousStatus`. Supply an optional `toPayload` mapper alongside the deriver so the runtime `trigger.payload` matches that schema. Without one, Stage-2 falls back to the generic shape and those domain keys resolve to `undefined`.
+The generic entity-change shape (`{ kind, id, prev, next, delta, changedFields, ... }`) is engine-internal. Operators author filters and templates against the DOMAIN-named payload your trigger declares via `payloadSchema` - `trigger.payload.incidentId`, `trigger.payload.systemId`, `trigger.payload.previousStatus`. Each trigger's `toPayload` builds that payload, so the runtime `trigger.payload` matches the schema by construction.
 
-`toPayload` is pure and synchronous, receives the same validated `EntityChanged`, and returns the domain payload. At most one mapper may be registered per kind (a second distinct mapper throws - the payload shape for a kind must be unambiguous).
+A mapper is pure and synchronous and receives an `EntityChangeOf<State>`: the change with `prev` / `next` already parsed against the entity's state schema. The compiler checks that its return type fits the trigger's `payloadSchema`; when two triggers of one entity need different shapes (for example a `deleted` payload with fewer required fields), give each its own mapper instead of casting.
 
-```ts
-import type { EntityChangePayloadMapper } from "@checkstack/automation-backend";
+At runtime Stage 2 validates every built payload before it starts a run:
 
-const incidentChangeToPayload: EntityChangePayloadMapper = (changed) => {
-  const next = changed.next;
-  const statusChanged = changed.changedFields.includes("status");
-  const status = next?.["status"];
-  return {
-    incidentId: changed.id, // matches the trigger's payloadSchema
-    systemIds: next?.["systemIds"] ?? [],
-    severity: next?.["severity"],
-    status,
-    ...(statusChanged && typeof status === "string"
-      ? { statusChange: status }
-      : {}),
-  };
-};
-```
+1. `prev` / `next` are parsed against the entity's state schema.
+2. The trigger's `toPayload` maps the parsed change.
+3. The result is parsed against the trigger's `payloadSchema`.
 
-Fields a trigger's `payloadSchema` declares but that are NOT derivable from the reactive entity state (for example an incident's `title` / `createdAt`, which are not part of the `{ status, severity, systemIds }` reactive subset) should be marked OPTIONAL on the schema - the entity-driven payload cannot carry them.
+A change that fails any step is logged (`Skipping trigger <id> for <kind> <id>: <reason>`) and skipped; no run starts on an undeclared payload. The kind-level `toPayload` on `defineEntity` feeds outcome triggers the same way, after the state parse.
+
+Fields a trigger's `payloadSchema` declares but that are NOT derivable from the reactive entity state (for example an incident's `title` / `createdAt`) should be marked OPTIONAL on the schema - the entity-driven payload cannot carry them.
 
 ## How automations consume entities
 
 Two reactive consumers read entity state through each kind's `read` accessor, both kind-agnostically:
 
 - **Scope projection.** Before a run starts (and on resume, and at the trigger gate), the engine resolves the referenced entity refs through each kind's `getMany` resolver (which routes to that kind's `read`) and folds them into scope under `state.<kind>.<id>.<field>`. Conditions and templates read it as plain data: `state.slo['payments-slo'].budgetRemainingPercent`, `state.incident['abc'].severity`. This minimal `state.<kind>` view is the small reactive subset each kind's `defineEntity` exposes. Health additionally has a SEPARATE, richer projection: `scope.health.*` is the full health condition snapshot (status, latency, success rate, in-maintenance, transitions-in-window, ...) resolved through the healthcheck RPC, because the health aggregate is computed on read rather than stored as a framework row. The two coexist by design, not as a migration shim: `state.health.*` is the minimal reactive entity view, `scope.health.*` is the rich snapshot the structured `state` / `numeric_state` evaluators read, owned solely by the RPC path.
-- **Reactive `wait_until`.** A suspended `wait_until` no longer polls. At suspend time the engine statically extracts the `state.*` refs the condition reads and inserts wake-index rows keyed by `${kind}:${id}`. A relevant change wakes the wait, re-resolves scope, and re-evaluates the condition synchronously. When an id is dynamic the engine records a kind-level wildcard `${kind}:*` so the wait wakes on any change of that kind and re-evaluates - a few extra wakes, never a silent stall.
+- **Reactive `wait_until`.** A suspended `wait_until` never polls. At suspend time the engine statically extracts the `state.*` refs the condition reads and inserts wake-index rows keyed by `${kind}:${id}`. A relevant change wakes the wait, re-resolves scope, and re-evaluates the condition synchronously. When an id is dynamic the engine records a kind-level wildcard `${kind}:*` so the wait wakes on any change of that kind and re-evaluates - a few extra wakes, never a silent stall.
 
 ```yaml
 # React to a derived SLO budget threshold (no pre-baked budget hooks).

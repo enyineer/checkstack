@@ -72,7 +72,7 @@ export function EnvironmentsTab(
   // edited or deleted (the backend `enforceNotGitOpsLocked` rejects both).
   const { getLock } = useProvenanceLocks();
 
-  // `Add Environment` is gated on the create verdict (true for env creators AND,
+  // `Add environment` is gated on the create verdict (true for env creators AND,
   // via `alsoAcceptCreatorOf`, system creators); per-row edit/delete are gated on
   // a manage grant for THAT environment. Resolved once for the whole tab.
   const accessApi = useApi(accessApiRef);
@@ -165,7 +165,7 @@ export function EnvironmentsTab(
       {canCreate && (
         <Button size="sm" onClick={onAddEnvironment}>
           <Plus className="mr-2 h-4 w-4" />
-          Add Environment
+          Add environment
         </Button>
       )}
     </div>
@@ -174,7 +174,7 @@ export function EnvironmentsTab(
   const columns: DataTableColumn<Environment>[] = [
     {
       id: "select",
-      headClassName: "w-10",
+      width: "2.5rem",
       header: (
         <Checkbox
           checked={allSelected}
@@ -249,7 +249,7 @@ export function EnvironmentsTab(
     {
       id: "fields",
       header: "Fields",
-      headClassName: "w-20",
+      width: "5rem",
       cellClassName: "text-sm text-muted-foreground",
       sortValue: (environment) =>
         Object.keys(environment.metadata ?? {}).length,
@@ -264,7 +264,8 @@ export function EnvironmentsTab(
     {
       id: "actions",
       header: "Actions",
-      headClassName: "w-px text-right",
+      width: "1px",
+      headClassName: "text-right",
       cell: (environment) => (
         <EnvironmentActions
           environment={environment}
@@ -361,7 +362,7 @@ export function EnvironmentsTab(
             resource="environments"
             description="No environments match the current search."
             actions={
-              <Button variant="outline" onClick={props.onClearFilters}>
+              <Button variant="secondary" onClick={props.onClearFilters}>
                 Clear filters
               </Button>
             }

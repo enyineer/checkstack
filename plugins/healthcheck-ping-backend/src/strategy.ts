@@ -1,5 +1,5 @@
 import {
-  HealthCheckStrategy,
+  HealthCheckStrategyBase,
   HealthCheckRunForAggregation,
   Versioned,
   VersionedAggregated,
@@ -13,6 +13,8 @@ import {
   type ConnectedClient,
   type InferAggregatedResult,
   baseStrategyConfigSchema,
+  migrationChain,
+  type StrategyTemplate,
 } from "@checkstack/backend-api";
 import {
   healthResultNumber,
@@ -20,10 +22,11 @@ import {
   healthResultSchema,
   StrategyCategory,
 } from "@checkstack/healthcheck-common";
-import type {
-  PingTransportClient,
-  PingRequest,
-  PingResult as PingResultType,
+import {
+  pingTransportPlugin,
+  type PingTransportClient,
+  type PingRequest,
+  type PingResult as PingResultType,
 } from "./transport-client";
 import { extractErrorMessage } from "@checkstack/common";
 
@@ -47,6 +50,17 @@ function isRecord(data: unknown): data is Record<string, unknown> {
   return typeof data === "object" && data !== null;
 }
 
+/** A genuine v1 config blob: still carries `host` / `count`. */
+type PingConfigV1 = Record<string, unknown> &
+  ({ host: unknown } | { count: unknown });
+
+/** The stored v1 config: a genuine v1 blob or one already in the v2 shape. */
+type PingConfigStoredV1 = PingConfigV1 | z.input<typeof pingConfigSchema>;
+
+function isPingConfigV1(data: PingConfigStoredV1): data is PingConfigV1 {
+  return isRecord(data) && ("host" in data || "count" in data);
+}
+
 /** Read a numeric `timeout` field from a legacy/current config blob. */
 function readTimeout(data: unknown): number | undefined {
   if (!isRecord(data)) return undefined;
@@ -63,7 +77,7 @@ const pingResultSchema = healthResultSchema({
   // chartable; opt in if a probe count genuinely varies.
   packetsSent: healthResultNumber({
     "x-chart-type": "counter",
-    "x-chart-label": "Packets Sent",
+    "x-chart-label": "Packets sent",
     "x-chart-priority": 90,
     "x-anomaly-enabled": false,
   }),
@@ -72,7 +86,7 @@ const pingResultSchema = healthResultSchema({
   // default to avoid duplicate, drift-prone alerts.
   packetsReceived: healthResultNumber({
     "x-chart-type": "counter",
-    "x-chart-label": "Packets Received",
+    "x-chart-label": "Packets received",
     "x-chart-priority": 90,
     "x-anomaly-enabled": false,
   }),
@@ -81,7 +95,7 @@ const pingResultSchema = healthResultSchema({
   // jitter from alerting.
   packetLoss: healthResultNumber({
     "x-chart-type": "gauge",
-    "x-chart-label": "Packet Loss",
+    "x-chart-label": "Packet loss",
     "x-chart-unit": "%",
     "x-chart-priority": 20,
     "x-anomaly-enabled": true,
@@ -94,7 +108,7 @@ const pingResultSchema = healthResultSchema({
   // three latency stats, so it is off by default. avgLatency is the kept signal.
   minLatency: healthResultNumber({
     "x-chart-type": "line",
-    "x-chart-label": "Min Latency",
+    "x-chart-label": "Min latency",
     "x-chart-unit": "ms",
     "x-chart-good-direction": "down",
     "x-anomaly-enabled": false,
@@ -103,7 +117,7 @@ const pingResultSchema = healthResultSchema({
   // both floors so fast endpoints do not alert on small jitter.
   avgLatency: healthResultNumber({
     "x-chart-type": "line",
-    "x-chart-label": "Avg Latency",
+    "x-chart-label": "Avg latency",
     "x-chart-unit": "ms",
     "x-chart-priority": 10,
     "x-anomaly-enabled": true,
@@ -117,7 +131,7 @@ const pingResultSchema = healthResultSchema({
   // it) and is a frequent false-positive source, so it is off by default.
   maxLatency: healthResultNumber({
     "x-chart-type": "line",
-    "x-chart-label": "Max Latency",
+    "x-chart-label": "Max latency",
     "x-chart-unit": "ms",
     "x-chart-good-direction": "down",
     "x-anomaly-enabled": false,
@@ -135,7 +149,7 @@ type PingResult = z.infer<typeof pingResultSchema>;
 const pingAggregatedFields = {
   avgPacketLoss: aggregatedAverage({
     "x-chart-type": "gauge",
-    "x-chart-label": "Avg Packet Loss",
+    "x-chart-label": "Avg packet loss",
     "x-chart-unit": "%",
     "x-chart-priority": 20,
     "x-anomaly-enabled": true,
@@ -146,7 +160,7 @@ const pingAggregatedFields = {
   }),
   avgLatency: aggregatedAverage({
     "x-chart-type": "line",
-    "x-chart-label": "Avg Latency",
+    "x-chart-label": "Avg latency",
     "x-chart-unit": "ms",
     "x-chart-priority": 10,
     "x-anomaly-enabled": true,
@@ -160,7 +174,7 @@ const pingAggregatedFields = {
   // off by default to avoid alert fatigue. Still chartable.
   maxLatency: aggregatedMinMax({
     "x-chart-type": "line",
-    "x-chart-label": "Max Latency",
+    "x-chart-label": "Max latency",
     "x-chart-unit": "ms",
     "x-chart-priority": 30,
     "x-chart-good-direction": "down",
@@ -187,48 +201,57 @@ type PingAggregatedResult = InferAggregatedResult<typeof pingAggregatedFields>;
 // STRATEGY
 // ============================================================================
 
-export class PingHealthCheckStrategy implements HealthCheckStrategy<
+export class PingHealthCheckStrategy extends HealthCheckStrategyBase<
   PingConfig,
   PingTransportClient,
   PingResult,
   typeof pingAggregatedFields
 > {
   id = "ping";
-  displayName = "Ping Health Check";
-  description = "ICMP ping check for network reachability and latency";
+  transport = pingTransportPlugin;
+  label = "Ping";
+  description = "Ping a host (ICMP) to check it is reachable and how fast it answers";
   category = StrategyCategory.NETWORKING;
+  /** Starting points shown as type chips in the health-check editor. */
+  templates: ReadonlyArray<StrategyTemplate> = [
+    {
+      id: "ping",
+      label: "Ping",
+      description: "Ping a host and check packet loss and latency.",
+      icon: "Activity",
+      collectors: [{ collectorId: "healthcheck-ping.ping" }],
+    },
+  ];
 
   config: Versioned<PingConfig> = new Versioned({
     version: 2,
     schema: pingConfigSchema,
-    migrations: [
-      {
-        fromVersion: 1,
-        toVersion: 2,
-        description: "Remove host/count (moved to PingCollector)",
-        // IDEMPOTENT: only a genuine v1 blob still carries host/count. An
-        // already-v2 blob (just `{ timeout }`) passes through untouched.
-        migrate: (data: unknown): unknown => {
-          if (isRecord(data) && ("host" in data || "count" in data)) {
-            return { timeout: readTimeout(data) };
-          }
-          return data;
-        },
+    migrations: migrationChain<PingConfigStoredV1>({
+      examples: [{ host: "10.0.0.1", count: 3, timeout: 5000 }],
+    }).step({
+      fromVersion: 1,
+      toVersion: 2,
+      description: "Remove host/count (moved to PingCollector)",
+      // IDEMPOTENT: only a genuine v1 blob still carries host/count. An
+      // already-v2 blob (just `{ timeout }`) passes through untouched.
+      migrate: (data) => {
+        if (isPingConfigV1(data)) {
+          return { timeout: readTimeout(data) };
+        }
+        return data;
       },
-    ],
+    }),
   });
 
   result: Versioned<PingResult> = new Versioned({
     version: 2,
     schema: pingResultSchema,
-    migrations: [
-      {
-        fromVersion: 1,
-        toVersion: 2,
-        description: "Migrate to createClient pattern (no result changes)",
-        migrate: (data: unknown) => data,
-      },
-    ],
+    migrations: migrationChain<z.input<typeof pingResultSchema>>().step({
+      fromVersion: 1,
+      toVersion: 2,
+      description: "Migrate to createClient pattern (no result changes)",
+      migrate: (data) => data,
+    }),
   });
 
   aggregatedResult = new VersionedAggregated({
@@ -257,11 +280,9 @@ export class PingHealthCheckStrategy implements HealthCheckStrategy<
     return { avgPacketLoss, avgLatency, maxLatency, errorCount };
   }
 
-  async createClient(
-    config: PingConfig,
+  protected async connect(
+    validatedConfig: PingConfig,
   ): Promise<ConnectedClient<PingTransportClient>> {
-    const validatedConfig = this.config.validate(config);
-
     const client: PingTransportClient = {
       exec: async (request: PingRequest): Promise<PingResultType> => {
         return this.runPing(
@@ -337,7 +358,9 @@ export class PingHealthCheckStrategy implements HealthCheckStrategy<
   ): PingResultType {
     // Parse packet statistics
     const statsMatch = output.match(
-      /(\d+) packets transmitted, (\d+) (?:packets )?received/,
+      // `(?<!\d)`: the count starts at the start of its digit run (a start
+      // inside the run fails exactly when the run's own start does).
+      /(?<!\d)(\d+) packets transmitted, (\d+) (?:packets )?received/,
     );
     const packetsSent = statsMatch
       ? Number.parseInt(statsMatch[1], 10)

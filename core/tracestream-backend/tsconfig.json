@@ -5,7 +5,13 @@
   ],
   "references": [
     {
+      "path": "../ai-backend"
+    },
+    {
       "path": "../auth-common"
+    },
+    {
+      "path": "../automation-backend"
     },
     {
       "path": "../backend"
@@ -20,7 +26,13 @@
       "path": "../cache-utils"
     },
     {
+      "path": "../catalog-backend"
+    },
+    {
       "path": "../catalog-common"
+    },
+    {
+      "path": "../command-backend"
     },
     {
       "path": "../common"
@@ -41,6 +53,21 @@
       "path": "../ingest-utils"
     },
     {
+      "path": "../notification-backend"
+    },
+    {
+      "path": "../notification-common"
+    },
+    {
+      "path": "../otlp-wire"
+    },
+    {
+      "path": "../problems-backend"
+    },
+    {
+      "path": "../problems-common"
+    },
+    {
       "path": "../queue-api"
     },
     {
@@ -59,7 +86,16 @@
       "path": "../test-utils-backend"
     },
     {
+      "path": "../tips-backend"
+    },
+    {
       "path": "../tracestream-common"
+    },
+    {
+      "path": "../triage-backend"
+    },
+    {
+      "path": "../triage-common"
     }
   ]
 }

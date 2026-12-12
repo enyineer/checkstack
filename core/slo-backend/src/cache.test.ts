@@ -34,6 +34,8 @@ function createManager(provider: CacheProvider): CacheManager {
   return {
     getProvider: () => provider,
     getActivePlugin: () => "slo",
+    getPlugins: () => [],
+    getPlugin: () => undefined,
     getActiveConfig: () => ({}),
     setActiveBackend: async () => {},
     shutdown: async () => {},

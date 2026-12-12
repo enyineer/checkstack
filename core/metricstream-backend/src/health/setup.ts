@@ -2,8 +2,8 @@ import type {
   Logger,
   RpcService,
   SafeDatabase,
-  HealthCheckRegistry,
-  CollectorRegistry,
+  HealthCheckStrategyExtensionPoint,
+  HealthCheckCollectorExtensionPoint,
   RpcClient,
 } from "@checkstack/backend-api";
 import type { CacheManager } from "@checkstack/cache-api";
@@ -31,11 +31,13 @@ export interface HealthIntegration {
  * `metric-window` collector, plus the reference resolver used to protect
  * referenced metric names from retention.
  *
- * The strategy uses `StrategyCategory.OBSERVABILITY` (the ENUM constant - the v1
- * category regression), config `{ streamId }` via the `metricstreamStreamId`
- * resolver; the collector's config is the FROZEN `MetricWindowCollectorConfig`
- * shape annotated with the metricstream* resolver names. Both carry
- * DTO-conformance tests against the healthcheck DTO schemas.
+ * The strategy uses `StrategyCategory.OBSERVABILITY` (the enum value, which the
+ * `getStrategies` output schema requires) and config `{ streamId }` via the
+ * `metricstreamStreamId` resolver. The collector's config parses to
+ * `MetricWindowCollectorConfig` (`metricstream-common`): one selection, or a
+ * numerator / denominator ratio, optionally grouped per label value, annotated
+ * with the metricstream* resolver names. Both are covered by DTO-conformance
+ * tests against the healthcheck DTO schemas (`strategy-dto.test.ts`).
  *
  * `rpcClient` is OPTIONAL: the referenced-name resolver enumerates health-check
  * configs via the sanctioned cross-plugin RPC client. Without it, referenced
@@ -48,8 +50,8 @@ export function registerHealthIntegration({
   cacheManager,
   rpcClient,
   logger,
-  healthCheckRegistry,
-  collectorRegistry,
+  strategies,
+  collectors,
 }: {
   rpc: RpcService;
   db: SafeDatabase<typeof schema>;
@@ -57,11 +59,11 @@ export function registerHealthIntegration({
   cacheManager: CacheManager;
   rpcClient?: RpcClient;
   logger: Logger;
-  healthCheckRegistry: HealthCheckRegistry;
-  collectorRegistry: CollectorRegistry;
+  strategies: HealthCheckStrategyExtensionPoint;
+  collectors: HealthCheckCollectorExtensionPoint;
 }): HealthIntegration {
-  healthCheckRegistry.register(new MetricStreamHealthStrategy({ db, storage }));
-  collectorRegistry.register(
+  strategies.register(new MetricStreamHealthStrategy({ db, storage }));
+  collectors.register(
     new MetricWindowCollector({
       lookupMetricType: ({ streamId, metricName }) =>
         loadMetricType({ db, streamId, metricName }),

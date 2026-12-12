@@ -1,5 +1,5 @@
 import React from "react";
-import type { LucideIcon } from "lucide-react";
+import type { StatusKind } from "@checkstack/common";
 import {
   Page,
   PageHeader,
@@ -13,10 +13,13 @@ import { cn } from "../utils";
 interface PageLayoutProps {
   title: string;
   subtitle?: string;
-  icon: LucideIcon;
-  /** Shown in place of the icon when set (see `PageHeader`'s `leading`). */
+  /** Rendered before the title (see `PageHeader`'s `leading`). */
   leading?: React.ReactNode;
   actions?: React.ReactNode;
+  /** The page object's status (see `PageHeader`'s `status`). */
+  status?: StatusKind;
+  /** Muted facts line under the title (see `PageHeader`'s `meta`). */
+  meta?: React.ReactNode;
   loading?: boolean;
   allowed?: boolean;
   children: React.ReactNode;
@@ -53,9 +56,10 @@ interface PageLayoutProps {
 export const PageLayout: React.FC<PageLayoutProps> = ({
   title,
   subtitle,
-  icon,
   leading,
   actions,
+  status,
+  meta,
   loading,
   allowed,
   children,
@@ -66,7 +70,7 @@ export const PageLayout: React.FC<PageLayoutProps> = ({
 }) => {
   // If loading is explicitly true, show loading state
   // If loading is undefined and allowed is false, also show loading state
-  // (this prevents "Access Denied" flash when access rules are still being fetched)
+  // (this prevents "Access denied" flash when access rules are still being fetched)
   const isLoading =
     loading === true || (loading === undefined && allowed === false);
 
@@ -76,9 +80,10 @@ export const PageLayout: React.FC<PageLayoutProps> = ({
     <PageHeader
       title={title}
       subtitle={subtitle}
-      icon={icon}
       leading={leading}
       actions={actions}
+      status={status}
+      meta={meta}
       breadcrumbs={breadcrumbs}
       onBreadcrumbNavigate={onBreadcrumbNavigate}
     />

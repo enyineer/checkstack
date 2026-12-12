@@ -24,14 +24,13 @@ Commands are actionable items that navigate users to specific routes. They can h
 For most plugins, use the simplified `commands` API:
 
 ```typescript
-import { registerSearchProvider } from "@checkstack/command-backend";
+import { searchProviderExtensionPoint } from "@checkstack/command-backend";
 import { pluginMetadata, access } from "@checkstack/my-plugin-common";
 import { resolveRoute } from "@checkstack/common";
 import { myRoutes } from "./routes";
 
 // In your plugin's init phase
-registerSearchProvider({
-  pluginMetadata,
+env.getExtensionPoint(searchProviderExtensionPoint).register({
   commands: [
     {
       id: "create",
@@ -39,16 +38,16 @@ registerSearchProvider({
       subtitle: "Create a new item",
       iconName: "Plus", // Lucide icon name
       shortcuts: ["meta+shift+n", "ctrl+shift+n"],
-      route: resolveRoute(myRoutes.routes.config) + "?action=create",
+      route: resolveRoute(myRoutes.routes.overview) + "?action=create",
       requiredAccessRules: [access.myAccess],
     },
     {
       id: "manage",
-      title: "Manage Items",
-      subtitle: "View and manage all items",
+      title: "Items",
+      subtitle: "View all items",
       iconName: "List",
-      route: resolveRoute(myRoutes.routes.config),
-      // No requiredAccessRules = visible to all users
+      route: resolveRoute(myRoutes.routes.overview),
+      // No requiredAccessRules = visible to every signed-in user, never to guests
     },
   ],
 });
@@ -65,6 +64,8 @@ registerSearchProvider({
 | `shortcuts` | `string[]` | ❌ | Keyboard shortcuts (e.g., `["meta+shift+i", "ctrl+shift+i"]`) |
 | `route` | `string` | ✅ | Navigation route when command is executed |
 | `requiredAccessRules` | `AccessRule[]` | ❌ | AccessRule objects (auto-qualified) |
+
+Declare the read rule of the page a command opens, so the palette only offers it to people who can open that page. Visitors who are not signed in only get commands that declare `requiredAccessRules` the Anonymous role holds; a command without rules is hidden from them (default deny), and so is every command while the Anonymous role holds no rules.
 
 ### Keyboard Shortcuts
 
@@ -84,13 +85,12 @@ shortcuts: ["meta+shift+i", "ctrl+shift+i"]
 For searchable entities (like systems, incidents, etc.), use the `provider` option:
 
 ```typescript
-import { registerSearchProvider } from "@checkstack/command-backend";
+import { searchProviderExtensionPoint } from "@checkstack/command-backend";
 import { pluginMetadata, myAccess } from "@checkstack/my-plugin-common";
 import { resolveRoute } from "@checkstack/common";
 import * as schema from "./schema";
 
-registerSearchProvider({
-  pluginMetadata,
+env.getExtensionPoint(searchProviderExtensionPoint).register({
   provider: {
     id: "items",
     name: "Items",
@@ -162,7 +162,7 @@ export interface SearchContext {
 }
 ```
 
-It applies the same semantics as an `instanceAccess.listKey` list endpoint:
+It applies the same semantics as a `listFilter` list endpoint:
 users and applications get the auth service's per-object verdict (global rule
 or team grant, with team-private objects hidden from outsiders), anonymous
 callers see every non-private entity only when the anonymous role holds the
@@ -186,7 +186,7 @@ Users with the `"*"` (wildcard) access see all commands regardless of requiremen
 
 ## URL Action Parameters
 
-To support deep-linking from commands (e.g., "Create Incident" → opens create dialog), handle URL parameters in your frontend:
+To support deep-linking from commands (e.g., "Create incident" → opens create dialog), handle URL parameters in your frontend:
 
 ```tsx
 import { useSearchParams } from "react-router";
@@ -215,7 +215,7 @@ Here's how the incident plugin registers its commands:
 
 ```typescript
 // incident-backend/src/index.ts
-import { registerSearchProvider } from "@checkstack/command-backend";
+import { searchProviderExtensionPoint } from "@checkstack/command-backend";
 import {
   pluginMetadata,
   access,
@@ -232,16 +232,15 @@ export default createBackendPlugin({
         // ... other initialization ...
 
         // Register command palette entries
-        registerSearchProvider({
-          pluginMetadata,
+        env.getExtensionPoint(searchProviderExtensionPoint).register({
           commands: [
             {
               id: "create",
-              title: "Create Incident",
+              title: "Create incident",
               subtitle: "Report a new incident affecting systems",
               iconName: "AlertCircle",
               shortcuts: ["meta+shift+i", "ctrl+shift+i"],
-              route: resolveRoute(incidentRoutes.routes.config) + "?action=create",
+              route: resolveRoute(incidentRoutes.routes.overview) + "?action=create",
               requiredAccessRules: [access.incidentManage],
             },
           ],
@@ -256,7 +255,7 @@ export default createBackendPlugin({
 
 ### Backend Flow
 
-1. Plugins call `registerSearchProvider()` during initialization
+1. Plugins call `register()` on the `searchProviderExtensionPoint` handle during `init`
 2. The command backend aggregates all providers
 3. When a search query comes in:
    - All providers are queried in parallel

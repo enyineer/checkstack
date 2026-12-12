@@ -38,18 +38,18 @@ Everyone else, including anonymous visitors and users who only view the catalog,
 
 ## Managing environments
 
-You can manage environments from the catalog config page, or declaratively with [GitOps](/checkstack/user-guide/concepts/gitops/).
+You can manage environments on **Systems > Environments** (`/systems/environments`), or declaratively with [GitOps](/checkstack/user-guide/concepts/gitops/).
 
-In the UI, open **Catalog management**, use the **Environments** panel to create, edit, and delete environments and their custom fields, and set which environments a system belongs to from the **Systems** tab (the per-row environment chips) or by attaching systems from the **Environments** panel.
+In the UI, open **Systems > Environments** to create, edit, and delete environments and their custom fields, and to attach systems to an environment. You can also set which environments a system belongs to from the Systems page in **Configure** mode (`/systems?configure=1`), with the per-row environment chips.
 
 Everyone still **sees** every environment (they are a shared browse facet), but **creating, editing, and deleting** them is team-scoped: you need the global environment-manage rule, an environment create-capability grant, or - because a system creator may also create environments - a System create-capability grant. New environments are owned by your team, and you can only edit or delete the ones your team owns. Attaching a system to an environment is authorized by managing the **system**, so you can attach any environment, including one another team owns. For an environment you cannot edit (or one managed by GitOps), the row offers a read-only **View fields** action that lists its key/value pairs, so you can check which `{{ environment.<key> }}` values your checks will resolve to before you attach it. See [Who can read custom fields](#who-can-read-custom-fields). See [Teams and access](/checkstack/user-guide/concepts/teams-and-access/).
 
-Each row on the **Catalog -> Environments** manage page carries an **owned by \<team\>** badge showing which team may edit or delete it, and a team admin can re-assign an environment to another team with the per-row **Scope to team** action (the same control systems have). Selecting the checkbox on rows you manage reveals a bulk bar to **scope to team**, **attach a system to**, or **delete** many environments at once.
+Each row on the **Systems > Environments** page carries an **owned by \<team\>** badge showing which team may edit or delete it, and a team admin can re-assign an environment to another team with the per-row **Scope to team** action (the same control systems have). Selecting the checkbox on rows you manage reveals a bulk bar to **scope to team**, **attach a system to**, or **delete** many environments at once.
 
 With GitOps, declare an environment with the `Environment` kind and attach systems with the `System.environments` extension:
 
 ```yaml
-apiVersion: checkstack.io/v1alpha1
+apiVersion: checkstack.io/v1
 kind: Environment
 metadata:
   name: production
@@ -61,7 +61,7 @@ spec:
     region: eu-west-1
     tier: "1"
 ---
-apiVersion: checkstack.io/v1alpha1
+apiVersion: checkstack.io/v1
 kind: System
 metadata: { name: payment-api }
 spec:
@@ -71,14 +71,29 @@ spec:
 
 See the [GitOps kinds reference](/checkstack/user-guide/reference/gitops-kinds/) for the full `Environment` kind and `System.environments` extension.
 
+## The environment picker
+
+The **Environment** picker in the top bar limits pages that understand environments to one environment, for example Home and a system's page and tabs. **All environments** removes the filter. The choice is part of the URL (`?env=<id>`, or `?env=all`), so a shared link opens with the same environment, and it follows you to the next page that uses the picker.
+
+Without a choice in the URL, the picker starts on your own default environment, else on the organization's default. Pick an environment and click **Make this my default** to save your own. The default applies everywhere the app opens without `?env=`, including wall and kiosk views (`?kiosk`), which have no top bar.
+
+### Set the organization default
+
+An administrator sets the organization default on **Systems > Environments** (`/systems/environments`): the **Default environment** card at the top has an **Organization default environment** picker. Choose an environment, or **All environments** to clear it. The card is shown only to people who hold the global environment-manage permission. A team grant on one environment is not enough, because the default changes the starting view for everyone. The assistant and MCP clients can do the same with the `catalog.setDefaultEnvironment` tool.
+
+```text
+/systems?env=all
+/systems/<system-id>/checks?env=<environment-id>
+```
+
 ## Per-environment fan-out
 
 When a health check is assigned to a system, it **fans out into one run per environment**. Each run executes independently and is stored with its own `environmentId`, so per-environment results, status history, and aggregates stay distinct instead of collapsing into a single number. Each run also exposes that environment's custom fields to script collectors via `CHECKSTACK_ENV_*` and `globalThis.context.environment` (see [script health checks](/checkstack/user-guide/reference/script-health-checks/)).
 
-You choose which environments a check fans out across **per assignment**. On a system's health-check assignment, the **Execution** panel offers three modes:
+You choose which environments a check fans out across in the health check editor's **Where it runs** section: **For all systems**, or per system by selecting its row and choosing **Override** next to **Environments**. There are three modes:
 
 - **All environments** (the default): run once for every environment the system currently belongs to. Adding or removing the system from an environment changes the fan-out automatically on the next run.
-- **Specific**: run only for the environments you pick. An explicitly selected environment that the system no longer belongs to is silently skipped.
+- **Only these** (**Specific** in GitOps and the API): run only for the environments you pick. An explicitly selected environment that the system no longer belongs to is silently skipped.
 - **None**: opt out of fan-out. The check runs exactly **once with no environment** in context.
 
 A check whose effective environment set is empty (the **None** mode, or **All environments** when the system has no environments) runs exactly once with no environment, which is identical to how checks ran before environments existed.
@@ -98,7 +113,7 @@ You do not configure this split. It follows automatically from the per-environme
 
 ### Health automations and `environmentId`
 
-The health triggers (`System Health Degraded`, `System Health Restored`, `System Health Changed`) fire for **both** the per-environment changes and the system rollup change:
+The health triggers (`System health degraded`, `System health restored`, `System health changed`) fire for **both** the per-environment changes and the system rollup change:
 
 - An automation that scopes on the system (reading `trigger.payload.systemId`, or partitioning by system) keeps firing off the rollup exactly as before. The rollup payload carries the bare `systemId` and **no** `environmentId`.
 - A per-environment change additionally carries the optional `trigger.payload.environmentId`. Filter on it to react to a specific environment, for example "open an incident only when `production` is unhealthy":
@@ -181,7 +196,7 @@ echo "environment: ${CHECKSTACK_ENV_NAME} (id: ${CHECKSTACK_ENV_ID})"
 **Inline TypeScript/JavaScript** scripts read `globalThis.context.environment`:
 
 ```ts
-import { defineHealthCheck } from "@checkstack/healthcheck";
+import { defineHealthCheck } from "@checkstack/sdk/healthcheck";
 
 const baseUrl = context.environment?.fields.baseUrl ?? "http://localhost";
 export default defineHealthCheck({

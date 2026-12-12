@@ -1,289 +1,303 @@
-import { dashboardBuildingBlocksExtensionPoint } from "@checkstack/dashboards-backend";
+import { notificationFollowExtensionPoint } from "@checkstack/notification-backend";
+import { setLinksChangedHook } from "./links-changed";
+import { problemsExtensionPoint } from "@checkstack/problems-backend";
+import { healthCheckProblem } from "@checkstack/healthcheck-common";
+import { setHealthProblemHandle } from "./problem-reporter";
+import { dispatchHealthProblemMessage } from "./health-problem-notification";
+import {
+  dashboardBlockExtensionPoint,
+} from "@checkstack/dashboards-backend";
+import {
+  healthMetricsSnapshotReader,
+  healthStatusSnapshotReader,
+} from "./dashboard-snapshot-readers";
 import {
   setupHealthCheckWorker,
   recomputeSystemRollupHealth,
   persistRunAndReact,
+  type HealthRunReaction,
 } from "./queue-executor";
+import { healthCheckHooks } from "./hooks";
 import { reconcileHealthCheckJobs } from "./schedule-reconciler";
 import { SatelliteApi } from "@checkstack/satellite-common";
-import { setupRetentionJob } from "./retention-job";
+import { createRetentionJob } from "./retention-job";
+import { usageMetricsExtensionPoint } from "@checkstack/usage-reporting-backend";
+import { count as usageCount } from "drizzle-orm";
 import * as schema from "./schema";
 import {
-  healthCheckAccessRules,
+  healthCheckResource,
+  healthcheckCapabilities,
   healthCheckAccess,
-  healthCheckResourceTypes,
   pluginMetadata,
   healthCheckContract,
   healthcheckRoutes,
-  healthcheckSystemSubscription,
-  healthcheckGroupSubscription,
+  healthCheckTarget,
+  healthStatusAlertType,
   healthMetricsDataSourceSpec,
   healthStatusDataSourceSpec,
-} from "@checkstack/healthcheck-common";
+  SYSTEM_STATUS_CHANGED,
+  HEALTHCHECK_CONFIG_CHANGED,
+  notificationDefaultsSettings } from "@checkstack/healthcheck-common";
 import {
   NotificationApi,
-  specToRegistration,
 } from "@checkstack/notification-common";
 import {
   aiToolExtensionPoint,
   aiGuidanceExtensionPoint,
-  systemSignalsExtensionPoint,
-  createSystemAccessResolver,
 } from "@checkstack/ai-backend";
+import {
+  createTriageChangeNotifier,
+  triageIssuesExtensionPoint,
+  triageTimelineExtensionPoint,
+  withTriageNotify,
+} from "@checkstack/triage-backend";
+import { createHeartbeatTimelineProvider } from "./triage/timeline";
 import {
   buildHealthcheckAiTools,
   buildHealthcheckGuidance,
 } from "./ai/register-ai-tools";
-import { createHealthcheckSignalsContributor } from "./ai/system-signals-contributor";
-import { statusWidgetTypeExtensionPoint } from "@checkstack/status-page-backend";
+import { createHealthcheckTriageSource } from "./triage/issue-source";
+import { createFailingSinceReader } from "./triage/failing-since";
+import {
+  statusWidgetTypeExtensionPoint,
+} from "@checkstack/status-page-backend";
 import { registerHealthcheckStatusWidgets } from "./status-page/widgets";
+import { registerHealthcheckEmbedWidgets } from "./embed-widget";
+import { widgetExtensionPoint } from "@checkstack/embed-backend";
 import {
   createBackendPlugin,
   coreServices,
   type EmitHookFn,
   type SafeDatabase,
-  type HealthCheckRegistry,
-  type CollectorRegistry,
-  type AdvisoryLockService,
+  containsPattern,
 } from "@checkstack/backend-api";
-import type { QueueManager } from "@checkstack/queue-api";
 import {
   automationActionExtensionPoint,
   automationArtifactTypeExtensionPoint,
+  automationHealthStateExtensionPoint,
+  automationOutcomeExtensionPoint,
+  automationTemplateExtensionPoint,
   automationTriggerExtensionPoint,
   entityExtensionPoint,
   type EntityHandle,
 } from "@checkstack/automation-backend";
+import { healthCheckAutomationTemplates } from "./automation-templates";
+import { registerHealthOutcomes } from "./automation-outcomes";
 import {
-  HEALTH_ENTITY_KIND,
-  HealthEntityStateSchema,
+  healthEntity as healthEntityType,
   createHealthEntityRead,
-  deriveHealthTriggerEvents,
   healthChangeToPayload,
   type HealthEntityState,
 } from "./health-entity";
 import { entityKindExtensionPoint } from "@checkstack/gitops-backend";
-import { secretResolverRef, internalSecretsRef } from "@checkstack/secrets-backend";
+import {
+  secretReferenceExtensionPoint,
+} from "@checkstack/secrets-backend";
+import {
+  createHealthCheckSecretReferenceContributor,
+} from "./secret-usage-contributor";
 import type { HealthCheckSecretsDeps } from "./config-secrets";
 import { backfillConfigSecrets } from "./config-secrets-backfill";
 import { createHealthCheckRouter } from "./router";
-import { HealthCheckService } from "./service";
+import { HealthCheckService, createHealthCheckWriteService } from "./service";
 import {
   assignmentArtifactType,
   createHealthCheckActions,
   healthCheckTriggers,
+  healthEntityTriggers,
 } from "./automations";
-import { registerHealthcheckGitOpsKinds, registerHealthcheckGitOpsDocumentation } from "./healthcheck-gitops-kinds";
-import { CATALOG_SYSTEM_ENTITY_KIND } from "@checkstack/catalog-backend";
-import { satelliteHooks } from "@checkstack/satellite-backend";
-import { CatalogApi } from "@checkstack/catalog-common";
+import {
+  registerHealthcheckGitOpsKinds,
+  registerHealthcheckGitOpsDocumentation,
+} from "./healthcheck-gitops-kinds";
+import {
+  CATALOG_SYSTEM_ENTITY_KIND,
+  systemHubExtensionPoint,
+} from "@checkstack/catalog-backend";
+import { createHealthcheckHubContributor } from "./system-hub/contributor";
+import {
+  satelliteHooks,
+  satelliteCheckBridgeExtensionPoint,
+} from "@checkstack/satellite-backend";
+import { createSatelliteCheckBridge } from "./satellite-bridge";
+import { createAutomationHealthStateProvider } from "./automation-health-state";
+import { CatalogApi, catalogSystemResource } from "@checkstack/catalog-common";
 import { MaintenanceApi } from "@checkstack/maintenance-common";
 import { IncidentApi } from "@checkstack/incident-common";
-import { GitOpsApi } from "@checkstack/gitops-common";
-import { registerSearchProvider } from "@checkstack/command-backend";
+import { searchProviderExtensionPoint } from "@checkstack/command-backend";
 import { resolveRoute } from "@checkstack/common";
-import type { InferClient } from "@checkstack/common";
-import type { SignalService } from "@checkstack/signal-common";
 import { setupRollupConsumer } from "./rollup-consumer";
 import { createHealthCheckCache } from "./cache";
+import { createHeartbeatReader } from "./heartbeat";
+import { createCachedScope } from "@checkstack/cache-utils";
+import { createTestNowRateLimiter } from "./test-now";
 import { inArray, ilike } from "drizzle-orm";
+import { tourChapterExtensionPoint } from "@checkstack/tips-backend";
+import { healthcheckTourContribution } from "@checkstack/healthcheck-common";
 
-// Store emitHook reference for use during Phase 2 init
+// Late-bound emitHook: init() builds the router/worker, but the hook emitter
+// only exists from afterPluginsReady onward. Pod-local handle, not state.
 let storedEmitHook: EmitHookFn | undefined;
-
-// The reactive `health` entity handle (§10.3). Defined in register() via
-// the entity extension point (buffered until automation-backend registers
-// the impl); mutations only fire from init() onward once the read accessor
-// has its db + service.
-let healthEntity: EntityHandle<HealthEntityState> | undefined;
-
-// PLUGIN-BACKED + COMPUTED kind: the `health` aggregate has no domain table and
-// no framework `entity_state` row — its current state is COMPUTED on read from
-// the durable `health_check_runs` (via `getSystemHealthStatus`). The db +
-// service are only available in init(), but the entity `read` accessor must be
-// supplied at `defineEntity` time in register(). These holders bridge the two;
-// init() sets them before any mutation runs (the queue worker — the only
-// mutation site — is set up in init() after these are bound).
-let healthEntityService: HealthCheckService | undefined;
 
 export default createBackendPlugin({
   metadata: pluginMetadata,
   register(env) {
-    // Describe this plugin's dashboard building blocks to AI agents.
-    const dashboardBlocks = env.getExtensionPoint(dashboardBuildingBlocksExtensionPoint);
-    dashboardBlocks.registerDataSource(healthMetricsDataSourceSpec, pluginMetadata);
-    dashboardBlocks.registerDataSource(healthStatusDataSourceSpec, pluginMetadata);
-
-    env.registerAccessRules(healthCheckAccessRules);
-    env.registerSubscriptionSpecs([
-      healthcheckSystemSubscription,
-      healthcheckGroupSubscription,
-    ]);
-
-    // Status-page widgets owned by healthcheck (system health, uptime, banner,
-    // group status). Buffered behind the extension point until status-page-backend
-    // registers it — so the status-page platform never depends on healthcheck.
-    registerHealthcheckStatusWidgets(
-      env.getExtensionPoint(statusWidgetTypeExtensionPoint),
-    );
-
-    // ─── Automation Platform: triggers + artifact type ─────────────────
-    // Buffered behind the extension point until automation-backend's
-    // register() runs. Actions are wired in afterPluginsReady where
-    // `emitHook` becomes available.
-    const automationTriggers = env.getExtensionPoint(
-      automationTriggerExtensionPoint,
-    );
-    for (const trigger of healthCheckTriggers) {
-      automationTriggers.registerTrigger(trigger, pluginMetadata);
-    }
-    env
-      .getExtensionPoint(automationArtifactTypeExtensionPoint)
-      .registerArtifactType(assignmentArtifactType, pluginMetadata);
-
-    // ─── Reactive `health` entity (§10.3) ──────────────────────────────
-    // PLUGIN-BACKED + COMPUTED kind (Model B): the per-system aggregate has no
-    // domain table and NO framework `entity_state` row. `read` COMPUTES each
-    // system's `{ status, healthyChecks, totalChecks }` on demand from the same
-    // durable `health_check_runs` the rest of the plugin reads (via
-    // `getSystemHealthStatus`), gated on the system having at least one ENABLED
-    // check association — see `createHealthEntityRead`. A system with an enabled
-    // check but no runs yet resolves to the default-`healthy` baseline so a
-    // first-ever unhealthy run is a real `healthy → degraded` diff. The service
-    // is resolved in init() and bridged via the holder. The change →
-    // trigger-event deriver keeps the
-    // existing `healthcheck.system.degraded` / `.healthy` / `.health_changed`
-    // automations firing off the computed state.
-    const entityPoint = env.getExtensionPoint(entityExtensionPoint);
-    healthEntity = entityPoint.defineEntity<HealthEntityState>({
-      kind: HEALTH_ENTITY_KIND,
-      state: HealthEntityStateSchema,
-      read: (ids) => {
-        const service = healthEntityService;
-        if (!service) {
-          throw new Error(
-            "health entity read before init: service not yet resolved",
-          );
-        }
-        return createHealthEntityRead({ service })(ids);
-      },
+    // Team access inheritance: a configuration follows the system(s) it is
+    // assigned to. `configuration` kind: a Viewer on ANY assigned system
+    // reads it; operating (pause/resume) and managing (edit, delete) need
+    // the matching role on EVERY assigned system, so one team can never
+    // change what also runs on another team's system. An unassigned
+    // configuration inherits nothing (direct grants and global rules only);
+    // one assigned only to private systems is hidden from global readers
+    // without a team role.
+    const healthCheckRegistration = env.registerResource(healthCheckResource, {
+      inherits: { parent: catalogSystemResource, kind: "configuration" },
     });
-    entityPoint.registerChangeDeriver({
-      kind: HEALTH_ENTITY_KIND,
-      derive: deriveHealthTriggerEvents,
-      toPayload: healthChangeToPayload,
-    });
-    // Raw per-check samples + cursors are intentionally NON-reactive (§5):
-    // a firehose of individual runs would melt the wake-index; the
-    // aggregate is the entity.
-    entityPoint.declareNonReactiveState({
-      table: "health_check_runs",
-      reason: "raw-sample",
-      note: "High-frequency individual check executions. The per-system aggregate is the `health` entity; raw runs stay a numeric_state wake source only.",
-    });
-
-    // ─── GitOps Entity Kind Registration ───────────────────────────────
-    // Mutable refs — populated during init(), consumed by reconcile closures.
-    let gitopsDb: SafeDatabase<typeof schema> | undefined;
-    let gitopsHealthCheckRegistry: HealthCheckRegistry | undefined;
-    let gitopsCollectorRegistry: CollectorRegistry | undefined;
-    let gitopsQueueManager: QueueManager | undefined;
-    let gitopsConfigSecrets: HealthCheckSecretsDeps | undefined;
-    let gitopsCatalogClient: InferClient<typeof CatalogApi> | undefined;
-    // Resolved AdvisoryLockService captured in init() for use in
-    // afterPluginsReady (the boot reconcile serializes across pods on it).
-    let resolvedAdvisoryLock: AdvisoryLockService | undefined;
-    // SignalService captured in init() for the afterPluginsReady rollup consumer.
-    let resolvedSignalService: SignalService | undefined;
-    let healthCheckCache:
-      | ReturnType<typeof createHealthCheckCache>
-      | undefined;
-
-    const kindRegistry = env.getExtensionPoint(entityKindExtensionPoint);
-    registerHealthcheckGitOpsKinds({
-      kindRegistry,
-      createService: () => {
-        if (!gitopsDb) throw new Error("Healthcheck database not initialized");
-        if (!gitopsHealthCheckRegistry)
-          throw new Error("HealthCheckRegistry not initialized");
-        if (!gitopsCollectorRegistry)
-          throw new Error("CollectorRegistry not initialized");
-        return new HealthCheckService(
-          gitopsDb,
-          gitopsHealthCheckRegistry,
-          gitopsCollectorRegistry,
-          undefined,
-          undefined,
-          gitopsConfigSecrets,
-        );
-      },
-      getHealthCheckRegistry: () => {
-        if (!gitopsHealthCheckRegistry)
-          throw new Error("HealthCheckRegistry not initialized");
-        return gitopsHealthCheckRegistry;
-      },
-      getCollectorRegistry: () => {
-        if (!gitopsCollectorRegistry)
-          throw new Error("CollectorRegistry not initialized");
-        return gitopsCollectorRegistry;
-      },
-      getQueueManager: () => {
-        if (!gitopsQueueManager)
-          throw new Error("QueueManager not initialized");
-        return gitopsQueueManager;
-      },
-      getDb: () => {
-        if (!gitopsDb) throw new Error("Healthcheck database not initialized");
-        return gitopsDb;
-      },
-      getCatalogClient: () => {
-        if (!gitopsCatalogClient)
-          throw new Error("Catalog client not initialized");
-        return gitopsCatalogClient;
-      },
-      // Lazy: the cache is created in init() (after this register() call) and
-      // reconcile only runs post-init, so `healthCheckCache` is populated by the
-      // time GitOps mutations fire.
-      getCache: () => healthCheckCache,
-    });
+    env.registerCapabilities(Object.values(healthcheckCapabilities));
 
     env.registerInit({
+      clients: { catalog: CatalogApi, incident: IncidentApi, maintenance: MaintenanceApi, notification: NotificationApi, satellite: SatelliteApi },
       schema,
       deps: {
         logger: coreServices.logger,
         healthCheckRegistry: coreServices.healthCheckRegistry,
         collectorRegistry: coreServices.collectorRegistry,
         rpc: coreServices.rpc,
-        rpcClient: coreServices.rpcClient,
         queueManager: coreServices.queueManager,
         signalService: coreServices.signalService,
         cacheManager: coreServices.cacheManager,
-        config: coreServices.config,
-        secretResolver: secretResolverRef,
-        internalSecrets: internalSecretsRef,
+        settings: coreServices.settings,
+        secrets: coreServices.secrets,
         advisoryLock: coreServices.advisoryLock,
-        resourceResolverRegistry: coreServices.resourceResolverRegistry,
+        rateLimiter: coreServices.rateLimiter,
       },
       // Phase 2: Register router and setup worker
-      init: async ({
+      init: async ({ clients: { satellite: satelliteClient, catalog: catalogClient, maintenance: maintenanceClient, incident: incidentClient, notification: notificationClient },
         logger,
         database,
         healthCheckRegistry,
         collectorRegistry,
         rpc,
-        rpcClient,
         queueManager,
-        signalService,
+        signalService: rawSignalService,
         cacheManager,
-        config,
-        secretResolver,
-        internalSecrets,
+        settings,
         advisoryLock,
-        resourceResolverRegistry,
+        rateLimiter,
+        secrets,
       }) => {
+        const { resolver: secretResolver, internal: internalSecrets } = secrets;
+        // Welcome-tour chapters (shown in the UI and listed by the assistant).
+        env.getExtensionPoint(tourChapterExtensionPoint).register(healthcheckTourContribution);
+        // Opt-in anonymous usage reporting: contribute bucketed sizes (see
+        // usage-reporting-backend). Inert unless an admin opted in.
+        const usageMetrics = env.getExtensionPoint(usageMetricsExtensionPoint);
+
+        // Describe this plugin's dashboard building blocks to AI agents.
+        // ... each with its wall-screen snapshot reader (server-side snapshots).
+        const dashboardBlocks = env.getExtensionPoint(dashboardBlockExtensionPoint);
+        dashboardBlocks.register({
+          ...healthMetricsDataSourceSpec,
+          snapshot: healthMetricsSnapshotReader,
+        });
+        dashboardBlocks.register({
+          ...healthStatusDataSourceSpec,
+          snapshot: healthStatusSnapshotReader,
+        });
+
+        // Status-page widgets owned by healthcheck (system health, uptime, banner,
+        // group status). Buffered behind the extension point until status-page-backend
+        // registers it — so the status-page platform never depends on healthcheck.
+        registerHealthcheckStatusWidgets(
+          env.getExtensionPoint(statusWidgetTypeExtensionPoint),
+        );
+
+        // Embed widgets owned by healthcheck (the entity-card Health summary
+        // and the home Recent runs strip). Buffered behind the extension point
+        // until embed-backend registers it, so the embed platform never depends
+        // on healthcheck.
+        registerHealthcheckEmbedWidgets(
+          env.getExtensionPoint(widgetExtensionPoint),
+        );
+
+        // ─── Automation Platform: triggers + artifact type ─────────────────
+        // Buffered behind the extension point until automation-backend's
+        // register() runs. Actions are wired in afterPluginsReady where
+        // `emitHook` becomes available.
+        const automationTriggers = env.getExtensionPoint(
+          automationTriggerExtensionPoint,
+        );
+        for (const trigger of healthCheckTriggers) {
+          automationTriggers.register(trigger);
+        }
+        // Ready-made automations for the template gallery.
+        const automationTemplates = env.getExtensionPoint(
+          automationTemplateExtensionPoint,
+        );
+        for (const template of healthCheckAutomationTemplates) {
+          automationTemplates.register(template);
+        }
+        env
+          .getExtensionPoint(automationArtifactTypeExtensionPoint)
+          .register(assignmentArtifactType);
+
+
+        // Make health checks followable and declare the health-status alert
+        // type (the platform persists both once every plugin is ready).
+        const follows = env.getExtensionPoint(notificationFollowExtensionPoint);
+        follows.registerTarget(healthCheckTarget);
+        follows.registerAlertType(healthStatusAlertType);
+
+        usageMetrics.register({ kind: "size",
+            key: "health_checks",
+            collect: async () => {
+              const [row] = await database
+                .select({ n: usageCount() })
+                .from(schema.healthCheckConfigurations);
+              return Number(row?.n ?? 0);
+            },
+          },
+        );
+        usageMetrics.register({ kind: "gauge",
+            name: "configurations_by_strategy",
+            // Strategy ids are `<pluginId>.<strategyId>`; a third-party
+            // strategy is reported under `other`.
+            pluginScopedLabels: { foldInto: "other" },
+            collect: async () => {
+              const rows = await database
+                .select({
+                  label: schema.healthCheckConfigurations.strategyId,
+                  n: usageCount(),
+                })
+                .from(schema.healthCheckConfigurations)
+                .groupBy(schema.healthCheckConfigurations.strategyId);
+              return Object.fromEntries(
+                rows.map((row) => [row.label, Number(row.n)]),
+              );
+            },
+          },
+        );
         logger.debug("🏥 Initializing Health Check Backend...");
 
         const typedDb = database as SafeDatabase<typeof schema>;
+
+        // Report `${{ secrets.NAME }}` references to the secrets platform.
+        env.getExtensionPoint(secretReferenceExtensionPoint).register(
+          createHealthCheckSecretReferenceContributor({ db: typedDb }),
+        );
+
+        // Every broadcast of a status transition or a config/assignment change
+        // also tells triage that its health-check issues may have changed (it
+        // evicts its shared-cache entry). Per-run signals are deliberately NOT
+        // watched: they fire on every run, and the 15 s cache TTL already
+        // bounds staleness of a per-check change that leaves the system status
+        // unchanged.
+        const triageNotifier = createTriageChangeNotifier();
+        const signalService = withTriageNotify({
+          signalService: rawSignalService,
+          signals: [SYSTEM_STATUS_CHANGED, HEALTHCHECK_CONFIG_CHANGED],
+          notifier: triageNotifier,
+        });
 
         // Secrets channel for config credentials: extract-on-write /
         // redact-on-read / inflate-at-run. Shared by the router, the gitops
@@ -296,7 +310,6 @@ export default createBackendPlugin({
           // writer just set (which would leave a dangling marker).
           advisoryLock,
         };
-        gitopsConfigSecrets = configSecrets;
 
         // NOTE: the config-secrets backfill runs in afterPluginsReady, NOT
         // here. Strategies contributed by OTHER plugins (e.g. logstream's
@@ -313,7 +326,8 @@ export default createBackendPlugin({
         // or grant names never resolve. Lets the auth backend render grants by
         // name and power the grant picker without depending on healthcheck
         // internals.
-        resourceResolverRegistry.register(healthCheckResourceTypes.configuration, {
+        healthCheckRegistration.provide({
+          resolver: {
           resolveNames: async (ids) => {
             if (ids.length === 0) return new Map();
             const rows = await typedDb
@@ -332,43 +346,86 @@ export default createBackendPlugin({
                 name: schema.healthCheckConfigurations.name,
               })
               .from(schema.healthCheckConfigurations)
-              .where(ilike(schema.healthCheckConfigurations.name, `%${query}%`))
+              .where(ilike(schema.healthCheckConfigurations.name, containsPattern(query)))
               .limit(limit);
             return rows;
           },
+          },
         });
 
-        // Populate mutable refs for GitOps reconcile closures
-        gitopsDb = database;
-        gitopsHealthCheckRegistry = healthCheckRegistry;
-        gitopsCollectorRegistry = collectorRegistry;
-        gitopsQueueManager = queueManager;
-        gitopsCatalogClient = rpcClient.forPlugin(CatalogApi);
-        resolvedAdvisoryLock = advisoryLock;
-        resolvedSignalService = signalService;
 
-        // Bind the COMPUTE-ON-READ accessor's db + service for the `health`
-        // entity (defined in register()). From here onward the entity `read`
-        // computes each system's aggregate from durable `health_check_runs`,
-        // and the queue worker (set up just below — the only mutation site)
-        // drives writes through `handle.mutate`.
         const service = new HealthCheckService(
           database,
           healthCheckRegistry,
           collectorRegistry,
         );
-        healthEntityService = service;
+        // ─── Reactive `health` entity (§10.3) ──────────────────────────────
+        // PLUGIN-BACKED + COMPUTED kind (Model B): the per-system aggregate has no
+        // domain table and NO framework `entity_state` row. `read` COMPUTES each
+        // system's `{ status, healthyChecks, totalChecks }` on demand from the same
+        // durable `health_check_runs` the rest of the plugin reads (via
+        // `getSystemHealthStatus`), gated on the system having at least one ENABLED
+        // check association — see `createHealthEntityRead`. A system with an enabled
+        // check but no runs yet resolves to the default-`healthy` baseline so a
+        // first-ever unhealthy run is a real `healthy → degraded` diff. The change →
+        // trigger-event deriver keeps the
+        // existing `healthcheck.system.degraded` / `.healthy` / `.health_changed`
+        // automations firing off the computed state.
+        const entityPoint = env.getExtensionPoint(entityExtensionPoint);
+        const healthEntity: EntityHandle<HealthEntityState> =
+          entityPoint.defineEntity({
+          ...healthEntityType,
+          read: (ids) => createHealthEntityRead({ service })(ids),
+          triggers: healthEntityTriggers,
+          toPayload: healthChangeToPayload,
+        });
+        // Raw per-check samples + cursors are intentionally NON-reactive (§5):
+        // a firehose of individual runs would melt the wake-index; the
+        // aggregate is the entity.
+        // Outcome triggers / conditions over the `health` entity ("System
+        // becomes unhealthy", "System is degraded", ...).
+        registerHealthOutcomes({
+          outcomes: env.getExtensionPoint(automationOutcomeExtensionPoint),
+          deps: {
+            listEnabledAssignmentEnvironments: (systemIds) =>
+              service.listEnabledAssignmentEnvironments(systemIds),
+            resolveSystemEnvironmentIds: async ({ systemId }) => {
+              const environments =
+                await catalogClient.resolveSystemEnvironments({ systemId });
+              return environments.map((environment) => environment.id);
+            },
+            statusSince: ({ entityId }) =>
+              healthEntity.inStateSince(entityId, "status"),
+          },
+        });
+        entityPoint.declareNonReactiveState({
+          table: "health_check_runs",
+          reason: "raw-sample",
+          note: "High-frequency individual check executions. The per-system aggregate is the `health` entity; raw runs stay a numeric_state wake source only.",
+        });
+
+        healthCheckRegistration.provide({
+          links: {
+            parentsOf: ({ childIds }) =>
+              service.listSystemIdsByConfiguration(childIds),
+            childrenOf: ({ parentIds }) =>
+              service.listConfigurationIdsBySystems(parentIds),
+          },
+        });
+        // Every service instance (router, GitOps, automation actions, system
+        // deletion) announces its committed link changes through this hook.
+        setLinksChangedHook(() => healthCheckRegistration.linksChanged());
 
         // Register this plugin's AI tools (propose/update/delete) into the AI
         // registry via the extension point - owned here, not in ai-backend.
         const aiToolExt = env.getExtensionPoint(aiToolExtensionPoint);
         for (const tool of buildHealthcheckAiTools()) {
-          aiToolExt.registerTool(tool, pluginMetadata);
+          aiToolExt.register(tool);
         }
         // The onboarding playbook lives with the plugin that owns the domain.
         const aiGuidanceExt = env.getExtensionPoint(aiGuidanceExtensionPoint);
         for (const section of buildHealthcheckGuidance()) {
-          aiGuidanceExt.contribute(section, pluginMetadata);
+          aiGuidanceExt.register(section);
         }
 
 
@@ -382,59 +439,126 @@ export default createBackendPlugin({
         // platform CacheManager, so cross-pod coherence comes from the SHARED
         // backend (a distributed provider such as Redis makes an eviction
         // visible to every pod); no application-level broadcast is needed.
+        // Bulk heartbeat strips (getBulkSystemHeartbeat, the wall screen): a
+        // set-based read cached per system on the SAME shared backend, evicted
+        // whenever that system's status entry is evicted.
+        const heartbeatReader = createHeartbeatReader({
+          db: database as SafeDatabase<typeof schema>,
+          scope: createCachedScope({
+            cacheManager,
+            pluginId: pluginMetadata.pluginId,
+            onError: (op, error) =>
+              logger.warn(`healthcheck heartbeat cache ${op} failed: ${String(error)}`),
+          }),
+        });
         const cache = createHealthCheckCache({
           cacheManager,
           logger,
           service,
+          onStatusChanged: (systemId) =>
+            systemId === null
+              ? heartbeatReader.invalidateAll()
+              : heartbeatReader.invalidateSystem(systemId),
         });
-        healthCheckCache = cache;
 
-        // Contribute this plugin's per-system health problems to the AI
-        // `system.issues` aggregator. PER-SOURCE access is OUR job: gate on the
-        // principal's `healthcheck.status` grant and return {} (never throw)
-        // when not satisfied. The candidate set derives from the durable
-        // `system_health_checks` table (global, identical on every pod); the
-        // per-system status reads go through the SHARED CACHE (reusing the warm
-        // badge/dashboard entries) and reuse the SAME pure deriver as the
-        // dashboard filler, so backend signals match the UI.
-        env
-          .getExtensionPoint(systemSignalsExtensionPoint)
-          .contribute(
-            createHealthcheckSignalsContributor({
-              candidateSource: service,
-              cache,
-              resolver: createSystemAccessResolver(rpcClient),
-            }),
-          );
+        // Recompute and persist one system's rollup `health` entity. Reuses the
+        // COMPUTE-ON-READ service bound to the `health` entity read accessor
+        // (the same db/registry the rollup write in `executeHealthCheckJob`
+        // uses). Shared by the router and GitOps through config-mutations.ts.
+        const recomputeRollup = async (systemId: string) => {
+          await recomputeSystemRollupHealth({
+            systemId,
+            service,
+            getHealthEntity: () => healthEntity,
+            advisoryLock,
+            logger,
+          });
+        };
 
-        // Create catalog client for notification delegation
-        const catalogClient = rpcClient.forPlugin(CatalogApi);
+        // One service wired exactly like the router's (settings, catalog,
+        // config secrets), shared by every other write surface (GitOps, the
+        // contributions below, automation actions) so they behave identically
+        // to the RPCs.
+        const wiredService = createHealthCheckWriteService({
+          database: database as SafeDatabase<typeof schema>,
+          registry: healthCheckRegistry,
+          collectorRegistry,
+          settings,
+          catalogClient,
+          secrets: configSecrets,
+        });
 
-        // Create maintenance client for notification suppression checks
-        const maintenanceClient = rpcClient.forPlugin(MaintenanceApi);
+        // ─── GitOps Entity Kind Registration ───────────────────────────────
+        const kindRegistry = env.getExtensionPoint(entityKindExtensionPoint);
+        registerHealthcheckGitOpsKinds({
+          kindRegistry,
+          createService: () => wiredService,
+          getHealthCheckRegistry: () => healthCheckRegistry,
+          getCollectorRegistry: () => collectorRegistry,
+          getQueueManager: () => queueManager,
+          getDb: () => database,
+          getCatalogClient: () => catalogClient,
+          getCache: () => cache,
+          getEmitHook: () => storedEmitHook,
+          getSignalService: () => signalService,
+          recomputeSystemRollupHealth: recomputeRollup,
+        });
 
-        // Create incident client for notification suppression checks
-        const incidentClient = rpcClient.forPlugin(IncidentApi);
+        // Contribute one triage issue per failing check (and environment) to
+        // Home and the AI `system.issues` tool. Triage gates the result on
+        // `healthcheck.status` (global rule or a team grant on the system). The
+        // candidate set derives from the durable `system_health_checks` table
+        // (global, identical on every pod); the per-system status reads go
+        // through the SHARED CACHE, reusing the warm badge/dashboard entries.
+        // The wall screen's per-system strips (Home kiosk and wall links).
+        env.getExtensionPoint(triageTimelineExtensionPoint).register(
+          createHeartbeatTimelineProvider({ reader: heartbeatReader }),
+        );
 
-        // Notification client for spec-bound dispatch
-        const notificationClient = rpcClient.forPlugin(NotificationApi);
+        env.getExtensionPoint(triageIssuesExtensionPoint).register(
+          createHealthcheckTriageSource({
+            candidateSource: service,
+            cache,
+            sinceReader: createFailingSinceReader({ db: typedDb }),
+            notifier: triageNotifier,
+          }),
+        );
 
-        // Create gitops client for provenance lock checks
-        const gitOpsClient = rpcClient.forPlugin(GitOpsApi);
+        // System hub: status, failing checks and health-check activity for one
+        // system, read from the shared run / transition / change-log tables.
+        env.getExtensionPoint(systemHubExtensionPoint).register(
+          createHealthcheckHubContributor({
+            db: database,
+            getSystemHealthOverview: (systemId) =>
+              service.getSystemHealthOverview(systemId),
+          }),
+        );
 
         // Setup queue-based health check worker
+        // Health-check failures are problems: one per check x system x
+        // environment. The problems platform owns the lifecycle and sends
+        // each message through its outbox; this plugin only reports runs.
+        setHealthProblemHandle(
+          env.getExtensionPoint(problemsExtensionPoint).register(healthCheckProblem, {
+            notify: async (context) => {
+              await dispatchHealthProblemMessage({
+                context,
+                notifyFollowers: (input) => notificationClient.notifyFollowers(input),
+                getPolicy: (args) => service.getAssignmentNotificationPolicy(args),
+              });
+            },
+          }),
+        );
+
         await setupHealthCheckWorker({
-          notificationClient,
           db: database,
           advisoryLock,
           registry: healthCheckRegistry,
           collectorRegistry,
           logger,
-          queueManager,
+          registerWorker: env.registerWorker,
           signalService,
           catalogClient,
-          maintenanceClient,
-          incidentClient,
           getEmitHook: () => storedEmitHook,
           getHealthEntity: () => healthEntity,
           cache,
@@ -445,18 +569,13 @@ export default createBackendPlugin({
           // nothing and leaving its last status on screen forever. Resolved by
           // RPC so this plugin keeps no direct dependency on satellite-backend.
           getOnlineSatelliteIds: async () => {
-            const satelliteClient = rpcClient.forPlugin(SatelliteApi);
             const result = await satelliteClient.getOnlineSatelliteIds();
             return result.satelliteIds;
           },
         });
 
         // Setup retention job for tiered storage (daily aggregation)
-        await setupRetentionJob({
-          db: database,
-          logger,
-          queueManager,
-        });
+        env.registerJob(createRetentionJob({ db: database }));
 
         // The hardcoded auto-incident open/close path was removed — auto-
         // incident behaviour is now built entirely by user automations
@@ -465,14 +584,33 @@ export default createBackendPlugin({
         // on the `system_health_changed` trigger — healthcheck emits only the
         // raw aggregated-health change (via the reactive `health` entity).
 
+        // Bind the service deps ONCE so an ingested satellite result drives
+        // the exact same post-run path (`persistRunAndReact`) as a local run:
+        // reactive entity write, cache reconcile, signals, automation hooks,
+        // transition, and notification. The caller only supplies the per-run
+        // fields, so the two callers cannot drift.
+        const reactToSatelliteRun = (run: HealthRunReaction) =>
+          persistRunAndReact({
+            db: database,
+            service,
+            cache,
+            signalService,
+            getHealthEntity: () => healthEntity,
+            getEmitHook: () => storedEmitHook,
+            collectorRegistry,
+            advisoryLock,
+            logger,
+            ...run,
+          });
+
         const healthCheckRouter = createHealthCheckRouter({
           database: database as SafeDatabase<typeof schema>,
+          heartbeatReader,
           registry: healthCheckRegistry,
           collectorRegistry,
-          gitOpsClient,
           getEmitHook: () => storedEmitHook,
           cache,
-          configService: config,
+          settings,
           catalogClient,
           maintenanceClient,
           logger,
@@ -507,60 +645,85 @@ export default createBackendPlugin({
               return mapped;
             },
           },
-          recomputeSystemRollupHealth: async (systemId) => {
-            await recomputeSystemRollupHealth({
-              systemId,
-              // Reuse the COMPUTE-ON-READ service instance bound to the
-              // `health` entity read accessor — it's the same db/registry
-              // the rollup write inside `executeHealthCheckJob` uses.
-              service,
-              getHealthEntity: () => healthEntity,
-              advisoryLock,
-              logger,
-            });
+          // "Test now": per-user limit on the platform rate limiter (one
+          // atomic Postgres step, exact across pods), and satellite runs
+          // routed by satellite-backend.
+          testNow: {
+            rateLimiter: createTestNowRateLimiter({ rateLimiter }),
+            deps: {
+              secrets: configSecrets,
+              runOnSatellite: (input) =>
+                env
+                  .getExtensionPoint(satelliteCheckBridgeExtensionPoint)
+                  .runTest(input),
+              getOnlineSatelliteIds: async () => {
+                const result = await satelliteClient.getOnlineSatelliteIds();
+                return result.satelliteIds;
+              },
+            },
           },
-          // Bind the service deps ONCE so an ingested satellite result drives
-          // the exact same post-run path (`persistRunAndReact`) as a local run:
-          // reactive entity write, cache reconcile, signals, automation hooks,
-          // transition, and notification. The router only supplies the per-run
-          // fields, so the two callers cannot drift.
-          reactToSatelliteRun: (run) =>
-            persistRunAndReact({
-              db: database,
-              service,
-              cache,
-              signalService,
-              notificationClient,
-              catalogClient,
-              maintenanceClient,
-              incidentClient,
-              getHealthEntity: () => healthEntity,
-              getEmitHook: () => storedEmitHook,
-              collectorRegistry,
-              advisoryLock,
-              logger,
-              ...run,
-            }),
+          recomputeSystemRollupHealth: recomputeRollup,
         });
+        // The platform notification defaults get / update procedures are
+        // served by the platform.
+        env.registerSettings(notificationDefaultsSettings);
         rpc.registerRouter(healthCheckRouter, healthCheckContract);
 
+        // Contribute the satellite check bridge.
+        const satelliteBridge = createSatelliteCheckBridge({
+          service: wiredService,
+          cache,
+          catalogClient,
+          reactToSatelliteRun,
+          registry: healthCheckRegistry,
+          collectorRegistry,
+          secretDeps: { internalSecrets, secretResolver },
+        });
+
+        // Contribute live health state to the automation sensing layer.
+        const automationHealthState = createAutomationHealthStateProvider({
+          service: wiredService,
+          maintenanceClient,
+          logger,
+        });
+
+        // ─── Satellite check bridge ────────────────────────────────────────
+        // satellite-backend OWNS the bridge contract (assignments out, results in,
+        // config secrets on request); healthcheck supplies it so the satellite
+        // platform never imports this domain plugin.
+        env
+          .getExtensionPoint(satelliteCheckBridgeExtensionPoint)
+          .register(satelliteBridge);
+
+        // ─── Automation health state ───────────────────────────────────────
+        // automation-backend OWNS the sensing-layer health-state contract; healthcheck
+        // supplies it (automation imports no health-check package).
+        env
+          .getExtensionPoint(automationHealthStateExtensionPoint)
+          .register(automationHealthState);
+
         // Register command palette commands
-        registerSearchProvider({
-          pluginMetadata,
+        env.getExtensionPoint(searchProviderExtensionPoint).register({
           commands: [
             {
               id: "create",
-              title: "Create Health Check",
+              title: "Create health check",
               subtitle: "Create a new health check configuration",
               iconName: "HeartPulse",
               route:
                 resolveRoute(healthcheckRoutes.routes.config) +
                 "?action=create",
               requiredAccessRules: [healthCheckAccess.configuration.manage],
+              // A team creator, or a system's managing team (createAndAssign
+              // is parent-gated on the system), may create a check too.
+              manageCapability: {
+                objectType: healthCheckResource.type,
+                parentType: catalogSystemResource.type,
+              },
             },
             {
               id: "manage",
-              title: "Manage Health Checks",
+              title: "Manage health checks",
               subtitle: "Manage health check configurations",
               iconName: "HeartPulse",
               shortcuts: ["meta+shift+h", "ctrl+shift+h"],
@@ -571,17 +734,39 @@ export default createBackendPlugin({
         });
 
         logger.debug("✅ Health Check Backend initialized.");
+        return {
+          healthEntity,
+          configSecrets,
+          advisoryLock,
+          signalService,
+          cache,
+          kindRegistry,
+          wiredService,
+        };
       },
-      afterPluginsReady: async ({
+      afterPluginsReady: async ({ clients: { catalog: reconcileCatalogClient },
         database,
         queueManager,
         logger,
         onHook,
         emitHook,
-        rpcClient,
         healthCheckRegistry,
         collectorRegistry,
+        initResult,
       }) => {
+        const {
+          healthEntity,
+          configSecrets,
+          advisoryLock,
+          signalService,
+          cache,
+          kindRegistry,
+          wiredService,
+        } = initResult;
+        const entityPoint = env.getExtensionPoint(entityExtensionPoint);
+        const satelliteCheckBridge = env.getExtensionPoint(
+          satelliteCheckBridgeExtensionPoint,
+        );
         // Store emitHook for the queue worker (Closure-based Hook Getter pattern)
         storedEmitHook = emitHook;
 
@@ -591,22 +776,20 @@ export default createBackendPlugin({
         // contributed by other plugins during their init (e.g. logstream's
         // health strategy), and only afterPluginsReady guarantees the registry
         // is complete; running in init raced contributor init order.
-        if (gitopsConfigSecrets && resolvedAdvisoryLock) {
-          try {
-            await backfillConfigSecrets({
-              db: database,
-              registry: healthCheckRegistry,
-              collectorRegistry,
-              internalSecrets: gitopsConfigSecrets.internalSecrets,
-              advisoryLock: resolvedAdvisoryLock,
-              logger,
-            });
-          } catch (error) {
-            logger.warn(
-              "Config-secrets backfill failed; continuing boot",
-              error,
-            );
-          }
+        try {
+          await backfillConfigSecrets({
+            db: database,
+            registry: healthCheckRegistry,
+            collectorRegistry,
+            internalSecrets: configSecrets.internalSecrets,
+            advisoryLock: advisoryLock,
+            logger,
+          });
+        } catch (error) {
+          logger.warn(
+            "Config-secrets backfill failed; continuing boot",
+            error,
+          );
         }
 
         // No cross-pod status-cache broadcast: the status cache runs on the
@@ -618,27 +801,13 @@ export default createBackendPlugin({
         // desired (config, system, env) jobs, cancel orphans incl. old-format
         // ones). The periodic reconcile below keeps it converged as catalog
         // membership changes.
-        const reconcileCatalogClient = rpcClient.forPlugin(CatalogApi);
         await reconcileHealthCheckJobs({
           db: database,
           queueManager,
           catalogClient: reconcileCatalogClient,
           logger,
-          advisoryLock: resolvedAdvisoryLock,
+          advisoryLock,
         });
-
-        // Notification subscription specs. Per-resource group lifecycle
-        // is owned by notification-backend now — healthcheck just
-        // declares the specs it dispatches under.
-        const afterNotificationClient = rpcClient.forPlugin(NotificationApi);
-        await Promise.all([
-          afterNotificationClient.registerSubscriptionSpec(
-            specToRegistration(healthcheckSystemSubscription),
-          ),
-          afterNotificationClient.registerSubscriptionSpec(
-            specToRegistration(healthcheckGroupSubscription),
-          ),
-        ]);
 
         // Register GitOps documentation now that registries are populated
         registerHealthcheckGitOpsDocumentation({
@@ -660,12 +829,13 @@ export default createBackendPlugin({
           automationActionExtensionPoint,
         );
         for (const action of createHealthCheckActions({
-          service,
+          // The write-path service (settings, catalog, secrets), like the RPCs.
+          service: wiredService,
           queueManager,
           catalogClient: reconcileCatalogClient,
           emitHook,
         })) {
-          automationActions.registerAction(action, pluginMetadata);
+          automationActions.register(action);
         }
 
         // Phase 2: event-driven debounced system-rollup consumer. Under
@@ -673,22 +843,16 @@ export default createBackendPlugin({
         // subscribes to per-env `health` changes and debounces a recompute of
         // the bare `<systemId>` rollup entity (+ SYSTEM_STATUS_CHANGED). Needs
         // the cache/signal/lock resolved in init().
-        if (resolvedAdvisoryLock && resolvedSignalService && healthCheckCache) {
-          await setupRollupConsumer({
-            queueManager,
-            onEntityChanged: entityPoint.onEntityChanged,
-            service,
-            advisoryLock: resolvedAdvisoryLock,
-            signalService: resolvedSignalService,
-            cache: healthCheckCache,
-            getHealthEntity: () => healthEntity,
-            logger,
-          });
-        } else {
-          logger.warn(
-            "Health rollup consumer NOT wired: advisoryLock/signalService/cache unresolved after init",
-          );
-        }
+        await setupRollupConsumer({
+          registerWorker: env.registerWorker,
+          onEntityChanged: entityPoint.onEntityChanged,
+          service,
+          advisoryLock,
+          signalService,
+          cache,
+          getHealthEntity: () => healthEntity,
+          logger,
+        });
 
         // React to catalog system deletion (tombstone) via the reactive
         // `catalog-system` entity instead of the (removed) `system.deleted`
@@ -703,9 +867,14 @@ export default createBackendPlugin({
               `Cleaning up health check associations for deleted system: ${systemId}`,
             );
             await service.removeAllSystemAssociations(systemId);
-            await healthCheckCache?.invalidateSystem(systemId);
+            await cache.invalidateSystem(systemId);
           },
           delivery: { mode: "work-queue", workerGroup: "system-cleanup" },
+        });
+
+        // Push fresh assignments to connected satellites whenever they change.
+        onHook(healthCheckHooks.assignmentChanged, async () => {
+          await satelliteCheckBridge.notifyAssignmentsChanged();
         });
 
         // Subscribe to satellite deletion to scrub satellite IDs from associations
@@ -718,7 +887,7 @@ export default createBackendPlugin({
             await service.scrubSatelliteFromAssociations(payload.satelliteId);
             // Satellite removal can change the includedness of many systems'
             // checks; invalidate everything since we don't know which.
-            await healthCheckCache?.invalidateAllSystems();
+            await cache.invalidateAllSystems();
           },
           { mode: "work-queue", workerGroup: "satellite-cleanup" },
         );

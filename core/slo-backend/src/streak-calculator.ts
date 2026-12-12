@@ -1,58 +1,13 @@
 import type { SloService } from "./service";
 import type { SloEngine } from "./slo-engine";
 import type { Logger } from "@checkstack/backend-api";
-import type { QueueManager } from "@checkstack/queue-api";
 import type { EntityHandle } from "@checkstack/automation-backend";
 import {
-  computeSloEntityState,
+  readPublishedSloEntityState,
   writeSloEntity,
+  type SloEntitySerializer,
   type SloEntityState,
 } from "./slo-entity";
-
-const SNAPSHOT_QUEUE = "slo-daily-snapshots";
-const SNAPSHOT_JOB_ID = "slo-daily-snapshot-run";
-const WORKER_GROUP = "slo-snapshot-worker";
-
-interface StreakCalculatorDeps {
-  service: SloService;
-  engine: SloEngine;
-  logger: Logger;
-  queueManager: QueueManager;
-  /** Resolver for the reactive `slo` entity (§10.7). Undefined in tests. */
-  getSloEntity?: () => EntityHandle<SloEntityState> | undefined;
-}
-
-/**
- * Sets up the daily SLO snapshot and streak calculation job.
- * Runs once per day at UTC midnight, persisting daily snapshots
- * and updating streak counters for all active objectives.
- */
-export async function setupDailySnapshotJob(deps: StreakCalculatorDeps) {
-  const { queueManager, logger, service, engine, getSloEntity } = deps;
-
-  const queue = queueManager.getQueue<{ trigger: "scheduled" }>(SNAPSHOT_QUEUE);
-
-  // Register consumer
-  await queue.consume(
-    async () => {
-      logger.info("Starting daily SLO snapshot job");
-      await runDailySnapshotJob({ service, engine, logger, getSloEntity });
-      logger.info("Completed daily SLO snapshot job");
-    },
-    { consumerGroup: WORKER_GROUP, maxRetries: 0 },
-  );
-
-  // Schedule daily at midnight UTC (00:00)
-  await queue.scheduleRecurring(
-    { trigger: "scheduled" },
-    {
-      jobId: SNAPSHOT_JOB_ID,
-      cronPattern: "0 0 * * *", // Daily at midnight UTC
-    },
-  );
-
-  logger.debug("✅ SLO daily snapshot job scheduled (runs at 00:00 UTC)");
-}
 
 /**
  * Main daily snapshot and streak calculation logic.
@@ -66,8 +21,16 @@ export async function runDailySnapshotJob(deps: {
   engine: SloEngine;
   logger: Logger;
   getSloEntity?: () => EntityHandle<SloEntityState> | undefined;
+  /**
+   * Per-objective critical section around the entity write (the same one the
+   * budget writer uses), so the daily publish and a concurrent downtime
+   * publish cannot emit one crossing twice. Identity when omitted.
+   */
+  serialize?: SloEntitySerializer;
 }) {
   const { service, engine, logger, getSloEntity } = deps;
+  const serialize: SloEntitySerializer =
+    deps.serialize ?? (({ fn }) => fn());
 
   const objectives = await service.listObjectives();
   const today = new Date();
@@ -82,7 +45,20 @@ export async function runDailySnapshotJob(deps: {
       // immune to a still-open orphan, but this records the real downtime.
       await engine.reconcileOrphanedDowntime({ objective });
 
+      const evaluatedAt = new Date();
       const status = await engine.computeStatus({ objective });
+      const budgetEvaluation = {
+        objectiveId: objective.id,
+        budgetRemainingPercent: status.errorBudgetRemainingPercent,
+        evaluatedAt,
+      };
+      // First evaluation of this objective: record the baseline OUTSIDE the
+      // critical section, so the entity's `prev` read inside it never falls
+      // back to the live (RPC) computation.
+      const published = await service.getBudgetEvaluations([objective.id]);
+      if (!published.has(objective.id)) {
+        await service.publishBudgetEvaluation(budgetEvaluation);
+      }
 
       // 1. Persist daily snapshot
       const streak = await service.getStreak({
@@ -109,49 +85,54 @@ export async function runDailySnapshotJob(deps: {
       //    `ENTITY_CHANGED`. Operators author budget/streak thresholds as
       //    `numeric_state` conditions over this state (§9.2). The change is a
       //    no-op (no emit) when neither budget nor streak moved.
-      await writeSloEntity({
-        handle: getSloEntity?.(),
+      await serialize({
         objectiveId: objective.id,
-        apply: async () => {
-          if (!status.isBreaching && !status.hasOpenDowntime) {
-            await service.incrementStreak({ objectiveId: objective.id });
-          } else if (status.isBreaching) {
-            const currentStreak = streak?.currentStreak ?? 0;
-            if (currentStreak > 0) {
-              await service.resetStreak({ objectiveId: objective.id });
-              logger.info(
-                `SLO ${objective.id}: Streak broken at ${currentStreak} days`,
-              );
-            }
-          }
-          // Re-assemble the computed view from the POST-write tables so the
-          // emitted `next` reflects the updated streak + recomputed budget.
-          const next = await computeSloEntityState({
-            service,
-            engine,
+        fn: () =>
+          writeSloEntity({
+            handle: getSloEntity?.(),
             objectiveId: objective.id,
-          });
-          if (next) return next;
-          // The objective vanished mid-cycle (raced delete). Fall back to a
-          // view from the in-hand objective + post-write streak so `apply`
-          // still returns a valid state and the mutate is a no-op.
-          const freshStreak = await service.getStreak({
-            objectiveId: objective.id,
-          });
-          return {
-            objectiveId: objective.id,
-            systemId: objective.systemId,
-            target: objective.target,
-            budgetRemainingPercent: status.errorBudgetRemainingPercent,
-            currentStreak: freshStreak?.currentStreak ?? 0,
-            bestStreak: freshStreak?.bestStreak ?? 0,
-          };
-        },
-        onError: (error) =>
-          logger.warn(
-            `Failed to surface slo entity for objective ${objective.id}`,
-            { error },
-          ),
+            apply: async () => {
+              if (!status.isBreaching && !status.hasOpenDowntime) {
+                await service.incrementStreak({ objectiveId: objective.id });
+              } else if (status.isBreaching) {
+                const currentStreak = streak?.currentStreak ?? 0;
+                if (currentStreak > 0) {
+                  await service.resetStreak({ objectiveId: objective.id });
+                  logger.info(
+                    `SLO ${objective.id}: Streak broken at ${currentStreak} days`,
+                  );
+                }
+              }
+              // Publish the budget evaluated above, then re-assemble the view
+              // from the POST-write tables (database reads only) so the emitted
+              // `next` reflects the updated streak and the new budget.
+              await service.publishBudgetEvaluation(budgetEvaluation);
+              const next = await readPublishedSloEntityState({
+                service,
+                objectiveId: objective.id,
+              });
+              if (next) return next;
+              // The objective vanished mid-cycle (raced delete). Fall back to a
+              // view from the in-hand objective + post-write streak so `apply`
+              // still returns a valid state and the mutate is a no-op.
+              const freshStreak = await service.getStreak({
+                objectiveId: objective.id,
+              });
+              return {
+                objectiveId: objective.id,
+                systemId: objective.systemId,
+                target: objective.target,
+                budgetRemainingPercent: status.errorBudgetRemainingPercent,
+                currentStreak: freshStreak?.currentStreak ?? 0,
+                bestStreak: freshStreak?.bestStreak ?? 0,
+              };
+            },
+            onError: (error) =>
+              logger.warn(
+                `Failed to surface slo entity for objective ${objective.id}`,
+                { error },
+              ),
+          }),
       });
     } catch (error) {
       logger.error(

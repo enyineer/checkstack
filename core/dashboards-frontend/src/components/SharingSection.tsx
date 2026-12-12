@@ -10,6 +10,7 @@ import {
   type DashboardVisibility,
 } from "@checkstack/dashboards-common";
 import { Button, Checkbox, cn, toastSuccess, useToast } from "@checkstack/ui";
+import { PublicAccessWarning } from "./PublicAccessWarning";
 
 const VISIBILITY_OPTIONS: Array<{
   id: DashboardVisibility;
@@ -49,15 +50,32 @@ const RolePicker: React.FC<{
   onChange: (roleIds: string[]) => void;
 }> = ({ value, onChange }) => {
   const authClient = usePluginClient(AuthApi);
-  const { data, isLoading, error } = authClient.getRoles.useQuery({});
-  if (isLoading) return <p className="text-xs text-muted-foreground">Loading roles…</p>;
-  if (error || !data) {
+  const read = authClient.getRoles.useGatedQuery({});
+  if (read.state === "loading") {
+    return <p className="text-xs text-muted-foreground">Loading roles…</p>;
+  }
+  if (read.state === "error") {
+    return (
+      <p className="text-xs text-muted-foreground">
+        Roles could not be loaded.{" "}
+        <button
+          type="button"
+          className="text-link underline-offset-2 hover:underline"
+          onClick={() => void read.refetch()}
+        >
+          Retry
+        </button>
+      </p>
+    );
+  }
+  if (read.state !== "ready") {
     return (
       <p className="text-xs text-muted-foreground">
         You need permission to list roles to choose them here.
       </p>
     );
   }
+  const data = read.data;
   return (
     <div className="grid gap-1.5 sm:grid-cols-2">
       {data.map((role) => (
@@ -85,7 +103,9 @@ export const SharingSection: React.FC<{
   visibility: DashboardVisibility;
   visibleRoleIds: string[];
   onChange: (next: { visibility: DashboardVisibility; visibleRoleIds: string[] }) => void;
-}> = ({ dashboardId, visibility, visibleRoleIds, onChange }) => {
+  /** Data sources the panels use, to warn about what guests could not see. */
+  dataSourceIds?: string[];
+}> = ({ dashboardId, visibility, visibleRoleIds, onChange, dataSourceIds = [] }) => {
   const toast = useToast();
   const publicUrl =
     dashboardId === ""
@@ -135,7 +155,7 @@ export const SharingSection: React.FC<{
           <code className="min-w-0 flex-1 truncate rounded bg-card px-2 py-1 text-xs">{publicUrl}</code>
           <Button
             type="button"
-            variant="outline"
+            variant="secondary"
             size="sm"
             className="gap-1.5"
             onClick={() => {
@@ -149,6 +169,7 @@ export const SharingSection: React.FC<{
           </Button>
         </div>
       )}
+      <PublicAccessWarning visibility={visibility} dataSourceIds={dataSourceIds} />
       {dashboardId !== "" && (
         <TeamAccessEditor
           resourceType={dashboardsResourceTypes.dashboard}

@@ -1,0 +1,136 @@
+import type { InheritanceKind, ResourceType } from "@checkstack/common";
+
+/**
+ * Team access inheritance: teams own systems, and the things attached to a
+ * system follow the team's role on it.
+ *
+ * A DOMAIN plugin that owns a child resource type (incidents, maintenances,
+ * health checks, SLOs, ...) registers one {@link ResourceInheritanceEdge} naming
+ * the type, its parent system type, the kind of child, and two batch lookups
+ * over the plugin's own link table. The auth backend stays free of domain
+ * imports: it only consults this registry while deciding access, so a child's
+ * access is "a direct grant on the child OR the team's role on its linked
+ * system(s)" without auth knowing what an incident is.
+ *
+ * Like the resolver registry, this is an in-process registry: every pod loads
+ * all plugins and builds an identical registry, so a decision is deterministic
+ * on every pod. The LINKS themselves live in the owning plugin's tables and are
+ * read from the shared database on every decision (no pod-local cache), so a
+ * link change is visible on every pod at once. The one cached derivative - the
+ * anonymous privacy filter's per-type private-id set - is invalidated through
+ * {@link ResourceInheritanceRegistry.linksChanged}.
+ */
+export interface ResourceInheritanceEdge {
+  /** The child resource type, e.g. `incident.incident` (a `defineResource(...).type`). */
+  childType: ResourceType;
+  /**
+   * Qualified parent type the child attaches to. Always `catalog.system` today.
+   * A plain string because a platform package that wants to inherit through
+   * systems cannot import the catalog (see `dependencies.md`).
+   */
+  parentType: string;
+  /**
+   * `operational`: records people act on (incidents, maintenances,
+   * acknowledgements). A role satisfying the action on ANY linked system
+   * satisfies it on the child. `configuration`: things that define monitoring
+   * (checks, SLOs, streams, automations, dashboards). Reading needs ANY linked
+   * system; operating and managing need EVERY linked system.
+   */
+  kind: InheritanceKind;
+  /**
+   * The linked parent ids of each child. ONE set-based query for all ids. A
+   * child with no link may be absent from the map (it then inherits nothing and
+   * is governed by its direct grants only). Must read the plugin's committed
+   * data, never a pod-local copy.
+   */
+  parentsOf(args: { childIds: string[] }): Promise<Map<string, string[]>>;
+  /**
+   * The inverse of {@link parentsOf}: the child ids linked to each parent. ONE
+   * set-based query. Backs enumeration ("everything attached to the systems my
+   * team owns") and the anonymous privacy filter.
+   */
+  childrenOf(args: { parentIds: string[] }): Promise<Map<string, string[]>>;
+}
+
+/** Listener notified when the parent links of a child type changed. */
+export type InheritanceLinksListener = (args: {
+  childType: string;
+}) => void | Promise<void>;
+
+/**
+ * Registry of {@link ResourceInheritanceEdge}s keyed by child type. Domain
+ * plugins call {@link register} in their init; the auth backend reads via
+ * {@link get} / {@link childTypesOf} and subscribes to link changes.
+ */
+export class ResourceInheritanceRegistry {
+  private readonly edges = new Map<string, ResourceInheritanceEdge>();
+  private readonly listeners = new Set<InheritanceLinksListener>();
+
+  /**
+   * Register the edge of a child type. Re-registering a type replaces its edge
+   * (plugin reload). A type cannot be its own parent.
+   */
+  register(edge: ResourceInheritanceEdge): void {
+    if (edge.childType === edge.parentType) {
+      throw new Error(
+        `Inheritance edge "${edge.childType}" cannot be its own parent.`,
+      );
+    }
+    this.edges.set(edge.childType, edge);
+  }
+
+  /** The edge of a child type, if it inherits through a parent. */
+  get(childType: string): ResourceInheritanceEdge | undefined {
+    return this.edges.get(childType);
+  }
+
+  /** Whether `childType` inherits access through a parent. */
+  has(childType: string): boolean {
+    return this.edges.has(childType);
+  }
+
+  /** Every registered edge. */
+  list(): ResourceInheritanceEdge[] {
+    return [...this.edges.values()];
+  }
+
+  /** The child types that attach to `parentType`. */
+  childTypesOf(parentType: string): string[] {
+    return this.list()
+      .filter((e) => e.parentType === parentType)
+      .map((e) => e.childType);
+  }
+
+  /**
+   * Subscribe to link changes (the auth backend drops the cached private-id
+   * set and the cached team read sets of the child type). Returns an
+   * unsubscribe function.
+   */
+  onLinksChanged(listener: InheritanceLinksListener): () => void {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  }
+
+  /**
+   * CONTRACT FOR CONTRIBUTORS: call this after every committed change to the
+   * parent links of a child type - a child created with links, its links edited,
+   * or the child deleted. It invalidates the derived data the auth backend
+   * caches per child type (the anonymous privacy filter), cluster-wide through
+   * the shared cache. Awaiting is optional but recommended so a failed
+   * invalidation surfaces; a listener error never throws here.
+   */
+  async linksChanged({ childType }: { childType: string }): Promise<void> {
+    await Promise.all(
+      [...this.listeners].map(async (listener) => {
+        try {
+          await listener({ childType });
+        } catch {
+          // A failing listener must not fail the contributor's mutation; the
+          // cached entry still expires on its TTL.
+        }
+      }),
+    );
+  }
+}

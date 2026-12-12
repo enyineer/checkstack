@@ -9,16 +9,17 @@ An Incident is the human-driven record of a disruption: someone noticed somethin
 
 Each incident has:
 
+- A **reference** such as `INC-208`: a number assigned in creation order, unique on your instance. Use it to talk about an incident ("we are on INC-208"), to find it in the incident search (type `INC-208`, `208` or `#208`) and to open it with the API or the AI assistant (`incident.get` accepts the reference in place of the id). Incidents created before references existed were numbered in the order they were created.
 - A **title** and an optional **description** to summarise the situation.
 - A **status** that moves through the lifecycle below.
-- A **severity**: `minor`, `major`, or `critical`.
+- A **severity**: **Informational**, **Major**, or **Critical**. Informational is stored and sent through the API, MCP and automations as `minor`; only the label differs.
 - A list of **affected systems** (the catalog systems impacted by the disruption).
 - An optional **health override** that forces the affected systems' health status while the incident is active, covered below.
 - A timeline of **status updates** posted as the response progresses.
 - Optional **hotlinks** (Jira ticket, runbook, chat thread, ...).
 - A **suppress notifications** toggle, covered below.
 
-Incidents live under **Incidents** in the main nav, with a list view, a detail view, and an editor.
+Incidents live under **Incidents** in the sidebar (`/incidents`), with a list view, a page per incident (`/incidents/<id>`), and an editor.
 
 ## Incidents are manual
 
@@ -63,7 +64,7 @@ Every status change is recorded as a status update on the timeline. You can also
 
 Attach the catalog systems the incident covers. This drives two things:
 
-- It makes the incident discoverable from the system detail page; anyone looking at a system can see active incidents touching it.
+- It makes the incident discoverable from the system page: the system's **Incidents** tab lists it, and while it is open the status banner at the top of the system page links to it (**Open INC-208**).
 - It scopes notification silencing (covered next).
 
 You can attach systems when opening the incident or any time after.
@@ -105,22 +106,47 @@ Where a system reads worse because of an incident, the health badge explains why
 on hover (for example, "Unhealthy - forced by incident: License server
 revoked"), so the override is never a mystery.
 
+## Who is notified
+
+People hear about a incident when they follow it, one of its affected systems, a group those systems belong to, or every incident (the **Follow incidents** button in the **Incidents** list header), and have not muted it. Use the **Follow** button on a row of the list or in the incident page header to follow one incident on its own. See [Notifications](/checkstack/user-guide/concepts/notifications/#who-gets-what-following).
+
+## Problems behind an incident
+
+An incident can be opened from a [problem](/checkstack/user-guide/concepts/problems/): **Open incident** on the problem page pre-fills a draft about the affected system ("Payments degraded", or "unavailable" for a critical problem) with a matching severity. Problems are linked to the incident when you open it from them, when you link them by hand (**Link to incident** on the problem page) and when the incident's suppression silences them.
+
+- The incident page lists its **Linked problems** with their current state. Only people who can read a problem see it; a status-page reader never does.
+- The problem page lists the incidents it is linked to, to people who can read the incident.
+- Each linked problem's lifecycle (came back, recovered, still open) is added to the incident timeline as an **internal** update. Internal updates never notify followers and never appear on status pages, and the incident's own status never changes because of a problem.
+- The public title and updates stay about the affected systems; the problem and its check names are named only in internal updates.
+
+An automation can link problems too: give the **Create incident** (`incident.create`) step up to 20 problem ids in **Linked problems** (`fromProblemIds`). The service account the automation runs as must be able to read every one of them, or the step fails before anything is created. The problems are linked and listed in one internal update, exactly as when you open the incident from the problem page. When the step reuses a system's open incident (`dedupe_open_for_system`), the problems are linked to that incident instead.
+
+```yaml
+- id: open
+  action: incident.create
+  config:
+    title: "{{ trigger.payload.systemName }} is degraded"
+    severity: major
+    systemIds: ["{{ trigger.payload.systemId }}"]
+    fromProblemIds:                     # problem ids (UUIDs) or templates that render one
+      - "0d9c3f5e-7a51-4f0c-9a43-2f1b8f6e2c11"
+```
+
 ## Suppress notifications
 
-Active incidents carry a **suppress notifications** toggle. When enabled, the platform silences a defined set of notifications for the systems attached to that incident, for the lifetime of the active incident.
+Active incidents carry a **suppress notifications** toggle. When enabled, [problems](/checkstack/user-guide/concepts/problems/) on the incident's systems that START while the incident is active are silent for their whole life. The rule is "you hear the end of what you heard the start of":
 
-What suppression covers:
-
-- Health-state-change notifications for systems on this incident (the executor checks for an active, suppressed incident before firing).
-- Dependency cascade notifications that would otherwise fan out from a system on this incident.
+- A problem that starts and ends during the incident sends nothing.
+- A problem that starts during the incident and is still going when you resolve it (or switch suppression off, or remove its system) sends one "still open" message.
+- A problem announced before the incident still sends its "recovered" message; only its "got worse" messages are skipped.
+- Dependency cascade notifications that would fan out from a system on this incident are skipped.
 
 What suppression does *not* cover:
 
 - Notifications about the incident itself (created, status-changed, resolved). Those are the whole point of having an incident; silencing them would defeat the purpose.
-- Notifications dispatched from plugins that do not consult the suppression check. Most bundled plugins do, but custom plugins might not.
-- Anything outside the healthcheck and dependency notification paths.
+- Notifications dispatched by plugins outside the problems platform.
 
-Suppression is active-only. The moment you transition the incident to `resolved`, the filter lifts and notifications resume.
+Every problem the incident silences is linked to it and listed under **Linked problems** on the incident page.
 
 > [!TIP]
 > The typical pattern: open the incident, attach affected systems, enable Suppress notifications. The team is now reading the incident timeline for updates instead of getting paged on every flap. When the fix is deployed and you transition to `monitoring`, leave suppression on until you mark `resolved`.
@@ -129,15 +155,15 @@ For the full read-side contract see the developer-facing [Alert silencing](/chec
 
 ## Severity
 
-Severity is a label, not an automation. The platform does not change behaviour between minor and critical incidents; it is there so your team can filter and report on patterns. Use whatever scheme your team agrees on:
+Severity is a label, not an automation. The platform does not change behaviour between informational and critical incidents; it is there so your team can filter and report on patterns. Use whatever scheme your team agrees on:
 
-- **minor**: limited impact, no customer effect.
-- **major**: real customer impact, but not a full outage.
-- **critical**: full outage or data-loss risk.
+- **Informational** (`minor`): worth recording, with no status colour because it is not a degraded or down state. Limited impact, no customer effect.
+- **Major**: real customer impact, but not a full outage.
+- **Critical**: full outage or data-loss risk.
 
 ## Hotlinks
 
-The incident detail page has a **Links** section for free-form URL hotlinks. Common uses:
+The incident's page has a **Links** section for free-form URL hotlinks. Common uses:
 
 - The Jira or Linear ticket tracking remediation work.
 - The chat thread where responders are coordinating.
@@ -155,7 +181,7 @@ Incidents emit lifecycle events the integration system can forward externally:
 - An incident was resolved.
 - A new update was posted.
 
-A webhook subscription on those events can post into Slack, file or update a Jira ticket, page a PagerDuty service, and so on. See [Integrations](/checkstack/user-guide/concepts/integrations/).
+An automation triggered by those events can post into Slack, file or update a Jira ticket, call a webhook, and so on. See [Integrations](/checkstack/user-guide/concepts/integrations/).
 
 ## Mass actions
 
@@ -177,10 +203,13 @@ qualified (already resolved, deleted, or not yours to manage).
 
 | Where to go | What you do there |
 |-------------|-------------------|
-| **Incidents** (list) | See all incidents, filter by status, severity, or affected system. Select rows for mass resolve / mass delete. |
-| **Open Incident** | Create a new incident. Set title, description, severity, attach systems, optionally override system health. |
-| **Incident detail** | Post updates, change status, manage hotlinks, and restrict team access - all self-persisting. Use the edit dialog for the deferred-save fields (title, severity, affected systems, health override). |
-| **System detail** | See the active incidents currently touching this system. |
+| **Incidents** (`/incidents`) | One list for everyone: severity, title, status, systems and start time. Filter by status or severity, show resolved incidents, or add `?system=<id>` to list one system's incidents. If you may manage incidents (globally, or through a team that manages the incident or its system) you also get **Report incident**, the row actions and the checkboxes for mass resolve / mass delete. The old `/incidents/config` URL redirects here. |
+| **Report incident** | Create a new incident. Set title, description, severity, attach systems, optionally override system health. |
+| **Incident page** (`/incidents/<id>`) | Post updates, change status, manage hotlinks, and restrict team access - all self-persisting. Use the edit dialog for the deferred-save fields (title, severity, affected systems, health override). |
+| **System page, Incidents tab** (`/systems/<id>/incidents`) | Every incident reported against this system, with its maintenance windows in the same tab. **Declare incident** in the system's header menu opens the create dialog with the system preselected. |
+| **Home** | Open incidents show up as rows on the affected system's card, with the incident as the card's main action. |
+
+The **Incidents** entry in the sidebar shows how many incidents are open.
 
 ## Where to go next
 

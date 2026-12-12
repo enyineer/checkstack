@@ -1,0 +1,1 @@
+CREATE INDEX "anomalies_started_id_idx" ON "anomalies" USING btree ("started_at" DESC NULLS LAST,"id" DESC NULLS LAST);

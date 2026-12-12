@@ -259,7 +259,7 @@ export function createHealthcheckAssignmentResolver({
         const assignments: StreamAssignment[] = [];
         for (const config of matching) {
           const rows = await client.getConfigurationAssignments({
-            configId: config.id,
+            configurationId: config.id,
           });
           for (const row of rows) {
             if (!row.enabled) continue;
@@ -268,7 +268,7 @@ export function createHealthcheckAssignmentResolver({
             // job (the executor drops `environmentId: null` runs when the system
             // has effective environments).
             const { environmentIds } = await client.resolveEnqueueEnvironments({
-              configId: config.id,
+              configurationId: config.id,
               systemId: row.systemId,
             });
             assignments.push({

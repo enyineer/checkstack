@@ -19,7 +19,7 @@ An entity mutation through an `EntityHandle` emits a single internal `ENTITY_CHA
 **Stage 1 (route, one instance claims).** The `ENTITY_CHANGED` event lands on a work-queue, so exactly one instance per group claims each change. The claimer does only cheap, indexed routing and never executes a run:
 
 - **Waiting runs** - a wake-index intersection lookup finds every `kind: "until"` wait lock whose dependency set includes the changed `${kind}:${id}` ref (or the kind-level wildcard). One Stage-2 `wake` job is enqueued per matching lock.
-- **Fresh-run triggers** - the change is run through the per-kind change-deriver registry to get the qualified trigger event id(s), and each id is fanned out to the enabled automations referencing it (`findEnabledByTriggerEvent`). One Stage-2 `trigger` job is enqueued per matching `(automation, event)` pair.
+- **Fresh-run triggers** - the change is evaluated against the entity kind's declared triggers (`defineEntity({ triggers })`) to get the qualified trigger event id(s), and each id is fanned out to the enabled automations referencing it (`findEnabledByTriggerEvent`). One Stage-2 `trigger` job is enqueued per matching `(automation, event)` pair.
 
 **Stage 2 (dispatch fan-out, any instance runs).** Each per-run job lands on the `automation-dispatch` queue; any instance picks one up. The handler routes on the job's `reason` to `dispatchTrigger` (a fresh run from a trigger match) or `resumeRun` (resume a suspended wait). Spreading per-run execution across the cluster keeps Stage 1 fast.
 
@@ -109,14 +109,51 @@ A `wait_until` that is not already satisfied suspends with a durable `kind: "unt
 - The single timeout timer handles the deadline - one job, not a re-check loop. On timeout the run resumes (continue) or fails per `continue_on_timeout` (default `true`).
 - The stalled sweeper applies the timeout policy as a backstop if the timer job is ever lost.
 
-> [!CAUTION]
-> `wait_until` changed from interval polling to reactive wake-on-change. The semantics are preserved (it wakes when the condition becomes true and times out at the deadline), but the `poll_seconds` field is now inert - a wait is no longer re-checked on a timer. The `automation-wait-until` re-check queue and its consumer were removed, along with the sweeper's periodic `until`-lock re-tick.
+> [!NOTE]
+> `wait_until` is reactive: it wakes when the condition becomes true and times out at the deadline. A wait is never re-checked on a timer.
 
-## Removed: polling and the template trigger
+## Outcome triggers
 
-The polling built-in `template` trigger is removed. Its real cases are covered reactively by the `numeric_state` and `state` triggers and conditions over reactive entity state. Re-author any `template` trigger as a `numeric_state` / `state` trigger or condition.
+An outcome trigger (a registered outcome compiled into a trigger, see [contributing outcomes](/checkstack/developer-guide/backend/automations/extending/#contributing-outcomes-and-target-providers)) rides the same two stages. Its change deriver routes every real change of the outcome's entity kind (create, delete, or a changed field) in BOTH directions; the param-specific decision is made in Stage 2, where the automation's `target`, `behavior` and params are known.
 
-Time-driven timers are NOT polling and are kept: `delay`, the `for:` dwell, `cron` / `interval` triggers, and the wait timeout timer. They fire on a schedule rather than re-evaluating state on an interval.
+### The gate
+
+`evaluateOutcomeGate` (`dispatch/outcome-gate.ts`) runs at the top of `maybeStartRun` and replaces `evaluateConfig` for outcome triggers. Stage 2 threads the `EntityChanged` through `startRunsForAutomationEvent` as `outcomeSource`; an outcome trigger without a source never fires.
+
+1. **Anchor.** `anchor({ entityId, state })` places the instance: its systems and, for a per-environment instance, its environment.
+2. **Membership.** An excluded environment never matches; with environments to include, only instances in those slices match and a rollup instance (no environment) does not. The anchor systems are matched through each provider's `containsSystem`, then filtered by the `systems` provider's `filterReadable` with a reader bound to the automation's `runAs` application. A member the run-as cannot read never fires and does not count.
+3. **Edge.** State outcomes fire on `!holds(prev) && holds(next)` (params from the trigger `config`); event outcomes on `matches`. A falling edge cancels a pending `for:` dwell for the same key.
+4. **Behaviour.** `each` fires for the member (context key = entity id). `first` / `all` go through the latch.
+
+The gate fails closed with a logged reason when it cannot decide: no target, no run-as, invalid params, an unusable target dimension, or more than 500 resolved instances for `first` / `all`.
+
+The run payload is the kind's domain payload plus `entity: { kind, id }`, `outcome: { id, params }`, `target: { matchedBy }` and, for `first` / `all`, `members: { holding, total }`.
+
+### Latches for first and all
+
+`first` fires when the holding members go from 0 to at least 1, `all` when every readable member with an instance holds (an empty target never fires). The gate enumerates the instances with `instancesFor`, reads them through the kind's durable `read` in chunks of 200, and settles the latch in `automation_target_latches` under `pg_advisory_xact_lock` keyed on (automation, trigger):
+
+- met: fire only when `INSERT ... ON CONFLICT DO NOTHING` inserted the row, so two concurrent member changes fire exactly once;
+- not met: delete the row, which re-arms the trigger.
+
+Each latch stores a fingerprint of the trigger's event, target, behavior and config; a latch with another fingerprint is stale and treated as absent. Latches are removed when the automation is deleted (FK cascade), disabled, or when a trigger's target, behavior, event or config changes (the latch-cleanup store decorator). The stalled sweeper is the backstop: it deletes latches of gone or disabled automations, of removed or changed triggers, and of aggregates that are no longer met. It never fires.
+
+```ts
+// dispatch/latch-store.ts
+const { fired } = await settleLatch({ store, automationId, triggerId, fingerprint, met });
+```
+
+### Dwell
+
+An outcome trigger with `for:` arms its dwell with `armedStatus = "outcome"` (context key = entity id, or `target` for `first` / `all`). At expiry the dwell re-reads the instance through `entityResolverFor(kind)` and re-tests `holds` and membership, or re-evaluates the aggregate, instead of comparing a health status. The health inverse-cancel skips outcome dwells.
+
+### Membership changes
+
+When a target provider reports `membershipChanged` (group members, environment links, team grants), the change travels on the internal `automation.target.membershipChanged` work-queue hook. The claiming pod runs every enabled `first` / `all` outcome trigger through the normal pipeline with a membership source, so a latch follows membership instead of waiting for the next member state change.
+
+### Timers
+
+There is no polling trigger: state-driven cases use the reactive `numeric_state` and `state` triggers and conditions over reactive entity state. Time-driven timers are not polling: `delay`, the `for:` dwell, `cron` / `interval` triggers, and the wait timeout timer. They fire on a schedule rather than re-evaluating state on an interval.
 
 ## Durability model
 

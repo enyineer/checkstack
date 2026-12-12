@@ -1,6 +1,10 @@
-import { ORPCError } from "@orpc/server";
+import type { ReadScope } from "@checkstack/common";
 import type { Logger, RpcClient } from "@checkstack/backend-api";
-import type { TelemetrySourceLifecycle } from "@checkstack/telemetry-backend";
+import {
+  acceptAnyEnvironment,
+  type EnvironmentValidator,
+  type TelemetrySourceLifecycle,
+} from "@checkstack/telemetry-backend";
 import { AuthApi } from "@checkstack/auth-common";
 import {
   tracestreamResourceTypes,
@@ -35,7 +39,12 @@ import type {
   ListLinkedStreamStatusesResult,
 } from "@checkstack/telemetry-common";
 import type { Storage } from "../storage";
+import {
+  createTraceMultiStreamReads,
+  type TraceMultiStreamReads,
+} from "./multi-stream";
 import { resolveGrain } from "./grain";
+import { notFound } from "@checkstack/backend-api";
 
 /** Overview / streams-list rollups look back this far. */
 const OVERVIEW_WINDOW_MS = 24 * 3_600_000;
@@ -54,14 +63,18 @@ const OVERVIEW_TOP_SERVICES = 10;
  * telemetry platform (`tracestream.push` source instances), so this service no
  * longer mints/revokes tokens or invalidates ingest-auth caches.
  */
-export interface TracestreamService {
+export interface TracestreamService extends TraceMultiStreamReads {
   createStream(input: CreateTraceStream): Promise<TraceStream>;
   updateStream(input: { id: string; body: UpdateTraceStream }): Promise<TraceStream>;
   deleteStream(input: { id: string }): Promise<void>;
-  listStreams(): Promise<{ streams: TraceStream[] }>;
-  listStreamSummaries(): Promise<ListStreamSummariesResult>;
+  /** `scope`: the caller's read scope, applied in the query (absent = trusted internal read). */
+  listStreams(input?: { scope?: ReadScope }): Promise<{ streams: TraceStream[] }>;
+  listStreamSummaries(input?: {
+    scope?: ReadScope;
+  }): Promise<ListStreamSummariesResult>;
   getStream(input: { id: string }): Promise<TraceStream>;
-  listStreamsForPicker(): Promise<StreamForPicker[]>;
+  /** Streams the caller can read (`scope` from `resolveCallerReadScope`). */
+  listStreamsForPicker(input: { scope: ReadScope }): Promise<StreamForPicker[]>;
 
   searchTraces(input: SearchTraces): Promise<SearchTracesResult>;
   getTrace(input: GetTrace): Promise<GetTraceResult>;
@@ -70,7 +83,9 @@ export interface TracestreamService {
   listOperations(input: ListOperations): Promise<ListOperationsResult>;
   getStreamOverview(input: { streamId: string }): Promise<StreamOverview>;
   listImportantEvents(input: ListImportantEvents): Promise<ListImportantEventsResult>;
-  findTraceById(input: FindTraceById): Promise<FindTraceByIdResult>;
+  findTraceById(
+    input: FindTraceById & { scope?: ReadScope },
+  ): Promise<FindTraceByIdResult>;
 
   listSystemLinks(input: ListSystemLinks): Promise<ListSystemLinksResult>;
   /**
@@ -81,10 +96,10 @@ export interface TracestreamService {
   getSystemLinksForWrite(input: { streamId: string }): Promise<string[]>;
   setSystemLinks(input: SetSystemLinks): Promise<void>;
   listStreamsForSystem(
-    input: ListStreamsForSystem,
+    input: ListStreamsForSystem & { scope?: ReadScope },
   ): Promise<ListStreamsForSystemResult>;
   listLinkedStreamStatuses(
-    input: ListLinkedStreamStatuses,
+    input: ListLinkedStreamStatuses & { scope?: ReadScope },
   ): Promise<ListLinkedStreamStatusesResult>;
 }
 
@@ -93,6 +108,8 @@ export function createTracestreamService({
   logger,
   rpcClient,
   sourceLifecycle,
+  validateEnvironment = acceptAnyEnvironment,
+  onLinksChanged,
   now = () => new Date(),
 }: {
   storage: Storage;
@@ -108,35 +125,61 @@ export function createTracestreamService({
    * cascade (the stream deletion itself already succeeded).
    */
   sourceLifecycle?: TelemetrySourceLifecycle;
+  /**
+   * Gate for a stream's `environmentId` on create/update: rejects an id the
+   * catalog does not know. Optional so lightweight tests can omit it (any id
+   * is then accepted); `registerApi` wires the catalog-backed validator.
+   */
+  validateEnvironment?: EnvironmentValidator;
+  /**
+   * Announces a committed change to the stream -> system links (system links
+   * edited, a stream deleted) to the team-access inheritance edge.
+   */
+  onLinksChanged?: () => Promise<void>;
   /** Injectable clock for deterministic tests. */
   now?: () => Date;
 }): TracestreamService {
+  /** Never fail a committed write over a cache-invalidation hiccup. */
+  async function announceLinksChanged(): Promise<void> {
+    try {
+      await onLinksChanged?.();
+    } catch (error) {
+      logger.warn(`tracestream: link-change announcement failed: ${String(error)}`);
+    }
+  }
+
   async function getStreamOrThrow(id: string): Promise<TraceStream> {
     const stream = await storage.streams.get({ id });
     if (!stream) {
-      throw new ORPCError("NOT_FOUND", { message: "Trace stream not found" });
+      throw notFound("Trace stream");
     }
     return stream;
   }
 
-  return {
+  const singleStream: Omit<TracestreamService, keyof TraceMultiStreamReads> = {
     async createStream(input) {
+      await validateEnvironment({ environmentId: input.environmentId });
       return storage.streams.create({
         name: input.name,
         description: input.description ?? null,
+        environmentId: input.environmentId ?? null,
         config: input.config,
       });
     },
 
     async updateStream({ id, body }) {
+      await validateEnvironment({ environmentId: body.environmentId });
       const updated = await storage.streams.update({
         id,
         ...(body.name === undefined ? {} : { name: body.name }),
         ...(body.description === undefined ? {} : { description: body.description }),
+        ...(body.environmentId === undefined
+          ? {}
+          : { environmentId: body.environmentId }),
         ...(body.config === undefined ? {} : { config: body.config }),
       });
       if (!updated) {
-        throw new ORPCError("NOT_FOUND", { message: "Trace stream not found" });
+        throw notFound("Trace stream");
       }
       return updated;
     },
@@ -149,6 +192,8 @@ export function createTracestreamService({
       // source bound to a deleted stream is disabled/removed.
       await storage.deleteStreamData({ streamId: id });
       await storage.streams.delete({ id });
+      // The stream's links went with it: drop what the inheritance edge derived.
+      await announceLinksChanged();
       await deleteStreamGrants({ rpcClient, streamId: id, logger });
 
       // Cascade the deletion to the telemetry platform: strip this stream's
@@ -163,15 +208,15 @@ export function createTracestreamService({
       });
     },
 
-    async listStreams() {
-      return { streams: await storage.streams.list() };
+    async listStreams({ scope } = {}) {
+      return { streams: await storage.streams.list({ scope }) };
     },
 
-    async listStreamSummaries() {
+    async listStreamSummaries({ scope } = {}) {
       // ONE set-based batch per rollup (no per-row N+1): the stream list plus
-      // three batched, streamId-keyed lookups the ports expose. `listKey`
-      // filters each summary by its `id` (the stream id) to the readable set.
-      const streams = await storage.streams.listForPicker();
+      // three batched, streamId-keyed lookups the ports expose. Only the
+      // streams inside the caller's read scope are summarized.
+      const streams = await storage.streams.listForPicker({ scope });
       if (streams.length === 0) return { summaries: [] };
       const streamIds = streams.map((s) => s.id);
       const since = new Date(now().getTime() - OVERVIEW_WINDOW_MS);
@@ -197,8 +242,8 @@ export function createTracestreamService({
       return getStreamOrThrow(id);
     },
 
-    async listStreamsForPicker() {
-      return storage.streams.listForPicker();
+    async listStreamsForPicker({ scope }) {
+      return storage.streams.listForPicker({ scope });
     },
 
     async searchTraces(input) {
@@ -208,7 +253,7 @@ export function createTracestreamService({
     async getTrace({ streamId, traceId }) {
       const summary = await storage.summaries.getSummary({ streamId, traceId });
       if (!summary) {
-        throw new ORPCError("NOT_FOUND", { message: "Trace not found" });
+        throw notFound("Trace");
       }
       const spans = await storage.spans.listSpansForTrace({ streamId, traceId });
       return { summary, spans };
@@ -281,8 +326,8 @@ export function createTracestreamService({
       });
     },
 
-    async findTraceById({ traceId }) {
-      const found = await storage.summaries.findByTraceId({ traceId });
+    async findTraceById({ traceId, scope }) {
+      const found = await storage.summaries.findByTraceId({ traceId, scope });
       if (found.length === 0) return { matches: [] };
       // Resolve stream names cheaply from the id+name picker projection.
       const pickers = await storage.streams.listForPicker();
@@ -316,23 +361,35 @@ export function createTracestreamService({
       // (via getSystemLinksForWrite) and that every NEWLY ADDED system is
       // readable by the caller (the injected authorizer) BEFORE calling this.
       await storage.systemLinks.setSystemLinks({ streamId, systemIds });
+      await announceLinksChanged();
     },
 
-    async listStreamsForSystem({ systemId }) {
+    async listStreamsForSystem({ systemId, scope }) {
       return {
-        streams: await storage.systemLinks.listStreamsForSystem({ systemId }),
+        streams: await storage.systemLinks.listStreamsForSystem({
+          systemId,
+          scope,
+        }),
       };
     },
 
-    async listLinkedStreamStatuses({ systemIds }) {
+    async listLinkedStreamStatuses({ systemIds, scope }) {
       const since = new Date(now().getTime() - LINKED_STATUS_WINDOW_MS);
       return {
         matches: await storage.systemLinks.listLinkedStreamStatuses({
           systemIds,
           since,
+          scope,
         }),
       };
     },
+  };
+
+  return {
+    ...singleStream,
+    // Multi-stream reads for the Signals explorer (see ./multi-stream). The
+    // router authorizes the stream scope before calling them.
+    ...createTraceMultiStreamReads({ storage }),
   };
 }
 

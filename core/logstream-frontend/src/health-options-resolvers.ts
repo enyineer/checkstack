@@ -1,14 +1,29 @@
 import type { OptionsResolver, ResolverOption } from "@checkstack/ui";
-import type { ConfigOptionsResolverContext } from "@checkstack/healthcheck-frontend";
+import {
+  defineOptionsResolverExtension,
+  type OptionsResolverMetadata,
+  type RpcApi,
+} from "@checkstack/frontend-api";
 import {
   LogstreamApi,
-  LOGSTREAM_STREAM_OPTIONS_RESOLVER,
   LOGSTREAM_PATTERN_OPTIONS_RESOLVER,
   LOGSTREAM_VARIABLE_OPTIONS_RESOLVER,
   type StreamForPicker,
   type LogPattern,
   type PatternVariableSample,
 } from "@checkstack/logstream-common";
+
+
+/** What the options lists of the log-stream health-check forms read. */
+export interface ConfigOptionsResolverContext {
+  rpcApi: RpcApi;
+  /**
+   * The strategy config of the check being edited (the editor's form host
+   * values), so a collector-field list can follow the stream chosen in the
+   * sibling strategy form.
+   */
+  strategyConfig: Readonly<Record<string, unknown>>;
+}
 
 /** How many patterns to offer in the picker (server caps at 500). */
 const PATTERN_PICKER_LIMIT = 200;
@@ -137,11 +152,11 @@ export function variableToOption({
 
 /**
  * Build the log-stream editor dropdown resolvers from the health-check editor's
- * generic context. Contributed to `HealthCheckConfigOptionsResolverSlot`; see
+ * generic context. Contributed to `OptionsResolverSlot`; see
  * `logstream-common`'s resolver-name constants for the annotation contract.
  *
  * - `logstreamStreamId` lists every stream the caller can pick (the
- *   `listStreamsForPicker` procedure is `typeScoped`, so a team-scoped stream
+ *   `listStreamsForPicker` procedure is `type-scoped`, so a team-scoped stream
  *   manager gets options without the global rule - no extra client gating).
  * - `logstreamPatternId` lists the Drain patterns of the stream chosen in the
  *   strategy form; it returns `[]` until a stream is selected. It resolves
@@ -158,11 +173,6 @@ export function buildLogstreamOptionsResolvers({
   strategyConfig,
 }: ConfigOptionsResolverContext): Record<string, OptionsResolver> {
   const client = rpcApi.forPlugin(LogstreamApi);
-
-  const streamIdResolver: OptionsResolver = async () => {
-    const streams = await client.listStreamsForPicker();
-    return streams.map((stream) => streamToOption(stream));
-  };
 
   const patternIdResolver: OptionsResolver = async () => {
     const streamId = readSelectedStreamId(strategyConfig);
@@ -189,8 +199,23 @@ export function buildLogstreamOptionsResolvers({
   };
 
   return {
-    [LOGSTREAM_STREAM_OPTIONS_RESOLVER]: streamIdResolver,
-    [LOGSTREAM_PATTERN_OPTIONS_RESOLVER]: patternIdResolver,
-    [LOGSTREAM_VARIABLE_OPTIONS_RESOLVER]: variableIndexResolver,
+    [LOGSTREAM_PATTERN_OPTIONS_RESOLVER.id]: patternIdResolver,
+    [LOGSTREAM_VARIABLE_OPTIONS_RESOLVER.id]: variableIndexResolver,
   };
+}
+
+/**
+ * The log-stream options lists as `OptionsResolverSlot` contributions. The health
+ * check editor supplies the strategy config as form host values.
+ */
+export function logstreamOptionsResolverExtensions(): OptionsResolverMetadata[] {
+  return [LOGSTREAM_PATTERN_OPTIONS_RESOLVER, LOGSTREAM_VARIABLE_OPTIONS_RESOLVER].map((ref) =>
+    defineOptionsResolverExtension({
+      resolver: ref,
+      resolve: async ({ formValues, hostValues, rpcApi }) => {
+        const resolve = buildLogstreamOptionsResolvers({ rpcApi, strategyConfig: hostValues })[ref.id];
+        return resolve ? resolve({ ...formValues }) : [];
+      },
+    }),
+  );
 }

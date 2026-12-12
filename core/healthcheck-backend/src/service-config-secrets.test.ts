@@ -1,6 +1,6 @@
 import { describe, it, expect, mock } from "bun:test";
 import { z } from "zod";
-import { configSecret, Versioned } from "@checkstack/backend-api";
+import { secret, Versioned } from "@checkstack/backend-api";
 import type {
   InternalSecretsService,
   SecretResolverService,
@@ -25,7 +25,7 @@ import type { HealthCheckConfiguration } from "@checkstack/healthcheck-common";
 
 const strategySchema = z.object({
   url: z.string(),
-  password: configSecret({ id: "password" }).optional(),
+  password: secret({ id: "password" }).optional(),
 });
 
 function fakeInternalSecrets(): InternalSecretsService & {

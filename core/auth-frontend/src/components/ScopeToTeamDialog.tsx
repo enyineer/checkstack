@@ -16,8 +16,16 @@ import {
   useToast,
   toastError,
 } from "@checkstack/ui";
-import { usePluginClient } from "@checkstack/frontend-api";
-import { AuthApi } from "@checkstack/auth-common";
+import {
+  accessApiRef,
+  readyData,
+  useApi,
+  usePluginClient,
+} from "@checkstack/frontend-api";
+import { AuthApi, authAccess } from "@checkstack/auth-common";
+import type { TeamRole } from "@checkstack/common";
+import { teamRoleLabel } from "../lib/team-roles.logic";
+import { TeamRolePicker } from "./TeamRolePicker";
 
 export interface ScopeToTeamDialogProps {
   open: boolean;
@@ -30,14 +38,13 @@ export interface ScopeToTeamDialogProps {
   onApplied?: () => void;
 }
 
-type Level = "manage" | "read";
-
 /**
  * Additive bulk/single "scope these resources to a team" dialog. Grants the
- * chosen team Manage (default) or Read on every given resource — the resources
- * stay globally readable (this never sets teamOnly; privacy stays per-resource
- * in the Team access editor). Write-only and additive, so it can never present
- * a model that diverges from the per-resource editor.
+ * chosen team a role (Viewer, Responder, Editor or Owner; Editor by default) on
+ * every given resource. The resources stay globally readable (this never sets
+ * private; privacy stays per-resource in the Access section). Owner, the right
+ * to share, is only offered to a caller who may share. Write-only and additive,
+ * so it can never present a model that diverges from the per-resource editor.
  */
 export const ScopeToTeamDialog: React.FC<ScopeToTeamDialogProps> = ({
   open,
@@ -49,16 +56,20 @@ export const ScopeToTeamDialog: React.FC<ScopeToTeamDialogProps> = ({
   const authClient = usePluginClient(AuthApi);
   const toast = useToast();
   const [teamId, setTeamId] = useState("");
-  const [level, setLevel] = useState<Level>("manage");
+  const [role, setRole] = useState<TeamRole>("editor");
+  const accessApi = useApi(accessApiRef);
+  // Owner is the right to share. Only a platform administrator may share every
+  // resource, so only they are offered Owner for an arbitrary selection; a team
+  // Owner shares a single system from that system's Access section instead.
+  const { allowed: canShare } = accessApi.useAccess(authAccess.teams.manage);
   const [applying, setApplying] = useState(false);
   // How many resources have been written so far this apply (drives the progress
   // label, since this is a sequential N-request operation).
   const [done, setDone] = useState(0);
 
-  const { data: teams = [] } = authClient.getTeams.useQuery(
-    {},
-    { enabled: open },
-  );
+  const teamsRead = authClient.getTeams.useGatedQuery({}, { enabled: open });
+  // Picker options; the empty option below is only claimed for a ready read.
+  const teams = readyData(teamsRead) ?? [];
   const setAccess = authClient.writeRelation.useMutation();
 
   const teamName = teams.find((t) => t.id === teamId)?.name ?? "the team";
@@ -76,7 +87,7 @@ export const ScopeToTeamDialog: React.FC<ScopeToTeamDialogProps> = ({
           objectType: resourceType,
           objectId: resource.id,
           teamId,
-          relation: level === "manage" ? "editor" : "viewer",
+          relation: role,
         });
       } catch {
         failures += 1;
@@ -100,7 +111,7 @@ export const ScopeToTeamDialog: React.FC<ScopeToTeamDialogProps> = ({
       onApplied?.();
       onOpenChange(false);
       setTeamId("");
-      setLevel("manage");
+      setRole("editor");
     }
   };
 
@@ -129,7 +140,11 @@ export const ScopeToTeamDialog: React.FC<ScopeToTeamDialogProps> = ({
                   <SelectValue placeholder="Select a team" />
                 </SelectTrigger>
                 <SelectContent>
-                  {teams.length === 0 ? (
+                  {teamsRead.state === "error" ? (
+                    <SelectItem value="_none" disabled>
+                      Teams could not be loaded
+                    </SelectItem>
+                  ) : teamsRead.state === "ready" ? teams.length === 0 ? (
                     <SelectItem value="_none" disabled>
                       No teams available
                     </SelectItem>
@@ -139,37 +154,37 @@ export const ScopeToTeamDialog: React.FC<ScopeToTeamDialogProps> = ({
                         {team.name}
                       </SelectItem>
                     ))
+                  ) : (
+                    <SelectItem value="_none" disabled>
+                      {teamsRead.state === "denied"
+                        ? "You cannot list teams"
+                        : "Loading teams..."}
+                    </SelectItem>
                   )}
                 </SelectContent>
               </Select>
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="scope-access-level">Access level</Label>
-              <Select value={level} onValueChange={(v) => setLevel(v as Level)}>
-                <SelectTrigger
-                  id="scope-access-level"
-                  aria-label="Access level"
-                >
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="manage">Manage (can change)</SelectItem>
-                  <SelectItem value="read">Read-only (can view)</SelectItem>
-                </SelectContent>
-              </Select>
+              <Label htmlFor="scope-access-level">Role</Label>
+              <TeamRolePicker
+                value={role}
+                onChange={setRole}
+                canShare={canShare}
+                ariaLabel="Role"
+                showSummary
+              />
             </div>
 
             {teamId && (
               <p className="text-sm text-muted-foreground">
-                <strong>{teamName}</strong>&apos;s members will be able to{" "}
-                {level === "manage" ? "view and change" : "view"} {count}{" "}
+                <strong>{teamName}</strong>&apos;s members will hold the{" "}
+                <strong>{teamRoleLabel({ role })}</strong> role on {count}{" "}
                 {count === 1 ? "resource" : "resources"}, even members who
-                don&apos;t have the global permission
-                {level === "read" ? ", but not change them" : ""}. Anyone who
-                can already read them still can. To hide a resource from
-                everyone outside its team, open it and use &quot;Who can change
-                this&quot;.
+                don&apos;t have the global permission. On a system, everything
+                attached to it follows that role. Anyone who can already read
+                them still can. To hide a resource from everyone outside its
+                teams, open it and use the Access section.
               </p>
             )}
           </div>
@@ -177,7 +192,7 @@ export const ScopeToTeamDialog: React.FC<ScopeToTeamDialogProps> = ({
           <DialogFooter>
             <Button
               type="button"
-              variant="outline"
+              variant="secondary"
               onClick={() => onOpenChange(false)}
               disabled={applying}
             >

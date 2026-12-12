@@ -1,10 +1,21 @@
 import React from "react";
+import { Link } from "react-router";
 import {
   HealthCheckConfiguration,
   HealthCheckStrategyDto,
+  checkTypeLabel,
+  scheduleLabel,
   healthCheckAccess,
   healthCheckResourceTypes,
+  healthCheckTarget,
+  healthcheckRoutes,
 } from "@checkstack/healthcheck-common";
+import { followRef } from "@checkstack/notification-common";
+import {
+  FollowButton,
+  FollowStatesProvider,
+} from "@checkstack/notification-frontend";
+import { STATUS_RANK, STATUS_WORD, resolveRoute } from "@checkstack/common";
 import { accessApiRef, useApi } from "@checkstack/frontend-api";
 import {
   Table,
@@ -21,7 +32,7 @@ import {
   RowActions,
   RowAction,
   Card,
-  cn,
+  StatusGlyph,
 } from "@checkstack/ui";
 import { Trash2, Edit, Pause, Play } from "lucide-react";
 import { useProvenanceLocks } from "@checkstack/gitops-frontend";
@@ -30,8 +41,10 @@ import {
   HEALTHCHECK_STATUS_OPTIONS,
   strategyFilterOptions,
 } from "./healthCheckFacets";
-import { HealthStatusPill } from "./HealthStatusPill";
-import { pausedToTone, toneStyles } from "./healthcheckDisplay.logic";
+import {
+  checkRowKind,
+  type CheckRollup,
+} from "../pages/healthChecksIndex.logic";
 
 interface HealthCheckListProps {
   /** The FULL row set. The table filters; do not pre-filter this. */
@@ -52,6 +65,11 @@ interface HealthCheckListProps {
   facets?: ReadonlyArray<DataTableFacetControl>;
   /** Shown when the filters leave no rows. */
   noResultsState?: React.ReactNode;
+  /**
+   * Per-check status rollup (worst over the systems it runs on, in the
+   * selected environment). Missing entries render as No data.
+   */
+  rollups?: ReadonlyMap<string, CheckRollup>;
 }
 
 export const HealthCheckList: React.FC<HealthCheckListProps> = ({
@@ -66,6 +84,7 @@ export const HealthCheckList: React.FC<HealthCheckListProps> = ({
   onClearFilters,
   facets,
   noResultsState,
+  rollups,
 }) => {
   const accessApi = useApi(accessApiRef);
   // Per-resource action gate: ORs the global manage rule with a team grant on
@@ -76,59 +95,105 @@ export const HealthCheckList: React.FC<HealthCheckListProps> = ({
     objectType: healthCheckResourceTypes.configuration,
     resourceIds: configurations.map((c) => c.id),
   });
+  // Pause / resume is an OPERATE action: the operate rule (held globally, or
+  // implied by manage) or a team grant on the check. Gated separately so a
+  // Responder sees Pause / Resume without Edit / Delete.
+  const { canAccess: canOperate } = accessApi.useResourceAccess({
+    accessRule: healthCheckAccess.configuration.operate,
+    objectType: healthCheckResourceTypes.configuration,
+    resourceIds: configurations.map((c) => c.id),
+  });
   // One bulk provenance query for every row; `getLock` is a plain lookup safe
   // to call from column cell renderers (which cannot call hooks).
   const { getLock } = useProvenanceLocks();
 
-  const getStrategyName = (id: string) => {
-    return strategies.find((s) => s.id === id)?.displayName || id;
-  };
+  // One follow-state request for every row's Follow button (rows read it from
+  // the provider instead of each fetching their own).
+  const followItems = React.useMemo(
+    () => configurations.map((c) => followRef(healthCheckTarget, c.id)),
+    [configurations],
+  );
+
+  // One display name per type (the chip the user picked), shared with the editor.
+  const getStrategyName = (config: HealthCheckConfiguration) =>
+    checkTypeLabel({
+      strategy: strategies.find((s) => s.id === config.strategyId),
+      collectorIds: (config.collectors ?? []).map((entry) => entry.collectorId),
+    }) ?? config.strategyId;
+
+  const rowKind = (config: HealthCheckConfiguration) =>
+    checkRowKind({ paused: config.paused, rollup: rollups?.get(config.id) });
 
   const columns: DataTableColumn<HealthCheckConfiguration>[] = [
+    {
+      id: "health",
+      header: "Status",
+      sortValue: (config) => STATUS_RANK[rowKind(config)],
+      cell: (config) => {
+        const kind = rowKind(config);
+        return (
+          <span className="inline-flex items-center gap-2 whitespace-nowrap">
+            <StatusGlyph status={kind} />
+            {STATUS_WORD[kind]}
+          </span>
+        );
+      },
+    },
     {
       id: "name",
       header: "Name",
       cellClassName: "font-medium",
       sortValue: (config) => config.name,
       searchValue: (config) => config.name,
-      cell: (config) => config.name,
+      cell: (config) =>
+        canAccess(config.id) ? (
+          <Link
+            to={resolveRoute(healthcheckRoutes.routes.edit, {
+              configId: config.id,
+            })}
+            className="text-foreground hover:underline"
+          >
+            {config.name}
+          </Link>
+        ) : (
+          config.name
+        ),
     },
     {
       id: "strategy",
-      header: "Strategy",
-      sortValue: (config) => getStrategyName(config.strategyId),
+      header: "Type",
+      sortValue: (config) => getStrategyName(config),
       // Options come from the strategy registry, so a newly installed strategy
       // appears without a second list to maintain.
       filterValue: (config) => config.strategyId,
       filterOptions: strategyFilterOptions({ strategies }),
-      filterAnyLabel: "All strategies",
-      cell: (config) => getStrategyName(config.strategyId),
+      filterAnyLabel: "All types",
+      cellClassName: "text-muted-foreground",
+      cell: (config) => getStrategyName(config),
     },
     {
-      id: "interval",
-      header: "Interval (s)",
-      sortValue: (config) => config.intervalSeconds,
-      cell: (config) => config.intervalSeconds,
-    },
-    {
+      // Keeps the `status` facet id (URL `?status=active|paused`): the
+      // schedule column is where running vs paused is stated.
       id: "status",
-      header: "Status",
-      sortValue: (config) => (config.paused ? "Paused" : "Active"),
-      // Active/paused is DERIVED from `paused`; there is no run-level health
-      // status on this surface.
+      header: "Schedule",
+      sortValue: (config) => (config.paused ? -1 : config.intervalSeconds),
       filterValue: (config) => (config.paused ? "paused" : "active"),
       filterOptions: HEALTHCHECK_STATUS_OPTIONS,
-      filterAnyLabel: "All statuses",
-      cell: (config) => (
-        <HealthStatusPill
-          tone={pausedToTone({ paused: config.paused })}
-          label={config.paused ? "Paused" : "Active"}
-        />
-      ),
+      filterAnyLabel: "Active and paused",
+      cellClassName: "numeric whitespace-nowrap text-muted-foreground",
+      cell: (config) =>
+        scheduleLabel({ intervalSeconds: config.intervalSeconds, paused: config.paused }),
+    },
+    {
+      id: "systems",
+      header: "Systems",
+      sortValue: (config) => rollups?.get(config.id)?.systemCount ?? 0,
+      cellClassName: "numeric text-muted-foreground",
+      cell: (config) => rollups?.get(config.id)?.systemCount ?? 0,
     },
     {
       id: "actions",
-      header: "Actions",
+      header: "",
       headClassName: "text-right",
       cellClassName: "text-right",
       cell: (config) => (
@@ -142,12 +207,14 @@ export const HealthCheckList: React.FC<HealthCheckListProps> = ({
           onPause={onPause}
           onResume={onResume}
           canManage={canAccess(config.id)}
+          canOperate={canOperate(config.id)}
         />
       ),
     },
   ];
 
   return (
+    <FollowStatesProvider items={followItems}>
     <DataTable
       data={configurations}
       columns={columns}
@@ -164,13 +231,11 @@ export const HealthCheckList: React.FC<HealthCheckListProps> = ({
       // table, and a stable reading order beats insertion order here.
       defaultSort={{ columnId: "name", direction: "asc" }}
       noResultsState={noResultsState}
-      getRowProps={(config) => ({
-        className: config.paused ? "opacity-60" : undefined,
-      })}
       renderMobileCard={(config) => (
         <HealthCheckMobileCard
           config={config}
-          strategyName={getStrategyName(config.strategyId)}
+          kind={rowKind(config)}
+          strategyName={getStrategyName(config)}
           isLocked={
             getLock({ kind: "Healthcheck", entityId: config.id }).isLocked
           }
@@ -179,9 +244,11 @@ export const HealthCheckList: React.FC<HealthCheckListProps> = ({
           onPause={onPause}
           onResume={onResume}
           canManage={canAccess(config.id)}
+          canOperate={canOperate(config.id)}
         />
       )}
     />
+    </FollowStatesProvider>
   );
 };
 
@@ -208,16 +275,19 @@ export const HealthCheckListSkeleton: React.FC<
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Name</TableHead>
-              <TableHead>Strategy</TableHead>
-              <TableHead>Interval (s)</TableHead>
               <TableHead>Status</TableHead>
-              <TableHead className="text-right">Actions</TableHead>
+              <TableHead>Name</TableHead>
+              <TableHead>Type</TableHead>
+              <TableHead>Schedule</TableHead>
+              <TableHead className="text-right" />
             </TableRow>
           </TableHeader>
           <TableBody>
             {Array.from({ length: rows }, (_, index) => (
               <TableRow key={index}>
+                <TableCell>
+                  <Skeleton className="h-4 w-16" />
+                </TableCell>
                 <TableCell>
                   <Skeleton className="h-4 w-32" />
                 </TableCell>
@@ -225,10 +295,7 @@ export const HealthCheckListSkeleton: React.FC<
                   <Skeleton className="h-4 w-24" />
                 </TableCell>
                 <TableCell>
-                  <Skeleton className="h-4 w-12" />
-                </TableCell>
-                <TableCell>
-                  <Skeleton className="h-5 w-16 rounded-full" />
+                  <Skeleton className="h-4 w-16" />
                 </TableCell>
                 <TableCell className="text-right">
                   <div className="flex justify-end gap-1">
@@ -248,7 +315,7 @@ export const HealthCheckListSkeleton: React.FC<
           <Card key={index} className="p-3">
             <div className="flex items-center justify-between gap-2">
               <Skeleton className="h-4 w-32" />
-              <Skeleton className="h-5 w-16 rounded-full" />
+              <Skeleton className="h-4 w-16" />
             </div>
             <div className="mt-2 flex items-center gap-2">
               <Skeleton className="h-3 w-24" />
@@ -268,6 +335,7 @@ export const HealthCheckListSkeleton: React.FC<
 
 interface HealthCheckMobileCardProps {
   config: HealthCheckConfiguration;
+  kind: ReturnType<typeof checkRowKind>;
   strategyName: string;
   isLocked: boolean;
   onEdit: (config: HealthCheckConfiguration) => void;
@@ -275,10 +343,12 @@ interface HealthCheckMobileCardProps {
   onPause?: (id: string) => void;
   onResume?: (id: string) => void;
   canManage: boolean;
+  canOperate: boolean;
 }
 
 const HealthCheckMobileCard: React.FC<HealthCheckMobileCardProps> = ({
   config,
+  kind,
   strategyName,
   isLocked,
   onEdit,
@@ -286,46 +356,36 @@ const HealthCheckMobileCard: React.FC<HealthCheckMobileCardProps> = ({
   onPause,
   onResume,
   canManage,
-}) => {
-  const tone = pausedToTone({ paused: config.paused });
-  return (
-    <div
-      className={cn(
-        "relative overflow-hidden rounded-[var(--d-card-r)] border border-border/70 bg-gradient-to-b from-surface-2 to-surface p-[var(--d-pad)] shadow-[0_1px_2px_hsl(var(--foreground)/0.04),0_10px_30px_-14px_hsl(var(--foreground)/0.12)]",
-        config.paused && "opacity-60",
-      )}
-    >
-      {/* Status accent stripe keyed to active/paused. */}
-      <span
-        className={cn("absolute inset-y-0 left-0 w-1", toneStyles[tone].accent)}
-        aria-hidden
-      />
-      <div className="flex items-start justify-between gap-2 pl-2">
-        <span className="truncate font-medium text-foreground">
-          {config.name}
-        </span>
-        <HealthStatusPill
-          tone={tone}
-          label={config.paused ? "Paused" : "Active"}
-        />
-      </div>
-      <div className="mt-1 pl-2 text-xs text-muted-foreground">
-        {strategyName} &middot; every {config.intervalSeconds}s
-      </div>
-      <div className="mt-3 flex justify-end gap-2">
-        <HealthCheckActionButtons
-          config={config}
-          isLocked={isLocked}
-          onEdit={onEdit}
-          onDelete={onDelete}
-          onPause={onPause}
-          onResume={onResume}
-          canManage={canManage}
-        />
-      </div>
+  canOperate,
+}) => (
+  <div className="rounded-md border border-border bg-card p-3">
+    <div className="flex items-start justify-between gap-2">
+      <span className="truncate font-medium text-foreground">
+        {config.name}
+      </span>
+      <span className="inline-flex shrink-0 items-center gap-2 text-sm">
+        <StatusGlyph status={kind} />
+        {STATUS_WORD[kind]}
+      </span>
     </div>
-  );
-};
+    <div className="mt-1 text-xs text-muted-foreground">
+      {strategyName} &middot;{" "}
+      {scheduleLabel({ intervalSeconds: config.intervalSeconds, paused: config.paused }).toLowerCase()}
+    </div>
+    <div className="mt-3 flex justify-end gap-2">
+      <HealthCheckActionButtons
+        config={config}
+        isLocked={isLocked}
+        onEdit={onEdit}
+        onDelete={onDelete}
+        onPause={onPause}
+        onResume={onResume}
+        canManage={canManage}
+        canOperate={canOperate}
+      />
+    </div>
+  </div>
+);
 
 interface HealthCheckActionButtonsProps {
   config: HealthCheckConfiguration;
@@ -335,6 +395,7 @@ interface HealthCheckActionButtonsProps {
   onPause?: (id: string) => void;
   onResume?: (id: string) => void;
   canManage: boolean;
+  canOperate: boolean;
 }
 
 const HealthCheckActionButtons: React.FC<HealthCheckActionButtonsProps> = ({
@@ -345,9 +406,16 @@ const HealthCheckActionButtons: React.FC<HealthCheckActionButtonsProps> = ({
   onPause,
   onResume,
   canManage,
+  canOperate,
 }) => (
   <RowActions>
-    {canManage &&
+    <FollowButton
+      target={healthCheckTarget}
+      resourceKey={config.id}
+      label={config.name}
+      compact
+    />
+    {canOperate &&
       onPause &&
       onResume &&
       (config.paused ? (

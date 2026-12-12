@@ -5,16 +5,30 @@
  * `core/automation-backend` cover registration validity.
  */
 import { describe, it, expect, mock } from "bun:test";
+import { toJsonSchema } from "@checkstack/backend-api";
 import type { RpcClient } from "@checkstack/backend-api";
-import { SYSTEM_ACTOR } from "@checkstack/common";
-import { createMockLogger } from "@checkstack/test-utils-backend";
-
-import { createIncidentActions } from "./automations";
 import {
-  deriveIncidentTriggerEvents,
-  INCIDENT_TRIGGER_EVENTS,
-} from "./incident-entity";
+  deriveEntityTriggerEvents,
+  type EntityChanged,
+} from "@checkstack/automation-backend";
+import { SYSTEM_ACTOR } from "@checkstack/common";
+import { createMockLogger, createMockRpcClient, stubRpcClient } from "@checkstack/test-utils-backend";
+
+import {
+  createIncidentActions,
+  incidentArtifactType,
+  incidentTriggers,
+} from "./automations";
 import type { IncidentService } from "./service";
+
+/** The trigger ids an `incident` change fires (as Stage-1 routing derives them). */
+const deriveIncidentTriggerEvents = (changed: EntityChanged) =>
+  deriveEntityTriggerEvents({
+    pluginId: "incident",
+    triggers: incidentTriggers,
+    changed,
+  });
+
 
 /**
  * A default existing incident the stubbed `getIncident` returns. The
@@ -49,7 +63,7 @@ const actionContext = {
   getService: async <T,>(): Promise<T> => {
     throw new Error("not used");
   },
-  rpcClient: { forPlugin: () => ({}) } as unknown as RpcClient,
+  rpcClient: createMockRpcClient(),
 };
 
 describe("incident automation actions", () => {
@@ -458,7 +472,7 @@ describe("incident automation actions", () => {
         actor: SYSTEM_ACTOR,
         occurredAt: new Date().toISOString(),
       });
-      expect(events).toEqual([INCIDENT_TRIGGER_EVENTS.resolved]);
+      expect(events).toEqual(["incident.resolved"]);
     });
   });
 
@@ -527,7 +541,7 @@ describe("incident automation actions", () => {
       const [createAction] = createIncidentActions({
         service: makeServiceStub(),
       });
-      expect(createAction.produces).toBe("incident");
+      expect(createAction.produces).toBe(incidentArtifactType);
     });
 
     it("incident.resolve consumes the upstream incident artifact when incidentId is omitted", async () => {
@@ -543,14 +557,19 @@ describe("incident automation actions", () => {
         ) as unknown as IncidentService["resolveIncident"],
       });
       const resolveAction = createIncidentActions({ service })[1];
-      expect(resolveAction.consumes).toEqual(["incident"]);
+      expect(resolveAction.consumes).toEqual([incidentArtifactType]);
 
       const result = await resolveAction.execute({
         ...actionContext,
         // No incidentId in config — falls back to the consumed artifact.
         config: { message: "recovered" } as never,
         consumedArtifacts: {
-          incident: { incidentId: "INC-9", status: "investigating" },
+          incident: {
+            incidentId: "INC-9",
+            status: "investigating",
+            severity: "critical",
+            systemIds: ["sys-1"],
+          },
         },
       });
       expect(result.success).toBe(true);
@@ -591,5 +610,183 @@ describe("incident automation actions", () => {
       expect(result.success).toBe(false);
       expect(service.resolveIncident).not.toHaveBeenCalled();
     });
+  });
+
+  describe("dry runs", () => {
+    const withTitle = { ...DEFAULT_INCIDENT, title: "DB down" };
+    const catalogClient = (known: string[]) =>
+      stubRpcClient({
+        forPlugin: () => ({
+          getSystem: async ({ systemId }: { systemId: string }) => {
+            if (!known.includes(systemId)) throw new Error("not found");
+            return { id: systemId };
+          },
+        }),
+      });
+    const find = (service: IncidentService, id: string) => {
+      const action = createIncidentActions({ service }).find((a) => a.id === id)!;
+      expect(typeof action.dryRun).toBe("function");
+      return action;
+    };
+
+    it("create reports the incident it would open and writes nothing", async () => {
+      const service = makeServiceStub();
+      const result = await find(service, "create").dryRun!({
+        ...actionContext,
+        rpcClient: catalogClient(["sys-1"]),
+        config: {
+          title: "DB down",
+          severity: "critical",
+          systemIds: ["sys-1"],
+          suppressNotifications: false,
+          dedupe_open_for_system: false,
+        } as never,
+      });
+      expect(result.success).toBe(true);
+      expect(result.dryRun?.summary).toContain("DB down");
+      expect(result.dryRun?.payload).toMatchObject({
+        reuse: false,
+        incident: { title: "DB down", severity: "critical", systemIds: ["sys-1"] },
+      });
+      expect(service.createIncident).not.toHaveBeenCalled();
+    });
+
+    it("create reports every unknown system at once", async () => {
+      const service = makeServiceStub();
+      const result = await find(service, "create").dryRun!({
+        ...actionContext,
+        rpcClient: catalogClient([]),
+        config: {
+          title: "x",
+          severity: "minor",
+          systemIds: ["a", "b"],
+          dedupe_open_for_system: false,
+        } as never,
+      });
+      expect(result.success).toBe(false);
+      expect(result.error).toContain("System a");
+      expect(result.error).toContain("System b");
+      expect(service.createIncident).not.toHaveBeenCalled();
+    });
+
+    it("create with dedupe reports the incident it would reuse", async () => {
+      const service = makeServiceStub({
+        findActiveIncidentForSystem: mock(async () => DEFAULT_INCIDENT),
+      } as never);
+      const result = await find(service, "create").dryRun!({
+        ...actionContext,
+        rpcClient: catalogClient(["sys-1"]),
+        config: {
+          title: "x",
+          severity: "minor",
+          systemIds: ["sys-1"],
+          dedupe_open_for_system: true,
+        } as never,
+      });
+      expect(result.dryRun?.summary).toContain("reuse");
+      expect(service.createIncident).not.toHaveBeenCalled();
+    });
+
+    it("resolve reports the status change and does not resolve", async () => {
+      const service = makeServiceStub({ getIncident: mock(async () => withTitle) } as never);
+      const result = await find(service, "resolve").dryRun!({
+        ...actionContext,
+        config: { incidentId: "INC-1" } as never,
+      });
+      expect(result.dryRun?.payload).toMatchObject({
+        before: { status: "investigating" },
+        after: { status: "resolved" },
+      });
+      expect(service.resolveIncident).not.toHaveBeenCalled();
+    });
+
+    it("resolve reports a missing target and a missing incident", async () => {
+      const missing = makeServiceStub({ getIncident: mock(async () => undefined) } as never);
+      const noTarget = await find(missing, "resolve").dryRun!({
+        ...actionContext,
+        config: {} as never,
+      });
+      expect(noTarget.error).toContain("No incidentId given");
+      const notFound = await find(missing, "resolve").dryRun!({
+        ...actionContext,
+        config: { incidentId: "INC-9" } as never,
+      });
+      expect(notFound.error).toContain("Incident INC-9 not found");
+      expect(missing.resolveIncident).not.toHaveBeenCalled();
+    });
+
+    it("add_update uses the upstream incident artifact and posts nothing", async () => {
+      const service = makeServiceStub({ getIncident: mock(async () => withTitle) } as never);
+      const result = await find(service, "add_update").dryRun!({
+        ...actionContext,
+        consumedArtifacts: {
+          incident: {
+            incidentId: "INC-1",
+            status: "investigating",
+            severity: "major",
+            systemIds: ["sys-1"],
+          },
+        },
+        config: { message: "Looking", statusChange: "identified" } as never,
+      });
+      expect(result.dryRun?.payload).toMatchObject({
+        incidentId: "INC-1",
+        message: "Looking",
+        after: { status: "identified" },
+      });
+      expect(service.addUpdate).not.toHaveBeenCalled();
+    });
+
+    it("update_status shows the default audit message and posts nothing", async () => {
+      const service = makeServiceStub({ getIncident: mock(async () => withTitle) } as never);
+      const result = await find(service, "update_status").dryRun!({
+        ...actionContext,
+        config: { incidentId: "INC-1", status: "monitoring" } as never,
+      });
+      expect(result.dryRun?.payload).toMatchObject({
+        message: "Status changed to monitoring",
+        before: { status: "investigating" },
+        after: { status: "monitoring" },
+      });
+      expect(service.addUpdate).not.toHaveBeenCalled();
+    });
+  });
+});
+
+
+/**
+ * The fields of an action's served config JSON Schema that carry no `x-help`
+ * with a summary. The form and AI agents both read the served schema.
+ */
+function fieldsWithoutHelp({
+  schema,
+  fields,
+}: {
+  schema: unknown;
+  fields: string[];
+}): string[] {
+  const json = toJsonSchema(schema as never) as {
+    properties: Record<string, Record<string, unknown>>;
+  };
+  return fields.filter((field) => {
+    const help = json.properties[field]?.["x-help"] as
+      | { summary?: unknown }
+      | undefined;
+    return typeof help?.summary !== "string" || help.summary.length === 0;
+  });
+}
+
+describe("incident actions config field help", () => {
+  it("serves x-help in the config JSON Schema for fields that need explaining", () => {
+    const [create, resolve, addUpdate, updateStatus] = createIncidentActions({} as never);
+    const cases = [
+      { schema: create!.config.schema, fields: ["title", "severity", "systemIds", "initialMessage", "suppressNotifications", "dedupe_open_for_system"] },
+      { schema: resolve!.config.schema, fields: ["incidentId", "message"] },
+      { schema: addUpdate!.config.schema, fields: ["incidentId", "message", "statusChange"] },
+      { schema: updateStatus!.config.schema, fields: ["incidentId", "status"] },
+    ];
+    for (const { schema, fields } of cases) {
+      expect(fieldsWithoutHelp({ schema, fields })).toEqual([]);
+    }
   });
 });

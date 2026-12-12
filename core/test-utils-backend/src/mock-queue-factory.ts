@@ -7,6 +7,15 @@ import type {
   RecurringJobDetails,
 } from "@checkstack/queue-api";
 import { extractErrorMessage } from "@checkstack/common";
+import {
+  eraseWorker,
+  resolveJobNames,
+  type Logger,
+  type WorkerDefinition,
+  type WorkerHandle,
+  type WorkerRegistrar,
+} from "@checkstack/backend-api";
+import { createMockLogger } from "./mock-logger";
 
 /**
  * Creates a mock QueueManager for testing.
@@ -132,6 +141,8 @@ export function createMockQueueManager(): QueueManager {
       return mockQueue;
     },
     getActivePlugin: () => activePluginId,
+    getPlugins: () => [],
+    getPlugin: () => {},
     getActiveConfig: () => ({}),
     setActiveBackend: async (pluginId: string): Promise<SwitchResult> => {
       activePluginId = pluginId;
@@ -155,5 +166,45 @@ export function createMockQueueManager(): QueueManager {
       }
       queues.clear();
     },
+  };
+}
+
+/**
+ * A `registerWorker` for tests that call a function taking a `WorkerRegistrar`
+ * (such as a plugin's consumer setup). It subscribes the handler on the given
+ * queue manager under the worker's resolved queue and consumer group, so a test
+ * that captures `queue.consume` sees what `env.registerWorker` would register.
+ */
+export function createWorkerRegistrar({
+  pluginId,
+  queueManager,
+  logger = createMockLogger(),
+}: {
+  pluginId: string;
+  queueManager: QueueManager;
+  /** Receives the malformed-payload and handler-failure logs. */
+  logger?: Logger;
+}): WorkerRegistrar {
+  return <T>(worker: WorkerDefinition<T>): WorkerHandle<T> => {
+    const { queue: queueName, group } = resolveJobNames({
+      pluginId,
+      id: worker.id,
+      names: worker.names,
+    });
+    const queue = queueManager.getQueue<T>(queueName);
+    // The host's parse-then-handle, so a test sees what production runs.
+    const erased = eraseWorker({ definition: worker, queue: queueName });
+    void queueManager
+      .getQueue<unknown>(queueName)
+      .consume((job) => erased.run({ job, logger }), {
+        consumerGroup: group,
+        ...(worker.retries === undefined
+          ? {}
+          : { maxRetries: worker.retries }),
+      });
+    return {
+      queue,
+      enqueue: (data, options) => queue.enqueue(data, options),
+    };
   };
 }

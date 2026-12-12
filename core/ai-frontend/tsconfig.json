@@ -8,16 +8,13 @@
       "path": "../ai-common"
     },
     {
-      "path": "../catalog-common"
-    },
-    {
       "path": "../common"
     },
     {
       "path": "../frontend-api"
     },
     {
-      "path": "../integration-common"
+      "path": "../test-utils-frontend"
     },
     {
       "path": "../ui"

@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { usePluginClient } from "@checkstack/frontend-api";
 import { AiApi } from "@checkstack/ai-common";
 import {
@@ -7,7 +6,9 @@ import {
   Toggle,
   EmptyState,
   LoadingSpinner,
-  ConfirmationModal,
+  QueryErrorState,
+  useConfirm,
+  formatDate,
 } from "@checkstack/ui";
 import { Brain, Trash2 } from "lucide-react";
 
@@ -30,19 +31,27 @@ export function MemoryList({
   emptyDescription?: React.ReactNode;
 }) {
   const ai = usePluginClient(AiApi);
-  const { data, isLoading } = ai.listMemories.useQuery(
+  const read = ai.listMemories.useGatedQuery(
     systemId ? { systemId } : {},
   );
   const deleteMemory = ai.deleteMemory.useMutation();
   const setAlwaysInject = ai.setMemoryAlwaysInject.useMutation();
-  const [pending, setPending] = useState<
-    { id: string; recallHint: string } | undefined
-  >();
+  const confirm = useConfirm();
 
-  const memories = data?.memories ?? [];
+  if (read.state === "loading") return <LoadingSpinner />;
+  // A caller who may not read memories sees no list (never "No memories yet").
+  if (read.state === "denied" || read.state === "idle") return null;
+  if (read.state === "error") {
+    return (
+      <QueryErrorState
+        error={read.error}
+        onRetry={() => void read.refetch()}
+        resource="memories"
+      />
+    );
+  }
 
-  if (isLoading) return <LoadingSpinner />;
-
+  const memories = read.data.memories;
   if (memories.length === 0) {
     return (
       <EmptyState
@@ -56,11 +65,14 @@ export function MemoryList({
     );
   }
 
-  const confirmDelete = async () => {
-    const target = pending;
-    if (!target) return;
-    await deleteMemory.mutateAsync({ id: target.id });
-    setPending(undefined);
+  const requestDelete = async (target: { id: string; recallHint: string }) => {
+    const confirmed = await confirm({
+      title: "Delete memory",
+      description: `Delete "${target.recallHint}"? The assistant will no longer recall it.`,
+      confirmLabel: "Delete",
+      variant: "danger",
+    });
+    if (confirmed) deleteMemory.mutate({ id: target.id });
   };
 
   return (
@@ -69,7 +81,7 @@ export function MemoryList({
         {memories.map((m) => (
           <li
             key={m.id}
-            className="space-y-1 rounded-[var(--d-card-r)] border border-border/70 bg-surface-inset p-[var(--d-pad)]"
+            className="space-y-1 rounded-lg border border-border/70 bg-surface-inset p-[var(--d-pad)]"
           >
             {/* Title row spans the full width so the trash icon sits flush right. */}
             <div className="flex items-center gap-2">
@@ -86,7 +98,7 @@ export function MemoryList({
                 title="Delete memory"
                 className="shrink-0 text-muted-foreground hover:text-destructive"
                 onClick={() =>
-                  setPending({ id: m.id, recallHint: m.recallHint })
+                  void requestDelete({ id: m.id, recallHint: m.recallHint })
                 }
               >
                 <Trash2 className="h-4 w-4" />
@@ -100,7 +112,7 @@ export function MemoryList({
                 "Saved" text sits on the same baseline as the taller toggle. */}
             <div className="flex items-end justify-between gap-2 text-xs text-muted-foreground">
               <span>
-                Saved {new Date(m.savedAt).toLocaleDateString()}
+                Saved {formatDate(m.savedAt)}
                 {!systemId && m.scope === "system" && m.systemId
                   ? ` · system ${m.systemId}`
                   : null}
@@ -123,17 +135,6 @@ export function MemoryList({
           </li>
         ))}
       </ul>
-
-      <ConfirmationModal
-        isOpen={Boolean(pending)}
-        onClose={() => setPending(undefined)}
-        onConfirm={() => void confirmDelete()}
-        title="Delete memory"
-        message={`Delete "${pending?.recallHint ?? ""}"? The assistant will no longer recall it.`}
-        confirmText="Delete"
-        variant="danger"
-        isLoading={deleteMemory.isPending}
-      />
     </>
   );
 }

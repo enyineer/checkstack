@@ -17,19 +17,19 @@
     "lint:code": "eslint . --max-warnings 0"
   },
   "dependencies": {
+    "@checkstack/auth-common": "workspace:*",
+    "@checkstack/auth-frontend": "workspace:*",
     "@checkstack/catalog-common": "workspace:*",
     "@checkstack/catalog-frontend": "workspace:*",
-    "@checkstack/command-common": "workspace:*",
-    "@checkstack/command-frontend": "workspace:*",
     "@checkstack/common": "workspace:*",
     "@checkstack/frontend-api": "workspace:*",
     "@checkstack/healthcheck-common": "workspace:*",
     "@checkstack/incident-common": "workspace:*",
     "@checkstack/maintenance-common": "workspace:*",
-    "@checkstack/notification-common": "workspace:*",
     "@checkstack/queue-frontend": "workspace:*",
     "@checkstack/signal-frontend": "workspace:*",
     "@checkstack/tips-frontend": "workspace:*",
+    "@checkstack/triage-common": "workspace:*",
     "@checkstack/ui": "workspace:*",
     "date-fns": "^4.4.0",
     "lucide-react": "^1.17.0",
@@ -40,6 +40,8 @@
     "typescript": "^5.0.0",
     "@types/react": "^19.0.0",
     "@checkstack/tsconfig": "workspace:*",
-    "@checkstack/scripts": "workspace:*"
+    "@checkstack/scripts": "workspace:*",
+    "@checkstack/test-utils-frontend": "workspace:*",
+    "@testing-library/react": "^16.3.2"
   }
 }

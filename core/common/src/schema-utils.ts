@@ -1,0 +1,208 @@
+import { z } from "zod";
+import { getConfigMeta, type ConfigMeta } from "./zod-config";
+
+/** Field system hints copied verbatim onto the JSON Schema node (see field.ts). */
+const FIELD_HINT_KEYS = [
+  "x-section",
+  "x-advanced",
+  "x-order",
+  "x-placeholder",
+  "x-width",
+  "x-enum-labels",
+  "x-enum-style",
+  "x-unit",
+  "x-multiline",
+  "x-duration",
+  "x-secret-reference",
+  "x-key-value",
+  "x-resource",
+  "x-field-kind",
+  "x-field-options",
+  "x-sections",
+  "x-registry-config",
+] as const satisfies ReadonlyArray<keyof ConfigMeta>;
+
+/**
+ * Copy a field's config-registry metadata (`x-secret`, `x-options-resolver`,
+ * ...) onto its JSON-schema node. Applied to object properties AND to
+ * primitive array items, so `z.array(configString({ "x-options-resolver": ... }))`
+ * renders each item as a picker.
+ */
+function applyConfigMeta(
+  zodField: z.ZodTypeAny,
+  jsonField: Record<string, unknown>,
+): void {
+  const meta = getConfigMeta(zodField);
+  if (meta) {
+    // Field system hints: plain data, copied when set (never `false`).
+    for (const key of FIELD_HINT_KEYS) {
+      const value = meta[key];
+      if (value !== undefined && value !== false) jsonField[key] = value;
+    }
+    if (meta["x-secret"]) jsonField["x-secret"] = true;
+    if (meta["x-color"]) jsonField["x-color"] = true;
+    if (meta["x-hidden"]) jsonField["x-hidden"] = true;
+    if (meta["x-editor-types"]) {
+      jsonField["x-editor-types"] = meta["x-editor-types"];
+    }
+    if (meta["x-script-testable"]) {
+      jsonField["x-script-testable"] = true;
+    }
+    if (meta["x-secret-env"]) {
+      jsonField["x-secret-env"] = true;
+    }
+    if (meta["x-templatable"]) {
+      jsonField["x-templatable"] = true;
+    }
+    if (meta["x-destination"]) {
+      jsonField["x-destination"] = true;
+    }
+    if (meta["x-help"]) {
+      jsonField["x-help"] = meta["x-help"];
+    }
+    if (meta["x-hidden-when"]) {
+      jsonField["x-hidden-when"] = meta["x-hidden-when"];
+    }
+    if (meta["x-options-resolver"]) {
+      jsonField["x-options-resolver"] = meta["x-options-resolver"];
+      if (meta["x-depends-on"])
+        jsonField["x-depends-on"] = meta["x-depends-on"];
+      if (meta["x-searchable"]) jsonField["x-searchable"] = true;
+      if (meta["x-options-style"])
+        jsonField["x-options-style"] = meta["x-options-style"];
+    }
+  }
+}
+
+/**
+ * Adds x-secret, x-color, x-options-resolver, x-depends-on, x-searchable, and x-hidden
+ * metadata to JSON Schema based on registry metadata.
+ * This is used internally by toJsonSchema.
+ * Recursively processes nested objects and arrays.
+ */
+function addSchemaMetadata(
+  zodSchema: z.ZodTypeAny,
+  jsonSchema: Record<string, unknown>,
+): void {
+  // Handle arrays - recurse into items
+  if (zodSchema instanceof z.ZodArray) {
+    const itemsSchema = (zodSchema as z.ZodArray<z.ZodTypeAny>).element;
+    const jsonItems = jsonSchema.items as Record<string, unknown> | undefined;
+    if (jsonItems) {
+      applyConfigMeta(itemsSchema, jsonItems);
+      addSchemaMetadata(itemsSchema, jsonItems);
+    }
+    return;
+  }
+
+  // Handle optional - unwrap and recurse
+  if (zodSchema instanceof z.ZodOptional) {
+    const innerSchema = zodSchema.unwrap() as z.ZodTypeAny;
+    addSchemaMetadata(innerSchema, jsonSchema);
+    return;
+  }
+
+  // Handle default / prefault - unwrap and recurse
+  if (zodSchema instanceof z.ZodDefault || zodSchema instanceof z.ZodPrefault) {
+    const innerSchema = zodSchema.def.innerType as z.ZodTypeAny;
+    addSchemaMetadata(innerSchema, jsonSchema);
+    return;
+  }
+
+  // Handle a pipe (`z.preprocess(fn, inner)`, `.pipe(...)`): the JSON Schema
+  // describes the side that carries a shape, so its field hints must be read
+  // from there too, or a field under a preprocess loses every `x-*` hint.
+  if (zodSchema instanceof z.ZodPipe) {
+    for (const side of [zodSchema.in, zodSchema.out] as z.ZodTypeAny[]) {
+      if (side instanceof z.ZodTransform) continue;
+      applyConfigMeta(side, jsonSchema);
+      addSchemaMetadata(side, jsonSchema);
+    }
+    return;
+  }
+
+  // Handle nullable - unwrap and recurse
+  if (zodSchema instanceof z.ZodNullable) {
+    const innerSchema = zodSchema.unwrap() as z.ZodTypeAny;
+    addSchemaMetadata(innerSchema, jsonSchema);
+    return;
+  }
+
+  // Type guard to check if this is an object schema
+  if (!("shape" in zodSchema)) return;
+
+  const objectSchema = zodSchema as z.ZodObject<z.ZodRawShape>;
+  const properties = jsonSchema.properties as
+    | Record<string, Record<string, unknown>>
+    | undefined;
+
+  if (!properties) return;
+
+  for (const [key, fieldSchema] of Object.entries(objectSchema.shape)) {
+    const zodField = fieldSchema as z.ZodTypeAny;
+    const jsonField = properties[key];
+
+    if (!jsonField) continue;
+
+    applyConfigMeta(zodField, jsonField);
+
+    // Recurse into nested objects and arrays
+    addSchemaMetadata(zodField, jsonField);
+  }
+}
+
+/**
+ * Converts a Zod schema to JSON Schema with automatic registry metadata.
+ * Uses Zod v4's native toJSONSchema() method.
+ *
+ * The registry metadata enables DynamicForm to automatically render
+ * specialized input fields (password for secrets, color picker for colors,
+ * dropdowns for optionsResolver fields, hidden for auto-populated fields).
+ */
+export function toJsonSchema(
+  zodSchema: z.ZodTypeAny,
+  { io = "output" }: { io?: "input" | "output" } = {},
+): Record<string, unknown> {
+  // Use Zod's native JSON Schema conversion.
+  //
+  // Zod v4 throws "Date cannot be represented in JSON Schema" for `z.date()`
+  // by default (`unrepresentable: "throw"`). Many platform contracts carry
+  // date fields (timestamps), and this converter is the substrate for the
+  // OpenAPI generator AND the AI tool projection - so a single date field
+  // would crash the whole AI chat (every turn projects the full tool list)
+  // and break OpenAPI. Dates serialize as ISO strings over the wire, so we
+  // represent them as `{ type: "string", format: "date-time" }` and let any
+  // other unrepresentable type degrade to `{}` (any) rather than throw.
+  const jsonSchema = z.toJSONSchema(zodSchema, {
+    io,
+    unrepresentable: "any",
+    override: (ctx) => {
+      if (ctx.zodSchema instanceof z.ZodDate) {
+        ctx.jsonSchema.type = "string";
+        ctx.jsonSchema.format = "date-time";
+      }
+    },
+  }) as Record<string, unknown>;
+  // Root-level hints (a form's `x-sections`) live on the schema itself.
+  const rootMeta = getConfigMeta(zodSchema);
+  if (rootMeta?.["x-sections"]) jsonSchema["x-sections"] = rootMeta["x-sections"];
+  addSchemaMetadata(zodSchema, jsonSchema);
+  return jsonSchema;
+}
+
+/**
+ * JSON Schema for a schema that describes what a CALLER SENDS (a tool's or
+ * procedure's input), in zod's INPUT mode. Output mode lists every field that
+ * has a `.default()` under `required` (the parsed value always has it), so a
+ * strict client that validates arguments against the advertised schema would
+ * reject a call that omits a defaulted field the server would happily fill in.
+ * Input mode leaves defaulted and optional fields out of `required`.
+ *
+ * Use this for every request-side schema handed to a model or MCP client; use
+ * {@link toJsonSchema} (output mode) for response schemas.
+ */
+export function toInputJsonSchema(
+  zodSchema: z.ZodTypeAny,
+): Record<string, unknown> {
+  return toJsonSchema(zodSchema, { io: "input" });
+}

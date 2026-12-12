@@ -1,9 +1,6 @@
 export * from "./plugin-metadata";
-export {
-  statusPageAccess,
-  statusPageAccessRules,
-  statusPageResourceTypes,
-} from "./access";
+export * from "./access";
+export { statusPageCapabilities } from "./capabilities";
 export { statusPageContract, StatusPageApi } from "./rpc-contract";
 export { statusPageRoutes, statusPublicRoutes } from "./routes";
 export * from "./schemas";
@@ -14,3 +11,9 @@ export * from "./select-events";
 export * from "./event-feed-scope";
 export * from "./subscription-categories";
 export * from "./slots";
+export * from "./status-kind";
+export * from "./tour";
+export * from "./widget-editor-parts";
+export * from "./widget-examples";
+export * from "./ai-tools";
+export * from "./propose";

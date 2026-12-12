@@ -4,15 +4,18 @@ import type { ReconcileContext } from "@checkstack/gitops-common";
 import {
   buildHealthcheckKind,
   buildSystemHealthcheckExtension,
+  gitOpsInheritedFields,
 } from "./healthcheck-gitops-kinds";
 import { createStubHealthCheckCache } from "./cache-test-stub";
 import type {
   HealthCheckConfiguration,
   CreateHealthCheckConfiguration,
   UpdateHealthCheckConfiguration,
+  InheritableAssignmentField,
 } from "@checkstack/healthcheck-common";
 import { z } from "zod";
-import { Versioned } from "@checkstack/backend-api";
+import { defineCollectorResult, type CollectorResultContract } from "@checkstack/common";
+import { Versioned, migrationChain } from "@checkstack/backend-api";
 
 /**
  * Tests for the healthcheck-backend's GitOps entity kind registrations.
@@ -26,8 +29,15 @@ import { Versioned } from "@checkstack/backend-api";
 // (schedule-reconciler.test.ts); here we feed it EMPTY db/catalog/queue stubs so
 // it is a safe no-op and these tests can focus on the association logic.
 // (A `mock.module` would leak process-wide and break schedule-reconciler.test.)
+/** Change-log rows the kinds append (see config-change-log.ts). */
+const changeLogInserts: Array<Record<string, unknown>> = [];
 function emptyReconcileDbStub() {
   return {
+    insert: () => ({
+      values: async (values: Record<string, unknown>) => {
+        changeLogInserts.push(values);
+      },
+    }),
     select: () => ({
       from: () => ({
         innerJoin: () => ({ where: () => Promise.resolve([]) }),
@@ -70,13 +80,15 @@ interface MockAssociation {
   notificationPolicy?: {
     suppressDeEscalations: boolean;
   };
+  inherit?: InheritableAssignmentField[];
+  recoverySeconds?: number | null;
 }
 
 function createMockService() {
   const configs: MockConfig[] = [];
   const associations: MockAssociation[] = [];
 
-  return {
+  const service = {
     configs,
     associations,
     createConfiguration: mock(async (data: CreateHealthCheckConfiguration) => {
@@ -94,6 +106,10 @@ function createMockService() {
       configs.push(config);
       return config as unknown as HealthCheckConfiguration;
     }),
+    redactConfiguration: (config: HealthCheckConfiguration) => ({
+      ...config,
+      config: { ...config.config },
+    }),
     updateConfiguration: mock(
       async (id: string, data: UpdateHealthCheckConfiguration) => {
         const config = configs.find((c) => c.id === id);
@@ -103,6 +119,17 @@ function createMockService() {
         return config as unknown as HealthCheckConfiguration | undefined;
       },
     ),
+    // The kind calls the detailed variant; it reports the assignment rows a
+    // defaults change rewrote (none in this in-memory mock).
+    updateConfigurationDetailed: async (
+      id: string,
+      data: UpdateHealthCheckConfiguration,
+    ) => {
+      const configuration = await service.updateConfiguration(id, data);
+      return configuration
+        ? { configuration, propagation: { rewrites: [] } }
+        : undefined;
+    },
     deleteConfiguration: mock(async (id: string) => {
       const idx = configs.findIndex((c) => c.id === id);
       if (idx >= 0) configs.splice(idx, 1);
@@ -113,6 +140,8 @@ function createMockService() {
         configurationId: string;
         enabled?: boolean;
         notificationPolicy?: MockAssociation["notificationPolicy"];
+        inherit?: InheritableAssignmentField[];
+        recoverySeconds?: number | null;
       }) => {
         const existing = associations.find(
           (a) =>
@@ -122,15 +151,25 @@ function createMockService() {
         if (existing) {
           existing.enabled = props.enabled ?? true;
           existing.notificationPolicy = props.notificationPolicy;
+          existing.inherit = props.inherit;
+          existing.recoverySeconds = props.recoverySeconds;
         } else {
           associations.push({
             systemId: props.systemId,
             configurationId: props.configurationId,
             enabled: props.enabled ?? true,
             notificationPolicy: props.notificationPolicy,
+            inherit: props.inherit,
+            recoverySeconds: props.recoverySeconds,
           });
         }
       },
+    ),
+    getInheritedFields: mock(
+      async ({ systemId, configurationId }: { systemId: string; configurationId: string }) =>
+        associations.find(
+          (a) => a.systemId === systemId && a.configurationId === configurationId,
+        )?.inherit,
     ),
     disassociateSystem: mock(
       async (systemId: string, configurationId: string) => {
@@ -150,11 +189,33 @@ function createMockService() {
         })
         .filter(Boolean);
     }),
+    // The shared write path reads the assignment before/after a GitOps write
+    // (to skip unchanged re-applies) and the assigned systems before a delete.
+    getSystemAssociations: mock(async (systemId: string) =>
+      associations
+        .filter((a) => a.systemId === systemId)
+        .map((a) => ({
+          configurationId: a.configurationId,
+          enabled: a.enabled,
+          notificationPolicy: a.notificationPolicy,
+          inheritedFields: a.inherit,
+          recoverySeconds: a.recoverySeconds,
+        })),
+    ),
+    getAssignedSystemIds: mock(async (configurationId: string) =>
+      associations
+        .filter((a) => a.configurationId === configurationId)
+        .map((a) => a.systemId),
+    ),
     getConfiguration: mock(async (id: string) => {
       const config = configs.find((c) => c.id === id);
-      return config as unknown as HealthCheckConfiguration | undefined;
+      // A snapshot, like a real DB read (the update mutates in place).
+      return (config ? { ...config, config: { ...config.config } } : undefined) as unknown as
+        | HealthCheckConfiguration
+        | undefined;
     }),
   };
+  return service;
 }
 
 // ─── Mock Registries ───────────────────────────────────────────────────────
@@ -203,10 +264,25 @@ function createMockHealthCheckRegistry() {
   };
 }
 
+const cpuResultSchema = z.object({ usagePercent: z.number() });
+const cpuResultContract = defineCollectorResult({
+  schema: cpuResultSchema,
+  assertable: {
+    usagePercent: { label: "CPU usage", kind: "percent", unit: "%" },
+  },
+});
+
 function createMockCollectorRegistry() {
   const collectors = new Map<
     string,
-    { qualifiedId: string; collector: { config: Versioned<unknown> } }
+    {
+      qualifiedId: string;
+      collector: {
+        config: Versioned<unknown>;
+        result: Versioned<unknown>;
+        resultContract: CollectorResultContract<unknown, string>;
+      };
+    }
   >();
 
   collectors.set("collector-hardware.cpu", {
@@ -216,6 +292,8 @@ function createMockCollectorRegistry() {
         version: 1,
         schema: cpuCollectorConfigSchema,
       }),
+      result: new Versioned({ version: 1, schema: cpuResultSchema }),
+      resultContract: cpuResultContract,
     },
   });
 
@@ -370,6 +448,15 @@ describe("Healthcheck GitOps Kind: Healthcheck", () => {
     expect(mockService.updateConfiguration).toHaveBeenCalledTimes(1);
     expect(mockService.createConfiguration).not.toHaveBeenCalled();
     expect(mockService.configs[0].name).toBe("Updated Check");
+    // A real change is logged as a GitOps update, with the secret masked.
+    const logged = changeLogInserts.at(-1);
+    expect(logged).toMatchObject({
+      configurationId: "hc-existing",
+      action: "updated",
+      source: "gitops",
+      actor: "GitOps",
+    });
+    expect(JSON.stringify(logged)).not.toContain("new-secret");
   });
 
   it("deletes a configuration by entityId", async () => {
@@ -462,15 +549,12 @@ describe("Healthcheck GitOps Kind: Healthcheck", () => {
       config: new Versioned({
         version: 2,
         schema: v2Schema,
-        migrations: [
-          {
-            fromVersion: 1,
-            toVersion: 2,
-            description: "Drop removed legacyMode key",
-            migrate: ({ legacyMode: _legacyMode, ...rest }: Record<string, unknown>) =>
-              rest,
-          },
-        ],
+        migrations: migrationChain<{ host: string; legacyMode?: unknown }>().step({
+          fromVersion: 1,
+          toVersion: 2,
+          description: "Drop removed legacyMode key",
+          migrate: ({ legacyMode: _legacyMode, ...rest }) => rest,
+        }),
       }),
     };
     mockHCRegistry.getStrategiesWithMeta = () =>
@@ -509,15 +593,12 @@ describe("Healthcheck GitOps Kind: Healthcheck", () => {
       config: new Versioned({
         version: 2,
         schema: v2Schema,
-        migrations: [
-          {
-            fromVersion: 1,
-            toVersion: 2,
-            description: "Drop removed legacyMode key",
-            migrate: ({ legacyMode: _legacyMode, ...rest }: Record<string, unknown>) =>
-              rest,
-          },
-        ],
+        migrations: migrationChain<{ host: string; legacyMode?: unknown }>().step({
+          fromVersion: 1,
+          toVersion: 2,
+          description: "Drop removed legacyMode key",
+          migrate: ({ legacyMode: _legacyMode, ...rest }) => rest,
+        }),
       }),
     };
     mockHCRegistry.getStrategiesWithMeta = () =>
@@ -612,6 +693,241 @@ describe("Healthcheck GitOps Kind: Healthcheck", () => {
   });
 });
 
+describe("Healthcheck GitOps Kind: assertion fields", () => {
+  it("validate rejects an assertion on a field the collector does not declare", async () => {
+    const kind = buildHealthcheckKind({
+      createService: () => createMockService() as never,
+      getHealthCheckRegistry: () => createMockHealthCheckRegistry() as never,
+      getCollectorRegistry: () => createMockCollectorRegistry() as never,
+      getQueueManager: () => emptyReconcileQueueManager(),
+      getDb: () => emptyReconcileDbStub(),
+      getCatalogClient: () => emptyCatalogClient(),
+      getCache: () => createStubHealthCheckCache(),
+    });
+    const issues = await kind.validate?.({
+      entity: {
+        apiVersion: CHECKSTACK_API_VERSION,
+        kind: "Healthcheck",
+        metadata: { name: "cpu" },
+        spec: {
+          strategy: "postgres",
+          intervalSeconds: 30,
+          config: { host: "db.local", database: "test", user: "root", password: "pass" },
+          collectors: [
+            {
+              collectorId: "collector-hardware.cpu",
+              config: { warningThreshold: 90 },
+              assertions: [
+                { field: "usagePercent", operator: "lessThan", value: 90 },
+                { field: "usage", operator: "lessThan", value: 90 },
+              ],
+            },
+          ],
+        },
+      },
+    });
+    expect(issues).toEqual([
+      {
+        path: "collectors[0].assertions[1].field",
+        message: expect.stringContaining("Use one of: usagePercent"),
+      },
+    ]);
+  });
+
+  it("validate grades v2 groups against the collector's result contract", async () => {
+    const kind = buildHealthcheckKind({
+      createService: () => createMockService() as never,
+      getHealthCheckRegistry: () => createMockHealthCheckRegistry() as never,
+      getCollectorRegistry: () => createMockCollectorRegistry() as never,
+      getQueueManager: () => emptyReconcileQueueManager(),
+      getDb: () => emptyReconcileDbStub(),
+      getCatalogClient: () => emptyCatalogClient(),
+      getCache: () => createStubHealthCheckCache(),
+    });
+    const validate = (assertions: unknown[]) =>
+      kind.validate?.({
+        entity: {
+          apiVersion: CHECKSTACK_API_VERSION,
+          kind: "Healthcheck",
+          metadata: { name: "cpu" },
+          spec: {
+            strategy: "postgres",
+            intervalSeconds: 30,
+            config: { host: "db.local", database: "test", user: "root", password: "pass" },
+            collectors: [
+              {
+                collectorId: "collector-hardware.cpu",
+                config: { warningThreshold: 90 },
+                assertions,
+              },
+            ],
+          },
+        },
+      });
+    // A valid v2 set: a degraded group with an optional member.
+    expect(
+      await validate([
+        {
+          kind: "group",
+          mode: "any",
+          severity: "degraded",
+          rules: [
+            { field: "usagePercent", operator: "lessThan", value: 80 },
+            { field: "usagePercent", operator: "exists", optional: true },
+          ],
+        },
+      ]),
+    ).toEqual([]);
+    // A group member on an undeclared field, and an operator that does not
+    // fit a percent field.
+    expect(
+      await validate([
+        {
+          kind: "group",
+          mode: "all",
+          rules: [
+            { field: "load", operator: "lessThan", value: 2 },
+            { field: "usagePercent", operator: "contains", value: "9" },
+          ],
+        },
+      ]),
+    ).toEqual([
+      {
+        path: "collectors[0].assertions[0].rules[0].field",
+        message: expect.stringContaining("Use one of: usagePercent"),
+      },
+      {
+        path: "collectors[0].assertions[0].rules[1].operator",
+        message: expect.stringContaining("does not fit CPU usage"),
+      },
+    ]);
+  });
+});
+
+// ─── Tests: collector duplicate guard on the GitOps path ───────────────────
+
+describe("Healthcheck GitOps Kind: collector duplicate guard", () => {
+  const guardedSchema = z.object({ target: z.string() });
+
+  function buildGuardedKind({ duplicate }: { duplicate: boolean }) {
+    const service = createMockService();
+    const locks: string[] = [];
+    const checkDuplicate = mock(async () =>
+      duplicate
+        ? { path: ["target"], message: "Already alerting on this target" }
+        : undefined,
+    );
+    const base = createMockCollectorRegistry();
+    const guarded = {
+      qualifiedId: "guarded.collector",
+      collector: {
+        config: new Versioned({ version: 1, schema: guardedSchema }),
+        duplicateKey: ({ config }: { config: { target: string } }) =>
+          config.target,
+        checkDuplicate,
+      },
+    };
+    const registry = {
+      ...base,
+      getCollector: (id: string) =>
+        id === "guarded.collector"
+          ? (guarded as never)
+          : base.getCollector(id),
+      getCollectors: () => [...base.getCollectors(), guarded as never],
+    };
+    const db = {
+      ...(emptyReconcileDbStub() as object),
+      transaction: async (fn: (tx: unknown) => Promise<unknown>) =>
+        fn({
+          execute: async () => {
+            locks.push("lock");
+          },
+        }),
+    };
+    const kind = buildHealthcheckKind({
+      createService: () => service as never,
+      getHealthCheckRegistry: () => createMockHealthCheckRegistry() as never,
+      getCollectorRegistry: () => registry as never,
+      getQueueManager: () => emptyReconcileQueueManager(),
+      getDb: () => db as never,
+      getCatalogClient: () => emptyCatalogClient(),
+      getCache: () => createStubHealthCheckCache(),
+    });
+    return { kind, service, checkDuplicate, locks };
+  }
+
+  const entity = (name: string) => ({
+    apiVersion: CHECKSTACK_API_VERSION,
+    kind: "Healthcheck",
+    metadata: { name },
+    spec: {
+      strategy: "postgres",
+      intervalSeconds: 30,
+      config: {
+        host: "db.local",
+        database: "test",
+        user: "root",
+        password: "pass",
+      },
+      collectors: [{ collectorId: "guarded.collector", config: { target: "a" } }],
+    },
+  });
+
+  it("takes the advisory lock and writes when the collector reports no duplicate", async () => {
+    const { kind, service, checkDuplicate, locks } = buildGuardedKind({
+      duplicate: false,
+    });
+    const result = await kind.reconcile({
+      entity: entity("alert-a") as never,
+      context: mockContext,
+    });
+    expect(result.entityId).toBe("hc-1");
+    expect(checkDuplicate).toHaveBeenCalledTimes(1);
+    expect(locks).toHaveLength(1);
+    expect(service.createConfiguration).toHaveBeenCalledTimes(1);
+  });
+
+  it("rejects a GitOps create that duplicates an existing guarded check, writing nothing", async () => {
+    const { kind, service } = buildGuardedKind({ duplicate: true });
+    await expect(
+      kind.reconcile({
+        entity: entity("alert-b") as never,
+        context: mockContext,
+      }),
+    ).rejects.toThrow(/Already alerting on this target/);
+    expect(service.createConfiguration).not.toHaveBeenCalled();
+  });
+
+  it("guards the update path too and excludes the check itself", async () => {
+    const { kind, service, checkDuplicate } = buildGuardedKind({
+      duplicate: true,
+    });
+    // The guard re-checks an EXISTING check (a missing one writes nothing).
+    service.configs.push({
+      id: "hc-existing",
+      name: "alert-c",
+      strategyId: "postgres",
+      config: {},
+      intervalSeconds: 30,
+      paused: false,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+    await expect(
+      kind.reconcile({
+        entity: entity("alert-c") as never,
+        existingEntityId: "hc-existing",
+        context: mockContext,
+      } as never),
+    ).rejects.toThrow(/Already alerting on this target/);
+    expect(service.updateConfiguration).not.toHaveBeenCalled();
+    const call = checkDuplicate.mock.calls[0] as unknown as [
+      { existingConfigurationId?: string },
+    ];
+    expect(call[0].existingConfigurationId).toBe("hc-existing");
+  });
+});
+
 // ─── Tests: System → healthchecks extension ────────────────────────────────
 
 describe("Healthcheck GitOps Kind: System Extension", () => {
@@ -628,8 +944,10 @@ describe("Healthcheck GitOps Kind: System Extension", () => {
       createService: () =>
         ({
           associateSystem: mockService.associateSystem,
+          getInheritedFields: mockService.getInheritedFields,
           disassociateSystem: mockService.disassociateSystem,
           getSystemConfigurations: mockService.getSystemConfigurations,
+          getSystemAssociations: mockService.getSystemAssociations,
           getConfiguration: mockService.getConfiguration,
         }) as never,
       getHealthCheckRegistry: () => createMockHealthCheckRegistry() as never,
@@ -850,7 +1168,7 @@ describe("Healthcheck GitOps Kind: System Extension", () => {
 
 describe("Healthcheck GitOps: Secret template resolution", () => {
   it("collectSecretNames extracts secrets from healthcheck config", async () => {
-    const { collectSecretNames } = await import("@checkstack/gitops-common");
+    const { collectSecretNames } = await import("@checkstack/secrets-common");
 
     const spec = {
       strategy: "postgres",
@@ -869,7 +1187,7 @@ describe("Healthcheck GitOps: Secret template resolution", () => {
   });
 
   it("collectSecretNames extracts multiple secrets from config", async () => {
-    const { collectSecretNames } = await import("@checkstack/gitops-common");
+    const { collectSecretNames } = await import("@checkstack/secrets-common");
 
     const spec = {
       strategy: "postgres",
@@ -888,7 +1206,7 @@ describe("Healthcheck GitOps: Secret template resolution", () => {
   });
 
   it("collectSecretNames handles inline interpolation in config values", async () => {
-    const { collectSecretNames } = await import("@checkstack/gitops-common");
+    const { collectSecretNames } = await import("@checkstack/secrets-common");
 
     const spec = {
       strategy: "postgres",
@@ -905,7 +1223,7 @@ describe("Healthcheck GitOps: Secret template resolution", () => {
   });
 
   it("SECRET_TEMPLATE_REGEX correctly identifies templates in healthcheck config values", async () => {
-    const { SECRET_TEMPLATE_REGEX } = await import("@checkstack/gitops-common");
+    const { SECRET_TEMPLATE_REGEX } = await import("@checkstack/secrets-common");
 
     const configValues = [
       { input: "${{ secrets.DB_PASS }}", expectedSecrets: ["DB_PASS"] },
@@ -951,5 +1269,160 @@ describe("Healthcheck GitOps: Secret template resolution", () => {
 
     expect(resolvedConfig.host).toBe("db-production.internal");
     expect(resolvedConfig.password).toBe("production-password-123");
+  });
+});
+
+// ─── Tests: check-level assignment defaults ────────────────────────────────
+
+describe("GitOps: check-level assignment defaults", () => {
+  const ref = { kind: "Healthcheck" as const, name: "db-check" };
+
+  it("an omitted setting follows the check's defaults", () => {
+    expect(gitOpsInheritedFields({ entry: { ref }, previouslyInherited: undefined })).toEqual([
+      "thresholds",
+      "recovery",
+      "locations",
+      "environments",
+      "notifications",
+      "retention",
+    ]);
+  });
+
+  it("a named setting is an override; recovery null counts as named", () => {
+    expect(
+      gitOpsInheritedFields({
+        entry: {
+          ref,
+          unhealthyThreshold: 4,
+          recoverySeconds: null,
+          includeLocal: false,
+          notificationPolicy: { suppressDeEscalations: true },
+        },
+        previouslyInherited: undefined,
+      }),
+    ).toEqual(["environments", "retention"]);
+  });
+
+  it("keeps a retention override an existing assignment has (set on the system page)", () => {
+    expect(
+      gitOpsInheritedFields({ entry: { ref }, previouslyInherited: ["thresholds"] }),
+    ).not.toContain("retention");
+    expect(
+      gitOpsInheritedFields({ entry: { ref }, previouslyInherited: ["retention"] }),
+    ).toContain("retention");
+  });
+
+  it("the System extension passes the omitted settings as inherit and leaves recovery unset", async () => {
+    const service = createMockService();
+    const ext = buildSystemHealthcheckExtension({
+      createService: () =>
+        ({
+          associateSystem: service.associateSystem,
+          getInheritedFields: service.getInheritedFields,
+          disassociateSystem: service.disassociateSystem,
+          getSystemConfigurations: service.getSystemConfigurations,
+          getSystemAssociations: service.getSystemAssociations,
+          getConfiguration: service.getConfiguration,
+        }) as never,
+      getHealthCheckRegistry: () => createMockHealthCheckRegistry() as never,
+      getCollectorRegistry: () => createMockCollectorRegistry() as never,
+      getQueueManager: () => emptyReconcileQueueManager(),
+      getDb: () => emptyReconcileDbStub(),
+      getCatalogClient: () => emptyCatalogClient(),
+      getCache: () => createStubHealthCheckCache(),
+    });
+    await ext.reconcile({
+      entity: {
+        apiVersion: CHECKSTACK_API_VERSION,
+        kind: "System",
+        metadata: { name: "payment-service" },
+        spec: {},
+      },
+      extensionSpec: [{ ref, degradedThreshold: 2 }],
+      entityId: "sys-1",
+      context: { ...mockContext, resolveEntityRef: async () => "hc-1" },
+    });
+    expect(service.associations[0]?.inherit).toEqual([
+      "recovery",
+      "locations",
+      "environments",
+      "notifications",
+      "retention",
+    ]);
+    expect(service.associations[0]?.recoverySeconds).toBeUndefined();
+  });
+
+  function buildKindWith(service: ReturnType<typeof createMockService>) {
+    return buildHealthcheckKind({
+      createService: () => service as never,
+      getHealthCheckRegistry: () => createMockHealthCheckRegistry() as never,
+      getCollectorRegistry: () => createMockCollectorRegistry() as never,
+      getQueueManager: () => emptyReconcileQueueManager(),
+      getDb: () => emptyReconcileDbStub(),
+      getCatalogClient: () => emptyCatalogClient(),
+      getCache: () => createStubHealthCheckCache(),
+    });
+  }
+
+  const postgresConfig = {
+    host: "db.internal",
+    port: 5432,
+    database: "payments",
+    user: "monitor",
+    password: "secret",
+  };
+
+  it("creates a check with its assignment defaults (schema defaults applied)", async () => {
+    const service = createMockService();
+    await buildKindWith(service).reconcile({
+      entity: {
+        apiVersion: CHECKSTACK_API_VERSION,
+        kind: "Healthcheck",
+        metadata: { name: "db-check" },
+        spec: {
+          strategy: "postgres",
+          intervalSeconds: 30,
+          config: postgresConfig,
+          assignmentDefaults: {
+            recoverySeconds: 300,
+            stateThresholds: { mode: "consecutive", degraded: {}, unhealthy: { minFailureCount: 4 } },
+          },
+        },
+      },
+      context: mockContext,
+    });
+    expect(service.createConfiguration.mock.calls[0]?.[0].assignmentDefaults).toEqual({
+      recoverySeconds: 300,
+      stateThresholds: {
+        mode: "consecutive",
+        degraded: { minFailureCount: 2 },
+        unhealthy: { minFailureCount: 4 },
+      },
+    });
+  });
+
+  it("an update without defaults clears them (declarative)", async () => {
+    const service = createMockService();
+    service.configs.push({
+      id: "hc-existing",
+      name: "db-check",
+      strategyId: "postgres",
+      config: {},
+      intervalSeconds: 60,
+      paused: false,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+    await buildKindWith(service).reconcile({
+      entity: {
+        apiVersion: CHECKSTACK_API_VERSION,
+        kind: "Healthcheck",
+        metadata: { name: "db-check" },
+        spec: { strategy: "postgres", intervalSeconds: 60, config: postgresConfig },
+      },
+      existingEntityId: "hc-existing",
+      context: mockContext,
+    });
+    expect(service.updateConfiguration.mock.calls[0]?.[1].assignmentDefaults).toEqual({});
   });
 });

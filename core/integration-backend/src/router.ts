@@ -1,12 +1,16 @@
-import { implement, ORPCError } from "@orpc/server";
+import { ORPCError } from "@orpc/server";
 import {
-  autoAuthMiddleware,
-  correlationMiddleware,
   type Logger,
-  type RpcContext,
   type SafeDatabase,
+  implementContract,
+  notFound,
 } from "@checkstack/backend-api";
-import { extractErrorMessage } from "@checkstack/common";
+import {
+  countLabel,
+  extractErrorMessage,
+  resolveOptionalText,
+  resolveText,
+} from "@checkstack/common";
 import { maskSecrets } from "@checkstack/secrets-common";
 import {
   integrationContract,
@@ -15,7 +19,10 @@ import {
 } from "@checkstack/integration-common";
 
 import type { IntegrationProviderRegistry } from "./provider-registry";
-import type { ConnectionStore } from "./connection-store";
+import {
+  ConnectionNotFoundError,
+  type ConnectionStore,
+} from "./connection-store";
 import { buildConfigValidationErrorData } from "./connection-validation-error";
 import { withTimeout } from "./with-timeout";
 import * as schema from "./schema";
@@ -47,10 +54,7 @@ const RESOLVE_OPTIONS_TIMEOUT_MS = 12_000;
 export function createIntegrationRouter(deps: RouterDeps) {
   const { db, providerRegistry, connectionStore, logger } = deps;
 
-  const os = implement(integrationContract)
-    .$context<RpcContext>()
-    .use(correlationMiddleware)
-    .use(autoAuthMiddleware);
+  const os = implementContract(integrationContract);
 
   return os.router({
     // ─── Providers ───────────────────────────────────────────────────────
@@ -59,20 +63,12 @@ export function createIntegrationRouter(deps: RouterDeps) {
       const providers = providerRegistry.getProviders();
       return providers.map((p) => ({
         qualifiedId: p.qualifiedId,
-        displayName: p.displayName,
-        description: p.description,
+        displayName: resolveText(p.label),
+        description: resolveOptionalText(p.description),
         icon: p.icon,
         ownerPluginId: p.ownerPluginId,
-        // Legacy `supportedEvents` is no longer modelled on providers
-        // (the trigger registry owns event metadata now). Return empty
-        // so the wire schema stays stable.
-        supportedEvents: [],
-        // Legacy `configSchema` was the per-subscription config; that
-        // lives on action definitions now. Returning an empty object
-        // preserves the wire shape until the schema is bumped.
-        configSchema: {},
-        hasConnectionSchema: !!p.connectionSchema,
-        connectionSchema: p.connectionSchema
+        hasConnectionSchema: !!p.config,
+        connectionSchema: p.config
           ? providerRegistry.getProviderConnectionSchema(p.qualifiedId)
           : undefined,
         documentation: p.documentation,
@@ -122,12 +118,10 @@ export function createIntegrationRouter(deps: RouterDeps) {
 
       const provider = providerRegistry.getProvider(providerId);
       if (!provider) {
-        throw new ORPCError("NOT_FOUND", {
-          message: `Provider not found: ${providerId}`,
-        });
+        throw notFound("Provider", { id: providerId });
       }
 
-      if (!provider.connectionSchema) {
+      if (!provider.config) {
         throw new ORPCError("BAD_REQUEST", {
           message: `Provider ${providerId} does not support site-wide connections`,
         });
@@ -143,7 +137,7 @@ export function createIntegrationRouter(deps: RouterDeps) {
         // Unknown / non-connection providers simply have no summaries to list;
         // this endpoint is non-admin and discovery-oriented, so it returns an
         // empty list rather than throwing the way the admin listConnections does.
-        if (!provider?.connectionSchema) return [];
+        if (!provider?.config) return [];
         const connections = await connectionStore.listConnections(providerId);
         return connections.map((connection) => ({
           id: connection.id,
@@ -154,13 +148,11 @@ export function createIntegrationRouter(deps: RouterDeps) {
     ),
 
     getConnection: os.getConnection.handler(async ({ input }) => {
-      const { connectionId } = input;
+      const { id: connectionId } = input;
       const connection = await connectionStore.getConnection(connectionId);
 
       if (!connection) {
-        throw new ORPCError("NOT_FOUND", {
-          message: `Connection not found: ${connectionId}`,
-        });
+        throw notFound("Connection", { id: connectionId });
       }
 
       return connection;
@@ -171,18 +163,16 @@ export function createIntegrationRouter(deps: RouterDeps) {
 
       const provider = providerRegistry.getProvider(providerId);
       if (!provider) {
-        throw new ORPCError("NOT_FOUND", {
-          message: `Provider not found: ${providerId}`,
-        });
+        throw notFound("Provider", { id: providerId });
       }
 
-      if (!provider.connectionSchema) {
+      if (!provider.config) {
         throw new ORPCError("BAD_REQUEST", {
           message: `Provider ${providerId} does not support site-wide connections`,
         });
       }
 
-      const parseResult = provider.connectionSchema.safeValidate(config);
+      const parseResult = provider.config.safeValidate(config);
       if (!parseResult.success) {
         // Attach the structured zod issues (field path + message) on the
         // error `data` so the frontend can surface each failure INLINE on the
@@ -224,7 +214,31 @@ export function createIntegrationRouter(deps: RouterDeps) {
     }),
 
     updateConnection: os.updateConnection.handler(async ({ input }) => {
-      const { connectionId, updates } = input;
+      const { id: connectionId, updates } = input;
+
+      // Validate the config the connection will END UP with (existing values
+      // overlaid by the patch) against the provider's schema, exactly like
+      // create does, so an invalid patch is a BAD_REQUEST and never stored.
+      if (updates.config) {
+        const existing =
+          await connectionStore.getConnectionWithCredentials(connectionId);
+        if (!existing) {
+          throw notFound("Connection", { id: connectionId });
+        }
+        const provider = providerRegistry.getProvider(existing.providerId);
+        if (provider?.config) {
+          const parseResult = provider.config.safeValidate({
+            ...existing.config,
+            ...updates.config,
+          });
+          if (!parseResult.success) {
+            throw new ORPCError("BAD_REQUEST", {
+              message: `Invalid connection config: ${parseResult.error.message}`,
+              data: buildConfigValidationErrorData(parseResult.error),
+            });
+          }
+        }
+      }
 
       try {
         const connection = await connectionStore.updateConnection({
@@ -233,7 +247,7 @@ export function createIntegrationRouter(deps: RouterDeps) {
         });
 
         // Return the REDACTED preview rather than echoing the submitted
-        // config — credentials must never cross back to the browser.
+        // config - credentials must never cross back to the browser.
         const redacted = await connectionStore.getConnection(connection.id);
         return {
           id: connection.id,
@@ -244,27 +258,26 @@ export function createIntegrationRouter(deps: RouterDeps) {
           updatedAt: connection.updatedAt,
         };
       } catch (error) {
-        throw new ORPCError("NOT_FOUND", {
-          message: extractErrorMessage(error, "Connection not found"),
-        });
+        if (error instanceof ConnectionNotFoundError) {
+          throw notFound("Connection", { message: error.message });
+        }
+        throw error;
       }
     }),
 
     deleteConnection: os.deleteConnection.handler(async ({ input }) => {
-      const { connectionId } = input;
+      const { id: connectionId } = input;
       const deleted = await connectionStore.deleteConnection(connectionId);
 
       if (!deleted) {
-        throw new ORPCError("NOT_FOUND", {
-          message: `Connection not found: ${connectionId}`,
-        });
+        throw notFound("Connection", { id: connectionId });
       }
 
       return { success: true };
     }),
 
     testConnection: os.testConnection.handler(async ({ input }) => {
-      const { connectionId } = input;
+      const { id: connectionId } = input;
 
       const connection = await connectionStore.getConnectionWithCredentials(
         connectionId,
@@ -351,9 +364,7 @@ export function createIntegrationRouter(deps: RouterDeps) {
 
     const provider = providerRegistry.getProvider(providerId);
     if (!provider) {
-      throw new ORPCError("NOT_FOUND", {
-        message: `Provider not found: ${providerId}`,
-      });
+      throw notFound("Provider", { id: providerId });
     }
     if (!provider.getConnectionOptions) {
       throw new ORPCError("BAD_REQUEST", {
@@ -368,6 +379,7 @@ export function createIntegrationRouter(deps: RouterDeps) {
           resolverName,
           context,
           logger,
+          providerId,
           getConnectionWithCredentials:
             connectionStore.getConnectionWithCredentials.bind(connectionStore),
         }),
@@ -378,7 +390,7 @@ export function createIntegrationRouter(deps: RouterDeps) {
           ),
       });
       logger.debug(
-        `resolveOptions returned ${options.length} options for ${resolverName}`,
+        `resolveOptions returned ${countLabel({ count: options.length, singular: "option" })} for ${resolverName}`,
       );
       return options;
     } catch (error) {
@@ -389,8 +401,6 @@ export function createIntegrationRouter(deps: RouterDeps) {
     }
   }
 }
-
-export type IntegrationRouter = ReturnType<typeof createIntegrationRouter>;
 
 /**
  * Collect every string leaf in a JSON-like value into `out`. Used to build

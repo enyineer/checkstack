@@ -1,23 +1,24 @@
 import { describe, it, expect, beforeAll } from "bun:test";
 import { z } from "zod";
 import {
-  configString,
   isSecretSchema,
   DecryptionError,
   type Logger,
   type SafeDatabase,
+  secret,
 } from "@checkstack/backend-api";
 import { encrypt, decrypt, isEncrypted } from "@checkstack/backend-api";
+import { Versioned } from "@checkstack/common";
 import { ConfigServiceImpl } from "./config-service";
 
 describe("Secret Detection", () => {
   it("should detect direct secret fields", () => {
-    const schema = configString({ "x-secret": true });
+    const schema = secret();
     expect(isSecretSchema(schema)).toBe(true);
   });
 
   it("should detect optional secret fields", () => {
-    const schema = configString({ "x-secret": true }).optional();
+    const schema = secret().optional();
     expect(isSecretSchema(schema)).toBe(true);
   });
 
@@ -133,7 +134,7 @@ describe("ConfigService fail-loud decrypt (no ciphertext substitution)", () => {
   });
 
   const schema = z.object({
-    apiKey: configString({ "x-secret": true }),
+    apiKey: secret(),
   });
 
   it("throws a typed DecryptionError and surfaces via logger, never substituting ciphertext", async () => {
@@ -155,7 +156,7 @@ describe("ConfigService fail-loud decrypt (no ciphertext substitution)", () => {
     );
 
     // Fail CLOSED: the whole read throws a typed error.
-    await expect(service.get("c1", schema, 1)).rejects.toBeInstanceOf(
+    await expect(service.get({ id: "c1", config: new Versioned({ version: 1, schema }) })).rejects.toBeInstanceOf(
       DecryptionError
     );
 
@@ -182,10 +183,71 @@ describe("ConfigService fail-loud decrypt (no ciphertext substitution)", () => {
       makeCapturingLogger(logs)
     );
 
-    const result = await service.get("c1", schema, 1);
+    const result = await service.get({ id: "c1", config: new Versioned({ version: 1, schema }) });
     expect(result?.apiKey).toBe("readable-secret");
     // The returned value must be the PLAINTEXT, never the ciphertext.
     expect(result?.apiKey).not.toBe(ciphertext);
     expect(logs.find((l) => l.level === "error")).toBeUndefined();
+  });
+});
+
+describe("ConfigService tolerates pre-existing over-bound stored configs", () => {
+  const schema = z.object({
+    host: z.string().max(10),
+    port: z.number().int().max(65_535).default(389),
+    label: z.string().default("ldap"),
+    retries: z.number().int().max(5),
+  });
+
+  const stored = (data: Record<string, unknown>) => ({
+    data: { version: 1, pluginId: "p1", data },
+  });
+
+  it("loads an over-bound stored config with ONE warning naming plugin, id and paths", async () => {
+    const logs: CapturedLog[] = [];
+    const service = new ConfigServiceImpl(
+      "p1",
+      makeReadOnlyDb(stored({ host: "a-very-long-hostname", retries: 99 })),
+      makeCapturingLogger(logs)
+    );
+
+    const config = await service.get({ id: "ldap", config: new Versioned({ version: 1, schema }) });
+
+    // Stored values are kept; defaults still apply to the rest.
+    expect(config).toEqual({
+      host: "a-very-long-hostname",
+      retries: 99,
+      port: 389,
+      label: "ldap",
+    });
+    const warnings = logs.filter((l) => l.level === "warn");
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0].message).toContain('"p1"');
+    expect(warnings[0].message).toContain('"ldap"');
+    expect(warnings[0].message).toContain("host");
+    expect(warnings[0].message).toContain("retries");
+    expect(warnings[0].message).toContain("save the config to fix");
+  });
+
+  it("still throws for type-invalid stored data", async () => {
+    const service = new ConfigServiceImpl(
+      "p1",
+      makeReadOnlyDb(stored({ host: 42, retries: 1 }))
+    );
+    await expect(service.get({ id: "ldap", config: new Versioned({ version: 1, schema }) })).rejects.toThrow();
+  });
+
+  it("does not warn for a conforming config, and writes (schema parse) still reject over-bound input", async () => {
+    const logs: CapturedLog[] = [];
+    const service = new ConfigServiceImpl(
+      "p1",
+      makeReadOnlyDb(stored({ host: "ok", retries: 1 })),
+      makeCapturingLogger(logs)
+    );
+    expect(await service.get({ id: "ldap", config: new Versioned({ version: 1, schema }) })).toMatchObject({ host: "ok" });
+    expect(logs.filter((l) => l.level === "warn")).toHaveLength(0);
+    expect(
+      schema.safeParse({ host: "a-very-long-hostname", retries: 1 }).success
+    ).toBe(false);
   });
 });

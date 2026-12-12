@@ -1,11 +1,13 @@
-export { dependencyAccess, dependencyAccessRules } from "./access";
+export { dependencyCapabilities } from "./capabilities";
+export * from "./access";
 export {
   dependencyContract,
   DependencyApi,
-  type DependencyContract,
 } from "./rpc-contract";
 export {
   ImpactTypeSchema,
+  IMPACT_TYPE_LABELS,
+  duplicateScopeCellIndexes,
   DerivedStateSchema,
   HealthCheckRuleSchema,
   DependencySchema,
@@ -19,7 +21,6 @@ export {
   type DerivedState,
   type HealthCheckRule,
   type Dependency,
-  type AffectedUpstream,
   type DependencyWarning,
   type CreateDependencyInput,
   type UpdateDependencyInput,
@@ -37,34 +38,6 @@ export {
 // REALTIME SIGNALS
 // =============================================================================
 
-import { createSignal } from "@checkstack/signal-common";
-import { z } from "zod";
-import { pluginMetadata } from "./plugin-metadata";
-
-/**
- * Broadcast when dependency definitions change (created, updated, deleted).
- * Frontend components can refetch the dependency graph.
- */
-export const DEPENDENCY_CHANGED = createSignal({
-  pluginMetadata,
-  event: "changed",
-  payloadSchema: z.object({
-    dependencyId: z.string(),
-    sourceSystemId: z.string(),
-    targetSystemId: z.string(),
-    action: z.enum(["created", "updated", "deleted"]),
-  }),
-});
-
-/**
- * Broadcast when computed dependency warnings change for one or more systems.
- * Badge components listen to this to refresh without polling.
- */
-export const DEPENDENCY_WARNINGS_CHANGED = createSignal({
-  pluginMetadata,
-  event: "warnings.changed",
-  payloadSchema: z.object({
-    affectedSystemIds: z.array(z.string()),
-  }),
-});
-export * from "./automation-options-resolvers";
+export { DEPENDENCY_CHANGED, DEPENDENCY_WARNINGS_CHANGED } from "./realtime-signals";
+export * from "./status-kind";
+export * from "./tour";

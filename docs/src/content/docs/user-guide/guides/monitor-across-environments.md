@@ -16,7 +16,7 @@ Read [Environments](/checkstack/user-guide/concepts/environments/) first for the
 
 ## 1. Create the environments
 
-Open **Catalog management** from the sidebar, then select the **Environments** tab.
+Open **Systems > Environments** in the sidebar (`/systems/environments`).
 
 ### Create a staging environment
 
@@ -24,7 +24,7 @@ Open **Catalog management** from the sidebar, then select the **Environments** t
 2. Set **Name** to `staging`.
 3. Under **Custom fields**, add:
    - Key: `baseUrl`, Value: `https://staging.example.com`
-4. Click **Save**.
+4. Click **Add environment**.
 
 ### Create a production environment
 
@@ -32,14 +32,14 @@ Open **Catalog management** from the sidebar, then select the **Environments** t
 2. Set **Name** to `production`.
 3. Under **Custom fields**, add:
    - Key: `baseUrl`, Value: `https://api.example.com`
-4. Click **Save**.
+4. Click **Add environment**.
 
 ---
 
 ## 2. Attach the system to both environments
 
-1. Open **Configuration -> Catalog** and go to the **Systems** tab.
-2. Find the system you want to monitor (for example `Payments API`) and use its **environment chips** (the attach menu on the row) to add both `staging` and `production`. You can also work the other way round from the **Environments** tab and attach systems to an environment there.
+1. Open **Systems** and click **Configure** in the page header (`/systems?configure=1`).
+2. Find the system you want to monitor (for example `Payments API`) and use its **environment chips** (the attach menu on the row) to add both `staging` and `production`. You can also work the other way round from **Systems > Environments** and attach systems to an environment there.
 
 Membership saves immediately as you toggle it. The system now belongs to both environments; on the next health check run the executor reads this membership from the catalog and fans out accordingly.
 
@@ -50,43 +50,42 @@ Membership saves immediately as you toggle it. The system now belongs to both en
 
 ## 3. Create the HTTP health check with a templated URL
 
-1. Navigate to **Health Checks** and click **Create Check**.
-2. Select the **HTTP Health Check** strategy.
-3. In the editor:
-   - **Name**: `Payments API /healthz`
-   - **Interval**: `60`
+1. Open **Monitors > Health checks** (`/health-checks`) and click **New health check**.
+2. Under **What to check**, click the **Website or API** chip.
+3. Set **Name** to `Payments API /healthz`, and under **Where it runs** set **How often** to every minute.
 
-### Add the Request collector
+### Add the HTTP request check item
 
-1. Select **Add Collector** and choose **Request**.
-2. In the collector's **URL** field, enter:
+1. If there is no check item yet, select **Also check** and choose **HTTP request**.
+2. In the item's **URL** field, enter:
 
    ```text
    {{ environment.baseUrl }}/healthz
    ```
 
-3. Set **Method** to `GET` and **Expected status** to `200`.
-4. Leave the other fields at their defaults.
+3. Set **Method** to `GET`.
+4. In the **Rules** section, keep or add **Status code** equals `200`.
+5. Leave the other fields at their defaults.
 
 The URL field is marked `x-templatable`. At run time, before the HTTP request is made, the executor renders `{{ environment.baseUrl }}` against the resolved environment's custom fields. The result for staging is `https://staging.example.com/healthz`; for production it is `https://api.example.com/healthz`.
 
 Templating is not limited to HTTP. Most connection and target fields across the built-in check types support `{{ … }}`, so the same "one config, many environments" pattern works for a database host, an SSH command, a DNS hostname, a gRPC host, and more. The available variables are the selected environment's custom fields (`{{ environment.<key> }}`), the check metadata (`{{ check.id }}`, `{{ check.name }}`, `{{ check.intervalSeconds }}`), and the system metadata (`{{ system.id }}`, `{{ system.name }}`).
 
 > [!TIP]
-> A field that accepts templating shows a small **Templating** badge next to its label, and typing `{{` offers autocomplete for the available variables. When a check item has templatable fields, the editor also shows a **Preview as: &lt;environment&gt;** picker next to both the connection (Strategy Configuration) heading and each check item's Configuration heading. Pick an environment and a **Preview** line appears under each templatable field, resolving the template against that environment's custom fields so you can confirm the substitution looks right before saving. The picker lists the system's environments when you opened the editor from a system, otherwise every environment.
+> A field that accepts templating shows a small **Templating** badge next to its label, and typing `{{` offers autocomplete for the available variables. Pick a system and an environment under **Test as** in the editor's test panel and a **Preview** line appears under each templatable field, resolving the template against that environment's custom fields so you can confirm the substitution looks right before saving. **Test now** then runs the check against that environment.
 
 ### Assign to the system
 
-1. In the **Systems** section of the editor, select the `Payments API` system.
-2. Save the health check.
+1. Under **Where it runs**, click **Add system** and pick the `Payments API` system.
+2. Click **Save and start**.
 
 ---
 
 ## 4. Configure the environment fan-out
 
-Open the `Payments API /healthz` check from the **Health Checks** list. The editor's **Assignment** section lists the `Payments API` system with its per-system panels - open its **Execution** panel.
+Open the `Payments API /healthz` check from the **Health checks** list. Under **Where it runs**, **For all systems** sets the environments for every system; to change them for `Payments API` alone, select its row and choose **Override** next to **Environments**.
 
-The **Environments** section offers three modes:
+**Environments** offers three modes:
 
 | Mode | Meaning |
 |---|---|
@@ -123,12 +122,14 @@ A check can run from the core and from one or more satellites (see [Satellites](
 
 This matters because the two are genuinely different situations: a service that is reachable from your core but not from a satellite in another region is not healthy, it is unreachable for the people that satellite speaks for.
 
-- The system overview names the location on each row (for example **EU West**) as soon as a check runs from more than one place, so you can tell which location is failing. A check that only ever runs on the core shows no location - there is nothing to disambiguate.
+- The system overview names the location on each row (for example **EU West**) as soon as a check runs from more than one location, so you can tell which location is failing. A check that only ever runs on the core shows no location - there is nothing to disambiguate.
 - Removing a satellite from a check retires its slice: the history stays, but it moves under **Old checks** and stops counting toward the check's status.
 
-### How the fan-out is counted on the dashboard
+### How the fan-out is counted on Home
 
-The dashboard problem card counts **slices**, not checks. A single check that fans out to three environments where one environment is failing reads **"1 of 3 checks failing"**, not "1 of 1". A system with a three-environment check plus a single-environment check, with one environment failing, reads **"1 of 4 checks failing"**. Locations multiply the same way: one environment probed from the core and one satellite is two slices. A check with no environments that runs only on the core counts as one slice, so a system with no environments reads exactly as before.
+Home's triage list and the **System health** dashboard widget report **one issue per failing check and environment**, not one per probe. A check that fans out to three environments where one environment is failing shows one row, for that environment, and the row's environment filter works as you expect. If two environments fail, you see two rows for the check.
+
+Locations collapse inside an environment. One environment probed from the core and from one satellite is two probes (slices) but at most one row: when only the satellite fails, the row reads **"Unhealthy from EU West (1 of 2 locations)"**. A check with no environments that runs only on the core is one row with no location detail.
 
 ### One notification per environment outage
 
@@ -161,7 +162,7 @@ An automation that does not reference `environmentId` continues to fire off the 
 
 ## 7. Use environment values in scripts
 
-If you are using a script collector instead of (or alongside) the HTTP collector, the resolved environment is available in two ways:
+If you are using a script check item instead of (or alongside) the HTTP request item, the resolved environment is available in two ways:
 
 **Shell script:**
 
@@ -175,7 +176,7 @@ The custom field `baseUrl` is injected as `CHECKSTACK_ENV_BASE_URL` (camelCase s
 **Inline TypeScript:**
 
 ```ts
-import { defineHealthCheck } from "@checkstack/healthcheck";
+import { defineHealthCheck } from "@checkstack/sdk/healthcheck";
 
 const baseUrl = context.environment?.fields.baseUrl ?? "http://localhost";
 const resp = await fetch(`${baseUrl}/healthz`);

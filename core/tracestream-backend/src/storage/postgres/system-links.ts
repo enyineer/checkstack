@@ -1,5 +1,5 @@
 import type { SafeDatabase } from "@checkstack/backend-api";
-import { withScopedTransaction } from "@checkstack/backend-api";
+import { readScopeSql, withScopedTransaction } from "@checkstack/backend-api";
 import { and, asc, desc, eq, gte, inArray } from "drizzle-orm";
 import type {
   LinkedStream,
@@ -52,7 +52,51 @@ export function createSystemLinkStore({ db }: { db: Db }): SystemLinkStore {
       });
     },
 
-    async listStreamsForSystem({ systemId }) {
+    async listSystemIdsByStreams({ streamIds }) {
+      const byStream = new Map<string, string[]>();
+      if (streamIds.length === 0) return byStream;
+      const rows = await db
+        .select({
+          streamId: traceStreamSystemLinks.streamId,
+          systemId: traceStreamSystemLinks.systemId,
+        })
+        .from(traceStreamSystemLinks)
+        .where(inArray(traceStreamSystemLinks.streamId, [...new Set(streamIds)]));
+      for (const row of rows) {
+        const list = byStream.get(row.streamId);
+        if (list) list.push(row.systemId);
+        else byStream.set(row.streamId, [row.systemId]);
+      }
+      return byStream;
+    },
+
+    async listStreamIdsBySystems({ systemIds }) {
+      const bySystem = new Map<string, string[]>();
+      if (systemIds.length === 0) return bySystem;
+      const rows = await db
+        .select({
+          streamId: traceStreamSystemLinks.streamId,
+          systemId: traceStreamSystemLinks.systemId,
+        })
+        .from(traceStreamSystemLinks)
+        .where(inArray(traceStreamSystemLinks.systemId, [...new Set(systemIds)]));
+      for (const row of rows) {
+        const list = bySystem.get(row.systemId);
+        if (list) list.push(row.streamId);
+        else bySystem.set(row.systemId, [row.streamId]);
+      }
+      return bySystem;
+    },
+
+    async removeLinksForSystem({ systemId }) {
+      const removed = await db
+        .delete(traceStreamSystemLinks)
+        .where(eq(traceStreamSystemLinks.systemId, systemId))
+        .returning({ streamId: traceStreamSystemLinks.streamId });
+      return removed.length;
+    },
+
+    async listStreamsForSystem({ systemId, scope }) {
       const rows = await db
         .select({ id: traceStreams.id, name: traceStreams.name })
         .from(traceStreamSystemLinks)
@@ -60,12 +104,17 @@ export function createSystemLinkStore({ db }: { db: Db }): SystemLinkStore {
           traceStreams,
           eq(traceStreams.id, traceStreamSystemLinks.streamId),
         )
-        .where(eq(traceStreamSystemLinks.systemId, systemId))
+        .where(
+          and(
+            eq(traceStreamSystemLinks.systemId, systemId),
+            scope ? readScopeSql({ scope, column: traceStreams.id }) : undefined,
+          ),
+        )
         .orderBy(asc(traceStreams.name));
       return rows.map((r): LinkedStream => ({ id: r.id, name: r.name }));
     },
 
-    async listLinkedStreamStatuses({ systemIds, since }) {
+    async listLinkedStreamStatuses({ systemIds, since, scope }) {
       if (systemIds.length === 0) return [];
       // 1. Every (stream, requested-system) link, in one query. Group per stream
       //    so the filler can regroup by system without a second round-trip.
@@ -75,7 +124,14 @@ export function createSystemLinkStore({ db }: { db: Db }): SystemLinkStore {
           systemId: traceStreamSystemLinks.systemId,
         })
         .from(traceStreamSystemLinks)
-        .where(inArray(traceStreamSystemLinks.systemId, systemIds));
+        .where(
+          and(
+            inArray(traceStreamSystemLinks.systemId, systemIds),
+            scope
+              ? readScopeSql({ scope, column: traceStreamSystemLinks.streamId })
+              : undefined,
+          ),
+        );
       if (linkRows.length === 0) return [];
       const systemsByStream = new Map<string, string[]>();
       for (const row of linkRows) {

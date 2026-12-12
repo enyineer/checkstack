@@ -606,6 +606,7 @@ describe("SatelliteWsHandler", () => {
         satelliteId: string;
         lastEvent: SatelliteConnectionEvent;
         lastHeartbeatAt: Date | null;
+        connectionId: string;
       }> = [];
       return {
         sink: {
@@ -614,6 +615,7 @@ describe("SatelliteWsHandler", () => {
               satelliteId: string;
               lastEvent: SatelliteConnectionEvent;
               lastHeartbeatAt: Date | null;
+              connectionId: string;
             }) => {
               mirrors.push(input);
             },
@@ -714,6 +716,53 @@ describe("SatelliteWsHandler", () => {
       // Clearing lastHeartbeatAt makes the computed status flip offline at once.
       expect(disconnected!.lastHeartbeatAt).toBeNull();
       expect(disconnected!.satelliteId).toBe("sat-1");
+    });
+
+    const authenticate = async (onMessage: (raw: string) => void | Promise<void>) =>
+      onMessage(
+        JSON.stringify({ type: "authenticate", clientId: "sat-1", token: "csat_valid-token" }),
+      );
+
+    it("GUARD: the disconnected edge carries the socket's own connection id (stale closes are no-ops)", async () => {
+      const { sink, mirrors } = makeEntitySink();
+      const h = new SatelliteWsHandler(service, configRelay, resultHandler, logger, sink);
+      const first = h.onConnection(createMockWs());
+      await authenticate(first.onMessage);
+      // The satellite reconnects on a new socket before the old one closes.
+      const second = h.onConnection(createMockWs());
+      await authenticate(second.onMessage);
+      first.onClose?.();
+      await Promise.resolve();
+      await Promise.resolve();
+
+      const [connectedA, connectedB, disconnected] = mirrors;
+      expect(connectedA!.connectionId).not.toBe(connectedB!.connectionId);
+      // The close names the OLD socket, so the service skips it (the record
+      // already belongs to the new socket).
+      expect(disconnected!.lastEvent).toBe("disconnected");
+      expect(disconnected!.connectionId).toBe(connectedA!.connectionId);
+      // ...and this pod still routes to the new socket.
+      expect(h.getConnectedSatelliteIds()).toContain("sat-1");
+    });
+
+    it("GUARD: a heartbeat on a socket the record calls lost re-applies connected", async () => {
+      const { sink, mirrors } = makeEntitySink();
+      const h = new SatelliteWsHandler(service, configRelay, resultHandler, logger, sink);
+      const { onMessage } = h.onConnection(createMockWs());
+      await authenticate(onMessage);
+      (service.updateHeartbeat as ReturnType<typeof mock>).mockImplementationOnce(async () => ({
+        lastConnectionEvent: "heartbeat_lost",
+      }));
+      await onMessage(JSON.stringify({ type: "heartbeat", version: "1", uptimeSeconds: 1 }));
+      expect(mirrors.map((m) => m.lastEvent)).toEqual(["connected", "connected"]);
+      expect(mirrors[1]!.connectionId).toBe(mirrors[0]!.connectionId);
+
+      // A heartbeat on a record that says connected writes nothing more.
+      (service.updateHeartbeat as ReturnType<typeof mock>).mockImplementationOnce(async () => ({
+        lastConnectionEvent: "connected",
+      }));
+      await onMessage(JSON.stringify({ type: "heartbeat", version: "1", uptimeSeconds: 1 }));
+      expect(mirrors).toHaveLength(2);
     });
 
     it("does not mirror on a failed authentication", async () => {
@@ -828,9 +877,10 @@ describe("SatelliteWsHandler", () => {
       handlerDef: Partial<SatelliteCapabilityHandler> & { kind: string },
     ) {
       const registry = new SatelliteCapabilityRegistryImpl();
-      registry.registerCapability(handlerDef, {
-        pluginId: "test",
-      } as unknown as Parameters<typeof registry.registerCapability>[1]);
+      registry.register({
+        handler: handlerDef,
+        plugin: { pluginId: "test" } as never,
+      });
       const h = new SatelliteWsHandler(
         service,
         configRelay,
@@ -1154,6 +1204,121 @@ describe("SatelliteWsHandler", () => {
       const reply = lastMessageOfType(ws, "capability_secret_response");
       expect(reply).toMatchObject({ requestId: "r4" });
       expect(reply.error).toContain("resolver exploded");
+    });
+  });
+
+  describe("shutdown", () => {
+    async function connect({
+      h,
+      ws,
+    }: {
+      h: SatelliteWsHandler;
+      ws: ReturnType<typeof createMockWs>;
+    }) {
+      const handlers = h.onConnection(ws);
+      await handlers.onMessage(
+        JSON.stringify({
+          type: "authenticate",
+          clientId: "sat-1",
+          token: "csat_valid-token",
+        }),
+      );
+      return handlers;
+    }
+
+    it("closes connected satellites with 1001 and writes the disconnected mirror before resolving", async () => {
+      const mirrors: Array<{ lastEvent: string }> = [];
+      let releaseMirror: () => void = () => {};
+      const mirrorGate = new Promise<void>((resolve) => {
+        releaseMirror = resolve;
+      });
+      const h = new SatelliteWsHandler(
+        service,
+        configRelay,
+        resultHandler,
+        logger,
+        {
+          mirror: async (input) => {
+            if (input.lastEvent === "disconnected") await mirrorGate;
+            mirrors.push({ lastEvent: input.lastEvent });
+          },
+        },
+      );
+      const ws = createMockWs();
+      const { onClose } = await connect({ h, ws });
+
+      let finished = false;
+      const done = h.shutdown({ graceMs: 200 }).then(() => {
+        finished = true;
+      });
+      // The socket was asked to close with 1001 and the peer answers.
+      expect(ws.close).toHaveBeenCalledWith(1001, "Server shutting down");
+      onClose();
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      // The disconnected mirror is still pending: shutdown must wait for it.
+      expect(finished).toBe(false);
+      releaseMirror();
+      await done;
+      expect(mirrors.map((m) => m.lastEvent)).toEqual([
+        "connected",
+        "disconnected",
+      ]);
+    });
+
+    it("records a peer that never answers the close frame as disconnected, once, and is idempotent", async () => {
+      const mirror = mock(async () => {});
+      const h = new SatelliteWsHandler(
+        service,
+        configRelay,
+        resultHandler,
+        logger,
+        { mirror },
+      );
+      await connect({ h, ws: createMockWs() });
+      mirror.mockClear();
+
+      await h.shutdown({ graceMs: 30 });
+      await h.shutdown({ graceMs: 30 });
+      expect(mirror).toHaveBeenCalledTimes(1);
+    });
+
+    it("waits for a message handler that is still running", async () => {
+      let release: () => void = () => {};
+      const gate = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      const slowResults: SatelliteResultHandler = {
+        handleResult: async () => {
+          await gate;
+        },
+      };
+      const h = new SatelliteWsHandler(service, configRelay, slowResults, logger);
+      const { onMessage } = await connect({ h, ws: createMockWs() });
+      void onMessage(
+        JSON.stringify({
+          type: "result",
+          configId: "config-1",
+          systemId: "system-1",
+          status: "healthy",
+          latencyMs: 1,
+          result: {
+            status: "healthy",
+            latencyMs: 1,
+            metadata: { connected: true, connectionTimeMs: 1 },
+          },
+          executedAt: new Date().toISOString(),
+        }),
+      );
+
+      let finished = false;
+      const done = h.shutdown({ graceMs: 10 }).then(() => {
+        finished = true;
+      });
+      await new Promise((resolve) => setTimeout(resolve, 60));
+      expect(finished).toBe(false);
+      release();
+      await done;
+      expect(finished).toBe(true);
     });
   });
 });

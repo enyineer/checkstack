@@ -24,7 +24,7 @@ Data flows through three distinct tiers, each optimized for different use cases:
 The platform automatically calculates these metrics for each bucket:
 
 - **Run Counts**: `runCount`, `healthyCount`, `degradedCount`, `unhealthyCount`
-- **Success Rate**: Calculated as `healthyCount / runCount`
+- **Success rate**: Calculated as `healthyCount / runCount`
 - **Latency Statistics**: `avgLatencyMs`, `minLatencyMs`, `maxLatencyMs`, `p95LatencyMs`
 
 ### Strategy-Specific Aggregation
@@ -61,7 +61,7 @@ interface HealthCheckStrategy<TConfig, TResult, TAggregatedResult> {
 ```typescript
 const httpCheckStrategy: HealthCheckStrategy<HttpConfig, HttpResult, HttpAggregatedResult> = {
   id: "http-check",
-  displayName: "HTTP Health Check",
+  label: "HTTP Health Check",
   
   aggregatedResult: {
     version: 1,
@@ -139,6 +139,15 @@ A daily background job manages the data lifecycle:
 ### Stage 3: Expired Cleanup
 
 Deletes daily aggregates older than `dailyRetentionDays`.
+
+### Run captures
+
+A collector may attach a transient `_capture` (body and headers) to its result. The capture is built in ONE place, `postProcessCollectorResult`, for local runs, satellite results and "Test now" alike: assertions are evaluated on the raw result, then every secret value of the check (strategy and collector config secrets, resolved `secretEnv`) is masked out of the result, the failure message and the capture before the 64 KiB cap is applied, so a secret the target echoes back is never stored. A guard test (`run-capture.guard.test.ts`) fails if `buildCollectorCapture` gains another call site. Header names that look sensitive are masked by pattern (`isSensitiveHeaderName`): any name containing auth, api key, access/functions/subscription key, token, secret, password, credential, signature, cookie, session, csrf/xsrf or private key, ignoring case and `-_.`. Every run insert path (the queue executor and satellite ingest) lifts the capture out of the result with `liftRunCaptures` before the run row is written and stores it in `health_check_run_captures` in the same transaction (`storeRunCaptures`). A malformed capture (for example a forged satellite payload) is dropped.
+
+- A failing run (degraded or unhealthy) keeps its capture for as long as the run exists. The foreign key is `ON DELETE CASCADE`, so the raw-run delete above removes captures with their runs.
+- A healthy capture replaces the previous healthy capture of the same check, system, environment and location, so passing runs cost one row per slice.
+
+`getRunCaptures({ runId })` is authorized exactly like `getRunById` (`readAuthorizedRun`): on the fetched run's own configuration and system, returning nothing to a caller who cannot read it.
 
 ### Stage 4: State-transition prune
 
@@ -237,14 +246,41 @@ async getAggregatedHistory(
 )
 ```
 
+## Bulk heartbeat strips
+
+`healthcheck.getBulkSystemHeartbeat` returns a compact status strip per system: one bucket per slot over a window, oldest first. It backs the wall screen's heartbeat strips (through triage's timeline extension point) and is meant for any "last N hours at a glance" surface.
+
+```ts
+// POST /rest/healthcheck/getBulkSystemHeartbeat
+type Input = {
+  systemIds: string[];           // at most 200 (MAX_HEARTBEAT_SYSTEMS)
+  startDate: Date;               // window start; window at most 31 days
+  endDate: Date;
+  buckets: number;               // 12..96
+  environmentId?: string | null; // only runs in this environment
+};
+type Output = {
+  heartbeats: Record<string, Array<{
+    start: string; // ISO bucket start
+    status: "healthy" | "degraded" | "unhealthy" | "no_data";
+  }>>;
+};
+```
+
+- A bucket's status is the WORST run status of any of the system's checks in it; a bucket without runs is `no_data`. Maintenance is not known here; callers overlay it.
+- Buckets shorter than one hour read `health_check_runs`; longer buckets read the hourly `health_check_aggregates` tier, so a 30-day strip never scans raw runs.
+- The read is ONE set-based `GROUP BY (system, bucket)` query for every requested system, served by the `health_check_runs_system_time_idx (system_id, timestamp)` index. There is no per-system query.
+- Results are cached per system on the shared platform cache (`heartbeat:<systemId>:...`, 30 s) and evicted whenever the system's status cache is reconciled or invalidated, so every pod serves the same strip.
+- Access: `healthcheck.status` read; the result is filtered to the systems the caller can read (`parentRecord` on `catalog.system`, key `heartbeats`).
+
 ## Access Model
 
 Aggregated data access follows the same tiered access model as raw data:
 
 | Endpoint | Access | Returns |
 |----------|------------|---------|
-| `getAggregatedHistory` | `healthCheckStatusRead` | Core metrics only (`AggregatedBucketBase`) |
-| `getDetailedAggregatedHistory` | `healthCheckDetailsRead` | Core metrics + `aggregatedResult` |
+| `getAggregatedHistory` | `healthcheck.status` (global), or a team grant on the system; a team-private check also needs a grant on the check | Core metrics only (`AggregatedBucketBase`) |
+| `getDetailedAggregatedHistory` | Health check manage, globally or through a team grant on the check or the system | Core metrics + `aggregatedResult` |
 
 ## Best Practices
 

@@ -55,3 +55,41 @@ const Demo = () => {
 };
 
 export const Default: Story = { render: () => <Demo /> };
+
+/**
+ * A narrow card (a 390 phone, or beside the tour panel): the name, badges and
+ * description wrap below each other and the Set up button and switch move to
+ * their own row instead of squeezing the title into one word per line.
+ */
+export const Narrow: Story = {
+  render: () => (
+    <div className="w-[358px]">
+      <StrategyConfigCard
+        strategy={{
+          id: "teams",
+          displayName: "Microsoft Teams",
+          description: "Send notifications to Microsoft Teams chats and channels.",
+          icon: "MessageSquare",
+          enabled: false,
+        }}
+        badges={[{ label: "Each person connects their own account", variant: "secondary" }]}
+        configMissing
+        useToggleSwitch
+        onToggle={async () => {}}
+        configSections={[
+          {
+            id: "main",
+            title: "Configuration",
+            value: {},
+            schema: {
+              type: "object",
+              required: ["tenantId"],
+              properties: { tenantId: { type: "string", title: "Tenant id" } },
+            },
+            onSave: async () => {},
+          },
+        ]}
+      />
+    </div>
+  ),
+};

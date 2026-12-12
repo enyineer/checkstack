@@ -31,20 +31,16 @@ test.describe("catalog cloning", () => {
   test("creates a system with a description and a custom field", async ({
     page,
   }) => {
-    await page.goto("/catalog/config", { timeout: NAV });
+    await page.goto("/systems?configure=1", { timeout: NAV });
     await expect(
-      page.getByRole("heading", { name: "Catalog Management" }),
+      page.getByRole("heading", { name: "Systems", exact: true }),
     ).toBeVisible({ timeout: NAV });
 
-    const addFirst = page.getByRole("button", { name: "Add your first system" });
-    const addFirstVisible = await addFirst.isVisible().catch(() => false);
-    await (addFirstVisible
-      ? addFirst.click()
-      : page.getByRole("button", { name: "Add System" }).click());
+    await page.getByRole("link", { name: "Add system", exact: true }).click();
 
     const dialog = page.getByRole("dialog");
     await expect(
-      dialog.getByRole("heading", { name: "Create System" }),
+      dialog.getByRole("heading", { name: "Add system" }),
     ).toBeVisible();
 
     await dialog.getByLabel("Name").fill(SYSTEM_NAME);
@@ -56,7 +52,7 @@ test.describe("catalog cloning", () => {
     await dialog.getByPlaceholder(/key/i).last().fill(FIELD_KEY);
     await dialog.getByPlaceholder(/value/i).last().fill(FIELD_VALUE);
 
-    await dialog.getByRole("button", { name: "Create System" }).click();
+    await dialog.getByRole("button", { name: "Add system" }).click();
     await expect(dialog).toBeHidden({ timeout: NAV });
     await expect(page.getByText(SYSTEM_NAME).first()).toBeVisible({
       timeout: NAV,
@@ -66,7 +62,7 @@ test.describe("catalog cloning", () => {
   test("cloning a system seeds a suffixed name, the description and the fields", async ({
     page,
   }) => {
-    await page.goto("/catalog/config", { timeout: NAV });
+    await page.goto("/systems?configure=1", { timeout: NAV });
     await expect(page.getByText(SYSTEM_NAME).first()).toBeVisible({
       timeout: NAV,
     });
@@ -79,7 +75,7 @@ test.describe("catalog cloning", () => {
     // A clone opens as a CREATE, titled distinctly so it cannot be mistaken for
     // editing the original.
     await expect(
-      dialog.getByRole("heading", { name: "Clone System" }),
+      dialog.getByRole("heading", { name: "Clone system" }),
     ).toBeVisible({ timeout: NAV });
 
     // Suffixed so the copy cannot be confused with - or saved over - its source.
@@ -99,7 +95,7 @@ test.describe("catalog cloning", () => {
       dialog.getByText(/health checks are not copied/i),
     ).toBeVisible();
 
-    await dialog.getByRole("button", { name: "Create System" }).click();
+    await dialog.getByRole("button", { name: "Add system" }).click();
     await expect(dialog).toBeHidden({ timeout: NAV });
 
     // Both the original and the copy now exist, independently.
@@ -112,8 +108,8 @@ test.describe("catalog cloning", () => {
   test("creates an environment, then clones it the same way", async ({
     page,
   }) => {
-    await page.goto("/catalog/config", { timeout: NAV });
-    await page.getByRole("tab", { name: /Environments/i }).click();
+    // Environments are their own page under Systems now.
+    await page.goto("/systems/environments", { timeout: NAV });
 
     await page
       .getByRole("button", { name: /Add (your first )?[Ee]nvironment/ })
@@ -122,19 +118,19 @@ test.describe("catalog cloning", () => {
 
     const dialog = page.getByRole("dialog");
     await expect(
-      dialog.getByRole("heading", { name: "Create Environment" }),
+      dialog.getByRole("heading", { name: "Add environment" }),
     ).toBeVisible({ timeout: NAV });
     await dialog.getByLabel("Name").fill(ENV_NAME);
-    await dialog.getByRole("button", { name: "Create Environment" }).click();
+    await dialog.getByRole("button", { name: "Add environment" }).click();
     await expect(dialog).toBeHidden({ timeout: NAV });
 
     await page.getByRole("button", { name: `Clone ${ENV_NAME}` }).click();
     await expect(
-      dialog.getByRole("heading", { name: "Clone Environment" }),
+      dialog.getByRole("heading", { name: "Clone environment" }),
     ).toBeVisible({ timeout: NAV });
     await expect(dialog.getByLabel("Name")).toHaveValue(`${ENV_NAME} (copy)`);
 
-    await dialog.getByRole("button", { name: "Create Environment" }).click();
+    await dialog.getByRole("button", { name: "Add environment" }).click();
     await expect(dialog).toBeHidden({ timeout: NAV });
     await expect(
       page.getByText(`${ENV_NAME} (copy)`, { exact: true }).first(),

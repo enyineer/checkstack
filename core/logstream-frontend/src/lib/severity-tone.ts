@@ -1,6 +1,6 @@
 import type { SeverityBand } from "@checkstack/logstream-common";
 import type { ImportantEventType } from "@checkstack/logstream-common";
-import type { StatusTone } from "@checkstack/ui";
+import type { StatusOrNeutral } from "@checkstack/common";
 import {
   Bug,
   CircleAlert,
@@ -15,18 +15,19 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
+/** How a log severity band is coloured (log levels are not a status; `info` keeps its own hue). */
+export type SeverityBandTone = "error" | "warn" | "info" | "neutral";
+
 /**
- * Map a severity band to the platform's shared status tone vocabulary (used by
- * `StatusBadge`, tile tones and row accents). Pure and unit-tested so the
- * viewer, patterns table and important-events timeline all colour severity the
- * same way.
+ * Map a severity band to its colour tone. Pure and unit-tested so the viewer
+ * and patterns table colour severity the same way.
  *
  * - `fatal` / `error` -> `error`
  * - `warn` -> `warn`
  * - `info` -> `info`
  * - `debug` / `trace` -> `neutral`
  */
-export function severityBandToTone(band: SeverityBand): StatusTone {
+export function severityBandToTone(band: SeverityBand): SeverityBandTone {
   switch (band) {
     case "fatal":
     case "error": {
@@ -100,12 +101,12 @@ export function severityBandToStackTone(
 
 export interface ImportantEventVisual {
   icon: LucideIcon;
-  tone: StatusTone;
+  status: StatusOrNeutral;
   label: string;
 }
 
 /**
- * Icon + tone + label for an important-event type, so the viewer's timeline
+ * Icon + status + label for an important-event type, so the viewer's timeline
  * renders each event kind with a consistent, type-specific glyph.
  */
 export function importantEventVisual(
@@ -113,19 +114,19 @@ export function importantEventVisual(
 ): ImportantEventVisual {
   switch (type) {
     case "new_pattern": {
-      return { icon: Sparkles, tone: "info", label: "New pattern" };
+      return { icon: Sparkles, status: "neutral", label: "New pattern" };
     }
     case "spike": {
-      return { icon: TrendingUp, tone: "error", label: "Error spike" };
+      return { icon: TrendingUp, status: "down", label: "Error spike" };
     }
     case "silence": {
-      return { icon: VolumeX, tone: "warn", label: "Stream silent" };
+      return { icon: VolumeX, status: "degraded", label: "Stream silent" };
     }
     case "silence_recovered": {
-      return { icon: Volume2, tone: "ok", label: "Stream recovered" };
+      return { icon: Volume2, status: "up", label: "Stream recovered" };
     }
     case "threshold": {
-      return { icon: Waypoints, tone: "warn", label: "Threshold" };
+      return { icon: Waypoints, status: "degraded", label: "Threshold" };
     }
   }
 }

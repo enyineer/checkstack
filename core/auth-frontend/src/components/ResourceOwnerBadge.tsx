@@ -1,6 +1,7 @@
 import React from "react";
 import { Users2, Lock } from "lucide-react";
 import type { ResourceOwnership } from "../hooks/useResourcesManagedBy";
+import { ownershipPhrase } from "../lib/ownership-phrase.logic";
 
 export interface ResourceOwnerBadgeProps {
   /** The row's ownership from `useResourcesManagedBy().getOwnership(id)`. */
@@ -17,21 +18,26 @@ export interface ResourceOwnerBadgeProps {
 export const ResourceOwnerBadge: React.FC<ResourceOwnerBadgeProps> = ({
   ownership,
 }) => {
-  if (!ownership) return null;
-  const { summary, teamNames } = ownership;
-  if (summary.kind === "open" || summary.kind === "readonly-grants") {
-    return null;
-  }
-  const isPrivate = summary.kind === "private";
-  const label = teamNames.join(", ");
+  const phrase = ownershipPhrase({
+    ownership: ownership && {
+      kind: ownership.summary.kind,
+      teams: ownership.teams,
+    },
+  });
+  if (!phrase) return null;
+  const isPrivate = phrase.kind === "private";
   const Icon = isPrivate ? Lock : Users2;
-  const title = isPrivate
-    ? `Private to ${label} — only this team can view or change it`
-    : `Owned by ${label} — only this team can rename or delete it`;
+  const title =
+    phrase.kind === "private"
+      ? `${phrase.text}: only these teams can view or change it`
+      : phrase.kind === "owned"
+        ? `${phrase.text}: only this team can rename, delete or share it`
+        : `${phrase.text}: they can change it`;
+  const label = phrase.teamsText;
   return (
     <span
       title={title}
-      className="inline-flex max-w-[12rem] items-center gap-1 rounded-full bg-secondary px-1.5 py-0.5 text-[11px] font-medium text-secondary-foreground"
+      className="inline-flex max-w-[12rem] items-center gap-1 rounded bg-secondary px-1.5 py-0.5 text-[11px] font-medium text-secondary-foreground"
     >
       <Icon aria-hidden className="h-3 w-3 shrink-0 text-muted-foreground" />
       <span className="truncate">{label}</span>

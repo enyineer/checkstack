@@ -1,10 +1,18 @@
 import React from "react";
 import { Pencil, List } from "lucide-react";
-import { usePluginClient } from "@checkstack/frontend-api";
-import { CatalogApi } from "@checkstack/catalog-common";
-import { Button, Input } from "@checkstack/ui";
-import { ItemPicker } from "./ItemPicker";
-import { shouldStartManual } from "./system-entity-picker.logic";
+import { AUTOMATION_STATE_ENTITY_OPTIONS_RESOLVER } from "@checkstack/automation-common";
+import {
+  Button,
+  Input,
+  ResourcePicker,
+  useFormOptionsResolvers,
+  useLocalResourceSource,
+} from "@checkstack/ui";
+import {
+  shouldStartManual,
+  toEntityPickerItems,
+  type EntityPickerItem,
+} from "./system-entity-picker.logic";
 
 export interface SystemEntityPickerProps {
   /** Current entity value — a catalog system id, or a free-form id / template. */
@@ -14,9 +22,11 @@ export interface SystemEntityPickerProps {
 }
 
 /**
- * Live system picker for a `state` condition's `entity`. Backed by the
- * catalog `getSystems` RPC so an operator picks from the registered systems
- * instead of typing a raw id.
+ * Live system picker for a `state` condition's `entity`, so an operator picks
+ * from the registered systems instead of typing a raw id. The options come from
+ * the resolver contributed under the platform-owned
+ * {@link AUTOMATION_STATE_ENTITY_OPTIONS_RESOLVER} name (the catalog contributes
+ * it), so the automation editor never imports the catalog domain.
  *
  * Keeps a manual-entry fallback: an id not present in the catalog (e.g. a
  * system that will exist at run time, or a `{{ … }}` template) must still
@@ -30,19 +40,12 @@ export const SystemEntityPicker: React.FC<SystemEntityPickerProps> = ({
   onChange,
   disabled,
 }) => {
-  const catalogClient = usePluginClient(CatalogApi);
-  const { data } = catalogClient.getSystems.useQuery({});
-  const systems = React.useMemo(() => data?.systems ?? [], [data]);
-
-  const items = React.useMemo(
-    () =>
-      systems.map((system) => ({
-        id: system.id,
-        label: system.name,
-        description: system.id,
-      })),
-    [systems],
+  const items = useStateEntityItems();
+  const pickable = React.useMemo(
+    () => items.map((item) => ({ id: item.id, name: item.label })),
+    [items],
   );
+  const source = useLocalResourceSource({ items: pickable });
 
   // Drop to manual entry for templates or ids that aren't (yet) in the
   // catalog so the value still round-trips; an explicit toggle also forces
@@ -50,7 +53,7 @@ export const SystemEntityPicker: React.FC<SystemEntityPickerProps> = ({
   const [manual, setManual] = React.useState(() =>
     shouldStartManual({
       value,
-      knownSystemIds: new Set(systems.map((system) => system.id)),
+      knownSystemIds: new Set(items.map((item) => item.id)),
     }),
   );
 
@@ -60,7 +63,7 @@ export const SystemEntityPicker: React.FC<SystemEntityPickerProps> = ({
         <Input
           className="font-mono text-xs"
           value={value}
-          placeholder="payments-api or {{ trigger.payload.system }}"
+          placeholder="e.g. payments-api or {{ trigger.payload.system }}"
           onChange={(event) => onChange(event.target.value)}
           disabled={disabled}
         />
@@ -83,13 +86,15 @@ export const SystemEntityPicker: React.FC<SystemEntityPickerProps> = ({
   return (
     <div className="flex items-center gap-2">
       <div className="flex-1">
-        <ItemPicker
-          items={items}
+        <ResourcePicker
           value={value || undefined}
-          onSelect={onChange}
+          onChange={(next) => onChange(typeof next === "string" ? next : "")}
+          search={source.search}
+          resolveSelected={source.resolveSelected}
+          noun="system"
           placeholder="Pick a system"
-          emptyText="No systems in the catalog"
           disabled={disabled}
+          aria-label="System"
         />
       </div>
       <Button
@@ -107,3 +112,32 @@ export const SystemEntityPicker: React.FC<SystemEntityPickerProps> = ({
     </div>
   );
 };
+
+/**
+ * Loads the `state`-entity options from the contributed resolver. With no
+ * contribution (no plugin owns state entities) the list stays empty and the
+ * picker offers manual entry.
+ */
+function useStateEntityItems(): EntityPickerItem[] {
+  // The form resolver proxy is stable; it waits briefly for the owning
+  // plugin's contribution and rejects (-> manual entry) when there is none.
+  const resolvers = useFormOptionsResolvers();
+  const resolver = resolvers[AUTOMATION_STATE_ENTITY_OPTIONS_RESOLVER.id];
+  const [items, setItems] = React.useState<EntityPickerItem[]>([]);
+
+  React.useEffect(() => {
+    let cancelled = false;
+    resolver({})
+      .then((options) => {
+        if (!cancelled) setItems(toEntityPickerItems({ options }));
+      })
+      .catch(() => {
+        if (!cancelled) setItems([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [resolver]);
+
+  return items;
+}

@@ -6,6 +6,8 @@ import {
   ApiRegistryBuilder,
   loggerApiRef,
   accessApiRef,
+  placeholderApi,
+  PlaceholderApiBoundary,
   fetchApiRef,
   rpcApiRef,
   RuntimeConfigProvider,
@@ -75,6 +77,18 @@ function eventDetailFromPath(
   return { kind, id: decodeURIComponent(match[2] ?? "") };
 }
 
+/**
+ * The in-memory router path of a public detail page (`/<kind>/:id`). These
+ * are paths of the public status page's own MemoryRouter, not app routes.
+ */
+function detailRoutePath({
+  kind,
+}: {
+  kind: "incident" | "maintenance";
+}): string {
+  return `/${kind}/:id`;
+}
+
 /** Route element for the incident detail page (reads `:id` from the router). */
 const IncidentRoute: React.FC<{
   slug: string;
@@ -122,11 +136,22 @@ function PublicRoot() {
     () =>
       new ApiRegistryBuilder()
         .register(loggerApiRef, new ConsoleLoggerApi())
-        .register(accessApiRef, {
+        .register(accessApiRef, placeholderApi({
           useAccess: () => ({ loading: false, allowed: true }),
           useCanAccessType: () => ({ loading: false, allowed: true }),
           useSurfaceAccess: () => ({ loading: false, allowed: true }),
-          useRouteAccess: () => ({ loading: false, allowed: true }),
+          useUsableAccess: () => ({ loading: false, allowed: true }),
+          useGateAccess: () => ({ loading: false, allowed: true }),
+          useGatePrincipal: () => ({
+            loading: false,
+            principal: {
+              isAuthenticated: false,
+              accessRules: [],
+              isInAnyTeam: false,
+              managesAnyTeam: false,
+              manageableTypes: new Set<string>(),
+            },
+          }),
           useResourceAccess: () => ({
             loading: false,
             hasGlobal: true,
@@ -137,7 +162,7 @@ function PublicRoot() {
             isAuthenticated: false,
           }),
           useProcedureAccess: () => ({ loading: false, allowed: true }),
-        })
+        }))
         .registerFactory(fetchApiRef, () => new CoreFetchApi(baseUrl))
         .registerFactory(rpcApiRef, () => new CoreRpcApi(baseUrl))
         .build(),
@@ -193,8 +218,9 @@ function PublicRoot() {
     <QueryClientProvider client={queryClient}>
       <ApiProvider registry={registry}>
         <OrpcQueryProvider>
-          {/* PerformanceProvider depends on useToast, so ToastProvider must
-              wrap it (mirrors the admin app's provider order). */}
+          {/* ToastProvider is outermost so any public view that calls
+              useToast has it; PerformanceProvider does not itself depend on
+              it. Mirrors the admin app's provider order. */}
           <ToastProvider>
             <PerformanceProvider>
               {/* Lets the page load third-party widget renderer remotes on
@@ -203,10 +229,14 @@ function PublicRoot() {
                 {/* Minimal in-memory router: the status view + the two detail
                     pages. Seeded from the current path so a deep link renders
                     correctly; navigation between them is full-page. */}
+                {/* No plugin replaces the placeholder AccessApi here; the
+                    boundary keeps the public app on the same footing as the
+                    admin shell if one ever does. */}
+                <PlaceholderApiBoundary>
                 <MemoryRouter initialEntries={[initialEntry]}>
                   <Routes>
                     <Route
-                      path="/incident/:id"
+                      path={detailRoutePath({ kind: "incident" })}
                       element={
                         <IncidentRoute
                           slug={slug}
@@ -216,7 +246,7 @@ function PublicRoot() {
                       }
                     />
                     <Route
-                      path="/maintenance/:id"
+                      path={detailRoutePath({ kind: "maintenance" })}
                       element={
                         <MaintenanceRoute
                           slug={slug}
@@ -236,6 +266,7 @@ function PublicRoot() {
                     />
                   </Routes>
                 </MemoryRouter>
+                </PlaceholderApiBoundary>
               </RendererRemotesProvider>
             </PerformanceProvider>
           </ToastProvider>

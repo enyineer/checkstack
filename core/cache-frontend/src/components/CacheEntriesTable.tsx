@@ -43,8 +43,8 @@ const formatTtl = (expiresAt: Date | null | undefined) => {
 
 /** Text-tone classes for the TTL cell, by urgency. */
 const ttlToneClass: Record<TtlTone, string> = {
-  down: "text-status-down",
-  warn: "text-status-warn",
+  down: "text-status-down-text",
+  warn: "text-status-degraded-text",
   neutral: "text-muted-foreground",
 };
 
@@ -56,27 +56,29 @@ export const CacheEntriesTable = ({ sortBy }: { sortBy: SortBy }) => {
   const [page, setPage] = useState(1);
   const offset = (page - 1) * PAGE_SIZE;
 
-  const { data, isLoading, error } = cacheClient.listEntries.useQuery(
+  const entries = cacheClient.listEntries.useGatedQuery(
     { offset, limit: PAGE_SIZE, sortBy },
     { refetchInterval: REFRESH_INTERVAL_MS },
   );
 
-  if (error) {
+  if (entries.state === "denied" || entries.state === "idle") return null;
+  if (entries.state === "error") {
     return (
       <p className="text-sm text-destructive">Failed to load cache entries.</p>
     );
   }
-  if (isLoading) {
+  if (entries.state === "loading") {
     return <p className="text-sm text-muted-foreground">Loading…</p>;
   }
-  if (data && !data.supported) {
+  const data = entries.data;
+  if (!data.supported) {
     return (
       <p className="text-sm text-muted-foreground">
         Listing not supported by this cache backend.
       </p>
     );
   }
-  if (!data || data.items.length === 0) {
+  if (data.items.length === 0) {
     return <p className="text-sm text-muted-foreground">No cache entries.</p>;
   }
 
@@ -119,7 +121,7 @@ export const CacheEntriesTable = ({ sortBy }: { sortBy: SortBy }) => {
           <>
             {barWidth !== null && (
               <span
-                className="absolute inset-y-1 right-0 rounded-sm bg-status-ok/15"
+                className="absolute inset-y-1 right-0 rounded-sm bg-border/60"
                 style={{ width: `${barWidth}%` }}
                 aria-hidden
               />
@@ -156,7 +158,7 @@ export const CacheEntriesTable = ({ sortBy }: { sortBy: SortBy }) => {
         renderMobileCard={(entry) => {
           const ttlTone = classifyTtlUrgency({ expiresAt: entry.expiresAt });
           return (
-            <div className="group rounded-[var(--d-card-r)] border border-border/70 bg-gradient-to-b from-surface-2 to-surface p-3 shadow-[0_1px_2px_hsl(var(--foreground)/0.04),0_10px_30px_-14px_hsl(var(--foreground)/0.12)] transition-all group-hover:-translate-y-0.5">
+            <div className="rounded-lg border border-border bg-card p-3">
               <div className="break-all" title={entry.key}>
                 <span className={KEY_CHIP}>{truncateMiddle(entry.key)}</span>
               </div>
@@ -165,7 +167,7 @@ export const CacheEntriesTable = ({ sortBy }: { sortBy: SortBy }) => {
                   <div className="text-sm font-semibold tabular-nums">
                     {formatSize(entry.byteSize)}
                   </div>
-                  <div className="text-[10px] uppercase tracking-wide text-muted-foreground">
+                  <div className="text-xs text-muted-foreground">
                     Size
                   </div>
                 </div>
@@ -178,7 +180,7 @@ export const CacheEntriesTable = ({ sortBy }: { sortBy: SortBy }) => {
                   >
                     {formatTtl(entry.expiresAt)}
                   </div>
-                  <div className="text-[10px] uppercase tracking-wide text-muted-foreground">
+                  <div className="text-xs text-muted-foreground">
                     TTL
                   </div>
                 </div>

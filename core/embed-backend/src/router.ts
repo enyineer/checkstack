@@ -1,0 +1,190 @@
+import { ORPCError } from "@orpc/server";
+import {
+  createUserScopedRpcClient,
+  forwardableAuthHeadersFrom,
+  implementContract,
+  readScopeOf,
+  type RpcClient,
+} from "@checkstack/backend-api";
+import {
+  embedContract,
+  type EmbedWidgetSurfaceSettings,
+  type WidgetSurface,
+} from "@checkstack/embed-common";
+
+import type { EntityLinkProvider } from "./entity-links";
+import {
+  dedupeEntityLinks,
+  listWidgets,
+  resolveWidgetData,
+} from "./service";
+import type { WidgetRegistry } from "./widget-registry";
+
+const os = implementContract(embedContract);
+
+export interface EmbedRouterDeps {
+  registry: WidgetRegistry;
+  /** The registered entity-link providers (buffered behind the extension point). */
+  entityLinkProviders: () => EntityLinkProvider[];
+  /** The stored per-surface admin toggles. */
+  surfaceSettings: () => Promise<EmbedWidgetSurfaceSettings>;
+  /** Trusted service RPC client, for the entity-link providers' non-viewer reads. */
+  rpcClient: RpcClient;
+  /** Loopback base URL for the user-scoped RPC client. */
+  internalUrl: string;
+}
+
+/** The stored toggle for one surface. */
+function toggleFor({
+  settings,
+  surface,
+}: {
+  settings: EmbedWidgetSurfaceSettings;
+  surface: WidgetSurface;
+}): EmbedWidgetSurfaceSettings["home"] {
+  switch (surface) {
+    case "entity-section": {
+      return settings.entitySection;
+    }
+    case "entity-card": {
+      return settings.entityCard;
+    }
+    case "home": {
+      return settings.home;
+    }
+  }
+}
+
+/** The "Open in Checkstack" deep link for the resolved systems. */
+function openUrlFor({
+  systemIds,
+  providers,
+}: {
+  systemIds: readonly string[];
+  providers: readonly EntityLinkProvider[];
+}): string {
+  const provider = providers[0];
+  const first = systemIds[0];
+  if (provider === undefined) return "/";
+  return provider.urlFor(first === undefined ? {} : { systemId: first });
+}
+
+export function createEmbedRouter({
+  registry,
+  entityLinkProviders,
+  surfaceSettings,
+  rpcClient,
+  internalUrl,
+}: EmbedRouterDeps) {
+  const listWidgetsHandler = os.listWidgets.handler(
+    async ({ input }) => {
+      const settings = await surfaceSettings();
+      const toggle = toggleFor({ settings, surface: input.surface });
+      return listWidgets({
+        registry,
+        surface: input.surface,
+        ...(input.entityRef === undefined ? {} : { entityRef: input.entityRef }),
+        environment: input.environment,
+        surfaceEnabled: toggle.enabled,
+        disabledWidgetIds: toggle.disabledWidgetIds,
+      });
+    },
+  );
+
+  const resolveWidgetDataHandler = os.resolveWidgetData.handler(
+    async ({ input, context }) => {
+      const widget = registry.get(input.widgetId);
+      if (widget === undefined) {
+        throw new ORPCError("NOT_FOUND", {
+          message: `No widget "${input.widgetId}".`,
+        });
+      }
+      const userClient = createUserScopedRpcClient({
+        internalUrl,
+        forwardHeaders: forwardableAuthHeadersFrom(context.requestHeaders),
+      });
+      // Resolve the host entity to systems AS the caller. A host may have
+      // several providers; the links and the readability split are merged.
+      const providers = entityLinkProviders();
+      let boundSystemIds: string[] = [];
+      let readableSystemIds: string[] = [];
+      for (const provider of providers) {
+        const resolution = await provider.resolve({
+          entityRefs: [input.entityRef],
+          surface: widget.surface,
+          environment: input.environment,
+          userClient,
+          rpcClient: rpcClient,
+        });
+        boundSystemIds = [...boundSystemIds, ...resolution.boundSystemIds];
+        readableSystemIds = [...readableSystemIds, ...resolution.readableSystemIds];
+      }
+      const result = await resolveWidgetData({
+        widget,
+        linkedSystemIds: [...new Set(boundSystemIds)],
+        readableSystemIds: [...new Set(readableSystemIds)],
+        runResolve: ({ systemIds }) =>
+          widget.resolve({
+            context: {
+              systemIds,
+              rpcClient: rpcClient,
+              environment: input.environment,
+            },
+          }),
+        openUrl: ({ systemIds }) => openUrlFor({ systemIds, providers }),
+      });
+      if (!result.ok) {
+        // A viewer who may read none of the linked systems is denied, never
+        // shown an empty widget (see the contract's accessNote).
+        throw new ORPCError("FORBIDDEN", {
+          message: `Widget "${input.widgetId}" is not available for this entity (${result.reason}).`,
+        });
+      }
+      return result.envelope;
+    },
+  );
+
+  const resolveEntityLinksHandler = os.resolveEntityLinks.handler(
+    async ({ input, context }) => {
+      // The contract scopes this as a `listFilter`; read the caller's scope so
+      // the middleware resolves it before the provider runs (see `rlac.md`).
+      // The returned SYSTEMS are actually scoped by the provider's USER-scoped
+      // client (it reads the catalog AS the caller). This read only satisfies
+      // the middleware; a future provider that forgot the user client would not
+      // be caught here, so every provider MUST scope to the caller itself.
+      readScopeOf({ context });
+      const userClient = createUserScopedRpcClient({
+        internalUrl,
+        forwardHeaders: forwardableAuthHeadersFrom(context.requestHeaders),
+      });
+      const links = [];
+      for (const provider of entityLinkProviders()) {
+        const resolution = await provider.resolve({
+          entityRefs: input.entityRefs,
+          environment: input.environment,
+          userClient,
+          rpcClient: rpcClient,
+        });
+        links.push(...resolution.links);
+      }
+      return dedupeEntityLinks({ links }).slice(0, 100);
+    },
+  );
+
+  const listWidgetTypesHandler = os.listWidgetTypes.handler(
+    async () =>
+      registry.list().map((widget) => ({
+        id: widget.qualifiedId,
+        surface: widget.surface,
+        title: widget.title,
+        ownerPluginId: widget.ownerPluginId,
+      })),
+  );
+
+  return {
+    listWidgets: listWidgetsHandler,
+    resolveWidgetData: resolveWidgetDataHandler,
+    resolveEntityLinks: resolveEntityLinksHandler,
+    listWidgetTypes: listWidgetTypesHandler,
+  };
+}

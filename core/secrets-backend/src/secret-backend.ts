@@ -1,13 +1,34 @@
 import { createExtensionPoint } from "@checkstack/backend-api";
-import type { PluginMetadata } from "@checkstack/common";
+import type { FormDefinition } from "@checkstack/common";
 import type {
   SecretMetadata,
-  SetBackendConfigInput,
-  BackendConfigDto,
+  SecretsBackendConfigValues,
 } from "@checkstack/secrets-common";
 
-/** Public Vault connection metadata (never the credential). */
-type VaultConfigMeta = NonNullable<BackendConfigDto["vault"]>;
+/**
+ * The connection config of an externally-configured backend: its form (served
+ * as JSON Schema, the same fields for the settings page and agents) and its
+ * own storage. Secret fields of the form (`field.secret`) are write-only:
+ * encrypted at rest by the backend, never returned.
+ */
+export interface SecretBackendConfig {
+  /** The connection form. Labels, sections and the credential as `field.secret`. */
+  form: FormDefinition;
+  /**
+   * Persist a config the host already validated against {@link form}. A
+   * secret field that is absent from `values` keeps its stored value; one
+   * named in `clearSecrets` is removed.
+   */
+  configure(input: { values: Record<string, unknown>; clearSecrets: string[] }): Promise<void>;
+  /** The stored config without secret values, or undefined when never set. */
+  load(): Promise<SecretsBackendConfigValues | undefined>;
+  /**
+   * Test a DRAFT config without saving it (a secret field absent from
+   * `values` uses the stored one). Optional: without it a draft is only
+   * validated.
+   */
+  testDraft?(input: { values: Record<string, unknown> }): Promise<{ ok: boolean; message: string }>;
+}
 
 /**
  * A pluggable secret store. Built-ins: `secrets-backend-local` (default,
@@ -23,6 +44,12 @@ type VaultConfigMeta = NonNullable<BackendConfigDto["vault"]>;
 export interface SecretBackend {
   /** Stable backend id recorded in `secrets.backend`. */
   readonly id: string;
+
+  /** Name people read, e.g. "Local encrypted store". */
+  readonly label: string;
+
+  /** One line on what the backend is, shown under the selector. */
+  readonly description?: string;
 
   /** Resolve a single secret value by name, or undefined if absent. */
   get(input: { name: string }): Promise<string | undefined>;
@@ -49,19 +76,10 @@ export interface SecretBackend {
   test?(): Promise<{ ok: boolean; message: string }>;
 
   /**
-   * Persist this backend's connection config (e.g. Vault address / auth /
-   * credential). Implemented by externally-configured backends; the backend
-   * owns its own config storage (its plugin-scoped `ConfigService`). The
-   * write-only `credential` is encrypted at rest and never returned.
-   * Local-style backends omit this.
+   * The connection config of an externally-configured backend. Omitted by a
+   * backend with nothing to configure (the local store).
    */
-  configure?(input: NonNullable<SetBackendConfigInput["vault"]>): Promise<void>;
-
-  /**
-   * Public connection metadata for the admin UI (NEVER the credential).
-   * Omitted by backends with no external connection.
-   */
-  getConfigMeta?(): Promise<VaultConfigMeta | undefined>;
+  readonly config?: SecretBackendConfig;
 }
 
 /**
@@ -85,10 +103,14 @@ export function isBackendWritable({
  * the registered backend by id.
  */
 export interface SecretBackendExtensionPoint {
-  registerSecretBackend(backend: SecretBackend, metadata: PluginMetadata): void;
+  register(backend: SecretBackend): void;
 }
 
+/**
+ * Register a secret backend (built-in encrypted store, Vault, ...) that
+ * resolves secret values.
+ */
 export const secretBackendExtensionPoint =
   createExtensionPoint<SecretBackendExtensionPoint>(
-    "secrets.secretBackendExtensionPoint",
+    "secrets.backend",
   );

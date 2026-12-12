@@ -1,0 +1,391 @@
+import { createClientDefinition, proc } from "@checkstack/common";
+import { z } from "zod";
+import { pluginMetadata } from "./plugin-metadata";
+import { TRIAGE_SYSTEM_RESOURCE_TYPE, triageAccess } from "./access";
+import { projectIssuesForModel } from "./ai-projection";
+import {
+  AcknowledgeSystemInputSchema,
+  AcknowledgeSystemOutputSchema,
+  GetIssueCountInputSchema,
+  GetIssueCountOutputSchema,
+  GetIssuesInputSchema,
+  GetIssuesOutputSchema,
+  GetMyTasksInputSchema,
+  GetMyTasksOutputSchema,
+  OkOutputSchema,
+  SnoozeSystemInputSchema,
+  SnoozeSystemOutputSchema,
+  SystemIdInputSchema,
+} from "./schemas";
+import {
+  GetHomePreferencesOutputSchema,
+  SetHomePreferencesInputSchema,
+} from "./home-preferences";
+import {
+  CreateWallLinkInputSchema,
+  CreateWallLinkOutputSchema,
+  GetWallInputSchema,
+  GetWallLinkSnapshotInputSchema,
+  GetWallLinkSnapshotOutputSchema,
+  RevokeWallLinkInputSchema,
+  RevokeWallLinkOutputSchema,
+  SearchWallLinkSystemsInputSchema,
+  SignedInWallSnapshotSchema,
+  SearchWallLinkSystemsOutputSchema,
+  WallLinkSchema,
+} from "./wall";
+
+/**
+ * The per-source gate shared by every issue read. Handler-enforced (it is a
+ * graded, per-source decision over a DB-derived set), pinned by the behavioural
+ * tests in `triage-backend/src/gate.test.ts`.
+ */
+const ISSUES_TEAM_NOTE =
+  "The issues rule is held globally, or (users and applications) satisfied by " +
+  "a team grant on a system: such a caller sees issues only for the systems " +
+  "its team grants let it read, and a caller with neither is refused. ";
+
+const ISSUES_ACCESS_NOTE =
+  "Each issue source is gated separately: a caller holding the source's global " +
+  "read rule (or a service caller) sees every system it reports; a user or " +
+  "application without it sees only the systems (or streams) its team grants " +
+  "allow on the source's resource type (a source whose issues are all elsewhere " +
+  "still counts as checked when such a caller holds a grant on any object of " +
+  "its type); anyone else sees nothing from that " +
+  "source, which is then listed in inaccessibleSources instead of read as clear. " +
+  "Every issue is also intersected with the systems the caller may read. An " +
+  "anonymous visitor (the Anonymous role must hold the issues rule) gets the " +
+  "same per-source gate with no team grants: only sources whose own rule the " +
+  "Anonymous role holds, only systems that are not team-private, no issue " +
+  "detail text, no acknowledgement or snooze, no owner team, and only the All " +
+  "scope.";
+
+/** Handler-enforced create gate, pinned by `wall-links.test.ts`. */
+const WALL_LINK_CREATE_NOTE =
+  "Needs the wall-link manage rule, and the frozen scope may not exceed the " +
+  "creator's own view: every system must be readable by the creator (a " +
+  "global catalog read rule or a team grant), and every team must be one of " +
+  "the creator's teams. A dashboard link additionally needs a dashboard the " +
+  "creator can view. Only interactive user sessions may create a link.";
+
+/** Handler-enforced picker gate: the same view the create gate uses. */
+const WALL_LINK_PICKER_NOTE =
+  "Lists only systems the caller can read (a global catalog read rule or a " +
+  "team grant), the same set a wall link may freeze.";
+
+/** Handler-enforced anonymous read, pinned by `wall-links.test.ts`. */
+const WALL_LINK_READ_NOTE =
+  "Anyone holding an active link's token (the anonymous role holds the rule " +
+  "by default). Unknown, revoked and expired tokens answer `unavailable` " +
+  "alike; each link, and each client address for `unavailable` answers, is " +
+  "limited to a fixed number of reads per minute across all servers. The " +
+  "answer is the link's FROZEN scope, narrowed at every read to what its " +
+  "creator can still read (a link whose creator lost all access, or no " +
+  "longer exists, is revoked), read with trusted access and reduced to a " +
+  "public-safe allow-list: system names, statuses, incident numbers, times " +
+  "and heartbeat strips only. A dashboard link is read the same way, as its " +
+  "creator: the dashboard must still be viewable by the creator (otherwise " +
+  "the link is revoked), and every panel query is narrowed to the systems " +
+  "and streams the creator can still read; a panel with nothing left, or " +
+  "whose data source has no server-side snapshot reader, is returned as a " +
+  "placeholder instead of data.";
+
+/** The AI tool name kept from the former hand-authored ai-backend tool. */
+export const SYSTEM_ISSUES_TOOL_NAME = "system.issues";
+
+/**
+ * Triage RPC contract. `getIssues` is the one cross-system "what needs
+ * attention" read behind Home, the system-page banner, nav badges, the favicon
+ * and the `system.issues` AI tool.
+ */
+export const triageContract = {
+  getIssues: proc({
+    // `public`: an anonymous visitor holding the (publicSafe) issues rule gets
+    // the guest view. Per-user state (tasks, snooze, Home preferences) stays on
+    // signed-in-only procedures.
+    userType: "public",
+    access: [triageAccess.issues],
+    // The issues rule globally, or a team grant on a system: the middleware
+    // strips `systemStatuses` keys of systems the caller cannot read and
+    // refuses a caller with neither; the handler narrows the groups the same
+    // way (`issueScopeSystemIds`, pinned by `issue-scope.test.ts`).
+    instanceAccess: {
+      by: "parentRecord",
+      type: TRIAGE_SYSTEM_RESOURCE_TYPE,
+      action: "read",
+      key: "systemStatuses",
+    },
+    accessNote: { summary: ISSUES_TEAM_NOTE + ISSUES_ACCESS_NOTE },
+    ai: {
+      effect: "read",
+      name: SYSTEM_ISSUES_TOOL_NAME,
+      core: true,
+      description:
+        "Return all current system problems - failing health checks (one per check), breaching or at-risk SLOs, active anomalies, open incidents, active maintenances, dependency problems, log/metric/trace spikes and failed automation runs - grouped by system, worst first, in one call. Use this first whenever asked whether there are any problems, what is wrong, what is down, or for an overall health overview, before reaching for any per-domain tool. Optionally pass systemIds to narrow the answer; each must be a system UUID from {{tool:catalog.listSystems}}, not a name (a name matches nothing and looks like 'no problems'), so resolve a named system to its id first. Each system shows who acknowledged it, if anyone. The result lists `checkedSources`, plus `inaccessibleSources` (you lack permission to read these, so they were not checked and must not be reported as clear) and `failedSources` (errored). If either is non-empty, tell the operator those sources could not be checked.",
+      projectResult: projectIssuesForModel,
+    },
+  })
+    .input(GetIssuesInputSchema)
+    .output(GetIssuesOutputSchema),
+
+  getIssueCount: proc({
+    docs: {
+      summary: "Count current problems for the navigation badge (public)",
+      description: "Badge counter for the navigation shell. Agents read the problems with `system.issues`, which returns the same totals.",
+    },
+    operationType: "query",
+    userType: "public",
+    access: [triageAccess.issues],
+    instanceAccess: {
+      by: "parentRecord",
+      type: TRIAGE_SYSTEM_RESOURCE_TYPE,
+      action: "read",
+      key: "systemStatuses",
+    },
+    accessNote: { summary: ISSUES_TEAM_NOTE + ISSUES_ACCESS_NOTE },
+    ai: {
+      exclude:
+        "Badge counter for the navigation shell. Agents read the problems themselves with system.issues, which returns the same totals.",
+    },
+  })
+    .input(GetIssueCountInputSchema)
+    .output(GetIssueCountOutputSchema),
+
+  acknowledgeSystem: proc({
+    userType: "user",
+    // Acknowledging is acting on an existing problem, not configuring: an
+    // OPERATE rule (`triage.issues.operate`, "Acknowledge problems"). The
+    // per-system decision is READ on the system (`parent`): a Responder
+    // acknowledges what they can see. The middleware enforces the own operate
+    // rule globally or via the Responder role (or higher) of a team on the
+    // system.
+    // Snooze is personal and stays on the read rule.
+    access: [triageAccess.acknowledge],
+    instanceAccess: { by: "parent", type: TRIAGE_SYSTEM_RESOURCE_TYPE, action: "read", idParam: "systemId" },
+    ai: {
+      effect: "mutate",
+      description:
+        "Acknowledge a system's current problems on Home so others see someone is on it. It is shared, does not silence notifications, and clears by itself when the system recovers or gets worse. Only acknowledge when the operator asks. Get the system id from {{tool:system.issues}} or {{tool:catalog.listSystems}}.",
+    },
+  })
+    .input(AcknowledgeSystemInputSchema)
+    .output(AcknowledgeSystemOutputSchema),
+
+  unacknowledgeSystem: proc({
+    userType: "user",
+    access: [triageAccess.acknowledge],
+    instanceAccess: { by: "parent", type: TRIAGE_SYSTEM_RESOURCE_TYPE, action: "read", idParam: "systemId" },
+    ai: {
+      effect: "mutate",
+      description:
+        "Remove the acknowledgement from a system on Home, so it shows as unhandled again. Get the system id from {{tool:system.issues}}.",
+    },
+  })
+    .input(SystemIdInputSchema)
+    .output(OkOutputSchema),
+
+  snoozeSystem: proc({
+    userType: "user",
+    // Personal, so on the issues READ rule, decided per system like
+    // acknowledge: the rule held globally or through a team grant on the
+    // system, plus read access to the system (`parent`).
+    access: [triageAccess.issues],
+    instanceAccess: { by: "parent", type: TRIAGE_SYSTEM_RESOURCE_TYPE, action: "read", idParam: "systemId" },
+    ai: {
+      effect: "mutate",
+      description:
+        "Hide a system from your own Home until a time (at most 7 days ahead, RFC 3339 with offset); it comes back early if it gets worse. Snooze is personal: nobody else's Home changes. Get the system id from {{tool:system.issues}}.",
+    },
+  })
+    .input(SnoozeSystemInputSchema)
+    .output(SnoozeSystemOutputSchema),
+
+  unsnoozeSystem: proc({
+    userType: "user",
+    access: [triageAccess.issues],
+    instanceAccess: { by: "parent", type: TRIAGE_SYSTEM_RESOURCE_TYPE, action: "read", idParam: "systemId" },
+    ai: {
+      effect: "mutate",
+      description:
+        "End your own snooze of a system so it shows on your Home again. Get the system id from {{tool:system.issues}}.",
+    },
+  })
+    .input(SystemIdInputSchema)
+    .output(OkOutputSchema),
+
+  getHomePreferences: proc({
+    userType: "user",
+    access: [],
+    ai: {
+      effect: "read",
+      description:
+        "Get the current user's Home preferences: which triage scope they chose for Home (starred, teams for My teams, or all). Null means nothing was chosen yet. Each user only ever reads their own.",
+    },
+  }).output(GetHomePreferencesOutputSchema),
+
+  setHomePreferences: proc({
+    userType: "user",
+    access: [],
+    ai: {
+      effect: "mutate",
+      description:
+        "Change the current user's Home preferences: the triage scope (starred, teams for My teams, or all). It decides what the Home page, the Home badge and the browser tab icon show for this user on every device. Read the current values with {{tool:triage.getHomePreferences}}.",
+    },
+  })
+    .input(SetHomePreferencesInputSchema)
+    .output(GetHomePreferencesOutputSchema),
+
+  getMyTasks: proc({
+    userType: "user",
+    access: [triageAccess.issues],
+    // The issues rule globally, or a team grant on a system (the same gate as
+    // `getIssues`): the middleware strips `systemTaskCounts` keys of systems the
+    // caller cannot read and refuses a caller with neither; the handler narrows
+    // the tasks the same way (`issueScopeSystemIds`, pinned by
+    // `service.test.ts` and `router-access.test.ts`).
+    instanceAccess: {
+      by: "parentRecord",
+      type: TRIAGE_SYSTEM_RESOURCE_TYPE,
+      action: "read",
+      key: "systemTaskCounts",
+    },
+    accessNote: {
+      summary:
+        ISSUES_TEAM_NOTE +
+        "Each task source is gated separately on its own global rule and the caller's team grants; a source the caller cannot read is listed in inaccessibleSources. A task naming a system is kept only when the caller may see issues for that system.",
+    },
+    ai: {
+      effect: "read",
+      description:
+        "List the current user's Home task strip: follow-ups (systems they acknowledged or snoozed), maintenance starting within a day that they manage, upcoming maintenance in the next 7 days on systems they can read, the systems they are the on-call contact for, open incidents waiting for an update, and recently failed automation runs. Pass scope (starred, teams for My teams, or all) and environmentId to read it in the same scope and environment as their Home; default as for {{tool:system.issues}}. Each task has a kind, title, link and optional due time.",
+    },
+  })
+    .input(GetMyTasksInputSchema)
+    .output(GetMyTasksOutputSchema),
+
+  // ─── Wall screen (04 K2) ──────────────────────────────────────────────────
+
+  getWall: proc({
+    docs: {
+      summary: "Build the wall screen snapshot for the signed-in viewer",
+      description: "Render model of the wall screen: tiles for the systems in scope the caller can read, with status strips. Agents read the same data with `system.issues`.",
+    },
+    operationType: "query",
+    userType: "authenticated",
+    access: [triageAccess.issues],
+    // Same gate as `getIssues`: the middleware strips `systemStatuses` keys of
+    // systems the caller cannot read and refuses a caller with neither the
+    // issues rule nor a team grant on a system; the handler narrows the tiles
+    // the same way (`issueScopeSystemIds`).
+    instanceAccess: {
+      by: "parentRecord",
+      type: TRIAGE_SYSTEM_RESOURCE_TYPE,
+      action: "read",
+      key: "systemStatuses",
+    },
+    accessNote: {
+      summary:
+        ISSUES_TEAM_NOTE +
+        ISSUES_ACCESS_NOTE +
+        " Tiles list the systems in scope the caller can read; each heartbeat source is gated the same way.",
+    },
+    ai: {
+      exclude:
+        "Render model of the wall screen. Agents read the same problems with system.issues and the status strips with healthcheck.getBulkSystemHeartbeat.",
+    },
+  })
+    .input(GetWallInputSchema)
+    .output(SignedInWallSnapshotSchema),
+
+  // ─── Wall links (04 K3) ───────────────────────────────────────────────────
+
+  createWallLink: proc({
+    docs: {
+      summary: "Create an anonymous wall link (kiosk URL) for Home or a dashboard",
+      sideEffects: [
+        "Stores the link and returns its token once (it cannot be retrieved again); anyone holding the URL sees the frozen scope without signing in.",
+      ],
+      notes: [
+        "Needs the wall links manage rule; the scope is frozen at creation.",
+      ],
+      idempotent: false,
+    },
+    operationType: "mutation",
+    userType: "user",
+    access: [triageAccess.wallLinks],
+    instanceAccess: { by: "global" },
+    accessNote: { summary: WALL_LINK_CREATE_NOTE },
+    ai: {
+      exclude:
+        "Mints an anonymous credential that shows systems or a dashboard to anyone holding the URL. An agent must never create credentials; managers create wall links (Home or dashboard) under Settings > Organization > Wall links.",
+    },
+  })
+    .input(CreateWallLinkInputSchema)
+    .output(CreateWallLinkOutputSchema),
+
+  searchWallLinkSystems: proc({
+    userType: "user",
+    access: [triageAccess.wallLinks],
+    instanceAccess: { by: "global" },
+    accessNote: { summary: WALL_LINK_PICKER_NOTE },
+    ai: {
+      effect: "read",
+      description:
+        "Search the systems you could put on a wall link by name, one page at a time (query, limit, offset). Returns system ids and names; use it to find the ids for a wall link scope.",
+    },
+  })
+    .input(SearchWallLinkSystemsInputSchema)
+    .output(SearchWallLinkSystemsOutputSchema),
+
+  listWallLinks: proc({
+    userType: "user",
+    access: [triageAccess.wallLinks],
+    instanceAccess: { by: "global" },
+    ai: {
+      effect: "read",
+      description:
+        "List the wall links (anonymous kiosk URLs for Home or for one dashboard): name, view (home or dashboard), frozen scope (systems, teams or a dashboard id), expiry, last use and whether each is active, expired or revoked. Never returns the link secrets. For a dashboard link, find the dashboard with {{tool:dashboards.listDashboards}}.",
+    },
+  })
+    .input(z.object({}).optional())
+    .output(z.object({ wallLinks: z.array(WallLinkSchema) })),
+
+  revokeWallLink: proc({
+    userType: "user",
+    access: [triageAccess.wallLinks],
+    instanceAccess: { by: "global" },
+    ai: {
+      effect: "destructive",
+      description:
+        "Revoke a wall link by id from {{tool:triage.listWallLinks}}. Screens showing it go blank on their next refresh. Cannot be undone.",
+    },
+  })
+    .input(RevokeWallLinkInputSchema)
+    .output(RevokeWallLinkOutputSchema),
+
+  getWallLinkSnapshot: proc({
+    docs: {
+      summary: "Read the wall snapshot for a wall link token (public)",
+      description: "Anonymous kiosk read keyed by the secret token, sent in a POST body and never in a query string.",
+      notes: [
+        "The link must be active: a revoked or expired token is not served.",
+      ],
+    },
+    operationType: "query",
+    userType: "public",
+    access: [triageAccess.wallView],
+    instanceAccess: { by: "global" },
+    accessNote: { summary: WALL_LINK_READ_NOTE },
+    ai: {
+      exclude:
+        "Anonymous kiosk read keyed by a secret wall-link token. Agents read the same problems with system.issues.",
+    },
+  })
+    // POST: the token travels in the body, never in a query string.
+    .route({ method: "POST" })
+    .input(GetWallLinkSnapshotInputSchema)
+    .output(GetWallLinkSnapshotOutputSchema),
+};
+
+/** Typed client definition: `rpcApi.forPlugin(TriageApi)`. */
+export const TriageApi = createClientDefinition(triageContract, pluginMetadata);

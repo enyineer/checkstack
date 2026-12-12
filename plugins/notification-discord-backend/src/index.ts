@@ -2,12 +2,14 @@ import { z } from "zod";
 import {
   createBackendPlugin,
   configString,
+  secret,
   Versioned,
   type NotificationStrategy,
   type NotificationSendContext,
   type NotificationDeliveryResult,
-  type NotificationSubject,
-  markdownToPlainText,
+  type NotificationPayload,
+  type NotificationDigestSendContext,
+  type NotificationThreadRef,
 } from "@checkstack/backend-api";
 import {
   notificationStrategyExtensionPoint,
@@ -15,20 +17,51 @@ import {
   createWebhookFetch,
   validateWebhookUrl,
   type WebhookEgressOptions,
-  IMPORTANCE_EMOJI,
-  renderSubjectsAsMarkdown,
+  SUBJECT_STATUS_EMOJI,
+  DISCORD_NO_MENTIONS,
+  escapeDiscordText,
+  omittedSubjectCount,
+  toRichNotification,
+  truncateText,
+  type RichNotification,
 } from "@checkstack/notification-backend";
 import { pluginMetadata } from "./plugin-metadata";
+import {
+  discordInteractionHandler,
+  DISCORD_ACK_PREFIX,
+} from "./interactions";
+import { buildDiscordDigestMessage } from "./digest";
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // Configuration Schemas
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
 /**
- * Admin configuration for Discord strategy.
- * Optional - no admin config required since users provide their own webhooks.
+ * Admin configuration for Discord strategy. Optional: users provide their own
+ * webhooks. The public key only unlocks the interactive Acknowledge button.
  */
-const discordConfigSchemaV1 = z.object({});
+const discordConfigSchemaV1 = z.object({
+  publicKey: configString({})
+    .max(64)
+    .regex(/^[0-9a-fA-F]{64}$/, "Must be the 64 character hex public key")
+    .optional()
+    .describe(
+      "Public key of your Discord application (Developer Portal > General Information). Enables the Acknowledge button; set the application's Interactions Endpoint URL to <BASE_URL>/api/notification/interactions/notification-discord.discord.",
+    ),
+  botToken: secret()
+    .max(256)
+    .optional()
+    .describe(
+      "Bot token of your Discord application (Developer Portal > Bot). With the server ID, team managers pick a team channel from a list instead of pasting a webhook; the bot posts there (it needs View Channel and Send Messages).",
+    ),
+  guildId: configString({})
+    .max(20)
+    .regex(/^\d{17,20}$/, "Must be the numeric server ID")
+    .optional()
+    .describe(
+      "ID of your Discord server (enable Developer Mode, right-click the server > Copy Server ID). Used with the bot token for the team channel list.",
+    ),
+});
 
 type DiscordConfig = z.infer<typeof discordConfigSchemaV1>;
 
@@ -36,10 +69,123 @@ type DiscordConfig = z.infer<typeof discordConfigSchemaV1>;
  * User configuration for Discord - users provide their webhook URL.
  */
 const discordUserConfigSchema = z.object({
-  webhookUrl: configString({}).url().describe("Discord Webhook URL"),
+  webhookUrl: configString({})
+    .url()
+    .max(2048)
+    .describe("Discord webhook URL"),
 });
 
 type DiscordUserConfig = z.infer<typeof discordUserConfigSchema>;
+
+/**
+ * A team channel's address: a channel webhook, or (with the admin's bot token
+ * and server ID) just the channel, picked from the server's channel list.
+ */
+const discordTeamAddressSchema = z
+  .object({
+    webhookUrl: configString({})
+      .url()
+      .max(2048)
+      .optional()
+      .describe("Discord webhook URL of the team's channel. Optional when you pick a channel."),
+    channelId: configString({})
+      .regex(/^\d{17,20}$/, "Must be the numeric channel ID")
+      .optional()
+      .describe("Channel ID, filled in when you pick a channel (needs the admin's bot token)."),
+  })
+  .refine((address) => address.webhookUrl !== undefined || address.channelId !== undefined, {
+    message: "Enter the webhook URL or pick a channel.",
+    path: ["webhookUrl"],
+  });
+
+type DiscordTeamAddress = z.infer<typeof discordTeamAddressSchema>;
+
+/** `contact` of a team channel addressed by channel only (bot delivery). */
+export const DISCORD_CHANNEL_CONTACT_PREFIX = "discord-channel:";
+
+/** Where a send goes: a webhook, or a channel the bot posts to. */
+export type DiscordTarget =
+  | { kind: "webhook"; webhookUrl: string }
+  | { kind: "bot"; channelId: string; token: string }
+  | { kind: "none"; error: string };
+
+export function discordTargetOf({
+  contact,
+  userConfig,
+  strategyConfig,
+}: {
+  contact: string;
+  userConfig: Partial<DiscordUserConfig> | undefined;
+  strategyConfig: DiscordConfig;
+}): DiscordTarget {
+  if (userConfig?.webhookUrl) return { kind: "webhook", webhookUrl: userConfig.webhookUrl };
+  if (contact.startsWith(DISCORD_CHANNEL_CONTACT_PREFIX)) {
+    const channelId = contact.slice(DISCORD_CHANNEL_CONTACT_PREFIX.length);
+    return strategyConfig.botToken
+      ? { kind: "bot", channelId, token: strategyConfig.botToken }
+      : {
+          kind: "none",
+          error: "This Discord channel needs the bot token in the Discord settings (or a webhook URL)",
+        };
+  }
+  return { kind: "none", error: "User has not configured their Discord webhook URL" };
+}
+
+const DISCORD_API = "https://discord.com/api/v10";
+
+const discordChannelSchema = z.object({
+  id: z.string(),
+  name: z.string().optional(),
+  type: z.number(),
+});
+
+/** Text (0) and announcement (5) channels: the ones a bot can post alerts in. */
+const POSTABLE_CHANNEL_TYPES: ReadonlySet<number> = new Set([0, 5]);
+
+/** Most options a destination search returns. */
+export const DISCORD_CHANNEL_OPTIONS_MAX = 50;
+
+/**
+ * Picker options: the server's text and announcement channels matching the
+ * query. Only the channel id is filled in, never a webhook (a credential).
+ */
+export function discordChannelOptions({
+  channels,
+  query,
+}: {
+  channels: Array<z.infer<typeof discordChannelSchema>>;
+  query: string;
+}): Array<{ address: { channelId: string }; label: string }> {
+  const needle = query.trim().replace(/^#/, "").toLowerCase();
+  return channels
+    .filter((channel) => POSTABLE_CHANNEL_TYPES.has(channel.type) && channel.name)
+    .filter((channel) => needle === "" || (channel.name ?? "").toLowerCase().includes(needle))
+    .toSorted((a, b) => (a.name ?? "").localeCompare(b.name ?? ""))
+    .slice(0, DISCORD_CHANNEL_OPTIONS_MAX)
+    .map((channel) => ({ address: { channelId: channel.id }, label: `#${channel.name}` }));
+}
+
+/** The server's channels (`GET /guilds/<id>/channels`). Throws on an API error. */
+export async function listDiscordChannels({
+  token,
+  guildId,
+  fetchImpl = globalThis.fetch,
+}: {
+  token: string;
+  guildId: string;
+  fetchImpl?: typeof fetch;
+}): Promise<Array<z.infer<typeof discordChannelSchema>>> {
+  const response = await fetchImpl(`${DISCORD_API}/guilds/${encodeURIComponent(guildId)}/channels`, {
+    method: "GET",
+    headers: { Authorization: `Bot ${token}` },
+    redirect: "error",
+    signal: AbortSignal.timeout(10_000),
+  });
+  if (!response.ok) throw new Error(`Discord channel list failed: HTTP ${response.status}`);
+  const parsed = z.array(discordChannelSchema).safeParse(await response.json());
+  if (!parsed.success) throw new Error("Discord channel list returned an unexpected response");
+  return parsed.data;
+}
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // Instructions
@@ -51,7 +197,24 @@ const adminInstructions = `
 Discord notifications are delivered via webhooks that users configure individually.
 Each user provides their own webhook URL in their notification settings.
 
-No admin configuration is required for this strategy.
+No admin configuration is required to receive notifications.
+
+Optional: **Acknowledge button.** Create a Discord application, copy its
+**Public Key** (General Information) into the field above and set its
+**Interactions Endpoint URL** to
+\`<BASE_URL>/api/notification/interactions/notification-discord.discord\`. Buttons
+only work on webhooks owned by that application (users create them through the
+application's OAuth2 \`webhook.incoming\` scope); plain channel webhooks can only
+show link buttons, so the Acknowledge button is not shown for them.
+
+Optional: **team channel list.** Add the application's **Bot token** and your
+**Server ID**, and invite the bot to the server. Team managers then pick a team
+channel from the server's channel list instead of pasting a webhook, and the bot
+posts there (it needs View Channel and Send Messages in that channel).
+
+Updates of the same incident cannot be threaded with webhooks. Instead each update
+links back to the original message, and a resolution edits the original message
+and removes its button.
 `.trim();
 
 const userInstructions = `
@@ -70,69 +233,295 @@ const userInstructions = `
 // Discord Embed Builder
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-interface DiscordEmbedOptions {
-  title: string;
-  body?: string;
-  importance: "info" | "warning" | "critical";
-  action?: { label: string; url: string };
-  subjects?: NotificationSubject[];
+interface DiscordEmbedField {
+  name: string;
+  value: string;
+  inline?: boolean;
 }
 
 interface DiscordEmbed {
   title: string;
+  url?: string;
   description?: string;
   color: number;
-  fields?: Array<{ name: string; value: string; inline?: boolean }>;
-  timestamp?: string;
+  fields?: DiscordEmbedField[];
+  footer?: { text: string };
+  image?: { url: string };
+  timestamp: string;
 }
 
-function buildDiscordEmbed(options: DiscordEmbedOptions): DiscordEmbed {
-  const { title, body, importance, action, subjects } = options;
+/** The JSON body POSTed to a Discord webhook. */
+interface DiscordWebhookMessage {
+  embeds: DiscordEmbed[];
+  /** Makes every `@everyone` / `@here` / user / role mention in the embed inert. */
+  allowed_mentions: { parse: string[] };
+  /** Action row with the Acknowledge button (application-owned webhooks only). */
+  components?: DiscordActionRow[];
+}
 
-  // Discord colors are decimal values
-  const importanceColors: Record<string, number> = {
-    info: 0x3B_82_F6, // Blue
-    warning: 0xF5_9E_0B, // Amber
-    critical: 0xEF_44_44, // Red
-  };
+interface DiscordActionRow {
+  type: 1;
+  components: Array<{
+    type: 2;
+    style: 1;
+    label: string;
+    custom_id: string;
+  }>;
+}
+
+/** Discord's documented embed limits. */
+const DISCORD_LIMITS = {
+  title: 256,
+  description: 4096,
+  fieldName: 256,
+  fieldValue: 1024,
+  fields: 25,
+  footer: 2048,
+  /** Sum of title, description, field names/values and footer. */
+  total: 6000,
+} as const;
+
+// Discord colors are decimal values
+const SEVERITY_COLORS = {
+  info: 0x3B_82_F6, // Blue
+  warning: 0xF5_9E_0B, // Amber
+  critical: 0xEF_44_44, // Red
+} as const;
+
+/** Room kept for the body when user fields have to be dropped. */
+const MIN_DESCRIPTION_BUDGET = 400;
+
+/** Break mention syntax in markdown that Discord renders as-is (the body). */
+function neutralizeMentions({ text }: { text: string }): string {
+  // `@everyone`, `@here`, `<@id>` and `<@&role>` all start with `@`; a
+  // zero-width space after it stops Discord recognising them (the message's
+  // `allowed_mentions` already suppresses pings, this keeps the text inert too).
+  return text.replaceAll("@", "@\u200B");
+}
+
+function subjectLines({
+  subjects,
+  omitted,
+}: {
+  subjects: RichNotification["subjects"];
+  omitted: number;
+}): string {
+  const lines: string[] = [];
+  let used = 0;
+  let shown = 0;
+  for (const subject of subjects) {
+    const emoji = subject.status ? SUBJECT_STATUS_EMOJI[subject.status] : "•";
+    const name = escapeDiscordText({ text: subject.name });
+    const line = subject.url
+      ? `${emoji} [${name}](${subject.url})`
+      : `${emoji} ${name}`;
+    // +1 for the newline, and keep room for the "+N more" line.
+    if (used + line.length + 1 > DISCORD_LIMITS.fieldValue - 20) break;
+    lines.push(line);
+    used += line.length + 1;
+    shown += 1;
+  }
+  const hidden = subjects.length - shown + omitted;
+  if (hidden > 0) lines.push(`+${hidden} more`);
+  return lines.join("\n");
+}
+
+/**
+ * Build the Discord embed for a notification: severity colour, a title that
+ * links to the item, structured fields, an "Affected" list, a source footer and
+ * the event timestamp. Every user-controlled string is escaped, and every
+ * documented Discord length limit is enforced (the API rejects the whole
+ * message when one is exceeded, so an over-long incident title must never be
+ * able to drop a notification).
+ */
+function buildDiscordEmbed({
+  notification,
+  now,
+  reference,
+}: {
+  notification: NotificationPayload;
+  now?: Date;
+  /** Already-escaped line placed before the body (e.g. "Update to ..."). */
+  reference?: string;
+}): DiscordEmbed {
+  const rich = toRichNotification({ notification, now });
 
   const embed: DiscordEmbed = {
-    title: `${IMPORTANCE_EMOJI[importance]} ${title}`,
-    color: importanceColors[importance],
-    timestamp: new Date().toISOString(),
+    title: truncateText({
+      text: `${rich.emoji} ${escapeDiscordText({ text: rich.title })}`,
+      max: DISCORD_LIMITS.title,
+    }),
+    color: SEVERITY_COLORS[rich.severity],
+    timestamp: rich.timestamp.toISOString(),
   };
+  if (rich.link) embed.url = rich.link.url;
+  if (rich.imageUrl) embed.image = { url: rich.imageUrl };
 
-  if (body) {
-    // Convert markdown to plain text for better Discord compatibility
-    embed.description = markdownToPlainText(body);
+  const userFields: DiscordEmbedField[] = [];
+  for (const field of rich.fields) {
+    userFields.push({
+      name: truncateText({
+        text: escapeDiscordText({ text: field.name }),
+        max: DISCORD_LIMITS.fieldName,
+      }),
+      value: truncateText({
+        text: escapeDiscordText({ text: field.value }),
+        max: DISCORD_LIMITS.fieldValue,
+      }),
+      inline: field.inline,
+    });
   }
-
-  const fields: NonNullable<DiscordEmbed["fields"]> = [];
-
-  if (subjects && subjects.length > 0) {
-    // One field summarizing every affected subject as a markdown bullet
-    // list. Discord renders [name](url) in field values, and prefixes
-    // status with a colored circle when present.
-    fields.push({
+  const trailingFields: DiscordEmbedField[] = [];
+  if (rich.subjects.length > 0) {
+    trailingFields.push({
       name: "Affected",
-      value: renderSubjectsAsMarkdown({ subjects, heading: null }),
+      value: subjectLines({
+        subjects: rich.subjects,
+        omitted: omittedSubjectCount({ notification }),
+      }),
       inline: false,
     });
   }
-
-  if (action?.url) {
-    fields.push({
-      name: action.label,
-      value: `[Click here](${action.url})`,
+  if (rich.link) {
+    trailingFields.push({
+      name: "Link",
+      value: truncateText({
+        text: `[${escapeDiscordText({ text: rich.link.label })}](${rich.link.url})`,
+        max: DISCORD_LIMITS.fieldValue,
+      }),
       inline: false,
     });
   }
+  const footerText = truncateText({
+    text: rich.source ? `Checkstack · ${rich.source}` : "Checkstack",
+    max: DISCORD_LIMITS.footer,
+  });
+  // Discord rejects the whole message above 6000 characters, so user-supplied
+  // fields give way (last first) until the structure leaves room for a body.
+  const fieldLength = (f: DiscordEmbedField) => f.name.length + f.value.length;
+  const sumLength = (list: DiscordEmbedField[]) =>
+    list.reduce((n, f) => n + fieldLength(f), 0);
+  while (
+    userFields.length > 0 &&
+    embed.title.length +
+      footerText.length +
+      sumLength(userFields) +
+      sumLength(trailingFields) >
+      DISCORD_LIMITS.total - MIN_DESCRIPTION_BUDGET
+  ) {
+    userFields.pop();
+  }
+  const fields = [...userFields, ...trailingFields].slice(
+    0,
+    DISCORD_LIMITS.fields,
+  );
+  if (fields.length > 0) embed.fields = fields;
 
-  if (fields.length > 0) {
-    embed.fields = fields;
+  embed.footer = { text: footerText };
+
+  // The body is the only part that can eat the shared 6000-character budget,
+  // so it receives whatever the rest leaves over.
+  const fixedLength =
+    embed.title.length +
+    (embed.footer?.text.length ?? 0) +
+    (embed.fields ?? []).reduce((n, f) => n + f.name.length + f.value.length, 0);
+  const descriptionBudget = Math.min(
+    DISCORD_LIMITS.description,
+    DISCORD_LIMITS.total - fixedLength,
+  );
+  if ((rich.body || reference) && descriptionBudget > 0) {
+    const text = [reference, rich.body ? neutralizeMentions({ text: rich.body }) : ""]
+      .filter(Boolean)
+      .join("\n\n");
+    embed.description = truncateText({ text, max: descriptionBudget });
   }
 
   return embed;
+}
+
+/** The full webhook body: the embed plus the mention guard. */
+function buildDiscordMessage({
+  notification,
+  now,
+  interactive = true,
+  reference,
+}: {
+  notification: NotificationPayload;
+  now?: Date;
+  /** Render the Acknowledge button when the notification carries one. */
+  interactive?: boolean;
+  reference?: string;
+}): DiscordWebhookMessage {
+  const acknowledge = interactive
+    ? notification.interactive?.acknowledge
+    : undefined;
+  return {
+    embeds: [buildDiscordEmbed({ notification, now, reference })],
+    allowed_mentions: DISCORD_NO_MENTIONS,
+    ...(acknowledge
+      ? {
+          components: [
+            {
+              type: 1 as const,
+              components: [
+                {
+                  type: 2 as const,
+                  style: 1 as const,
+                  label: truncateText({
+                    text: acknowledge.label ?? "Acknowledge",
+                    max: 80,
+                  }),
+                  custom_id: `${DISCORD_ACK_PREFIX}${acknowledge.actionId}`,
+                },
+              ],
+            },
+          ],
+        }
+      : {}),
+  };
+}
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+// Webhook helpers (message ids, threading)
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+const discordMessageSchema = z.object({
+  id: z.string().min(1),
+  channel_id: z.string().optional(),
+  guild_id: z.string().optional(),
+});
+
+/** Add `wait=true` so Discord answers with the created message (its id). */
+function withWait({ url }: { url: string }): string {
+  const parsed = new URL(url);
+  parsed.searchParams.set("wait", "true");
+  return parsed.toString();
+}
+
+/**
+ * URL of a message created through this webhook, for editing. Null when the
+ * webhook URL is not the standard `/webhooks/<id>/<token>` shape.
+ */
+function webhookMessageUrl({
+  webhookUrl,
+  messageId,
+}: {
+  webhookUrl: string;
+  messageId: string;
+}): string | undefined {
+  const parsed = new URL(webhookUrl);
+  const match = /^(.*\/webhooks\/\d+\/[^/]+)\/?$/.exec(parsed.pathname);
+  if (!match || !/^\d+$/.test(messageId)) return undefined;
+  return `${parsed.origin}${match[1]}/messages/${messageId}`;
+}
+
+/** Reference line ("Update to <jump link or title>") for a follow-up message. */
+function updateReference({ root }: { root: NotificationThreadRef }): string {
+  const title = escapeDiscordText({ text: root.meta?.title ?? "the original message" });
+  const { guildId, channelId } = root.meta ?? {};
+  return guildId && channelId
+    ? `↩ Update to [${title}](https://discord.com/channels/${guildId}/${channelId}/${root.externalId})`
+    : `↩ Update to **${title}**`;
 }
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -147,12 +536,147 @@ function buildDiscordEmbed(options: DiscordEmbedOptions): DiscordEmbed {
  */
 function createDiscordStrategy({
   egress = {},
+  apiFetch,
 }: {
   egress?: WebhookEgressOptions;
-} = {}): NotificationStrategy<DiscordConfig, DiscordUserConfig> {
+  /** Test seam for the Discord bot API; production uses global fetch. */
+  apiFetch?: typeof fetch;
+} = {}): NotificationStrategy<DiscordConfig, DiscordUserConfig, undefined, DiscordTeamAddress> {
+  type Logger = NotificationSendContext<DiscordConfig, DiscordUserConfig>["logger"];
+
+  /**
+   * SSRF pre-flight for the user-supplied webhook URL (the delivery itself goes
+   * through the pinned `createWebhookFetch`, which also refuses redirects).
+   */
+  const guard = async ({
+    webhookUrl,
+    logger,
+  }: {
+    webhookUrl: string;
+    logger: Logger;
+  }): Promise<string | undefined> => {
+    const validation = await validateWebhookUrl({
+      url: webhookUrl,
+      lookupFn: egress.lookupFn,
+    });
+    if (validation.ok) return undefined;
+    logger.warn(`Blocked Discord delivery to ${webhookUrl}: ${validation.error}`);
+    return validation.error;
+  };
+
+  type Deliverable = Exclude<DiscordTarget, { kind: "none" }>;
+
+  /** POST a message; returns the created message when known. */
+  const post = async ({
+    target,
+    message,
+    logger,
+  }: {
+    target: Deliverable;
+    message: unknown;
+    logger: Logger;
+  }): Promise<
+    | { ok: true; created: z.infer<typeof discordMessageSchema> | undefined }
+    | { ok: false; error: string }
+  > => {
+    const result =
+      target.kind === "webhook"
+        ? await postJson({
+            url: withWait({ url: target.webhookUrl }),
+            body: message,
+            // Pinned to the validated IP (no DNS-rebind window) and fails closed on
+            // any 3xx, so a receiver cannot redirect us at an internal host.
+            fetchImpl: createWebhookFetch({ logger, ...egress }),
+            serviceName: "Discord",
+            logger,
+          })
+        : await postJson({
+            // The bot API is a fixed host: no user-supplied URL to guard.
+            url: `${DISCORD_API}/channels/${encodeURIComponent(target.channelId)}/messages`,
+            body: message,
+            headers: { Authorization: `Bot ${target.token}` },
+            redirect: "error",
+            ...(apiFetch ? { fetchImpl: apiFetch } : {}),
+            serviceName: "Discord",
+            logger,
+          });
+    if (!result.ok) return result;
+    // 204 / an unreadable body just means the id is unknown (no threading).
+    const created = discordMessageSchema.safeParse(
+      await result.response.json().catch(() => {}),
+    );
+    return { ok: true, created: created.success ? created.data : undefined };
+  };
+
+  /** PATCH the root message. Reports `gone` when Discord answers 404. */
+  const editRoot = async ({
+    target,
+    root,
+    logger,
+  }: {
+    target: Deliverable;
+    root: NotificationThreadRef;
+    logger: Logger;
+  }): Promise<"edited" | "gone" | "failed"> => {
+    const url =
+      target.kind === "webhook"
+        ? webhookMessageUrl({ webhookUrl: target.webhookUrl, messageId: root.externalId })
+        : /^\d+$/.test(root.externalId)
+          ? `${DISCORD_API}/channels/${encodeURIComponent(target.channelId)}/messages/${root.externalId}`
+          : undefined;
+    if (!url) return "failed";
+    try {
+      const doFetch =
+        target.kind === "webhook"
+          ? createWebhookFetch({ logger, ...egress })
+          : (apiFetch ?? globalThis.fetch);
+      const response = await doFetch(url, {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          ...(target.kind === "bot" ? { Authorization: `Bot ${target.token}` } : {}),
+        },
+        body: JSON.stringify({
+          // Embeds are left as sent; the marker sits above them and the
+          // Acknowledge button goes away.
+          content: `✅ **Resolved** <t:${Math.floor(Date.now() / 1000)}:R>`,
+          components: [],
+          allowed_mentions: DISCORD_NO_MENTIONS,
+        }),
+        signal: AbortSignal.timeout(10_000),
+      });
+      if (response.status === 404) return "gone";
+      return response.ok ? "edited" : "failed";
+    } catch (error) {
+      logger.warn("Could not edit the Discord thread root", { error });
+      return "failed";
+    }
+  };
+
+  /** Resolve and guard where a send goes; an error string when it cannot. */
+  const resolveTarget = async ({
+    contact,
+    userConfig,
+    strategyConfig,
+    logger,
+  }: {
+    contact: string;
+    userConfig: Partial<DiscordUserConfig> | undefined;
+    strategyConfig: DiscordConfig;
+    logger: Logger;
+  }): Promise<Deliverable | { error: string }> => {
+    const target = discordTargetOf({ contact, userConfig, strategyConfig });
+    if (target.kind === "none") return { error: target.error };
+    if (target.kind === "webhook") {
+      const blocked = await guard({ webhookUrl: target.webhookUrl, logger });
+      if (blocked) return { error: blocked };
+    }
+    return target;
+  };
+
   return {
     id: "discord",
-    displayName: "Discord",
+    label: "Discord",
     description: "Send notifications via Discord webhooks",
     icon: "MessageCircle",
 
@@ -172,53 +696,121 @@ function createDiscordStrategy({
     adminInstructions,
     userInstructions,
 
+    // A team channel: a webhook of the team's Discord channel, or (with the
+    // bot token and server ID) a channel picked from the server's list.
+    team: {
+      address: new Versioned({ version: 1, schema: discordTeamAddressSchema }),
+      describe: ({ address }) =>
+        address.webhookUrl ? "Discord channel webhook" : `Discord channel ${address.channelId ?? ""}`,
+      toRecipient: ({ address }) =>
+        address.webhookUrl
+          ? { contact: address.webhookUrl, userConfig: { webhookUrl: address.webhookUrl } }
+          : {
+              contact: `${DISCORD_CHANNEL_CONTACT_PREFIX}${address.channelId ?? ""}`,
+              userConfig: undefined,
+            },
+      canList: ({ strategyConfig }) => Boolean(strategyConfig.botToken && strategyConfig.guildId),
+      list: async ({ strategyConfig, query }) => {
+        if (!strategyConfig.botToken || !strategyConfig.guildId) return [];
+        const channels = await listDiscordChannels({
+          token: strategyConfig.botToken,
+          guildId: strategyConfig.guildId,
+          fetchImpl: apiFetch,
+        });
+        return discordChannelOptions({ channels, query });
+      },
+      instructions:
+        "Pick the team's Discord channel from the list (when your admin configured the bot), or in the channel open Edit Channel > Integrations > Webhooks, create a webhook and paste its URL. The verification code is posted to the channel.",
+    },
+
+    interactions: discordInteractionHandler,
+
     async send(
       context: NotificationSendContext<DiscordConfig, DiscordUserConfig>,
     ): Promise<NotificationDeliveryResult> {
-      const { userConfig, notification, logger } = context;
+      const { contact, userConfig, notification, logger, strategyConfig } = context;
 
-      if (!userConfig?.webhookUrl) {
+      const target = await resolveTarget({ contact, userConfig, strategyConfig, logger });
+      if ("error" in target) return { success: false, error: target.error };
+
+      // The button only works when the application can verify the click.
+      const interactive = discordInteractionHandler.isEnabled({ strategyConfig });
+      const thread = notification.thread;
+      const root = thread && thread.event !== "start" ? thread.root : undefined;
+
+      /** Post as a (new) message; it becomes the thread root when threaded. */
+      const postNew = async ({
+        reference,
+        withButton,
+      }: {
+        reference?: string;
+        withButton: boolean;
+      }): Promise<NotificationDeliveryResult> => {
+        const result = await post({
+          target,
+          message: buildDiscordMessage({
+            notification,
+            interactive: interactive && withButton,
+            reference,
+          }),
+          logger,
+        });
+        if (!result.ok) return { success: false, error: result.error };
+        const created = result.created;
         return {
-          success: false,
-          error: "User has not configured their Discord webhook URL",
+          success: true,
+          externalId: created?.id,
+          ...(thread && created
+            ? {
+                threadRoot: {
+                  externalId: created.id,
+                  meta: {
+                    ...(created.channel_id ? { channelId: created.channel_id } : {}),
+                    ...(created.guild_id ? { guildId: created.guild_id } : {}),
+                    title: truncateText({ text: notification.title, max: 200 }),
+                  },
+                },
+              }
+            : {}),
         };
+      };
+
+      if (!thread || !root) return postNew({ withButton: true });
+
+      if (thread.event === "resolve") {
+        const edited = await editRoot({ target, root, logger });
+        // The original message was deleted: the resolution starts a new thread.
+        if (edited === "gone") return postNew({ withButton: false });
       }
 
-      // SSRF guard: the webhook URL is user-supplied. Reject it up front if it
-      // resolves to an internal/reserved address, and refuse redirects below so
-      // a receiver cannot 3xx us at an internal host past this pre-flight.
-      const validation = await validateWebhookUrl({
-        url: userConfig.webhookUrl,
-        lookupFn: egress.lookupFn,
+      // Webhooks cannot reply natively: the follow-up points back to the root.
+      const followUp = await post({
+        target,
+        message: buildDiscordMessage({
+          notification,
+          interactive: interactive && thread.event === "update",
+          reference: updateReference({ root }),
+        }),
+        logger,
       });
-      if (!validation.ok) {
-        logger.warn(
-          `Blocked Discord delivery to ${userConfig.webhookUrl}: ${validation.error}`,
-        );
-        return { success: false, error: validation.error };
-      }
+      return followUp.ok
+        ? { success: true, externalId: followUp.created?.id }
+        : { success: false, error: followUp.error };
+    },
 
-      // Build the embed
-      const embed = buildDiscordEmbed({
-        title: notification.title,
-        body: notification.body,
-        importance: notification.importance,
-        action: notification.action,
-        subjects: notification.subjects,
-      });
-
-      // Send to Discord webhook
-      const result = await postJson({
-        url: userConfig.webhookUrl,
-        body: { embeds: [embed] },
-        // Pinned to the validated IP (no DNS-rebind window) and fails closed on
-        // any 3xx, so a receiver cannot redirect us at an internal host.
-        fetchImpl: createWebhookFetch({ logger, ...egress }),
-        serviceName: "Discord",
+    async sendDigest(
+      context: NotificationDigestSendContext<DiscordConfig, DiscordUserConfig>,
+    ): Promise<NotificationDeliveryResult> {
+      const { contact, userConfig, digest, logger, strategyConfig } = context;
+      const target = await resolveTarget({ contact, userConfig, strategyConfig, logger });
+      if ("error" in target) return { success: false, error: target.error };
+      const result = await post({
+        target,
+        message: buildDiscordDigestMessage({ digest }),
         logger,
       });
       return result.ok
-        ? { success: true }
+        ? { success: true, externalId: result.created?.id }
         : { success: false, error: result.error };
     },
   };
@@ -234,13 +826,18 @@ export default createBackendPlugin({
   metadata: pluginMetadata,
 
   register(env) {
-    // Get the notification strategy extension point
-    const extensionPoint = env.getExtensionPoint(
-      notificationStrategyExtensionPoint,
-    );
+    env.registerInit({
+      deps: {},
+      init: async () => {
+        // Get the notification strategy extension point
+        const extensionPoint = env.getExtensionPoint(
+          notificationStrategyExtensionPoint,
+        );
 
-    // Register the Discord strategy with our plugin metadata
-    extensionPoint.addStrategy(discordStrategy, pluginMetadata);
+        // Register the Discord strategy with our plugin metadata
+        extensionPoint.register(discordStrategy);
+      },
+    });
   },
 });
 
@@ -249,12 +846,22 @@ export default createBackendPlugin({
  * public API surface.
  * @internal
  */
+export { discordInteractionHandler } from "./interactions";
+export { buildDiscordDigestMessage } from "./digest";
 export {
   discordConfigSchemaV1,
   discordUserConfigSchema,
   buildDiscordEmbed,
+  buildDiscordMessage,
+  DISCORD_LIMITS,
   discordStrategy,
   createDiscordStrategy,
 };
 /** @internal */
-export type { DiscordConfig, DiscordUserConfig, DiscordEmbedOptions };
+export type {
+  DiscordConfig,
+  DiscordUserConfig,
+  DiscordTeamAddress,
+  DiscordEmbed,
+  DiscordWebhookMessage,
+};

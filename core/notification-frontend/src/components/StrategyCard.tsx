@@ -19,6 +19,7 @@ export interface DeliveryStrategy {
       | "auth-provider"
       | "user-config"
       | "oauth-link"
+      | "identity"
       | "custom";
     provider?: string;
     field?: string;
@@ -51,24 +52,31 @@ export interface StrategyCardProps {
 /**
  * Get contact resolution type badge for notification strategies
  */
-function getResolutionBadge(
+/**
+ * How a channel finds each person, in plain words: one badge per card, no
+ * transport jargon ("OAuth link", "User config required").
+ */
+export function contactResolutionBadge(
   type: DeliveryStrategy["contactResolution"]["type"]
-) {
+): { label: string; variant: "secondary" | "outline" } {
   switch (type) {
     case "auth-email": {
-      return { label: "User Email", variant: "secondary" as const };
+      return { label: "Uses each person's sign-in email", variant: "secondary" };
     }
     case "auth-provider": {
-      return { label: "Auth Provider", variant: "secondary" as const };
+      return { label: "Uses each person's sign-in account", variant: "secondary" };
     }
     case "user-config": {
-      return { label: "User Config Required", variant: "outline" as const };
+      return { label: "Each person enters their own address", variant: "outline" };
     }
     case "oauth-link": {
-      return { label: "OAuth Link", variant: "default" as const };
+      return { label: "Each person connects their own account", variant: "outline" };
+    }
+    case "identity": {
+      return { label: "Each person adds their own address", variant: "outline" };
     }
     default: {
-      return { label: "Custom", variant: "outline" as const };
+      return { label: "Set up per person", variant: "outline" };
     }
   }
 }
@@ -83,12 +91,7 @@ export function StrategyCard({
   saving,
 }: StrategyCardProps) {
   // Build badges array from strategy properties
-  const badges = [
-    getResolutionBadge(strategy.contactResolution.type),
-    ...(strategy.requiresOAuthLink
-      ? [{ label: "OAuth", variant: "outline" as const, className: "text-xs" }]
-      : []),
-  ];
+  const badges = [contactResolutionBadge(strategy.contactResolution.type)];
 
   // Check if config is missing - has schema properties but no saved config
   const hasConfigSchema =
@@ -127,7 +130,7 @@ export function StrategyCard({
   if (strategy.layoutConfigSchema) {
     configSections.push({
       id: "layout",
-      title: "Email Layout",
+      title: "Email layout",
       schema: strategy.layoutConfigSchema,
       value: strategy.layoutConfig,
       onSave: async (layoutConfig) => {
@@ -154,7 +157,7 @@ export function StrategyCard({
       onToggle={handleToggle}
       saving={saving}
       badges={badges}
-      subtitle={`From: ${strategy.ownerPluginId}`}
+      useToggleSwitch
       disabledWarning="Enable this channel to allow users to receive notifications"
       configMissing={configMissing}
       instructions={strategy.adminInstructions}

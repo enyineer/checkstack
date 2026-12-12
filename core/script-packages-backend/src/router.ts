@@ -1,12 +1,9 @@
-import { implement, ORPCError } from "@orpc/server";
+import { ORPCError } from "@orpc/server";
 import {
-  autoAuthMiddleware,
-  correlationMiddleware,
   resolveActor,
   type Logger,
-  type RpcContext,
   type SafeDatabase,
-} from "@checkstack/backend-api";
+  implementContract, notFound } from "@checkstack/backend-api";
 import type { RegistryTokenStore } from "./registry-token";
 import {
   scriptPackagesContract,
@@ -99,10 +96,7 @@ export function createScriptPackagesRouter({
   const blobGcState = createBlobGcStateStore(db);
   const auditStore = createAuditStore(db);
 
-  const os = implement(scriptPackagesContract)
-    .$context<RpcContext>()
-    .use(correlationMiddleware)
-    .use(autoAuthMiddleware);
+  const os = implementContract(scriptPackagesContract);
 
   return os.router({
     // ─── Allowlist ────────────────────────────────────────────────────────
@@ -304,9 +298,7 @@ export function createScriptPackagesRouter({
         activeBackendId: active,
       });
       if (!result) {
-        throw new ORPCError("NOT_FOUND", {
-          message: `Blob ${input.integrity} not found in any backend.`,
-        });
+        throw notFound("Blob", { message: `Blob ${input.integrity} not found in any backend.` });
       }
       return {
         integrity: input.integrity,
@@ -316,7 +308,3 @@ export function createScriptPackagesRouter({
     }),
   });
 }
-
-export type ScriptPackagesRouter = ReturnType<
-  typeof createScriptPackagesRouter
->;

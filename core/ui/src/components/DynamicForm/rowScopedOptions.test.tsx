@@ -1,6 +1,6 @@
 // DOM setup FIRST: the package bunfig preloads this, but the ROOT runner does
 // not - importing it here (idempotent) makes the test pass in both contexts.
-import "@checkstack/test-utils-frontend/setup";
+import "@checkstack/test-dom-setup";
 import { describe, it, expect } from "bun:test";
 import React, { useState } from "react";
 import { render, fireEvent, act, waitFor } from "@testing-library/react";
@@ -28,7 +28,7 @@ import type { JsonSchema, OptionsResolver } from "./types";
  * Interaction model. This suite mounts the REAL DynamicForm and its real effects
  * (the `value` field's `DynamicOptionsField` fetches through a useEffect keyed on
  * its `x-depends-on` values). Rows are added with a genuine DOM `click` on the
- * "Add Item" button. A row's `key` is then set through the controlled `onChange`
+ * "Add item" button. A row's `key` is then set through the controlled `onChange`
  * contract - the exact `setState` channel the key field's own `onChange` calls -
  * because this React 19 + happy-dom test rig cannot deliver a text-input change
  * event (React's input value-tracker does not install over happy-dom's input, so
@@ -144,7 +144,7 @@ describe("DynamicForm row-scoped resolver values", () => {
       return handleRef.current;
     };
 
-    // Add two rows via a real DOM click on the array's "Add Item" button.
+    // Add two rows via a real DOM click on the array's "Add item" button.
     fireEvent.click(getAllByRole("button", { name: /add item/i })[0]);
     fireEvent.click(getAllByRole("button", { name: /add item/i })[0]);
 

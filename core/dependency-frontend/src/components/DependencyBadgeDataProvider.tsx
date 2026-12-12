@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useCallback, useMemo } from "react";
-import { usePluginClient } from "@checkstack/frontend-api";
+import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import {
   DependencyApi,
   type DependencyWarning,
@@ -27,7 +27,7 @@ interface DependencyBadgeDataProviderProps {
  * reads the bulk-fetched warning from context instead of each issuing a
  * per-system `getWarningsForSystem` RPC.
  *
- * The bulk `getWarnings` returns a Record keyed by system id; a system with no
+ * The bulk `getBulkWarnings` returns a Record keyed by system id; a system with no
  * warning is simply ABSENT from the record, which is exactly equivalent to the
  * singular endpoint returning `null` for that system (both handlers derive from
  * the same `evaluateWarnings` computation). `getWarning` therefore returns
@@ -42,9 +42,12 @@ export const DependencyBadgeDataProvider: React.FC<
 > = ({ systemIds, children }) => {
   const depClient = usePluginClient(DependencyApi);
 
-  const { data } = depClient.getWarnings.useQuery(
-    { systemIds },
-    { enabled: systemIds.length > 0, staleTime: 30_000 },
+  // Feeds warning badges only (absent = no badge, never a status claim).
+  const data = readyData(
+    depClient.getBulkWarnings.useGatedQuery(
+      { systemIds },
+      { enabled: systemIds.length > 0, staleTime: 30_000 },
+    ),
   );
 
   const getWarning = useCallback(

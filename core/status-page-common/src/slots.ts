@@ -1,23 +1,78 @@
-import type React from "react";
-import type { PluginMetadata } from "@checkstack/common";
-import { createSlot, createSlotExtension } from "@checkstack/frontend-api";
+import {
+  createElement,
+  type ComponentType,
+  type ReactElement,
+} from "react";
+import type { z } from "zod";
+import type {
+  AccessRule,
+  PluginMetadata,
+  ResourceType,
+} from "@checkstack/common";
+import {
+  createSlot,
+  createSlotExtension,
+  type RpcApi,
+} from "@checkstack/frontend-api";
+import type { WidgetEditorPart } from "./widget-editor-parts";
 
 /**
  * Props a status-page widget renderer receives. A renderer is a PURE, prop-only
  * component: it draws the already-resolved, field-allow-listed `data` DTO and
- * makes no data call of its own. `data` is `unknown` here (each widget type
- * defines its own DTO); the renderer narrows it (typically by parsing the
- * widget's DTO schema).
+ * makes no data call of its own. Write renderers against the widget's DTO type
+ * (`StatusWidgetRendererProps<MyDto>`) and register them with
+ * {@link defineStatusWidgetRenderer} / {@link statusWidgetRenderer}, which
+ * parse the incoming data with the widget's DTO schema first. The slot itself
+ * stores the erased form (`data: unknown`).
  */
-export interface StatusWidgetRendererProps {
-  data: unknown;
+export interface StatusWidgetRendererProps<TDto = unknown> {
+  data: TDto;
   label?: string;
+}
+
+/**
+ * Erase a typed renderer for the slot / renderer map. The returned component
+ * parses `data` with `dtoSchema` (the SAME schema the backend widget validates
+ * its output against, from the widget's `*-common` package) and renders nothing
+ * when it does not match, so the typed component only ever sees a `TDto`.
+ */
+export function statusWidgetRenderer<TDto>({
+  dtoSchema,
+  component,
+}: {
+  dtoSchema: z.ZodType<TDto>;
+  component: ComponentType<StatusWidgetRendererProps<NoInfer<TDto>>>;
+}): (props: StatusWidgetRendererProps) => ReactElement | null {
+  function ParsedStatusWidgetRenderer({
+    data,
+    label,
+  }: StatusWidgetRendererProps): ReactElement | null {
+    const parsed = dtoSchema.safeParse(data);
+    if (!parsed.success) return null;
+    return createElement(component, { data: parsed.data, label });
+  }
+  return ParsedStatusWidgetRenderer;
 }
 
 /** Identifies which widget type a contributed renderer draws. */
 export interface StatusWidgetRendererMetadata {
   /** The qualified widget-type id, e.g. `myplugin.latency` (matches the block type). */
   widgetTypeId: string;
+  /**
+   * Where the widget's CONTENT is managed, shown as a link on the widget's
+   * block in the status-page builder (e.g. the announcements widget links to
+   * the Announcements settings page). The owning plugin supplies it, so the
+   * builder never needs to know the domain.
+   */
+  manageLink?: StatusWidgetManageLink;
+}
+
+/** A builder link to the page that manages a widget's content. */
+export interface StatusWidgetManageLink {
+  /** Sentence-case link text, e.g. "Manage announcements". */
+  label: string;
+  /** In-app path, e.g. `resolveRoute(announcementRoutes.routes.manage)`. */
+  href: string;
 }
 
 /**
@@ -42,10 +97,12 @@ export const StatusWidgetRendererSlot = createSlot<
  * your plugin metadata; the qualified id (`${pluginId}.${id}`) is computed for
  * you, exactly like the backend registry — so the renderer always matches the
  * block type and there is no prefix to keep in sync by hand. Put the result in
- * your frontend plugin's `extensions: [...]`:
+ * your frontend plugin's `extensions: [...]`. Pass the widget's DTO schema (the
+ * one its backend `defineWidgetType` declares, shared through your `*-common`
+ * package): the component is typed from it and only renders data that parses.
  *
  * ```tsx
- * import { pluginMetadata } from "@checkstack/myplugin-common";
+ * import { pluginMetadata, LatencyDtoSchema } from "@checkstack/myplugin-common";
  *
  * createFrontendPlugin({
  *   metadata: pluginMetadata,
@@ -53,7 +110,8 @@ export const StatusWidgetRendererSlot = createSlot<
  *     defineStatusWidgetRenderer({
  *       pluginMetadata,
  *       id: "latency", // -> resolves "myplugin.latency"
- *       component: LatencyRenderer,
+ *       dtoSchema: LatencyDtoSchema,
+ *       component: LatencyRenderer, // React.FC<StatusWidgetRendererProps<LatencyDto>>
  *     }),
  *   ],
  * });
@@ -62,16 +120,216 @@ export const StatusWidgetRendererSlot = createSlot<
  * The component MUST be pure and prop-only (it only ever receives the resolved
  * DTO) — that is what keeps a third-party widget unable to leak data.
  */
-export function defineStatusWidgetRenderer(input: {
+export function defineStatusWidgetRenderer<TDto>(input: {
   pluginMetadata: PluginMetadata;
   /** Local widget-type id, e.g. `latency` (qualified to `${pluginId}.latency`). */
   id: string;
-  component: React.ComponentType<StatusWidgetRendererProps>;
+  /** The widget's public DTO schema; `component` receives its parsed value. */
+  dtoSchema: z.ZodType<TDto>;
+  component: ComponentType<StatusWidgetRendererProps<NoInfer<TDto>>>;
+  /** Optional builder link to where the widget's content is managed. */
+  manageLink?: StatusWidgetManageLink;
 }) {
   const widgetTypeId = `${input.pluginMetadata.pluginId}.${input.id}`;
   return createSlotExtension(StatusWidgetRendererSlot, {
     id: `${widgetTypeId}.renderer`,
-    component: input.component,
-    metadata: { widgetTypeId },
+    component: statusWidgetRenderer({
+      dtoSchema: input.dtoSchema,
+      component: input.component,
+    }),
+    metadata: input.manageLink
+      ? { widgetTypeId, manageLink: input.manageLink }
+      : { widgetTypeId },
+  });
+}
+
+/** A system the status-page builder can scope a block to. */
+export interface StatusPageScopeSystem {
+  id: string;
+  name: string;
+}
+
+/** A group of systems the builder can scope a block to (expands to its systems). */
+export interface StatusPageScopeGroup {
+  id: string;
+  name: string;
+  systemIds: string[];
+}
+
+/** An environment the builder can limit a published page to. */
+export interface StatusPageScopeEnvironment {
+  id: string;
+  name: string;
+}
+
+/**
+ * The access rule and resource type that decide which of the offered systems a
+ * caller may put on a page. Supplied by the owner of the systems so the
+ * builder can filter its pickers without importing that domain.
+ */
+export interface StatusPageScopeSystemAccess {
+  accessRule: AccessRule;
+  objectType: ResourceType;
+}
+
+/**
+ * Everything the status-page builder offers in its scope pickers (which systems
+ * / groups a block covers, which environments a page publishes).
+ */
+export interface StatusPageScopeOptions {
+  systems: StatusPageScopeSystem[];
+  groups: StatusPageScopeGroup[];
+  environments: StatusPageScopeEnvironment[];
+  /**
+   * How to tell which systems the caller may offer on a page (they must be able
+   * to manage the system). Omitted when the contributor does not scope systems;
+   * the builder then offers every system.
+   */
+  systemAccess?: StatusPageScopeSystemAccess;
+}
+
+/** Slot metadata: a loader for (part of) the builder's scope options. */
+export interface StatusPageScopeSourceMetadata {
+  /**
+   * Loads the options this contributor owns, as the signed-in user (scope
+   * `rpcApi` to your own plugin with `rpcApi.forPlugin(MyApi)`), so the builder
+   * only offers what that user may read. Omitted lists contribute nothing.
+   */
+  loadScopeOptions: (ctx: {
+    rpcApi: RpcApi;
+  }) => Promise<Partial<StatusPageScopeOptions>>;
+}
+
+/**
+ * Contribution point for the status-page builder's scope pickers. The status
+ * page is a platform surface: it DEFINES this slot and stays ignorant of where
+ * systems, groups and environments come from; the plugin that owns them (the
+ * catalog) SUPPLIES a loader here. Contributions are concatenated in plugin
+ * order. The extension has no component;
+ * contribute it with `ext.metadata(...)`.
+ *
+ * ```tsx
+ * ext.metadata(StatusPageScopeSourceSlot, {
+ *   id: "status-page-scope-source",
+ *   metadata: {
+ *     loadScopeOptions: async ({ rpcApi }) => {
+ *       const { systems } = await rpcApi.forPlugin(CatalogApi).listSystems({});
+ *       return { systems: systems.map((s) => ({ id: s.id, name: s.name })) };
+ *     },
+ *   },
+ * });
+ * ```
+ */
+export const StatusPageScopeSourceSlot = createSlot<
+  undefined,
+  StatusPageScopeSourceMetadata
+>("statuspage.builder.scope-source");
+
+// ===========================================================================
+// Widget editor parts (bespoke editors for a group of config keys)
+// ===========================================================================
+
+/**
+ * Props of a contributed widget editor part. `value` is the part's slice of
+ * the block config, typed from the part's schema; `onChange` emits the next
+ * slice (the builder merges it into the config).
+ */
+export interface StatusWidgetEditorPartProps<T = Record<string, unknown>> {
+  value: T;
+  onChange: (next: T) => void;
+  /** Systems and groups the caller may put on the page (the builder's scope options). */
+  scope: {
+    systems: StatusPageScopeSystem[];
+    groups: StatusPageScopeGroup[];
+  };
+  /** Inline errors of the block config, keyed by config path (`systemIds.0`). */
+  errors: Readonly<Record<string, string>>;
+  /** Prefix for DOM ids, unique per block. */
+  idPrefix: string;
+}
+
+/** Metadata of a {@link StatusWidgetEditorPartSlot} contribution. */
+export interface StatusWidgetEditorPartMetadata {
+  /** The part id (`WidgetEditorPart.id`). */
+  partId: string;
+  /** The config keys the part edits; the shared form skips them. */
+  keys: readonly string[];
+}
+
+/**
+ * Renderers of widget editor parts. The builder looks a widget's declared
+ * parts (`withWidgetEditorParts`) up here by id and renders the shared field
+ * form for every other config key, so no widget id is special-cased in the
+ * builder. Contribute with {@link defineStatusWidgetEditorPart}.
+ */
+export const StatusWidgetEditorPartSlot = createSlot<
+  StatusWidgetEditorPartProps,
+  StatusWidgetEditorPartMetadata
+>("statuspage.widgetEditorPart");
+
+/**
+ * The part's slice of a block config: parsed with the part schema (defaults
+ * applied), keeping every key that parses on its own when the whole slice
+ * does not, so one bad stored value never blanks the others.
+ */
+export function editorPartValue<T extends Record<string, unknown>>({
+  part,
+  config,
+}: {
+  part: WidgetEditorPart<T>;
+  config: Readonly<Record<string, unknown>>;
+}): T {
+  const slice = Object.fromEntries(
+    part.keys
+      .filter((key) => config[key] !== undefined)
+      .map((key) => [key, config[key]]),
+  );
+  // A plain zod object (not a Versioned): the part slice is fresh input.
+  const { schema } = part;
+  const parsed = schema.safeParse(slice);
+  if (parsed.success) return parsed.data;
+  const kept = Object.fromEntries(
+    Object.entries(slice).filter(
+      ([key, value]) => schema.safeParse({ [key]: value }).success,
+    ),
+  );
+  const fallback = schema.safeParse(kept);
+  if (fallback.success) return fallback.data;
+  return schema.parse({});
+}
+
+/**
+ * Contribute the renderer of a widget editor part (declared in your
+ * `*-common` with `defineWidgetEditorPart`). The component's `value` is typed
+ * from the part schema and always parses.
+ *
+ * ```tsx
+ * defineStatusWidgetEditorPart({
+ *   id: "statuspage.event-feed-scope.editor",
+ *   part: eventFeedScopeEditorPart,
+ *   component: EventFeedScopeEditor,
+ * });
+ * ```
+ */
+export function defineStatusWidgetEditorPart<T extends Record<string, unknown>>({
+  id,
+  part,
+  component,
+}: {
+  id: string;
+  part: WidgetEditorPart<T>;
+  component: ComponentType<StatusWidgetEditorPartProps<NoInfer<T>>>;
+}) {
+  function ParsedEditorPart(props: StatusWidgetEditorPartProps): ReactElement {
+    return createElement(component, {
+      ...props,
+      value: editorPartValue({ part, config: props.value }),
+      onChange: (next: T) => props.onChange(next),
+    });
+  }
+  return createSlotExtension(StatusWidgetEditorPartSlot, {
+    id,
+    component: ParsedEditorPart,
+    metadata: { partId: part.id, keys: part.keys },
   });
 }

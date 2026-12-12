@@ -3,9 +3,13 @@ import {
   CHECKSTACK_API_VERSION,
   type ReconcileContext,
 } from "@checkstack/gitops-common";
-import type { SatelliteWithStatus } from "@checkstack/satellite-common";
-import type { SatelliteService } from "./service";
-import { buildSatelliteKind } from "./satellite-gitops-kinds";
+import { CreateSatelliteSchema, type SatelliteWithStatus } from "@checkstack/satellite-common";
+import { createMockLogger } from "@checkstack/test-utils-backend";
+import {
+  createSatelliteLifecycle,
+  type SatelliteLifecycleStore,
+} from "./satellite-lifecycle";
+import { buildSatelliteKind, satelliteSpec } from "./satellite-gitops-kinds";
 
 const noopLogger = {
   debug: () => {},
@@ -86,12 +90,25 @@ const stubService = (initial?: SatelliteWithStatus | undefined) => {
       createSatellite,
       updateSatelliteMetadata,
       deleteSatellite,
-    } as unknown as SatelliteService,
+    } as unknown as SatelliteLifecycleStore,
     get current() {
       return stored;
     },
   };
 };
+
+/** The kind over the REAL shared lifecycle, backed by the stub store. */
+const buildKind = (stub: ReturnType<typeof stubService>) =>
+  buildSatelliteKind({
+    getLifecycle: () =>
+      createSatelliteLifecycle({
+        service: stub.service,
+        signalService: { broadcast: async () => {} },
+        logger: createMockLogger(),
+        removeProblems: async () => {},
+        emitRemoved: async () => {},
+      }),
+  });
 
 const mkEntity = (
   name: string,
@@ -110,7 +127,7 @@ describe("buildSatelliteKind", () => {
 
   beforeEach(() => {
     stub = stubService();
-    kind = buildSatelliteKind({ getService: () => stub.service });
+    kind = buildKind(stub);
   });
 
   it("registers as Satellite kind", () => {
@@ -147,7 +164,7 @@ describe("buildSatelliteKind", () => {
       status: "online",
     };
     stub = stubService(existing);
-    kind = buildSatelliteKind({ getService: () => stub.service });
+    kind = buildKind(stub);
 
     const result = await kind.reconcile({
       entity: mkEntity(
@@ -179,7 +196,7 @@ describe("buildSatelliteKind", () => {
       status: "online",
     };
     stub = stubService(existing);
-    kind = buildSatelliteKind({ getService: () => stub.service });
+    kind = buildKind(stub);
 
     const result = await kind.reconcile({
       entity: mkEntity("renamed", { region: "eu-west-1" }),
@@ -203,7 +220,7 @@ describe("buildSatelliteKind", () => {
       status: "online",
     };
     stub = stubService(existing);
-    kind = buildSatelliteKind({ getService: () => stub.service });
+    kind = buildKind(stub);
 
     await kind.reconcile({
       entity: mkEntity("eu-west-1", { region: "eu-west-1" }),
@@ -228,6 +245,16 @@ describe("buildSatelliteKind", () => {
   });
 
   it("delegates delete to the service", async () => {
+    stub = stubService({
+      id: "sat-1",
+      name: "eu-west-1",
+      region: "eu-west-1",
+      tags: {},
+      capabilities: [],
+      createdAt: new Date(),
+      status: "offline",
+    });
+    kind = buildKind(stub);
     await kind.delete!({
       entityName: "eu-west-1",
       entityId: "sat-1",
@@ -239,5 +266,20 @@ describe("buildSatelliteKind", () => {
   it("delete is a no-op without entityId", async () => {
     await kind.delete!({ entityName: "x", context: buildContext() });
     expect(stub.deleteSatellite).not.toHaveBeenCalled();
+  });
+});
+
+describe("Satellite spec is derived from the create contract", () => {
+  it("carries the contract's region with its bounds", () => {
+    expect(Object.keys(satelliteSpec.specSchema.shape)).toEqual(["region"]);
+    expect(satelliteSpec.specSchema.safeParse({ region: "" }).success).toBe(false);
+    expect(satelliteSpec.specSchema.safeParse({ region: "x".repeat(201) }).success).toBe(false);
+    expect(satelliteSpec.specSchema.safeParse({ region: "eu-west-1" }).success).toBe(true);
+  });
+
+  it("names every contract field it leaves to the envelope or the UI", () => {
+    const carried = new Set(satelliteSpec.fields.map((entry) => entry.formKey));
+    const left = Object.keys(CreateSatelliteSchema.shape).filter((key) => !carried.has(key));
+    expect(left.toSorted()).toEqual(["name", "offlineThresholdMs", "tags"]);
   });
 });

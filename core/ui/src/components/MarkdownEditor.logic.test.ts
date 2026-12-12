@@ -4,6 +4,8 @@ import {
   applyMentionSelection,
   findMentionQuery,
   isSameMentionQuery,
+  resolveHighlightedIndex,
+  stepHighlightedKey,
   MAX_MENTION_QUERY_LENGTH,
   PLACEHOLDER_TEXT,
   PLACEHOLDER_URL,
@@ -347,5 +349,105 @@ describe("isSameMentionQuery - keyboard navigation depends on this", () => {
   test("no trigger on either side is unchanged", () => {
     // Typing ordinary prose must not churn the picker state on every keystroke.
     expect(isSameMentionQuery({ a: null, b: null })).toBe(true);
+  });
+});
+
+describe("mention highlight - held by KEY, not by position", () => {
+  /**
+   * REGRESSION GUARD. The highlight used to be a bare index. The list is
+   * replaced whenever a search response lands, so a highlight held by position
+   * silently re-points at whichever record now sits at that index - the author
+   * arrows to one record, the list refreshes, and Enter inserts a DIFFERENT
+   * one. Holding the author's choice by key is what makes the highlight mean
+   * "this record" rather than "row number N".
+   */
+  const options = [
+    { key: "incident/a" },
+    { key: "incident/b" },
+    { key: "maintenance/c" },
+  ];
+
+  test("an empty list highlights nothing", () => {
+    expect(resolveHighlightedIndex({ options: [], highlightedKey: null })).toBe(
+      -1,
+    );
+  });
+
+  test("with no choice yet the FIRST option is highlighted", () => {
+    // The picker must always start somewhere: pressing `#` and Enter should
+    // insert the top suggestion.
+    expect(
+      resolveHighlightedIndex({ options, highlightedKey: null }),
+    ).toBe(0);
+  });
+
+  test("the chosen record keeps the highlight when the list is reordered", () => {
+    // A response arrives with a newer record inserted at the top.
+    const refreshed = [
+      { key: "incident/new" },
+      { key: "incident/a" },
+      { key: "incident/b" },
+      { key: "maintenance/c" },
+    ];
+
+    expect(
+      resolveHighlightedIndex({ options: refreshed, highlightedKey: "incident/b" }),
+    ).toBe(2);
+  });
+
+  test("a choice that dropped out of the list falls back to the first", () => {
+    const narrowed = [{ key: "incident/b" }, { key: "maintenance/c" }];
+
+    expect(
+      resolveHighlightedIndex({
+        options: narrowed,
+        highlightedKey: "incident/a",
+      }),
+    ).toBe(0);
+  });
+
+  test("stepping down from the first moves to the second", () => {
+    expect(
+      stepHighlightedKey({ options, highlightedKey: null, delta: 1 }),
+    ).toBe("incident/b");
+  });
+
+  test("stepping wraps at both ends", () => {
+    expect(
+      stepHighlightedKey({
+        options,
+        highlightedKey: "maintenance/c",
+        delta: 1,
+      }),
+    ).toBe("incident/a");
+    expect(
+      stepHighlightedKey({ options, highlightedKey: null, delta: -1 }),
+    ).toBe("maintenance/c");
+  });
+
+  test("stepping continues from the resolved position after a refresh", () => {
+    // The author is on "incident/b"; a refresh inserts a record above it, so the
+    // next ArrowDown must land on "maintenance/c" (the following record), not on
+    // whatever now occupies index 2's old neighbour.
+    const refreshed = [
+      { key: "incident/new" },
+      { key: "incident/a" },
+      { key: "incident/b" },
+      { key: "maintenance/c" },
+    ];
+
+    expect(
+      stepHighlightedKey({
+        options: refreshed,
+        highlightedKey: "incident/b",
+        delta: 1,
+      }),
+    ).toBe("maintenance/c");
+  });
+
+  test("stepping an empty list yields no key", () => {
+    expect(
+      stepHighlightedKey({ options: [], highlightedKey: null, delta: 1 }),
+    ).toBeNull();
   });
 });

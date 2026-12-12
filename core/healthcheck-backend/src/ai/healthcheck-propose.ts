@@ -1,23 +1,31 @@
 import { stringify as toYaml } from "yaml";
-import { qualifyAccessRuleId } from "@checkstack/common";
 import type { RpcClient, AuthUser } from "@checkstack/backend-api";
 import {
   HealthCheckApi,
   CreateHealthCheckConfigurationSchema,
   NotificationPolicySchema,
   StateThresholdsSchema,
+  RecoverySecondsSchema,
   healthCheckAccess,
-  pluginMetadata as healthcheckPluginMetadata,
   type HealthCheckConfiguration,
   type HealthCheckStrategyDto,
   type CollectorDto,
+  healthcheckAiTools,
+  describeHealthCheckDraft,
 } from "@checkstack/healthcheck-common";
+import { CatalogApi } from "@checkstack/catalog-common";
 import { z } from "zod";
-import type { AiProposalPreview } from "@checkstack/ai-common";
+import {
+  buildPreviewDetails,
+  type AiPreviewDetail,
+  type AiProposalPreview,
+  type JsonSchemaNode,
+} from "@checkstack/ai-common";
 import type { RegisteredAiTool } from "@checkstack/ai-backend";
 import { validateCollectorAssertions } from "./assertion-validation";
 import {
   describeNotificationPolicy,
+  describeRecoverySeconds,
   describeStateThresholds,
   validateAssignmentOptions,
 } from "./assignment-options-validation";
@@ -61,6 +69,12 @@ export const HealthcheckProposeInputSchema =
      * `assignToSystemId` (the same schema `associateSystem` uses).
      */
     notificationPolicy: NotificationPolicySchema.optional(),
+    /**
+     * Optional recovery time for the NEW assignment, in seconds, only valid
+     * with `assignToSystemId`: how long the check must stay healthy before its
+     * problem closes. Omit or null for Automatic (about two runs, 2 to 30 min).
+     */
+    recoverySeconds: RecoverySecondsSchema.optional(),
   });
 
 export type HealthcheckProposeInput = z.infer<
@@ -100,6 +114,180 @@ function formatIssues(
     .join("; ");
 }
 
+/** The top-level field names a config JSON Schema declares; `undefined` when it declares none (a union, a free-form record). */
+function declaredFields(schema: Record<string, unknown>): Set<string> | undefined {
+  const properties = schema.properties;
+  if (typeof properties !== "object" || properties === null) return undefined;
+  return new Set(Object.keys(properties));
+}
+
+/**
+ * Problems that make a VALID-looking draft probe nothing, which the strict
+ * schema validation cannot see:
+ *
+ * - a config key the CURRENT schema does not declare. Validation migrates a
+ *   draft as if it were a stored v1 config, and a migration that moved a field
+ *   elsewhere (the HTTP strategy's `url`, now in the `healthcheck-http.request`
+ *   collector) silently DROPS it, so `config: { url }` validated and created a
+ *   check with an empty config and no target;
+ * - no collector for a strategy whose every starting template has one (the
+ *   target and the request live in the collector), so the check would run
+ *   without probing anything.
+ *
+ * Pure, so the rule is unit-tested without the registries.
+ */
+export function draftTargetIssues({
+  input,
+  strategy,
+  collectors,
+}: {
+  input: Pick<HealthcheckProposeInput, "config" | "collectors">;
+  strategy: HealthCheckStrategyDto;
+  /** The collectors available for the strategy (from `getCollectors`). */
+  collectors: CollectorDto[];
+}): Array<{ path: Array<string | number>; message: string }> {
+  const issues: Array<{ path: Array<string | number>; message: string }> = [];
+  const templateCollectorIds = [
+    ...new Set(
+      (strategy.templates ?? []).flatMap((template) =>
+        template.collectors.map((entry) => entry.collectorId),
+      ),
+    ),
+  ];
+  const collectorHint =
+    templateCollectorIds.length > 0
+      ? ` Put the target in a collector instead (${templateCollectorIds.join(", ")}); get its config fields with healthcheck.getCapabilitySchema.`
+      : " Get the strategy's config fields with healthcheck.getCapabilitySchema.";
+
+  const strategyFields = declaredFields(strategy.configSchema);
+  if (strategyFields) {
+    for (const key of Object.keys(input.config ?? {})) {
+      if (!strategyFields.has(key)) {
+        issues.push({
+          path: ["config", key],
+          message: `"${key}" is not a setting of the ${strategy.displayName} strategy, so it would be dropped and the check would not use it.${collectorHint}`,
+        });
+      }
+    }
+  }
+
+  for (const [index, entry] of (input.collectors ?? []).entries()) {
+    const collector = collectors.find((c) => c.id === entry.collectorId);
+    const fields = collector ? declaredFields(collector.configSchema) : undefined;
+    if (!collector || !fields) continue;
+    for (const key of Object.keys(entry.config ?? {})) {
+      if (!fields.has(key)) {
+        issues.push({
+          path: ["collectors", index, "config", key],
+          message: `"${key}" is not a setting of the ${collector.displayName} collector, so it would be dropped. Get its config fields with healthcheck.getCapabilitySchema.`,
+        });
+      }
+    }
+  }
+
+  const templates = strategy.templates ?? [];
+  const everyTemplateHasCollector =
+    templates.length > 0 &&
+    templates.every((template) => template.collectors.length > 0);
+  if (everyTemplateHasCollector && (input.collectors ?? []).length === 0) {
+    issues.push({
+      path: ["collectors"],
+      message: `A ${strategy.displayName} check needs at least one collector: without one it runs but probes nothing. Add ${templateCollectorIds.join(" or ")} with its config (for HTTP: collectorId "healthcheck-http.request", config { url }).`,
+    });
+  }
+  return issues;
+}
+
+/** "every 60s" style interval for a card row: "1 min", "30 s", "2 h". */
+function formatIntervalSeconds(seconds: number): string {
+  if (seconds % 3600 === 0) return `${seconds / 3600} h`;
+  if (seconds % 60 === 0) return `${seconds / 60} min`;
+  return `${seconds} s`;
+}
+
+/**
+ * The readable rows of a health-check proposal for its confirm card: names and
+ * labels instead of ids, and the REAL target (each collector's settings, e.g.
+ * the URL), so the reviewer never reads `strategyId` / `config: {}` / a system
+ * UUID. Labels come from the strategy's and collectors' own config schemas.
+ */
+export function healthcheckProposeDetails({
+  input,
+  strategy,
+  collectors,
+  systemName,
+  draftLines,
+}: {
+  input: HealthcheckProposeInput;
+  strategy: HealthCheckStrategyDto;
+  collectors: CollectorDto[];
+  /** Display name of `assignToSystemId`, when set. */
+  systemName?: string;
+  /** `describeHealthCheckDraft` lines (the rule sentences are reused). */
+  draftLines: string[];
+}): AiPreviewDetail[] {
+  const rows: AiPreviewDetail[] = [
+    { label: "Name", value: input.name },
+    { label: "Type", value: strategy.displayName },
+    { label: "Runs every", value: formatIntervalSeconds(input.intervalSeconds) },
+    ...buildPreviewDetails({
+      value: input.config,
+      schema: strategy.configSchema as JsonSchemaNode,
+    }),
+  ];
+  for (const entry of input.collectors ?? []) {
+    const collector = collectors.find((c) => c.id === entry.collectorId);
+    const name = collector?.displayName ?? entry.collectorId;
+    const configRows = buildPreviewDetails({
+      value: entry.config,
+      schema: collector?.configSchema as JsonSchemaNode | undefined,
+    });
+    if (configRows.length === 0) {
+      rows.push({ label: name, value: "Default settings" });
+    }
+    for (const row of configRows) {
+      rows.push({ ...row, label: `${name} > ${row.label}` });
+    }
+  }
+  for (const line of draftLines) {
+    const rule = /^(.+?): (a run is (?:Unhealthy|Degraded) unless .+)$/.exec(line);
+    if (rule) rows.push({ label: `${rule[1]} > Rule`, value: rule[2] });
+  }
+  rows.push({
+    label: "Assigned to",
+    value: input.assignToSystemId
+      ? (systemName ?? input.assignToSystemId)
+      : "Not assigned yet (the check will not run)",
+  });
+  if (input.assignToSystemId && input.environmentIds) {
+    rows.push({
+      label: "Environments",
+      value: `${input.environmentIds.length} chosen environment${input.environmentIds.length === 1 ? "" : "s"}`,
+    });
+  }
+  if (input.stateThresholds) {
+    rows.push({
+      label: "State thresholds",
+      value: describeStateThresholds({ stateThresholds: input.stateThresholds }),
+    });
+  }
+  if (input.recoverySeconds !== undefined) {
+    rows.push({
+      label: "Recovery time",
+      value: describeRecoverySeconds({ recoverySeconds: input.recoverySeconds }),
+    });
+  }
+  if (input.notificationPolicy) {
+    rows.push({
+      label: "Notifications",
+      value: describeNotificationPolicy({
+        notificationPolicy: input.notificationPolicy,
+      }),
+    });
+  }
+  return rows;
+}
+
 /**
  * Appended to a health-check propose summary (and echoed in the tool
  * description) when the draft is NOT being assigned: a health check only runs
@@ -123,6 +311,7 @@ export async function validateHealthcheckDraft({
   input,
   rpcClient,
   existingConfigurationId,
+  checkTargets = true,
 }: {
   input: HealthcheckProposeInput;
   rpcClient: RpcClient;
@@ -133,6 +322,12 @@ export async function validateHealthcheckDraft({
    * a create draft, where blank secrets stay required.
    */
   existingConfigurationId?: string;
+  /**
+   * Run {@link draftTargetIssues} (default true). An update that does not touch
+   * `config` or `collectors` skips it, so a name-only edit of an old check is
+   * never blocked by its stored shape.
+   */
+  checkTargets?: boolean;
 }): Promise<{ strategy: HealthCheckStrategyDto; collectors: CollectorDto[] }> {
   const healthcheckClient = rpcClient.forPlugin(HealthCheckApi);
 
@@ -143,6 +338,7 @@ export async function validateHealthcheckDraft({
     config: input.config,
     intervalSeconds: input.intervalSeconds,
     collectors: input.collectors,
+    assignmentDefaults: input.assignmentDefaults,
     ...(existingConfigurationId ? { existingConfigurationId } : {}),
   });
   if (!validation.valid) {
@@ -177,18 +373,28 @@ export async function validateHealthcheckDraft({
     if (collector) resolvedCollectors.push(collector);
   }
 
-  // Assertion field/operator are free-form strings that `validateConfiguration`
-  // does not check, so an assertion with a bogus field/operator would save and
-  // then render as empty dropdowns in the editor. Validate them against each
-  // collector's RESULT schema + the canonical operator vocabulary so the model
-  // gets a precise, self-correcting error instead.
-  const resultSchemasById = new Map<string, Record<string, unknown>>();
+  // Validate the rules against each collector's RESULT CONTRACT (the same
+  // `validateCollectorAssertions` the save path and GitOps run) so the model
+  // gets a precise, self-correcting error before the confirm card.
+  const contractsById = new Map<string, CollectorDto["result"]>();
   for (const collector of availableCollectors) {
-    resultSchemasById.set(collector.id, collector.resultSchema);
+    contractsById.set(collector.id, collector.result);
   }
+  // A draft that validates but would probe nothing (a moved field silently
+  // dropped by migration, or no collector where the target lives in one).
+  const targetIssues = checkTargets
+    ? draftTargetIssues({ input, strategy, collectors: availableCollectors })
+    : [];
+  if (targetIssues.length > 0) {
+    throw new HealthcheckProposeValidationError(
+      `The drafted health check would not probe its target: ${formatIssues(targetIssues)}`,
+      targetIssues,
+    );
+  }
+
   const assertionIssues = validateCollectorAssertions({
     collectors: input.collectors,
-    resultSchemasById,
+    contractsById,
   });
   if (assertionIssues.length > 0) {
     throw new HealthcheckProposeValidationError(
@@ -198,6 +404,26 @@ export async function validateHealthcheckDraft({
   }
 
   return { strategy, collectors: resolvedCollectors };
+}
+
+/**
+ * The display name of the system a proposal assigns to, for the review
+ * summary. Falls back to the id when the catalog cannot resolve it (the
+ * assignment itself is authorized and validated at apply time).
+ */
+async function resolveSystemName({
+  rpcClient,
+  systemId,
+}: {
+  rpcClient: RpcClient;
+  systemId: string;
+}): Promise<string> {
+  try {
+    const system = await rpcClient.forPlugin(CatalogApi).getSystem({ systemId });
+    return system?.name ?? systemId;
+  } catch {
+    return systemId;
+  }
 }
 
 /**
@@ -254,6 +480,7 @@ export function createHealthcheckProposeTool(): RegisteredAiTool<
       assignToSystemId: input.assignToSystemId,
       stateThresholds: input.stateThresholds,
       notificationPolicy: input.notificationPolicy,
+      recoverySeconds: input.recoverySeconds,
     });
 
     // Validate the draft against the live strategy/collector registries WITHOUT
@@ -295,6 +522,9 @@ export function createHealthcheckProposeTool(): RegisteredAiTool<
         strategyId: input.strategyId,
         intervalSeconds: input.intervalSeconds,
         config: input.config,
+        ...(input.assignmentDefaults
+          ? { assignmentDefaults: input.assignmentDefaults }
+          : {}),
         ...(input.collectors?.length
           ? {
               collectors: input.collectors.map((entry) => {
@@ -322,6 +552,7 @@ export function createHealthcheckProposeTool(): RegisteredAiTool<
                 : { environmentIds: input.environmentIds }),
               stateThresholds: input.stateThresholds ?? "default",
               notificationPolicy: input.notificationPolicy ?? "default",
+              recoverySeconds: input.recoverySeconds ?? "automatic",
             },
           }
         : {}),
@@ -338,30 +569,58 @@ export function createHealthcheckProposeTool(): RegisteredAiTool<
     const policyNote = input.notificationPolicy
       ? ` Notifications: ${describeNotificationPolicy({ notificationPolicy: input.notificationPolicy })}.`
       : "";
+    const recoveryNote =
+      input.recoverySeconds === undefined
+        ? ""
+        : ` Recovery time: ${describeRecoverySeconds({ recoverySeconds: input.recoverySeconds })}.`;
     const assignmentNote = input.assignToSystemId
-      ? ` Then assign it to the selected system and start it immediately - it runs once per environment the system belongs to.${thresholdsNote}${policyNote}`
+      ? ` Then assign it to the selected system and start it immediately - it runs once per environment the system belongs to.${thresholdsNote}${recoveryNote}${policyNote}`
       : ` ${UNASSIGNED_GUIDANCE}`;
-    const summary = `Create health check "${input.name}" using strategy "${strategy.displayName}" with ${collectorCount} collector(s), running every ${input.intervalSeconds}s${scriptNote}.${assignmentNote}`;
+    const systemName = input.assignToSystemId
+      ? await resolveSystemName({ rpcClient, systemId: input.assignToSystemId })
+      : undefined;
+    // The same plain-language review the editor shows above Save.
+    const draftLines = describeHealthCheckDraft({
+      name: input.name,
+      strategyLabel: strategy.displayName,
+      intervalSeconds: input.intervalSeconds,
+      collectors: input.collectors ?? [],
+      collectorInfo: (collectorId) => {
+        const match = collectors.find((c) => c.id === collectorId);
+        return match
+          ? { label: match.displayName, assertable: match.result.assertable }
+          : undefined;
+      },
+      assignmentDefaults: input.assignmentDefaults,
+      systemNames: systemName ? [systemName] : [],
+    });
+    const summary = `Create health check "${input.name}" using strategy "${strategy.displayName}" with ${collectorCount} collector(s), running every ${input.intervalSeconds}s${scriptNote}. ${draftLines.join(" ")}${assignmentNote}`;
 
     return {
       summary,
       // The validated, ready-to-apply payload captured at propose time. The
       // chat confirm card / editor seeds from this; the YAML is for display.
       payload: { ...input, yaml } as HealthcheckProposeInput & { yaml: string },
+      // What the confirm card shows: names, labels and the real target (each
+      // collector's settings), never raw ids or an empty `config`.
+      details: healthcheckProposeDetails({
+        input,
+        strategy,
+        collectors,
+        systemName,
+        draftLines,
+      }),
     };
   };
 
   return {
-    name: "healthcheck.propose",
+    name: healthcheckAiTools.propose.name,
     description:
-      'Create a health check from a drafted configuration (strategy, collectors, interval, and any inline script source). The draft is validated first and an invalid one is rejected with the reasons. Prefer the HTTP strategy for anything reachable over HTTP(S): for a plain URL, use strategyId "http" with the "healthcheck-http.request" collector (config { url }) and assert on statusCode. Author a script health check only when the user asks for a script or no built-in strategy fits the target. To make the check actually run, pass assignToSystemId so it is created and assigned in one step (resolve the system\'s id with {{tool:catalog.listSystems}} first; create the system with {{tool:catalog.createSystem}} if it does not exist). With assignToSystemId you can also pass stateThresholds (when the check counts as degraded or unhealthy) and notificationPolicy for that new assignment in the same call, so no separate {{tool:healthcheck.associateSystem}} call is needed; omit them for the defaults. Most systems have exactly one check. If you do not know what an endpoint returns, call {{tool:ai.probeUrl}} first to inspect its status code and body, then assert on the real response. For a script health check, test it with {{tool:healthcheck.testScript}} first. Use {{tool:healthcheck.getCapabilitySchema}} to get exact collector config fields AND the assertable result fields + valid operators before drafting assertions (assertion field must be a result-schema field like statusCode, operator must be a full word like equals/greaterThan, never an abbreviation).',
+      'Create a health check from a drafted configuration (strategy, collectors, interval, and any inline script source). The draft is validated first and an invalid one is rejected with the reasons. Prefer the HTTP strategy for anything reachable over HTTP(S): for a plain URL, use strategyId "http" with the "healthcheck-http.request" collector (config { url }) and assert on statusCode. Author a script health check only when the user asks for a script or no built-in strategy fits the target. To make the check actually run, pass assignToSystemId so it is created and assigned in one step (resolve the system\'s id with {{tool:catalog.listSystems}} first; create the system with {{tool:catalog.createSystem}} if it does not exist). With assignToSystemId you can also pass stateThresholds (when the check counts as degraded or unhealthy), recoverySeconds (how long it must stay healthy before its problem closes; omit for Automatic) and notificationPolicy for that new assignment in the same call, so no separate {{tool:healthcheck.associateSystem}} call is needed; omit them for the defaults. For a check several systems share, put the shared settings in assignmentDefaults (thresholds, recovery time, locations, environments, notifications, retention): every system follows them unless it overrides a setting. Most systems have exactly one check. If you do not know what an endpoint returns, call {{tool:ai.probeUrl}} first to inspect its status code and body, then assert on the real response. For a script health check, test it with {{tool:healthcheck.testScript}} first. Use {{tool:healthcheck.getCapabilitySchema}} to get exact collector config fields AND the assertable result fields + valid operators before drafting assertions (assertion field must be a result-schema field like statusCode, operator must be a full word like equals/greaterThan, never an abbreviation).',
     effect: "mutate",
     input: HealthcheckProposeInputSchema,
     requiredAccessRules: [
-      qualifyAccessRuleId(
-        healthcheckPluginMetadata,
-        healthCheckAccess.configuration.manage,
-      ),
+      healthCheckAccess.configuration.manage.qualifiedId,
     ],
     dryRun,
     async execute({ input, rpcClient }) {
@@ -376,6 +635,7 @@ export function createHealthcheckProposeTool(): RegisteredAiTool<
         config: input.config,
         intervalSeconds: input.intervalSeconds,
         collectors: input.collectors,
+        assignmentDefaults: input.assignmentDefaults,
       };
 
       // When a target system is named, atomically create AND assign so the
@@ -388,6 +648,7 @@ export function createHealthcheckProposeTool(): RegisteredAiTool<
           environmentIds: input.environmentIds,
           stateThresholds: input.stateThresholds,
           notificationPolicy: input.notificationPolicy,
+          recoverySeconds: input.recoverySeconds,
         });
         return { configuration };
       }

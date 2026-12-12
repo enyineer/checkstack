@@ -34,7 +34,7 @@ describe("resolver transport filtering", () => {
     // No transport given: no transport filtering (introspection / admin views).
     expect(resolver.resolveTools(principal)).toHaveLength(2);
 
-    const askOperator = registry.getTool("ai_askOperator") as RegisteredAiTool;
+    const askOperator = registry.findTool("ai_askOperator") as RegisteredAiTool;
     expect(
       resolver.isAllowed({ principal, tool: askOperator, transport: "mcp" }),
     ).toBe(false);

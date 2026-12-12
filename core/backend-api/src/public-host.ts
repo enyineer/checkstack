@@ -1,4 +1,3 @@
-import type { PluginMetadata } from "@checkstack/common";
 import { createExtensionPoint } from "./extension-point";
 
 /**
@@ -56,13 +55,14 @@ export interface PublicHostResolver {
  * never imports the contributing plugin.
  */
 export interface PublicHostResolverExtensionPoint {
-  registerResolver(
-    resolver: PublicHostResolver,
-    pluginMetadata: PluginMetadata,
-  ): void;
+  register(resolver: PublicHostResolver): void;
 }
 
+/**
+ * Register a resolver that maps a custom-domain Host header to a public
+ * surface (for example a status page).
+ */
 export const publicHostResolverExtensionPoint =
   createExtensionPoint<PublicHostResolverExtensionPoint>(
-    "core.publicHostResolver",
+    "core.publicHost",
   );

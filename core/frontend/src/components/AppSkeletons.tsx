@@ -33,30 +33,33 @@ export function PageSkeleton() {
  * mount. With the inlined bootstrap this is rarely reached on the admin origin
  * (config is read synchronously); it covers the dev server / a seeded
  * cross-origin baseUrl, where the runtime config is still fetched. Approximates
- * the header + sidebar + content so first paint looks like the app rather than
+ * the sidebar + top bar + content so first paint looks like the app rather than
  * a bare spinner.
  */
 export function ShellSkeleton() {
   return (
     <div
-      className="flex h-screen flex-col overflow-hidden bg-surface"
+      className="flex h-screen overflow-hidden bg-background"
       role="status"
       aria-busy="true"
       aria-label="Loading Checkstack"
     >
-      <div className="flex items-center gap-4 border-b border-border bg-surface-2 p-4">
-        <Skeleton className="h-7 w-7 rounded-md" />
-        <Skeleton className="h-5 w-28" />
-        <div className="ml-auto flex gap-2">
-          <Skeleton className="h-8 w-8 rounded-md" />
-          <Skeleton className="h-8 w-8 rounded-md" />
+      <div className="hidden w-56 shrink-0 flex-col gap-2 border-r border-border bg-surface p-3 md:flex">
+        <div className="mb-3 flex items-center gap-2">
+          <Skeleton className="h-6 w-6 rounded-md" />
+          <Skeleton className="h-5 w-24" />
         </div>
+        {Array.from({ length: 6 }).map((_, i) => (
+          <Skeleton key={i} className="h-8 w-full" />
+        ))}
       </div>
-      <div className="flex min-h-0 flex-1">
-        <div className="hidden w-60 shrink-0 flex-col gap-2 border-r border-border p-4 md:flex">
-          {Array.from({ length: 6 }).map((_, i) => (
-            <Skeleton key={i} className="h-8 w-full" />
-          ))}
+      <div className="flex min-w-0 flex-1 flex-col">
+        <div className="flex h-14 items-center gap-3 border-b border-border bg-surface px-4">
+          <Skeleton className="h-8 w-full max-w-md rounded-md" />
+          <div className="ml-auto flex gap-2">
+            <Skeleton className="h-8 w-8 rounded-md" />
+            <Skeleton className="h-8 w-8 rounded-md" />
+          </div>
         </div>
         <main className="flex-1 overflow-y-auto p-4 md:p-8">
           <div className="mx-auto w-full max-w-7xl">

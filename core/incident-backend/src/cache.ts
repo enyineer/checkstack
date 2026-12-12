@@ -12,47 +12,16 @@ import type { IncidentService } from "./service";
  */
 const INCIDENT_TTL_MS = 15_000;
 
-const LIST_PREFIX = "list:";
 const INCIDENT_PREFIX = "incident:";
 const SYSTEM_PREFIX = "system:";
 
 const incidentKey = (id: string): string => `${INCIDENT_PREFIX}${id}`;
 const systemKey = (systemId: string): string => `${SYSTEM_PREFIX}${systemId}`;
 
-/**
- * Stable JSON for filter shapes — sort keys so {a:1,b:2} and {b:2,a:1}
- * collapse to the same cache key. Filter shapes here are tiny (<10 fields)
- * so a recursive sort is cheap and the resulting key is human-readable.
- */
-function stableStringify(value: unknown): string {
-  if (value === null || typeof value !== "object") {
-    return JSON.stringify(value);
-  }
-  if (Array.isArray(value)) {
-    return `[${value.map((v) => stableStringify(v)).join(",")}]`;
-  }
-  const entries = Object.entries(value as Record<string, unknown>)
-    .filter(([, v]) => v !== undefined)
-    .toSorted(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
-  return `{${entries
-    .map(([k, v]) => `${JSON.stringify(k)}:${stableStringify(v)}`)
-    .join(",")}}`;
-}
-
-const listKey = (filters: unknown): string =>
-  `${LIST_PREFIX}${stableStringify(filters ?? {})}`;
-
-type ListResult = Awaited<ReturnType<IncidentService["listIncidents"]>>;
 type IncidentResult = Awaited<ReturnType<IncidentService["getIncident"]>>;
 type SystemResult = Awaited<ReturnType<IncidentService["getIncidentsForSystem"]>>;
 
 export interface IncidentCache {
-  /** Read-through cache for {@link IncidentService.listIncidents}. */
-  wrapList: (
-    filters: unknown,
-    loader: () => Promise<ListResult>,
-  ) => Promise<ListResult>;
-
   /** Read-through cache for {@link IncidentService.getIncident}. */
   wrapIncident: (
     id: string,
@@ -89,9 +58,16 @@ export interface IncidentCache {
 export function createIncidentCache({
   cacheManager,
   logger,
+  onLinksChanged,
 }: {
   cacheManager: CacheManager;
   logger: Logger;
+  /**
+   * Called after every incident mutation (which may add, change or remove an
+   * incident -> system link), so the team-access inheritance edge can drop what
+   * it derived from the links. Failures are logged, never thrown.
+   */
+  onLinksChanged?: () => Promise<void>;
 }): IncidentCache {
   const scope = createCachedScope({
     cacheManager,
@@ -103,7 +79,6 @@ export function createIncidentCache({
   });
 
   return {
-    wrapList: (filters, loader) => scope.wrap(listKey(filters), loader),
     wrapIncident: (id, loader) => scope.wrap(incidentKey(id), loader),
     wrapSystem: (systemId, loader) => scope.wrap(systemKey(systemId), loader),
 
@@ -113,15 +88,14 @@ export function createIncidentCache({
         ...systemIds.map((systemId) =>
           scope.invalidate(systemKey(systemId)),
         ),
-        scope.invalidatePrefix(LIST_PREFIX),
+        onLinksChanged?.().catch((error: unknown) => {
+          logger.warn(`incident link-change hook failed: ${String(error)}`);
+        }),
       ]);
     },
 
     invalidateSystem: async (systemId) => {
-      await Promise.all([
-        scope.invalidate(systemKey(systemId)),
-        scope.invalidatePrefix(LIST_PREFIX),
-      ]);
+      await scope.invalidate(systemKey(systemId));
     },
 
     scope,

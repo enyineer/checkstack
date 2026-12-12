@@ -1,9 +1,13 @@
+import { Versioned } from "@checkstack/backend-api";
 import { describe, test, expect } from "bun:test";
 import { z } from "zod";
 import type { PluginMetadata } from "@checkstack/common";
 import {
   createWidgetTypeRegistry,
-  type WidgetTypeDefinition,
+  defineWidgetType,
+  type WidgetResolveContext,
+  type WidgetTypeRegistration,
+  type WidgetTypeSpec,
 } from "./widget-registry";
 
 function meta(pluginId: string): PluginMetadata {
@@ -11,22 +15,31 @@ function meta(pluginId: string): PluginMetadata {
 }
 
 function def(
-  over: Partial<WidgetTypeDefinition> & { id: string },
-): WidgetTypeDefinition {
-  return {
+  over: Partial<
+    Pick<
+      WidgetTypeSpec<unknown, unknown>,
+      "label" | "category" | "binding" | "rendererRemote"
+    >
+  > & { id: string },
+): WidgetTypeRegistration {
+  return defineWidgetType({
     id: over.id,
-    displayName: over.displayName ?? over.id,
-    description: over.description ?? "",
+    label: over.label ?? over.id,
+    description: "",
     category: over.category ?? "Content",
     binding: over.binding ?? "none",
     rendererRemote: over.rendererRemote,
-    configSchema: over.configSchema ?? z.object({}),
-    dtoSchema: over.dtoSchema ?? z.object({}),
-    boundResources: over.boundResources ?? (() => []),
-    resolvePublic: over.resolvePublic ?? (async () => ({})),
-    assertBindingsReadable: over.assertBindingsReadable,
-  };
+    config: new Versioned({ version: 1, schema: z.object({}) }),
+    dtoSchema: z.object({}),
+    boundResources: () => [],
+    resolvePublic: async () => ({}),
+  });
 }
+
+const ctx: WidgetResolveContext = {
+  rpcClient: { forPlugin: () => ({}) as never },
+  cache: (_key, loader) => loader(),
+};
 
 describe("createWidgetTypeRegistry", () => {
   test("qualifies the widget id with the registering plugin id", () => {
@@ -65,10 +78,10 @@ describe("createWidgetTypeRegistry", () => {
 
   test("re-registering the same qualified id overwrites the prior definition", () => {
     const registry = createWidgetTypeRegistry();
-    registry.register(def({ id: "text", displayName: "Old" }), meta("statuspage"));
-    registry.register(def({ id: "text", displayName: "New" }), meta("statuspage"));
+    registry.register(def({ id: "text", label: "Old" }), meta("statuspage"));
+    registry.register(def({ id: "text", label: "New" }), meta("statuspage"));
 
-    expect(registry.get("statuspage.text")?.displayName).toBe("New");
+    expect(registry.get("statuspage.text")?.label).toBe("New");
     expect(registry.list()).toHaveLength(1);
   });
 
@@ -88,5 +101,92 @@ describe("createWidgetTypeRegistry", () => {
     expect(got?.category).toBe("Custom");
     expect(got?.binding).toBe("system");
     expect(got?.rendererRemote).toBe("@acme/widgets-frontend");
+  });
+});
+
+describe("defineWidgetType", () => {
+  const ConfigSchema = z.object({
+    systemId: z.string(),
+    days: z.number().default(30),
+  });
+  const DtoSchema = z.object({ label: z.string(), days: z.number() });
+
+  const typed = defineWidgetType({
+    id: "typed",
+    label: "Typed",
+    description: "",
+    category: "Status",
+    binding: "system",
+    config: new Versioned({ version: 1, schema: ConfigSchema }),
+    dtoSchema: DtoSchema,
+    boundResources: (config) => [
+      { resourceType: "catalog.system", resourceId: config.systemId },
+    ],
+    resolvePublic: async ({ config }) => ({
+      label: config.systemId,
+      days: config.days,
+    }),
+    resolveScopedSystems: async ({ config }) => new Set([config.systemId]),
+  });
+
+  test("handlers receive the parsed, defaulted config", async () => {
+    expect(await typed.resolvePublic({ config: { systemId: "s1" }, ctx })).toEqual(
+      { label: "s1", days: 30 },
+    );
+    expect(typed.boundResources({ systemId: "s1" })).toEqual([
+      { resourceType: "catalog.system", resourceId: "s1" },
+    ]);
+    expect(
+      await typed.resolveScopedSystems?.({ config: { systemId: "s2" }, ctx }),
+    ).toEqual(new Set(["s2"]));
+  });
+
+  test("a malformed stored config throws before the handler runs", async () => {
+    expect(() => typed.boundResources({ days: 1 })).toThrow();
+    expect(typed.resolvePublic({ config: { days: 1 }, ctx })).rejects.toThrow();
+  });
+
+  test("optional handlers stay absent when the spec omits them", () => {
+    expect(typed.resolveDetail).toBeUndefined();
+    expect(typed.assertBindingsReadable).toBeUndefined();
+  });
+
+  test("type level: a wrong shape does not compile", () => {
+    const base = {
+      id: "wrong",
+      label: "Wrong",
+      description: "",
+      category: "Status",
+      binding: "system" as const,
+      config: new Versioned({ version: 1, schema: ConfigSchema }),
+      dtoSchema: DtoSchema,
+    };
+    defineWidgetType({
+      ...base,
+      boundResources: () => [],
+      // @ts-expect-error resolvePublic must return the dtoSchema's shape
+      resolvePublic: async () => ({ label: "x" }),
+    });
+    defineWidgetType({
+      ...base,
+      // @ts-expect-error the config has no `groupId` field
+      boundResources: (config) => [{ resourceType: "catalog.group", resourceId: config.groupId }],
+      resolvePublic: async ({ config }) => ({ label: config.systemId, days: config.days }),
+    });
+    const registry = createWidgetTypeRegistry();
+    const handWritten = {
+      id: "hand",
+      label: "Hand",
+      description: "",
+      category: "Status",
+      binding: "none" as const,
+      config: new Versioned({ version: 1, schema: z.unknown() }),
+      dtoSchema: z.unknown(),
+      boundResources: () => [],
+      resolvePublic: async () => ({}),
+    };
+    // @ts-expect-error the registry only takes widgets built by defineWidgetType
+    registry.register(handWritten, meta("test"));
+    expect(true).toBe(true);
   });
 });

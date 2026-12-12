@@ -1,3 +1,4 @@
+import { mintToolName } from "@checkstack/common";
 import { describe, expect, test } from "bun:test";
 import { z } from "zod";
 import { definePluginMetadata } from "@checkstack/common";
@@ -25,43 +26,34 @@ function handAuthoredTool(): RegisteredAiTool {
 describe("createRegistryExtensionPoints (end-to-end registration)", () => {
   test("registerTool qualifies an unqualified name, registered provider-safe", () => {
     const registry = createAiToolRegistry();
-    const { toolExtensionPoint } = createRegistryExtensionPoints({ registry });
+    const { toolExtensionPoint: createTool } = createRegistryExtensionPoints({ registry });
 
-    toolExtensionPoint.registerTool(
-      handAuthoredTool(),
-      definePluginMetadata({ pluginId: "automation" }),
-    );
+    createTool({ plugin: definePluginMetadata({ pluginId: "automation" }) }).register(handAuthoredTool());
 
     // Qualified to `automation.propose`, then normalized to the provider-safe
     // name set (the "." the provider rejects becomes "_").
-    expect(registry.hasTool("automation_propose")).toBe(true);
-    expect(registry.getTool("automation_propose")?.effect).toBe("mutate");
+    expect(registry.hasTool(mintToolName("automation_propose"))).toBe(true);
+    expect(registry.findTool("automation_propose")?.effect).toBe("mutate");
     // The dotted form is NOT a key (the provider would never send it).
-    expect(registry.hasTool("automation.propose")).toBe(false);
+    expect(registry.hasTool(mintToolName("automation.propose"))).toBe(false);
   });
 
   test("registerTool leaves an already-qualified name unchanged (modulo sanitization)", () => {
     const registry = createAiToolRegistry();
-    const { toolExtensionPoint } = createRegistryExtensionPoints({ registry });
+    const { toolExtensionPoint: createTool } = createRegistryExtensionPoints({ registry });
 
-    toolExtensionPoint.registerTool(
-      { ...handAuthoredTool(), name: "automation.propose" },
-      definePluginMetadata({ pluginId: "different" }),
-    );
+    createTool({ plugin: definePluginMetadata({ pluginId: "different" }) }).register({ ...handAuthoredTool(), name: "automation.propose" });
 
-    expect(registry.hasTool("automation_propose")).toBe(true);
-    expect(registry.hasTool("different_automation_propose")).toBe(false);
+    expect(registry.hasTool(mintToolName("automation_propose"))).toBe(true);
+    expect(registry.hasTool(mintToolName("different_automation_propose"))).toBe(false);
   });
 
   // Belt-and-suspenders: every registered tool carries a VALID effect. The
   // permission-mode gating keys on it.
   test("every registered tool has a valid effect", () => {
     const registry = createAiToolRegistry();
-    const { toolExtensionPoint } = createRegistryExtensionPoints({ registry });
-    toolExtensionPoint.registerTool(
-      handAuthoredTool(),
-      definePluginMetadata({ pluginId: "automation" }),
-    );
+    const { toolExtensionPoint: createTool } = createRegistryExtensionPoints({ registry });
+    createTool({ plugin: definePluginMetadata({ pluginId: "automation" }) }).register(handAuthoredTool());
     for (const tool of registry.getTools()) {
       expect(AiToolEffectSchema.safeParse(tool.effect).success).toBe(true);
     }
@@ -71,12 +63,9 @@ describe("createRegistryExtensionPoints (end-to-end registration)", () => {
 describe("createGuidanceExtensionPoint", () => {
   test("qualifies an unqualified section id with the contributing plugin", () => {
     const guidance = createGuidanceRegistry({ resolveName: (name) => name });
-    const point = createGuidanceExtensionPoint({ guidance });
+    const createPoint = createGuidanceExtensionPoint({ guidance });
 
-    point.contribute(
-      { id: "onboarding", title: "Onboarding", body: "text", tools: [] },
-      definePluginMetadata({ pluginId: "healthcheck" }),
-    );
+    createPoint({ plugin: definePluginMetadata({ pluginId: "healthcheck" }) }).register({ id: "onboarding", title: "Onboarding", body: "text", tools: [] });
 
     expect(guidance.getSections().map((s) => s.id)).toEqual([
       "healthcheck.onboarding",

@@ -1,444 +1,169 @@
 ---
-title: "Integration Providers"
-description: "This guide explains how to create custom integration providers that deliver platform events to external systems."
+title: "Integration providers"
+description: "Create an integration provider: a connection schema, a connection test and option resolvers that automation actions use."
 ---
 
-This guide explains how to create custom integration providers that deliver platform events to external systems.
+An **integration provider** describes one kind of external system (Jira, Microsoft Teams, Webex, ...). It owns the connection schema that operators fill in under **Settings > Organization > Integrations**, an optional connection test, and optional option resolvers for cascading dropdowns. A provider does not send anything itself: the automation actions of the same plugin read a connection and call the external system (see [Integration system](/checkstack/developer-guide/backend/integrations/system/)).
 
-## Overview
+## Provider interface
 
-An **integration provider** is a plugin that handles event delivery to a specific external system. Examples include:
+The interface lives in [`core/integration-backend/src/provider-types.ts`](https://github.com/enyineer/checkstack/blob/main/core/integration-backend/src/provider-types.ts):
 
-- **Webhook**: Generic HTTP POST to any endpoint
-- **Slack**: Posts messages to Slack channels
-- **Jira**: Creates or updates Jira issues
-- **PagerDuty**: Triggers alerts in PagerDuty
+```ts
+interface IntegrationProvider<TConnection = undefined>
+  extends Omit<RegistryDefinition<TConnection>, "config"> {
+  // From RegistryDefinition: id, label, description?, icon?
 
-## Provider Interface
+  /** Site-wide connection config (schema, version, migrations). */
+  config?: Versioned<TConnection>;
 
-```typescript
-interface IntegrationProvider<TConfig, TConnection = undefined> {
-  /** Local identifier, namespaced on registration */
-  id: string;
-  
-  /** Display name for UI */
-  displayName: string;
-  
-  /** Description of what this provider does */
-  description?: string;
-  
-  /** Lucide icon name for UI */
-  icon?: string;
-  
-  /** Per-subscription configuration schema */
-  config: Versioned<TConfig>;
-  
-  /** Optional site-wide connection schema (for shared credentials) */
-  connectionSchema?: Versioned<TConnection>;
-  
-  /** Events this provider can handle (undefined = all) */
-  supportedEvents?: string[];
-  
-  /** Optional documentation for users */
+  /** Setup help shown on the provider's connections page. */
   documentation?: ProviderDocumentation;
-  
-  /** Deliver an event to the external system */
-  deliver(context: IntegrationDeliveryContext<TConfig>): Promise<IntegrationDeliveryResult>;
-  
-  /** Optional: Test the provider configuration */
-  testConnection?(config: TConfig): Promise<TestConnectionResult>;
-  
-  /** Optional: Fetch dynamic options for cascading dropdowns */
-  getConnectionOptions?(params: GetConnectionOptionsParams): Promise<ConnectionOption[]>;
+
+  /** Called when an operator clicks "Test connection". */
+  testConnection?(config: TConnection): Promise<TestConnectionResult>;
+
+  /** Options for `x-options-resolver` fields in action config forms. */
+  getConnectionOptions?(
+    params: GetConnectionOptionsParams<TConnection>,
+  ): Promise<ConnectionOption[]>;
+}
+
+interface TestConnectionResult {
+  success: boolean;
+  message?: string;
+}
+
+interface ProviderDocumentation {
+  setupGuide?: string; // markdown
+  examplePayload?: string; // JSON string
+  headers?: Array<{ name: string; description: string }>;
+  externalDocsUrl?: string;
+}
+
+interface ConnectionOption {
+  value: string;
+  label: string;
+  description?: string;
 }
 ```
 
-## Creating a Provider Plugin
+The `id` is local; the registry namespaces it to `{pluginId}.{id}` (the provider's qualified id).
 
-### 1. Create the Plugin Package
+## Creating a provider plugin
 
-```bash
-mkdir -p plugins/integration-myservice-backend/src
-```
+### Define the connection schema
 
-**package.json**:
-```json
-{
-  "name": "@checkstack/integration-myservice-backend",
-  "version": "0.0.1",
-  "type": "module",
-  "main": "src/index.ts",
-  "dependencies": {
-    "@checkstack/backend-api": "workspace:*",
-    "@checkstack/integration-backend": "workspace:*",
-    "@checkstack/integration-common": "workspace:*",
-    "@checkstack/common": "workspace:*",
-    "zod": "^4.2.1"
-  }
-}
-```
+Use zod with the config helpers from `@checkstack/backend-api`. Credential fields MUST use `secret({ id })`: a provider's `config` is boot-validated, and a secret field without a stable `id` fails registration. The value is stored through the secrets service and never returned by the read procedures.
 
-### 2. Define the Configuration Schema
-
-Use Zod to define the provider's configuration. Use `configString({ "x-secret": true })` for sensitive fields:
-
-```typescript
+```ts
 // src/provider.ts
 import { z } from "zod";
-import { Versioned, configString, configNumber } from "@checkstack/backend-api";
+import { configString, secret } from "@checkstack/backend-api";
 
-export const myServiceConfigSchemaV1 = z.object({
-  // Required fields
-  apiEndpoint: configString({}).url().describe("Service API endpoint"),
-  
-  // Secret fields (encrypted at rest)
-  apiKey: configString({ "x-secret": true }).describe("API Key for authentication"),
-  
-  // Optional fields with defaults
-  timeout: configNumber({})
-    .min(1_000)
-    .max(60_000)
-    .default(10_000)
-    .describe("Request timeout in milliseconds"),
-  
-  // Enum fields
-  priority: z.enum(["low", "medium", "high"])
-    .default("medium")
-    .describe("Alert priority level"),
+export const MyServiceConnectionConfigSchema = z.object({
+  baseUrl: configString({}).url().max(2048).describe("Service API URL"),
+  email: configString({}).email().max(320).describe("User email"),
+  apiToken: secret({ id: "apiToken" }).max(4096).describe("API token"),
 });
 
-export type MyServiceConfig = z.infer<typeof myServiceConfigSchemaV1>;
+export type MyServiceConnectionConfig = z.infer<
+  typeof MyServiceConnectionConfigSchema
+>;
 ```
 
-### 3. Implement the Provider
+### Implement the provider
 
-```typescript
+```ts
 // src/provider.ts (continued)
+import { Versioned } from "@checkstack/backend-api";
+import { extractErrorMessage } from "@checkstack/common";
 import type {
   IntegrationProvider,
-  IntegrationDeliveryContext,
-  IntegrationDeliveryResult,
   TestConnectionResult,
 } from "@checkstack/integration-backend";
 
-export const myServiceProvider: IntegrationProvider<MyServiceConfig> = {
-  id: "myservice",
-  displayName: "My Service",
-  description: "Deliver events to My Service",
-  icon: "Bell", // Lucide icon name
+export const MYSERVICE_PROVIDER_LOCAL_ID = "myservice";
+
+export const myServiceProvider: IntegrationProvider<MyServiceConnectionConfig> = {
+  id: MYSERVICE_PROVIDER_LOCAL_ID,
+  label: "My service",
+  description: "Create tickets in My Service",
+  icon: "Ticket",
 
   config: new Versioned({
     version: 1,
-    schema: myServiceConfigSchemaV1,
+    schema: MyServiceConnectionConfigSchema,
   }),
 
-  // Optional: Limit which events this provider accepts
-  // supportedEvents: ["incident.created", "incident.resolved"],
-
-  async deliver(
-    context: IntegrationDeliveryContext<MyServiceConfig>
-  ): Promise<IntegrationDeliveryResult> {
-    const { event, subscription, providerConfig, logger } = context;
-
-    try {
-      logger.debug(`Delivering to My Service: ${event.eventId}`);
-
-      // Make the API call
-      const response = await fetch(providerConfig.apiEndpoint, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "Authorization": `Bearer ${providerConfig.apiKey}`,
-        },
-        body: JSON.stringify({
-          event_type: event.eventId,
-          timestamp: event.timestamp,
-          delivery_id: event.deliveryId,
-          subscription_name: subscription.name,
-          data: event.payload,
-        }),
-        signal: AbortSignal.timeout(providerConfig.timeout),
-      });
-
-      if (!response.ok) {
-        const errorText = await response.text();
-        return {
-          success: false,
-          error: `HTTP ${response.status}: ${errorText.slice(0, 200)}`,
-          // Optionally request retry after delay
-          retryAfterMs: response.status === 429 ? 60_000 : undefined,
-        };
-      }
-
-      // Parse response to get external ID if available
-      const json = await response.json();
-      
-      return {
-        success: true,
-        externalId: json.id, // ID from external system
-      };
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      logger.error(`Delivery failed: ${message}`);
-
-      // Network errors should trigger retry
-      if (message.includes("timeout") || message.includes("ECONNREFUSED")) {
-        return {
-          success: false,
-          error: message,
-          retryAfterMs: 30_000,
-        };
-      }
-
-      return {
-        success: false,
-        error: message,
-      };
-    }
+  documentation: {
+    setupGuide: "Create an API token under **Profile > Tokens** and paste it here.",
+    externalDocsUrl: "https://docs.example.com/api",
   },
 
-  // Optional: Test connection functionality
-  async testConnection(config: MyServiceConfig): Promise<TestConnectionResult> {
+  async testConnection(config): Promise<TestConnectionResult> {
     try {
-      const response = await fetch(`${config.apiEndpoint}/health`, {
-        method: "GET",
-        headers: {
-          "Authorization": `Bearer ${config.apiKey}`,
-        },
+      const response = await fetch(`${config.baseUrl}/health`, {
+        headers: { Authorization: `Bearer ${config.apiToken}` },
         signal: AbortSignal.timeout(5_000),
       });
-
-      if (response.ok) {
-        return { success: true, message: "Connection successful" };
-      }
-
-      return {
-        success: false,
-        message: `Server returned ${response.status}`,
-      };
+      return response.ok
+        ? { success: true, message: "Connection successful" }
+        : { success: false, message: `Server returned ${response.status}` };
     } catch (error) {
-      return {
-        success: false,
-        message: error instanceof Error ? error.message : "Connection failed",
-      };
+      return { success: false, message: extractErrorMessage(error) };
     }
   },
 };
 ```
 
-### 4. Register the Provider
+Export ONE provider object and reuse it everywhere: connection reads pass this same object (see [Reading a connection from an action](#reading-a-connection-from-an-action)).
 
-```typescript
+### Register the provider
+
+Register it from `init` through `integrationProviderExtensionPoint`, next to the automation actions that use it:
+
+```ts
 // src/index.ts
-import { createBackendPlugin, coreServices } from "@checkstack/backend-api";
+import { createBackendPlugin } from "@checkstack/backend-api";
 import { integrationProviderExtensionPoint } from "@checkstack/integration-backend";
-import { definePluginMetadata } from "@checkstack/common";
+import { automationActionExtensionPoint } from "@checkstack/automation-backend";
+import { pluginMetadata } from "@checkstack/integration-myservice-common";
 import { myServiceProvider } from "./provider";
-
-const pluginMetadata = definePluginMetadata({
-  pluginId: "integration-myservice",
-});
+import { createMyServiceActions } from "./automations";
 
 export default createBackendPlugin({
   metadata: pluginMetadata,
-
   register(env) {
     env.registerInit({
-      deps: {
-        logger: coreServices.logger,
-      },
-      init: async ({ logger }) => {
-        logger.debug("Registering My Service Integration Provider...");
+      deps: {},
+      init: async () => {
+        env
+          .getExtensionPoint(integrationProviderExtensionPoint)
+          .register(myServiceProvider);
 
-        // Get the integration provider extension point
-        const extensionPoint = env.getExtensionPoint(
-          integrationProviderExtensionPoint
-        );
-
-        // Register the provider
-        extensionPoint.addProvider(myServiceProvider, pluginMetadata);
-
-        logger.debug("My Service Integration Provider registered.");
+        const actions = env.getExtensionPoint(automationActionExtensionPoint);
+        for (const action of createMyServiceActions()) {
+          actions.register(action);
+        }
       },
     });
   },
 });
 ```
 
-## Delivery Context
+The extension point erases each provider at the registry boundary with `defineIntegrationProvider`, which wraps `testConnection` and `getConnectionOptions` so they receive configs parsed through the provider's schema. Call `defineIntegrationProvider` yourself only to register into a registry directly in a test.
 
-The `deliver()` method receives a context object with:
+## Dynamic options for action config forms
 
-```typescript
-interface IntegrationDeliveryContext<TConfig> {
-  event: {
-    eventId: string;      // Fully qualified: "incident.incident.created"
-    payload: Record<string, unknown>;  // Event data
-    timestamp: string;    // ISO timestamp
-    deliveryId: string;   // Unique delivery attempt ID
-  };
-  subscription: {
-    id: string;           // Subscription ID
-    name: string;         // User-defined name
-  };
-  providerConfig: TConfig;  // Configuration for this subscription
-  logger: IntegrationLogger;  // Scoped logger for tracing
-}
-```
+Action config fields can fetch their options from the external system through the provider.
 
-## Delivery Result
+### Declaring resolver fields
 
-Return a result indicating success or failure:
+Use `configString()` with `x-options-resolver` metadata in the ACTION's config schema:
 
-```typescript
-interface IntegrationDeliveryResult {
-  success: boolean;
-  
-  /** External ID from target system (e.g., Jira issue key) */
-  externalId?: string;
-  
-  /** Error message if failed */
-  error?: string;
-  
-  /** Request retry after this delay (triggers re-queue) */
-  retryAfterMs?: number;
-}
-```
-
-## Retry Behavior
-
-- Return `retryAfterMs` to request a retry after the specified delay
-- The delivery coordinator uses exponential backoff: 1min, 5min, 15min
-- Maximum 3 retry attempts before marking as permanently failed
-- Network errors (timeout, connection refused) automatically trigger retry
-
-## Best Practices
-
-1. **Use `configString({ "x-secret": true })` for sensitive config**: API keys, tokens, passwords
-2. **Set reasonable timeouts**: Default 10 seconds, allow user configuration
-3. **Parse error responses**: Include meaningful error messages for debugging
-4. **Implement `testConnection`**: Helps users validate their configuration
-5. **Log at appropriate levels**: Use `debug` for success, `error` for failures
-6. **Handle rate limiting**: Check for 429 responses and respect Retry-After headers
-7. **Return external IDs**: Helps users correlate platform events with external records
-
-## Example: Slack Provider
-
-```typescript
-export const slackProvider: IntegrationProvider<SlackConfig> = {
-  id: "slack",
-  displayName: "Slack",
-  description: "Post messages to Slack channels",
-  icon: "MessageSquare",
-
-  config: new Versioned({
-    version: 1,
-    schema: z.object({
-      webhookUrl: configString({ "x-secret": true }).describe("Slack Incoming Webhook URL"),
-      channel: configString({}).optional().describe("Override channel (optional)"),
-      username: configString({}).default("Checkstack").describe("Bot username"),
-      iconEmoji: configString({}).default(":robot_face:").describe("Bot icon emoji"),
-    }),
-  }),
-
-  async deliver(context) {
-    const { event, providerConfig } = context;
-    
-    const response = await fetch(providerConfig.webhookUrl, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        channel: providerConfig.channel,
-        username: providerConfig.username,
-        icon_emoji: providerConfig.iconEmoji,
-        text: `*${event.eventId}*\n${JSON.stringify(event.payload, null, 2)}`,
-      }),
-    });
-
-    if (!response.ok) {
-      return { success: false, error: await response.text() };
-    }
-
-    return { success: true };
-  },
-};
-```
-
-## Testing Providers
-
-Use Bun's test framework with mocked fetch:
-
-```typescript
-import { describe, it, expect, spyOn } from "bun:test";
-import { myServiceProvider } from "./provider";
-
-describe("MyServiceProvider", () => {
-  it("delivers events successfully", async () => {
-    const mockFetch = spyOn(globalThis, "fetch").mockImplementation(
-      async () => new Response(JSON.stringify({ id: "ext-123" }), { status: 200 })
-    );
-
-    try {
-      const result = await myServiceProvider.deliver({
-        event: {
-          eventId: "test.event",
-          payload: { key: "value" },
-          timestamp: new Date().toISOString(),
-          deliveryId: "del-1",
-        },
-        subscription: { id: "sub-1", name: "Test" },
-        providerConfig: {
-          apiEndpoint: "https://api.example.com",
-          apiKey: "secret",
-          timeout: 10_000,
-          priority: "medium",
-        },
-        logger: { debug: () => {}, error: () => {} },
-      });
-
-      expect(result.success).toBe(true);
-      expect(result.externalId).toBe("ext-123");
-    } finally {
-      mockFetch.mockRestore();
-    }
-  });
-});
-```
-
-## Connection-Based Providers with Dynamic Options
-
-Some integrations (like Jira, Slack, GitHub) require pre-configured connections with credentials, and configuration fields that need to dynamically fetch options from the external API.
-
-### Connection Schema
-
-Define a connection schema for storing API credentials. Credential fields ride
-the config-secret extraction channel, so they MUST use `configSecret({ id })`
-(not `configString({ "x-secret": true })`) - a provider's `connectionSchema` is
-boot-validated and an `x-secret` field without a stable `id` fails registration:
-
-```typescript
-import { z } from "zod";
-import { configString, configSecret } from "@checkstack/backend-api";
-
-export const MyServiceConnectionConfigSchema = z.object({
-  baseUrl: configString({}).url().describe("Service API URL"),
-  email: configString({}).email().describe("User email"),
-  // Extraction-channel credential: keyed by the stable id, never stored inline.
-  apiToken: configSecret({ id: "apiToken" }).describe("API token"),
-});
-
-export type MyServiceConnectionConfig = z.infer<typeof MyServiceConnectionConfigSchema>;
-```
-
-### Provider Config with Dynamic Options
-
-Use `configString()` with metadata for fields that need to fetch options from the external API:
-
-```typescript
-// Define resolver names as constants. `CONNECTION_OPTIONS` drives the
-// connection picker itself; the automation editor resolves it via
-// `listConnections` (no connection is selected yet) rather than
-// `getConnectionOptions`.
+```ts
+// Resolver names as constants, shared by the schema and the provider.
 export const RESOLVERS = {
   CONNECTION_OPTIONS: "connectionOptions",
   PROJECT_OPTIONS: "projectOptions",
@@ -446,218 +171,182 @@ export const RESOLVERS = {
   FIELD_OPTIONS: "fieldOptions",
 } as const;
 
-export const MyServiceProviderConfigSchema = z.object({
-  // Connection picker. Use `x-options-resolver: CONNECTION_OPTIONS` so the
-  // automation editor renders a dropdown of the provider's connections.
-  // (Use `x-hidden` only when the connection is auto-populated elsewhere.)
+export const createTicketConfigSchema = z.object({
+  // Connection picker: the editor lists the provider's connections.
   connectionId: configString({
     "x-options-resolver": RESOLVERS.CONNECTION_OPTIONS,
   }).describe("Connection"),
-  
-  // Static options from backend
+
   projectKey: configString({
     "x-options-resolver": RESOLVERS.PROJECT_OPTIONS,
+    "x-depends-on": ["connectionId"],
   }).describe("Project"),
-  
-  // Dependent options (refetch when projectKey changes)
+
+  // Refetched when projectKey changes.
   issueTypeId: configString({
     "x-options-resolver": RESOLVERS.ISSUE_TYPE_OPTIONS,
-    "x-depends-on": ["projectKey"],
+    "x-depends-on": ["connectionId", "projectKey"],
   }).describe("Issue type"),
-  
-  // Searchable dropdown for many options
+
+  // Searchable dropdown for long option lists.
   fieldKey: configString({
     "x-options-resolver": RESOLVERS.FIELD_OPTIONS,
-    "x-depends-on": ["projectKey", "issueTypeId"],
+    "x-depends-on": ["connectionId", "projectKey", "issueTypeId"],
     "x-searchable": true,
   }).describe("Field"),
 });
 ```
 
-### Implementing getConnectionOptions
+- `x-depends-on` lists the fields whose change refetches the options; other form changes do not trigger a call.
+- `x-searchable: true` renders a search input inside the dropdown panel.
 
-The provider must implement `getConnectionOptions()` to handle option resolver calls:
+### Implementing `getConnectionOptions`
 
-```typescript
+```ts
 import type {
-  IntegrationProvider,
   ConnectionOption,
   GetConnectionOptionsParams,
 } from "@checkstack/integration-backend";
 
-export const myServiceProvider: IntegrationProvider<MyServiceConfig> = {
-  id: "myservice",
-  displayName: "My Service",
-  
-  // Connection schema for storing credentials
-  connectionSchema: new Versioned({
-    version: 1,
-    schema: MyServiceConnectionConfigSchema,
-  }),
-  
-  // Provider config uses dynamic options
-  config: new Versioned({
-    version: 1,
-    schema: MyServiceProviderConfigSchema,
-  }),
+// Inside the myServiceProvider object:
+async getConnectionOptions(
+  params: GetConnectionOptionsParams<MyServiceConnectionConfig>,
+): Promise<ConnectionOption[]> {
+  const { connectionId, resolverName, context, getConnectionWithCredentials, logger } =
+    params;
 
-  /**
-   * Fetch dynamic options for resolver fields.
-   * Called by the frontend when a field with optionsResolver needs options.
-   */
-  async getConnectionOptions(
-    params: GetConnectionOptionsParams
-  ): Promise<ConnectionOption[]> {
-    const {
-      connectionId,
-      resolverName,
-      context, // Current form values
-      getConnectionWithCredentials,
-      logger,
-    } = params;
+  // A connection of THIS provider, its config parsed through the connection
+  // schema and typed from it. `undefined` when the id is unknown or belongs
+  // to another provider.
+  const connection = await getConnectionWithCredentials(connectionId);
+  if (!connection) {
+    return [];
+  }
 
-    // Get the connection with credentials
-    const connection = await getConnectionWithCredentials(connectionId);
-    if (!connection) {
-      return [];
+  const client = createMyServiceClient({ config: connection.config });
+
+  switch (resolverName) {
+    case RESOLVERS.PROJECT_OPTIONS: {
+      const projects = await client.getProjects();
+      return projects.map((p) => ({ value: p.key, label: `${p.name} (${p.key})` }));
     }
-
-    const config = connection.config as MyServiceConnectionConfig;
-    const client = createApiClient(config, logger);
-
-    try {
-      switch (resolverName) {
-        case RESOLVERS.PROJECT_OPTIONS: {
-          const projects = await client.getProjects();
-          return projects.map((p) => ({
-            value: p.key,
-            label: `${p.name} (${p.key})`,
-          }));
-        }
-
-        case RESOLVERS.ISSUE_TYPE_OPTIONS: {
-          // Access dependent field from context
-          const projectKey = context?.projectKey as string | undefined;
-          if (!projectKey) {
-            return [];
-          }
-          const issueTypes = await client.getIssueTypes(projectKey);
-          return issueTypes.map((t) => ({
-            value: t.id,
-            label: t.name,
-          }));
-        }
-
-        case RESOLVERS.FIELD_OPTIONS: {
-          const projectKey = context?.projectKey as string | undefined;
-          const issueTypeId = context?.issueTypeId as string | undefined;
-          if (!projectKey || !issueTypeId) {
-            return [];
-          }
-          const fields = await client.getFields(projectKey, issueTypeId);
-          return fields.map((f) => ({
-            value: f.key,
-            label: `${f.name}${f.required ? " *" : ""}`,
-          }));
-        }
-
-        default:
-          logger.error(`Unknown resolver: ${resolverName}`);
-          return [];
+    case RESOLVERS.ISSUE_TYPE_OPTIONS: {
+      const projectKey = context.projectKey;
+      if (typeof projectKey !== "string" || projectKey.length === 0) {
+        return [];
       }
-    } catch (error) {
-      logger.error("Failed to get options", error);
+      const issueTypes = await client.getIssueTypes({ projectKey });
+      return issueTypes.map((t) => ({ value: t.id, label: t.name }));
+    }
+    default: {
+      logger.warn(`Unknown resolver: ${resolverName}`);
       return [];
     }
-  },
-
-  // ... deliver() implementation
-};
+  }
+},
 ```
 
-### How Dynamic Options Flow Works
+`createMyServiceClient` stands for your own API client module (Jira's is [`jira-client.ts`](https://github.com/enyineer/checkstack/blob/main/plugins/integration-jira-backend/src/jira-client.ts)).
 
-1. **Frontend renders form** with `optionsResolver` fields
-2. **DynamicForm detects** `x-options-resolver` metadata in JSON Schema
-3. **Frontend calls** `getConnectionOptions` RPC with resolver name and current form values
-4. **Backend routes** the call to the provider's `getConnectionOptions` method
-5. **Provider fetches** options from external API using connection credentials
-6. **Options returned** to frontend and rendered in dropdown
+### How the editor resolves options
 
-### Connection picker in automation actions
+An action opts into the connection picker by setting `connectionProviderId` to the provider's qualified id:
 
-Automation actions that act through a connection (Jira, Teams, Webex)
-opt into a connection picker plus cascading dropdowns by setting one
-field on their `ActionDefinition`:
-
-```typescript
+```ts
+import { defineAction } from "@checkstack/automation-backend";
+import { Versioned } from "@checkstack/backend-api";
 import { pluginMetadata } from "@checkstack/integration-myservice-common";
 
-// Derive the qualified provider id from the plugin's own metadata, never
-// a hardcoded string, so it tracks the plugin id and matches the
-// `qualifiedId` the integration provider registry assigns.
-export const MYSERVICE_PROVIDER_LOCAL_ID = "myservice";
-export const MYSERVICE_PROVIDER_QUALIFIED_ID = `${pluginMetadata.pluginId}.${MYSERVICE_PROVIDER_LOCAL_ID}`;
+// Derived from the plugin's own metadata, so it matches the `qualifiedId`
+// the provider registry assigns.
+export const MYSERVICE_PROVIDER_QUALIFIED_ID =
+  `${pluginMetadata.pluginId}.${MYSERVICE_PROVIDER_LOCAL_ID}` as const;
 
-const postMessage: ActionDefinition<Config, Artifact> = {
-  id: "post_message",
-  displayName: "Post Message",
-  // Tells the automation editor which provider backs this action's
-  // `x-options-resolver` dropdowns.
+const createTicket = defineAction({
+  id: "create_ticket",
+  label: "Create ticket",
   connectionProviderId: MYSERVICE_PROVIDER_QUALIFIED_ID,
-  config: new Versioned({ version: 1, schema: postMessageConfigSchema }),
-  // ...
-};
+  config: new Versioned({ version: 1, schema: createTicketConfigSchema }),
+  // execute, dryRun, ...
+});
 ```
 
-The action's `connectionId` field uses
-`x-options-resolver: CONNECTION_OPTIONS` (the `"connectionOptions"`
-resolver name), and dependent fields list `connectionId` in their
-`x-depends-on` so they refetch when the chosen connection changes.
+The automation editor's bridge (`useConnectionOptionResolvers`) then resolves the fields for that provider:
 
-The automation editor's bridge
-(`useConnectionOptionResolvers`) then resolves these for the action's
-`connectionProviderId`:
+- the `connectionOptions` resolver lists the provider's connections via the `listConnections` procedure (no connection is selected yet);
+- every other resolver name goes to the `getConnectionOptions` procedure for the selected `connectionId`, with the live form values as `context`, and the backend forwards it to the provider's `getConnectionOptions`.
 
-- the `connectionOptions` resolver lists the provider's connections via
-  the `listConnections` RPC (no connection is selected yet);
-- every other resolver name is forwarded to `getConnectionOptions` for
-  the selected `connectionId`, passing the live form values as `context`.
+## Reading a connection from an action
 
-Operators create the connections the picker lists under
-**Integrations** in the user menu.
+An action reads its connection with `connectionStore.getConnectionForProvider`. Pass the SAME provider object you registered: the store finds the registered provider by identity, checks that the connection belongs to it, and parses the stored config through the provider's versioned schema. The config type is inferred from that schema, so reading a field the schema does not declare is a compile error.
 
-### Dependency Tracking
+```ts
+import { connectionStoreRef } from "@checkstack/integration-backend";
+import { myServiceProvider } from "./provider";
 
-The `dependsOn` option enables smart refetching:
-
-```typescript
-issueTypeId: configString({
-  "x-options-resolver": "issueTypeOptions",
-  "x-depends-on": ["projectKey"], // Only refetch when projectKey changes
-})
+// Inside defineAction({ ... }):
+execute: async ({ config, getService }) => {
+  const connectionStore = await getService(connectionStoreRef);
+  const connection = await connectionStore.getConnectionForProvider({
+    provider: myServiceProvider,
+    connectionId: config.connectionId,
+  });
+  if (!connection) {
+    return { success: false, error: `Connection not found: ${config.connectionId}` };
+  }
+  // connection.config: MyServiceConnectionConfig, parsed, credentials resolved
+  return createTicket({ config: connection.config, projectKey: config.projectKey });
+},
 ```
 
-- Options are **only refetched** when a dependent field value changes
-- Other form changes do **not** trigger unnecessary API calls
-- This is implemented using React refs to avoid adding formValues to useEffect dependencies
+Resolve `connectionStoreRef` inside `execute` (and `dryRun`) rather than at registration: integration-backend registers that service in its own `init`, so your plugin's `init` cannot depend on it.
 
-### Searchable Dropdowns
+> [!IMPORTANT]
+> Never cast `connection.config` to a hand-written type. A stored config that no longer matches the schema throws `ConnectionConfigInvalidError` (field paths only, never values) instead of reaching your code malformed. `getConnectionWithCredentials` on the store is for platform code that handles every provider generically (masking, secret reporting).
 
-For fields with many options, enable searchable:
+## Best practices
 
-```typescript
-fieldKey: configString({
-  "x-options-resolver": "fieldOptions",
-  "x-searchable": true, // Enables search inside dropdown
-})
+1. Use `secret({ id })` for every credential: API keys, tokens, passwords.
+2. Bound every string field (`.max(...)`) so a stored config cannot grow without limit.
+3. Implement `testConnection` so operators can validate a connection before an automation depends on it.
+4. Return `[]` from `getConnectionOptions` when a dependent field is not filled in yet, instead of throwing.
+5. Evolve the connection schema with a new `Versioned` version and a `migrationChain`; never change a released version in place.
+
+## Testing providers
+
+Test `testConnection` and `getConnectionOptions` directly with a mocked `fetch`:
+
+```ts
+import { describe, it, expect, spyOn } from "bun:test";
+import { myServiceProvider } from "./provider";
+
+describe("myServiceProvider.testConnection", () => {
+  it("reports success for a healthy endpoint", async () => {
+    const mockFetch = spyOn(globalThis, "fetch").mockImplementation(
+      async () => new Response("ok", { status: 200 }),
+    );
+    try {
+      const result = await myServiceProvider.testConnection?.({
+        baseUrl: "https://api.example.com",
+        email: "ops@example.com",
+        apiToken: "token",
+      });
+      expect(result?.success).toBe(true);
+    } finally {
+      mockFetch.mockRestore();
+    }
+  });
+});
 ```
 
-This renders a dropdown with a search input inside the dropdown panel, allowing users to filter options by typing.
+## Reference implementation
 
-### Reference Implementation
+The Jira plugin is a complete provider with connection migrations, a connection test and cascading option resolvers:
 
-See the Jira integration provider for a complete example:
-- [`integration-jira-backend/src/provider.ts`](/plugins/integration-jira-backend/src/provider.ts) - Full provider with `getConnectionOptions`
-- [`integration-jira-backend/src/jira-client.ts`](/plugins/integration-jira-backend/src/jira-client.ts) - API client for fetching options
+- [`integration-jira-backend/src/provider.ts`](https://github.com/enyineer/checkstack/blob/main/plugins/integration-jira-backend/src/provider.ts): the provider and `getConnectionOptions`
+- [`integration-jira-backend/src/automations.ts`](https://github.com/enyineer/checkstack/blob/main/plugins/integration-jira-backend/src/automations.ts): actions that read the connection with `getConnectionForProvider`
+- [`integration-jira-backend/src/jira-client.ts`](https://github.com/enyineer/checkstack/blob/main/plugins/integration-jira-backend/src/jira-client.ts): the API client the resolvers use
 
+## AI agents
+
+Agents create connections with `integration.createConnection` after reading `integration.listProviders`, which serves each provider's `connectionSchema`. The guidance section `integration.connections` ("Connecting services") lives in ai-backend's platform guidance (`core/ai-backend/src/platform-guidance.ts`) because integration-backend sits below ai-backend. It tells the agent to pick the provider from the live list, reuse a working connection instead of creating a duplicate, test with `integration.testProviderConnection` before saving, and ask the operator to type passwords and API tokens into the connection form themselves.

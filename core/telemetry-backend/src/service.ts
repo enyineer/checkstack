@@ -5,7 +5,7 @@
  * runs editor config tests with a counting (non-writing) sink.
  *
  * RLAC note: the caller's grant on the source instance is enforced by
- * `autoAuthMiddleware` from the contract's `instanceAccess` (idParam / listKey /
+ * `autoAuthMiddleware` from the contract's `instanceAccess` (id / listFilter /
  * create / typeScoped). This service adds the SECOND authorization the platform
  * cannot express in a contract: manage on every bound stream, via the owning
  * sink's `assertBindable`. It never re-checks the source grant.
@@ -13,7 +13,11 @@
 
 import { ORPCError } from "@orpc/server";
 import { and, desc, eq, sql } from "drizzle-orm";
-import { extractErrorMessage, isSecretClearSentinel } from "@checkstack/common";
+import {
+  extractErrorMessage,
+  isSecretClearSentinel,
+  type ReadScope,
+} from "@checkstack/common";
 import type {
   AuthUser,
   EventBus,
@@ -51,7 +55,12 @@ import {
   type SourceSecretStore,
 } from "./secrets";
 import { createCountingSink } from "./bound-sink";
-import { createGuardedFetch, type GuardedLookupFn } from "@checkstack/backend-api";
+import {
+  createGuardedFetch,
+  readScopeSql,
+  type GuardedLookupFn,
+  notFound,
+} from "@checkstack/backend-api";
 import { clampInterval } from "./reconciler";
 import { webhookPath } from "./webhooks";
 import type { SatelliteBindingAuthorizer } from "./satellite/binding-auth";
@@ -133,6 +142,8 @@ export interface TelemetryService extends TelemetrySourceLifecycle {
     streamId?: string;
     signal?: TelemetrySignal;
     sourceTypeId?: string;
+    /** The caller's read scope: applied in the query. Absent = trusted internal read. */
+    scope?: ReadScope;
   }): Promise<{ sources: TelemetrySource[] }>;
   /**
    * List the streams the caller may BIND for a signal (binding editor picker).
@@ -239,6 +250,7 @@ export function createTelemetryService({
   assertSatelliteBindable,
   satellitePush,
   rpcClient,
+  onSourceDeleted,
   logger,
   now = () => new Date(),
   lookupFn,
@@ -269,6 +281,8 @@ export function createTelemetryService({
    * it; when absent, grant cleanup is skipped with a warning.
    */
   rpcClient?: RpcClient;
+  /** Called once a source is purged (its problems go with it). Must not throw. */
+  onSourceDeleted?: (args: { sourceId: string }) => Promise<void>;
   logger: Logger;
   now?: () => Date;
   /** DNS resolver seam for guarded fetch in the config test (tests inject). */
@@ -329,7 +343,7 @@ export function createTelemetryService({
       .where(eq(telemetrySources.id, id))
       .limit(1);
     if (!row) {
-      throw new ORPCError("NOT_FOUND", { message: "Source not found" });
+      throw notFound("Source");
     }
     return row;
   }
@@ -409,6 +423,7 @@ export function createTelemetryService({
       });
     }
     notifySatellites([existing.satelliteId]);
+    await onSourceDeleted?.({ sourceId: existing.id });
   }
 
   /**
@@ -484,7 +499,7 @@ export function createTelemetryService({
       });
 
       const id = crypto.randomUUID();
-      const secretFields = listSecretFields(type.configSchema);
+      const secretFields = listSecretFields(type.config.schema);
       const { configToStore, toStore } = partitionSecretsForWrite({
         incomingConfig: input.config,
         secretFields,
@@ -610,7 +625,7 @@ export function createTelemetryService({
       // Config: replace, but keep omitted secrets and clear explicit-null ones.
       let nextConfig = existing.config;
       if (body.config) {
-        const secretFields = listSecretFields(type.configSchema);
+        const secretFields = listSecretFields(type.config.schema);
         const { configToStore, toStore, toClear } = partitionSecretsForWrite({
           incomingConfig: body.config,
           storedConfig: existing.config,
@@ -658,7 +673,7 @@ export function createTelemetryService({
         .where(eq(telemetrySources.id, id))
         .returning();
       if (!row) {
-        throw new ORPCError("NOT_FOUND", { message: "Source not found" });
+        throw notFound("Source");
       }
 
       await reconcile.scheduleSource({ sourceId: id });
@@ -752,9 +767,14 @@ export function createTelemetryService({
         .select()
         .from(telemetrySources)
         .where(
-          input?.sourceTypeId
-            ? eq(telemetrySources.sourceTypeId, input.sourceTypeId)
-            : undefined,
+          and(
+            input?.sourceTypeId
+              ? eq(telemetrySources.sourceTypeId, input.sourceTypeId)
+              : undefined,
+            input?.scope
+              ? readScopeSql({ scope: input.scope, column: telemetrySources.id })
+              : undefined,
+          ),
         )
         .orderBy(desc(telemetrySources.createdAt));
 
@@ -920,7 +940,7 @@ export function createTelemetryService({
 
       let parsedConfig: unknown;
       try {
-        parsedConfig = type.configSchema.parse(effectiveConfig);
+        parsedConfig = type.config.validate(effectiveConfig);
       } catch (error) {
         return { supported: true, ok: false, message: safeMessage(error) };
       }
@@ -1012,7 +1032,7 @@ function parseConfig({
   type: RegisteredTelemetrySourceType;
   config: Record<string, unknown>;
 }): Record<string, unknown> {
-  const result = type.configSchema.safeParse(config);
+  const result = type.config.safeValidate(config);
   if (!result.success) {
     throw new ORPCError("BAD_REQUEST", {
       message: `Invalid source config: ${result.error.issues

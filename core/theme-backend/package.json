@@ -9,7 +9,7 @@
   },
   "scripts": {
     "typecheck": "tsgo -b",
-    "generate": "drizzle-kit generate",
+    "generate": "checkstack-migrate-generate",
     "lint": "bun run lint:code",
     "lint:code": "eslint . --max-warnings 0",
     "test": "bun test"
@@ -17,10 +17,8 @@
   "dependencies": {
     "@checkstack/theme-common": "workspace:*",
     "@checkstack/backend-api": "workspace:*",
-    "@checkstack/auth-backend": "workspace:*",
+    "@checkstack/command-backend": "workspace:*",
     "drizzle-orm": "^0.45.0",
-    "zod": "^4.2.1",
-    "@checkstack/common": "workspace:*",
     "@orpc/server": "1.15.0"
   },
   "devDependencies": {

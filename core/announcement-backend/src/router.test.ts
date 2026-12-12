@@ -1,8 +1,11 @@
 import { describe, it, expect, mock, beforeEach } from "bun:test";
 import { createAnnouncementRouter } from "./router";
-import { createMockRpcContext } from "@checkstack/backend-api";
-import { createMockDb } from "@checkstack/test-utils-backend";
-import { ANNOUNCEMENT_UPDATED } from "@checkstack/announcement-common";
+import { createMockRpcContext, createMockDb } from "@checkstack/test-utils-backend";
+import {
+  ANNOUNCEMENT_UPDATED,
+  announcementContract,
+} from "@checkstack/announcement-common";
+import { resolveProcedureEmissions } from "@checkstack/backend-api";
 import { call } from "@orpc/server";
 import type { AnnouncementCache } from "./cache";
 
@@ -221,7 +224,7 @@ describe("Announcement Router", () => {
 
       await call(
         router.dismissAnnouncement,
-        { announcementId: "ann-1" },
+        { id: "ann-1" },
         { context },
       );
 
@@ -234,7 +237,7 @@ describe("Announcement Router", () => {
       await expect(
         call(
           router.dismissAnnouncement,
-          { announcementId: "ann-1" },
+          { id: "ann-1" },
           { context },
         ),
       ).rejects.toThrow("Authentication required");
@@ -257,7 +260,7 @@ describe("Announcement Router", () => {
       await expect(
         call(
           router.dismissAnnouncement,
-          { announcementId: "nonexistent" },
+          { id: "nonexistent" },
           { context },
         ),
       ).rejects.toThrow("Announcement not found");
@@ -303,12 +306,6 @@ describe("Announcement Router", () => {
       expect(result.title).toBe("New Announcement");
       expect(result.severity).toBe("warning");
       expect(result.displayMode).toBe("banner");
-
-      // Verify signal was broadcast
-      expect(mockSignalService.broadcast).toHaveBeenCalledWith(
-        ANNOUNCEMENT_UPDATED,
-        { announcementId: "new-id", action: "created" },
-      );
     });
 
     it("appends new announcements at the end of the sort order", async () => {
@@ -385,12 +382,6 @@ describe("Announcement Router", () => {
       );
 
       expect(result.title).toBe("Updated Title");
-
-      // Verify signal was broadcast
-      expect(mockSignalService.broadcast).toHaveBeenCalledWith(
-        ANNOUNCEMENT_UPDATED,
-        { announcementId: "ann-1", action: "updated" },
-      );
     });
 
     it("never changes sort order on update (position stays stable)", async () => {
@@ -509,7 +500,7 @@ describe("Announcement Router", () => {
   });
 
   describe("reorderAnnouncements", () => {
-    it("persists the new order in one update and broadcasts a reordered signal", async () => {
+    it("persists the new order in one update", async () => {
       const context = createMockRpcContext({ user: adminUser });
 
       let capturedSet: Record<string, unknown> | undefined;
@@ -532,11 +523,6 @@ describe("Announcement Router", () => {
       expect(mockDb.update).toHaveBeenCalledTimes(1);
       expect(whereSpy).toHaveBeenCalledTimes(1);
       expect(capturedSet?.sortOrder).toBeDefined();
-
-      expect(mockSignalService.broadcast).toHaveBeenCalledWith(
-        ANNOUNCEMENT_UPDATED,
-        { announcementId: "a", action: "reordered" },
-      );
     });
 
     it("rejects unauthenticated users", async () => {
@@ -570,6 +556,62 @@ describe("Announcement Router", () => {
       });
 
       expect(result.announcements).toHaveLength(1);
+    });
+  });
+});
+
+describe("announcement mutations declare their signal via meta.emits", () => {
+  const emissionsOf = ({
+    procedure,
+    input,
+    output,
+  }: {
+    procedure: keyof typeof announcementContract;
+    input: unknown;
+    output: unknown;
+  }) => {
+    const { emits } = announcementContract[procedure]["~orpc"].meta as {
+      emits: Parameters<typeof resolveProcedureEmissions>[0]["emits"];
+    };
+    return resolveProcedureEmissions({ emits, input, output });
+  };
+
+  it("createAnnouncement broadcasts created for the new id", () => {
+    const { emissions, problems } = emissionsOf({
+      procedure: "createAnnouncement",
+      input: {},
+      output: { id: "new-id" },
+    });
+    expect(problems).toEqual([]);
+    expect(emissions).toEqual([
+      {
+        signal: ANNOUNCEMENT_UPDATED,
+        payload: { announcementId: "new-id", action: "created" },
+      },
+    ]);
+  });
+
+  it("updateAnnouncement broadcasts updated for the id", () => {
+    const { emissions } = emissionsOf({
+      procedure: "updateAnnouncement",
+      input: {},
+      output: { id: "ann-1" },
+    });
+    expect(emissions[0]?.payload).toEqual({
+      announcementId: "ann-1",
+      action: "updated",
+    });
+  });
+
+  it("reorderAnnouncements broadcasts reordered with the first id", () => {
+    const { emissions } = emissionsOf({
+      procedure: "reorderAnnouncements",
+      input: { orderedIds: ["a", "b"] },
+      output: { success: true },
+    });
+    expect(emissions[0]?.payload).toEqual({
+      announcementId: "a",
+      action: "reordered",
     });
   });
 });

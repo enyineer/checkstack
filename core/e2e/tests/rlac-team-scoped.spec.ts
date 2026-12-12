@@ -1,5 +1,6 @@
 import { test, expect } from "@checkstack/test-utils-frontend/playwright";
 import type { Page } from "@playwright/test";
+import { addMemberToOpenTeam, createTeamAndOpen } from "./support/teams";
 
 /**
  * RLAC / team-scoped access, end to end through the UI.
@@ -9,12 +10,12 @@ import type { Page } from "@playwright/test";
  * on ONLY that system - the behaviour the platform's capability gating and
  * picker filtering are supposed to deliver:
  *
- *  - before any grant, the member is blocked from `/catalog/config` and
- *    `/incident/config`, and the single "Incidents" entry opens the read-only
- *    overview (no "Report Incident" action) - route capability gating;
+ *  - before any grant, the member is blocked from `/systems?configure=1` and
+ *    the Incidents page shows no "Report incident" action - capability
+ *    gating;
  *  - after the grant, the member can reach catalog management and the incidents
  *    surface (`useCanAccessType` / `manageCapability`);
- *  - the incident "Affected Systems" picker offers ONLY the granted system, not
+ *  - the incident "Affected systems" picker offers ONLY the granted system, not
  *    the other one (`useResourceAccess` picker filtering, matching the backend's
  *    per-system authorization);
  *  - the member can actually create the incident, with the owning team
@@ -45,25 +46,20 @@ const NAV = 60_000;
 
 /** Create a catalog system as the admin. */
 async function createSystem(page: Page, name: string): Promise<void> {
-  await page.goto("/catalog/config", { timeout: NAV });
+  await page.goto("/systems?configure=1", { timeout: NAV });
   await expect(
-    page.getByRole("heading", { name: "Catalog Management" }),
+    page.getByRole("heading", { name: "Systems", exact: true }),
   ).toBeVisible({ timeout: NAV });
 
-  // Empty catalog shows "Add your first system"; otherwise "Add System".
-  const addFirst = page.getByRole("button", { name: "Add your first system" });
-  const useFirst = await addFirst.isVisible().catch(() => false);
-  await (useFirst
-    ? addFirst
-    : page.getByRole("button", { name: "Add System" })
-  ).click();
+  // The page header's "Add system" is the one create entry point.
+  await page.getByRole("link", { name: "Add system", exact: true }).click();
 
   const dialog = page.getByRole("dialog");
   await expect(
-    dialog.getByRole("heading", { name: "Create System" }),
+    dialog.getByRole("heading", { name: "Add system" }),
   ).toBeVisible();
   await dialog.getByLabel("Name").fill(name);
-  await dialog.getByRole("button", { name: "Create System" }).click();
+  await dialog.getByRole("button", { name: "Add system" }).click();
   await expect(page.getByRole("table").getByText(name)).toBeVisible({
     timeout: NAV,
   });
@@ -73,12 +69,12 @@ async function createSystem(page: Page, name: string): Promise<void> {
 async function registerMember(page: Page): Promise<void> {
   await page.goto("/auth/register", { timeout: NAV });
   await expect(
-    page.getByRole("heading", { name: "Create your account" }),
+    page.getByRole("heading", { name: "Sign up" }),
   ).toBeVisible({ timeout: NAV });
   await page.locator("#name").fill(MEMBER.name);
   await page.locator("#email").fill(MEMBER.email);
   await page.locator("#password").fill(MEMBER.password);
-  await page.getByRole("button", { name: "Create Account" }).click();
+  await page.getByRole("button", { name: "Create account" }).click();
   await page.waitForURL((url) => url.pathname === "/", { timeout: NAV });
   await expect(
     page.getByRole("button", { name: MEMBER.name }),
@@ -104,96 +100,51 @@ test("a team member manages only the systems their team is granted", async ({
   try {
     await registerMember(memberPage);
 
-    // Baseline: with no grant, the member cannot reach catalog or incident
-    // management. The single "Incidents" sidebar entry is read-gated and
-    // visible to everyone, but for a non-manager it renders the read-only
-    // overview, which offers no "Report Incident" action.
-    await memberPage.goto("/catalog/config", { timeout: NAV });
-    await expect(memberPage.getByText("Access Denied")).toBeVisible({
+    // Baseline: with no grant, the member cannot reach catalog management.
+    // The Incidents page is read-gated and visible to everyone, but a
+    // non-manager gets no "Report incident" action on it.
+    await memberPage.goto("/systems?configure=1", { timeout: NAV });
+    await expect(memberPage.getByText("Access denied")).toBeVisible({
       timeout: NAV,
     });
-    await memberPage.goto("/incident/config", { timeout: NAV });
-    await expect(memberPage.getByText("Access Denied")).toBeVisible({
-      timeout: NAV,
-    });
-    await memberPage.goto("/incident/", { timeout: NAV });
+    await memberPage.goto("/incidents", { timeout: NAV });
     await expect(
       memberPage.getByRole("heading", { name: "Incidents", exact: true }),
     ).toBeVisible({ timeout: NAV });
     await expect(
-      memberPage.getByRole("button", { name: "Report Incident" }),
+      memberPage.getByRole("button", { name: "Report incident" }),
     ).toHaveCount(0);
 
     // --- ADMIN: create a team, add the member, grant MANAGE on SYS_MANAGED --
-    await page.goto("/auth/teams", { timeout: NAV });
+    await page.goto("/settings/access/teams", { timeout: NAV });
     await expect(page.getByRole("heading", { name: "Teams" })).toBeVisible({
       timeout: NAV,
     });
-    await page.getByRole("button", { name: "Create Team" }).click();
-    const createDialog = page.getByRole("dialog");
-    await expect(
-      createDialog.getByRole("heading", { name: "Create Team" }),
-    ).toBeVisible();
-    await createDialog.getByLabel("Name").fill(TEAM_NAME);
-    await createDialog.getByRole("button", { name: "Create", exact: true }).click();
+    await createTeamAndOpen({ page, teamName: TEAM_NAME });
+    await addMemberToOpenTeam({ page, member: MEMBER });
 
-    // The teams list can lag the create: the success toast that used to be
-    // asserted here fires BEFORE the list refetches, so waiting on it never
-    // helped, and under full-suite load the lag has exceeded the test timeout.
-    // Reload if the row has not appeared rather than waiting indefinitely on a
-    // refetch that may already have settled elsewhere. Same pattern as
-    // rlac-automation-team.spec.ts, which is why that spec stays green under
-    // load while this one did not.
-    const manage = page.getByRole("dialog");
-    await expect(async () => {
-      const row = page.getByRole("row", { name: new RegExp(TEAM_NAME) });
-      if (!(await row.isVisible().catch(() => false))) {
-        await page.reload();
-      }
-      await row.getByRole("button", { name: /Manage/i }).click();
-      // SHORT: inside a `toPass` loop, so it must fail fast enough to retry.
-      await expect(
-        manage.getByRole("heading", { name: new RegExp(`Manage ${TEAM_NAME}`) }),
-      ).toBeVisible({ timeout: 5000 });
-    }).toPass({ timeout: NAV });
-
-    // Add the member by email (combobox results are buttons in a portal).
-    await manage
-      .getByPlaceholder("Add a user by name or email")
-      .fill(MEMBER.email);
-    await page
-      .getByRole("button", { name: new RegExp(MEMBER.name) })
-      .click();
-    // Durable outcome, not the auto-dismissing toast: the member is now listed
-    // in the team's manage dialog.
-    await expect(
-      manage.getByText(MEMBER.email, { exact: false }),
-    ).toBeVisible({ timeout: NAV });
-
-    // Grant MANAGE on SYS_MANAGED: pick the "System" type, then search. A new
-    // grant defaults to Manage (relation "editor"). Type char-by-char so the
-    // debounced search-as-you-type fires, and wait for the result to render
-    // before clicking it.
-    await manage.getByRole("combobox", { name: "Resource type" }).click();
-    await page.getByRole("option", { name: "System", exact: true }).click();
-    const resourceSearch = manage.getByPlaceholder("Search resources by name");
+    // Grant MANAGE on SYS_MANAGED from the team page's "Systems this team
+    // looks after" section. A new system defaults to the Editor role (manage).
+    // Type char-by-char so the debounced search-as-you-type fires, and wait for
+    // the result to render before clicking it.
+    const resourceSearch = page.getByPlaceholder("Search systems by name");
     await resourceSearch.click();
     await resourceSearch.pressSequentially(SYS_MANAGED, { delay: 30 });
-    const grantResult = page.getByRole("button", {
+    const grantResult = page.getByRole("option", {
       name: SYS_MANAGED,
       exact: true,
     });
     await expect(grantResult).toBeVisible({ timeout: 15_000 });
     await grantResult.click();
-    await expect(page.getByText("Access granted")).toBeVisible({
+    await expect(page.getByText("System added to the team")).toBeVisible({
       timeout: NAV,
     });
 
     // --- MEMBER: the grant unlocks exactly the granted system --------------
     // Catalog management is now reachable (was Access Denied above).
-    await memberPage.goto("/catalog/config", { timeout: NAV });
+    await memberPage.goto("/systems?configure=1", { timeout: NAV });
     await expect(
-      memberPage.getByRole("heading", { name: "Catalog Management" }),
+      memberPage.getByRole("heading", { name: "Systems", exact: true }),
     ).toBeVisible({ timeout: NAV });
 
     // Per-resource NEGATIVE path: the member can act on ONLY the system their
@@ -209,41 +160,53 @@ test("a team member manages only the systems their team is granted", async ({
       memberPage.getByRole("button", { name: `Edit ${SYS_OTHER}`, exact: true }),
     ).toHaveCount(0);
 
-    // The incidents surface is now reachable via capability gating.
-    await memberPage.goto("/incident/config", { timeout: NAV });
+    // The create action now shows via capability gating.
+    await memberPage.goto("/incidents", { timeout: NAV });
     const reportButton = memberPage.getByRole("button", {
-      name: "Report Incident",
+      name: "Report incident",
       exact: true,
     });
     await expect(reportButton).toBeVisible({ timeout: NAV });
 
-    // The "Affected Systems" picker offers ONLY the managed system.
+    // The "Affected systems" picker offers ONLY the managed system.
     await reportButton.click();
     const incidentDialog = memberPage.getByRole("dialog");
     await expect(
-      incidentDialog.getByRole("heading", { name: "Create Incident" }),
+      incidentDialog.getByRole("heading", { name: "Report incident" }),
     ).toBeVisible();
-    await expect(incidentDialog.getByText(SYS_MANAGED)).toBeVisible();
-    await expect(incidentDialog.getByText(SYS_OTHER)).toHaveCount(0);
+    // The picker searches on the server, scoped to what the caller may use:
+    // searching this run's namespace (both systems match it) offers the
+    // managed system and never the other one. The option list is a portaled
+    // popover, so its options are located on the page.
+    const systemsField = incidentDialog.getByRole("combobox", {
+      name: /Affected systems/,
+    });
+    await systemsField.fill(NS);
+    const managedOption = memberPage.getByRole("option", {
+      name: SYS_MANAGED,
+      exact: true,
+    });
+    await expect(managedOption).toBeVisible({ timeout: NAV });
+    await expect(memberPage.getByRole("option", { name: SYS_OTHER })).toHaveCount(0);
 
     // And the member can create it: the owning team auto-selects (their only
     // eligible owner), and the backend - which requires manage on the system -
     // accepts it.
-    await incidentDialog.getByLabel("Title").fill(INCIDENT_TITLE);
-    // Select the managed system via its checkbox within the Affected Systems
-    // group (the dialog also has a "Suppress notifications" checkbox, so scope to
-    // the group; only the managed system is offered here).
-    await incidentDialog
-      .getByRole("group", { name: /Affected Systems/ })
-      .getByRole("checkbox")
-      .click();
+    await managedOption.click();
     await expect(
-      incidentDialog.getByText("1 system(s) selected"),
+      incidentDialog
+        .getByRole("list", { name: "Selected systems" })
+        .getByText(SYS_MANAGED, { exact: true }),
     ).toBeVisible();
-    await incidentDialog.getByRole("button", { name: "Create", exact: true }).click();
+    await systemsField.press("Tab");
+    await incidentDialog.getByLabel("Title").fill(INCIDENT_TITLE);
+    await incidentDialog
+      .getByRole("button", { name: "Report incident", exact: true })
+      .click();
     await expect(incidentDialog).toBeHidden({ timeout: NAV });
+    // The new incident opens on its own page.
     await expect(
-      memberPage.getByRole("row", { name: new RegExp(INCIDENT_TITLE) }),
+      memberPage.getByRole("heading", { name: INCIDENT_TITLE }),
     ).toBeVisible({ timeout: NAV });
   } finally {
     await memberContext.close();

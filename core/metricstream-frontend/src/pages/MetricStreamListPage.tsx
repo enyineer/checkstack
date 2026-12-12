@@ -1,28 +1,38 @@
+import { resolveRoute } from "@checkstack/common";
 import { useState, type ReactNode } from "react";
-import { useApi, usePluginClient, accessApiRef } from "@checkstack/frontend-api";
 import {
-  PageLayout,
+  readyData,
+  useApi,
+  usePluginClient,
+  accessApiRef,
+} from "@checkstack/frontend-api";
+import {
+  SettingsPageLayout,
   EmptyState,
   DataTable,
   Button,
   Skeleton,
   StatusBadge,
-  QueryErrorState,
   formatNumber,
   formatRelativeTime,
   cn,
   type DataTableColumn,
+  QueryBoundary,
 } from "@checkstack/ui";
-import { Gauge, Plus, TriangleAlert } from "lucide-react";
+import { Gauge, Plus } from "lucide-react";
 import {
   MetricstreamApi,
   type MetricStream,
   type MetricStreamSummary,
+  metricstreamRoutes,
 } from "@checkstack/metricstream-common";
-import { signalScopeMeta } from "@checkstack/signal-common";
 import { useNavigate } from "react-router";
+import { useStreamEnvironmentColumn } from "@checkstack/catalog-frontend";
 import { CreateStreamDialog } from "../components/CreateStreamDialog";
 import { seriesUsageRatio, seriesUsageTone } from "../lib/usage-tone";
+
+/** Stable accessor for the Environment column (a fresh closure would re-memo it). */
+const getStreamEnvironmentId = (stream: MetricStream) => stream.environmentId;
 
 /**
  * Metric streams list. A read surface: the create action is gated on the
@@ -39,19 +49,26 @@ export function MetricStreamListPage() {
   // activity), so they opt into whole-plugin refresh on ANY stream's activity
   // signal via `meta: signalScopeMeta`. Detail-page queries need no opt-in -
   // their input carries the streamId, so they auto-match only their own stream.
-  const { data, isLoading, isError, error, refetch } = client.listStreams.useQuery(
-    {},
-    { meta: signalScopeMeta },
-  );
+  const streamsRead = client.listStreams.useGatedQuery({});
   // Per-stream activity metrics in ONE batched, RLAC-filtered query (never a
   // per-row fetch); joined to the stream rows client-side by `id`.
-  const { data: summaryData, isLoading: summariesLoading } =
-    client.listStreamSummaries.useQuery({}, { meta: signalScopeMeta });
+  const summariesRead = client.listStreamSummaries.useGatedQuery({});
+  const summaryData = readyData(summariesRead);
+  const summariesLoading = summariesRead.state === "loading";
+  // A failed (or denied) summaries read shows "-" in the activity cells, never
+  // a zero that would read as "no traffic".
+  const summariesUnavailable =
+    summariesRead.state === "error" || summariesRead.state === "denied";
   const { allowed: canCreate } = accessApi.useProcedureAccess(
     MetricstreamApi.contract.createStream,
   );
 
-  const streams = data?.streams ?? [];
+  // The table's rows; empty/error/denied states render through QueryBoundary.
+  const streams = readyData(streamsRead)?.streams ?? [];
+  const environmentColumn = useStreamEnvironmentColumn<MetricStream>({
+    streams,
+    getEnvironmentId: getStreamEnvironmentId,
+  });
   const summaryById = new Map<string, MetricStreamSummary>(
     (summaryData?.summaries ?? []).map((s) => [s.id, s]),
   );
@@ -65,6 +82,16 @@ export function MetricStreamListPage() {
     if (summary) return render(summary);
     if (summariesLoading)
       return <Skeleton variant="text" className="h-4 w-10" />;
+    if (summariesUnavailable) {
+      return (
+        <span
+          className="text-sm text-muted-foreground"
+          title="Stream activity could not be loaded"
+        >
+          -
+        </span>
+      );
+    }
     return <span className="text-sm text-muted-foreground">0</span>;
   };
 
@@ -75,7 +102,7 @@ export function MetricStreamListPage() {
     </Button>
   ) : undefined;
 
-  const columns: DataTableColumn<MetricStream>[] = [
+  const baseColumns: DataTableColumn<MetricStream>[] = [
     {
       id: "name",
       header: "Name",
@@ -166,8 +193,7 @@ export function MetricStreamListPage() {
         metricCell(s.id, (summary) =>
           summary.droppedSeriesCount > 0 ? (
             <StatusBadge
-              tone="warn"
-              icon={TriangleAlert}
+              status="degraded"
               label={`${formatNumber(summary.droppedSeriesCount)} dropped`}
             />
           ) : (
@@ -177,27 +203,32 @@ export function MetricStreamListPage() {
     },
   ];
 
+  // Environment sits right after the name; its filter defaults to ALL (not the
+  // top-bar environment) because managers must see every stream here.
+  const columns = baseColumns.toSpliced(1, 0, environmentColumn);
+
   return (
-    <PageLayout
-      title="Metric Streams"
-      subtitle="Ingest OTLP, Prometheus and native metrics, then assert on them from health checks"
-      icon={Gauge}
+    <SettingsPageLayout
+      title="Telemetry"
+
       actions={streams.length > 0 ? createButton : undefined}
     >
-      {isLoading ? (
-        <div className="space-y-2" aria-busy="true">
+      <QueryBoundary
+        query={streamsRead}
+        resource="streams"
+        loading={<div className="space-y-2" aria-busy="true">
           <Skeleton variant="row" />
           <Skeleton variant="row" />
           <Skeleton variant="row" />
-        </div>
-      ) : isError ? (
-        <QueryErrorState
-          error={error}
-          resource="streams"
-          onRetry={() => void refetch()}
-        />
-      ) : streams.length === 0 ? (
-        <EmptyState
+        </div>}
+        empty={({ scope }) => scope === "visible" ? (
+          <EmptyState
+            icon={<Gauge className="h-8 w-8" />}
+            title="No metric streams you can see"
+            description="Streams shared with your teams appear here."
+            actions={createButton}
+          />
+        ) : (<EmptyState
           icon={<Gauge className="h-8 w-8" />}
           title="Turn your metrics into health"
           description="Stream metrics into Checkstack over OTLP, native JSON or Prometheus scraping. We keep windowed aggregates per series and let you assert on them - like 'error rate over 1% for 5 minutes' or 'queue depth above 1000' - right alongside your other health checks."
@@ -207,20 +238,27 @@ export function MetricStreamListPage() {
             "Add a Metric Stream health check and assert on the metrics.",
           ]}
           actions={createButton}
-        />
-      ) : (
-        <DataTable
-          data={streams}
+        />)}
+        isEmpty={(page) => page.streams.length === 0}
+      >
+        {(page) => (<DataTable
+          data={page.streams}
           columns={columns}
           getRowId={(s) => s.id}
           searchable
           searchPlaceholder="Search streams..."
           defaultSort={{ columnId: "name", direction: "asc" }}
-          onRowClick={(s) => navigate(`/metricstream/${s.id}`)}
-        />
-      )}
+          onRowClick={(s) =>
+            navigate(
+              resolveRoute(metricstreamRoutes.routes.detail, {
+                streamId: s.id,
+              }),
+            )
+          }
+        />)}
+      </QueryBoundary>
 
       <CreateStreamDialog open={createOpen} onOpenChange={setCreateOpen} />
-    </PageLayout>
+    </SettingsPageLayout>
   );
 }

@@ -1,14 +1,14 @@
 import React from "react";
 import { Bell, BellOff } from "lucide-react";
-import { Button, useToast, toastError } from "@checkstack/ui";
+import { Button, QueryErrorState, Skeleton } from "@checkstack/ui";
 import { usePluginClient, useApi, accessApiRef } from "@checkstack/frontend-api";
 import { AnomalyApi } from "@checkstack/anomaly-common";
 
 /**
- * Sub-controls panel rendered inside the generic SubscriptionRow when a
- * user is reachable for `anomaly.system`. Lists the system's currently
- * tracked anomaly fields with per-field mute toggles. Mutes survive
- * unsubscribe (they're a separate per-(systemId, fieldPath) record).
+ * Detail panel rendered for the anomaly alert type inside a system's Follow
+ * menu (`FollowDetailsSlot`). Lists the system's currently tracked anomaly
+ * fields with per-field mute toggles. Mutes survive unfollowing (they're a
+ * separate per-(systemId, fieldPath) record).
  *
  * The list is built from existing baselines + active anomalies — fields
  * the user has never seen activity on aren't shown to avoid an
@@ -16,11 +16,10 @@ import { AnomalyApi } from "@checkstack/anomaly-common";
  * the inline bell button on each anomaly row in the system widget.
  */
 export const AnomalyFieldMuteList: React.FC<{
-  resource: { systemId: string };
-}> = ({ resource }) => {
-  const { systemId } = resource;
+  /** The followed system's id (the `catalog.system` resource key). */
+  resourceKey: string;
+}> = ({ resourceKey: systemId }) => {
   const anomalyClient = usePluginClient(AnomalyApi);
-  const toast = useToast();
   // Muting is a per-user preference for logged-in users only; anonymous
   // visitors (e.g. reaching this via a direct link) get no mute controls.
   const accessApi = useApi(accessApiRef);
@@ -29,32 +28,32 @@ export const AnomalyFieldMuteList: React.FC<{
   // Notification mute is a per-user concern orthogonal to global suppression,
   // so the mute-management list must include suppressed rows — otherwise a
   // field that is both suppressed and muted would lose its unmute affordance.
-  const { data: anomalies = [] } = anomalyClient.getAnomalies.useQuery(
+  const anomaliesRead = anomalyClient.getAnomalies.useGatedQuery(
     { systemId, limit: 50, suppression: "all" },
     { staleTime: 30_000 },
   );
+  const anomalies =
+    anomaliesRead.state === "ready" ? anomaliesRead.data : undefined;
 
-  const { data: mutes = [], refetch: refetchMutes } =
-    anomalyClient.listAnomalyNotificationMutes.useQuery(
-      { systemId },
-      { staleTime: 30_000 },
-    );
+  // The caller's own mutes (signed-in only). Denied (a guest) means "no mutes
+  // to show", not a failure; a FAILED read is surfaced below.
+  const mutesRead = anomalyClient.listAnomalyNotificationMutes.useGatedQuery(
+    { systemId },
+    { staleTime: 30_000 },
+  );
+  const mutes = mutesRead.state === "ready" ? mutesRead.data : undefined;
 
   const mutedFields = React.useMemo(
-    () => new Set(mutes.map((m) => m.fieldPath)),
+    () => new Set((mutes ?? []).map((m) => m.fieldPath)),
     [mutes],
   );
   const isSystemMuted = mutedFields.has("");
 
   const muteMutation = anomalyClient.muteAnomalyNotification.useMutation({
-    onSuccess: () => void refetchMutes(),
-    onError: (error) =>
-      toastError(toast, "Failed to mute notifications", error),
+    toast: { fail: "Failed to mute notifications" },
   });
   const unmuteMutation = anomalyClient.unmuteAnomalyNotification.useMutation({
-    onSuccess: () => void refetchMutes(),
-    onError: (error) =>
-      toastError(toast, "Failed to unmute notifications", error),
+    toast: { fail: "Failed to unmute notifications" },
   });
 
   const isPending = muteMutation.isPending || unmuteMutation.isPending;
@@ -64,7 +63,7 @@ export const AnomalyFieldMuteList: React.FC<{
   // because the user should still see and be able to unmute them.
   const fieldPaths = React.useMemo(() => {
     const set = new Set<string>();
-    for (const a of anomalies) set.add(a.fieldPath);
+    for (const a of anomalies ?? []) set.add(a.fieldPath);
     for (const fp of mutedFields) if (fp !== "") set.add(fp);
     return [...set].toSorted();
   }, [anomalies, mutedFields]);
@@ -77,17 +76,41 @@ export const AnomalyFieldMuteList: React.FC<{
     }
   };
 
+  // A failed read must never fall through to "No tracked fields yet".
+  if (anomaliesRead.state === "error") {
+    return (
+      <QueryErrorState
+        error={anomaliesRead.error}
+        resource="anomaly fields"
+        onRetry={() => void anomaliesRead.refetch()}
+      />
+    );
+  }
+  if (mutesRead.state === "error") {
+    return (
+      <QueryErrorState
+        error={mutesRead.error}
+        resource="notification mutes"
+        onRetry={() => void mutesRead.refetch()}
+      />
+    );
+  }
+  if (anomaliesRead.state === "denied") return <></>;
+  if (anomaliesRead.state !== "ready" || mutesRead.state === "loading") {
+    return <Skeleton variant="text" />;
+  }
+
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between">
         <span className="text-xs text-muted-foreground">
-          Mute the entire system or just specific fields. Mutes persist
-          across re-subscribes.
+          Mute the entire system or just specific fields. Mutes stay when
+          you unfollow and follow again.
         </span>
         {canMute && (
           <Button
             type="button"
-            variant={isSystemMuted ? "outline" : "primary"}
+            variant={isSystemMuted ? "secondary" : "primary"}
             size="sm"
             className="h-6 px-2 text-[11px] gap-1"
             disabled={isPending}

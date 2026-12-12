@@ -1,4 +1,3 @@
-import { z } from "zod";
 import type {
   Queue,
   QueueStats,
@@ -6,29 +5,15 @@ import type {
   ListJobsOptions,
   ListJobsResult,
 } from "./queue";
-import type { Migration, Logger } from "@checkstack/common";
+import type { Logger, RegistryDefinition } from "@checkstack/common";
 
-export interface QueuePlugin<Config = unknown> {
-  id: string;
-  displayName: string;
-  description?: string;
-
-  /** Current version of the configuration schema */
-  configVersion: number;
-
-  /** Validation schema for the plugin-specific config */
-  configSchema: z.ZodType<Config>;
-
-  /** Optional migrations for backward compatibility */
-  migrations?: Migration<unknown, unknown>[];
-
+/**
+ * A queue backend. `config` is the backend's stored config (schema, version,
+ * migrations); the active backend's config is stored under its `id`.
+ */
+export interface QueuePlugin<Config = unknown>
+  extends RegistryDefinition<Config> {
   createQueue<T>(name: string, config: Config, logger: Logger): Queue<T>;
-}
-
-export interface QueuePluginRegistry {
-  register(plugin: QueuePlugin<unknown>): void;
-  getPlugin(id: string): QueuePlugin<unknown> | undefined;
-  getPlugins(): QueuePlugin<unknown>[];
 }
 
 /**
@@ -62,6 +47,12 @@ export interface QueueManager {
    * Get or create a queue proxy.
    * Returns a stable reference that survives backend switches.
    * Subscriptions are automatically re-applied when backend changes.
+   *
+   * `T` is the transport's type only: a queue backend stores JSON and cannot
+   * check it, and jobs outlive the release that enqueued them. A consumer
+   * must parse what it is handed - `env.registerWorker` does so with the
+   * worker's `payload` schema, the event bus with the hook's `payload`.
+   * Producers should name the type inferred from that same schema.
    */
   getQueue<T>(name: string): Queue<T>;
 
@@ -69,6 +60,12 @@ export interface QueueManager {
    * Get the currently active queue plugin ID
    */
   getActivePlugin(): string;
+
+  /** Every queue backend registered on this instance. */
+  getPlugins(): QueuePlugin<unknown>[];
+
+  /** One registered queue backend by its id. */
+  getPlugin(id: string): QueuePlugin<unknown> | undefined;
 
   /**
    * Get the currently active queue plugin configuration

@@ -252,4 +252,12 @@ describe("chat-state reducer (DOM-free)", () => {
     const again = finishAssistantMessage({ messages: msgs });
     expect(again).toBe(msgs);
   });
+
+  test("server-restarting keeps the partial answer, stops streaming and adds no error text", () => {
+    let msgs = startAssistantMessage({ messages: [], id: "a1" });
+    msgs = applyStreamEvent({ messages: msgs, event: { type: "text-delta", delta: "Partial" } });
+    msgs = applyStreamEvent({ messages: msgs, event: { type: "server-restarting" } });
+    expect(partsOf(msgs)).toEqual([{ kind: "text", text: "Partial" }]);
+    expect(msgs[0].streaming).toBe(false);
+  });
 });

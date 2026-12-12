@@ -1,4 +1,5 @@
 import type { FetchLike } from "./vault-client";
+import { trimTrailingSlashes } from "@checkstack/common";
 
 /** Build a fake HTTP response in the {@link FetchLike} shape. */
 function jsonResponse(status: number, body: unknown) {
@@ -45,7 +46,7 @@ export function createVaultFake(options: VaultFakeOptions): {
   let kvReads = 0;
 
   const fetchImpl: FetchLike = (url, init) => {
-    const base = options.address.replace(/\/+$/, "");
+    const base = trimTrailingSlashes(options.address);
     const path = url.replace(`${base}/v1/`, "");
     const method = init?.method ?? "GET";
     const token = init?.headers?.["X-Vault-Token"];

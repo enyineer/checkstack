@@ -1,12 +1,11 @@
 import { z } from "zod";
-import { qualifyAccessRuleId } from "@checkstack/common";
 import type { RegisteredAiTool } from "@checkstack/ai-backend";
 import {
   LogstreamApi,
   MAX_PATTERN_MUTE_REASON_CHARS,
   logstreamAccess,
-  pluginMetadata,
   type SetPatternMutedResult,
+  logstreamAiTools,
 } from "@checkstack/logstream-common";
 
 /** Longest mute the tool accepts (90 days); longer = mute indefinitely. */
@@ -63,7 +62,7 @@ function describeChange({
  * `effect: "mutate"` - reversible (unmute restores alerting), so it auto-applies
  * in AUTO mode and is confirm-gated in APPROVE mode via propose/apply. Calls the
  * real `setPatternMuted` procedure through the USER-SCOPED client, so the
- * contract's `manage` + per-stream team gate applies exactly as in the UI, and
+ * contract's `operate` + per-stream team gate applies exactly as in the UI, and
  * the mute is recorded as that user.
  */
 export function createSetPatternMutedTool({
@@ -72,13 +71,13 @@ export function createSetPatternMutedTool({
   now?: () => Date;
 } = {}): RegisteredAiTool<SetPatternMutedToolInput, SetPatternMutedResult> {
   return {
-    name: "logstream.setPatternMuted",
+    name: logstreamAiTools.setPatternMuted.name,
     description:
       "Mute or unmute a log pattern for alerting. A muted pattern's lines are still stored, searchable and counted, but no longer count toward the stream's error metrics, error-rate health checks, anomaly detection or error-spike events. Health checks that watch this exact pattern keep alerting. Use muteForHours for a temporary mute. Find the ids with {{tool:logstream.listStreams}} and {{tool:logstream.listPatterns}} first.",
     effect: "mutate",
     input: SetPatternMutedToolInputSchema,
     requiredAccessRules: [
-      qualifyAccessRuleId(pluginMetadata, logstreamAccess.manage),
+      logstreamAccess.operate.qualifiedId,
     ],
     async dryRun({ input }) {
       return { summary: describeChange({ input }), payload: input };

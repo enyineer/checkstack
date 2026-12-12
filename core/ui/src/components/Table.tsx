@@ -1,17 +1,23 @@
 import * as React from "react";
-import { cn } from "../utils";
+import { cn, focusRing } from "../utils";
+import { TableScroller } from "./TableScroller";
 
+/**
+ * A table. It scrolls sideways inside a {@link TableScroller} when it is wider
+ * than its column (sticky scrollbar, keyboard focus, edge shadows).
+ * `scrollLabel` names that scroll region, e.g. "Systems".
+ */
 const Table = React.forwardRef<
   HTMLTableElement,
-  React.HTMLAttributes<HTMLTableElement>
->(({ className, ...props }, ref) => (
-  <div className="relative w-full overflow-auto">
+  React.HTMLAttributes<HTMLTableElement> & { scrollLabel?: string }
+>(({ className, scrollLabel, ...props }, ref) => (
+  <TableScroller label={scrollLabel ?? props["aria-label"]}>
     <table
       ref={ref}
       className={cn("w-full caption-bottom text-sm", className)}
       {...props}
     />
-  </div>
+  </TableScroller>
 ));
 Table.displayName = "Table";
 
@@ -19,7 +25,7 @@ const TableHeader = React.forwardRef<
   HTMLTableSectionElement,
   React.HTMLAttributes<HTMLTableSectionElement>
 >(({ className, ...props }, ref) => (
-  <thead ref={ref} className={cn("[&_tr]:border-b", className)} {...props} />
+  <thead ref={ref} className={cn("bg-surface [&_tr]:border-b [&_tr]:border-border", className)} {...props} />
 ));
 TableHeader.displayName = "TableHeader";
 
@@ -42,7 +48,7 @@ const TableFooter = React.forwardRef<
   <tfoot
     ref={ref}
     className={cn(
-      "border-t bg-muted/50 font-medium [&>tr]:last:border-b-0",
+      "border-t border-border bg-surface-inset font-medium [&>tr]:last:border-b-0",
       className
     )}
     {...props}
@@ -57,7 +63,9 @@ const TableRow = React.forwardRef<
   <tr
     ref={ref}
     className={cn(
-      "border-b transition-colors hover:bg-muted/50 data-[state=selected]:bg-muted",
+      "h-[var(--d-row)] border-b border-border transition-colors hover:bg-hover data-[state=selected]:bg-selection",
+      focusRing,
+      "focus-visible:ring-inset focus-visible:ring-offset-0",
       className
     )}
     {...props}
@@ -72,7 +80,7 @@ const TableHead = React.forwardRef<
   <th
     ref={ref}
     className={cn(
-      "h-10 px-2 text-left align-middle font-medium text-muted-foreground [&:has([role=checkbox])]:pr-0 [button&]:text-muted-foreground",
+      "h-9 px-3 text-left align-middle text-xs font-medium text-muted-foreground [&:has([role=checkbox])]:pr-0 [&.numeric]:text-right",
       className
     )}
     {...props}
@@ -87,7 +95,7 @@ const TableCell = React.forwardRef<
   <td
     ref={ref}
     className={cn(
-      "p-2 align-middle [&:has([role=checkbox])]:pr-0 [&>[role=checkbox]]:translate-y-[2px]",
+      "px-3 py-2 align-middle [&:has([role=checkbox])]:pr-0 [&>[role=checkbox]]:translate-y-[2px] [&.numeric]:text-right",
       className
     )}
     {...props}

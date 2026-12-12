@@ -1,0 +1,37 @@
+{
+  "package": "@checkstack/auth-backend",
+  "hasExportsMap": false,
+  "entryPoints": {
+    ".": {
+      "AuthStrategyExtensionPoint": "interface",
+      "IntrospectedOAuthSession": "interface",
+      "LinkCodeChannelExtensionPoint": "interface",
+      "LinkCodeChannelProvider": "interface",
+      "LinkCodeDeliveryResult": "type",
+      "LinkCodeMessage": "interface",
+      "LivePrincipal": "interface",
+      "RateLimitResult": "interface",
+      "SCOPE_BUNDLE": "const",
+      "TRUSTED_PROXY_HOPS_ENV": "const",
+      "authHooks": "const",
+      "authStrategyExtensionPoint": "const",
+      "buildAuthErrorUrl": "function",
+      "checkRateLimit": "function",
+      "default": "const",
+      "encodeAuthError": "function",
+      "expandBundles": "function",
+      "introspectOpaqueToken": "function",
+      "linkCodeChannelExtensionPoint": "const",
+      "linkPendingResponse": "function",
+      "narrowScopes": "function",
+      "narrowedPrincipalFromSession": "function",
+      "opaqueBearerToken": "function",
+      "parseTrustedProxyHops": "function",
+      "redirectToAuthError": "function",
+      "resolveClientIp": "function",
+      "trustedProxyHopsFromEnv": "function",
+      "windowStartFor": "function"
+    }
+  },
+  "patterns": []
+}

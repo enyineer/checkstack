@@ -10,49 +10,46 @@ on:
       - ".github/workflows/deploy-docs.yml"
   workflow_dispatch:
 
-permissions:
-  contents: read
-  pages: write
-  id-token: write
-
+# One deployment at a time; a newer push waits instead of cancelling a deploy
+# that is already publishing.
 concurrency:
-  group: "pages"
+  group: pages
   cancel-in-progress: false
 
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
+
 jobs:
-  deploy:
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+  # Build and deploy are separate jobs (GitHub's recommended Pages layout):
+  # `deploy-pages` then reads an artifact from a FINISHED job instead of one
+  # uploaded seconds earlier in the same job, which is what intermittently
+  # failed with "No artifacts named github-pages were found".
+  build:
+    name: Build docs and Storybook
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
-      - name: Checkout
-        uses: actions/checkout@v6
+      - name: Checkout repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0 # zizmor: ignore[artipacked] lfs-cache pulls with these credentials
         with:
-          # LFS assets (logo/favicons/screenshots) are pulled by the cached
-          # lfs-cache step below instead of during checkout, so we don't burn
-          # LFS bandwidth re-downloading the whole store every run. Astro still
-          # needs the smudged files (NoImageMetadata otherwise) - the pull
-          # provides them.
+          # LFS assets (logo, favicons, screenshots) come from the cached
+          # lfs-cache step (with the checkout's credentials), so a run does not
+          # re-download the whole LFS store. Astro needs the smudged files.
           lfs: false
 
       - name: Cache & pull Git LFS
         uses: ./.github/actions/lfs-cache
 
       - name: Setup Pages
-        uses: actions/configure-pages@v6
+        uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
 
-      # Astro 6 hard-requires Node ≥ 22.12 at runtime. `bun run` defers to
-      # the system `node` binary for shebang-based CLIs like astro, so the
-      # runner's default (Node 20) makes the build fail with
-      # "Node.js v20.20.2 is not supported by Astro!". Install Node 22 on
-      # PATH so bun finds a compatible interpreter for the docs build.
-      - name: Setup Node 22 (required by Astro)
-        uses: actions/setup-node@v6
-        with:
-          node-version: "22"
-
-      - name: Setup Bun and install dependencies
+      # Also sets up Node from .node-version: Astro is a node-shebang CLI and
+      # needs Node >= 22.12, newer than the runner default.
+      - name: Setup Node, Bun and install dependencies
         uses: ./.github/actions/bun-install
 
       - name: Build Astro Starlight site
@@ -63,14 +60,24 @@ jobs:
 
       - name: Assemble Pages artifact
         run: |
-          mkdir -p ./_site
-          cp -r ./docs/dist/. ./_site/
           mkdir -p ./_site/storybook
-          cp -r ./core/ui/storybook-static/. ./_site/storybook/
+          cp -R ./docs/dist/. ./_site/
+          cp -R ./core/ui/storybook-static/. ./_site/storybook/
 
-      - name: Upload artifact
-        uses: actions/upload-pages-artifact@v5
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
 
+  deploy:
+    name: Deploy to GitHub Pages
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
       - name: Deploy to GitHub Pages
         id: deployment
-        uses: actions/deploy-pages@v5
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

@@ -1,27 +1,27 @@
+import { useAllMaintenances } from "../use-all-maintenances";
 import React, { useMemo } from "react";
 import { Link } from "react-router";
-import { usePluginClient } from "@checkstack/frontend-api";
+import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import { resolveRoute } from "@checkstack/common";
 import {
-  MaintenanceApi,
   maintenanceRoutes,
   type MaintenanceWithSystems,
 } from "@checkstack/maintenance-common";
 import { CatalogApi } from "@checkstack/catalog-common";
-import { cn, SectionHeader, usePerformance } from "@checkstack/ui";
+import {
+  cn,
+  QueryErrorState,
+  SectionHeader,
+  usePerformance,
+} from "@checkstack/ui";
 import { formatDistanceToNow } from "date-fns";
 import { Wrench, ArrowRight } from "lucide-react";
 import { MaintenanceScheduleHero } from "./MaintenanceScheduleHero";
 import {
   getMaintenanceStatusBadge,
-  getMaintenanceStatusTone,
-  getMaintenanceToneAccentClass,
 } from "../utils/badges";
 import { summarizeSystemNames } from "../pages/maintenanceConfig.logic";
 import { selectUpcomingMaintenances } from "./dashboardUpcoming.logic";
-
-const PANEL_SHADOW =
-  "shadow-[0_1px_2px_hsl(var(--foreground)/0.04),0_10px_30px_-14px_hsl(var(--foreground)/0.12)]";
 
 /**
  * Dashboard section that surfaces scheduled (not-yet-started) maintenance
@@ -40,38 +40,60 @@ const PANEL_SHADOW =
  */
 export const DashboardUpcomingMaintenances: React.FC = () => {
   const { isLowPower } = usePerformance();
-  const maintenanceClient = usePluginClient(MaintenanceApi);
   const catalogClient = usePluginClient(CatalogApi);
 
   // Default list excludes completed; we further filter to `scheduled` only.
   // Kept fresh via SignalAutoInvalidator on `[["maintenance"]]`.
-  const { data: maintenancesData, isLoading } =
-    maintenanceClient.listMaintenances.useQuery(
-      { includeCompleted: false },
-      { refetchOnMount: "always", staleTime: 30_000 },
-    );
-  const { data: entitiesData } = catalogClient.getEntities.useQuery(
+  const read = useAllMaintenances({
+    filters: { includeCompleted: false },
+  });
+  // Only labels the affected systems (falls back to the raw id).
+  const entitiesRead = catalogClient.getEntities.useGatedQuery(
     {},
     { staleTime: 30_000 },
   );
+  const entitiesData = readyData(entitiesRead);
 
   const systems = useMemo(
     () => entitiesData?.systems ?? [],
     [entitiesData],
   );
 
-  const upcoming = useMemo(() => {
-    const all = maintenancesData?.maintenances ?? [];
-    return selectUpcomingMaintenances({
-      maintenances: all,
-      now: new Date(),
-    });
-  }, [maintenancesData]);
+  const maintenancesData = readyData(read);
+  const upcoming = useMemo(
+    () =>
+      maintenancesData
+        ? selectUpcomingMaintenances({
+            maintenances: maintenancesData.items,
+            now: new Date(),
+          })
+        : [],
+    [maintenancesData],
+  );
 
-  // Stay out of the way while loading or when there is nothing to announce -
-  // no skeleton, no empty state. The dashboard's own empty state covers the
-  // "nothing in the install" story.
-  if (isLoading || upcoming.length === 0) return null;
+  // A failed read is said out loud: silence here would read as "nothing
+  // planned".
+  if (read.state === "error") {
+    return (
+      <section aria-label="Planned maintenances">
+        <SectionHeader
+          title="Planned maintenances"
+          icon={<Wrench className="h-5 w-5" />}
+        />
+        <QueryErrorState
+          error={read.error}
+          resource="planned maintenances"
+          onRetry={() => void read.refetch()}
+        />
+      </section>
+    );
+  }
+
+  // Stay out of the way while loading, for a caller who may not read
+  // maintenances, or when there is nothing to announce - no skeleton, no
+  // empty state. The dashboard's own empty state covers the "nothing in the
+  // install" story.
+  if (read.state !== "ready" || upcoming.length === 0) return null;
 
   return (
     <section
@@ -96,7 +118,7 @@ export const DashboardUpcomingMaintenances: React.FC = () => {
 };
 
 /**
- * One compact, expandable-free row: a left accent stripe in the status tone, a
+ * One compact, expandable-free row: a
  * leading schedule hero (duration + start), the title, the status pill, a
  * relative-time hint ("in 3 days"), and the affected systems. The whole row
  * links to the maintenance detail page.
@@ -106,8 +128,6 @@ const UpcomingMaintenanceRow: React.FC<{
   systems: { id: string; name: string }[];
 }> = ({ maintenance, systems }) => {
   const { isLowPower } = usePerformance();
-  const tone = getMaintenanceStatusTone(maintenance.status);
-  const accent = getMaintenanceToneAccentClass(tone);
   const start = new Date(maintenance.startAt);
 
   // Relative hint for when the window starts ("in 3 days"). Falls back to an
@@ -120,16 +140,11 @@ const UpcomingMaintenanceRow: React.FC<{
         maintenanceId: maintenance.id,
       })}
       className={cn(
-        "group relative block overflow-hidden rounded-[var(--d-card-r)] border border-border/70 bg-gradient-to-b from-surface-2 to-surface p-[var(--d-pad)] pl-5",
-        PANEL_SHADOW,
+        "group relative block overflow-hidden rounded-lg border border-border/70 bg-card p-[var(--d-pad)]",
         !isLowPower &&
-          "transition-all group-hover:-translate-y-0.5 group-hover:border-primary/40 group-hover:shadow-xl",
+          "transition-all group-hover:-translate-y-0.5 group-hover:border-primary/40",
       )}
     >
-      <span
-        className={cn("absolute inset-y-0 left-0 w-1", accent)}
-        aria-hidden
-      />
       <div className="flex items-center gap-4">
         <MaintenanceScheduleHero
           startAt={maintenance.startAt}

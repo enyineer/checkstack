@@ -136,6 +136,56 @@ describe("Stage-2 handleDispatchJob — reason: trigger", () => {
   });
 });
 
+describe("Stage-2 handleDispatchJob — trigger payload drift", () => {
+  it("logs and skips a change whose trigger payload fails the trigger's schema", async () => {
+    const actions = createActionRegistry();
+    const rec = makeRecordingAction();
+    actions.register(rec.definition, testPlugin);
+    const harness = makeDispatchDeps({ actions });
+    const warnings: string[] = [];
+    const deps = {
+      ...harness.deps,
+      logger: {
+        ...harness.deps.logger,
+        warn: (message: string) => {
+          warnings.push(message);
+        },
+      },
+    };
+    const derivers = createChangeDeriverRegistry();
+    derivers.register({
+      kind: "fake",
+      derive: () => ["fake.opened"],
+      triggerPayloads: new Map([
+        [
+          "fake.opened",
+          () => ({ ok: false as const, reason: "status: expected string" }),
+        ],
+      ]),
+    });
+    const job: DispatchJob = {
+      reason: "trigger",
+      automationId: "auto-1",
+      triggerId: "fake.opened",
+      ref: "fake:ent-1",
+      changed: change(),
+    };
+
+    await handleDispatchJob({
+      deps,
+      automationStore: storeFor(automationFor("fake.opened")),
+      changeDerivers: derivers,
+      job,
+    });
+
+    expect(rec.calls).toHaveLength(0);
+    expect(harness.runs.runs.size).toBe(0);
+    expect(warnings).toEqual([
+      "Skipping trigger fake.opened for fake ent-1: status: expected string",
+    ]);
+  });
+});
+
 describe("Stage-2 handleDispatchJob — reason: wake", () => {
   it("resumes a suspended wait_until whose condition now holds", async () => {
     const actions = createActionRegistry();
@@ -166,7 +216,7 @@ describe("Stage-2 handleDispatchJob — reason: wake", () => {
       },
     } as never;
 
-    const { deps, runs } = makeDispatchDeps({ actions, healthCheckClient: healthClient });
+    const { deps, runs } = makeDispatchDeps({ actions, healthStateProvider: healthClient });
 
     // Build an automation with a wait_until then a recording action, suspend
     // it by dispatching while unhealthy is irrelevant — we seed the lock
@@ -193,7 +243,7 @@ describe("Stage-2 handleDispatchJob — reason: wake", () => {
     // Suspend the run via the engine so the lock + scope snapshot exist.
     const unhealthyDeps = makeDispatchDeps({
       actions,
-      healthCheckClient: {
+      healthStateProvider: {
         getHealthState: async () => ({
           status: "unhealthy",
           inStatusSince: new Date(),

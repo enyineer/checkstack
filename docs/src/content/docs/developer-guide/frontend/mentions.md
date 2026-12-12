@@ -109,17 +109,22 @@ viewability-checked link once the reader opens it.
 The platform owns the contract; the plugin that owns the record type registers a
 provider. No plugin ever imports another.
 
-Register the routing half at module scope, so mentions resolve as soon as the
-plugin loads:
+Declare the routing half in the `mentions` field of `createFrontendPlugin`. The
+registry installs it when the plugin registers, so mentions resolve as soon as
+the plugin loads, and the plugin module needs no import-time call:
 
 ```ts
-import { registerMentionRoutes } from "@checkstack/frontend-api";
-
-registerMentionRoutes({
-  type: "incident", // STABLE - baked into every mention already written
-  displayName: "Incidents",
-  toRoute: ({ id }) =>
-    resolveRoute(incidentRoutes.routes.detail, { incidentId: id }),
+export default createFrontendPlugin({
+  metadata: pluginMetadata,
+  mentions: [
+    {
+      type: "incident", // STABLE - baked into every mention already written
+      displayName: "Incidents",
+      toRoute: ({ id }) =>
+        resolveRoute(incidentRoutes.routes.detail, { incidentId: id }),
+    },
+  ],
+  // routes, extensions...
 });
 ```
 
@@ -129,11 +134,21 @@ headless component mounted on an **app-level** slot:
 ```tsx
 export const IncidentMentionRegistrar = () => {
   const client = usePluginClient(IncidentApi);
-  // Closed records are INCLUDED - see "Ranking" below.
-  const { data } = client.listIncidents.useQuery({ includeResolved: true });
+  // Closed records are INCLUDED - see "Ranking" below. The list is paginated,
+  // so read every page (`useAllPagesQuery` never drops rows silently).
+  // It is gated on `listIncidents` itself, so it never fires for a caller who
+  // may not list incidents.
+  const incidents = useAllPagesQuery({
+    pluginId: IncidentApi.pluginId,
+    name: "listIncidents",
+    query: client.listIncidents,
+    filters: { includeResolved: true },
+  });
+  // Suggestions have a neutral fallback (no suggestions), so `readyData` is fine.
+  const items = readyData(incidents)?.items;
 
   useEffect(() => {
-    const candidates = (data?.incidents ?? []).map((incident) => ({
+    const candidates = (items ?? []).map((incident) => ({
       id: incident.id,
       label: incident.title,
       description: `Incident - ${incident.status}`,
@@ -143,21 +158,21 @@ export const IncidentMentionRegistrar = () => {
       type: "incident",
       search: async ({ query }) => filterMentionCandidates({ candidates, query }),
     });
-  }, [data]);
+  }, [items]);
 
   return <></>;
 };
 ```
 
 > [!WARNING]
-> Mount the registrar on `NavbarRightSlot` or another app-level slot, never on a
+> Mount the registrar on `ShellHeadlessSlot` (mounted once by the shell), never on a
 > per-row slot. A per-row slot mounts it once per visible row, turning one query
 > into one query per row.
 
 The search MUST only return records the caller may read. The suggestion list is
 an information channel of its own: offering a title the viewer is not allowed to
 see leaks it whether or not they pick it. Both built-in providers rely on their
-list procedure's `listKey` post-filter for this.
+list procedure's `listFilter` read scope for this.
 
 ### Ranking
 

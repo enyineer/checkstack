@@ -5,7 +5,7 @@ import {
   type Panel,
 } from "@checkstack/dashboards-common";
 import {
-  CORE_HOME_WIDGETS,
+  CORE_DASHBOARD_WIDGETS,
   createBuildingBlocksRegistry,
   type BuildingBlocksRegistry,
 } from "../building-blocks";
@@ -16,7 +16,7 @@ const MetricQuerySchema = z.object({
   aggregation: z.enum(["avg", "rate"]).default("avg"),
 });
 
-/** A registry with one metric-like data source and the core home widgets. */
+/** A registry with one metric-like data source and the core widgets. */
 export function testRegistry(): BuildingBlocksRegistry {
   const registry = createBuildingBlocksRegistry();
   const spec = defineDashboardDataSourceSpec({
@@ -27,6 +27,7 @@ export function testRegistry(): BuildingBlocksRegistry {
     produces: ["timeseries"],
     querySchema: MetricQuerySchema,
     requiredFields: ["streamId", "metricName"],
+    requiredCapabilities: ["metricstream.view"],
     ai: {
       useFor: "metrics",
       howToFill: "streamId from {{tool:metricstream.listStreamsForSystem}}.",
@@ -39,7 +40,7 @@ export function testRegistry(): BuildingBlocksRegistry {
     querySchema: spec.querySchema as z.ZodType<DataSourceQuery>,
     requiredFields: [...spec.requiredFields],
   });
-  for (const widget of CORE_HOME_WIDGETS) registry.registerWidget(widget);
+  for (const widget of CORE_DASHBOARD_WIDGETS) registry.registerWidget(widget);
   return registry;
 }
 

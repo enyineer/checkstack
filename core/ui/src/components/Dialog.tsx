@@ -3,10 +3,11 @@ import { isEscapeOwnedByOpenCombobox } from "./escape-guard";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { cva, type VariantProps } from "class-variance-authority";
 import { X } from "lucide-react";
-import { cn } from "../utils";
+import { cn, focusRing } from "../utils";
 import { usePerformance } from "./PerformanceProvider";
 import { PortalContainerContext } from "./portalContainer";
-import { OVERLAY_ENTER_ANIMATION } from "./overlayAnimation";
+import { ModalScrim } from "./ModalScrim";
+import { dialogWrapperClass, type DialogAnchor } from "./dialogAnchor";
 
 const Dialog = DialogPrimitive.Root;
 
@@ -16,29 +17,10 @@ const DialogPortal = DialogPrimitive.Portal;
 
 const DialogClose = DialogPrimitive.Close;
 
-const DialogOverlay = React.forwardRef<
-  React.ElementRef<typeof DialogPrimitive.Overlay>,
-  React.ComponentPropsWithoutRef<typeof DialogPrimitive.Overlay>
->(({ className, ...props }, ref) => {
-  const { isLowPower } = usePerformance();
-  return (
-    <DialogPrimitive.Overlay
-      ref={ref}
-      className={cn(
-        "fixed inset-0 z-50 bg-black/50",
-        // Enter-only animation; see `overlayAnimation.ts` for why the overlay
-        // must NOT animate out (orphaned-scrim bug). The Content animates out.
-        !isLowPower && OVERLAY_ENTER_ANIMATION,
-        className,
-      )}
-      {...props}
-    />
-  );
-});
-DialogOverlay.displayName = DialogPrimitive.Overlay.displayName;
+const DialogOverlay = ModalScrim;
 
 const dialogContentVariants = cva(
-  "w-full border border-border bg-background text-foreground p-6 shadow-lg sm:rounded-lg max-h-[85dvh] overflow-y-auto overflow-x-visible",
+  "w-full border border-border bg-card text-foreground p-6 shadow-float sm:rounded-lg max-h-[85dvh] overflow-y-auto overflow-x-visible",
   {
     variants: {
       size: {
@@ -62,12 +44,24 @@ interface DialogContentProps
 
 interface DialogContentExtraProps {
   hideCloseButton?: boolean;
+  /**
+   * Vertical placement. Use `"top"` for a dialog whose content grows after it
+   * opens (async pickers), so its controls do not jump under the pointer.
+   */
+  anchor?: DialogAnchor;
+  /**
+   * Edge-to-edge content: no padding and no gap, for a dialog that lays out
+   * its own panes and borders. Use this instead of `className="p-0"`, which
+   * leaves the body's focus-ring gutter hanging outside the dialog and makes
+   * it scroll sideways.
+   */
+  flush?: boolean;
 }
 
 const DialogContent = React.forwardRef<
   React.ElementRef<typeof DialogPrimitive.Content>,
   DialogContentProps & DialogContentExtraProps
->(({ className, children, size, hideCloseButton, onEscapeKeyDown, ...props }, ref) => {
+>(({ className, children, size, hideCloseButton, anchor = "center", flush = false, onEscapeKeyDown, ...props }, ref) => {
   const { isLowPower } = usePerformance();
   // Expose the content element so popovers/comboboxes inside the dialog portal
   // INTO it, otherwise the modal scroll-lock blocks their internal scrolling.
@@ -83,12 +77,13 @@ const DialogContent = React.forwardRef<
   return (
     <DialogPortal>
       <DialogOverlay />
-      <div className="fixed inset-0 z-50 flex items-center justify-center p-4 pointer-events-none">
+      <div className={dialogWrapperClass({ anchor })}>
         <DialogPrimitive.Content
           ref={setRefs}
           className={cn(
             "pointer-events-auto relative",
             dialogContentVariants({ size }),
+            flush && "p-0",
             !isLowPower &&
               "duration-200 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95",
             className,
@@ -109,12 +104,20 @@ const DialogContent = React.forwardRef<
                 CodeEditor popout, so a `fillHeight` editor fills the body).
                 Inert for the default (non-flex) dialog: `flex-1` only affects
                 flex items, and `min-h-0` is the block default. */}
-            <div className="-mx-2 px-2 flex min-h-0 flex-1 flex-col gap-6">
+            <div
+              className={cn(
+                "flex min-h-0 flex-1 flex-col",
+                // The gutter keeps focus rings at the edge visible inside the
+                // scrolling content; it lives in the padding, so a flush
+                // dialog (no padding) must not have it.
+                flush ? "gap-0" : "-mx-2 px-2 gap-6",
+              )}
+            >
               {children}
             </div>
             {!hideCloseButton && (
               <DialogPrimitive.Close
-                className="absolute right-4 top-4 rounded-sm opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                className={cn(focusRing, "absolute right-4 top-4 rounded-sm opacity-70 transition-opacity hover:opacity-100")}
                 aria-label="Close"
               >
                 <X className="h-4 w-4" />
@@ -149,7 +152,11 @@ const DialogFooter = ({
 }: React.HTMLAttributes<HTMLDivElement>) => (
   <div
     className={cn(
-      "flex flex-col-reverse sm:flex-row sm:justify-end sm:space-x-2",
+      // Sticky: a long form keeps its Save/Cancel in view at the bottom of
+      // the scrolling dialog instead of below the fold (UX critic M16). It
+      // sticks to the dialog's bottom EDGE, not its padding edge, and covers
+      // the bottom padding itself, so the form never shows through below it.
+      "sticky -bottom-6 z-10 -mx-6 -mb-6 mt-4 flex flex-col-reverse border-t border-border bg-card px-6 pb-6 pt-4 sm:flex-row sm:justify-end sm:space-x-2",
       className,
     )}
     {...props}

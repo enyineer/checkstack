@@ -25,6 +25,7 @@ import { pluginMetadata } from "./plugin-metadata"; // pluginId: "notification"
 export const NOTIFICATION_RECEIVED = createSignal({
   pluginMetadata,
   event: "received",
+  scope: "plugin",
   payloadSchema: z.object({
     id: z.string(),
     title: z.string(),
@@ -34,6 +35,36 @@ export const NOTIFICATION_RECEIVED = createSignal({
 });
 // → { id: "notification.received", pluginId: "notification", payloadSchema: ... }
 ```
+
+### Scope and automatic invalidation
+
+`scope` is required. It tells the frontend how narrowly to refetch, and the backend sends the resulting `resourceKey` in the signal envelope, so there is no per-plugin registry on the frontend.
+
+- `scope: "plugin"` refetches every query of the plugin.
+- `scope: { resourceKey: (payload) => payload.systemId }` is about one resource: detail queries of that resource refetch, and so do list queries. A query counts as a list query when its input contains no resource id, or when the query opts in with `meta: { signalScope: "plugin" }` in its `useGatedQuery` options.
+
+Forgetting to choose is a type error, not a silent blanket invalidation.
+
+### Broadcasting from a procedure
+
+A mutation that always announces itself declares it in `meta.emits`; the framework broadcasts after the handler succeeds and a failed broadcast never fails the call.
+
+```typescript
+import { emitsSignal } from "@checkstack/signal-common";
+
+updateSatellite: proc({
+  userType: "authenticated",
+  access: [satelliteAccess.satellite.manage],
+  emits: emitsSignal({
+    signal: SATELLITE_CONFIG_CHANGED,
+    payload: ({ output }: { input: unknown; output: { id: string } }) => ({
+      satelliteId: output.id,
+    }),
+  }),
+}),
+```
+
+`emits: SIGNAL` (no helper) builds the payload from the output merged over the input. Keep a manual `signalService.broadcast` for events no call causes (a heartbeat, a check result) or that depend on conditions inside the handler.
 
 ### Signal ID Naming Convention
 
@@ -46,6 +77,25 @@ The id is always `${pluginId}.${event}`, enforced by the factory. Use lower-snak
 - `dependency.warnings.changed`
 
 > **Don't hand-roll signal ids.** Always use `createSignal({...})`. The id and `pluginId` field are what the auto-invalidator routes on; off-convention ids would break invalidation silently.
+
+### Signals and anonymous visitors
+
+A broadcast reaches **anonymous** sockets only when the signal declares the rule a reader needs (`accessRule`) and the Anonymous role holds it (or the matching manage rule). A signal without `accessRule` never reaches anonymous visitors, whatever its payload. Signed-in sockets receive every broadcast. Declare the read rule of the data the payload describes:
+
+```typescript
+import { createSignal } from "@checkstack/signal-common";
+import { healthCheckAccess } from "./access";
+
+export const HEALTH_CHECK_RUN_COMPLETED = createSignal({
+  pluginMetadata,
+  event: "run.completed",
+  // Guests get live runs only after an admin grants this rule to the Anonymous role.
+  accessRule: healthCheckAccess.status,
+  payloadSchema: z.object({ systemId: z.string(), status: z.string() }),
+});
+```
+
+Each pod decides for its own anonymous sockets (anonymous sockets join `signals:broadcast:anonymous`, signed-in ones `signals:broadcast`), reading the Anonymous role's rules from the shared platform cache only while an anonymous socket is open. If the rules cannot be read, the signal is not sent to anonymous sockets (fail closed).
 
 ### Framework-Level Signals
 
@@ -178,10 +228,10 @@ await signalService.sendToAuthorizedUsers(
 
 ### Default behaviour: do nothing
 
-For typical "I want my data to update when something changes" cases, plugin code does **not** need to subscribe to signals. Just write a normal `useQuery`:
+For typical "I want my data to update when something changes" cases, plugin code does **not** need to subscribe to signals. Just write a normal `useGatedQuery`:
 
 ```tsx
-const { data } = anomalyClient.getAnomalies.useQuery({ systemId });
+const anomalies = anomalyClient.getAnomalies.useGatedQuery({ systemId });
 ```
 
 When the backend broadcasts `anomaly.state_changed`, the auto-invalidator will invalidate every query keyed `[["anomaly"]]`, and React Query refetches whatever is currently mounted. No `useSignal` call needed.
@@ -284,9 +334,28 @@ ws://{backend-url}/api/signals/ws
 
 ### Authentication
 
-- **Anonymous connections allowed** - receive broadcast signals
-- **Authenticated connections** - receive broadcasts + private user channel
+- **Anonymous connections allowed** - receive only the broadcasts whose signal declares an `accessRule` the Anonymous role holds (see below). A signal without one never reaches them.
+- **Authenticated connections** - receive every broadcast + private user channel
 - Authentication uses the session cookie (same as HTTP requests)
+
+### Closing and reconnecting
+
+When a backend pod shuts down (a rolling deploy) it sends a WebSocket close frame with code `1001` ("going away") on every open signal socket. A client must treat `1001` as a planned restart: reconnect right away, with a little random jitter, and do not count it as a failed attempt. `SignalProvider` does this; any other close reconnects with exponential backoff (1s, 2s, 4s, up to 30s).
+
+```ts
+import { computeReconnect } from "./reconnect-delay.logic";
+
+ws.addEventListener("close", (event) => {
+  const { delayMs, nextAttempts } = computeReconnect({
+    attempts,
+    closeCode: event.code, // 1001: reconnect within one second, backoff stays reset
+  });
+  attempts = nextAttempts;
+  setTimeout(connect, delayMs);
+});
+```
+
+`SignalProvider` keeps this logic in `openSignalConnection` (`core/signal-frontend/src/signal-connection.ts`). It opens the first socket on the next task, so React's StrictMode mount, unmount and mount in development opens one socket, not two. Disposing a socket that is still connecting closes it once it opens instead of aborting the handshake, which the browser would log as "WebSocket is closed before the connection is established". Render `SignalProvider` above `PlaceholderApiBoundary`: the boundary remounts everything below it when the auth plugin replaces the placeholder AccessApi, and `scripts/placeholder-api-boundary.test.ts` fails when a connection-opening provider sits below it.
 
 ### Message Types
 
@@ -453,15 +522,15 @@ Before this architecture, components manually subscribed to signals just to inva
 
 ```tsx
 // ❌ Before — pure cache invalidation, redundant
-const { data, refetch } = client.getThing.useQuery({ systemId });
+const thing = client.getThing.useGatedQuery({ systemId });
 useSignal(THING_CHANGED, ({ systemIds }) => {
-  if (systemIds.includes(systemId)) void refetch();
+  if (systemIds.includes(systemId)) void thing.refetch();
 });
 ```
 
 ```tsx
 // ✅ After — auto-invalidator handles it
-const { data } = client.getThing.useQuery({ systemId });
+const thing = client.getThing.useGatedQuery({ systemId });
 ```
 
 If you find a `useSignal` handler whose body is only a `refetch()` or `queryClient.invalidateQueries(...)`, delete it. If the signal is owned by a different plugin than the query you want to refresh, add it to `foreignSignals` on your plugin instead.

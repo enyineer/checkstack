@@ -1,3 +1,4 @@
+import { defineCollectorResult } from "@checkstack/common";
 import {
   Versioned,
   z,
@@ -13,7 +14,7 @@ import {
 } from "@checkstack/backend-api";
 import { healthResultNumber } from "@checkstack/healthcheck-common";
 import {
-  pluginMetadata as sshPluginMetadata,
+  sshTransportPlugin,
   type SshTransportClient,
 } from "@checkstack/healthcheck-ssh-common";
 
@@ -41,7 +42,7 @@ export type CpuConfig = z.infer<typeof cpuConfigSchema>;
 const cpuResultSchema = z.object({
   usagePercent: healthResultNumber({
     "x-chart-type": "line",
-    "x-chart-label": "CPU Usage",
+    "x-chart-label": "CPU usage",
     "x-chart-unit": "%",
     // Percent saturation signal: the canonical CPU pressure metric. Kept
     // enabled but widened toward fewer false positives. CPU usage is very
@@ -90,7 +91,7 @@ const cpuResultSchema = z.object({
   }).optional(),
   coreCount: healthResultNumber({
     "x-chart-type": "counter",
-    "x-chart-label": "CPU Cores",
+    "x-chart-label": "CPU cores",
     "x-anomaly-enabled": false,
     "x-chart-priority": 90,
   }).optional(),
@@ -102,7 +103,7 @@ export type CpuResult = z.infer<typeof cpuResultSchema>;
 const cpuAggregatedFields = {
   avgUsagePercent: aggregatedAverage({
     "x-chart-type": "line",
-    "x-chart-label": "Avg CPU Usage",
+    "x-chart-label": "Avg CPU usage",
     "x-chart-unit": "%",
     "x-anomaly-enabled": true,
     "x-anomaly-direction": "lower-is-better",
@@ -110,7 +111,7 @@ const cpuAggregatedFields = {
   }),
   maxUsagePercent: aggregatedMinMax({
     "x-chart-type": "line",
-    "x-chart-label": "Max CPU Usage",
+    "x-chart-label": "Max CPU usage",
     "x-chart-unit": "%",
     // Off by default: a max rollup captures the single spikiest sample per
     // window, so it alerts on transient bursts. The avg rollup is the stable
@@ -121,7 +122,7 @@ const cpuAggregatedFields = {
   }),
   avgLoadAvg1m: aggregatedAverage({
     "x-chart-type": "line",
-    "x-chart-label": "Avg Load (1m)",
+    "x-chart-label": "Avg load (1m)",
     // Off by default: mirrors the noisy 1m load window (disabled above) and
     // adds no stable signal over the 15m trend.
     "x-anomaly-enabled": false,
@@ -139,20 +140,36 @@ export type CpuAggregatedResult = InferAggregatedResult<
 // CPU COLLECTOR
 // ============================================================================
 
+/** What this result means to a user: assertable fields, default rules. */
+export const cpuResultContract = defineCollectorResult({
+  schema: cpuResultSchema,
+  assertable: {
+    usagePercent: { label: "CPU usage", kind: "percent", unit: "%" },
+    loadAvg1m: { label: "Load (1m)", kind: "number" },
+    loadAvg5m: { label: "Load (5m)", kind: "number" },
+    loadAvg15m: { label: "Load (15m)", kind: "number" },
+    coreCount: { label: "CPU cores", kind: "number" },
+  },
+  defaults: [
+    { field: "usagePercent", operator: "lessThan", value: 90, expectedType: "number", severity: "degraded" },
+  ],
+});
+
 export class CpuCollector implements CollectorStrategy<
   SshTransportClient,
   CpuConfig,
   CpuResult,
-  CpuAggregatedResult
+  typeof cpuAggregatedFields
 > {
   id = "cpu";
-  displayName = "CPU Metrics";
+  label = "CPU metrics";
   description = "Collects CPU usage, load averages, and core count via SSH";
 
-  supportedPlugins = [sshPluginMetadata];
+  supportedPlugins = [sshTransportPlugin];
 
   config = new Versioned({ version: 1, schema: cpuConfigSchema });
   result = new Versioned({ version: 1, schema: cpuResultSchema });
+  resultContract = cpuResultContract;
   aggregatedResult = new VersionedAggregated({
     version: 1,
     fields: cpuAggregatedFields,

@@ -2,8 +2,9 @@
  * Behaviour tests for the built-in `log` and `notify_user` actions.
  */
 import { describe, expect, it, mock } from "bun:test";
+import { toJsonSchema } from "@checkstack/backend-api";
 import type { Logger, RpcClient } from "@checkstack/backend-api";
-import { createMockLogger } from "@checkstack/test-utils-backend";
+import { createMockLogger, stubRpcClient } from "@checkstack/test-utils-backend";
 
 import {
   logAction,
@@ -15,9 +16,9 @@ import {
 const baseLogger = createMockLogger();
 const logger = baseLogger as Logger;
 
-const noopRpcClient = {
+const noopRpcClient = stubRpcClient({
   forPlugin: () => ({}),
-} as unknown as RpcClient;
+});
 
 const ctxBase = {
   runId: "run-1",
@@ -87,10 +88,10 @@ function makeRpcClient(
     if (!behaviour.ok) throw behaviour.error;
     return behaviour.result;
   });
-  return {
+  return stubRpcClient({
     forPlugin: () => ({ sendTransactional: sendMock }),
     sendMock,
-  } as unknown as RpcClient & { sendMock: ReturnType<typeof mock> };
+  });
 }
 
 describe("automation.notify_user", () => {
@@ -186,5 +187,81 @@ describe("notifyUserArtifactType", () => {
       results: [],
     });
     expect(bad.success).toBe(false);
+  });
+});
+
+describe("built-in dry runs", () => {
+  it("log reports the line it would write and writes nothing", async () => {
+    const localLogger = createMockLogger();
+    const result = await logAction.dryRun!({
+      ...ctxBase,
+      logger: localLogger as Logger,
+      consumedArtifacts: {},
+      config: { message: "hello", level: "warn" } as never,
+    });
+    expect(result.success).toBe(true);
+    expect(result.dryRun?.payload).toEqual({ level: "warn", message: "hello" });
+    expect(localLogger.warn).not.toHaveBeenCalled();
+  });
+
+  it("notify_user shows the send input and never calls the notification API", async () => {
+    const sendTransactional = mock(async () => ({ deliveredCount: 1, results: [] }));
+    const result = await notifyUserAction.dryRun!({
+      ...ctxBase,
+      rpcClient: stubRpcClient({ forPlugin: () => ({ sendTransactional }) }),
+      consumedArtifacts: {},
+      config: { userId: "u-1", title: "T", body: "B" } as never,
+    });
+    expect(result.success).toBe(true);
+    expect(result.dryRun?.payload).toEqual({
+      userId: "u-1",
+      notification: { title: "T", body: "B", importance: undefined },
+    });
+    expect(sendTransactional).not.toHaveBeenCalled();
+  });
+
+  it("notify_user reports an empty recipient", async () => {
+    const result = await notifyUserAction.dryRun!({
+      ...ctxBase,
+      consumedArtifacts: {},
+      config: { userId: "  ", title: "T", body: "B" } as never,
+    });
+    expect(result.success).toBe(false);
+    expect(result.error).toContain("No recipient");
+  });
+});
+
+
+/**
+ * The fields of an action's served config JSON Schema that carry no `x-help`
+ * with a summary. The form and AI agents both read the served schema.
+ */
+function fieldsWithoutHelp({
+  schema,
+  fields,
+}: {
+  schema: unknown;
+  fields: string[];
+}): string[] {
+  const json = toJsonSchema(schema as never) as {
+    properties: Record<string, Record<string, unknown>>;
+  };
+  return fields.filter((field) => {
+    const help = json.properties[field]?.["x-help"] as
+      | { summary?: unknown }
+      | undefined;
+    return typeof help?.summary !== "string" || help.summary.length === 0;
+  });
+}
+
+describe("built-in actions config field help", () => {
+  it("serves x-help in the config JSON Schema for fields that need explaining", () => {
+    const cases = [
+      { schema: logAction.config.schema, fields: ["message"] },
+      { schema: notifyUserAction.config.schema, fields: ["userId", "body", "importance"] },
+    ];
+    for (const { schema, fields } of cases) {
+      expect(fieldsWithoutHelp({ schema, fields })).toEqual([]);
+    }
   });
 });

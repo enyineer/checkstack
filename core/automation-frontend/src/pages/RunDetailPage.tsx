@@ -3,8 +3,8 @@ import { describeRunSubject, describeStepPath } from "./run-labels";
 import { useRunNames } from "./use-run-names";
 import { Link, useParams } from "react-router";
 import {
+  Bug,
   CheckCircle2,
-  ChevronLeft,
   CircleDot,
   XCircle,
   Clock,
@@ -14,14 +14,13 @@ import {
 } from "lucide-react";
 import {
   usePluginClient,
+  readyData,
   accessApiRef,
   useApi,
   wrapInSuspense,
 } from "@checkstack/frontend-api";
 import {
   AutomationApi,
-  automationAccess,
-  automationRoutes,
 } from "@checkstack/automation-common";
 import type { StepStatus, RunStatus } from "@checkstack/automation-common";
 import {
@@ -32,27 +31,20 @@ import {
   CardTitle,
   Badge,
   Button,
-  CodeEditor,
   LoadingSpinner,
-  QueryErrorState,
+  ResultValue,
   EmptyState,
   Alert,
   AlertTitle,
   AlertDescription,
   cn,
+  QueryBoundary,
 } from "@checkstack/ui";
-import { resolveRoute } from "@checkstack/common";
 import { formatDistanceToNow } from "date-fns";
-import {
-  RunStatusPill,
-  RUN_STATUS_TONE,
-  RUN_TONE_STYLES,
-} from "./run-status-pill";
-import { formatDuration } from "./run-duration";
-
-const noop = (): void => {
-  return;
-};
+import { RunStatusPill } from "./run-status-pill";
+import { runElapsed } from "./run-duration";
+import { RunExplanationCard } from "../components/RunExplanationCard";
+import { debugInEditorHref } from "../editor/example-data.logic";
 
 /**
  * Poll interval for a live (`running`/`waiting`) run. Polling stops the moment
@@ -76,7 +68,7 @@ const STEP_STATUS_COLOR: Record<StepStatus, string> = {
   pending: "text-muted-foreground",
   running: "text-primary",
   success: "text-status-ok",
-  failed: "text-status-down",
+  failed: "text-status-down-text",
   skipped: "text-muted-foreground",
   waiting: "text-status-warn",
 };
@@ -102,8 +94,8 @@ const STEP_STATUS_ACCENT: Record<StepStatus, string> = {
  *   - Step timeline — one row per `AutomationRunStep` with status icon,
  *     action kind, attempts, and the action's `errorMessage` inline when
  *     it failed. The result payload (typically the artifact data) is shown
- *     as collapsible JSON beneath the row when present.
- *   - Trigger payload as a read-only JSON `CodeEditor`.
+ *     as a collapsible value tree beneath the row when present.
+ *   - Trigger payload as a value tree (`ResultValue`).
  *   - Artifacts panel listing every `AutomationArtifact` the run produced,
  *     keyed by `artifactType`.
  */
@@ -115,11 +107,14 @@ const RunDetailContent: React.FC = () => {
   const client = usePluginClient(AutomationApi);
   const names = useRunNames();
   const accessApi = useApi(accessApiRef);
-  const { allowed, loading: accessLoading } = accessApi.useAccess(
-    automationAccess.read,
+  // The same gate as the route (`getRun` on the owning automation): a team
+  // grant on the automation opens it, not only the global read rule.
+  const { allowed, loading: accessLoading } = accessApi.useProcedureAccess(
+    AutomationApi.contract.getRun,
+    { id: runId ?? "", automationId: automationId ?? "" },
   );
 
-  const query = client.getRun.useQuery(
+  const query = client.getRun.useGatedQuery(
     { id: runId ?? "", automationId: automationId ?? "" },
     {
       enabled: Boolean(runId) && Boolean(automationId),
@@ -135,11 +130,12 @@ const RunDetailContent: React.FC = () => {
     },
   );
 
+  // Header and actions only; the body renders inside the QueryBoundary.
+  const loaded = readyData(query);
   const isLive =
-    query.data?.run.status === "running" ||
-    query.data?.run.status === "waiting";
+    loaded?.run.status === "running" || loaded?.run.status === "waiting";
 
-  // Fuse the cancel gate onto the mutation: `cancelRun` is `parentScope`d on the
+  // Fuse the cancel gate onto the mutation: `cancelRun` is `parent`d on the
   // owning automation (MANAGE), so the verdict derives from THIS page's
   // `automationId` - a team-scoped manager (grant on this automation, no global
   // rule) can cancel their own run, which a bare `useAccess(manage)` on the
@@ -148,9 +144,17 @@ const RunDetailContent: React.FC = () => {
     gateInput: automationId ? { automationId } : undefined,
   });
 
+  // "Debug in editor" is offered to whoever may EDIT this automation: the same
+  // per-instance gate the editor's save uses (`updateAutomation` on this id),
+  // so a team-scoped editor sees it and a read-only viewer does not.
+  const { allowed: canEdit } = accessApi.useProcedureAccess(
+    AutomationApi.contract.updateAutomation,
+    automationId ? { id: automationId } : undefined,
+  );
+
   if (!automationId || !runId) {
     return (
-      <PageLayout title="Run not found" icon={History} allowed={false}>
+      <PageLayout title="Run not found" allowed={false}>
         <EmptyState
           icon={<History className="h-8 w-8 text-muted-foreground" />}
           title="Missing run id"
@@ -162,21 +166,20 @@ const RunDetailContent: React.FC = () => {
 
   return (
     <PageLayout
-      title={query.data ? `Run ${query.data.run.id.slice(0, 8)}` : "Run"}
+      title={loaded ? `Run ${loaded.run.id.slice(0, 8)}` : "Run"}
       subtitle={
-        query.data
+        loaded
           ? describeRunHeadline({
-              triggerName: query.data.run.triggerEventId
-                ? names.triggerName(query.data.run.triggerEventId)
+              triggerName: loaded.run.triggerEventId
+                ? names.triggerName(loaded.run.triggerEventId)
                 : undefined,
               subject: describeRunSubject({
-                payload: query.data.run.triggerPayload,
-                contextKey: query.data.run.contextKey,
+                payload: loaded.run.triggerPayload,
+                contextKey: loaded.run.contextKey,
               }),
             })
           : undefined
       }
-      icon={History}
       loading={accessLoading}
       allowed={allowed}
       actions={
@@ -187,18 +190,18 @@ const RunDetailContent: React.FC = () => {
               Live
             </span>
           )}
-          <Link
-            to={resolveRoute(automationRoutes.routes.runs, { automationId })}
-          >
-            <Button variant="outline" size="sm">
-              <ChevronLeft className="mr-1 h-4 w-4" />
-              All runs
+          {canEdit && (
+            <Button asChild variant="secondary" size="sm">
+              <Link
+                to={debugInEditorHref({ automationId, runId })}
+                title="Open the editor with this run's data in every test tool"
+              >
+                <Bug className="mr-1.5 h-3.5 w-3.5" aria-hidden />
+                Debug in editor
+              </Link>
             </Button>
-          </Link>
-          {cancelMutation.allowed &&
-            query.data &&
-            (query.data.run.status === "running" ||
-              query.data.run.status === "waiting") && (
+          )}
+          {cancelMutation.allowed && isLive && (
               <Button
                 variant="destructive"
                 size="sm"
@@ -213,34 +216,37 @@ const RunDetailContent: React.FC = () => {
         </div>
       }
     >
-      {query.isLoading ? (
-        <LoadingSpinner />
-      ) : query.isError ? (
-        <QueryErrorState error={query.error} onRetry={() => query.refetch()} />
-      ) : query.data ? (
+      <QueryBoundary query={query} resource="this run" loading={<LoadingSpinner />}>
+        {(data) => (
         <div className="flex flex-col gap-4">
-          <RunHeader run={query.data.run} />
+          <RunHeader run={data.run} />
 
-          {query.data.run.errorMessage && (
+          {data.run.errorMessage && (
             <Alert variant="error">
               <AlertTitle>Run failed</AlertTitle>
               <AlertDescription className="whitespace-pre-wrap font-mono text-xs">
-                {query.data.run.errorMessage}
+                {data.run.errorMessage}
               </AlertDescription>
             </Alert>
           )}
+
+          <RunExplanationCard
+            automationId={automationId}
+            runId={runId}
+            runStatus={data.run.status}
+          />
 
           <Card>
             <CardHeader className="border-b">
               <CardTitle className="text-base">Steps</CardTitle>
             </CardHeader>
             <CardContent className="space-y-2 p-3">
-              {query.data.steps.length === 0 ? (
+              {data.steps.length === 0 ? (
                 <p className="text-sm text-muted-foreground italic">
                   No steps recorded.
                 </p>
               ) : (
-                query.data.steps.map((step) => (
+                data.steps.map((step) => (
                   <StepRow key={step.id} step={step} actionName={names.actionName} />
                 ))
               )}
@@ -252,29 +258,23 @@ const RunDetailContent: React.FC = () => {
               <CardHeader className="border-b">
                 <CardTitle className="text-base">Trigger payload</CardTitle>
               </CardHeader>
-              <CardContent className="p-0">
-                <CodeEditor
-                  value={JSON.stringify(query.data.run.triggerPayload, null, 2)}
-                  onChange={noop}
-                  language="json"
-                  readOnly
-                  minHeight="240px"
-                />
+              <CardContent className="p-3">
+                <ResultValue value={data.run.triggerPayload} label="Trigger payload" hideLabel />
               </CardContent>
             </Card>
             <Card>
               <CardHeader className="border-b">
                 <CardTitle className="text-base">
-                  Artifacts ({query.data.artifacts.length})
+                  Artifacts ({data.artifacts.length})
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-2 p-3">
-                {query.data.artifacts.length === 0 ? (
+                {data.artifacts.length === 0 ? (
                   <p className="text-sm text-muted-foreground italic">
                     This run produced no artifacts.
                   </p>
                 ) : (
-                  query.data.artifacts.map((artifact) => (
+                  data.artifacts.map((artifact) => (
                     <details
                       key={artifact.id}
                       className="rounded border border-border bg-surface-inset"
@@ -289,9 +289,12 @@ const RunDetailContent: React.FC = () => {
                           </code>
                         )}
                       </summary>
-                      <pre className="overflow-x-auto p-2 text-xs">
-                        {JSON.stringify(artifact.data, null, 2)}
-                      </pre>
+                      <ResultValue
+                        value={artifact.data}
+                        label={artifact.artifactType}
+                        hideLabel
+                        className="m-2"
+                      />
                     </details>
                   ))
                 )}
@@ -299,7 +302,8 @@ const RunDetailContent: React.FC = () => {
             </Card>
           </div>
         </div>
-      ) : null}
+        )}
+      </QueryBoundary>
     </PageLayout>
   );
 };
@@ -307,17 +311,11 @@ const RunDetailContent: React.FC = () => {
 const RunHeader: React.FC<{
   run: { status: RunStatus; startedAt: Date; finishedAt?: Date };
 }> = ({ run }) => {
-  const accent = RUN_TONE_STYLES[RUN_STATUS_TONE[run.status]].accent;
-  const duration = formatDuration(run.startedAt, run.finishedAt);
+  const duration = runElapsed({ startedAt: run.startedAt, finishedAt: run.finishedAt });
 
   return (
-    <div className="relative overflow-hidden rounded-[var(--d-card-r)] border border-border/70 bg-gradient-to-b from-surface-2 to-surface p-[var(--d-pad)] shadow-[0_1px_2px_hsl(var(--foreground)/0.04),0_10px_30px_-14px_hsl(var(--foreground)/0.12)]">
-      {/* Status accent stripe, matching the run-status pill's tone. */}
-      <span
-        className={cn("absolute inset-y-0 left-0 w-1", accent)}
-        aria-hidden
-      />
-      <div className="flex items-start justify-between gap-4 pl-2">
+    <div className="relative overflow-hidden rounded-md border border-border bg-surface p-4">
+      <div className="flex items-start justify-between gap-4">
         <div>
           <p className="text-3xl font-bold leading-none tabular-nums text-foreground">
             {duration}
@@ -326,7 +324,7 @@ const RunHeader: React.FC<{
         </div>
         <RunStatusPill status={run.status} />
       </div>
-      <div className="mt-4 flex flex-col gap-0.5 pl-2 text-xs text-muted-foreground">
+      <div className="mt-4 flex flex-col gap-0.5 text-xs text-muted-foreground">
         <span>
           Started{" "}
           {formatDistanceToNow(new Date(run.startedAt), { addSuffix: true })}
@@ -361,7 +359,7 @@ const StepRow: React.FC<{
   const accentClass = STEP_STATUS_ACCENT[step.status];
 
   return (
-    <div className="relative overflow-hidden rounded-[var(--d-card-r)] border border-border/70 bg-gradient-to-b from-surface-2 to-surface">
+    <div className="relative overflow-hidden rounded-md border border-border bg-surface">
       {/* Step status accent: failed/waiting read down the left edge by hue. */}
       <span
         className={cn("absolute inset-y-0 left-0 w-1", accentClass)}
@@ -402,9 +400,7 @@ const StepRow: React.FC<{
           <summary className="cursor-pointer px-2 py-1 pl-4 text-[10px] text-muted-foreground">
             Result payload
           </summary>
-          <pre className="overflow-x-auto p-2 pl-4 text-xs">
-            {JSON.stringify(step.resultPayload, null, 2)}
-          </pre>
+          <ResultValue value={step.resultPayload} label="Result payload" hideLabel className="m-2" />
         </details>
       )}
     </div>

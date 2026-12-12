@@ -74,7 +74,7 @@ Every user-script execution call site resolves the root per run and passes it to
 
 The OS-level script sandbox can confine a run to its per-run scratch dir through a namespace wrapper (`bwrap` or `nsjail`). Its `scratch-plus-ro` filesystem mode read-only binds the reconciled `<resolutionRoot>/node_modules` tree into the namespace, so managed-package imports still resolve while the rest of the host filesystem stays invisible. The runner derives that bind path from the same `resolutionRoot` shown above; when no resolution root is set there is nothing to bind and `scratch-plus-ro` behaves like `scratch-only`.
 
-This layer is **opt-in for now**: the global default keeps `filesystem.mode: "off"`, so out-of-the-box behavior is unchanged. Enable it per item with `sandbox: { filesystem: { mode: "scratch-plus-ro" } }`. On a host without a namespace wrapper or unprivileged user namespaces (macOS, restricted containers, a `firejail`-only host), the layer gracefully degrades to `off` and the dropped layer is surfaced in the run's `EffectiveSandbox` report; set `sandbox.onUnavailable: "fail"` to refuse to run instead.
+This layer is **opt-in**: the default policy keeps `filesystem.mode: "off"`. Enable it in the global sandbox policy (`setSandboxPolicy`, see [Script sandbox](/checkstack/developer-guide/security/script-sandbox/)) with `filesystem: { mode: "scratch-plus-ro" }`. On a host without a namespace wrapper or unprivileged user namespaces (macOS, restricted containers, a `firejail`-only host), the layer gracefully degrades to `off` and the dropped layer is surfaced in the run's `EffectiveSandbox` report; set the policy's `onUnavailable: "fail"` to refuse to run instead.
 
 ## Satellite distribution
 
@@ -107,6 +107,51 @@ Blob persistence is an extension point. Two stores ship as plugins; the active b
 
 - Postgres (default): blobs stored base64-encoded; no extra infrastructure.
 - S3: configured via env: `CHECKSTACK_SCRIPT_PACKAGES_S3_ENDPOINT`, `_BUCKET`, `_REGION`, `_ACCESS_KEY_ID`, `_SECRET_ACCESS_KEY`, `_FORCE_PATH_STYLE`. Credentials never touch the database.
+
+### Contributing a blob store (`blobStoreExtensionPoint`)
+
+A third backend (GCS, Azure Blob, a local volume) is a plugin that implements the `BlobStore` interface and registers it with `blobStoreExtensionPoint` from `@checkstack/script-packages-backend`. Reach for it when the shared Postgres or S3 stores do not fit your infrastructure; otherwise pick one of the two built-ins in the admin UI. The platform owns the contract; your plugin only imports `script-packages-backend` and contributes the implementation.
+
+```ts
+export interface BlobStore {
+  /** Stable backend id recorded in `script_package_blob.backend`. */
+  readonly id: string;
+  put(input: { integrity: string; bytes: Uint8Array }): Promise<void>;
+  get(input: { integrity: string }): Promise<Uint8Array | undefined>;
+  has(input: { integrity: string }): Promise<boolean>;
+  delete(input: { integrity: string }): Promise<void>;
+  list(): Promise<string[]>;
+}
+
+export interface BlobStoreExtensionPoint {
+  register(store: BlobStore, metadata: PluginMetadata): void;
+}
+```
+
+Register the store in `init()`. Registration is buffered, so load order does not matter, and the registered `id` appears in the admin storage selector (`listStorageBackends`).
+
+```ts
+import { coreServices, createBackendPlugin } from "@checkstack/backend-api";
+import { blobStoreExtensionPoint } from "@checkstack/script-packages-backend";
+import { pluginMetadata } from "./plugin-metadata";
+
+export default createBackendPlugin({
+  metadata: pluginMetadata,
+  register(env) {
+    env.registerInit({
+      deps: { logger: coreServices.logger },
+      init: async ({ logger }) => {
+        env
+          .getExtensionPoint(blobStoreExtensionPoint)
+          .register(createGcsBlobStore());
+        logger.debug("Registered the GCS script-package blob store.");
+      },
+    });
+  },
+});
+```
+
+Implementations MUST be content-addressed and idempotent: `put` of an integrity that already exists is a no-op (or an overwrite with identical bytes), and `delete` of a missing blob succeeds. `get` returns `undefined` rather than throwing when the blob is absent, because reads fall back across backends during a migration. Keep credentials in env or the secrets backend, never in the database. The reference implementations are `core/script-packages-store-postgres` and `core/script-packages-store-s3`.
 
 ### Migrating between backends
 
@@ -171,7 +216,7 @@ After a successful symlink flip (and on every reconcile), each host sweeps its o
 
 ## Vulnerability auditing
 
-A scheduled pass runs `bun audit --json` against the installed package tree, persists the advisories, and notifies `script-packages.manage` holders about newly-appeared / escalated vulnerabilities. This closes the gap where a CVE published against an already-installed pinned version would otherwise go unnoticed.
+A scheduled pass runs `bun audit --json` against the installed package tree, persists the advisories, and reports every advisory at or above the threshold as a "Script package vulnerability" problem (`script-packages.vulnerability`), so `script-packages.manage` holders hear about it once when it appears and once when it is gone. This closes the gap where a CVE published against an already-installed pinned version would otherwise go unnoticed.
 
 ### Storage (state-and-scale)
 
@@ -179,7 +224,7 @@ Audit results are cluster-wide state, so they live in two plugin-owned Postgres 
 
 | Table | Shape | Purpose |
 | --- | --- | --- |
-| `script_package_audit_advisory` | PK `(lockfile_hash, advisory_id, package_name)`; columns `severity`, `title`, `vulnerable_versions`, `url`, `cvss_score`, `notified`, `first_seen_at` | The advisories found for a given lockfile hash. The elected runner replaces the whole row set for the current hash on each pass. `notified` records that holders were already told about the advisory at (at least) its current severity, so the suppression survives a redeploy. |
+| `script_package_audit_advisory` | PK `(lockfile_hash, advisory_id, package_name)`; columns `severity`, `title`, `vulnerable_versions`, `url`, `cvss_score`, `first_seen_at` | The advisories found for a given lockfile hash. The elected runner replaces the whole row set for the current hash on each pass. |
 | `script_package_audit_state` | Singleton (`id = "singleton"`) | Last-run summary: `last_run_at`, audited `lockfile_hash`, `total`, per-severity counts, and `error_message`. Drives the settings-page badge. |
 
 Both are read via `createAuditStore` in `stores.ts`. A read returns the same advisories on any pod because it reads Postgres, not the pod-local tree.
@@ -197,15 +242,16 @@ const { advisories } = await scanner.scan({ packages, ignoreScripts: true });
 
 `bun audit` reports purely from the resolved lockfile against the advisory DB - no package code runs (`--ignore-scripts` is still applied to the install that produces the lockfile). Its exit code is unreliable (non-zero even on a clean tree in some Bun versions), so the runner ignores it and parses stdout; a clean tree emits `{}` (or `[]` with no deps). `parseBunAudit` normalises severities to npm's scale (`low` | `moderate` | `high` | `critical`; `medium` maps to `moderate`, unknown values to `low`) and sorts deterministically.
 
-### Delta, threshold, and notify suppression
+### Threshold and problems
 
-`computeAuditDelta` is the pure suppression mechanism (`sendTransactional` has no de-dup of its own):
+`reportVulnerabilityProblems` turns one pass into problem reports; the problems platform owns the de-duplication, so the audit keeps no "already told" state:
 
-- **Record all severities** regardless of the notify gate.
-- **Notify** on advisories that are newly-appeared or severity-escalated, at or above `AUDIT_NOTIFY_THRESHOLD` (`moderate` - i.e. medium + high + critical).
-- **Suppress** re-notify on an unchanged set: an advisory unchanged since the previous stored set never re-notifies, and a de-escalation never notifies. The durable `notified` flag carries this across runs/redeploys.
+- **Record all severities** in `script_package_audit_advisory`, regardless of the threshold.
+- **Report `bad`** for every current advisory at or above `AUDIT_NOTIFY_THRESHOLD` (`moderate`: medium, high and critical). Re-reporting an open problem sends nothing; a higher severity sends one "escalated" message.
+- **Report `clear`** for an advisory the previous pass had above the threshold that this pass no longer has (fixed, removed or de-escalated below it). The kind's recovery time is 0, so it closes at once with one "recovered" message.
+- When a report fails, the previous findings are kept so the next pass retries.
 
-Recipients are resolved by composing service RPCs: `auth.getUsers()` -> `auth.filterUsersByAccessRule({ userIds, accessRule: "script-packages.manage" })` -> `notification.sendTransactional({ userId, notification })` per holder.
+The kind is gated on `script-packages.manage` with `defaultFollowers: "gate-rule-holders"`, so every holder is told without following anything (a mute still wins). See [Problem kinds](/checkstack/user-guide/reference/problem-kinds/).
 
 ### Scheduling + election
 
@@ -216,7 +262,7 @@ import { createAuditRunner } from "@checkstack/script-packages-backend";
 
 const auditNow = createAuditRunner({
   installerLock, auditStore, loadCurrent, scan,
-  getUserIds, filterManagers, notifyUser, emitCompleted,
+  reportFindings, emitCompleted,
 });
 const summary = await auditNow(); // { ran, lockfileHash, total, notified }
 ```
@@ -229,7 +275,7 @@ const summary = await auditNow(); // { ran, lockfileHash, total, notified }
 
 ## Data directory
 
-The on-disk package store lives at `<dataDir>/script-packages/`, where `dataDir` is `CHECKSTACK_DATA_DIR` (defaulting to `.data/` under the backend). The cold-start cost (a fresh host pulls the full blob set once) is accepted and bounded by the size cap; a persistent cache volume is an optional deployment-side optimization, not required.
+The on-disk package store lives at `<dataDir>/script-packages/`, where `dataDir` is `CHECKSTACK_DATA_DIR` (defaulting to `.data/` under the backend; `bun run dev` points it at the user cache instead, see [Parallel instances](/checkstack/developer-guide/architecture/parallel-instances/#dev-state-outside-the-checkout)). The cold-start cost (a fresh host pulls the full blob set once) is accepted and bounded by the size cap; a persistent cache volume is an optional deployment-side optimization, not required.
 
 ## Registry auth
 
@@ -291,5 +337,5 @@ Lazy ATA can only register a package's types AFTER its name is in the buffer, so
 
 The suggestion list merges two sources (deduped + sorted via the pure `mergeImportCompletionEntries`, each labelled by `detail`):
 
-- **Always-available runtime built-ins** - Node and Bun modules (`node:fs`, bare `fs`, `bun`, `bun:test`, ...), importable in the sandbox regardless of the allowlist. The name list is DERIVED authoritatively at build time from the bundled `@types/node` + `bun-types` declarations: every importable built-in is a top-level `declare module "<spec>"`, so `scripts/generate-stdlib-types.ts` parses those names (pure `extractBuiltinModuleSpecifiers`, dropping wildcard / asset-glob shims) and emits `generated/builtin-modules.json` next to the type bundle. No hand-maintained list - it tracks the bundled types automatically. Their types are already loaded ambiently, so completing one needs no acquisition.
+- **Always-available runtime built-ins** - Node and Bun modules (`node:fs`, bare `fs`, `bun`, `bun:test`, ...), importable in the sandbox regardless of the allowlist. The name list is DERIVED authoritatively at build time from the bundled `@types/node` + `bun-types` declarations: every importable built-in is a top-level `declare module "<spec>"`, so `core/ui/scripts/generate-stdlib-types.ts` parses those names (pure `extractBuiltinModuleSpecifiers`, dropping wildcard / asset-glob shims) and emits `generated/builtin-modules.json` next to the type bundle. No hand-maintained list - it tracks the bundled types automatically. Their types are already loaded ambiently, so completing one needs no acquisition.
 - **Installed allowlist packages** - supplied by `useScriptPackageTypeAcquisition().importablePackages`, derived from the installed manifest (what is resolvable at runtime) with `@types/*` companions excluded via the pure `importablePackageNames` helper - you import `lodash`, never `@types/lodash`. Selecting one drives the ATA loop above.

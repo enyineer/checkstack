@@ -1,4 +1,7 @@
 import { describe, test, expect, mock, type Mock } from "bun:test";
+import { createInMemoryProblems } from "@checkstack/problems-backend/testing";
+import { metricAnomalyProblem } from "@checkstack/anomaly-common";
+import { buildAnomalyProblemDispatch } from "./problems";
 import { processCheckCompleted } from "./detector";
 import * as schema from "./schema";
 import type { FieldBaseline, AnomalySettings } from "@checkstack/anomaly-common";
@@ -39,16 +42,23 @@ function createMockCache(baselineMap: Map<string, FieldBaseline> = new Map()): C
 function createMockCatalogClient() {
   return {
     getSystem: mock(async () => ({ name: "Test System" })),
-    notifySystemSubscribers: mock(async () => ({ notifiedCount: 0 })),
   };
 }
 
-function createMockNotificationClient(subscriberIds: string[] = ["user-1"]) {
-  return {
-    notifyForSubscription: mock(async () => ({
-      notifiedCount: subscriberIds.length,
-    })),
-  };
+/**
+ * The "Metric anomaly" problems the detector reports to: the real lifecycle
+ * (in memory) wired to the real notify builder, so `notifyFollowers` sees
+ * exactly what followers would get, and `report` records every edge.
+ */
+function createMockProblems() {
+  const notifyFollowers = mock(async (_input: unknown) => ({ notifiedCount: 1 }));
+  const sim = createInMemoryProblems(metricAnomalyProblem, {
+    notify: async (context) => {
+      await notifyFollowers(buildAnomalyProblemDispatch({ context, mutedUserIds: [] }));
+    },
+  });
+  const report = mock(sim.handle.report);
+  return { problems: { report }, report, notifyFollowers, sim };
 }
 
 function createMockLogger() {
@@ -127,7 +137,7 @@ function createMockDb({
           return makeWhereChain(assignmentRecord ? [{ config: assignmentRecord }] : []);
         }
         if (table === schema.anomalies) {
-          return makeWhereChain(existingAnomaly ? [existingAnomaly] : [], (c) =>
+          return makeWhereChain(existingAnomaly ? [{ startedAt: new Date("2026-04-29T00:00:00Z"), ...existingAnomaly }] : [], (c) =>
             anomalyWheres.push(c),
           );
         }
@@ -239,7 +249,6 @@ const createMockCollectorRegistry = (): CollectorRegistry => {
   } as unknown as RegisteredCollector;
 
   return {
-    register: mock(() => {}),
     getCollector: mock(() => registered),
     getCollectorsForPlugin: mock(() => [registered]),
     getCollectors: mock(() => [registered]),
@@ -293,7 +302,7 @@ describe("Anomaly Detector — processCheckCompleted", () => {
       cache,
       logger: createMockLogger() as never,
       catalogClient: createMockCatalogClient() as never,
-      notificationClient: createMockNotificationClient() as never,
+      problems: createMockProblems().problems,
     });
     expect(cache.get).not.toHaveBeenCalled();
   });
@@ -309,7 +318,7 @@ describe("Anomaly Detector — processCheckCompleted", () => {
       cache,
       logger: createMockLogger() as never,
       catalogClient: createMockCatalogClient() as never,
-      notificationClient: createMockNotificationClient() as never,
+      problems: createMockProblems().problems,
     });
     expect(cache.get).not.toHaveBeenCalled();
   });
@@ -327,7 +336,7 @@ describe("Anomaly Detector — processCheckCompleted", () => {
       cache,
       logger: createMockLogger() as never,
       catalogClient: createMockCatalogClient() as never,
-      notificationClient: createMockNotificationClient() as never,
+      problems: createMockProblems().problems,
     });
     // Two fields (statusText, isRunning) means cache.get should be called twice
     expect(cache.get).toHaveBeenCalledTimes(2);
@@ -349,7 +358,7 @@ describe("Anomaly Detector — processCheckCompleted", () => {
       cache,
       logger: createMockLogger() as never,
       catalogClient: createMockCatalogClient() as never,
-      notificationClient: createMockNotificationClient() as never,
+      problems: createMockProblems().problems,
     });
     
     expect(db._insertCalls.length).toBe(1);
@@ -360,6 +369,33 @@ describe("Anomaly Detector — processCheckCompleted", () => {
       deviation: 0,
       suspiciousRunCount: 1,
     });
+  });
+
+  test("routes the new anomaly row through the entity writer with its id", async () => {
+    const baseline = createBaseline({ mean: 100, stdDev: 10 });
+    const cache = createMockCache(new Map([[cacheKeyPrefix, baseline]]));
+    const db = createMockDb();
+    const writes: string[] = [];
+    await processCheckCompleted({
+      ...baseProps,
+      latencyMs: 50,
+      result: anomalousResult,
+      db: db as never,
+      cache,
+      logger: createMockLogger() as never,
+      catalogClient: createMockCatalogClient() as never,
+      problems: createMockProblems().problems,
+      entityWriter: {
+        write: async ({ id, apply }) => {
+          writes.push(id);
+          await apply();
+        },
+        remove: async ({ apply }) => apply(),
+      },
+    });
+    expect(db._insertCalls.length).toBe(1);
+    expect(writes).toHaveLength(1);
+    expect(db._insertCalls[0]).toMatchObject({ id: writes[0] });
   });
 
   // ─── Learning phase (no baseline) ─────────────────────────────────────
@@ -375,7 +411,7 @@ describe("Anomaly Detector — processCheckCompleted", () => {
       cache,
       logger: createMockLogger() as never,
       catalogClient: createMockCatalogClient() as never,
-      notificationClient: createMockNotificationClient() as never,
+      problems: createMockProblems().problems,
     });
     expect(cache.get).toHaveBeenCalledTimes(1);
     expect(db._insertCalls.length).toBe(0);
@@ -395,7 +431,7 @@ describe("Anomaly Detector — processCheckCompleted", () => {
       cache,
       logger: createMockLogger() as never,
       catalogClient: createMockCatalogClient() as never,
-      notificationClient: createMockNotificationClient() as never,
+      problems: createMockProblems().problems,
     });
     expect(db._insertCalls.length).toBe(0);
   });
@@ -414,7 +450,7 @@ describe("Anomaly Detector — processCheckCompleted", () => {
       cache,
       logger: createMockLogger() as never,
       catalogClient: createMockCatalogClient() as never,
-      notificationClient: createMockNotificationClient() as never,
+      problems: createMockProblems().problems,
     });
     expect(db._insertCalls.length).toBe(1);
     expect(db._insertCalls[0]).toMatchObject({
@@ -432,7 +468,7 @@ describe("Anomaly Detector — processCheckCompleted", () => {
     const baseline = createBaseline({ mean: 100, stdDev: 10 });
     const cache = createMockCache(new Map([[cacheKeyPrefix, baseline]]));
     const catalogClient = createMockCatalogClient();
-    const notificationClient = createMockNotificationClient(["user-1"]);
+    const notificationClient = createMockProblems();
     const db = createMockDb({
       existingAnomaly: {
         id: "anomaly-existing",
@@ -453,21 +489,21 @@ describe("Anomaly Detector — processCheckCompleted", () => {
       cache,
       logger: createMockLogger() as never,
       catalogClient: catalogClient as never,
-      notificationClient: notificationClient as never,
+      problems: notificationClient.problems,
     });
 
     expect(db._updateCalls.length).toBe(1);
     expect(db._updateCalls[0]).toMatchObject({ state: "anomaly" });
 
-    expect(notificationClient.notifyForSubscription).toHaveBeenCalledTimes(1);
-    const notifArgs = (notificationClient.notifyForSubscription as Mock<(...args: unknown[]) => unknown>).mock.calls[0] as unknown[];
+    expect(notificationClient.notifyFollowers).toHaveBeenCalledTimes(1);
+    const notifArgs = (notificationClient.notifyFollowers as Mock<(...args: unknown[]) => unknown>).mock.calls[0] as unknown[];
     const notifPayload = notifArgs[0] as Record<string, unknown>;
     expect(notifPayload).toMatchObject({
-      specId: "anomaly.system",
-      resourceKeys: [systemId],
+      alertTypeId: "anomaly.anomalies",
+      about: [{ targetTypeId: "catalog.system", resourceKey: systemId }],
       importance: "warning",
     });
-    expect(notifPayload.title).toContain("Anomaly Detected");
+    expect(notifPayload.title).toContain("Anomaly detected");
   });
 
   // ─── Recovery → info notification ─────────────────────────────────────
@@ -476,7 +512,7 @@ describe("Anomaly Detector — processCheckCompleted", () => {
     const baseline = createBaseline({ mean: 100, stdDev: 10 });
     const cache = createMockCache(new Map([[cacheKeyPrefix, baseline]]));
     const catalogClient = createMockCatalogClient();
-    const notificationClient = createMockNotificationClient(["user-1"]);
+    const notificationClient = createMockProblems();
     const db = createMockDb({
       existingAnomaly: {
         id: "anomaly-confirmed",
@@ -497,21 +533,19 @@ describe("Anomaly Detector — processCheckCompleted", () => {
       cache,
       logger: createMockLogger() as never,
       catalogClient: catalogClient as never,
-      notificationClient: notificationClient as never,
+      problems: notificationClient.problems,
     });
 
     expect(db._updateCalls.length).toBe(1);
     expect(db._updateCalls[0]).toMatchObject({ state: "recovered" });
 
-    expect(notificationClient.notifyForSubscription).toHaveBeenCalledTimes(1);
-    const notifArgs = (notificationClient.notifyForSubscription as Mock<(...args: unknown[]) => unknown>).mock.calls[0] as unknown[];
-    const notifPayload = notifArgs[0] as Record<string, unknown>;
-    expect(notifPayload).toMatchObject({
-      specId: "anomaly.system",
-      resourceKeys: [systemId],
-      importance: "info",
+    // The recovery clears the problem; the "recovered" message follows once
+    // it stayed normal for the recovery time (pinned in problems.test.ts).
+    expect(notificationClient.report).toHaveBeenCalledTimes(1);
+    expect(notificationClient.report.mock.calls[0]![0]).toMatchObject({
+      condition: "clear",
+      key: { systemId, configurationId, anomalyKind: "spike" },
     });
-    expect(notifPayload.title).toContain("Recovered");
   });
 
   // ─── Transient spike → deleted ────────────────────────────────────────
@@ -539,7 +573,7 @@ describe("Anomaly Detector — processCheckCompleted", () => {
       cache,
       logger: createMockLogger() as never,
       catalogClient: createMockCatalogClient() as never,
-      notificationClient: createMockNotificationClient() as never,
+      problems: createMockProblems().problems,
     });
 
     expect(db._deleteCalls.length).toBe(1);
@@ -576,7 +610,7 @@ describe("Anomaly Detector — processCheckCompleted", () => {
       routerCache: { invalidateAnomalies },
       logger: createMockLogger() as never,
       catalogClient: createMockCatalogClient() as never,
-      notificationClient: createMockNotificationClient() as never,
+      problems: createMockProblems().problems,
       signalService,
     });
 
@@ -596,7 +630,7 @@ describe("Anomaly Detector — processCheckCompleted", () => {
   test("clearing a suspicion sends no notification", async () => {
     const baseline = createBaseline({ mean: 100, stdDev: 10 });
     const cache = createMockCache(new Map([[cacheKeyPrefix, baseline]]));
-    const notificationClient = createMockNotificationClient();
+    const notificationClient = createMockProblems();
     const db = createMockDb({
       existingAnomaly: {
         id: "anomaly-transient",
@@ -617,10 +651,10 @@ describe("Anomaly Detector — processCheckCompleted", () => {
       cache,
       logger: createMockLogger() as never,
       catalogClient: createMockCatalogClient() as never,
-      notificationClient: notificationClient as never,
+      problems: notificationClient.problems,
     });
 
-    expect(notificationClient.notifyForSubscription).not.toHaveBeenCalled();
+    expect(notificationClient.notifyFollowers).not.toHaveBeenCalled();
   });
 
   // ─── Config disabled ──────────────────────────────────────────────────
@@ -643,7 +677,7 @@ describe("Anomaly Detector — processCheckCompleted", () => {
       cache,
       logger: createMockLogger() as never,
       catalogClient: createMockCatalogClient() as never,
-      notificationClient: createMockNotificationClient() as never,
+      problems: createMockProblems().problems,
     });
 
     expect(db._insertCalls.length).toBe(0);
@@ -672,7 +706,7 @@ describe("Anomaly Detector — processCheckCompleted", () => {
       cache,
       logger: createMockLogger() as never,
       catalogClient: createMockCatalogClient() as never,
-      notificationClient: createMockNotificationClient() as never,
+      problems: createMockProblems().problems,
     });
 
     expect(cache.get).toHaveBeenCalledTimes(2);
@@ -704,7 +738,7 @@ describe("Anomaly Detector — processCheckCompleted", () => {
       cache,
       logger: createMockLogger() as never,
       catalogClient: createMockCatalogClient() as never,
-      notificationClient: createMockNotificationClient() as never,
+      problems: createMockProblems().problems,
     });
 
     expect(cache.set).toHaveBeenCalledTimes(1);
@@ -732,7 +766,7 @@ describe("Anomaly Detector — processCheckCompleted", () => {
       cache,
       logger: createMockLogger() as never,
       catalogClient: createMockCatalogClient() as never,
-      notificationClient: createMockNotificationClient() as never,
+      problems: createMockProblems().problems,
     });
 
     expect(db._insertCalls.length).toBe(1);
@@ -758,7 +792,7 @@ describe("Anomaly Detector — processCheckCompleted", () => {
       cache,
       logger: createMockLogger() as never,
       catalogClient: createMockCatalogClient() as never,
-      notificationClient: createMockNotificationClient() as never,
+      problems: createMockProblems().problems,
     });
 
     expect(db._insertCalls.length).toBe(0);
@@ -780,7 +814,7 @@ describe("Anomaly Detector — processCheckCompleted", () => {
       cache,
       logger: createMockLogger() as never,
       catalogClient: createMockCatalogClient() as never,
-      notificationClient: createMockNotificationClient() as never,
+      problems: createMockProblems().problems,
     });
 
     expect(db._insertCalls.length).toBe(1);
@@ -803,7 +837,7 @@ describe("Anomaly Detector — processCheckCompleted", () => {
       cache,
       logger: createMockLogger() as never,
       catalogClient: createMockCatalogClient() as never,
-      notificationClient: createMockNotificationClient() as never,
+      problems: createMockProblems().problems,
     });
 
     // Baseline lookup happens, but direction resolution short-circuits before insert.
@@ -815,7 +849,6 @@ describe("Anomaly Detector — processCheckCompleted", () => {
     const cache = createMockCache(new Map([[cacheKeyPrefix, baseline]]));
     const db = createMockDb();
     const emptyRegistry = {
-      register: mock(() => {}),
       getCollector: mock(() => undefined),
       getCollectorsForPlugin: mock(() => []),
       getCollectors: mock(() => []),
@@ -830,7 +863,7 @@ describe("Anomaly Detector — processCheckCompleted", () => {
       cache,
       logger: createMockLogger() as never,
       catalogClient: createMockCatalogClient() as never,
-      notificationClient: createMockNotificationClient() as never,
+      problems: createMockProblems().problems,
     });
 
     // No schema direction available, no config direction → silently skipped
@@ -862,7 +895,7 @@ describe("Anomaly Detector — processCheckCompleted", () => {
       cache,
       logger: createMockLogger() as never,
       catalogClient: createMockCatalogClient() as never,
-      notificationClient: createMockNotificationClient() as never,
+      problems: createMockProblems().problems,
     });
 
     expect(db._updateCalls.length).toBe(1);
@@ -875,7 +908,7 @@ describe("Anomaly Detector — processCheckCompleted", () => {
     const baseline = createBaseline({ mean: 100, stdDev: 10 });
     const cache = createMockCache(new Map([[cacheKeyPrefix, baseline]]));
     const catalogClient = createMockCatalogClient();
-    const notificationClient = createMockNotificationClient();
+    const notificationClient = createMockProblems();
     const db = createMockDb({
       existingAnomaly: {
         id: "anomaly-confirmed",
@@ -896,12 +929,12 @@ describe("Anomaly Detector — processCheckCompleted", () => {
       cache,
       logger: createMockLogger() as never,
       catalogClient: catalogClient as never,
-      notificationClient: notificationClient as never,
+      problems: notificationClient.problems,
     });
 
     // Should update observed value but not send another notification
     expect(db._updateCalls.length).toBe(1);
-    expect(notificationClient.notifyForSubscription).not.toHaveBeenCalled();
+    expect(notificationClient.notifyFollowers).not.toHaveBeenCalled();
   });
 
   // ─── Signal emission (F8) ─────────────────────────────────────────────
@@ -921,7 +954,7 @@ describe("Anomaly Detector — processCheckCompleted", () => {
       cache,
       logger: createMockLogger() as never,
       catalogClient: createMockCatalogClient() as never,
-      notificationClient: createMockNotificationClient() as never,
+      problems: createMockProblems().problems,
       signalService,
     });
 
@@ -956,7 +989,7 @@ describe("Anomaly Detector — processCheckCompleted", () => {
       cache,
       logger: createMockLogger() as never,
       catalogClient: createMockCatalogClient() as never,
-      notificationClient: createMockNotificationClient() as never,
+      problems: createMockProblems().problems,
       signalService,
     });
 
@@ -991,7 +1024,7 @@ describe("Anomaly Detector — processCheckCompleted", () => {
       cache,
       logger: createMockLogger() as never,
       catalogClient: createMockCatalogClient() as never,
-      notificationClient: createMockNotificationClient() as never,
+      problems: createMockProblems().problems,
       signalService,
     });
 
@@ -1007,7 +1040,7 @@ describe("Anomaly Detector — processCheckCompleted", () => {
     const baseline = createBaseline({ mean: 100, stdDev: 10 });
     const cache = createMockCache(new Map([[cacheKeyPrefix, baseline]]));
     const catalogClient = createMockCatalogClient();
-    const notificationClient = createMockNotificationClient(["user-1"]);
+    const notificationClient = createMockProblems();
     // Four prior healthy samples already sitting at the new stable level (~200);
     // the fifth (anomalousResult = 200) completes the window → self-resolve.
     const db = createMockDb({
@@ -1035,13 +1068,13 @@ describe("Anomaly Detector — processCheckCompleted", () => {
       cache,
       logger: createMockLogger() as never,
       catalogClient: catalogClient as never,
-      notificationClient: notificationClient as never,
+      problems: notificationClient.problems,
     });
 
     expect(db._updateCalls.length).toBe(1);
     expect(db._updateCalls[0]).toMatchObject({ state: "recovered" });
-    // Recovery notification is dispatched.
-    expect(notificationClient.notifyForSubscription).toHaveBeenCalledTimes(1);
+    // The recovery clears the anomaly problem.
+    expect(notificationClient.report.mock.calls[0]![0]).toMatchObject({ condition: "clear" });
   });
 
   test("does not self-resolve while the window is still filling", async () => {
@@ -1072,7 +1105,7 @@ describe("Anomaly Detector — processCheckCompleted", () => {
       cache,
       logger: createMockLogger() as never,
       catalogClient: createMockCatalogClient() as never,
-      notificationClient: createMockNotificationClient() as never,
+      problems: createMockProblems().problems,
     });
 
     expect(db._updateCalls.length).toBe(1);
@@ -1114,7 +1147,7 @@ describe("Anomaly Detector — processCheckCompleted", () => {
       cache,
       logger: createMockLogger() as never,
       catalogClient: createMockCatalogClient() as never,
-      notificationClient: createMockNotificationClient() as never,
+      problems: createMockProblems().problems,
     });
     const unsuppressed = db._updateCalls.find(
       (c) => c.suppressedAt === null,
@@ -1152,7 +1185,7 @@ describe("Anomaly Detector — processCheckCompleted", () => {
       cache,
       logger: createMockLogger() as never,
       catalogClient: createMockCatalogClient() as never,
-      notificationClient: createMockNotificationClient() as never,
+      problems: createMockProblems().problems,
     });
 
     expect(db._updateCalls.length).toBe(1);
@@ -1171,7 +1204,6 @@ describe("Anomaly Detector — processCheckCompleted", () => {
       getSystem: mock(async () => {
         throw new Error("catalog unreachable");
       }),
-      notifySystemSubscribers: mock(async () => ({ notifiedCount: 0 })),
     };
     const logger = createMockLogger();
     const db = createMockDb({
@@ -1194,7 +1226,7 @@ describe("Anomaly Detector — processCheckCompleted", () => {
       cache,
       logger: logger as never,
       catalogClient: failingClient as never,
-      notificationClient: createMockNotificationClient() as never,
+      problems: createMockProblems().problems,
     });
 
     // State transition still happened despite notification failure
@@ -1236,7 +1268,7 @@ describe("Anomaly Detector — processCheckCompleted", () => {
       cache,
       logger: createMockLogger() as never,
       catalogClient: createMockCatalogClient() as never,
-      notificationClient: createMockNotificationClient() as never,
+      problems: createMockProblems().problems,
     });
 
     // The cache lookup must carry the env segment, NOT the env-less `<none>`.
@@ -1270,7 +1302,7 @@ describe("Anomaly Detector — processCheckCompleted", () => {
       cache,
       logger: createMockLogger() as never,
       catalogClient: createMockCatalogClient() as never,
-      notificationClient: createMockNotificationClient() as never,
+      problems: createMockProblems().problems,
     });
 
     expect(cache.get).toHaveBeenCalledWith(envLessKey);
@@ -1300,7 +1332,7 @@ describe("Anomaly Detector — processCheckCompleted", () => {
       cache,
       logger: createMockLogger() as never,
       catalogClient: createMockCatalogClient() as never,
-      notificationClient: createMockNotificationClient() as never,
+      problems: createMockProblems().problems,
     });
 
     expect(db._insertCalls.length).toBe(1);
@@ -1339,7 +1371,7 @@ describe("Anomaly Detector — processCheckCompleted", () => {
       cache,
       logger: createMockLogger() as never,
       catalogClient: createMockCatalogClient() as never,
-      notificationClient: createMockNotificationClient() as never,
+      problems: createMockProblems().problems,
     });
 
     const dbB = createMockDb();
@@ -1352,7 +1384,7 @@ describe("Anomaly Detector — processCheckCompleted", () => {
       cache,
       logger: createMockLogger() as never,
       catalogClient: createMockCatalogClient() as never,
-      notificationClient: createMockNotificationClient() as never,
+      problems: createMockProblems().problems,
     });
 
     expect(dbA._insertCalls[0]).toMatchObject({ environmentId: "env-a" });
@@ -1381,7 +1413,7 @@ describe("Anomaly Detector — processCheckCompleted", () => {
       cache,
       logger: createMockLogger() as never,
       catalogClient: createMockCatalogClient() as never,
-      notificationClient: createMockNotificationClient() as never,
+      problems: createMockProblems().problems,
     });
 
     expect(db._insertCalls[0]).toMatchObject({ environmentId: null });
@@ -1419,7 +1451,7 @@ describe("Anomaly Detector — processCheckCompleted", () => {
       cache,
       logger: createMockLogger() as never,
       catalogClient: createMockCatalogClient() as never,
-      notificationClient: createMockNotificationClient() as never,
+      problems: createMockProblems().problems,
     });
 
     expect(serializeCondition(db._anomalyWheres[0])).toContain(
@@ -1432,7 +1464,7 @@ describe("Anomaly Detector — processCheckCompleted", () => {
     const baseline = createBaseline({ mean: 100, stdDev: 10 });
     const cacheKey = `baseline:${configurationId}:${systemId}:env-prod:collectors.http.request.responseTimeMs`;
     const cache = createMockCache(new Map([[cacheKey, baseline]]));
-    const notificationClient = createMockNotificationClient(["user-1"]);
+    const notificationClient = createMockProblems();
     const db = createMockDb({
       existingAnomaly: {
         id: "anomaly-existing",
@@ -1455,11 +1487,11 @@ describe("Anomaly Detector — processCheckCompleted", () => {
       cache,
       logger: createMockLogger() as never,
       catalogClient: createMockCatalogClient() as never,
-      notificationClient: notificationClient as never,
+      problems: notificationClient.problems,
     });
 
     const notifArgs = (
-      notificationClient.notifyForSubscription as Mock<
+      notificationClient.notifyFollowers as Mock<
         (...args: unknown[]) => unknown
       >
     ).mock.calls[0] as unknown[];
@@ -1507,7 +1539,7 @@ describe("Anomaly Detector — processCheckCompleted", () => {
       cache,
       logger: createMockLogger() as never,
       catalogClient: createMockCatalogClient() as never,
-      notificationClient: createMockNotificationClient() as never,
+      problems: createMockProblems().problems,
     });
 
     // Both fields inserted a suspicious anomaly...
@@ -1525,7 +1557,7 @@ describe("Anomaly Detector — processCheckCompleted", () => {
   test("env-less confirmation uses the pre-feature two-segment collapse key", async () => {
     const baseline = createBaseline({ mean: 100, stdDev: 10 });
     const cache = createMockCache(new Map([[cacheKeyPrefix, baseline]]));
-    const notificationClient = createMockNotificationClient(["user-1"]);
+    const notificationClient = createMockProblems();
     const db = createMockDb({
       existingAnomaly: {
         id: "anomaly-existing",
@@ -1548,11 +1580,11 @@ describe("Anomaly Detector — processCheckCompleted", () => {
       cache,
       logger: createMockLogger() as never,
       catalogClient: createMockCatalogClient() as never,
-      notificationClient: notificationClient as never,
+      problems: notificationClient.problems,
     });
 
     const notifArgs = (
-      notificationClient.notifyForSubscription as Mock<
+      notificationClient.notifyFollowers as Mock<
         (...args: unknown[]) => unknown
       >
     ).mock.calls[0] as unknown[];

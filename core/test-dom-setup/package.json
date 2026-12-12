@@ -1,0 +1,36 @@
+{
+  "name": "@checkstack/test-dom-setup",
+  "version": "0.0.0",
+  "description": "Registers Happy DOM and Testing Library for Bun frontend tests. A leaf package, so UI foundation packages can use it without a dependency cycle through @checkstack/test-utils-frontend.",
+  "license": "Elastic-2.0",
+  "checkstack": {
+    "type": "tooling"
+  },
+  "type": "module",
+  "sideEffects": true,
+  "exports": {
+    ".": {
+      "import": "./src/index.ts"
+    }
+  },
+  "dependencies": {
+    "@happy-dom/global-registrator": "^21.0.4",
+    "@testing-library/dom": "^10.0.0",
+    "@testing-library/jest-dom": "^6.0.0",
+    "@testing-library/react": "^16.0.0"
+  },
+  "peerDependencies": {
+    "react": "19.2.7"
+  },
+  "devDependencies": {
+    "@checkstack/scripts": "workspace:*",
+    "@checkstack/tsconfig": "workspace:*",
+    "@types/react": "^19.0.0",
+    "typescript": "^5.0.0"
+  },
+  "scripts": {
+    "typecheck": "tsgo -b",
+    "lint": "bun run lint:code",
+    "lint:code": "eslint . --max-warnings 0"
+  }
+}

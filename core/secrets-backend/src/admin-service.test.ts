@@ -8,6 +8,7 @@ function fakeBackend(): SecretBackend {
   const store: Record<string, string> = {};
   const backend: SecretBackend = {
     id: "local",
+    label: "Local",
     get: async ({ name }: { name: string }) => store[name],
     set: async ({ name, value }: { name: string; value: string }) => {
       store[name] = value;

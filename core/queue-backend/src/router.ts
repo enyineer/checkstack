@@ -1,76 +1,56 @@
 import {
   toJsonSchema,
   ConfigService,
-  RpcContext,
-  autoAuthMiddleware,
-  correlationMiddleware,
+  SettingsService,
+  implementContract,
 } from "@checkstack/backend-api";
 import {
   queueContract,
-  QueueLagThresholdsSchema,
-  type QueueLagThresholds,
-  type LagSeverity,
+  queueLagThresholds,
 } from "@checkstack/queue-common";
-import { implement, ORPCError } from "@orpc/server";
-import { extractErrorMessage } from "@checkstack/common";
+import { ORPCError } from "@orpc/server";
+import {
+  extractErrorMessage,
+  resolveOptionalText,
+  resolveText,
+} from "@checkstack/common";
 
-const os = implement(queueContract)
-  .$context<RpcContext>()
-  .use(correlationMiddleware)
-  .use(autoAuthMiddleware);
+import { calculateLagSeverity } from "./problems";
 
-// Config key for lag thresholds
-const LAG_THRESHOLDS_KEY = "queue:lag-thresholds";
+const os = implementContract(queueContract);
 
-// Default thresholds
-const DEFAULT_THRESHOLDS: QueueLagThresholds = {
-  warningThreshold: 100,
-  criticalThreshold: 500,
-};
-
-/**
- * Calculate lag severity based on pending count and thresholds
- */
-function calculateSeverity(
-  pending: number,
-  thresholds: QueueLagThresholds
-): LagSeverity {
-  if (pending >= thresholds.criticalThreshold) {
-    return "critical";
-  }
-  if (pending >= thresholds.warningThreshold) {
-    return "warning";
-  }
-  return "none";
-}
-
-export const createQueueRouter = (configService: ConfigService) => {
+export const createQueueRouter = ({
+  configService,
+  settings,
+}: {
+  configService: ConfigService;
+  settings: SettingsService;
+}) => {
   return os.router({
     getPlugins: os.getPlugins.handler(async ({ context }) => {
-      const plugins = context.queuePluginRegistry.getPlugins().map((p) => ({
+      const plugins = context.queueManager.getPlugins().map((p) => ({
         id: p.id,
-        displayName: p.displayName,
-        description: p.description,
-        configVersion: p.configVersion,
-        configSchema: toJsonSchema(p.configSchema),
+        displayName: resolveText(p.label),
+        description: resolveOptionalText(p.description),
+        configVersion: p.config.version,
+        configSchema: toJsonSchema(p.config.schema),
       }));
       return plugins;
     }),
 
     getConfiguration: os.getConfiguration.handler(async ({ context }) => {
       const activePluginId = context.queueManager.getActivePlugin();
-      const plugin = context.queuePluginRegistry.getPlugin(activePluginId);
+      const plugin = context.queueManager.getPlugin(activePluginId);
 
       if (!plugin) {
         throw new Error("Active queue plugin not found");
       }
 
       // Get redacted config from ConfigService using plugin's schema
-      const config = await configService.getRedacted(
-        activePluginId,
-        plugin.configSchema,
-        plugin.configVersion
-      );
+      const config = await configService.getRedacted({
+        id: activePluginId,
+        config: plugin.config,
+      });
 
       return {
         pluginId: activePluginId,
@@ -108,13 +88,9 @@ export const createQueueRouter = (configService: ConfigService) => {
 
       // Load thresholds from config
       const thresholds =
-        (await configService.get<QueueLagThresholds>(
-          LAG_THRESHOLDS_KEY,
-          QueueLagThresholdsSchema,
-          1
-        )) ?? DEFAULT_THRESHOLDS;
+        await settings.get(queueLagThresholds);
 
-      const severity = calculateSeverity(stats.pending, thresholds);
+      const severity = calculateLagSeverity({ pending: stats.pending, thresholds });
 
       return {
         pending: stats.pending,
@@ -152,12 +128,7 @@ export const createQueueRouter = (configService: ConfigService) => {
           });
         }
 
-        await configService.set(
-          LAG_THRESHOLDS_KEY,
-          QueueLagThresholdsSchema,
-          1,
-          input
-        );
+        await settings.set(queueLagThresholds, input);
 
         context.logger.info(
           `Queue lag thresholds updated: warning=${input.warningThreshold}, critical=${input.criticalThreshold}`

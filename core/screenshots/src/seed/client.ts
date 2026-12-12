@@ -18,6 +18,15 @@ import { ADMIN, AUTH_BASE, REST_URL } from "../config.ts";
  * navbar avatar and profile screens show a real, named user.
  */
 export async function onboardAndAuthenticate(): Promise<CheckstackClient> {
+  const { client } = await onboardSession();
+  return client;
+}
+
+/** {@link onboardAndAuthenticate}, also returning the session cookie header. */
+export async function onboardSession(): Promise<{
+  client: CheckstackClient;
+  cookie: string;
+}> {
   const anon = createCheckstackClient({ baseUrl: REST_URL });
   await anon.auth.completeOnboarding({
     name: ADMIN.name,
@@ -26,7 +35,10 @@ export async function onboardAndAuthenticate(): Promise<CheckstackClient> {
   });
 
   const cookie = await signInForCookie();
-  return createCheckstackClient({ baseUrl: REST_URL, headers: { cookie } });
+  return {
+    client: createCheckstackClient({ baseUrl: REST_URL, headers: { cookie } }),
+    cookie,
+  };
 }
 
 /**

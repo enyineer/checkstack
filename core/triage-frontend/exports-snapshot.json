@@ -1,0 +1,15 @@
+{
+  "package": "@checkstack/triage-frontend",
+  "hasExportsMap": false,
+  "entryPoints": {
+    ".": {
+      "AcknowledgeButton": "const",
+      "WallClock": "const",
+      "WallFreshness": "const",
+      "acknowledgementText": "function",
+      "default": "const",
+      "triagePlugin": "const"
+    }
+  },
+  "patterns": []
+}

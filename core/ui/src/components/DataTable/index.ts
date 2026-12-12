@@ -3,7 +3,6 @@ export { DataTableFilterBar } from "./DataTableFilterBar";
 export type { DataTableColumn, DataTableProps } from "./types";
 export {
   compareSortValues,
-  filterRows,
   rowMatchesSearch,
   toSortValue,
   type SortValue,
@@ -30,3 +29,8 @@ export {
   type DataTableFacetOption,
   type DataTableFilterState,
 } from "./facets.logic";
+export {
+  FLEX_COLUMN_MIN,
+  tableMinWidth,
+  type MinWidthColumn,
+} from "./table-min-width";

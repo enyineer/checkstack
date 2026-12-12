@@ -13,7 +13,7 @@ import {
  */
 
 const GLOBAL_MANAGE = "automation.automation.manage";
-const SECRET_USE = "secrets.secret.use.manage";
+const SECRET_USE = "secrets.secret-reference.operate";
 
 const user = (accessRules: string[]): AuthUser => ({
   type: "user",
@@ -58,7 +58,7 @@ describe("resolveAutomationSecretReferenceAccess", () => {
     if (!verdict.allowed) expect(verdict.secretNames).toEqual(["jira_token"]);
   });
 
-  it("team-only caller with secrets.secret.use.manage may add it", () => {
+  it("team-only caller with secrets.secret-reference.operate may add it", () => {
     expect(
       resolveAutomationSecretReferenceAccess({
         user: user([SECRET_USE]),

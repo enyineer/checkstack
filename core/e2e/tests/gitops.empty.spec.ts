@@ -20,7 +20,7 @@ test.describe("GitOps & kind registry", () => {
   test("providers page renders with the empty 'no providers' state", async ({
     page,
   }) => {
-    await page.goto("/gitops/");
+    await page.goto("/settings/gitops");
 
     // PageLayout renders the title as a heading.
     await expect(
@@ -29,7 +29,7 @@ test.describe("GitOps & kind registry", () => {
 
     // The Providers tab is active by default and shows the Git Providers card.
     await expect(
-      page.getByRole("heading", { name: "Git Providers" }),
+      page.getByRole("heading", { name: "Git providers" }),
     ).toBeVisible();
 
     // Fresh DB => no providers => the onboarding empty state.
@@ -47,7 +47,7 @@ test.describe("GitOps & kind registry", () => {
   test("admin sees the 'Add Git provider' onboarding action", async ({
     page,
   }) => {
-    await page.goto("/gitops/");
+    await page.goto("/settings/gitops");
 
     await expect(
       page.getByRole("heading", { name: "GitOps" }),
@@ -59,33 +59,41 @@ test.describe("GitOps & kind registry", () => {
     ).toBeVisible();
   });
 
-  test("providers page exposes Secrets and Sync Status tabs", async ({
+  test("providers page exposes Providers and Sync status tabs; secrets moved to Settings > Secrets", async ({
     page,
   }) => {
-    await page.goto("/gitops/");
+    await page.goto("/settings/gitops");
 
     await expect(
       page.getByRole("heading", { name: "GitOps" }),
     ).toBeVisible({ timeout: 15_000 });
 
-    // The three tabs from the GitOps page.
+    // The settings shell renders one tab per section of the GitOps page.
     await expect(page.getByRole("tab", { name: "Providers" })).toBeVisible();
-    await expect(page.getByRole("tab", { name: "Secrets" })).toBeVisible();
-    await expect(page.getByRole("tab", { name: "Sync Status" })).toBeVisible();
+    await expect(page.getByRole("tab", { name: "Sync status" })).toBeVisible();
+    // GitOps secrets are managed on Settings > Secrets now, not in a tab here.
+    await expect(page.getByRole("tab", { name: "Secrets" })).toHaveCount(0);
+
+    // The old Secrets tab URL lands on Settings > Secrets filtered to GitOps.
+    await page.goto("/gitops/secrets");
+    await expect(page).toHaveURL(/\/settings\/secrets\?usedBy=gitops$/, {
+      timeout: 15_000,
+    });
+    await expect(
+      page.getByRole("heading", { name: "Secrets", level: 1 }).first(),
+    ).toBeVisible();
   });
 
   test("kind registry page lists registered entity kinds", async ({ page }) => {
-    await page.goto("/gitops/kinds");
+    // The kind registry is a section of Settings > Developer tools.
+    await page.goto("/settings/developer/kind-registry");
 
     await expect(
-      page.getByRole("heading", { name: "Entity Kind Registry" }),
+      page.getByRole("heading", { name: "Developer tools", level: 1 }),
     ).toBeVisible({ timeout: 15_000 });
-
     await expect(
-      page.getByText(
-        /Browse registered entity kinds, their spec schemas, and extensions/i,
-      ),
-    ).toBeVisible();
+      page.getByRole("tab", { name: "Kind registry" }),
+    ).toHaveAttribute("aria-selected", "true");
 
     // Plugins register kinds during startup, so the registry must NOT show the
     // "no entity kinds are registered" empty state, and must NOT 404. At least
@@ -98,28 +106,40 @@ test.describe("GitOps & kind registry", () => {
     ).toHaveCount(0);
     await expect(page.locator("body")).not.toContainText("Route not found");
 
-    // Kind cards render their kind name as a card title; at least one is visible.
+    // The registry opens on the overview and offers the registered kinds in a
+    // page picker (or the side nav on wide containers). The catalog System kind
+    // is always registered.
     await expect(
-      page.getByText(/Entity kind with \d+ base properties/).first(),
+      page.getByRole("combobox", { name: "Choose a page or kind" })
+        .or(page.getByRole("navigation", { name: "Kinds" })),
     ).toBeVisible();
+
+    // Deep link to one kind: its page shows the kind name as a heading and the
+    // About / Fields / Examples tabs.
+    await page.goto("/settings/developer/kind-registry?kind=System");
+    await expect(
+      page.getByRole("heading", { name: "System", level: 3, exact: true }),
+    ).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole("tab", { name: "Fields" })).toBeVisible();
+    await expect(page.getByRole("tab", { name: "Examples" })).toBeVisible();
   });
 
-  test("a kind card expands to reveal its YAML example", async ({ page }) => {
-    await page.goto("/gitops/kinds");
+  test("a kind page shows its YAML example on the Examples tab", async ({ page }) => {
+    await page.goto("/settings/developer/kind-registry?kind=System");
 
     await expect(
-      page.getByRole("heading", { name: "Entity Kind Registry" }),
+      page.getByRole("heading", { name: "System", level: 3, exact: true }),
     ).toBeVisible({ timeout: 15_000 });
 
-    // Expand the first kind card by clicking its description header.
-    const firstCardHeader = page
-      .getByText(/Entity kind with \d+ base properties/)
-      .first();
-    await firstCardHeader.click();
+    await page.getByRole("tab", { name: "Examples" }).click();
+    await expect(page).toHaveURL(/tab=examples/);
 
-    // The expanded card shows the YAML example section heading.
+    // The minimal example is always rendered as a copyable YAML block.
     await expect(
-      page.getByRole("heading", { name: "YAML Example" }),
+      page.getByRole("heading", { name: "Minimal", level: 4 }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: /Copy Minimal System example/i }),
     ).toBeVisible();
   });
 });

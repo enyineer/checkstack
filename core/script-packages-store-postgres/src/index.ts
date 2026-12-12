@@ -26,7 +26,7 @@ export default createBackendPlugin({
         const store = createPostgresBlobStore(database);
         env
           .getExtensionPoint(blobStoreExtensionPoint)
-          .registerBlobStore(store, pluginMetadata);
+          .register(store);
         logger.debug(
           `📦 Registered "${POSTGRES_BLOB_STORE_ID}" script-package blob store.`,
         );

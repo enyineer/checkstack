@@ -1,5 +1,6 @@
 import { describe, expect, it, mock } from "bun:test";
 import {
+  AUTH_OBJECT_IDS_PER_CALL,
   createCatalogNotificationAccessResolver,
   type CatalogNotificationAuthClient,
 } from "./notification-access";
@@ -63,9 +64,9 @@ describe("catalog notification access resolver", () => {
     const result = await resolver.filterReadable({
       targetTypeId: "catalog.system",
       principals: [
-        { userId: "reader", userType: "user" },
-        { userId: "team-reader", userType: "user" },
-        { userId: "nobody", userType: "user" },
+        { kind: "user", userId: "reader", userType: "user" },
+        { kind: "user", userId: "team-reader", userType: "user" },
+        { kind: "user", userId: "nobody", userType: "user" },
       ],
       resourceKeys: ["public-sys", "private-sys"],
     });
@@ -83,7 +84,7 @@ describe("catalog notification access resolver", () => {
     });
     const result = await resolver.filterReadable({
       targetTypeId: "catalog.system",
-      principals: [{ userId: "u1", userType: "user", accessRules: ["catalog.system.read"] }],
+      principals: [{ kind: "user", userId: "u1", userType: "user", accessRules: ["catalog.system.read"] }],
       resourceKeys: ["sys-1"],
     });
     expect(auth.filterUsersByAccessRule).not.toHaveBeenCalled();
@@ -100,11 +101,39 @@ describe("catalog notification access resolver", () => {
     });
     await resolver.filterReadable({
       targetTypeId: "catalog.group",
-      principals: [{ userId: "m", userType: "user", accessRules: ["catalog.group.manage"] }],
+      principals: [{ kind: "user", userId: "m", userType: "user", accessRules: ["catalog.group.manage"] }],
       resourceKeys: ["g-1"],
     });
     expect(auth.listAccessibleObjectIds).toHaveBeenCalledWith(
       expect.objectContaining({ objectType: "catalog.group", hasGlobalAccess: true }),
     );
+  });
+
+  it("never sends more than the auth cap per call, so 1200 systems are all reachable", async () => {
+    const calls: number[] = [];
+    const auth = {
+      filterUsersByAccessRule: mock(async () => ["u1"]),
+      listAccessibleObjectIds: mock(
+        async ({ objectIds }: { objectIds: string[] }) => {
+          calls.push(objectIds.length);
+          // Mirrors auth's `objectIds.max(500)` validation.
+          if (objectIds.length > AUTH_OBJECT_IDS_PER_CALL) {
+            throw new Error("objectIds too long");
+          }
+          return objectIds;
+        },
+      ),
+    };
+    const resolver = createCatalogNotificationAccessResolver({
+      authClient: auth as unknown as CatalogNotificationAuthClient,
+    });
+    const resourceKeys = Array.from({ length: 1200 }, (_, i) => `sys-${i}`);
+    const result = await resolver.filterReadable({
+      targetTypeId: "catalog.system",
+      principals: [{ kind: "user", userId: "u1", userType: "user" }],
+      resourceKeys,
+    });
+    expect(result.get("u1")?.size).toBe(1200);
+    expect(calls.toSorted((a, b) => b - a)).toEqual([500, 500, 200]);
   });
 });

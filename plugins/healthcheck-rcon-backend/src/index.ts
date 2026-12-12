@@ -1,4 +1,9 @@
-import { createBackendPlugin, coreServices } from "@checkstack/backend-api";
+import {
+  createBackendPlugin,
+  coreServices,
+  healthCheckStrategyExtensionPoint,
+  healthCheckCollectorExtensionPoint,
+} from "@checkstack/backend-api";
 import { RconHealthCheckStrategy } from "./strategy";
 import { CommandCollector } from "./command-collector";
 import { pluginMetadata } from "./plugin-metadata";
@@ -14,25 +19,25 @@ export default createBackendPlugin({
   register(env) {
     env.registerInit({
       deps: {
-        healthCheckRegistry: coreServices.healthCheckRegistry,
-        collectorRegistry: coreServices.collectorRegistry,
         logger: coreServices.logger,
       },
-      init: async ({ healthCheckRegistry, collectorRegistry, logger }) => {
+      init: async ({ logger }) => {
+        const strategies = env.getExtensionPoint(healthCheckStrategyExtensionPoint);
+        const collectors = env.getExtensionPoint(healthCheckCollectorExtensionPoint);
         logger.debug("🔌 Registering RCON Health Check Strategy...");
 
         // Register the transport strategy
         const strategy = new RconHealthCheckStrategy();
-        healthCheckRegistry.register(strategy);
+        strategies.register(strategy);
 
         // Register the generic command collector
-        collectorRegistry.register(new CommandCollector());
+        collectors.register(new CommandCollector());
 
         // Register game-specific collectors
-        collectorRegistry.register(new MinecraftPlayersCollector());
-        collectorRegistry.register(new MinecraftServerCollector());
-        collectorRegistry.register(new SourceStatusCollector());
-        collectorRegistry.register(new SourcePlayersCollector());
+        collectors.register(new MinecraftPlayersCollector());
+        collectors.register(new MinecraftServerCollector());
+        collectors.register(new SourceStatusCollector());
+        collectors.register(new SourcePlayersCollector());
 
         logger.info(
           "✅ RCON health check registered (strategy + 5 collectors)",

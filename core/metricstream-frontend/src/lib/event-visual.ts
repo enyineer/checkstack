@@ -1,5 +1,5 @@
 import type { ImportantEventType } from "@checkstack/metricstream-common";
-import type { StatusTone } from "@checkstack/ui";
+import type { StatusOrNeutral } from "@checkstack/common";
 import {
   Layers,
   ServerCrash,
@@ -10,12 +10,12 @@ import {
 
 export interface ImportantEventVisual {
   icon: LucideIcon;
-  tone: StatusTone;
+  status: StatusOrNeutral;
   label: string;
 }
 
 /**
- * Icon + tone + label for a metric-stream important-event type, so the viewer's
+ * Icon + status + label for a metric-stream important-event type, so the viewer's
  * timeline renders each event kind with a consistent, type-specific glyph. Pure
  * and unit-tested so a new event type can never silently render with no visual.
  *
@@ -29,16 +29,16 @@ export function importantEventVisual(
 ): ImportantEventVisual {
   switch (type) {
     case "series_cap": {
-      return { icon: Layers, tone: "warn", label: "Series cap reached" };
+      return { icon: Layers, status: "degraded", label: "Series cap reached" };
     }
     case "scrape_failing": {
-      return { icon: ServerCrash, tone: "error", label: "Scrape failing" };
+      return { icon: ServerCrash, status: "down", label: "Scrape failing" };
     }
     case "silence": {
-      return { icon: VolumeX, tone: "warn", label: "Stream silent" };
+      return { icon: VolumeX, status: "degraded", label: "Stream silent" };
     }
     case "silence_recovered": {
-      return { icon: Volume2, tone: "ok", label: "Stream recovered" };
+      return { icon: Volume2, status: "up", label: "Stream recovered" };
     }
   }
 }

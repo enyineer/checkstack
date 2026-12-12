@@ -1,4 +1,3 @@
-import { qualifyAccessRuleId } from "@checkstack/common";
 import type { SignalService, Signal } from "@checkstack/signal-common";
 
 /**
@@ -156,14 +155,11 @@ export function createMockSignalService(): MockSignalService {
       signal: Signal<T>,
       userIds: string[],
       payload: T,
-      pluginMetadata: { pluginId: string },
-      accessRule: { id: string }
+      _pluginMetadata: { pluginId: string },
+      accessRule: { qualifiedId: string }
     ): Promise<void> {
       // Construct fully-qualified access rule ID
-      const qualifiedAccessRule = qualifyAccessRuleId(
-        pluginMetadata,
-        accessRule
-      );
+      const qualifiedAccessRule = accessRule.qualifiedId;
 
       // Apply access filter if set
       const filteredUserIds = accessFilter

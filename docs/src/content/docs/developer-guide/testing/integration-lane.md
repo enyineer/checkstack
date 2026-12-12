@@ -10,22 +10,24 @@ Tests run in two lanes. The default lane uses fakes and runs on every change; it
 The unit lane is the bulk of coverage: entity diff/emit/no-op behavior, wake-index reference extraction (every grammar shape plus the wildcard fallback), wake-index intersection lookups, Stage-1 routing, Stage-2 fan-out, condition evaluation, scope projection, secret masking, and each domain's change-deriver mapping. It uses fakes (no real database, queue, or network) so it runs anywhere with no services.
 
 ```bash
-# Run the whole fast lane.
-bun test
+# Run the whole fast lane (always through the harness, never bare `bun test`).
+bun run test
 
 # Run one package's unit tests.
-bun test core/automation-backend
+bun run test core/automation-backend
 ```
 
-The default `bun test` never touches a real service. Integration suites are wrapped in `describe.skipIf(!process.env.CHECKSTACK_IT)(...)`, so they are skipped unless the env flag is set.
+The default `bun run test` never touches a real service. Integration suites are wrapped in `describe.skipIf(!process.env.CHECKSTACK_IT)(...)`, so they are skipped unless the env flag is set.
+
+The CI `test` job pulls the Git LFS files unit tests read (`git lfs pull --include=...` in `.github/workflows/pr-checks.yml`). A unit test that reads an LFS-tracked file adds it to that list; it never skips when it finds a pointer.
 
 ## Integration lane (env-gated, real services)
 
 The integration lane verifies our code against a real database and queue. It holds two kinds of test: a small, fixed set of external-runtime seam tests (advisory-lock connection affinity, atomic claim races, `ON CONFLICT` arms, BullMQ consumer-group exactly-once delivery, and BullMQ stalled-job redelivery), plus query-correctness tests that exercise risk-bearing SQL against real Postgres via `withTestDb()` (see [createMockDb versus withTestDb](#createmockdb-versus-withtestdb)). It is still not a dumping ground for ordinary branch-logic coverage - that belongs in the fast unit lane.
 
-A few `*.it.test.ts` suites need a real container runtime rather than Postgres/Redis. The container health check's `container-proxy.it.test.ts` stands up the real `lscr.io/linuxserver/socket-proxy` in front of the host Docker socket and drives the strategy through it, asserting both that reads work and that the read-only `POST=0` proxy blocks a write. It is gated on `CHECKSTACK_IT` **and** a live Docker daemon (`describe.skipIf(!process.env.CHECKSTACK_IT || !dockerAvailable)`), so it runs in the same `integration` CI job (whose `ubuntu-latest` runner has Docker) and skips cleanly anywhere Docker is absent.
+A few `*.it.test.ts` suites need a real container runtime rather than Postgres/Redis. The container health check's `container-proxy.it.test.ts` stands up the real `lscr.io/linuxserver/socket-proxy` in front of the host Docker socket and drives the strategy through it, asserting both that reads work and that the read-only `POST=0` proxy blocks a write. It is gated on `CHECKSTACK_IT` only and runs in the same `integration` CI job, whose runner has Docker. A missing Docker daemon fails the suite instead of skipping it.
 
-Files use the `*.it.test.ts` convention and are gated behind `CHECKSTACK_IT=1`. Bring up Postgres and Redis with the dev compose file, which now includes a Redis service alongside Postgres:
+Files use the `*.it.test.ts` convention and are gated behind `CHECKSTACK_IT=1`. A suite gated on `CHECKSTACK_IT` in a file with any other name never runs: the CI job only picks up `*.it.test.ts`. Bring up Postgres and Redis with the dev compose file, which now includes a Redis service alongside Postgres:
 
 ```bash
 docker compose -f docker-compose-dev.yml up -d postgres redis
@@ -45,6 +47,41 @@ bun test it.test
 > [!NOTE]
 > There is no half-fidelity middle tier (no pg-mem). A seam is either modeled by a fake in the unit lane or asserted against the real service in the integration lane.
 
+## Lanes behind a second flag
+
+Some suites are too heavy or need more than Postgres and Redis, so they sit behind a second env var. The `integration` job in `.github/workflows/pr-checks.yml` turns each one on in its own step, after the main `bun test it.test` step (which runs them skipped):
+
+| Lane | Env vars | Files | What it needs |
+|------|----------|-------|---------------|
+| Network e2e | `CHECKSTACK_E2E_NETWORK=1` | `core/script-packages-backend/src/e2e-install-reconcile.test.ts`, `plugins/integration-script-backend/src/run-script-packages-e2e.test.ts` | The public npm registry (read-only installs into temp dirs). Runs before the job points bun at its local registry. |
+| Ingest load guards | `CHECKSTACK_IT=1`, `CHECKSTACK_LOAD_TESTS=1` | `*/src/ingest/load-guard.it.test.ts` | Postgres. Also `bun run test:load`. |
+| Satellite telemetry | `CHECKSTACK_SATELLITE_E2E=1`, `DATABASE_URL` | `core/e2e/satellite-telemetry.e2e.it.test.ts` | Boots the backend and a satellite agent on a throwaway database. |
+| MCP conformance | `CHECKSTACK_IT=1`, `CHECKSTACK_IT_MCP=1`, `DATABASE_URL` | `core/ai-backend/src/mcp/mcp-conformance.it.test.ts` | Boots the backend on a throwaway database and seeds a narrowed OAuth token. |
+| External plugin install | `CHECKSTACK_E2E_INSTALL=1`, repo `.env` | `core/create-checkstack-plugin/src/external-plugin-install.e2e.it.test.ts` | A built frontend, the local registry and Chromium. |
+| Script sandbox | `CHECKSTACK_IT=1`, `CHECKSTACK_IT_SANDBOX=1` | `core/backend-api/src/script-sandbox/forkbomb.it.test.ts`, `rootless-egress.it.test.ts` | Linux with `bwrap`, `slirp4netns`, `nft`, `prlimit` and unprivileged user namespaces. The step installs them. |
+
+Run a lane locally with the same flags, for example:
+
+```bash
+CHECKSTACK_E2E_NETWORK=1 bun test \
+  core/script-packages-backend/src/e2e-install-reconcile.test.ts \
+  plugins/integration-script-backend/src/run-script-packages-e2e.test.ts
+
+CHECKSTACK_IT=1 CHECKSTACK_IT_MCP=1 bun --env-file=.env test \
+  core/ai-backend/src/mcp/mcp-conformance.it.test.ts
+```
+
+## Every gate must run in CI
+
+A gated suite that no CI job turns on is skipped everywhere and guards nothing. `scripts/gated-tests-run-in-ci.test.ts` (rules in `gated-tests-run-in-ci.logic.ts`) reads every test file and every workflow and fails when:
+
+- A `describe` / `it` / `test` `.skipIf(...)`, `.if(...)` or `.runIf(...)` condition reads anything but env vars: `process.env.X`, `Bun.env.X`, `isIntegrationEnabled()`, `isLoadTestEnabled()`, or a local `const` built from those. A host probe (a Docker daemon, sandbox capabilities, "does this module load", "is this file a Git LFS pointer") is not a lane: gate on an env var and assert the capability inside the suite, so a missing capability fails.
+- A gate on `CHECKSTACK_IT` sits in a file not named `*.it.test.ts`.
+- No workflow step sets every env var of the gate and runs that file with `bun test` (a path filter of the step's `bun test` matches the file).
+- A `.skip(` or `.todo(` has no condition at all.
+
+To add a lane, give it an env var, add a step to the `integration` job that sets it and runs the files by path, and list it in the table above.
+
 ## createMockDb versus withTestDb
 
 The integration lane hosts two kinds of test, both gated behind `CHECKSTACK_IT=1`:
@@ -54,7 +91,7 @@ The integration lane hosts two kinds of test, both gated behind `CHECKSTACK_IT=1
 
 Most service tests stay in the unit lane with [`createMockDb()`](/checkstack/developer-guide/testing/backend-utilities/), which returns canned results for the common chainable Drizzle shapes. That proves the caller's branch logic, but it never executes the `where`/`join`/`order` against a database, so it cannot prove the SQL selects the right rows. When the query itself is the risk, reach for `withTestDb()` instead.
 
-`withTestDb()` (in [`core/test-utils-backend/src/with-test-db.ts`](/core/test-utils-backend/src/with-test-db.ts)) provisions an isolated, migration-fresh Postgres schema and returns a typed `SafeDatabase` bound to it. Each call creates a uniquely named throwaway schema, runs the package's Drizzle migrations into it, and tears everything down on `dispose()`. Wrap the suite in `describe.skipIf(!isIntegrationEnabled())(...)` so the default `bun test` never tries to reach a database (the helper also throws if `CHECKSTACK_IT` is unset, so a misconfigured suite fails loudly instead of hitting a developer's working DB).
+`withTestDb()` (in [`core/test-utils-backend/src/with-test-db.ts`](https://github.com/enyineer/checkstack/blob/main/core/test-utils-backend/src/with-test-db.ts)) provisions an isolated, migration-fresh Postgres schema and returns a typed `SafeDatabase` bound to it. Each call creates a uniquely named throwaway schema, runs the package's Drizzle migrations into it, and tears everything down on `dispose()`. Wrap the suite in `describe.skipIf(!isIntegrationEnabled())(...)` so the default `bun test` never tries to reach a database (the helper also throws if `CHECKSTACK_IT` is unset, so a misconfigured suite fails loudly instead of hitting a developer's working DB).
 
 ```ts
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
@@ -92,6 +129,26 @@ describe.skipIf(!isIntegrationEnabled())("MyService (real Postgres)", () => {
     // A case-insensitive lookup must collide with a differently-cased name.
     expect((await service.getByName("api"))?.id).toBe("a");
   });
+});
+```
+
+Build the tables from the package's real migrations, never with a hand-written `CREATE TABLE`. Drizzle selects and inserts every column the schema declares, so a hand-written copy of a schema table breaks the moment a migration adds a column, and only the integration job on CI notices. `scripts/it-test-tables-match-schema.test.ts` fails when an `*.it.test.ts` hand-writes a table its package's `schema.ts` declares. Seed parent rows the real foreign keys require (for example the `automations` row a run references), and use `TRUNCATE ... CASCADE` to clear a table other tables reference. Ad-hoc fixture tables that no schema declares are fine; a test that deliberately builds an older shape to exercise a data migration is listed in that guard's `LEGACY_SHAPE_TESTS` with a reason.
+
+To simulate several pods on one database, open more pools on the same schema with `testDb.openPool()`. Each returns an independent `{ pool, db }` that `dispose()` closes; `testDb.pool` is the raw pool behind `testDb.db`, for raw SQL such as seeding a backdated row:
+
+```ts
+let podA: TestDbPool<typeof schema>;
+let podB: TestDbPool<typeof schema>;
+
+beforeAll(async () => {
+  testDb = await withTestDb({ schema, migrationsFolder });
+  podA = testDb.openPool();
+  podB = testDb.openPool({ max: 2 });
+});
+
+it("enforces one shared cap across pods", async () => {
+  await consume({ db: podA.db, key: "k" });
+  expect((await consume({ db: podB.db, key: "k" })).allowed).toBe(false);
 });
 ```
 

@@ -124,6 +124,7 @@ export const SecretEnvEditor: React.FC<SecretEnvEditorProps> = ({
                   next.splice(index, 1);
                   notify(next);
                 }}
+                aria-label={`Remove secret mapping ${index + 1}`}
                 className="h-8 w-8 shrink-0 text-destructive hover:bg-destructive/10 hover:text-destructive/90"
               >
                 <Trash2 className="h-4 w-4" />
@@ -145,7 +146,7 @@ export const SecretEnvEditor: React.FC<SecretEnvEditorProps> = ({
 
       <Button
         type="button"
-        variant="outline"
+        variant="secondary"
         size="sm"
         onClick={() => notify([...rows, { envName: "", secretName: "" }])}
         className="h-8 gap-1"
@@ -293,7 +294,10 @@ const SecretNameCombobox: React.FC<SecretNameComboboxProps> = ({
                   // mousedown so the pick lands before the input's blur shuffle.
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={() => pick(name)}
-                  onMouseEnter={() => setActiveIndex(index)}
+                  // `mousemove`, NOT `mouseenter` - see the note on the mention
+                  // picker's options in `MarkdownEditor`, and
+                  // `scripts/no-hover-highlight.test.ts`.
+                  onMouseMove={() => setActiveIndex(index)}
                   className={`flex w-full items-center gap-2 px-3 py-1.5 text-left ${
                     index === activeIndex
                       ? "bg-accent text-accent-foreground"

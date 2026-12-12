@@ -1,56 +1,15 @@
-import { z } from "zod";
+import type { SecretResolverService } from "@checkstack/backend-api";
 import {
   collectSecretNames,
   normalizeSecretEnvValue,
-  type SecretEnvMapping,
 } from "@checkstack/secrets-common";
 import {
   resolveSecretsBySchema,
-  type SecretResolutionResult,
   type SecretStore,
 } from "./secret-resolver";
-import {
-  createMaskingContext,
-  type SecretMaskingContext,
-} from "./masking-context";
+import { createMaskingContext } from "./masking-context";
 
-/**
- * Cross-plugin secret resolution service, exposed via `secretResolverRef`.
- *
- * Wraps the promoted `resolveSecretsBySchema` so any consumer plugin
- * (gitops, automation, healthcheck) resolves `${{ secrets.NAME }}` in
- * `x-secret` fields on demand against the active backend, and can resolve
- * a run's least-privilege env-mapping allowlist into values + a masking
- * context.
- *
- * NOTE: every method here returns secret VALUES. It is a service-typed,
- * backend-to-backend interface only — it MUST NOT be exposed to a browser
- * client. Output produced from these values must pass through the
- * returned `SecretMaskingContext` before it is persisted or returned.
- */
-export interface SecretResolverService {
-  /** Resolve a single secret value by name. Throws if not found. */
-  resolveSecret(input: { name: string }): Promise<string>;
-
-  /**
-   * Resolve `${{ secrets.NAME }}` templates in `x-secret`-annotated fields
-   * of `value`, per `schema`. Promoted from gitops-backend.
-   */
-  resolveBySchema<T>(input: {
-    value: T;
-    schema: z.ZodTypeAny;
-  }): Promise<SecretResolutionResult<T>>;
-
-  /**
-   * Resolve a consumer's least-privilege secret→env allowlist into the
-   * concrete env vars for a run, plus a run-scoped masking context holding
-   * exactly those values. If any referenced secret is missing, this throws
-   * (the run must fail clearly rather than run without a required secret).
-   */
-  resolveForRun(input: {
-    secretEnv: SecretEnvMapping;
-  }): Promise<{ env: Record<string, string>; masking: SecretMaskingContext }>;
-}
+export type { SecretResolverService } from "@checkstack/backend-api";
 
 /**
  * Build the resolver service over a {@link SecretStore} (typically backed

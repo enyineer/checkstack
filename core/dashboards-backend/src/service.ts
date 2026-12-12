@@ -1,4 +1,5 @@
-import { desc, eq, ilike, inArray } from "drizzle-orm";
+import { containsPattern } from "@checkstack/backend-api";
+import { asc, desc, eq, ilike, inArray, sql } from "drizzle-orm";
 import type { SafeDatabase } from "@checkstack/backend-api";
 import {
   DashboardSettingsSchema,
@@ -8,15 +9,36 @@ import {
   type UpdateDashboardInput,
 } from "@checkstack/dashboards-common";
 import * as schema from "./schema";
-import { dashboards, homeDashboards } from "./schema";
+import { dashboards, homeDashboardPins, homePinLists } from "./schema";
 
 type Db = SafeDatabase<typeof schema>;
 
-/** `home_dashboards.scope` of the organization-wide home dashboard. */
+/** `home_dashboard_pins.scope` of the organization-wide default pins. */
 export const GLOBAL_HOME_SCOPE = "global";
-/** `home_dashboards.scope` of one user's personal home dashboard. */
+/** `home_dashboard_pins.scope` of one user's own pins. */
 export const userHomeScope = (userId: string): string => `user:${userId}`;
+
+/** The stored (unvalidated) pins a caller's Home is resolved from. */
+export interface StoredHomePins {
+  /** The user's own ordered list; null when they never made one. */
+  userList: string[] | null;
+  /** The organization-wide default pins, ordered. */
+  globalIds: string[];
+}
 type Row = typeof dashboards.$inferSelect;
+
+/** `ids` with `fromRoleId` replaced by `toRoleId`, without duplicates (pure). */
+export function replaceRoleId({
+  ids,
+  fromRoleId,
+  toRoleId,
+}: {
+  ids: readonly string[];
+  fromRoleId: string;
+  toRoleId: string;
+}): string[] {
+  return [...new Set(ids.map((id) => (id === fromRoleId ? toRoleId : id)))];
+}
 
 export function mapDashboardRow(row: Row): Dashboard {
   return {
@@ -53,7 +75,66 @@ export function toSummary(dashboard: Dashboard): DashboardSummary {
 }
 
 export class DashboardService {
-  constructor(private readonly db: Db) {}
+  /**
+   * @param onLinksChanged called after every COMMITTED change to a dashboard's
+   *   system link (create, delete, a deleted system's dashboards removed) so the
+   *   team-access inheritance edge drops what it derived from the links. A
+   *   failure is swallowed (the derivative still expires on its TTL).
+   */
+  constructor(
+    private readonly db: Db,
+    private readonly options: { onLinksChanged?: () => Promise<void> } = {},
+  ) {}
+
+  private async announceLinksChanged(): Promise<void> {
+    try {
+      await this.options.onLinksChanged?.();
+    } catch {
+      // Never fail a committed write over a cache-invalidation hiccup.
+    }
+  }
+
+  /**
+   * The system each dashboard belongs to (one set-based query): the `parentsOf`
+   * half of the team-access inheritance edge. A global dashboard (no system) is
+   * absent from the map and gets direct grants only.
+   */
+  async listSystemIdsByDashboard(
+    dashboardIds: string[],
+  ): Promise<Map<string, string[]>> {
+    const byDashboard = new Map<string, string[]>();
+    if (dashboardIds.length === 0) return byDashboard;
+    const rows = await this.db
+      .select({ id: dashboards.id, systemId: dashboards.systemId })
+      .from(dashboards)
+      .where(inArray(dashboards.id, [...new Set(dashboardIds)]));
+    for (const row of rows) {
+      if (row.systemId !== null) byDashboard.set(row.id, [row.systemId]);
+    }
+    return byDashboard;
+  }
+
+  /**
+   * The dashboards of each system (one set-based query): the `childrenOf` half
+   * of the inheritance edge. Systems without a dashboard are absent.
+   */
+  async listDashboardIdsBySystems(
+    systemIds: string[],
+  ): Promise<Map<string, string[]>> {
+    const bySystem = new Map<string, string[]>();
+    if (systemIds.length === 0) return bySystem;
+    const rows = await this.db
+      .select({ id: dashboards.id, systemId: dashboards.systemId })
+      .from(dashboards)
+      .where(inArray(dashboards.systemId, [...new Set(systemIds)]));
+    for (const row of rows) {
+      if (row.systemId === null) continue;
+      const list = bySystem.get(row.systemId);
+      if (list) list.push(row.id);
+      else bySystem.set(row.systemId, [row.id]);
+    }
+    return bySystem;
+  }
 
   async list(): Promise<Dashboard[]> {
     const rows = await this.db
@@ -102,6 +183,7 @@ export class DashboardService {
         createdBy,
       })
       .returning();
+    await this.announceLinksChanged();
     return mapDashboardRow(row);
   }
 
@@ -137,7 +219,40 @@ export class DashboardService {
       .delete(dashboards)
       .where(eq(dashboards.id, id))
       .returning({ id: dashboards.id });
+    if (rows.length > 0) await this.announceLinksChanged();
     return rows.length > 0;
+  }
+
+  /**
+   * Point dashboards that list a replaced role (the old "users" role became
+   * Viewer) at its replacement. Idempotent. Returns the number rewritten.
+   */
+  async replaceVisibleRole({
+    fromRoleId,
+    toRoleId,
+  }: {
+    fromRoleId: string;
+    toRoleId: string;
+  }): Promise<number> {
+    const rows = await this.db
+      .select({ id: dashboards.id, visibleRoleIds: dashboards.visibleRoleIds })
+      .from(dashboards)
+      .where(
+        sql`${dashboards.visibleRoleIds} @> ${JSON.stringify([fromRoleId])}::jsonb`,
+      );
+    for (const row of rows) {
+      await this.db
+        .update(dashboards)
+        .set({
+          visibleRoleIds: replaceRoleId({
+            ids: row.visibleRoleIds,
+            fromRoleId,
+            toRoleId,
+          }),
+        })
+        .where(eq(dashboards.id, row.id));
+    }
+    return rows.length;
   }
 
   /** Remove every dashboard of a deleted system. Returns the removed count. */
@@ -146,48 +261,86 @@ export class DashboardService {
       .delete(dashboards)
       .where(eq(dashboards.systemId, systemId))
       .returning({ id: dashboards.id });
+    if (rows.length > 0) await this.announceLinksChanged();
     return rows.length;
   }
 
-  /** The stored home choices (unvalidated) for a user and the organization. */
-  async getHomeChoices({
-    userId,
-  }: {
-    userId: string | null;
-  }): Promise<{ userChoiceId: string | null; globalChoiceId: string | null }> {
-    const scopes = [GLOBAL_HOME_SCOPE, ...(userId ? [userHomeScope(userId)] : [])];
-    const rows = await this.db
-      .select({ scope: homeDashboards.scope, dashboardId: homeDashboards.dashboardId })
-      .from(homeDashboards)
-      .where(inArray(homeDashboards.scope, scopes));
-    const byScope = new Map(rows.map((r) => [r.scope, r.dashboardId]));
+  /**
+   * The stored pins for a user and the organization (two set-based queries):
+   * the user's own ordered list (null when they never made one, even an empty
+   * one counts as made) and the organization's default list.
+   */
+  async getHomePins({ userId }: { userId: string | null }): Promise<StoredHomePins> {
+    const userScope = userId ? userHomeScope(userId) : null;
+    const scopes = [GLOBAL_HOME_SCOPE, ...(userScope ? [userScope] : [])];
+    const [pins, lists] = await Promise.all([
+      this.db
+        .select({ scope: homeDashboardPins.scope, dashboardId: homeDashboardPins.dashboardId })
+        .from(homeDashboardPins)
+        .where(inArray(homeDashboardPins.scope, scopes))
+        .orderBy(asc(homeDashboardPins.position), asc(homeDashboardPins.dashboardId)),
+      userScope
+        ? this.db
+            .select({ scope: homePinLists.scope })
+            .from(homePinLists)
+            .where(eq(homePinLists.scope, userScope))
+        : Promise.resolve([]),
+    ]);
+    const idsOf = (scope: string) =>
+      pins.filter((p) => p.scope === scope).map((p) => p.dashboardId);
     return {
-      userChoiceId: userId ? (byScope.get(userHomeScope(userId)) ?? null) : null,
-      globalChoiceId: byScope.get(GLOBAL_HOME_SCOPE) ?? null,
+      userList: userScope && lists.length > 0 ? idsOf(userScope) : null,
+      globalIds: idsOf(GLOBAL_HOME_SCOPE),
     };
   }
 
-  /** Point a home scope at a dashboard (null clears it). False if no such dashboard. */
-  async setHomeChoice({
+  /**
+   * Replace a scope's pins with `dashboardIds`, in that order. A user scope is
+   * marked as having its own list (an empty list included), so it no longer
+   * follows the organization default. Returns the ids that do not exist
+   * (nothing is written then).
+   */
+  async setHomePins({
     scope,
-    dashboardId,
+    dashboardIds,
   }: {
     scope: string;
-    dashboardId: string | null;
-  }): Promise<boolean> {
-    if (dashboardId === null) {
-      await this.db.delete(homeDashboards).where(eq(homeDashboards.scope, scope));
-      return true;
-    }
-    if (!(await this.get({ id: dashboardId }))) return false;
-    await this.db
-      .insert(homeDashboards)
-      .values({ scope, dashboardId })
-      .onConflictDoUpdate({
-        target: homeDashboards.scope,
-        set: { dashboardId, updatedAt: new Date() },
-      });
-    return true;
+    dashboardIds: string[];
+  }): Promise<{ missingIds: string[] }> {
+    const ids = [...new Set(dashboardIds)];
+    const found = await this.getMany({ ids });
+    const existing = new Set(found.map((d) => d.id));
+    const missingIds = ids.filter((id) => !existing.has(id));
+    if (missingIds.length > 0) return { missingIds };
+    const now = new Date();
+    await this.db.transaction(async (tx) => {
+      await tx.delete(homeDashboardPins).where(eq(homeDashboardPins.scope, scope));
+      if (ids.length > 0) {
+        await tx.insert(homeDashboardPins).values(
+          ids.map((dashboardId, position) => ({ scope, dashboardId, position, updatedAt: now })),
+        );
+      }
+      if (scope !== GLOBAL_HOME_SCOPE) {
+        await tx
+          .insert(homePinLists)
+          .values({ scope, updatedAt: now })
+          .onConflictDoUpdate({ target: homePinLists.scope, set: { updatedAt: now } });
+      }
+    });
+    return { missingIds: [] };
+  }
+
+  /** Drop a scope's own pins and list marker (a user goes back to the default). */
+  async resetHomePins({ scope }: { scope: string }): Promise<void> {
+    await this.db.transaction(async (tx) => {
+      await tx.delete(homeDashboardPins).where(eq(homeDashboardPins.scope, scope));
+      await tx.delete(homePinLists).where(eq(homePinLists.scope, scope));
+    });
+  }
+
+  /** Remove a deleted user's pins (their scope only). */
+  async deleteHomePinsForUser({ userId }: { userId: string }): Promise<void> {
+    await this.resetHomePins({ scope: userHomeScope(userId) });
   }
 
   async getMany({ ids }: { ids: string[] }): Promise<Dashboard[]> {
@@ -215,11 +368,10 @@ export class DashboardService {
     query: string;
     limit: number;
   }): Promise<Array<{ id: string; name: string }>> {
-    const escaped = query.replaceAll(/[\\%_]/g, (c) => `\\${c}`);
     return this.db
       .select({ id: dashboards.id, name: dashboards.title })
       .from(dashboards)
-      .where(ilike(dashboards.title, `%${escaped}%`))
+      .where(ilike(dashboards.title, containsPattern(query)))
       .orderBy(dashboards.title)
       .limit(limit);
   }

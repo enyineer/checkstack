@@ -15,11 +15,11 @@ import { createSlot } from "@checkstack/frontend-api";
  * priority defaults to 0.
  *
  * @example
- * import { createSlotExtension } from "@checkstack/frontend-api";
+ * import { extensionScope } from "@checkstack/frontend-api";
  * import { AboutSectionsSlot } from "@checkstack/about-common";
  *
- * createSlotExtension(AboutSectionsSlot, {
- *   id: "my-plugin.about.section",
+ * ext.slot(AboutSectionsSlot, {
+ *   id: "section",
  *   metadata: { priority: 10 },
  *   load: () =>
  *     import("./MyAboutSection").then((m) => ({ default: m.MyAboutSection })),

@@ -1,0 +1,2302 @@
+{
+  "tools": {
+    "ai_askOperator": {
+      "effect": "read"
+    },
+    "ai_createSkill": {
+      "effect": "mutate"
+    },
+    "ai_deleteMemory": {
+      "effect": "destructive"
+    },
+    "ai_deleteSkill": {
+      "effect": "destructive"
+    },
+    "ai_findTools": {
+      "effect": "read"
+    },
+    "ai_getDoc": {
+      "effect": "read"
+    },
+    "ai_listDocs": {
+      "effect": "read"
+    },
+    "ai_listMemories": {
+      "effect": "read"
+    },
+    "ai_listSkills": {
+      "effect": "read"
+    },
+    "ai_probeUrl": {
+      "effect": "read"
+    },
+    "ai_saveMemory": {
+      "effect": "mutate"
+    },
+    "ai_searchDocs": {
+      "effect": "read"
+    },
+    "ai_searchMemory": {
+      "effect": "read"
+    },
+    "ai_setMemoryAlwaysInject": {
+      "effect": "mutate"
+    },
+    "ai_updateSkill": {
+      "effect": "mutate"
+    },
+    "announcement_createAnnouncement": {
+      "effect": "mutate"
+    },
+    "announcement_deleteAnnouncement": {
+      "effect": "destructive"
+    },
+    "announcement_dismissAnnouncement": {
+      "effect": "mutate"
+    },
+    "announcement_getActiveAnnouncements": {
+      "effect": "read"
+    },
+    "announcement_listAllAnnouncements": {
+      "effect": "read"
+    },
+    "announcement_reorderAnnouncements": {
+      "effect": "mutate"
+    },
+    "announcement_updateAnnouncement": {
+      "effect": "mutate"
+    },
+    "anomaly_getAnomalyAssignmentConfig": {
+      "effect": "read"
+    },
+    "anomaly_getAnomalyBaselines": {
+      "effect": "read"
+    },
+    "anomaly_getAnomalyConfig": {
+      "effect": "read"
+    },
+    "anomaly_getAnomalyCounts": {
+      "effect": "read"
+    },
+    "anomaly_list": {
+      "effect": "read"
+    },
+    "anomaly_listAnomaliesPage": {
+      "effect": "read"
+    },
+    "anomaly_listAnomalyNotificationMutes": {
+      "effect": "read"
+    },
+    "anomaly_listAnomalyRules": {
+      "effect": "read"
+    },
+    "anomaly_muteAnomalyNotification": {
+      "effect": "mutate"
+    },
+    "anomaly_suppressAnomaly": {
+      "effect": "mutate"
+    },
+    "anomaly_unmuteAnomalyNotification": {
+      "effect": "mutate"
+    },
+    "anomaly_unsuppressAnomaly": {
+      "effect": "mutate"
+    },
+    "anomaly_updateAnomalyAssignmentConfig": {
+      "effect": "mutate"
+    },
+    "anomaly_updateAnomalyConfig": {
+      "effect": "mutate"
+    },
+    "api-docs_getEndpoint": {
+      "effect": "read"
+    },
+    "api-docs_getOverview": {
+      "effect": "read"
+    },
+    "api-docs_searchEndpoints": {
+      "effect": "read"
+    },
+    "auth_addTeamManager": {
+      "effect": "mutate"
+    },
+    "auth_addUserToTeam": {
+      "effect": "mutate"
+    },
+    "auth_canCreate": {
+      "effect": "read"
+    },
+    "auth_canManageObjectAccess": {
+      "effect": "read"
+    },
+    "auth_createApplication": {
+      "effect": "mutate"
+    },
+    "auth_createCustomRole": {
+      "effect": "mutate"
+    },
+    "auth_createTeam": {
+      "effect": "mutate"
+    },
+    "auth_decideAccountLinkRequests": {
+      "effect": "mutate"
+    },
+    "auth_deleteApplication": {
+      "effect": "destructive"
+    },
+    "auth_deleteRole": {
+      "effect": "destructive"
+    },
+    "auth_deleteTeam": {
+      "effect": "destructive"
+    },
+    "auth_deleteUser": {
+      "effect": "destructive"
+    },
+    "auth_explainAccess": {
+      "effect": "read"
+    },
+    "auth_getAccessRules": {
+      "effect": "read"
+    },
+    "auth_getApplications": {
+      "effect": "read"
+    },
+    "auth_getBindableApplications": {
+      "effect": "read"
+    },
+    "auth_getCapabilities": {
+      "effect": "read"
+    },
+    "auth_getCurrentUserProfile": {
+      "effect": "read"
+    },
+    "auth_getIdentityAuditLog": {
+      "effect": "read"
+    },
+    "auth_getMcpConnectionInfo": {
+      "effect": "read"
+    },
+    "auth_getMcpOAuthSettings": {
+      "effect": "read"
+    },
+    "auth_getMyAccessRules": {
+      "effect": "read"
+    },
+    "auth_getMyManagingTeams": {
+      "effect": "read"
+    },
+    "auth_getMyTeams": {
+      "effect": "read"
+    },
+    "auth_getRegistrationSettings": {
+      "effect": "read"
+    },
+    "auth_getResourceKinds": {
+      "effect": "read"
+    },
+    "auth_getRoles": {
+      "effect": "read"
+    },
+    "auth_getStrategies": {
+      "effect": "read"
+    },
+    "auth_getTeam": {
+      "effect": "read"
+    },
+    "auth_getTeamCoverage": {
+      "effect": "read"
+    },
+    "auth_getTeams": {
+      "effect": "read"
+    },
+    "auth_getUsers": {
+      "effect": "read"
+    },
+    "auth_listAccountLinkRequests": {
+      "effect": "read"
+    },
+    "auth_listMyAccessibleResources": {
+      "effect": "read"
+    },
+    "auth_listMySignInMethods": {
+      "effect": "read"
+    },
+    "auth_listObjectRelations": {
+      "effect": "read"
+    },
+    "auth_listObjectRelationsBulk": {
+      "effect": "read"
+    },
+    "auth_listPersonalAccessTokens": {
+      "effect": "read"
+    },
+    "auth_listSubjectRelations": {
+      "effect": "read"
+    },
+    "auth_listTeamCreateGrants": {
+      "effect": "read"
+    },
+    "auth_markEmailVerified": {
+      "effect": "mutate"
+    },
+    "auth_myAccessibleTypes": {
+      "effect": "read"
+    },
+    "auth_myManageableTypes": {
+      "effect": "read"
+    },
+    "auth_pickResources": {
+      "effect": "read"
+    },
+    "auth_previewRoleChange": {
+      "effect": "read"
+    },
+    "auth_proposeRole": {
+      "effect": "mutate"
+    },
+    "auth_removeRelation": {
+      "effect": "destructive"
+    },
+    "auth_removeTeamManager": {
+      "effect": "destructive"
+    },
+    "auth_removeUserFromTeam": {
+      "effect": "destructive"
+    },
+    "auth_resolveResourceNames": {
+      "effect": "read"
+    },
+    "auth_revokePersonalAccessToken": {
+      "effect": "destructive"
+    },
+    "auth_searchResources": {
+      "effect": "read"
+    },
+    "auth_searchShareableResources": {
+      "effect": "read"
+    },
+    "auth_searchUsers": {
+      "effect": "read"
+    },
+    "auth_setCreateGrant": {
+      "effect": "mutate"
+    },
+    "auth_setMcpOAuthSettings": {
+      "effect": "mutate"
+    },
+    "auth_setObjectPublic": {
+      "effect": "mutate"
+    },
+    "auth_setRegistrationStatus": {
+      "effect": "mutate"
+    },
+    "auth_updateApplication": {
+      "effect": "mutate"
+    },
+    "auth_updateCurrentUser": {
+      "effect": "mutate"
+    },
+    "auth_updateCustomRole": {
+      "effect": "mutate"
+    },
+    "auth_updateStrategy": {
+      "effect": "mutate"
+    },
+    "auth_updateTeam": {
+      "effect": "mutate"
+    },
+    "auth_updateUserRoles": {
+      "effect": "mutate"
+    },
+    "auth_writeRelation": {
+      "effect": "mutate"
+    },
+    "automation_acknowledgeMigrationFailure": {
+      "effect": "mutate"
+    },
+    "automation_cancelRun": {
+      "effect": "destructive"
+    },
+    "automation_checkEvent": {
+      "effect": "read"
+    },
+    "automation_delete": {
+      "effect": "destructive"
+    },
+    "automation_explainRun": {
+      "effect": "read"
+    },
+    "automation_getAutomation": {
+      "effect": "read"
+    },
+    "automation_getAutomationTemplate": {
+      "effect": "read"
+    },
+    "automation_getCapabilitySchema": {
+      "effect": "read"
+    },
+    "automation_getExampleScope": {
+      "effect": "read"
+    },
+    "automation_getRun": {
+      "effect": "read"
+    },
+    "automation_getRunRetentionSettings": {
+      "effect": "read"
+    },
+    "automation_getRunScopeForReplay": {
+      "effect": "read"
+    },
+    "automation_getScriptContext": {
+      "effect": "read"
+    },
+    "automation_listArtifacts": {
+      "effect": "read"
+    },
+    "automation_listAutomationGroups": {
+      "effect": "read"
+    },
+    "automation_listAutomations": {
+      "effect": "read"
+    },
+    "automation_listAutomationTemplates": {
+      "effect": "read"
+    },
+    "automation_listCapabilities": {
+      "effect": "read"
+    },
+    "automation_listConnections": {
+      "effect": "read"
+    },
+    "automation_listMigrationFailures": {
+      "effect": "read"
+    },
+    "automation_listRuns": {
+      "effect": "read"
+    },
+    "automation_listRunsForSystem": {
+      "effect": "read"
+    },
+    "automation_listServiceAccounts": {
+      "effect": "read"
+    },
+    "automation_manualRun": {
+      "effect": "mutate"
+    },
+    "automation_previewTarget": {
+      "effect": "read"
+    },
+    "automation_propose": {
+      "effect": "mutate"
+    },
+    "automation_renderTemplate": {
+      "effect": "read"
+    },
+    "automation_resolveActionOptions": {
+      "effect": "read"
+    },
+    "automation_searchTargetOptions": {
+      "effect": "read"
+    },
+    "automation_setRunRetentionSettings": {
+      "effect": "mutate"
+    },
+    "automation_testScript": {
+      "effect": "read"
+    },
+    "automation_testStep": {
+      "effect": "mutate"
+    },
+    "automation_toggleAutomation": {
+      "effect": "mutate"
+    },
+    "automation_update": {
+      "effect": "mutate"
+    },
+    "automation_validateDefinition": {
+      "effect": "read"
+    },
+    "backstage_acceptSuggestedLink": {
+      "effect": "mutate"
+    },
+    "backstage_applyTeamSync": {
+      "effect": "mutate"
+    },
+    "backstage_confirmIdentityMapping": {
+      "effect": "mutate"
+    },
+    "backstage_getLinkReviewEntry": {
+      "effect": "read"
+    },
+    "backstage_listImportProviders": {
+      "effect": "read"
+    },
+    "backstage_listLinkReview": {
+      "effect": "read"
+    },
+    "backstage_previewIdentityMapping": {
+      "effect": "read"
+    },
+    "backstage_previewImport": {
+      "effect": "read"
+    },
+    "backstage_previewTeamSync": {
+      "effect": "read"
+    },
+    "backstage_rejectEntityLink": {
+      "effect": "mutate"
+    },
+    "backstage_restoreEntityLink": {
+      "effect": "mutate"
+    },
+    "cache_getConfiguration": {
+      "effect": "read"
+    },
+    "cache_getPlugins": {
+      "effect": "read"
+    },
+    "cache_getRuntimeStats": {
+      "effect": "read"
+    },
+    "cache_listEntries": {
+      "effect": "read"
+    },
+    "cache_updateConfiguration": {
+      "effect": "mutate"
+    },
+    "catalog_addSystemContact": {
+      "effect": "mutate"
+    },
+    "catalog_addSystemLink": {
+      "effect": "mutate"
+    },
+    "catalog_addSystemToGroup": {
+      "effect": "mutate"
+    },
+    "catalog_createEnvironment": {
+      "effect": "mutate"
+    },
+    "catalog_createGroup": {
+      "effect": "mutate"
+    },
+    "catalog_createSystem": {
+      "effect": "mutate"
+    },
+    "catalog_deleteEnvironment": {
+      "effect": "destructive"
+    },
+    "catalog_deleteGroup": {
+      "effect": "destructive"
+    },
+    "catalog_deleteSystem": {
+      "effect": "destructive"
+    },
+    "catalog_getEntities": {
+      "effect": "read"
+    },
+    "catalog_getEnvironment": {
+      "effect": "read"
+    },
+    "catalog_getSystem": {
+      "effect": "read"
+    },
+    "catalog_getSystemActivity": {
+      "effect": "read"
+    },
+    "catalog_getSystemSituation": {
+      "effect": "read"
+    },
+    "catalog_listEnvironments": {
+      "effect": "read"
+    },
+    "catalog_listGroups": {
+      "effect": "read"
+    },
+    "catalog_listSystemContacts": {
+      "effect": "read"
+    },
+    "catalog_listSystemEnvironments": {
+      "effect": "read"
+    },
+    "catalog_listSystemGroups": {
+      "effect": "read"
+    },
+    "catalog_listSystemLinks": {
+      "effect": "read"
+    },
+    "catalog_listSystems": {
+      "effect": "read"
+    },
+    "catalog_removeSystemContact": {
+      "effect": "destructive"
+    },
+    "catalog_removeSystemFromGroup": {
+      "effect": "mutate"
+    },
+    "catalog_removeSystemLink": {
+      "effect": "destructive"
+    },
+    "catalog_reorderGroups": {
+      "effect": "mutate"
+    },
+    "catalog_setDefaultEnvironment": {
+      "effect": "mutate"
+    },
+    "catalog_setSystemEnvironments": {
+      "effect": "mutate"
+    },
+    "catalog_updateEnvironment": {
+      "effect": "mutate"
+    },
+    "catalog_updateGroup": {
+      "effect": "mutate"
+    },
+    "catalog_updateSystem": {
+      "effect": "mutate"
+    },
+    "catalog_updateSystemLink": {
+      "effect": "mutate"
+    },
+    "command_findSettings": {
+      "effect": "read"
+    },
+    "dashboards_deleteDashboard": {
+      "effect": "destructive"
+    },
+    "dashboards_getBuildingBlocks": {
+      "effect": "read"
+    },
+    "dashboards_getDashboard": {
+      "effect": "read"
+    },
+    "dashboards_getHomePins": {
+      "effect": "read"
+    },
+    "dashboards_getPublicAccessGaps": {
+      "effect": "read"
+    },
+    "dashboards_getPublishedDashboard": {
+      "effect": "read"
+    },
+    "dashboards_inspect": {
+      "effect": "read"
+    },
+    "dashboards_listDashboards": {
+      "effect": "read"
+    },
+    "dashboards_listDashboardsForSystem": {
+      "effect": "read"
+    },
+    "dashboards_propose": {
+      "effect": "mutate"
+    },
+    "dashboards_resetMyHomePins": {
+      "effect": "mutate"
+    },
+    "dashboards_setGlobalHomePins": {
+      "effect": "mutate"
+    },
+    "dashboards_setMyHomePins": {
+      "effect": "mutate"
+    },
+    "dependency_createDependency": {
+      "effect": "mutate"
+    },
+    "dependency_deleteDependency": {
+      "effect": "destructive"
+    },
+    "dependency_getBulkWarnings": {
+      "effect": "read"
+    },
+    "dependency_getWarningsForSystem": {
+      "effect": "read"
+    },
+    "dependency_list": {
+      "effect": "read"
+    },
+    "dependency_listSystemDependencies": {
+      "effect": "read"
+    },
+    "dependency_updateDependency": {
+      "effect": "mutate"
+    },
+    "embed_getSurfaces": {
+      "effect": "read"
+    },
+    "embed_listWidgets": {
+      "effect": "read"
+    },
+    "embed_listWidgetTypes": {
+      "effect": "read"
+    },
+    "embed_resolveEntityLinks": {
+      "effect": "read"
+    },
+    "embed_resolveWidgetData": {
+      "effect": "read"
+    },
+    "embed_setSurfaces": {
+      "effect": "mutate"
+    },
+    "gitops_confirmOrphanDeletion": {
+      "effect": "destructive"
+    },
+    "gitops_createProvider": {
+      "effect": "mutate"
+    },
+    "gitops_deleteProvider": {
+      "effect": "destructive"
+    },
+    "gitops_dismissOrphan": {
+      "effect": "mutate"
+    },
+    "gitops_getKind": {
+      "effect": "read"
+    },
+    "gitops_getKindVariant": {
+      "effect": "read"
+    },
+    "gitops_getProvenance": {
+      "effect": "read"
+    },
+    "gitops_listKinds": {
+      "effect": "read"
+    },
+    "gitops_listProvenance": {
+      "effect": "read"
+    },
+    "gitops_listProvenanceEvents": {
+      "effect": "read"
+    },
+    "gitops_listProviders": {
+      "effect": "read"
+    },
+    "gitops_listProviderTypes": {
+      "effect": "read"
+    },
+    "gitops_previewProviderSync": {
+      "effect": "read"
+    },
+    "gitops_triggerSync": {
+      "effect": "mutate"
+    },
+    "gitops_updateProvider": {
+      "effect": "mutate"
+    },
+    "gitops_validateManifest": {
+      "effect": "read"
+    },
+    "healthcheck_associateSystem": {
+      "effect": "mutate"
+    },
+    "healthcheck_delete": {
+      "effect": "destructive"
+    },
+    "healthcheck_disassociateSystem": {
+      "effect": "destructive"
+    },
+    "healthcheck_getAggregatedHistory": {
+      "effect": "read"
+    },
+    "healthcheck_getBulkAssignedHealthCheckCounts": {
+      "effect": "read"
+    },
+    "healthcheck_getBulkRunStats": {
+      "effect": "read"
+    },
+    "healthcheck_getBulkSystemHealthMatrix": {
+      "effect": "read"
+    },
+    "healthcheck_getBulkSystemHealthStatus": {
+      "effect": "read"
+    },
+    "healthcheck_getBulkSystemHeartbeat": {
+      "effect": "read"
+    },
+    "healthcheck_getCapabilitySchema": {
+      "effect": "read"
+    },
+    "healthcheck_getConfiguration": {
+      "effect": "read"
+    },
+    "healthcheck_getConfigurationAssignments": {
+      "effect": "read"
+    },
+    "healthcheck_getDetailedAggregatedHistory": {
+      "effect": "read"
+    },
+    "healthcheck_getDetailedHistory": {
+      "effect": "read"
+    },
+    "healthcheck_getPlatformNotificationDefaults": {
+      "effect": "read"
+    },
+    "healthcheck_getRetentionConfig": {
+      "effect": "read"
+    },
+    "healthcheck_getRunById": {
+      "effect": "read"
+    },
+    "healthcheck_getRunCaptures": {
+      "effect": "read"
+    },
+    "healthcheck_getScriptContext": {
+      "effect": "read"
+    },
+    "healthcheck_getSystemAssociations": {
+      "effect": "read"
+    },
+    "healthcheck_getSystemCheckHeartbeats": {
+      "effect": "read"
+    },
+    "healthcheck_getSystemHealthOverview": {
+      "effect": "read"
+    },
+    "healthcheck_getSystemHealthStatus": {
+      "effect": "read"
+    },
+    "healthcheck_listCapabilities": {
+      "effect": "read"
+    },
+    "healthcheck_listSystemChecks": {
+      "effect": "read"
+    },
+    "healthcheck_notifySystemFollowers": {
+      "effect": "mutate"
+    },
+    "healthcheck_notifySystemGroupFollowers": {
+      "effect": "mutate"
+    },
+    "healthcheck_pauseConfiguration": {
+      "effect": "mutate"
+    },
+    "healthcheck_propose": {
+      "effect": "mutate"
+    },
+    "healthcheck_resolveEnqueueEnvironments": {
+      "effect": "read"
+    },
+    "healthcheck_resumeConfiguration": {
+      "effect": "mutate"
+    },
+    "healthcheck_runHistory": {
+      "effect": "read"
+    },
+    "healthcheck_runStats": {
+      "effect": "read"
+    },
+    "healthcheck_setPlatformNotificationDefaults": {
+      "effect": "mutate"
+    },
+    "healthcheck_status": {
+      "effect": "read"
+    },
+    "healthcheck_testNow": {
+      "effect": "read"
+    },
+    "healthcheck_testScript": {
+      "effect": "read"
+    },
+    "healthcheck_update": {
+      "effect": "mutate"
+    },
+    "healthcheck_updateRetentionConfig": {
+      "effect": "mutate"
+    },
+    "healthcheck_validateConfiguration": {
+      "effect": "read"
+    },
+    "incident_addLink": {
+      "effect": "mutate"
+    },
+    "incident_addUpdate": {
+      "effect": "mutate"
+    },
+    "incident_bulkDeleteIncidents": {
+      "effect": "destructive"
+    },
+    "incident_bulkResolveIncidents": {
+      "effect": "mutate"
+    },
+    "incident_create": {
+      "effect": "mutate"
+    },
+    "incident_delete": {
+      "effect": "destructive"
+    },
+    "incident_deleteUpdate": {
+      "effect": "destructive"
+    },
+    "incident_editUpdate": {
+      "effect": "mutate"
+    },
+    "incident_get": {
+      "effect": "read"
+    },
+    "incident_getBulkIncidentsForSystems": {
+      "effect": "read"
+    },
+    "incident_getBulkIncidentUpdates": {
+      "effect": "read"
+    },
+    "incident_getIncidentsForSystem": {
+      "effect": "read"
+    },
+    "incident_linkProblems": {
+      "effect": "mutate"
+    },
+    "incident_list": {
+      "effect": "read"
+    },
+    "incident_removeLink": {
+      "effect": "destructive"
+    },
+    "incident_resolve": {
+      "effect": "mutate"
+    },
+    "incident_unlinkProblem": {
+      "effect": "mutate"
+    },
+    "incident_update": {
+      "effect": "mutate"
+    },
+    "incident_updateLink": {
+      "effect": "mutate"
+    },
+    "integration_createConnection": {
+      "effect": "mutate"
+    },
+    "integration_deleteConnection": {
+      "effect": "destructive"
+    },
+    "integration_getConnection": {
+      "effect": "read"
+    },
+    "integration_getConnectionOptions": {
+      "effect": "read"
+    },
+    "integration_listConnections": {
+      "effect": "read"
+    },
+    "integration_listConnectionSummaries": {
+      "effect": "read"
+    },
+    "integration_listProviders": {
+      "effect": "read"
+    },
+    "integration_resolveConnectionOptions": {
+      "effect": "read"
+    },
+    "integration_testConnection": {
+      "effect": "read"
+    },
+    "integration_testProviderConnection": {
+      "effect": "read"
+    },
+    "integration_updateConnection": {
+      "effect": "mutate"
+    },
+    "logstream_countLogsAcrossStreams": {
+      "effect": "read"
+    },
+    "logstream_createPattern": {
+      "effect": "mutate"
+    },
+    "logstream_createStream": {
+      "effect": "mutate"
+    },
+    "logstream_deletePattern": {
+      "effect": "destructive"
+    },
+    "logstream_deleteStream": {
+      "effect": "destructive"
+    },
+    "logstream_findEventsByTraceId": {
+      "effect": "read"
+    },
+    "logstream_getPatternBuckets": {
+      "effect": "read"
+    },
+    "logstream_getStream": {
+      "effect": "read"
+    },
+    "logstream_getStreamOverview": {
+      "effect": "read"
+    },
+    "logstream_listImportantEvents": {
+      "effect": "read"
+    },
+    "logstream_listLinkedStreamStatuses": {
+      "effect": "read"
+    },
+    "logstream_listPatternAlerts": {
+      "effect": "read"
+    },
+    "logstream_listPatterns": {
+      "effect": "read"
+    },
+    "logstream_listPatternsAcrossStreams": {
+      "effect": "read"
+    },
+    "logstream_listPatternVariables": {
+      "effect": "read"
+    },
+    "logstream_listServiceNames": {
+      "effect": "read"
+    },
+    "logstream_listStreamDetails": {
+      "effect": "read"
+    },
+    "logstream_listStreams": {
+      "effect": "read"
+    },
+    "logstream_listStreamsForSystem": {
+      "effect": "read"
+    },
+    "logstream_listStreamSummaries": {
+      "effect": "read"
+    },
+    "logstream_listSystemLinks": {
+      "effect": "read"
+    },
+    "logstream_maskLine": {
+      "effect": "read"
+    },
+    "logstream_searchLogs": {
+      "effect": "read"
+    },
+    "logstream_searchLogsAcrossStreams": {
+      "effect": "read"
+    },
+    "logstream_setPatternHidden": {
+      "effect": "mutate"
+    },
+    "logstream_setPatternMuted": {
+      "effect": "mutate"
+    },
+    "logstream_setSystemLinks": {
+      "effect": "mutate"
+    },
+    "logstream_severityStats": {
+      "effect": "read"
+    },
+    "logstream_severityStatsAcrossStreams": {
+      "effect": "read"
+    },
+    "logstream_testPattern": {
+      "effect": "read"
+    },
+    "logstream_updateStream": {
+      "effect": "mutate"
+    },
+    "maintenance_addLink": {
+      "effect": "mutate"
+    },
+    "maintenance_addUpdate": {
+      "effect": "mutate"
+    },
+    "maintenance_bulkCloseMaintenances": {
+      "effect": "mutate"
+    },
+    "maintenance_bulkDeleteMaintenances": {
+      "effect": "destructive"
+    },
+    "maintenance_close": {
+      "effect": "mutate"
+    },
+    "maintenance_create": {
+      "effect": "mutate"
+    },
+    "maintenance_delete": {
+      "effect": "destructive"
+    },
+    "maintenance_deleteUpdate": {
+      "effect": "destructive"
+    },
+    "maintenance_editUpdate": {
+      "effect": "mutate"
+    },
+    "maintenance_get": {
+      "effect": "read"
+    },
+    "maintenance_getBulkMaintenancesForSystems": {
+      "effect": "read"
+    },
+    "maintenance_getBulkMaintenanceUpdates": {
+      "effect": "read"
+    },
+    "maintenance_getMaintenancesForSystem": {
+      "effect": "read"
+    },
+    "maintenance_getMaintenanceWindowsForRange": {
+      "effect": "read"
+    },
+    "maintenance_list": {
+      "effect": "read"
+    },
+    "maintenance_removeLink": {
+      "effect": "destructive"
+    },
+    "maintenance_update": {
+      "effect": "mutate"
+    },
+    "maintenance_updateLink": {
+      "effect": "mutate"
+    },
+    "metricstream_countSeriesAcrossStreams": {
+      "effect": "read"
+    },
+    "metricstream_createStream": {
+      "effect": "mutate"
+    },
+    "metricstream_deleteStream": {
+      "effect": "destructive"
+    },
+    "metricstream_getStream": {
+      "effect": "read"
+    },
+    "metricstream_getStreamOverview": {
+      "effect": "read"
+    },
+    "metricstream_listImportantEvents": {
+      "effect": "read"
+    },
+    "metricstream_listLabelKeys": {
+      "effect": "read"
+    },
+    "metricstream_listLabelValues": {
+      "effect": "read"
+    },
+    "metricstream_listLinkedStreamStatuses": {
+      "effect": "read"
+    },
+    "metricstream_listMetricNames": {
+      "effect": "read"
+    },
+    "metricstream_listMetricNamesAcrossStreams": {
+      "effect": "read"
+    },
+    "metricstream_listMetricSeries": {
+      "effect": "read"
+    },
+    "metricstream_listStreams": {
+      "effect": "read"
+    },
+    "metricstream_listStreamsForPicker": {
+      "effect": "read"
+    },
+    "metricstream_listStreamsForSystem": {
+      "effect": "read"
+    },
+    "metricstream_listStreamSummaries": {
+      "effect": "read"
+    },
+    "metricstream_listSystemLinks": {
+      "effect": "read"
+    },
+    "metricstream_metricBuckets": {
+      "effect": "read"
+    },
+    "metricstream_setSystemLinks": {
+      "effect": "mutate"
+    },
+    "metricstream_updateStream": {
+      "effect": "mutate"
+    },
+    "navigation_clearFindabilityData": {
+      "effect": "destructive"
+    },
+    "navigation_getFindabilityReport": {
+      "effect": "read"
+    },
+    "navigation_getFindabilitySettings": {
+      "effect": "read"
+    },
+    "navigation_getPreferences": {
+      "effect": "read"
+    },
+    "navigation_listRecent": {
+      "effect": "read"
+    },
+    "navigation_listStarred": {
+      "effect": "read"
+    },
+    "navigation_reorderStarred": {
+      "effect": "mutate"
+    },
+    "navigation_setFindabilitySettings": {
+      "effect": "mutate"
+    },
+    "navigation_setPreferences": {
+      "effect": "mutate"
+    },
+    "navigation_star": {
+      "effect": "mutate"
+    },
+    "navigation_unstar": {
+      "effect": "mutate"
+    },
+    "notification_confirmTeamChannel": {
+      "effect": "mutate"
+    },
+    "notification_deleteNotification": {
+      "effect": "destructive"
+    },
+    "notification_deleteNotificationThread": {
+      "effect": "destructive"
+    },
+    "notification_deleteTeamChannel": {
+      "effect": "destructive"
+    },
+    "notification_disconnectChannelIdentity": {
+      "effect": "destructive"
+    },
+    "notification_getChannelIdentityAdmin": {
+      "effect": "read"
+    },
+    "notification_getDeliveryAttempts": {
+      "effect": "read"
+    },
+    "notification_getDeliveryStrategies": {
+      "effect": "read"
+    },
+    "notification_getFollowStates": {
+      "effect": "read"
+    },
+    "notification_getMyChannelIdentities": {
+      "effect": "read"
+    },
+    "notification_getMyDeliverySchedule": {
+      "effect": "read"
+    },
+    "notification_getNotifications": {
+      "effect": "read"
+    },
+    "notification_getNotificationThreads": {
+      "effect": "read"
+    },
+    "notification_getRetentionSettings": {
+      "effect": "read"
+    },
+    "notification_getTeamChannelAccess": {
+      "effect": "read"
+    },
+    "notification_getTeamFollowStates": {
+      "effect": "read"
+    },
+    "notification_getUnreadCount": {
+      "effect": "read"
+    },
+    "notification_getUserDeliveryChannels": {
+      "effect": "read"
+    },
+    "notification_inviteToChannel": {
+      "effect": "mutate"
+    },
+    "notification_listAlertTypes": {
+      "effect": "read"
+    },
+    "notification_listMyChatAccounts": {
+      "effect": "read"
+    },
+    "notification_listMyFollows": {
+      "effect": "read"
+    },
+    "notification_listNotificationResources": {
+      "effect": "read"
+    },
+    "notification_listNotificationTargets": {
+      "effect": "read"
+    },
+    "notification_listTeamChannels": {
+      "effect": "read"
+    },
+    "notification_listTeamChannelStrategies": {
+      "effect": "read"
+    },
+    "notification_listTeamFollows": {
+      "effect": "read"
+    },
+    "notification_markAsRead": {
+      "effect": "mutate"
+    },
+    "notification_notifyFollowers": {
+      "effect": "mutate"
+    },
+    "notification_proposeTeamChannel": {
+      "effect": "mutate"
+    },
+    "notification_searchTeamDestinations": {
+      "effect": "read"
+    },
+    "notification_sendTeamChannelCode": {
+      "effect": "mutate"
+    },
+    "notification_sendTestNotification": {
+      "effect": "mutate"
+    },
+    "notification_sendTransactional": {
+      "effect": "mutate"
+    },
+    "notification_setFollow": {
+      "effect": "mutate"
+    },
+    "notification_setMyDeliverySchedule": {
+      "effect": "mutate"
+    },
+    "notification_setRetentionSettings": {
+      "effect": "mutate"
+    },
+    "notification_setTeamFollow": {
+      "effect": "mutate"
+    },
+    "notification_setUserDeliveryPreference": {
+      "effect": "mutate"
+    },
+    "notification_syncChannelDirectory": {
+      "effect": "mutate"
+    },
+    "notification_unfollow": {
+      "effect": "mutate"
+    },
+    "notification_unfollowTeam": {
+      "effect": "mutate"
+    },
+    "notification_unlinkDeliveryChannel": {
+      "effect": "destructive"
+    },
+    "notification_unlinkMyChatAccount": {
+      "effect": "destructive"
+    },
+    "notification_updateChannelIdentitySettings": {
+      "effect": "mutate"
+    },
+    "notification_updateDeliveryStrategy": {
+      "effect": "mutate"
+    },
+    "notification_updateTeamChannel": {
+      "effect": "mutate"
+    },
+    "outbound-proxy_getOutboundProxySettings": {
+      "effect": "read"
+    },
+    "outbound-proxy_updateOutboundProxySettings": {
+      "effect": "mutate"
+    },
+    "pluginmanager_install": {
+      "effect": "mutate"
+    },
+    "pluginmanager_list": {
+      "effect": "read"
+    },
+    "pluginmanager_listEvents": {
+      "effect": "read"
+    },
+    "pluginmanager_listExtensionPoints": {
+      "effect": "read"
+    },
+    "pluginmanager_previewInstall": {
+      "effect": "read"
+    },
+    "pluginmanager_previewUninstall": {
+      "effect": "read"
+    },
+    "pluginmanager_uninstall": {
+      "effect": "destructive"
+    },
+    "problems_getProblem": {
+      "effect": "read"
+    },
+    "problems_getProblemCounts": {
+      "effect": "read"
+    },
+    "problems_getRetentionSettings": {
+      "effect": "read"
+    },
+    "problems_listLinkedProblems": {
+      "effect": "read"
+    },
+    "problems_listProblemKinds": {
+      "effect": "read"
+    },
+    "problems_listProblems": {
+      "effect": "read"
+    },
+    "problems_setRetentionSettings": {
+      "effect": "mutate"
+    },
+    "queue_getConfiguration": {
+      "effect": "read"
+    },
+    "queue_getLagStatus": {
+      "effect": "read"
+    },
+    "queue_getPlugins": {
+      "effect": "read"
+    },
+    "queue_getStats": {
+      "effect": "read"
+    },
+    "queue_listJobs": {
+      "effect": "read"
+    },
+    "queue_updateConfiguration": {
+      "effect": "mutate"
+    },
+    "queue_updateLagThresholds": {
+      "effect": "mutate"
+    },
+    "satellite_createSatellite": {
+      "effect": "mutate"
+    },
+    "satellite_deleteSatellite": {
+      "effect": "destructive"
+    },
+    "satellite_getSatellite": {
+      "effect": "read"
+    },
+    "satellite_listSatellites": {
+      "effect": "read"
+    },
+    "satellite_updateSatellite": {
+      "effect": "mutate"
+    },
+    "script-packages_addPackage": {
+      "effect": "mutate"
+    },
+    "script-packages_auditNow": {
+      "effect": "mutate"
+    },
+    "script-packages_gcBlobs": {
+      "effect": "destructive"
+    },
+    "script-packages_getAuditState": {
+      "effect": "read"
+    },
+    "script-packages_getBlobGcState": {
+      "effect": "read"
+    },
+    "script-packages_getInstallState": {
+      "effect": "read"
+    },
+    "script-packages_getManifest": {
+      "effect": "read"
+    },
+    "script-packages_getPackageVersions": {
+      "effect": "read"
+    },
+    "script-packages_getRegistryConfig": {
+      "effect": "read"
+    },
+    "script-packages_getSandboxPolicy": {
+      "effect": "read"
+    },
+    "script-packages_getSizeCapConfig": {
+      "effect": "read"
+    },
+    "script-packages_getStorageConfig": {
+      "effect": "read"
+    },
+    "script-packages_getStorageMigrationState": {
+      "effect": "read"
+    },
+    "script-packages_installNow": {
+      "effect": "mutate"
+    },
+    "script-packages_listPackages": {
+      "effect": "read"
+    },
+    "script-packages_listSatelliteSyncState": {
+      "effect": "read"
+    },
+    "script-packages_listStorageBackends": {
+      "effect": "read"
+    },
+    "script-packages_migrateStorage": {
+      "effect": "mutate"
+    },
+    "script-packages_removePackage": {
+      "effect": "destructive"
+    },
+    "script-packages_searchPackages": {
+      "effect": "read"
+    },
+    "script-packages_setPackageEnabled": {
+      "effect": "mutate"
+    },
+    "script-packages_setRegistryConfig": {
+      "effect": "mutate"
+    },
+    "script-packages_setSandboxPolicy": {
+      "effect": "mutate"
+    },
+    "script-packages_setSizeCapConfig": {
+      "effect": "mutate"
+    },
+    "script-packages_setStorageBackend": {
+      "effect": "mutate"
+    },
+    "secrets_createSecret": {
+      "effect": "mutate"
+    },
+    "secrets_deleteSecret": {
+      "effect": "destructive"
+    },
+    "secrets_getBackendConfig": {
+      "effect": "read"
+    },
+    "secrets_getSecretUsage": {
+      "effect": "read"
+    },
+    "secrets_listSecretNames": {
+      "effect": "read"
+    },
+    "secrets_listSecrets": {
+      "effect": "read"
+    },
+    "secrets_markSecretRotated": {
+      "effect": "mutate"
+    },
+    "secrets_setBackendConfig": {
+      "effect": "mutate"
+    },
+    "secrets_setSecret": {
+      "effect": "mutate"
+    },
+    "secrets_testBackend": {
+      "effect": "read"
+    },
+    "secrets_updateSecretPolicy": {
+      "effect": "mutate"
+    },
+    "slo_createObjective": {
+      "effect": "mutate"
+    },
+    "slo_deleteObjective": {
+      "effect": "destructive"
+    },
+    "slo_getAchievements": {
+      "effect": "read"
+    },
+    "slo_getBulkObjectivesForSystems": {
+      "effect": "read"
+    },
+    "slo_getDailySnapshots": {
+      "effect": "read"
+    },
+    "slo_getDowntimeEvents": {
+      "effect": "read"
+    },
+    "slo_getObjective": {
+      "effect": "read"
+    },
+    "slo_getObjectivesForSystem": {
+      "effect": "read"
+    },
+    "slo_getRecentMilestones": {
+      "effect": "read"
+    },
+    "slo_getStreaks": {
+      "effect": "read"
+    },
+    "slo_listObjectives": {
+      "effect": "read"
+    },
+    "slo_updateObjective": {
+      "effect": "mutate"
+    },
+    "statuspage_deleteStatusPage": {
+      "effect": "destructive"
+    },
+    "statuspage_deleteStatusPageSubscriber": {
+      "effect": "destructive"
+    },
+    "statuspage_getPublishedIncident": {
+      "effect": "read"
+    },
+    "statuspage_getPublishedMaintenance": {
+      "effect": "read"
+    },
+    "statuspage_getPublishedStatusPage": {
+      "effect": "read"
+    },
+    "statuspage_getStatusPage": {
+      "effect": "read"
+    },
+    "statuspage_listStatusPages": {
+      "effect": "read"
+    },
+    "statuspage_listStatusPageSubscribers": {
+      "effect": "read"
+    },
+    "statuspage_listSystemReferences": {
+      "effect": "read"
+    },
+    "statuspage_listWidgetTypes": {
+      "effect": "read"
+    },
+    "statuspage_previewStatusPage": {
+      "effect": "read"
+    },
+    "statuspage_propose": {
+      "effect": "mutate"
+    },
+    "statuspage_publishStatusPage": {
+      "effect": "mutate"
+    },
+    "statuspage_removeCustomDomain": {
+      "effect": "destructive"
+    },
+    "statuspage_setCustomDomain": {
+      "effect": "mutate"
+    },
+    "statuspage_unpublishStatusPage": {
+      "effect": "mutate"
+    },
+    "statuspage_verifyCustomDomain": {
+      "effect": "mutate"
+    },
+    "system_issues": {
+      "effect": "read"
+    },
+    "telemetry_createSource": {
+      "effect": "mutate"
+    },
+    "telemetry_deleteSource": {
+      "effect": "destructive"
+    },
+    "telemetry_getSource": {
+      "effect": "read"
+    },
+    "telemetry_listBindableStreams": {
+      "effect": "read"
+    },
+    "telemetry_listSources": {
+      "effect": "read"
+    },
+    "telemetry_listSourceTypes": {
+      "effect": "read"
+    },
+    "telemetry_testExistingSource": {
+      "effect": "read"
+    },
+    "telemetry_testSourceConfig": {
+      "effect": "read"
+    },
+    "telemetry_updateSource": {
+      "effect": "mutate"
+    },
+    "theme_getTheme": {
+      "effect": "read"
+    },
+    "theme_getUiPreferences": {
+      "effect": "read"
+    },
+    "theme_setTheme": {
+      "effect": "mutate"
+    },
+    "theme_setUiPreferences": {
+      "effect": "mutate"
+    },
+    "tips_dismiss": {
+      "effect": "mutate"
+    },
+    "tips_listDismissed": {
+      "effect": "read"
+    },
+    "tips_reset": {
+      "effect": "mutate"
+    },
+    "tour_listMyChapters": {
+      "effect": "read"
+    },
+    "tour_markChapter": {
+      "effect": "mutate"
+    },
+    "tour_resetTour": {
+      "effect": "mutate"
+    },
+    "tracestream_countTracesAcrossStreams": {
+      "effect": "read"
+    },
+    "tracestream_createStream": {
+      "effect": "mutate"
+    },
+    "tracestream_deleteStream": {
+      "effect": "destructive"
+    },
+    "tracestream_findTraceById": {
+      "effect": "read"
+    },
+    "tracestream_getStream": {
+      "effect": "read"
+    },
+    "tracestream_getStreamOverview": {
+      "effect": "read"
+    },
+    "tracestream_getTraceSummary": {
+      "effect": "read"
+    },
+    "tracestream_listImportantEvents": {
+      "effect": "read"
+    },
+    "tracestream_listLinkedStreamStatuses": {
+      "effect": "read"
+    },
+    "tracestream_listOperations": {
+      "effect": "read"
+    },
+    "tracestream_listServices": {
+      "effect": "read"
+    },
+    "tracestream_listServicesAcrossStreams": {
+      "effect": "read"
+    },
+    "tracestream_listStreams": {
+      "effect": "read"
+    },
+    "tracestream_listStreamsForPicker": {
+      "effect": "read"
+    },
+    "tracestream_listStreamsForSystem": {
+      "effect": "read"
+    },
+    "tracestream_listStreamSummaries": {
+      "effect": "read"
+    },
+    "tracestream_listSystemLinks": {
+      "effect": "read"
+    },
+    "tracestream_searchTraces": {
+      "effect": "read"
+    },
+    "tracestream_searchTracesAcrossStreams": {
+      "effect": "read"
+    },
+    "tracestream_serviceStats": {
+      "effect": "read"
+    },
+    "tracestream_setSystemLinks": {
+      "effect": "mutate"
+    },
+    "tracestream_updateStream": {
+      "effect": "mutate"
+    },
+    "triage_acknowledgeSystem": {
+      "effect": "mutate"
+    },
+    "triage_getHomePreferences": {
+      "effect": "read"
+    },
+    "triage_getMyTasks": {
+      "effect": "read"
+    },
+    "triage_listWallLinks": {
+      "effect": "read"
+    },
+    "triage_revokeWallLink": {
+      "effect": "destructive"
+    },
+    "triage_searchWallLinkSystems": {
+      "effect": "read"
+    },
+    "triage_setHomePreferences": {
+      "effect": "mutate"
+    },
+    "triage_snoozeSystem": {
+      "effect": "mutate"
+    },
+    "triage_unacknowledgeSystem": {
+      "effect": "mutate"
+    },
+    "triage_unsnoozeSystem": {
+      "effect": "mutate"
+    },
+    "updates_checkNow": {
+      "effect": "mutate"
+    },
+    "updates_getStatus": {
+      "effect": "read"
+    },
+    "updates_getUpdatesSettings": {
+      "effect": "read"
+    },
+    "updates_updateUpdatesSettings": {
+      "effect": "mutate"
+    },
+    "usage-reporting_getLastReport": {
+      "effect": "read"
+    },
+    "usage-reporting_getStatus": {
+      "effect": "read"
+    },
+    "usage-reporting_previewReport": {
+      "effect": "read"
+    }
+  },
+  "aliases": {
+    "ai.createSkill": "ai_createSkill",
+    "ai.deleteSkill": "ai_deleteSkill",
+    "ai.listMemories": "ai_listMemories",
+    "ai.listSkills": "ai_listSkills",
+    "ai.setMemoryAlwaysInject": "ai_setMemoryAlwaysInject",
+    "ai.updateSkill": "ai_updateSkill",
+    "announcement.createAnnouncement": "announcement_createAnnouncement",
+    "announcement.deleteAnnouncement": "announcement_deleteAnnouncement",
+    "announcement.dismissAnnouncement": "announcement_dismissAnnouncement",
+    "announcement.getActiveAnnouncements": "announcement_getActiveAnnouncements",
+    "announcement.listAllAnnouncements": "announcement_listAllAnnouncements",
+    "announcement.reorderAnnouncements": "announcement_reorderAnnouncements",
+    "announcement.updateAnnouncement": "announcement_updateAnnouncement",
+    "anomaly.getAnomalies": "anomaly_list",
+    "anomaly.getAnomalyAssignmentConfig": "anomaly_getAnomalyAssignmentConfig",
+    "anomaly.getAnomalyBaselines": "anomaly_getAnomalyBaselines",
+    "anomaly.getAnomalyConfig": "anomaly_getAnomalyConfig",
+    "anomaly.getAnomalyCounts": "anomaly_getAnomalyCounts",
+    "anomaly.listAnomaliesPage": "anomaly_listAnomaliesPage",
+    "anomaly.listAnomalyNotificationMutes": "anomaly_listAnomalyNotificationMutes",
+    "anomaly.listAnomalyRules": "anomaly_listAnomalyRules",
+    "anomaly.muteAnomalyNotification": "anomaly_muteAnomalyNotification",
+    "anomaly.suppressAnomaly": "anomaly_suppressAnomaly",
+    "anomaly.unmuteAnomalyNotification": "anomaly_unmuteAnomalyNotification",
+    "anomaly.unsuppressAnomaly": "anomaly_unsuppressAnomaly",
+    "anomaly.updateAnomalyAssignmentConfig": "anomaly_updateAnomalyAssignmentConfig",
+    "anomaly.updateAnomalyConfig": "anomaly_updateAnomalyConfig",
+    "api-docs.getEndpoint": "api-docs_getEndpoint",
+    "api-docs.getOverview": "api-docs_getOverview",
+    "api-docs.searchEndpoints": "api-docs_searchEndpoints",
+    "auth.addTeamManager": "auth_addTeamManager",
+    "auth.addUserToTeam": "auth_addUserToTeam",
+    "auth.canCreate": "auth_canCreate",
+    "auth.canManageObjectAccess": "auth_canManageObjectAccess",
+    "auth.createApplication": "auth_createApplication",
+    "auth.createCustomRole": "auth_createCustomRole",
+    "auth.createTeam": "auth_createTeam",
+    "auth.decideAccountLinkRequests": "auth_decideAccountLinkRequests",
+    "auth.deleteApplication": "auth_deleteApplication",
+    "auth.deleteRole": "auth_deleteRole",
+    "auth.deleteTeam": "auth_deleteTeam",
+    "auth.deleteUser": "auth_deleteUser",
+    "auth.explainAccess": "auth_explainAccess",
+    "auth.getAccessRules": "auth_getAccessRules",
+    "auth.getApplications": "auth_getApplications",
+    "auth.getBindableApplications": "auth_getBindableApplications",
+    "auth.getCapabilities": "auth_getCapabilities",
+    "auth.getCurrentUserProfile": "auth_getCurrentUserProfile",
+    "auth.getIdentityAuditLog": "auth_getIdentityAuditLog",
+    "auth.getMcpConnectionInfo": "auth_getMcpConnectionInfo",
+    "auth.getMcpOAuthSettings": "auth_getMcpOAuthSettings",
+    "auth.getMyAccessRules": "auth_getMyAccessRules",
+    "auth.getMyManagingTeams": "auth_getMyManagingTeams",
+    "auth.getMyTeams": "auth_getMyTeams",
+    "auth.getRegistrationSettings": "auth_getRegistrationSettings",
+    "auth.getResourceKinds": "auth_getResourceKinds",
+    "auth.getRoles": "auth_getRoles",
+    "auth.getStrategies": "auth_getStrategies",
+    "auth.getTeam": "auth_getTeam",
+    "auth.getTeamCoverage": "auth_getTeamCoverage",
+    "auth.getTeams": "auth_getTeams",
+    "auth.getUsers": "auth_getUsers",
+    "auth.listAccountLinkRequests": "auth_listAccountLinkRequests",
+    "auth.listMyAccessibleResources": "auth_listMyAccessibleResources",
+    "auth.listMySignInMethods": "auth_listMySignInMethods",
+    "auth.listObjectRelations": "auth_listObjectRelations",
+    "auth.listObjectRelationsBulk": "auth_listObjectRelationsBulk",
+    "auth.listPersonalAccessTokens": "auth_listPersonalAccessTokens",
+    "auth.listSubjectRelations": "auth_listSubjectRelations",
+    "auth.listTeamCreateGrants": "auth_listTeamCreateGrants",
+    "auth.markEmailVerified": "auth_markEmailVerified",
+    "auth.myAccessibleTypes": "auth_myAccessibleTypes",
+    "auth.myManageableTypes": "auth_myManageableTypes",
+    "auth.pickResources": "auth_pickResources",
+    "auth.previewRoleChange": "auth_previewRoleChange",
+    "auth.removeRelation": "auth_removeRelation",
+    "auth.removeTeamManager": "auth_removeTeamManager",
+    "auth.removeUserFromTeam": "auth_removeUserFromTeam",
+    "auth.resolveResourceNames": "auth_resolveResourceNames",
+    "auth.revokePersonalAccessToken": "auth_revokePersonalAccessToken",
+    "auth.searchResources": "auth_searchResources",
+    "auth.searchShareableResources": "auth_searchShareableResources",
+    "auth.searchUsers": "auth_searchUsers",
+    "auth.setCreateGrant": "auth_setCreateGrant",
+    "auth.setMcpOAuthSettings": "auth_setMcpOAuthSettings",
+    "auth.setObjectPublic": "auth_setObjectPublic",
+    "auth.setRegistrationStatus": "auth_setRegistrationStatus",
+    "auth.updateApplication": "auth_updateApplication",
+    "auth.updateCurrentUser": "auth_updateCurrentUser",
+    "auth.updateCustomRole": "auth_updateCustomRole",
+    "auth.updateStrategy": "auth_updateStrategy",
+    "auth.updateTeam": "auth_updateTeam",
+    "auth.updateUserRoles": "auth_updateUserRoles",
+    "auth.writeRelation": "auth_writeRelation",
+    "automation.acknowledgeMigrationFailure": "automation_acknowledgeMigrationFailure",
+    "automation.cancelRun": "automation_cancelRun",
+    "automation.checkEvent": "automation_checkEvent",
+    "automation.createAutomation": "automation_propose",
+    "automation.deleteAutomation": "automation_delete",
+    "automation.explainRun": "automation_explainRun",
+    "automation.getAutomation": "automation_getAutomation",
+    "automation.getAutomationTemplate": "automation_getAutomationTemplate",
+    "automation.getExampleScope": "automation_getExampleScope",
+    "automation.getRun": "automation_getRun",
+    "automation.getRunRetentionSettings": "automation_getRunRetentionSettings",
+    "automation.getRunScopeForReplay": "automation_getRunScopeForReplay",
+    "automation.listActions": "automation_listCapabilities",
+    "automation.listArtifacts": "automation_listArtifacts",
+    "automation.listArtifactTypes": "automation_listCapabilities",
+    "automation.listAutomationGroups": "automation_listAutomationGroups",
+    "automation.listAutomations": "automation_listAutomations",
+    "automation.listAutomationTemplates": "automation_listAutomationTemplates",
+    "automation.listMigrationFailures": "automation_listMigrationFailures",
+    "automation.listOutcomes": "automation_listCapabilities",
+    "automation.listRuns": "automation_listRuns",
+    "automation.listRunsForSystem": "automation_listRunsForSystem",
+    "automation.listTriggers": "automation_listCapabilities",
+    "automation.manualRun": "automation_manualRun",
+    "automation.previewTarget": "automation_previewTarget",
+    "automation.renderTemplate": "automation_renderTemplate",
+    "automation.searchTargetOptions": "automation_searchTargetOptions",
+    "automation.setRunRetentionSettings": "automation_setRunRetentionSettings",
+    "automation.testStep": "automation_testStep",
+    "automation.toggleAutomation": "automation_toggleAutomation",
+    "automation.updateAutomation": "automation_update",
+    "automation.validateDefinition": "automation_validateDefinition",
+    "backstage.acceptSuggestedLink": "backstage_acceptSuggestedLink",
+    "backstage.applyTeamSync": "backstage_applyTeamSync",
+    "backstage.confirmIdentityMapping": "backstage_confirmIdentityMapping",
+    "backstage.getLinkReviewEntry": "backstage_getLinkReviewEntry",
+    "backstage.listImportProviders": "backstage_listImportProviders",
+    "backstage.listLinkReview": "backstage_listLinkReview",
+    "backstage.previewIdentityMapping": "backstage_previewIdentityMapping",
+    "backstage.previewImport": "backstage_previewImport",
+    "backstage.previewTeamSync": "backstage_previewTeamSync",
+    "backstage.rejectEntityLink": "backstage_rejectEntityLink",
+    "backstage.restoreEntityLink": "backstage_restoreEntityLink",
+    "cache.getConfiguration": "cache_getConfiguration",
+    "cache.getPlugins": "cache_getPlugins",
+    "cache.getRuntimeStats": "cache_getRuntimeStats",
+    "cache.listEntries": "cache_listEntries",
+    "cache.updateConfiguration": "cache_updateConfiguration",
+    "catalog.addSystemContact": "catalog_addSystemContact",
+    "catalog.addSystemLink": "catalog_addSystemLink",
+    "catalog.addSystemToGroup": "catalog_addSystemToGroup",
+    "catalog.createEnvironment": "catalog_createEnvironment",
+    "catalog.createGroup": "catalog_createGroup",
+    "catalog.createSystem": "catalog_createSystem",
+    "catalog.deleteEnvironment": "catalog_deleteEnvironment",
+    "catalog.deleteGroup": "catalog_deleteGroup",
+    "catalog.deleteSystem": "catalog_deleteSystem",
+    "catalog.getEntities": "catalog_getEntities",
+    "catalog.getEnvironment": "catalog_getEnvironment",
+    "catalog.getSystem": "catalog_getSystem",
+    "catalog.getSystemActivity": "catalog_getSystemActivity",
+    "catalog.getSystemSituation": "catalog_getSystemSituation",
+    "catalog.listEnvironments": "catalog_listEnvironments",
+    "catalog.listGroups": "catalog_listGroups",
+    "catalog.listSystemContacts": "catalog_listSystemContacts",
+    "catalog.listSystemEnvironments": "catalog_listSystemEnvironments",
+    "catalog.listSystemGroups": "catalog_listSystemGroups",
+    "catalog.listSystemLinks": "catalog_listSystemLinks",
+    "catalog.listSystems": "catalog_listSystems",
+    "catalog.removeSystemContact": "catalog_removeSystemContact",
+    "catalog.removeSystemFromGroup": "catalog_removeSystemFromGroup",
+    "catalog.removeSystemLink": "catalog_removeSystemLink",
+    "catalog.reorderGroups": "catalog_reorderGroups",
+    "catalog.setDefaultEnvironment": "catalog_setDefaultEnvironment",
+    "catalog.setSystemEnvironments": "catalog_setSystemEnvironments",
+    "catalog.updateEnvironment": "catalog_updateEnvironment",
+    "catalog.updateGroup": "catalog_updateGroup",
+    "catalog.updateSystem": "catalog_updateSystem",
+    "catalog.updateSystemLink": "catalog_updateSystemLink",
+    "command.findSettings": "command_findSettings",
+    "dashboards.createDashboard": "dashboards_propose",
+    "dashboards.deleteDashboard": "dashboards_deleteDashboard",
+    "dashboards.getDashboard": "dashboards_getDashboard",
+    "dashboards.getHomePins": "dashboards_getHomePins",
+    "dashboards.getPublicAccessGaps": "dashboards_getPublicAccessGaps",
+    "dashboards.getPublishedDashboard": "dashboards_getPublishedDashboard",
+    "dashboards.listDashboards": "dashboards_listDashboards",
+    "dashboards.listDashboardsForSystem": "dashboards_listDashboardsForSystem",
+    "dashboards.resetMyHomePins": "dashboards_resetMyHomePins",
+    "dashboards.setGlobalHomePins": "dashboards_setGlobalHomePins",
+    "dashboards.setMyHomePins": "dashboards_setMyHomePins",
+    "dashboards.updateDashboard": "dashboards_propose",
+    "dependency.createDependency": "dependency_createDependency",
+    "dependency.deleteDependency": "dependency_deleteDependency",
+    "dependency.getBulkWarnings": "dependency_getBulkWarnings",
+    "dependency.getWarningsForSystem": "dependency_getWarningsForSystem",
+    "dependency.listDependencies": "dependency_list",
+    "dependency.listSystemDependencies": "dependency_listSystemDependencies",
+    "dependency.updateDependency": "dependency_updateDependency",
+    "embed.getSurfaces": "embed_getSurfaces",
+    "embed.listWidgets": "embed_listWidgets",
+    "embed.listWidgetTypes": "embed_listWidgetTypes",
+    "embed.resolveEntityLinks": "embed_resolveEntityLinks",
+    "embed.resolveWidgetData": "embed_resolveWidgetData",
+    "embed.setSurfaces": "embed_setSurfaces",
+    "gitops.confirmOrphanDeletion": "gitops_confirmOrphanDeletion",
+    "gitops.createProvider": "gitops_createProvider",
+    "gitops.deleteProvider": "gitops_deleteProvider",
+    "gitops.dismissOrphan": "gitops_dismissOrphan",
+    "gitops.getKind": "gitops_getKind",
+    "gitops.getKindVariant": "gitops_getKindVariant",
+    "gitops.getProvenance": "gitops_getProvenance",
+    "gitops.listKinds": "gitops_listKinds",
+    "gitops.listProvenance": "gitops_listProvenance",
+    "gitops.listProvenanceEvents": "gitops_listProvenanceEvents",
+    "gitops.listProviders": "gitops_listProviders",
+    "gitops.listProviderTypes": "gitops_listProviderTypes",
+    "gitops.previewProviderSync": "gitops_previewProviderSync",
+    "gitops.triggerSync": "gitops_triggerSync",
+    "gitops.updateProvider": "gitops_updateProvider",
+    "gitops.validateManifest": "gitops_validateManifest",
+    "healthcheck.associateSystem": "healthcheck_associateSystem",
+    "healthcheck.createAndAssign": "healthcheck_propose",
+    "healthcheck.createConfiguration": "healthcheck_propose",
+    "healthcheck.deleteConfiguration": "healthcheck_delete",
+    "healthcheck.disassociateSystem": "healthcheck_disassociateSystem",
+    "healthcheck.getAggregatedHistory": "healthcheck_getAggregatedHistory",
+    "healthcheck.getBulkAssignedHealthCheckCounts": "healthcheck_getBulkAssignedHealthCheckCounts",
+    "healthcheck.getBulkRunStats": "healthcheck_getBulkRunStats",
+    "healthcheck.getBulkSystemHealthMatrix": "healthcheck_getBulkSystemHealthMatrix",
+    "healthcheck.getBulkSystemHealthStatus": "healthcheck_getBulkSystemHealthStatus",
+    "healthcheck.getBulkSystemHeartbeat": "healthcheck_getBulkSystemHeartbeat",
+    "healthcheck.getCollectors": "healthcheck_listCapabilities",
+    "healthcheck.getConfiguration": "healthcheck_getConfiguration",
+    "healthcheck.getConfigurationAssignments": "healthcheck_getConfigurationAssignments",
+    "healthcheck.getConfigurations": "healthcheck_status",
+    "healthcheck.getDetailedAggregatedHistory": "healthcheck_getDetailedAggregatedHistory",
+    "healthcheck.getDetailedHistory": "healthcheck_getDetailedHistory",
+    "healthcheck.getHistory": "healthcheck_runHistory",
+    "healthcheck.getPlatformNotificationDefaults": "healthcheck_getPlatformNotificationDefaults",
+    "healthcheck.getRetentionConfig": "healthcheck_getRetentionConfig",
+    "healthcheck.getRunById": "healthcheck_getRunById",
+    "healthcheck.getRunCaptures": "healthcheck_getRunCaptures",
+    "healthcheck.getRunStats": "healthcheck_runStats",
+    "healthcheck.getStrategies": "healthcheck_listCapabilities",
+    "healthcheck.getSystemAssociations": "healthcheck_getSystemAssociations",
+    "healthcheck.getSystemCheckHeartbeats": "healthcheck_getSystemCheckHeartbeats",
+    "healthcheck.getSystemConfigurations": "healthcheck_listSystemChecks",
+    "healthcheck.getSystemHealthOverview": "healthcheck_getSystemHealthOverview",
+    "healthcheck.getSystemHealthStatus": "healthcheck_getSystemHealthStatus",
+    "healthcheck.pauseConfiguration": "healthcheck_pauseConfiguration",
+    "healthcheck.resolveEnqueueEnvironments": "healthcheck_resolveEnqueueEnvironments",
+    "healthcheck.resumeConfiguration": "healthcheck_resumeConfiguration",
+    "healthcheck.setPlatformNotificationDefaults": "healthcheck_setPlatformNotificationDefaults",
+    "healthcheck.testCollectorScript": "healthcheck_testScript",
+    "healthcheck.testNow": "healthcheck_testNow",
+    "healthcheck.updateConfiguration": "healthcheck_update",
+    "healthcheck.updateRetentionConfig": "healthcheck_updateRetentionConfig",
+    "healthcheck.validateConfiguration": "healthcheck_validateConfiguration",
+    "incident.addLink": "incident_addLink",
+    "incident.addUpdate": "incident_addUpdate",
+    "incident.bulkDeleteIncidents": "incident_bulkDeleteIncidents",
+    "incident.bulkResolveIncidents": "incident_bulkResolveIncidents",
+    "incident.createIncident": "incident_create",
+    "incident.deleteIncident": "incident_delete",
+    "incident.deleteUpdate": "incident_deleteUpdate",
+    "incident.editUpdate": "incident_editUpdate",
+    "incident.getBulkIncidentsForSystems": "incident_getBulkIncidentsForSystems",
+    "incident.getBulkIncidentUpdates": "incident_getBulkIncidentUpdates",
+    "incident.getIncident": "incident_get",
+    "incident.getIncidentsForSystem": "incident_getIncidentsForSystem",
+    "incident.linkProblems": "incident_linkProblems",
+    "incident.listIncidents": "incident_list",
+    "incident.removeLink": "incident_removeLink",
+    "incident.resolveIncident": "incident_resolve",
+    "incident.unlinkProblem": "incident_unlinkProblem",
+    "incident.updateIncident": "incident_update",
+    "incident.updateLink": "incident_updateLink",
+    "integration.createConnection": "integration_createConnection",
+    "integration.deleteConnection": "integration_deleteConnection",
+    "integration.getConnection": "integration_getConnection",
+    "integration.getConnectionOptions": "integration_getConnectionOptions",
+    "integration.listConnections": "integration_listConnections",
+    "integration.listConnectionSummaries": "integration_listConnectionSummaries",
+    "integration.listProviders": "integration_listProviders",
+    "integration.resolveConnectionOptions": "integration_resolveConnectionOptions",
+    "integration.testConnection": "integration_testConnection",
+    "integration.testProviderConnection": "integration_testProviderConnection",
+    "integration.updateConnection": "integration_updateConnection",
+    "logstream.countLogsAcrossStreams": "logstream_countLogsAcrossStreams",
+    "logstream.createPattern": "logstream_createPattern",
+    "logstream.createStream": "logstream_createStream",
+    "logstream.deletePattern": "logstream_deletePattern",
+    "logstream.deleteStream": "logstream_deleteStream",
+    "logstream.findEventsByTraceId": "logstream_findEventsByTraceId",
+    "logstream.getPatternBuckets": "logstream_getPatternBuckets",
+    "logstream.getSeverityBuckets": "logstream_severityStats",
+    "logstream.getSeverityBucketsAcrossStreams": "logstream_severityStatsAcrossStreams",
+    "logstream.getStream": "logstream_getStream",
+    "logstream.getStreamOverview": "logstream_getStreamOverview",
+    "logstream.listImportantEvents": "logstream_listImportantEvents",
+    "logstream.listLinkedStreamStatuses": "logstream_listLinkedStreamStatuses",
+    "logstream.listPatternAlerts": "logstream_listPatternAlerts",
+    "logstream.listPatterns": "logstream_listPatterns",
+    "logstream.listPatternsAcrossStreams": "logstream_listPatternsAcrossStreams",
+    "logstream.listPatternVariables": "logstream_listPatternVariables",
+    "logstream.listServiceNames": "logstream_listServiceNames",
+    "logstream.listStreams": "logstream_listStreamDetails",
+    "logstream.listStreamsForPicker": "logstream_listStreams",
+    "logstream.listStreamsForSystem": "logstream_listStreamsForSystem",
+    "logstream.listStreamSummaries": "logstream_listStreamSummaries",
+    "logstream.listSystemLinks": "logstream_listSystemLinks",
+    "logstream.maskLine": "logstream_maskLine",
+    "logstream.searchEvents": "logstream_searchLogs",
+    "logstream.searchEventsAcrossStreams": "logstream_searchLogsAcrossStreams",
+    "logstream.setPatternHidden": "logstream_setPatternHidden",
+    "logstream.setSystemLinks": "logstream_setSystemLinks",
+    "logstream.testPattern": "logstream_testPattern",
+    "logstream.updateStream": "logstream_updateStream",
+    "maintenance.addLink": "maintenance_addLink",
+    "maintenance.addUpdate": "maintenance_addUpdate",
+    "maintenance.bulkCloseMaintenances": "maintenance_bulkCloseMaintenances",
+    "maintenance.bulkDeleteMaintenances": "maintenance_bulkDeleteMaintenances",
+    "maintenance.closeMaintenance": "maintenance_close",
+    "maintenance.createMaintenance": "maintenance_create",
+    "maintenance.deleteMaintenance": "maintenance_delete",
+    "maintenance.deleteUpdate": "maintenance_deleteUpdate",
+    "maintenance.editUpdate": "maintenance_editUpdate",
+    "maintenance.getBulkMaintenancesForSystems": "maintenance_getBulkMaintenancesForSystems",
+    "maintenance.getBulkMaintenanceUpdates": "maintenance_getBulkMaintenanceUpdates",
+    "maintenance.getMaintenance": "maintenance_get",
+    "maintenance.getMaintenancesForSystem": "maintenance_getMaintenancesForSystem",
+    "maintenance.getMaintenanceWindowsForRange": "maintenance_getMaintenanceWindowsForRange",
+    "maintenance.listMaintenances": "maintenance_list",
+    "maintenance.removeLink": "maintenance_removeLink",
+    "maintenance.updateLink": "maintenance_updateLink",
+    "maintenance.updateMaintenance": "maintenance_update",
+    "metricstream.countSeriesAcrossStreams": "metricstream_countSeriesAcrossStreams",
+    "metricstream.createStream": "metricstream_createStream",
+    "metricstream.deleteStream": "metricstream_deleteStream",
+    "metricstream.getMetricBuckets": "metricstream_metricBuckets",
+    "metricstream.getStream": "metricstream_getStream",
+    "metricstream.getStreamOverview": "metricstream_getStreamOverview",
+    "metricstream.listImportantEvents": "metricstream_listImportantEvents",
+    "metricstream.listLabelKeys": "metricstream_listLabelKeys",
+    "metricstream.listLabelValues": "metricstream_listLabelValues",
+    "metricstream.listLinkedStreamStatuses": "metricstream_listLinkedStreamStatuses",
+    "metricstream.listMetricNames": "metricstream_listMetricNames",
+    "metricstream.listMetricNamesAcrossStreams": "metricstream_listMetricNamesAcrossStreams",
+    "metricstream.listMetricSeries": "metricstream_listMetricSeries",
+    "metricstream.listStreams": "metricstream_listStreams",
+    "metricstream.listStreamsForPicker": "metricstream_listStreamsForPicker",
+    "metricstream.listStreamsForSystem": "metricstream_listStreamsForSystem",
+    "metricstream.listStreamSummaries": "metricstream_listStreamSummaries",
+    "metricstream.listSystemLinks": "metricstream_listSystemLinks",
+    "metricstream.setSystemLinks": "metricstream_setSystemLinks",
+    "metricstream.updateStream": "metricstream_updateStream",
+    "navigation.clearFindabilityData": "navigation_clearFindabilityData",
+    "navigation.getFindabilityReport": "navigation_getFindabilityReport",
+    "navigation.getFindabilitySettings": "navigation_getFindabilitySettings",
+    "navigation.getPreferences": "navigation_getPreferences",
+    "navigation.listRecent": "navigation_listRecent",
+    "navigation.listStarred": "navigation_listStarred",
+    "navigation.reorderStarred": "navigation_reorderStarred",
+    "navigation.setFindabilitySettings": "navigation_setFindabilitySettings",
+    "navigation.setPreferences": "navigation_setPreferences",
+    "navigation.star": "navigation_star",
+    "navigation.unstar": "navigation_unstar",
+    "notification.confirmTeamChannel": "notification_confirmTeamChannel",
+    "notification.createTeamChannel": "notification_proposeTeamChannel",
+    "notification.deleteNotification": "notification_deleteNotification",
+    "notification.deleteNotificationThread": "notification_deleteNotificationThread",
+    "notification.deleteTeamChannel": "notification_deleteTeamChannel",
+    "notification.disconnectChannelIdentity": "notification_disconnectChannelIdentity",
+    "notification.getChannelIdentityAdmin": "notification_getChannelIdentityAdmin",
+    "notification.getDeliveryAttempts": "notification_getDeliveryAttempts",
+    "notification.getDeliveryStrategies": "notification_getDeliveryStrategies",
+    "notification.getFollowStates": "notification_getFollowStates",
+    "notification.getMyChannelIdentities": "notification_getMyChannelIdentities",
+    "notification.getMyDeliverySchedule": "notification_getMyDeliverySchedule",
+    "notification.getNotifications": "notification_getNotifications",
+    "notification.getNotificationThreads": "notification_getNotificationThreads",
+    "notification.getRetentionSettings": "notification_getRetentionSettings",
+    "notification.getTeamChannelAccess": "notification_getTeamChannelAccess",
+    "notification.getTeamFollowStates": "notification_getTeamFollowStates",
+    "notification.getUnreadCount": "notification_getUnreadCount",
+    "notification.getUserDeliveryChannels": "notification_getUserDeliveryChannels",
+    "notification.inviteToChannel": "notification_inviteToChannel",
+    "notification.listAlertTypes": "notification_listAlertTypes",
+    "notification.listMyChatAccounts": "notification_listMyChatAccounts",
+    "notification.listMyFollows": "notification_listMyFollows",
+    "notification.listNotificationResources": "notification_listNotificationResources",
+    "notification.listNotificationTargets": "notification_listNotificationTargets",
+    "notification.listTeamChannels": "notification_listTeamChannels",
+    "notification.listTeamChannelStrategies": "notification_listTeamChannelStrategies",
+    "notification.listTeamFollows": "notification_listTeamFollows",
+    "notification.markAsRead": "notification_markAsRead",
+    "notification.notifyFollowers": "notification_notifyFollowers",
+    "notification.searchTeamDestinations": "notification_searchTeamDestinations",
+    "notification.sendTeamChannelCode": "notification_sendTeamChannelCode",
+    "notification.sendTestNotification": "notification_sendTestNotification",
+    "notification.sendTransactional": "notification_sendTransactional",
+    "notification.setFollow": "notification_setFollow",
+    "notification.setMyDeliverySchedule": "notification_setMyDeliverySchedule",
+    "notification.setRetentionSettings": "notification_setRetentionSettings",
+    "notification.setTeamFollow": "notification_setTeamFollow",
+    "notification.setUserDeliveryPreference": "notification_setUserDeliveryPreference",
+    "notification.syncChannelDirectory": "notification_syncChannelDirectory",
+    "notification.unfollow": "notification_unfollow",
+    "notification.unfollowTeam": "notification_unfollowTeam",
+    "notification.unlinkDeliveryChannel": "notification_unlinkDeliveryChannel",
+    "notification.unlinkMyChatAccount": "notification_unlinkMyChatAccount",
+    "notification.updateChannelIdentitySettings": "notification_updateChannelIdentitySettings",
+    "notification.updateDeliveryStrategy": "notification_updateDeliveryStrategy",
+    "notification.updateTeamChannel": "notification_updateTeamChannel",
+    "outbound-proxy.getOutboundProxySettings": "outbound-proxy_getOutboundProxySettings",
+    "outbound-proxy.updateOutboundProxySettings": "outbound-proxy_updateOutboundProxySettings",
+    "pluginmanager.install": "pluginmanager_install",
+    "pluginmanager.list": "pluginmanager_list",
+    "pluginmanager.listEvents": "pluginmanager_listEvents",
+    "pluginmanager.listExtensionPoints": "pluginmanager_listExtensionPoints",
+    "pluginmanager.previewInstall": "pluginmanager_previewInstall",
+    "pluginmanager.previewUninstall": "pluginmanager_previewUninstall",
+    "pluginmanager.uninstall": "pluginmanager_uninstall",
+    "problems.getProblem": "problems_getProblem",
+    "problems.getProblemCounts": "problems_getProblemCounts",
+    "problems.getRetentionSettings": "problems_getRetentionSettings",
+    "problems.listLinkedProblems": "problems_listLinkedProblems",
+    "problems.listProblemKinds": "problems_listProblemKinds",
+    "problems.listProblems": "problems_listProblems",
+    "problems.setRetentionSettings": "problems_setRetentionSettings",
+    "queue.getConfiguration": "queue_getConfiguration",
+    "queue.getLagStatus": "queue_getLagStatus",
+    "queue.getPlugins": "queue_getPlugins",
+    "queue.getStats": "queue_getStats",
+    "queue.listJobs": "queue_listJobs",
+    "queue.updateConfiguration": "queue_updateConfiguration",
+    "queue.updateLagThresholds": "queue_updateLagThresholds",
+    "satellite.createSatellite": "satellite_createSatellite",
+    "satellite.deleteSatellite": "satellite_deleteSatellite",
+    "satellite.getSatellite": "satellite_getSatellite",
+    "satellite.listSatellites": "satellite_listSatellites",
+    "satellite.updateSatellite": "satellite_updateSatellite",
+    "script-packages.addPackage": "script-packages_addPackage",
+    "script-packages.auditNow": "script-packages_auditNow",
+    "script-packages.gcBlobs": "script-packages_gcBlobs",
+    "script-packages.getAuditState": "script-packages_getAuditState",
+    "script-packages.getBlobGcState": "script-packages_getBlobGcState",
+    "script-packages.getInstallState": "script-packages_getInstallState",
+    "script-packages.getManifest": "script-packages_getManifest",
+    "script-packages.getPackageVersions": "script-packages_getPackageVersions",
+    "script-packages.getRegistryConfig": "script-packages_getRegistryConfig",
+    "script-packages.getSandboxPolicy": "script-packages_getSandboxPolicy",
+    "script-packages.getSizeCapConfig": "script-packages_getSizeCapConfig",
+    "script-packages.getStorageConfig": "script-packages_getStorageConfig",
+    "script-packages.getStorageMigrationState": "script-packages_getStorageMigrationState",
+    "script-packages.installNow": "script-packages_installNow",
+    "script-packages.listPackages": "script-packages_listPackages",
+    "script-packages.listSatelliteSyncState": "script-packages_listSatelliteSyncState",
+    "script-packages.listStorageBackends": "script-packages_listStorageBackends",
+    "script-packages.migrateStorage": "script-packages_migrateStorage",
+    "script-packages.removePackage": "script-packages_removePackage",
+    "script-packages.searchPackages": "script-packages_searchPackages",
+    "script-packages.setPackageEnabled": "script-packages_setPackageEnabled",
+    "script-packages.setRegistryConfig": "script-packages_setRegistryConfig",
+    "script-packages.setSandboxPolicy": "script-packages_setSandboxPolicy",
+    "script-packages.setSizeCapConfig": "script-packages_setSizeCapConfig",
+    "script-packages.setStorageBackend": "script-packages_setStorageBackend",
+    "secrets.createSecret": "secrets_createSecret",
+    "secrets.deleteSecret": "secrets_deleteSecret",
+    "secrets.getBackendConfig": "secrets_getBackendConfig",
+    "secrets.getSecretUsage": "secrets_getSecretUsage",
+    "secrets.listSecretNames": "secrets_listSecretNames",
+    "secrets.listSecrets": "secrets_listSecrets",
+    "secrets.markSecretRotated": "secrets_markSecretRotated",
+    "secrets.setBackendConfig": "secrets_setBackendConfig",
+    "secrets.setSecret": "secrets_setSecret",
+    "secrets.testBackend": "secrets_testBackend",
+    "secrets.updateSecretPolicy": "secrets_updateSecretPolicy",
+    "slo.createObjective": "slo_createObjective",
+    "slo.deleteObjective": "slo_deleteObjective",
+    "slo.getAchievements": "slo_getAchievements",
+    "slo.getBulkObjectivesForSystems": "slo_getBulkObjectivesForSystems",
+    "slo.getDailySnapshots": "slo_getDailySnapshots",
+    "slo.getDowntimeEvents": "slo_getDowntimeEvents",
+    "slo.getObjective": "slo_getObjective",
+    "slo.getObjectivesForSystem": "slo_getObjectivesForSystem",
+    "slo.getRecentMilestones": "slo_getRecentMilestones",
+    "slo.getStreaks": "slo_getStreaks",
+    "slo.listObjectives": "slo_listObjectives",
+    "slo.updateObjective": "slo_updateObjective",
+    "statuspage.createStatusPage": "statuspage_propose",
+    "statuspage.deleteStatusPage": "statuspage_deleteStatusPage",
+    "statuspage.deleteStatusPageSubscriber": "statuspage_deleteStatusPageSubscriber",
+    "statuspage.getPublishedIncident": "statuspage_getPublishedIncident",
+    "statuspage.getPublishedMaintenance": "statuspage_getPublishedMaintenance",
+    "statuspage.getPublishedStatusPage": "statuspage_getPublishedStatusPage",
+    "statuspage.getStatusPage": "statuspage_getStatusPage",
+    "statuspage.listStatusPages": "statuspage_listStatusPages",
+    "statuspage.listStatusPageSubscribers": "statuspage_listStatusPageSubscribers",
+    "statuspage.listSystemReferences": "statuspage_listSystemReferences",
+    "statuspage.listWidgetTypes": "statuspage_listWidgetTypes",
+    "statuspage.previewStatusPage": "statuspage_previewStatusPage",
+    "statuspage.publishStatusPage": "statuspage_publishStatusPage",
+    "statuspage.removeCustomDomain": "statuspage_removeCustomDomain",
+    "statuspage.setCustomDomain": "statuspage_setCustomDomain",
+    "statuspage.unpublishStatusPage": "statuspage_unpublishStatusPage",
+    "statuspage.updateStatusPage": "statuspage_propose",
+    "statuspage.verifyCustomDomain": "statuspage_verifyCustomDomain",
+    "telemetry.createSource": "telemetry_createSource",
+    "telemetry.deleteSource": "telemetry_deleteSource",
+    "telemetry.getSource": "telemetry_getSource",
+    "telemetry.listBindableStreams": "telemetry_listBindableStreams",
+    "telemetry.listSources": "telemetry_listSources",
+    "telemetry.listSourceTypes": "telemetry_listSourceTypes",
+    "telemetry.testExistingSource": "telemetry_testExistingSource",
+    "telemetry.testSourceConfig": "telemetry_testSourceConfig",
+    "telemetry.updateSource": "telemetry_updateSource",
+    "theme.getTheme": "theme_getTheme",
+    "theme.getUiPreferences": "theme_getUiPreferences",
+    "theme.setTheme": "theme_setTheme",
+    "theme.setUiPreferences": "theme_setUiPreferences",
+    "tips.dismiss": "tips_dismiss",
+    "tips.listDismissed": "tips_listDismissed",
+    "tips.listMyChapters": "tour_listMyChapters",
+    "tips.markChapter": "tour_markChapter",
+    "tips.reset": "tips_reset",
+    "tips.resetTour": "tour_resetTour",
+    "tracestream.countTracesAcrossStreams": "tracestream_countTracesAcrossStreams",
+    "tracestream.createStream": "tracestream_createStream",
+    "tracestream.deleteStream": "tracestream_deleteStream",
+    "tracestream.findTraceById": "tracestream_findTraceById",
+    "tracestream.getOpBuckets": "tracestream_serviceStats",
+    "tracestream.getStream": "tracestream_getStream",
+    "tracestream.getStreamOverview": "tracestream_getStreamOverview",
+    "tracestream.getTrace": "tracestream_getTraceSummary",
+    "tracestream.listImportantEvents": "tracestream_listImportantEvents",
+    "tracestream.listLinkedStreamStatuses": "tracestream_listLinkedStreamStatuses",
+    "tracestream.listOperations": "tracestream_listOperations",
+    "tracestream.listServices": "tracestream_listServices",
+    "tracestream.listServicesAcrossStreams": "tracestream_listServicesAcrossStreams",
+    "tracestream.listStreams": "tracestream_listStreams",
+    "tracestream.listStreamsForPicker": "tracestream_listStreamsForPicker",
+    "tracestream.listStreamsForSystem": "tracestream_listStreamsForSystem",
+    "tracestream.listStreamSummaries": "tracestream_listStreamSummaries",
+    "tracestream.listSystemLinks": "tracestream_listSystemLinks",
+    "tracestream.searchTraces": "tracestream_searchTraces",
+    "tracestream.searchTracesAcrossStreams": "tracestream_searchTracesAcrossStreams",
+    "tracestream.setSystemLinks": "tracestream_setSystemLinks",
+    "tracestream.updateStream": "tracestream_updateStream",
+    "triage.acknowledgeSystem": "triage_acknowledgeSystem",
+    "triage.getHomePreferences": "triage_getHomePreferences",
+    "triage.getIssues": "system_issues",
+    "triage.getMyTasks": "triage_getMyTasks",
+    "triage.listWallLinks": "triage_listWallLinks",
+    "triage.revokeWallLink": "triage_revokeWallLink",
+    "triage.searchWallLinkSystems": "triage_searchWallLinkSystems",
+    "triage.setHomePreferences": "triage_setHomePreferences",
+    "triage.snoozeSystem": "triage_snoozeSystem",
+    "triage.unacknowledgeSystem": "triage_unacknowledgeSystem",
+    "triage.unsnoozeSystem": "triage_unsnoozeSystem",
+    "updates.checkNow": "updates_checkNow",
+    "updates.getStatus": "updates_getStatus",
+    "updates.getUpdatesSettings": "updates_getUpdatesSettings",
+    "updates.updateUpdatesSettings": "updates_updateUpdatesSettings",
+    "usage-reporting.getLastReport": "usage-reporting_getLastReport",
+    "usage-reporting.getStatus": "usage-reporting_getStatus",
+    "usage-reporting.previewReport": "usage-reporting_previewReport"
+  }
+}

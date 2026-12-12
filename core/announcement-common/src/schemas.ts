@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { ResourceIdSchema } from "@checkstack/common";
 
 /**
  * Announcement severity determines the visual styling of the announcement.
@@ -20,7 +21,7 @@ export type AnnouncementVisibility = z.infer<typeof AnnouncementVisibilityEnum>;
 /**
  * Controls where the announcement is displayed.
  * - banner: Global strip above the navbar on every page
- * - dashboard: Card in the dashboard Overview section
+ * - dashboard: Card at the top of Home (and in the Announcements dashboard widget)
  * - both: Displayed in both locations
  */
 export const AnnouncementDisplayModeEnum = z.enum([
@@ -55,33 +56,35 @@ export type Announcement = z.infer<typeof AnnouncementSchema>;
  * Input schema for creating an announcement.
  */
 export const CreateAnnouncementInputSchema = z.object({
-  title: z.string().min(1, "Title is required"),
-  message: z.string().min(1, "Message is required"),
-  severity: AnnouncementSeverityEnum,
-  visibility: AnnouncementVisibilityEnum,
-  displayMode: AnnouncementDisplayModeEnum,
-  active: z.boolean().optional().default(true),
-  startsAt: z.date().optional(),
-  expiresAt: z.date().optional(),
+  title: z
+    .string()
+    .min(1, "Title is required")
+    .max(200)
+    .describe("Short headline of the announcement."),
+  message: z
+    .string()
+    .min(1, "Message is required")
+    .max(5000)
+    .describe("Announcement body (Markdown)."),
+  severity: AnnouncementSeverityEnum.describe("Visual urgency: info, warning or critical."),
+  visibility: AnnouncementVisibilityEnum.describe("Who sees it: all visitors or only signed-in users."),
+  displayMode: AnnouncementDisplayModeEnum.describe("Where it shows: banner, dashboard or both."),
+  active: z.boolean().optional().default(true).describe("Whether the announcement is shown."),
+  startsAt: z.date().optional().describe("Show from this time (ISO 8601). Omit to show immediately."),
+  expiresAt: z.date().optional().describe("Hide after this time (ISO 8601). Omit to never expire."),
 });
-export type CreateAnnouncementInput = z.infer<
-  typeof CreateAnnouncementInputSchema
->;
 
 /**
  * Input schema for updating an announcement.
  */
 export const UpdateAnnouncementInputSchema = z.object({
-  id: z.string(),
-  title: z.string().min(1).optional(),
-  message: z.string().min(1).optional(),
-  severity: AnnouncementSeverityEnum.optional(),
-  visibility: AnnouncementVisibilityEnum.optional(),
-  displayMode: AnnouncementDisplayModeEnum.optional(),
-  active: z.boolean().optional(),
-  startsAt: z.date().optional(),
-  expiresAt: z.date().optional(),
+  id: ResourceIdSchema.describe("ID of the announcement to update."),
+  title: z.string().min(1).max(200).optional().describe("New headline."),
+  message: z.string().min(1).max(5000).optional().describe("New body (Markdown)."),
+  severity: AnnouncementSeverityEnum.optional().describe("New severity."),
+  visibility: AnnouncementVisibilityEnum.optional().describe("New audience."),
+  displayMode: AnnouncementDisplayModeEnum.optional().describe("New display location."),
+  active: z.boolean().optional().describe("Show or hide the announcement."),
+  startsAt: z.date().optional().describe("Show from this time (ISO 8601). Omit to show immediately."),
+  expiresAt: z.date().optional().describe("Hide after this time (ISO 8601). Omit to never expire."),
 });
-export type UpdateAnnouncementInput = z.infer<
-  typeof UpdateAnnouncementInputSchema
->;

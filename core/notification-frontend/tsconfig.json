@@ -5,10 +5,10 @@
   ],
   "references": [
     {
-      "path": "../auth-frontend"
+      "path": "../auth-common"
     },
     {
-      "path": "../catalog-common"
+      "path": "../auth-frontend"
     },
     {
       "path": "../common"
@@ -20,7 +20,10 @@
       "path": "../notification-common"
     },
     {
-      "path": "../signal-frontend"
+      "path": "../test-utils-frontend"
+    },
+    {
+      "path": "../tips-common"
     },
     {
       "path": "../tips-frontend"

@@ -22,10 +22,18 @@ the JWT plugin remains enabled only for signing keys and ID tokens.
 
 ## Scope grammar
 
-A scope string is a fully-qualified access-rule ID, the same vocabulary the authorization middleware enforces (for example `incident.incident.read`). On top of that there is a thin, two-bundle umbrella layer:
+A scope string is a fully-qualified access-rule ID, the same vocabulary the authorization middleware enforces (for example `incident.incident.read`). On top of that there is a thin umbrella layer:
 
 - `checkstack:read` expands to every registered `*.read` rule.
-- `checkstack:write` expands to every registered `*.read` and `*.manage` rule.
+- `checkstack:write` expands to every registered `*.read`, `*.operate` and `*.manage` rule. Narrowing honours level implication: a principal holding only `manage` still carries the implied `operate` and `read` rules.
+
+Three further scopes carry the **write level** a user chose for one connection. They grant no access rules themselves (except that `checkstack:write:safe` expands like the write bundle); the MCP server reads them off the narrowed principal to cap tool effects:
+
+- `checkstack:write:none` - read-only.
+- `checkstack:write:safe` - non-destructive (create and update, never delete or revoke).
+- `checkstack:write` - everything (it doubles as the write bundle and the `all` marker).
+
+A client is granted exactly one of them (plus its rule scopes). A token with none of them was issued before the per-connection choice existed; it reads as `all` and is capped at the admin ceiling, so its behaviour is unchanged. See [MCP server](/checkstack/developer-guide/ai/mcp-server/) for how the choice and the ceiling combine.
 
 Bundles are expanded from the live access-rule catalog before any intersection, so a bundle can only ever narrow. They never drift, because they are derived from the catalog rather than a hand-maintained list.
 
@@ -85,7 +93,7 @@ The Better Auth 1.7 migration creates the OAuth Provider schema and preserves th
 
 ## Admin settings
 
-Admins manage the toggle, the limits and the **Write tools** cap (`none`, `non-destructive` or `all`, see the [MCP server](/checkstack/developer-guide/ai/mcp-server/) page) in **Settings -> Authentication -> MCP Server**. The tab is shown only to callers holding `auth.strategies.manage`, the same rule that gates the `getMcpOAuthSettings` / `setMcpOAuthSettings` RPCs behind it. Saving reloads the auth configuration so the plugins enable or disable accordingly, and the tab shows the MCP endpoint URL plus per-client setup (Claude Code, opencode, Codex, VS Code, the Claude apps). The same setup is shown to every signed-in user on the Profile page (the **Connect an AI agent** card), backed by `getMcpConnectionInfo`: a `userType: "user"` query with no access rule that returns only `{ enabled }`, so users who are not admins can connect their own agent without seeing the admin settings. The client snippets come from `buildMcpClientSetups` in `core/auth-frontend/src/components/mcp-settings.logic.ts`. The field help text comes from `MCP_OAUTH_SETTING_DESCRIPTIONS` in `@checkstack/auth-common`, which the persisted `ai.mcp-oauth` config schema also uses, so the two cannot drift.
+Admins set the **Maximum write tools (ceiling)** (`none`, `non-destructive` or `all`, see the [MCP server](/checkstack/developer-guide/ai/mcp-server/) page) in **Settings > Organization > Sign-in > MCP server** (`/settings/sign-in/mcp`). It is the most any connection may change; the user picks the level for each connection on the consent screen, defaulting to read-only. The tab is shown only to callers holding `auth.strategies.manage`, the same rule that gates the `getMcpOAuthSettings` / `setMcpOAuthSettings` RPCs behind it. Saving reloads the auth configuration so the plugins enable or disable accordingly, and the tab shows the MCP endpoint URL plus per-client setup (Claude Code, opencode, Codex, VS Code, the Claude apps). The same setup is shown to every signed-in user on the Profile page (the **Connect an AI agent** card), backed by `getMcpConnectionInfo`: a `userType: "user"` query with no access rule that returns `{ enabled, writeToolsCeiling }`, so users who are not admins can connect their own agent without seeing the admin settings. The client snippets come from `buildMcpClientSetups` in `core/auth-frontend/src/components/mcp-settings.logic.ts`. The field help text comes from `MCP_OAUTH_SETTING_DESCRIPTIONS` in `@checkstack/auth-common`, which the persisted `ai.mcp-oauth` config schema also uses, so the two cannot drift.
 
 ```ts
 import { mcpOAuthSettingsSchema, type McpOAuthSettings } from "@checkstack/auth-common";
@@ -107,8 +115,8 @@ MCP clients discover the authorization server from the origin root, not from the
 - **Root discovery documents.** auth-backend registers `oauth-protected-resource`, `oauth-authorization-server`, and `openid-configuration` through `RpcService.registerWellKnownHandler`, which forwards `/.well-known/<name>` and its path-suffixed variants unchanged to better-auth. The OAuth provider and MCP plugins answer them from their `onRequest` hooks. While the MCP server is disabled these answer `404`. An unregistered `/.well-known/*` path is a JSON `404`, never the SPA's HTML.
 - **The 401 challenge.** The MCP endpoint answers every unauthenticated request with `WWW-Authenticate: Bearer resource_metadata="..."` (see the [MCP server](/checkstack/developer-guide/ai/mcp-server/) page).
 - **Loopback redirects.** CLI clients register an RFC 8252 loopback redirect (`http://127.0.0.1:<port>/callback`) and omit `application_type`. The provider runs with `clientRegistrationDefaultApplicationType: "infer"`, so such a registration is treated as a native client instead of being rejected under the OIDC `web` default. A client that sends `application_type` is never overridden.
-- **Advertised scopes.** Discovery advertises only the identity scopes and the two bundles (`checkstack:read`, `checkstack:write`). Every access-rule id stays a valid scope a client may request explicitly, but clients request what discovery advertises, and advertising every rule produced a consent screen with about a hundred entries.
-- **Login and consent.** When the provider sends the browser to `/auth/login` or `/auth/oauth-consent`, the page URL carries the signed authorization query (`sig`). The frontend auth client includes `oauthProviderClient()`, which hands that query back as `oauth_query` on the sign-in and consent POSTs, so the server resumes the authorization and answers `{ redirect: true, url }`, which the page follows. The consent page shows the client's registered `client_name` next to its id.
+- **Advertised scopes.** Discovery advertises only the identity scopes, the read bundle and the three write-level markers (`checkstack:read`, `checkstack:write:none`, `checkstack:write:safe`, `checkstack:write`). Every access-rule id stays a valid scope a client may request explicitly, but clients request what discovery advertises, and advertising every rule produced a consent screen with about a hundred entries.
+- **Login and consent.** When the provider sends the browser to `/auth/login` or `/auth/oauth-consent`, the page URL carries the signed authorization query (`sig`). The frontend auth client includes `oauthProviderClient()`, which hands that query back as `oauth_query` on the sign-in and consent POSTs, so the server resumes the authorization and answers `{ redirect: true, url }`, which the page follows. The consent page shows the client's registered `client_name` next to its id, and lets the user pick the write level for the connection from the levels at or below the ceiling (default `none`). The choice is returned as the granted `scope` and stored on the consent and token rows, so the MCP server can enforce it.
 
 - **Disabling revokes use, not rows.** While `ai.mcp-oauth.enabled` is off, the auth strategy skips the OAuth bearer branch entirely, so already-issued tokens authenticate nothing (the MCP endpoint answers `401`). The flag is set from the shared config on every auth rebuild, so it follows the same cross-pod reload as the plugins.
 

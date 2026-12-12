@@ -5,6 +5,7 @@ import {
   useMentionResolution,
   accessApiRef,
 } from "@checkstack/frontend-api";
+import { authApiRef } from "@checkstack/auth-frontend/api";
 import { IncidentApi } from "../api";
 import type {
   IncidentSeverity,
@@ -19,27 +20,25 @@ import {
   Button,
   StatusUpdateTimeline,
   TimelineDot,
-  pillToneStyles,
-  ConfirmationModal,
-  useToast,
-  toastError,
+  statusKindStyles,
+  useConfirm,
+  VisibilityBadge,
 } from "@checkstack/ui";
 import { Plus, MessageSquare, Pencil, Trash2 } from "lucide-react";
 import { IncidentUpdateForm } from "./IncidentUpdateForm";
 import { getIncidentStatusBadge } from "../utils/badges";
 import { presentIncidentSeverity } from "../utils/badges.logic";
-import { VisibilityBadge } from "../utils/visibilityBadge";
 
 interface Props {
   incidentId: string;
-  /** The incident's current status, shown inline on the form's "Keep Current". */
+  /** The incident's current status, shown inline on the form's "Keep current". */
   currentStatus: IncidentStatus;
   /**
    * The incident's severity, which tints the timeline rail dots.
    *
    * Severity - not status - carries the hue for incidents: an incident row has
    * BOTH an urgency and a lifecycle, and the "at most one coloured dimension
-   * per row" rule in `status-tone.ts` gives the hue to the urgency, leaving the
+   * per row" rule on `StatusPill` gives the hue to the urgency, leaving the
    * lifecycle to a neutral pill. Severity belongs to the incident rather than
    * to an individual update, so every dot in one incident's timeline shares a
    * colour; it marks WHICH incident you are reading, not which update.
@@ -80,7 +79,6 @@ export const IncidentUpdatesSection: React.FC<Props> = ({
 }) => {
   const incidentClient = usePluginClient(IncidentApi);
   const accessApi = useApi(accessApiRef);
-  const toast = useToast();
   // Resolved over the updates this section renders, so a `#` reference becomes
   // a link only when the viewer may actually open its target.
   const mentionDocuments = useMemo(
@@ -95,29 +93,48 @@ export const IncidentUpdatesSection: React.FC<Props> = ({
   const [editingUpdate, setEditingUpdate] = useState<IncidentUpdate | null>(
     null,
   );
-  const [deletingUpdate, setDeletingUpdate] = useState<IncidentUpdate | null>(
-    null,
-  );
+  const confirm = useConfirm();
 
-  // Per-resource action gate: ORs the global manage rule with a team grant on
-  // THIS incident, so team-scoped managers get the affordances too.
-  const { canAccess } = accessApi.useResourceAccess({
+  // Per-resource action gates: each ORs the global rule with a team grant on
+  // THIS incident, so team-scoped people get the affordances too. Respond
+  // (operate) posts updates and edits its OWN updates; Manage edits and deletes
+  // any update.
+  const { canAccess: canRespondTo } = accessApi.useResourceAccess({
+    accessRule: incidentAccess.incident.operate,
+    objectType: incidentResourceTypes.incident,
+    resourceIds: [incidentId],
+  });
+  const { canAccess: canManageIncident } = accessApi.useResourceAccess({
     accessRule: incidentAccess.incident.manage,
     objectType: incidentResourceTypes.incident,
     resourceIds: [incidentId],
   });
-  const canManage = canAccess(incidentId);
+  const canRespond = canRespondTo(incidentId);
+  const canManage = canManageIncident(incidentId);
+  const authApi = useApi(authApiRef);
+  const { data: session } = authApi.useSession();
+  const currentUserId = session?.user?.id;
+  const canEditUpdate = (update: IncidentUpdate): boolean =>
+    canManage ||
+    (canRespond && !!currentUserId && update.createdBy === currentUserId);
 
   const deleteUpdateMutation = incidentClient.deleteUpdate.useMutation({
+    toast: { ok: "Update deleted", fail: "Failed to delete update" },
     onSuccess: () => {
-      toast.success("Update deleted");
-      setDeletingUpdate(null);
       onChanged();
     },
-    onError: (error) => {
-      toastError(toast, "Failed to delete update", error);
-    },
   });
+  const requestDeleteUpdate = async (update: IncidentUpdate) => {
+    const confirmed = await confirm({
+      title: "Delete update?",
+      description:
+        "This permanently removes the status update. This cannot be undone.",
+      confirmLabel: "Delete",
+      cancelLabel: "Cancel",
+      variant: "danger",
+    });
+    if (confirmed) deleteUpdateMutation.mutate({ id: update.id, incidentId });
+  };
 
   const isFormOpen = showUpdateForm || Boolean(editingUpdate);
 
@@ -136,16 +153,16 @@ export const IncidentUpdatesSection: React.FC<Props> = ({
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
           <MessageSquare className="h-5 w-5 text-muted-foreground" />
-          <span className="text-base font-medium">Status Updates</span>
+          <span className="text-base font-medium">Status updates</span>
         </div>
-        {canManage && !isFormOpen && (
+        {canRespond && !isFormOpen && (
           <Button
-            variant="outline"
+            variant="secondary"
             size="sm"
             onClick={() => setShowUpdateForm(true)}
           >
             <Plus className="h-4 w-4 mr-1" />
-            Add Update
+            Add update
           </Button>
         )}
       </div>
@@ -174,7 +191,7 @@ export const IncidentUpdatesSection: React.FC<Props> = ({
               renderDot: () => (
                 <TimelineDot
                   className={
-                    pillToneStyles[presentIncidentSeverity(severity).tone].dot
+                    statusKindStyles[presentIncidentSeverity(severity).status].fill
                   }
                 />
               ),
@@ -182,54 +199,39 @@ export const IncidentUpdatesSection: React.FC<Props> = ({
           : {})}
         renderMeta={(u) => <VisibilityBadge visibility={u.visibility} />}
         renderActions={
-          canManage
-            ? (u) => (
-                <div className="flex items-center gap-0.5">
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    aria-label="Edit update"
-                    onClick={() => {
-                      setEditingUpdate(u);
-                      setShowUpdateForm(false);
-                    }}
-                  >
-                    <Pencil className="h-3.5 w-3.5" />
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    aria-label="Delete update"
-                    onClick={() => setDeletingUpdate(u)}
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </Button>
-                </div>
-              )
+          canRespond
+            ? (u) =>
+                canEditUpdate(u) ? (
+                  <div className="flex items-center gap-0.5">
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      aria-label="Edit update"
+                      onClick={() => {
+                        setEditingUpdate(u);
+                        setShowUpdateForm(false);
+                      }}
+                    >
+                      <Pencil className="h-3.5 w-3.5" />
+                    </Button>
+                    {canManage && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        aria-label="Delete update"
+                        onClick={() => void requestDeleteUpdate(u)}
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </Button>
+                    )}
+                  </div>
+                ) : undefined
             : undefined
         }
         showTimeline={showTimeline}
         maxHeight={maxHeight}
         emptyTitle="No status updates"
         emptyDescription={emptyDescription}
-      />
-
-      <ConfirmationModal
-        isOpen={Boolean(deletingUpdate)}
-        onClose={() => setDeletingUpdate(null)}
-        onConfirm={() => {
-          if (deletingUpdate) {
-            deleteUpdateMutation.mutate({
-              id: deletingUpdate.id,
-              incidentId,
-            });
-          }
-        }}
-        title="Delete update?"
-        message="This permanently removes the status update. This cannot be undone."
-        confirmText="Delete"
-        cancelText="Cancel"
-        variant="danger"
       />
     </div>
   );

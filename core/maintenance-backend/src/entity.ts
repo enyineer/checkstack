@@ -13,19 +13,20 @@
  * deriver reproduces `maintenance.created` / `.updated` so automations keep
  * firing.
  */
+import { entityKind } from "@checkstack/common";
 import { z } from "zod";
 import {
   MaintenanceStatusEnum,
   type MaintenanceStatus,
 } from "@checkstack/maintenance-common";
 import type {
-  EntityChanged,
-  EntityChangePayloadMapper,
+  EntityChangeOf,
   EntityHandle,
   EntityMutationOpts,
   EntityRead,
 } from "@checkstack/automation-backend";
 import {
+  defineEntityType,
   withEntityRemove,
   withEntityWrite,
 } from "@checkstack/automation-backend";
@@ -33,7 +34,7 @@ import {
 import type { MaintenanceService } from "./service";
 
 /** Globally-unique entity kind for a maintenance window. */
-export const MAINTENANCE_ENTITY_KIND = "maintenance";
+export const MAINTENANCE_ENTITY_KIND = entityKind("maintenance");
 
 /**
  * Qualified trigger event ids the deriver maps to — `${pluginId}.${triggerId}`
@@ -41,8 +42,6 @@ export const MAINTENANCE_ENTITY_KIND = "maintenance";
  * these strings in `definition.triggers[].event`, so the deriver MUST return
  * them verbatim for Stage-1 routing to match.
  */
-export const MAINTENANCE_CREATED_EVENT = "maintenance.created";
-export const MAINTENANCE_UPDATED_EVENT = "maintenance.updated";
 
 /**
  * Reactive state of a maintenance window (reactive automation engine §10.2).
@@ -60,6 +59,12 @@ export const maintenanceEntityStateSchema = z.object({
 export type MaintenanceEntityState = z.infer<
   typeof maintenanceEntityStateSchema
 >;
+
+/** The reactive `maintenance` entity: its kind and state schema. */
+export const maintenanceEntity = defineEntityType({
+  kind: MAINTENANCE_ENTITY_KIND,
+  state: maintenanceEntityStateSchema,
+});
 
 /**
  * Project a freshly-written maintenance row onto the reactive `{ status,
@@ -83,32 +88,6 @@ export function toMaintenanceEntityState(row: {
 }
 
 /**
- * Map a `maintenance` entity change to the qualified trigger event id(s) it
- * should fire (reactive automation engine §7, Stage-1 routing):
- *
- *   - create (`prev === null`)            → `maintenance.created`
- *   - update (a real diff, prev present)  → `maintenance.updated`
- *   - remove (tombstone, `next === null`) → nothing (the old domain never
- *     emitted a hook on delete)
- *
- * The deriver never sees no-op writes — the handle only emits a change event
- * on a real diff — so a plain non-tombstone change is always a meaningful
- * `created`/`updated`.
- */
-export function deriveMaintenanceEvents(
-  changed: EntityChanged,
-): ReadonlyArray<string> {
-  if (changed.next === null) {
-    // Tombstone — delete fired no maintenance hook historically.
-    return [];
-  }
-  if (changed.prev === null) {
-    return [MAINTENANCE_CREATED_EVENT];
-  }
-  return [MAINTENANCE_UPDATED_EVENT];
-}
-
-/**
  * Map a `maintenance` entity change to the domain-named `trigger.payload` the
  * maintenance triggers declare via `payloadSchema` (`maintenanceId`, `status`,
  * `systemIds`, `startAt`, `endAt`). Restores the keys operators read
@@ -122,21 +101,24 @@ export function deriveMaintenanceEvents(
  * descriptive fields the old hook carried (`title`, `description`) are NOT
  * derivable from a change and are declared OPTIONAL on the payload schemas.
  */
-export const maintenanceChangeToPayload: EntityChangePayloadMapper = (
-  changed,
-) => {
-  const next = changed.next;
-  const systemIds = next === null ? undefined : next["systemIds"];
-  const readString = (field: string): unknown =>
-    next === null ? undefined : next[field];
+export function maintenanceChangeToPayload(
+  changed: EntityChangeOf<MaintenanceEntityState>,
+): MaintenanceEntityState & { maintenanceId: string } {
+  // A tombstone carries no `next`; it describes the window as it was.
+  const state = changed.next ?? changed.prev;
+  if (!state) {
+    throw new Error(
+      `maintenance change ${changed.id} has neither prev nor next`,
+    );
+  }
   return {
     maintenanceId: changed.id,
-    status: readString("status"),
-    systemIds: Array.isArray(systemIds) ? systemIds : [],
-    startAt: readString("startAt"),
-    endAt: readString("endAt"),
+    status: state.status,
+    systemIds: state.systemIds,
+    startAt: state.startAt,
+    endAt: state.endAt,
   };
-};
+}
 
 /**
  * Build the PLUGIN-BACKED `read` accessor for the `maintenance` entity. Routes

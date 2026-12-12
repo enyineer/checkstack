@@ -5,6 +5,12 @@
   ],
   "references": [
     {
+      "path": "../ai-backend"
+    },
+    {
+      "path": "../ai-common"
+    },
+    {
       "path": "../auth-common"
     },
     {
@@ -27,6 +33,12 @@
     },
     {
       "path": "../notification-common"
+    },
+    {
+      "path": "../test-utils-backend"
+    },
+    {
+      "path": "../usage-reporting-backend"
     }
   ]
 }

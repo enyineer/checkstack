@@ -1,7 +1,7 @@
 import { and, desc, eq, gte, inArray } from "drizzle-orm";
-import { ORPCError } from "@orpc/server";
 import type { SafeDatabase } from "@checkstack/backend-api";
-import { withScopedTransaction } from "@checkstack/backend-api";
+import { readScopeSql, withScopedTransaction, notFound } from "@checkstack/backend-api";
+import type { ReadScope } from "@checkstack/common";
 import { METRICSTREAM_SIGNAL_EVENT_TYPES } from "@checkstack/metricstream-common";
 import type {
   ListSystemLinksResult,
@@ -48,20 +48,102 @@ export interface SystemLinkOperations {
   }): Promise<void>;
   listStreamsForSystem(input: {
     systemId: string;
+    /** The caller's read scope over streams, applied in the query. */
+    scope?: ReadScope;
   }): Promise<ListStreamsForSystemResult>;
   listLinkedStreamStatuses(input: {
     systemIds: string[];
+    /** The caller's read scope over streams, applied in the query. */
+    scope?: ReadScope;
   }): Promise<ListLinkedStreamStatusesResult>;
+  /**
+   * The systems each stream is linked to (ONE set-based query): the `parentsOf`
+   * half of the team-access inheritance edge. Unlinked streams are absent.
+   */
+  listSystemIdsByStreams(input: {
+    streamIds: string[];
+  }): Promise<Map<string, string[]>>;
+  /**
+   * The streams linked to each system (ONE set-based query): the `childrenOf`
+   * half of the inheritance edge. Systems without a stream are absent.
+   */
+  listStreamIdsBySystems(input: {
+    systemIds: string[];
+  }): Promise<Map<string, string[]>>;
+  /**
+   * Drop every link to a deleted catalog system, so a stream is not left
+   * inheriting through a system that no longer exists. Returns the rows removed.
+   */
+  removeLinksForSystem(input: { systemId: string }): Promise<number>;
 }
 
 export function createSystemLinkOperations({
   db,
   now = () => new Date(),
+  onLinksChanged,
 }: {
   db: SafeDatabase<typeof schema>;
   now?: () => Date;
+  /**
+   * Called after every COMMITTED change to the stream -> system links (so the
+   * team-access inheritance edge drops what it derived from them). A failure is
+   * swallowed: the cached derivative still expires on its TTL.
+   */
+  onLinksChanged?: () => Promise<void>;
 }): SystemLinkOperations {
+  const announce = async (): Promise<void> => {
+    try {
+      await onLinksChanged?.();
+    } catch {
+      // Never fail a committed write over a cache-invalidation hiccup.
+    }
+  };
   return {
+    async listSystemIdsByStreams({ streamIds }) {
+      const byStream = new Map<string, string[]>();
+      if (streamIds.length === 0) return byStream;
+      const rows = await db
+        .select({
+          streamId: metricStreamSystemLinks.streamId,
+          systemId: metricStreamSystemLinks.systemId,
+        })
+        .from(metricStreamSystemLinks)
+        .where(inArray(metricStreamSystemLinks.streamId, [...new Set(streamIds)]));
+      for (const row of rows) {
+        const list = byStream.get(row.streamId);
+        if (list) list.push(row.systemId);
+        else byStream.set(row.streamId, [row.systemId]);
+      }
+      return byStream;
+    },
+
+    async listStreamIdsBySystems({ systemIds }) {
+      const bySystem = new Map<string, string[]>();
+      if (systemIds.length === 0) return bySystem;
+      const rows = await db
+        .select({
+          streamId: metricStreamSystemLinks.streamId,
+          systemId: metricStreamSystemLinks.systemId,
+        })
+        .from(metricStreamSystemLinks)
+        .where(inArray(metricStreamSystemLinks.systemId, [...new Set(systemIds)]));
+      for (const row of rows) {
+        const list = bySystem.get(row.systemId);
+        if (list) list.push(row.streamId);
+        else bySystem.set(row.systemId, [row.streamId]);
+      }
+      return bySystem;
+    },
+
+    async removeLinksForSystem({ systemId }) {
+      const removed = await db
+        .delete(metricStreamSystemLinks)
+        .where(eq(metricStreamSystemLinks.systemId, systemId))
+        .returning({ streamId: metricStreamSystemLinks.streamId });
+      if (removed.length > 0) await announce();
+      return removed.length;
+    },
+
     async listSystemLinks({ streamId }) {
       const rows = await db
         .select({ systemId: metricStreamSystemLinks.systemId })
@@ -81,7 +163,7 @@ export function createSystemLinkOperations({
         .where(eq(metricStreams.id, streamId))
         .limit(1);
       if (!stream) {
-        throw new ORPCError("NOT_FOUND", { message: "Metric stream not found" });
+        throw notFound("Metric stream");
       }
 
       // De-dupe (a duplicated id in the request is not an extra system).
@@ -113,12 +195,13 @@ export function createSystemLinkOperations({
             .values(requested.map((systemId) => ({ streamId, systemId })));
         }
       });
+      await announce();
     },
 
-    async listStreamsForSystem({ systemId }) {
+    async listStreamsForSystem({ systemId, scope }) {
       // Join the junction to the streams table so a deleted (but not-yet-swept)
       // link never surfaces a phantom stream; `id` on each row IS the stream id
-      // (the field the `listKey` RLAC filter post-filters on).
+      // (the id the caller's read scope is applied to).
       const rows = await db
         .select({ id: metricStreams.id, name: metricStreams.name })
         .from(metricStreamSystemLinks)
@@ -126,12 +209,17 @@ export function createSystemLinkOperations({
           metricStreams,
           eq(metricStreams.id, metricStreamSystemLinks.streamId),
         )
-        .where(eq(metricStreamSystemLinks.systemId, systemId))
+        .where(
+          and(
+            eq(metricStreamSystemLinks.systemId, systemId),
+            scope ? readScopeSql({ scope, column: metricStreams.id }) : undefined,
+          ),
+        )
         .orderBy(metricStreams.name);
       return { streams: rows };
     },
 
-    async listLinkedStreamStatuses({ systemIds }) {
+    async listLinkedStreamStatuses({ systemIds, scope }) {
       if (systemIds.length === 0) return { matches: [] };
 
       // 1) Links for the requested systems, in ONE query. Group them so each
@@ -143,7 +231,14 @@ export function createSystemLinkOperations({
           systemId: metricStreamSystemLinks.systemId,
         })
         .from(metricStreamSystemLinks)
-        .where(inArray(metricStreamSystemLinks.systemId, systemIds));
+        .where(
+          and(
+            inArray(metricStreamSystemLinks.systemId, systemIds),
+            scope
+              ? readScopeSql({ scope, column: metricStreamSystemLinks.streamId })
+              : undefined,
+          ),
+        );
       if (linkRows.length === 0) return { matches: [] };
 
       const systemIdsByStream = new Map<string, string[]>();

@@ -1,7 +1,7 @@
 /**
  * Integration test for the automation run handlers' anti-spoof scoping against
  * a REAL Postgres. `getRun`, `cancelRun`, and `getRunScopeForReplay` are
- * authorized with `parentScope` by `automationId`, so the caller proves a grant
+ * authorized with `parent` by `automationId`, so the caller proves a grant
  * on the PARENT automation. Each handler MUST additionally scope its
  * `automation_runs` query by that automationId (`WHERE id AND automationId`), or
  * a caller could pair a run id belonging to automation A with an automation B
@@ -16,15 +16,20 @@
  * skipped in the default `bun test` run, matching the other *.it.test.ts here.
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "bun:test";
-import { call } from "@orpc/server";
-import { drizzle } from "drizzle-orm/node-postgres";
-import { Pool } from "pg";
+import { fileURLToPath } from "node:url";
+import { dirname, resolve } from "node:path";
 import {
   createMockRpcContext,
-  type RpcClient,
-  type SafeDatabase,
-} from "@checkstack/backend-api";
-import { createMockSignalService } from "@checkstack/test-utils-backend";
+  createMockSignalService,
+  isIntegrationEnabled,
+  mockClient,
+  withTestDb,
+  type TestDb,
+} from "@checkstack/test-utils-backend";
+import { call } from "@orpc/server";
+import type { Pool } from "pg";
+import { type RpcClient } from "@checkstack/backend-api";
+import { AuthApi } from "@checkstack/auth-common";
 import type {
   Automation,
   CreateAutomationInput,
@@ -37,17 +42,19 @@ import { createTriggerRegistry } from "./trigger-registry";
 import { createAutomationTemplateRegistry } from "./template-registry";
 import type { AutomationStore } from "./automation-store";
 import { createAutomationRouter } from "./router";
+import { createAutomationWrites } from "./automation-writes";
 import { makeDispatchDeps } from "./dispatch/test-fixtures";
 
-const PG_URL =
-  process.env.CHECKSTACK_IT_PG_URL ??
-  "postgres://postgres:postgres@localhost:5432/postgres";
-const SCHEMA = "automation_it_runscope";
+const migrationsFolder = resolve(
+  dirname(fileURLToPath(import.meta.url)),
+  "..",
+  "drizzle",
+);
 
 const AUTOMATION_A = "auto-a";
 const AUTOMATION_B = "auto-b";
 
-let admin: Pool;
+let testDb: TestDb<typeof schema>;
 let pool: Pool;
 let router: ReturnType<typeof createAutomationRouter>;
 const context = createMockRpcContext();
@@ -91,7 +98,7 @@ async function insertRun(row: {
   status?: string;
 }): Promise<void> {
   await pool.query(
-    `INSERT INTO "${SCHEMA}".automation_runs
+    `INSERT INTO automation_runs
        (id, automation_id, trigger_id, trigger_event_id, trigger_payload, status)
      VALUES ($1, $2, 'incident.created', 'incident.incident.created', '{}'::jsonb, $3)`,
     [row.id, row.automationId, row.status ?? "success"],
@@ -100,131 +107,68 @@ async function insertRun(row: {
 
 async function runStatus(id: string): Promise<string | undefined> {
   const res = await pool.query(
-    `SELECT status FROM "${SCHEMA}".automation_runs WHERE id = $1`,
+    `SELECT status FROM automation_runs WHERE id = $1`,
     [id],
   );
   return res.rows[0]?.status;
 }
 
-describe.skipIf(!process.env.CHECKSTACK_IT)(
+describe.skipIf(!isIntegrationEnabled())(
   "Automation run handlers anti-spoof scoping (shared Postgres)",
   () => {
     beforeAll(async () => {
-      admin = new Pool({ connectionString: PG_URL });
-      await admin.query(`DROP SCHEMA IF EXISTS "${SCHEMA}" CASCADE`);
-      await admin.query(`CREATE SCHEMA "${SCHEMA}"`);
-      // Only the tables the run handlers query directly are created; FKs are
-      // omitted so the DDL stays focused on the WHERE-clause behavior.
-      await admin.query(
-        `CREATE TABLE "${SCHEMA}".automation_runs (
-          id text PRIMARY KEY,
-          automation_id text NOT NULL,
-          trigger_id text NOT NULL,
-          trigger_event_id text NOT NULL,
-          trigger_payload jsonb NOT NULL,
-          context_key text,
-          status text NOT NULL DEFAULT 'pending',
-          error_message text,
-          started_at timestamp NOT NULL DEFAULT now(),
-          finished_at timestamp
-        )`,
+      testDb = await withTestDb({ schema, migrationsFolder });
+      pool = testDb.pool;
+      const db = testDb.db;
+      // The parent automations the seeded runs reference (the real schema's
+      // foreign keys require them).
+      await pool.query(
+        `INSERT INTO automations (id, name, definition)
+         VALUES ($1, 'A', '{}'), ($2, 'B', '{}')`,
+        [AUTOMATION_A, AUTOMATION_B],
       );
-      await admin.query(
-        `CREATE TABLE "${SCHEMA}".automation_run_steps (
-          id text PRIMARY KEY,
-          run_id text NOT NULL,
-          action_path text NOT NULL,
-          action_id text,
-          action_kind text NOT NULL,
-          provider_action_id text,
-          status text NOT NULL DEFAULT 'pending',
-          attempts integer NOT NULL DEFAULT 0,
-          error_message text,
-          result_payload jsonb,
-          started_at timestamp NOT NULL DEFAULT now(),
-          finished_at timestamp
-        )`,
-      );
-      await admin.query(
-        `CREATE TABLE "${SCHEMA}".automation_artifacts (
-          id text PRIMARY KEY,
-          automation_id text NOT NULL,
-          run_id text NOT NULL,
-          step_id text NOT NULL,
-          action_id text,
-          artifact_type text NOT NULL,
-          data jsonb NOT NULL,
-          context_key text,
-          closed_at timestamp,
-          created_at timestamp NOT NULL DEFAULT now()
-        )`,
-      );
-      await admin.query(
-        `CREATE TABLE "${SCHEMA}".automation_wait_locks (
-          id text PRIMARY KEY,
-          run_id text NOT NULL,
-          action_path text NOT NULL,
-          kind text NOT NULL DEFAULT 'trigger',
-          event_id text NOT NULL,
-          context_key text,
-          filter_template text,
-          wait_config jsonb,
-          timeout_at timestamp,
-          created_at timestamp NOT NULL DEFAULT now()
-        )`,
-      );
-      await admin.query(
-        `CREATE TABLE "${SCHEMA}".automation_run_state (
-          run_id text PRIMARY KEY,
-          scope_snapshot jsonb NOT NULL,
-          last_action_path text,
-          last_heartbeat_at timestamp NOT NULL DEFAULT now(),
-          updated_at timestamp NOT NULL DEFAULT now()
-        )`,
-      );
-
-      pool = new Pool({
-        connectionString: PG_URL,
-        options: `-c search_path=${SCHEMA}`,
-      });
-      const db = drizzle(pool, {
-        schema,
-      }) as unknown as SafeDatabase<typeof schema>;
 
       const { deps: dispatchDeps } = makeDispatchDeps();
+      const actionRegistry = createActionRegistry();
+      // Only used by the runAs bind-authority check, which the run handlers
+      // never invoke; the same minimal stub the unit test uses.
+      const authClient = mockClient(AuthApi, {
+        enrichApplicationPrincipal: async () => null,
+      });
       router = createAutomationRouter({
         db,
         automationStore: unusedStore,
+        writes: createAutomationWrites({
+          automationStore: unusedStore,
+          actionRegistry,
+          authClient,
+        }),
         triggerRegistry: createTriggerRegistry(),
-        actionRegistry: createActionRegistry(),
+        actionRegistry,
         artifactTypeRegistry: createArtifactTypeRegistry(),
         templateRegistry: createAutomationTemplateRegistry(),
+        connectionDirectory: {
+          providerNames: async () => new Map(),
+          hasConnection: async () => false,
+        },
         dispatchDeps,
         signalService: createMockSignalService(),
         logger: dispatchDeps.logger,
-        // Only used by the runAs bind-authority check, which the run handlers
-        // never invoke; the same minimal stub the unit test uses.
-        rpcClient: {
-          forPlugin: () => ({
-            enrichApplicationPrincipal: async () => undefined,
-          }),
-        } as unknown as RpcClient,
+        authClient,
       });
     });
 
     afterAll(async () => {
-      await pool?.end();
-      await admin.query(`DROP SCHEMA IF EXISTS "${SCHEMA}" CASCADE`);
-      await admin.end();
+      await testDb?.dispose();
     });
 
     beforeEach(async () => {
       await pool.query(
-        `TRUNCATE "${SCHEMA}".automation_runs,
-                 "${SCHEMA}".automation_run_steps,
-                 "${SCHEMA}".automation_artifacts,
-                 "${SCHEMA}".automation_wait_locks,
-                 "${SCHEMA}".automation_run_state`,
+        `TRUNCATE automation_runs,
+                 automation_run_steps,
+                 automation_artifacts,
+                 automation_wait_locks,
+                 automation_run_state CASCADE`,
       );
     });
 

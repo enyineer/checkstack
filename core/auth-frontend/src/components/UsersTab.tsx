@@ -13,30 +13,46 @@ import {
   RowAction,
   Alert,
   AlertDescription,
-  ConfirmationModal,
+  useConfirm,
   useToast,
-  toastError,
 } from "@checkstack/ui";
-import { MonitorSmartphone, Plus, Trash2 } from "lucide-react";
+import {
+  BadgeCheck,
+  MonitorSmartphone,
+  Plus,
+  ShieldCheck,
+  Trash2,
+} from "lucide-react";
 import { usePluginClient } from "@checkstack/frontend-api";
-import { AuthApi } from "@checkstack/auth-common";
-import type { AuthUser, Role, AuthStrategy } from "../api";
+import {
+  AuthApi,
+  isPlaceholderEmail,
+  type RoleDto,
+} from "@checkstack/auth-common";
+import { EmailVerifiedPill } from "./EmailVerifiedPill";
+import { verifiableUserIds } from "./sign-in-methods.logic";
+import type { AuthUser, AuthStrategy } from "../api";
 import { CreateUserDialog } from "./CreateUserDialog";
 import { UserSessionsDialog } from "./sessions/UserSessionsDialog";
 import { deriveInitial } from "./identity.logic";
+import { UserAccessSheet } from "./access/UserAccessSheet";
+import {
+  newUserNeedsRoleUpdate,
+} from "./access/new-user-roles.logic";
+import { sortRolesForAssignment } from "./access/role-order.logic";
 
 type UserRow = AuthUser & { roles: string[] };
 
 export interface UsersTabProps {
   users: UserRow[];
-  roles: Role[];
+  roles: RoleDto[];
   strategies: AuthStrategy[];
   currentUserId?: string;
   canReadUsers: boolean;
-  canCreateUsers: boolean;
-  canManageUsers: boolean;
-  canManageRoles: boolean;
-  onDataChange: () => Promise<void>;
+  /** `auth.roles.read`: the "what can this person do?" view lists capabilities. */
+  canReadRoles: boolean;
+  /** `auth.teams.read`: the same view lists the person's teams. */
+  canReadTeams: boolean;
 }
 
 export const UsersTab: React.FC<UsersTabProps> = ({
@@ -45,16 +61,15 @@ export const UsersTab: React.FC<UsersTabProps> = ({
   strategies,
   currentUserId,
   canReadUsers,
-  canCreateUsers,
-  canManageUsers,
-  canManageRoles,
-  onDataChange,
+  canReadRoles,
+  canReadTeams,
 }) => {
   const authClient = usePluginClient(AuthApi);
   const toast = useToast();
 
-  const [userToDelete, setUserToDelete] = useState<string>();
+  const confirm = useConfirm();
   const [sessionsUser, setSessionsUser] = useState<UserRow>();
+  const [accessUser, setAccessUser] = useState<UserRow>();
   const [createUserDialogOpen, setCreateUserDialogOpen] = useState(false);
 
   const hasCredentialStrategy = strategies.some(
@@ -62,36 +77,70 @@ export const UsersTab: React.FC<UsersTabProps> = ({
   );
 
   // Mutations
-  const deleteUserMutation = authClient.deleteUser.useMutation({
-    onSuccess: () => {
-      toast.success("User deleted successfully");
-      setUserToDelete(undefined);
-      void onDataChange();
-    },
-    onError: (error) => {
-      toastError(toast, "Failed to delete user", error);
-    },
+  const deleteUserMutation = authClient.deleteUser.useGatedMutation({
+    toast: { ok: "User deleted successfully", fail: "Failed to delete user" },
   });
 
-  const updateRolesMutation = authClient.updateUserRoles.useMutation({
-    onSuccess: () => {
-      void onDataChange();
-    },
-    onError: (error) => {
-      toastError(toast, "Failed to update roles", error);
-    },
+  const updateRolesMutation = authClient.updateUserRoles.useGatedMutation({
+    toast: { fail: "Failed to update roles" },
+    onSuccess: () => {},
   });
 
-  const createUserMutation = authClient.createCredentialUser.useMutation({
+  const markVerifiedMutation = authClient.markEmailVerified.useGatedMutation({
+    toast: {
+      ok: ({ results }) => {
+        const verified = results.filter((r) => r.outcome === "verified").length;
+        return `${verified} email address${verified === 1 ? "" : "es"} marked verified`;
+      },
+      fail: "Failed to mark email verified",
+    },
+  });
+  const canMarkVerified = markVerifiedMutation.allowed;
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const selectedVerifiable = verifiableUserIds({ users, selectedIds });
+
+  const toggleSelected = (id: string) =>
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+
+  const handleMarkVerified = async (userIds: string[]) => {
+    const confirmed = await confirm({
+      title: "Mark email verified",
+      description:
+        userIds.length === 1
+          ? "Only do this if you trust the address, for example because it comes from your company directory. It is recorded in the identity audit log."
+          : `Mark ${userIds.length} email addresses verified? Only do this if you trust them, for example because they come from your company directory. Each change is recorded in the identity audit log.`,
+    });
+    if (!confirmed) return;
+    markVerifiedMutation.mutate(
+      { userIds },
+      { onSuccess: () => setSelectedIds(new Set()) },
+    );
+  };
+
+  const createUserMutation = authClient.createCredentialUser.useGatedMutation({
+    toast: { fail: "Failed to create user" },
     onError: (error) => {
-      toastError(toast, "Failed to create user", error);
       throw error;
     },
   });
 
-  const handleDeleteUser = () => {
-    if (!userToDelete) return;
-    deleteUserMutation.mutate(userToDelete);
+  // Each control reads the verdict of the very call it makes.
+  const canCreateUsers = createUserMutation.allowed;
+  const canManageUsers = deleteUserMutation.allowed;
+  const canManageRoles = updateRolesMutation.allowed;
+
+  const handleDeleteUser = async (id: string) => {
+    const confirmed = await confirm({
+      title: "Delete user",
+      description:
+        "Are you sure you want to delete this user? This action cannot be undone.",
+    });
+    if (confirmed) deleteUserMutation.mutate({ id });
   };
 
   const handleToggleRole = (
@@ -120,10 +169,14 @@ export const UsersTab: React.FC<UsersTabProps> = ({
     const { roleIds, ...credentials } = data;
     const { userId } = await createUserMutation.mutateAsync(credentials);
 
-    if (roleIds.length > 0) {
+    if (newUserNeedsRoleUpdate({ selectedRoleIds: roleIds })) {
       try {
         await updateRolesMutation.mutateAsync({ userId, roles: roleIds });
-        toast.success("User created with roles assigned");
+        toast.success(
+          roleIds.length > 0
+            ? "User created with roles assigned"
+            : "User created without roles",
+        );
       } catch {
         // updateRolesMutation.onError already surfaced a toast; the user
         // record itself still exists, so flag the partial success.
@@ -132,13 +185,29 @@ export const UsersTab: React.FC<UsersTabProps> = ({
         );
       }
     } else {
-      toast.success("User created successfully");
+      toast.success("User created with the Viewer role");
     }
 
-    await onDataChange();
   };
 
+  const selectColumn: DataTableColumn<UserRow>[] = canMarkVerified
+    ? [
+        {
+          id: "select",
+          header: "",
+          cell: (user) => (
+            <Checkbox
+              aria-label={`Select ${user.name || user.email}`}
+              checked={selectedIds.has(user.id)}
+              onCheckedChange={() => toggleSelected(user.id)}
+            />
+          ),
+        },
+      ]
+    : [];
+
   const columns: DataTableColumn<UserRow>[] = [
+    ...selectColumn,
     {
       id: "user",
       header: "User",
@@ -147,6 +216,7 @@ export const UsersTab: React.FC<UsersTabProps> = ({
       cell: (user) => (
         <div className="flex items-center gap-3">
           <span
+            data-avatar
             className="grid size-9 shrink-0 place-items-center rounded-full bg-surface-inset text-xs font-semibold text-muted-foreground"
             aria-hidden
           >
@@ -154,7 +224,13 @@ export const UsersTab: React.FC<UsersTabProps> = ({
           </span>
           <div className="flex min-w-0 flex-col">
             <span className="text-sm font-medium">{user.name || "N/A"}</span>
-            <span className="text-xs text-muted-foreground">{user.email}</span>
+            <span className="flex items-center gap-2 text-xs text-muted-foreground">
+              {user.email}
+              <EmailVerifiedPill
+                emailVerified={user.emailVerified ?? false}
+                emailIsPlaceholder={isPlaceholderEmail({ email: user.email })}
+              />
+            </span>
           </div>
         </div>
       ),
@@ -181,8 +257,11 @@ export const UsersTab: React.FC<UsersTabProps> = ({
         <UserRowActions
           user={user}
           canManageUsers={canManageUsers}
+          canMarkVerified={canMarkVerified}
+          onAccess={setAccessUser}
           onSessions={setSessionsUser}
-          onDelete={setUserToDelete}
+          onDelete={(id) => void handleDeleteUser(id)}
+          onMarkVerified={(id) => void handleMarkVerified([id])}
         />
       ),
     },
@@ -193,11 +272,23 @@ export const UsersTab: React.FC<UsersTabProps> = ({
       <Card>
         <CardHeader>
           <CardHeaderRow>
-            <CardTitle>User Management</CardTitle>
+            <CardTitle>User management</CardTitle>
+            {canMarkVerified && selectedIds.size > 0 && (
+              <Button
+                size="sm"
+                variant="secondary"
+                disabled={selectedVerifiable.length === 0}
+                onClick={() => void handleMarkVerified(selectedVerifiable)}
+              >
+                <BadgeCheck className="h-4 w-4 mr-2" />
+                Mark {selectedVerifiable.length} email
+                {selectedVerifiable.length === 1 ? "" : "s"} verified
+              </Button>
+            )}
             {canCreateUsers && hasCredentialStrategy && (
               <Button onClick={() => setCreateUserDialogOpen(true)} size="sm">
                 <Plus className="h-4 w-4 mr-2" />
-                Create User
+                Add user
               </Button>
             )}
           </CardHeaderRow>
@@ -230,10 +321,11 @@ export const UsersTab: React.FC<UsersTabProps> = ({
               }
               renderMobileCard={(user) => (
                 <div className="group">
-                  <div className="relative overflow-hidden rounded-[var(--d-card-r)] border border-border/70 bg-gradient-to-b from-surface-2 to-surface p-[var(--d-pad)] shadow-[0_1px_2px_hsl(var(--foreground)/0.04),0_10px_30px_-14px_hsl(var(--foreground)/0.12)] transition-all group-hover:-translate-y-0.5 group-hover:border-primary/40">
+                  <div className="relative overflow-hidden rounded-lg border border-border bg-card p-[var(--d-pad)] transition-colors group-hover:border-border-strong">
                     <div className="flex items-start justify-between gap-3">
                       <div className="flex min-w-0 items-center gap-3">
                         <span
+                          data-avatar
                           className="grid size-9 shrink-0 place-items-center rounded-full bg-surface-inset text-xs font-semibold text-muted-foreground"
                           aria-hidden
                         >
@@ -246,13 +338,22 @@ export const UsersTab: React.FC<UsersTabProps> = ({
                           <span className="truncate text-xs text-muted-foreground">
                             {user.email}
                           </span>
+                          <EmailVerifiedPill
+                            emailVerified={user.emailVerified ?? false}
+                            emailIsPlaceholder={isPlaceholderEmail({
+                              email: user.email,
+                            })}
+                          />
                         </div>
                       </div>
                       <UserRowActions
                         user={user}
                         canManageUsers={canManageUsers}
+                        canMarkVerified={canMarkVerified}
+                        onAccess={setAccessUser}
                         onSessions={setSessionsUser}
-                        onDelete={setUserToDelete}
+                        onDelete={(id) => void handleDeleteUser(id)}
+                        onMarkVerified={(id) => void handleMarkVerified([id])}
                       />
                     </div>
                     <div className="mt-3 border-t border-border/60 pt-3">
@@ -279,12 +380,12 @@ export const UsersTab: React.FC<UsersTabProps> = ({
         </CardContent>
       </Card>
 
-      <ConfirmationModal
-        isOpen={!!userToDelete}
-        onClose={() => setUserToDelete(undefined)}
-        onConfirm={handleDeleteUser}
-        title="Delete User"
-        message="Are you sure you want to delete this user? This action cannot be undone."
+      <UserAccessSheet
+        user={accessUser}
+        roles={roles}
+        canReadRoles={canReadRoles}
+        canReadTeams={canReadTeams}
+        onClose={() => setAccessUser(undefined)}
       />
 
       <UserSessionsDialog
@@ -311,19 +412,47 @@ export const UsersTab: React.FC<UsersTabProps> = ({
 const UserRowActions: React.FC<{
   user: UserRow;
   canManageUsers: boolean;
+  canMarkVerified: boolean;
+  onAccess: (user: UserRow) => void;
   onSessions: (user: UserRow) => void;
   onDelete: (userId: string) => void;
-}> = ({ user, canManageUsers, onSessions, onDelete }) => {
-  if (!canManageUsers) return null;
+  onMarkVerified: (userId: string) => void;
+}> = ({
+  user,
+  canManageUsers,
+  canMarkVerified,
+  onAccess,
+  onSessions,
+  onDelete,
+  onMarkVerified,
+}) => {
   const name = user.name || user.email;
+  // Anyone who can list users may see what a person can do; sessions and
+  // deletion are account actions that need `auth.users.manage`.
   return (
     <RowActions>
       <RowAction
-        icon={MonitorSmartphone}
-        label={`Sessions of ${name}`}
-        onClick={() => onSessions(user)}
+        icon={ShieldCheck}
+        label={`What can ${name} do?`}
+        onClick={() => onAccess(user)}
       />
-      {user.email !== "admin@checkstack.com" && (
+      {canMarkVerified &&
+        !user.emailVerified &&
+        !isPlaceholderEmail({ email: user.email }) && (
+          <RowAction
+            icon={BadgeCheck}
+            label={`Mark email of ${name} verified`}
+            onClick={() => onMarkVerified(user.id)}
+          />
+        )}
+      {canManageUsers && (
+        <RowAction
+          icon={MonitorSmartphone}
+          label={`Sessions of ${name}`}
+          onClick={() => onSessions(user)}
+        />
+      )}
+      {canManageUsers && user.email !== "admin@checkstack.com" && (
         <RowAction
           icon={Trash2}
           label={`Delete ${name}`}
@@ -337,7 +466,7 @@ const UserRowActions: React.FC<{
 
 interface RoleCheckboxesProps {
   user: UserRow;
-  roles: Role[];
+  roles: RoleDto[];
   canManageRoles: boolean;
   isSelf: boolean;
   onToggleRole: (
@@ -359,9 +488,14 @@ const RoleCheckboxes: React.FC<RoleCheckboxesProps> = ({
   onToggleRole,
 }) => (
   <div className="flex flex-wrap flex-col gap-2">
-    {roles
-      .filter((role) => role.isAssignable !== false)
-      .map((role) => (
+    {user.roles.length === 0 && (
+      <p className="text-xs text-muted-foreground">
+        No roles: guest access plus team roles only.
+      </p>
+    )}
+    {sortRolesForAssignment({
+      roles: roles.filter((role) => role.isAssignable !== false),
+    }).map((role) => (
         <div key={role.id} className="flex items-center space-x-2">
           <Checkbox
             id={`role-${user.id}-${role.id}`}

@@ -6,7 +6,7 @@ import { sanitizeUpdateMessage } from "@checkstack/notification-common";
  * ## Why UTC
  *
  * The notification pipeline has no per-recipient timezone: one body is rendered
- * and delivered to every subscriber, who may be anywhere. Rendering the server's
+ * and delivered to every follower, who may be anywhere. Rendering the server's
  * local time would be silently wrong for most of them, and rendering a bare
  * local time with no zone would be worse - unfalsifiable. UTC with an explicit
  * `UTC` suffix is unambiguous for everyone, and the notification's "View
@@ -53,7 +53,7 @@ function toValidDate(value?: Date | string | null): Date | undefined {
  * Build the maintenance notification body.
  *
  * The body used to be a single sentence naming only the title and what
- * happened, which told a subscriber nothing about WHAT was planned or WHEN - so
+ * happened, which told a follower nothing about WHAT was planned or WHEN - so
  * every recipient had to open the app to learn anything at all. It now carries
  * the scheduled window and the author's description, both of which the operator
  * already wrote.

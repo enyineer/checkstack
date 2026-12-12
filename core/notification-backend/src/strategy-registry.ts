@@ -1,10 +1,12 @@
+import { isRuleGranted, resolveText } from "@checkstack/common";
 import {
-  type NotificationStrategy,
+  enforceConfigBounds,
+  type ErasedNotificationStrategy,
   type RegisteredNotificationStrategy,
   type NotificationStrategyRegistry,
 } from "@checkstack/backend-api";
 import {
-  access,
+  defineAccessRule,
   type AccessRule,
   type PluginMetadata,
 } from "@checkstack/common";
@@ -32,21 +34,28 @@ export interface NotificationStrategyRegistryWithRules
  * Create a new notification strategy registry instance.
  */
 export function createNotificationStrategyRegistry(): NotificationStrategyRegistryWithRules {
-  const strategies = new Map<
-    string,
-    RegisteredNotificationStrategy<unknown, unknown, unknown>
-  >();
+  const strategies = new Map<string, RegisteredNotificationStrategy>();
   const newAccessRules: Array<{
     accessRule: AccessRule;
     ownerPluginId: string;
   }> = [];
 
   return {
-    register<TConfig, TUserConfig, TLayoutConfig>(
-      strategy: NotificationStrategy<TConfig, TUserConfig, TLayoutConfig>,
+    register(
+      strategy: ErasedNotificationStrategy,
       metadata: PluginMetadata
     ): void {
       const qualifiedId = `${metadata.pluginId}.${strategy.id}`;
+      enforceConfigBounds({
+        label: `notification-strategy:${qualifiedId}`,
+        schema: strategy.config.schema,
+      });
+      if (strategy.userConfig) {
+        enforceConfigBounds({
+          label: `notification-strategy-user-config:${qualifiedId}`,
+          schema: strategy.userConfig.schema,
+        });
+      }
 
       // Single source of truth: the rule emitted for the DB sync and the id
       // checked by `getStrategiesForUser` derive from the same AccessRule, so
@@ -54,21 +63,13 @@ export function createNotificationStrategyRegistry(): NotificationStrategyRegist
       // owner plugin id (`{ownerPluginId}.strategy.{id}.manage`) to match the
       // id shape of every other registered rule - that prefix is also what
       // the plugin-deregistered cleanup sweeps by.
-      const strategyAccessRule = access(
-        `strategy.${strategy.id}`,
-        "manage",
-        `Use ${strategy.displayName} notification channel`,
-        { pluginId: metadata.pluginId }
-      );
+      const strategyAccessRule = defineAccessRule({ pluginId: metadata.pluginId }, { resource: `strategy.${strategy.id}`, level: "manage", description: `Use ${resolveText(strategy.label)} notification channel` });
       const accessRuleId = `${metadata.pluginId}.${strategyAccessRule.id}`;
 
-      // Cast to unknown for storage - registry stores heterogeneous strategies
-      const registered: RegisteredNotificationStrategy<
-        unknown,
-        unknown,
-        unknown
-      > = {
-        ...(strategy as NotificationStrategy<unknown, unknown, unknown>),
+      // Already erased by `defineNotificationStrategy` (which parses configs
+      // before the typed functions run), so heterogeneous storage needs no cast.
+      const registered: RegisteredNotificationStrategy = {
+        ...strategy,
         qualifiedId,
         ownerPluginId: metadata.pluginId,
         accessRuleId,
@@ -85,26 +86,25 @@ export function createNotificationStrategyRegistry(): NotificationStrategyRegist
 
     getStrategy(
       qualifiedId: string
-    ): RegisteredNotificationStrategy<unknown, unknown, unknown> | undefined {
+    ): RegisteredNotificationStrategy | undefined {
       return strategies.get(qualifiedId);
     },
 
-    getStrategies(): RegisteredNotificationStrategy<
-      unknown,
-      unknown,
-      unknown
-    >[] {
+    getStrategies(): RegisteredNotificationStrategy[] {
       return [...strategies.values()];
     },
 
     getStrategiesForUser(
       userAccessRules: Set<string>
-    ): RegisteredNotificationStrategy<unknown, unknown, unknown>[] {
+    ): RegisteredNotificationStrategy[] {
       // Admins carry the `"*"` wildcard (enriched users collapse the admin
       // role to it) - honour it like every other access-rule check.
       return [...strategies.values()].filter(
         (s) =>
-          userAccessRules.has("*") || userAccessRules.has(s.accessRuleId)
+          isRuleGranted({
+            granted: [...userAccessRules],
+            rule: s.accessRuleId,
+          })
       );
     },
 

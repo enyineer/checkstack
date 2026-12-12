@@ -1,0 +1,271 @@
+import type {
+  ErasedNotificationSendContext,
+  Logger,
+  NotificationContactResolution,
+  NotificationPayload,
+  RegisteredNotificationStrategy,
+} from "@checkstack/backend-api";
+import type {
+  LinkCodeChannelProvider,
+  LinkCodeDeliveryResult,
+} from "@checkstack/auth-backend";
+import type { LinkCodeChannel } from "@checkstack/auth-common";
+import { extractErrorMessage, resolveText } from "@checkstack/common";
+import type { ChannelIdentity } from "./interaction-stores";
+import { toUsableContact } from "./resolve-contact";
+import { resolveStrategyUserConfig } from "./resolve-user-config";
+import type { StrategyService, UserPreferenceConfig } from "./strategy-service";
+
+/**
+ * The notification side of auth's "Send me a code" (account linking): which
+ * of a user's channels count as CONFIRMED, and delivery of the code to one.
+ * Contributed through `linkCodeChannelExtensionPoint` (auth-backend), so the
+ * auth platform never imports notification code.
+ *
+ * A channel is confirmed when the account proved it before, never because
+ * someone typed an address:
+ *
+ * - email (`auth-email` strategies): only to the `verifiedEmail` auth passes
+ *   (the stored address, verified, not a placeholder);
+ * - an OAuth-linked channel (`oauth-link`): the user linked it by signing in to
+ *   the chat platform;
+ * - a per-user chat contact (`user-config`, e.g. a Telegram chat id or Webex
+ *   person id) ONLY when it equals a chat identity the user linked with a code
+ *   (`notification_channel_identities`);
+ * - a personal channel address (`identity`, e.g. a Backstage user) ONLY when
+ *   the person proved it by signing in or typing a code back
+ *   (`notification_personal_identities`, see `isProvenByPerson`), never an
+ *   admin-vouched, imported or guessed one.
+ *
+ * Kept in this one file so the seam stays small and isolated.
+ */
+
+/** A confirmed channel plus what delivery needs (never sent to the browser). */
+export interface ConfirmedChannel extends LinkCodeChannel {
+  strategyQualifiedId: string;
+  contact: string;
+}
+
+/** A personal channel address the person proved (sign-in or a code). */
+export interface ProvenPersonalContact {
+  strategyQualifiedId: string;
+  contact: string;
+}
+
+interface StrategyFacts {
+  qualifiedId: string;
+  displayName: string;
+  contactResolution: NotificationContactResolution;
+}
+
+/**
+ * PURE: the confirmed channels of one user. `enabledStrategyIds` holds the
+ * strategies that are enabled AND configured by an administrator.
+ */
+export function confirmedLinkCodeChannels({
+  strategies,
+  enabledStrategyIds,
+  preferences,
+  identities,
+  personalContacts = [],
+  verifiedEmail,
+}: {
+  strategies: readonly StrategyFacts[];
+  enabledStrategyIds: ReadonlySet<string>;
+  preferences: ReadonlyMap<string, Pick<UserPreferenceConfig, "externalId" | "userConfig">>;
+  identities: readonly Pick<ChannelIdentity, "strategyQualifiedId" | "externalUserId">[];
+  /** Personal channel addresses the person proved themselves. */
+  personalContacts?: readonly ProvenPersonalContact[];
+  verifiedEmail: string | undefined;
+}): ConfirmedChannel[] {
+  const channels: ConfirmedChannel[] = [];
+  for (const strategy of strategies) {
+    if (!enabledStrategyIds.has(strategy.qualifiedId)) continue;
+    const resolution = strategy.contactResolution;
+    const pref = preferences.get(strategy.qualifiedId);
+    switch (resolution.type) {
+      case "auth-email": {
+        const contact = toUsableContact(verifiedEmail);
+        if (contact) {
+          channels.push({
+            id: `email:${strategy.qualifiedId}`,
+            kind: "email",
+            // auth relabels email channels with the masked address.
+            label: strategy.displayName,
+            strategyQualifiedId: strategy.qualifiedId,
+            contact,
+          });
+        }
+        break;
+      }
+      case "oauth-link": {
+        const contact = toUsableContact(pref?.externalId);
+        if (contact) {
+          channels.push({
+            id: `chat:${strategy.qualifiedId}`,
+            kind: "chat",
+            label: strategy.displayName,
+            strategyQualifiedId: strategy.qualifiedId,
+            contact,
+          });
+        }
+        break;
+      }
+      case "user-config": {
+        const contact = toUsableContact(pref?.userConfig?.[resolution.field]);
+        const proven =
+          contact !== undefined &&
+          identities.some(
+            (identity) =>
+              identity.strategyQualifiedId === strategy.qualifiedId &&
+              identity.externalUserId === contact,
+          );
+        if (contact && proven) {
+          channels.push({
+            id: `chat:${strategy.qualifiedId}`,
+            kind: "chat",
+            label: strategy.displayName,
+            strategyQualifiedId: strategy.qualifiedId,
+            contact,
+          });
+        }
+        break;
+      }
+      case "identity": {
+        const contact = toUsableContact(
+          personalContacts.find((p) => p.strategyQualifiedId === strategy.qualifiedId)
+            ?.contact,
+        );
+        if (contact) {
+          channels.push({
+            id: `personal:${strategy.qualifiedId}`,
+            kind: "chat",
+            label: strategy.displayName,
+            strategyQualifiedId: strategy.qualifiedId,
+            contact,
+          });
+        }
+        break;
+      }
+      case "auth-provider": {
+        // Derived from the account email: not a separately confirmed channel.
+        break;
+      }
+      default: {
+        const unknown: never = resolution;
+        throw new Error(`Unknown contact resolution: ${JSON.stringify(unknown)}`);
+      }
+    }
+  }
+  return channels;
+}
+
+export function createLinkCodeChannelProvider({
+  strategies,
+  strategyService,
+  listIdentities,
+  listPersonalContacts,
+  getUserName,
+  logger,
+}: {
+  strategies: () => RegisteredNotificationStrategy[];
+  strategyService: Pick<
+    StrategyService,
+    "getStrategyMeta" | "getStrategyConfig" | "getLayoutConfig" | "getUserPreference"
+  >;
+  listIdentities: (args: { userId: string }) => Promise<ChannelIdentity[]>;
+  /** The identity service's `provenContactsOf`. */
+  listPersonalContacts: (args: { userId: string }) => Promise<ProvenPersonalContact[]>;
+  getUserName: (args: { userId: string }) => Promise<string | undefined>;
+  logger: Logger;
+}): LinkCodeChannelProvider {
+  const list = async ({
+    userId,
+    verifiedEmail,
+  }: {
+    userId: string;
+    verifiedEmail: string | undefined;
+  }): Promise<ConfirmedChannel[]> => {
+    const all = strategies();
+    const enabled = new Set<string>();
+    const preferences = new Map<string, UserPreferenceConfig>();
+    for (const strategy of all) {
+      const meta = await strategyService.getStrategyMeta(strategy.qualifiedId);
+      if (!meta.enabled) continue;
+      if (!(await strategyService.getStrategyConfig({ strategy }))) continue;
+      enabled.add(strategy.qualifiedId);
+      const pref = await strategyService.getUserPreference(userId, strategy.qualifiedId);
+      if (pref) preferences.set(strategy.qualifiedId, pref);
+    }
+    return confirmedLinkCodeChannels({
+      strategies: all.map((s) => ({
+        qualifiedId: s.qualifiedId,
+        displayName: resolveText(s.label),
+        contactResolution: s.contactResolution,
+      })),
+      enabledStrategyIds: enabled,
+      preferences,
+      identities: await listIdentities({ userId }),
+      personalContacts: await listPersonalContacts({ userId }),
+      verifiedEmail,
+    });
+  };
+
+  return {
+    async listChannels({ userId, verifiedEmail }) {
+      const channels = await list({ userId, verifiedEmail });
+      return channels.map(({ id, kind, label }) => ({ id, kind, label }));
+    },
+
+    async deliver({ userId, verifiedEmail, channelId, message }): Promise<LinkCodeDeliveryResult> {
+      const channels = await list({ userId, verifiedEmail });
+      const channel = channels.find((c) => c.id === channelId);
+      if (!channel) return { ok: false, error: "unknown-channel" };
+      const strategy = strategies().find(
+        (s) => s.qualifiedId === channel.strategyQualifiedId,
+      );
+      if (!strategy) return { ok: false, error: "unknown-channel" };
+      const strategyConfig = await strategyService.getStrategyConfig({ strategy });
+      if (!strategyConfig) return { ok: false, error: "Channel is not configured" };
+      const pref = await strategyService.getUserPreference(userId, strategy.qualifiedId);
+      const payload: NotificationPayload = {
+        title: message.title,
+        body: message.body,
+        importance: "warning",
+        action: message.action,
+        timestamp: new Date().toISOString(),
+        type: "transactional",
+        source: "Sign-in",
+      };
+      const sendContext: ErasedNotificationSendContext = {
+        user: {
+          userId,
+          // Only the verified address is ever handed to a strategy.
+          email: verifiedEmail,
+          displayName: await getUserName({ userId }),
+        },
+        contact: channel.contact,
+        notification: payload,
+        strategyConfig,
+        userConfig: await resolveStrategyUserConfig({
+          userConfigSchema: strategy.userConfig,
+          storedUserConfig: pref?.userConfig,
+        }),
+        layoutConfig: await strategyService.getLayoutConfig({ strategy }),
+        logger,
+      };
+      try {
+        const result = await strategy.send(sendContext);
+        return result.success
+          ? { ok: true }
+          : { ok: false, error: result.error ?? "Delivery failed" };
+      } catch (error) {
+        // Never log the message: it carries the code.
+        logger.warn(
+          `Link code delivery via ${strategy.qualifiedId} failed: ${extractErrorMessage(error)}`,
+        );
+        return { ok: false, error: extractErrorMessage(error, "Delivery failed") };
+      }
+    },
+  };
+}

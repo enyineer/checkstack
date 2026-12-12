@@ -1,16 +1,22 @@
 export {
-  incidentAccess,
-  incidentAccessRules,
-  incidentResourceTypes,
-} from "./access";
+  INCIDENT_REFERENCE_PREFIX,
+  formatIncidentReference,
+  parseIncidentReference,
+  incidentNumberFromSearch,
+} from "./reference";
+export * from "./access";
+export { incidentCapabilities } from "./capabilities";
 export {
   incidentContract,
   IncidentApi,
   SystemHealthOverrideSchema,
+  ListIncidentsInputSchema,
+  type ListIncidentsFilters,
   type SystemHealthOverride,
-  type IncidentContract,
 } from "./rpc-contract";
 export {
+  INCIDENT_SEVERITIES,
+  INCIDENT_STATUSES,
   IncidentStatusEnum,
   IncidentSeverityEnum,
   IncidentHealthOverrideEnum,
@@ -34,6 +40,8 @@ export {
   BulkIncidentActionResultSchema,
   BulkIncidentIdsInputSchema,
   BulkResolveIncidentsInputSchema,
+  LinkIncidentProblemsInputSchema,
+  UnlinkIncidentProblemInputSchema,
   type IncidentStatus,
   type IncidentSeverity,
   type Incident,
@@ -48,20 +56,16 @@ export {
   type UpdateIncidentInput,
   type AddIncidentUpdateInput,
   type EditIncidentUpdateInput,
-  type DeleteIncidentUpdateInput,
-  type BulkIncidentActionStatus,
   type BulkIncidentActionResult,
-  type BulkIncidentIdsInput,
-  type BulkResolveIncidentsInput,
 } from "./schemas";
 export {
-  INCIDENT_LIFECYCLE_CHANGED_HOOK_ID,
+  incidentLifecycleChangedHook,
   IncidentLifecycleActionEnum,
   incidentLifecycleChangedPayloadSchema,
   type IncidentLifecycleAction,
   type IncidentLifecycleChangedPayload,
 } from "./hooks";
-export { IncidentDetailsSlot, IncidentStatusSlot } from "./slots";
+export { IncidentDetailsSlot } from "./slots";
 export {
   INCIDENT_SIGNAL_SOURCE_ID,
   deriveIncidentSignals,
@@ -69,6 +73,7 @@ export {
 export * from "./plugin-metadata";
 export * from "./notifications";
 export { incidentRoutes } from "./routes";
+export { incidentMessages } from "./messages";
 export { INCIDENT_MENTION_TYPE } from "./mentions";
 
 // =============================================================================
@@ -76,6 +81,7 @@ export { INCIDENT_MENTION_TYPE } from "./mentions";
 // =============================================================================
 
 import { createSignal } from "@checkstack/signal-common";
+import { incidentAccess as incidentSignalAccess } from "./access";
 import { z } from "zod";
 import { pluginMetadata } from "./plugin-metadata";
 
@@ -85,11 +91,24 @@ import { pluginMetadata } from "./plugin-metadata";
  */
 export const INCIDENT_UPDATED = createSignal({
   pluginMetadata,
+  // Anonymous sockets get it only when the Anonymous role holds this rule.
+  accessRule: incidentSignalAccess.incident.read,
   event: "updated",
+  scope: "plugin",
   payloadSchema: z.object({
     incidentId: z.string(),
     systemIds: z.array(z.string()),
     action: z.enum(["created", "updated", "resolved", "deleted"]),
   }),
 });
-export * from "./automation-options-resolvers";
+export * from "./status-kind";
+export * from "./tour";
+export {
+  incidentProblemLink,
+  incidentLinkLabel,
+  incidentSeverityForProblem,
+  incidentDraftFromProblem,
+  problemLinkedUpdateText,
+  problemEventUpdateText,
+} from "./problem-links";
+export { IncidentsConfigSchema } from "./status-page-widget";

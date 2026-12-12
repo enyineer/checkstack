@@ -93,6 +93,34 @@ export default createBackendPlugin({
 
 `getContracts()` returns the live `ReadonlyMap<string, AnyContractRouter>` keyed by plugin id; treat it as read-only. `onChange` fires when a plugin registers its router or is removed at runtime and returns an unsubscribe function.
 
+## Core services reference
+
+Every key of `coreServices` is a dependency a backend plugin can request in `registerInit({ deps })`. The keys below are the complete set; the earlier sections cover the communication services in depth.
+
+| Key | Type | Use it for |
+|-----|------|------------|
+| `database` | `SafeDatabase` | The plugin's own scoped Drizzle database (see [Drizzle schema](/checkstack/developer-guide/backend/drizzle-schema/)). Injected as `database` in `init`. |
+| `logger` | `Logger` | A plugin-scoped logger with `.child()` bindings. |
+| `fetch` | `Fetch` | Raw HTTP, including `forPlugin(pluginId)` for other plugins' REST endpoints. |
+| `auth` | `AuthService` | Authenticate a request, check access rules and object access, list accessible object ids. |
+| `rpc` | `RpcService` | Register the plugin's router against its contract (`rpc.registerRouter`). |
+| `rpcClient` | `RpcClient` | Typed backend-to-backend calls as the trusted service. |
+| `rpcClientAs` | `(applicationId) => Promise<RpcClient>` | Typed calls as a specific application (service account), subject to full access-rule and team-scope enforcement. Used by automation `runAs`. |
+| `config` | `ConfigService` | Versioned, optionally secret plugin configuration (see [Config service](/checkstack/developer-guide/backend/config-service/)). |
+| `eventBus` | `EventBus` | Emit and subscribe to hooks across pods (see [Hooks and events](/checkstack/developer-guide/backend/plugins/#hooks-and-events)). |
+| `signalService` | `SignalService` | Push realtime signals to connected browsers (see [Signals](/checkstack/developer-guide/backend/signals/)). |
+| `wsRegistry` | `WebSocketRouteRegistry` | Register a WebSocket route; the connection lives on the pod that accepted it. |
+| `queueManager` | `QueueManager` | Create queues (see [Queue system](/checkstack/developer-guide/backend/queue-system/)). Queue backends register on `queueBackendExtensionPoint`. |
+| `cacheManager` | `CacheManager` | The shared platform cache (see [Cache system](/checkstack/developer-guide/backend/cache-system/)). Cache backends register on `cacheBackendExtensionPoint`. |
+| `healthCheckRegistry`, `collectorRegistry` | read-only registries | Look up registered health-check strategies and collectors. Contribute through `healthCheckStrategyExtensionPoint` and `healthCheckCollectorExtensionPoint`. |
+| `resourceResolverRegistry` | `ResourceResolverRegistry` | Register a name/search resolver for each team-scopable resource type so Teams can render grants. |
+| `contractRegistry` | `ContractRegistry` | Live map of every plugin contract. |
+| `pluginInstallerRegistry`, `pluginArtifactStore` | installer registry, artifact store | Runtime plugin installation: per-source installers and the shared tarball store. |
+| `readinessRegistry` | `ReadinessRegistry` | Report readiness checks for the pod's `/ready` endpoint. |
+| `advisoryLock` | `AdvisoryLockService` | Postgres session-level advisory locks with connection affinity. |
+| `rateLimiter` | `RateLimiterService` | Fixed-window rate limits shared by every pod: `take({ key, max, windowMs })` is one atomic Postgres upsert, so N concurrent callers on N pods get exactly `max` allowances. Keys are namespaced per plugin; windows up to one hour. Fails closed. See [Rate limiter](#rate-limiter). |
+| `instanceRuntime` | `InstanceRuntime` | The instance namespace; prefix any state on shared infrastructure with it (see [Parallel instances](/checkstack/developer-guide/architecture/parallel-instances/)). |
+
 ## Complete Example: LDAP → Auth Backend
 
 This demonstrates best practices for inter-plugin communication.
@@ -472,3 +500,33 @@ this.registry.registerFactory(coreServices.rpcClient, async (pluginId) => {
 - **Service authentication** is automatic
 
 For questions or issues, refer to the [oRPC documentation](https://orpc.unnoq.com/) or check existing plugin implementations.
+
+## Rate limiter
+
+`coreServices.rateLimiter` gives a plugin a fixed-window limit that holds across every pod. Use it instead of a counter in the plugin cache: a cache read-modify-write is not atomic, so two pods can both read "4 of 5" and both allow.
+
+```ts
+env.registerInit({
+  deps: { rateLimiter: coreServices.rateLimiter },
+  init: async ({ rateLimiter }) => {
+    const verdict = await rateLimiter.take({
+      key: `user:${userId}`,
+      max: 10,
+      windowMs: 60_000,
+    });
+    if (!verdict.allowed) {
+      // verdict.retryAfterMs says when the window resets
+    }
+  },
+});
+```
+
+- Each `take` is one `INSERT ... ON CONFLICT DO UPDATE ... RETURNING` on the core `verification_rate_limits` table (the same primitive as [verification codes](/checkstack/developer-guide/backend/verification-codes/)), so concurrent takes queue on the row lock and exactly `max` are allowed.
+- Keys are stored as `rate:<pluginId>:<key>`, so plugins cannot collide.
+- `windowMs` is at most one hour (`RATE_LIMIT_MAX_WINDOW_MS`); the hourly verification sweep deletes windows that are over.
+- A database error refuses the call (fails closed).
+- In unit tests, use `createFakeRateLimiter()` from `@checkstack/test-utils-backend`.
+
+## Declaring clients on `registerInit`
+
+Prefer `registerInit({ clients: { x: XApi } })` over calling `rpcClient.forPlugin(XApi)` inside `init`. See [Plugins](/checkstack/developer-guide/backend/plugins/) for the full pattern, including `optional(...)` clients.

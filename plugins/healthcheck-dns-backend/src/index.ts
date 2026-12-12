@@ -1,4 +1,9 @@
-import { createBackendPlugin, coreServices } from "@checkstack/backend-api";
+import {
+  createBackendPlugin,
+  coreServices,
+  healthCheckStrategyExtensionPoint,
+  healthCheckCollectorExtensionPoint,
+} from "@checkstack/backend-api";
 import { DnsHealthCheckStrategy } from "./strategy";
 import { pluginMetadata } from "./plugin-metadata";
 import { LookupCollector } from "./lookup-collector";
@@ -8,15 +13,19 @@ export default createBackendPlugin({
   register(env) {
     env.registerInit({
       deps: {
-        healthCheckRegistry: coreServices.healthCheckRegistry,
-        collectorRegistry: coreServices.collectorRegistry,
         logger: coreServices.logger,
       },
-      init: async ({ healthCheckRegistry, collectorRegistry, logger }) => {
+      init: async ({ logger }) => {
+        const strategies = env.getExtensionPoint(
+          healthCheckStrategyExtensionPoint,
+        );
+        const collectors = env.getExtensionPoint(
+          healthCheckCollectorExtensionPoint,
+        );
         logger.debug("🔌 Registering DNS Health Check Strategy...");
         const strategy = new DnsHealthCheckStrategy();
-        healthCheckRegistry.register(strategy);
-        collectorRegistry.register(new LookupCollector());
+        strategies.register(strategy);
+        collectors.register(new LookupCollector());
       },
     });
   },

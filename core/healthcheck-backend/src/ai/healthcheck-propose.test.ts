@@ -4,6 +4,8 @@ import {
   createHealthcheckProposeTool,
   extractCollectorScriptSource,
 } from "./healthcheck-propose";
+import { stubRpcClient } from "@checkstack/test-utils-backend";
+import type { CollectorConfigEntry } from "@checkstack/healthcheck-common";
 
 const principal: AuthUser = {
   type: "user",
@@ -34,6 +36,7 @@ const scriptCollector = {
   },
   resultSchema: {},
   allowMultiple: true,
+  result: { assertable: [], defaults: [] },
 };
 
 /** Default fake `validateConfiguration` that reports the draft as valid. */
@@ -52,7 +55,7 @@ function fakeRpcClient({
   createAndAssign?: ReturnType<typeof mock>;
   validateConfiguration?: ReturnType<typeof mock>;
 }): RpcClient {
-  return {
+  return stubRpcClient({
     forPlugin: () => ({
       getStrategies,
       getCollectors,
@@ -60,7 +63,7 @@ function fakeRpcClient({
       createAndAssign: createAndAssign ?? mock(() => Promise.resolve({})),
       validateConfiguration: validateConfiguration ?? okValidate(),
     }),
-  } as unknown as RpcClient;
+  });
 }
 
 const validInput = {
@@ -245,6 +248,63 @@ describe("healthcheck.propose composite tool", () => {
     ).rejects.toThrow(/invalid/i);
   });
 
+  test("dryRun rejects a rule field the collector does not declare assertable, allowing JSONPath below a JSON field", async () => {
+    const requestCollector = {
+      id: "healthcheck-http.request",
+      displayName: "HTTP request",
+      description: "Request",
+      configSchema: { type: "object", properties: {} },
+      resultSchema: {
+        type: "object",
+        properties: {
+          statusCode: { type: "number" },
+          body: { type: "string", "x-jsonpath": true },
+        },
+      },
+      allowMultiple: false,
+      result: {
+        assertable: [
+          { field: "statusCode", label: "Status code", kind: "number" },
+          { field: "body", label: "Response body", kind: "json" },
+        ],
+        defaults: [],
+      },
+    };
+    const rpcClient = fakeRpcClient({
+      getStrategies: mock(() => Promise.resolve([httpStrategy])),
+      getCollectors: mock(() => Promise.resolve([requestCollector])),
+      createConfiguration: mock(),
+    });
+    const tool = createHealthcheckProposeTool();
+    const draft = (assertions: NonNullable<CollectorConfigEntry["assertions"]>) => ({
+      input: {
+        ...validInput,
+        collectors: [
+          { id: "c1", collectorId: "healthcheck-http.request", config: {}, assertions },
+        ],
+      },
+      principal,
+      rpcClient,
+    });
+
+    await expect(
+      tool.dryRun!(
+        draft([
+          { field: "statusCode", operator: "equals", value: 200 },
+          { field: "body.$", jsonPath: "$.items[0].state", operator: "equals", value: "ok" },
+        ]),
+      ),
+    ).resolves.toBeDefined();
+    await expect(
+      tool.dryRun!(draft([{ field: "status", operator: "equals", value: 200 }])),
+    ).rejects.toThrow(/collectors\.0\.assertions\.0\.field.*Use one of: statusCode, body/s);
+    await expect(
+      tool.dryRun!(
+        draft([{ field: "statusCode.$", jsonPath: "$.x", operator: "exists" }]),
+      ),
+    ).rejects.toThrow(/collectors\.0\.assertions\.0\.jsonPath.*is not JSON/s);
+  });
+
   test("execute (apply) creates the configuration via createConfiguration", async () => {
     const created = {
       id: "hc1",
@@ -358,7 +418,6 @@ describe("healthcheck.propose composite tool", () => {
   describe("per-assignment stateThresholds + notificationPolicy", () => {
     const customThresholds = {
       mode: "consecutive" as const,
-      healthy: { minSuccessCount: 2 },
       degraded: { minFailureCount: 3 },
       unhealthy: { minFailureCount: 4 },
     };
@@ -468,7 +527,6 @@ describe("healthcheck.propose composite tool", () => {
           assignToSystemId: "sys1",
           stateThresholds: {
             mode: "consecutive",
-            healthy: { minSuccessCount: 1 },
             degraded: { minFailureCount: 0 },
             unhealthy: { minFailureCount: 5 },
           },
@@ -479,6 +537,20 @@ describe("healthcheck.propose composite tool", () => {
       await expect(run).rejects.toThrow(
         /stateThresholds\.degraded\.minFailureCount: .*Fix:/,
       );
+    });
+
+    test("dryRun rejects a malformed notification policy with its path", async () => {
+      const tool = createHealthcheckProposeTool();
+      const run = tool.dryRun!({
+        input: {
+          ...validInput,
+          assignToSystemId: "sys1",
+          notificationPolicy: { suppressDeEscalations: "sometimes" as unknown as boolean },
+        },
+        principal,
+        rpcClient: okClient(),
+      });
+      await expect(run).rejects.toThrow(/notificationPolicy\.suppressDeEscalations: /);
     });
 
     test("dryRun rejects thresholds or policy without assignToSystemId", async () => {
@@ -518,5 +590,181 @@ describe("healthcheck.propose composite tool", () => {
       await expect(run).rejects.toThrow(/config\.url: Required/);
       await expect(run).rejects.toThrow(/stateThresholds: /);
     });
+  });
+
+  describe("per-assignment recoverySeconds", () => {
+    function okClient({ createAndAssign }: { createAndAssign?: ReturnType<typeof mock> } = {}) {
+      return fakeRpcClient({
+        getStrategies: mock(() => Promise.resolve([httpStrategy])),
+        getCollectors: mock(() => Promise.resolve([])),
+        createConfiguration: mock(),
+        createAndAssign,
+      });
+    }
+
+    test("dryRun shows a custom recovery time on the confirm card", async () => {
+      const tool = createHealthcheckProposeTool();
+      const preview = await tool.dryRun!({
+        input: { ...validInput, assignToSystemId: "sys1", recoverySeconds: 600 },
+        principal,
+        rpcClient: okClient(),
+      });
+      expect(preview.summary).toContain("Recovery time: 10 minute(s)");
+      expect((preview.payload as { yaml: string }).yaml).toContain("recoverySeconds: 600");
+    });
+
+    test("dryRun shows Automatic when the recovery time is null", async () => {
+      const tool = createHealthcheckProposeTool();
+      const preview = await tool.dryRun!({
+        input: { ...validInput, assignToSystemId: "sys1", recoverySeconds: null },
+        principal,
+        rpcClient: okClient(),
+      });
+      expect(preview.summary).toContain("Recovery time: Automatic");
+    });
+
+    test("execute passes the recovery time to the new assignment", async () => {
+      let captured: Record<string, unknown> = {};
+      const createAndAssign = mock((arg: Record<string, unknown>) => {
+        captured = arg;
+        return Promise.resolve({ id: "hc4" });
+      });
+      const tool = createHealthcheckProposeTool();
+      await tool.execute({
+        input: { ...validInput, assignToSystemId: "sys1", recoverySeconds: 900 },
+        principal,
+        rpcClient: okClient({ createAndAssign }),
+      });
+      expect(captured.recoverySeconds).toBe(900);
+    });
+
+    test("dryRun rejects an out-of-range recovery time with a fix", async () => {
+      const tool = createHealthcheckProposeTool();
+      const run = tool.dryRun!({
+        input: { ...validInput, assignToSystemId: "sys1", recoverySeconds: 30 },
+        principal,
+        rpcClient: okClient(),
+      });
+      await expect(run).rejects.toThrow(/recoverySeconds: .*Fix: .*60 \(1 minute\) to 86400/);
+    });
+
+    test("dryRun rejects a recovery time without assignToSystemId", async () => {
+      const tool = createHealthcheckProposeTool();
+      const run = tool.dryRun!({
+        input: { ...validInput, recoverySeconds: 600 },
+        principal,
+        rpcClient: okClient(),
+      });
+      await expect(run).rejects.toThrow(/recoverySeconds: .*assignToSystemId is not set/);
+    });
+  });
+});
+
+describe("healthcheck.propose check-level assignment defaults", () => {
+  const requestCollector = {
+    id: "healthcheck-http.request",
+    displayName: "HTTP request",
+    description: "HTTP request",
+    configSchema: { type: "object", properties: {} },
+    resultSchema: {},
+    allowMultiple: false,
+    result: {
+      assertable: [{ field: "statusCode", label: "Status code", kind: "number" }],
+      defaults: [],
+    },
+  };
+  const defaults = {
+    stateThresholds: {
+      mode: "consecutive" as const,
+      degraded: { minFailureCount: 3 },
+      unhealthy: { minFailureCount: 6 },
+    },
+    recoverySeconds: 300,
+  };
+
+  function client({
+    validateConfiguration = mock(() => Promise.resolve({ valid: true, errors: [] })),
+    createConfiguration = mock(() => Promise.resolve({ id: "hc1" })),
+    getSystem = mock(() => Promise.resolve({ id: "sys1", name: "Payments API" })),
+  }: {
+    validateConfiguration?: ReturnType<typeof mock>;
+    createConfiguration?: ReturnType<typeof mock>;
+    getSystem?: ReturnType<typeof mock>;
+  } = {}): RpcClient {
+    return stubRpcClient({
+      forPlugin: () => ({
+        getStrategies: mock(() => Promise.resolve([httpStrategy])),
+        getCollectors: mock(() => Promise.resolve([requestCollector])),
+        createConfiguration,
+        createAndAssign: mock(() => Promise.resolve({ id: "hc1" })),
+        validateConfiguration,
+        getSystem,
+      }),
+    });
+  }
+
+  const draft = {
+    ...validInput,
+    collectors: [
+      {
+        id: "c1",
+        collectorId: "healthcheck-http.request",
+        config: {},
+        assertions: [{ field: "statusCode", operator: "equals" as const, value: 200 }],
+      },
+    ],
+    assignmentDefaults: defaults,
+  };
+
+  test("the input schema accepts assignmentDefaults", () => {
+    expect(createHealthcheckProposeTool().input.safeParse(draft).success).toBe(true);
+  });
+
+  test("dryRun validates the defaults and summarises the draft in plain sentences", async () => {
+    const validateConfiguration = mock(() => Promise.resolve({ valid: true, errors: [] }));
+    const preview = await createHealthcheckProposeTool().dryRun!({
+      input: { ...draft, assignToSystemId: "sys1" },
+      principal,
+      rpcClient: client({ validateConfiguration }),
+    });
+    expect(validateConfiguration).toHaveBeenCalledWith(
+      expect.objectContaining({ assignmentDefaults: defaults }),
+    );
+    // describeHealthCheckDraft lines: the system name, the rule, the thresholds.
+    expect(preview.summary).toContain("It runs on Payments API");
+    expect(preview.summary).toContain("Status code");
+    expect(preview.summary).toContain("Degraded after 3 failed runs in a row");
+    expect((preview.payload as { yaml: string }).yaml).toContain("assignmentDefaults:");
+  });
+
+  test("dryRun without a system keeps the unassigned guidance", async () => {
+    const preview = await createHealthcheckProposeTool().dryRun!({
+      input: draft,
+      principal,
+      rpcClient: client(),
+    });
+    expect(preview.summary).toContain("It is not assigned to a system");
+    expect(preview.summary).toContain("assignToSystemId");
+  });
+
+  test("dryRun falls back to the system id when the catalog cannot resolve it", async () => {
+    const preview = await createHealthcheckProposeTool().dryRun!({
+      input: { ...draft, assignToSystemId: "sys1" },
+      principal,
+      rpcClient: client({ getSystem: mock(() => Promise.reject(new Error("forbidden"))) }),
+    });
+    expect(preview.summary).toContain("It runs on sys1");
+  });
+
+  test("execute passes assignmentDefaults to createConfiguration", async () => {
+    const createConfiguration = mock(() => Promise.resolve({ id: "hc1" }));
+    await createHealthcheckProposeTool().execute({
+      input: draft,
+      principal,
+      rpcClient: client({ createConfiguration }),
+    });
+    expect(createConfiguration).toHaveBeenCalledWith(
+      expect.objectContaining({ assignmentDefaults: defaults }),
+    );
   });
 });

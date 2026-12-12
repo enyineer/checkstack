@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from "react";
 import { pluginRegistry, useQueryClient } from "@checkstack/frontend-api";
-import type { Signal } from "@checkstack/signal-common";
 import { useSubscribeAllSignals } from "@checkstack/signal-frontend";
 import {
   createInvalidationCoalescer,
@@ -10,9 +9,14 @@ import {
 import {
   invalidationBucketKey,
   queryMatchesResource,
-  resolveSignalResourceId,
+  resolveEnvelopeResourceId,
   type InvalidationTarget,
 } from "./signal-invalidation";
+import {
+  createPauseBuffer,
+  scopePauseStore,
+  type PauseBuffer,
+} from "../shell/scope/pause-store";
 
 /**
  * Trailing debounce window for coalescing invalidations.
@@ -36,15 +40,16 @@ const INVALIDATION_WINDOW_MS = 300;
  *   2. Invalidate any other plugin that opted in via `foreignSignals` on its
  *      `FrontendPlugin` config.
  *
- * Scope of pass 1 depends on the signal's definition:
- *   - A signal with a `resourceKey` (registered via a plugin's `signals`) that
- *     yields an id => RESOURCE-SCOPED: only queries whose key contains that id,
- *     plus queries that opted into whole-plugin refresh with
- *     `meta: { signalScope: "plugin" }`, are invalidated. So a viewer on stream
- *     A's detail page is untouched when stream B ingests.
- *   - Any other signal => BLANKET: the whole `[[pluginId]]` cache, exactly as
- *     before. This is the default and preserves every existing signal's
- *     behavior with zero registration.
+ * Scope of pass 1 comes from the message itself: the backend computes the
+ * signal's `resourceKey` (from the `scope` the signal declared) and sends it in
+ * the envelope, so the frontend keeps no registry of signals.
+ *   - A message WITH a `resourceKey` => RESOURCE-SCOPED: only queries whose key
+ *     contains that id, plus list queries (input names no resource) and queries
+ *     that opted in with `meta: { signalScope: "plugin" }`, are invalidated. So
+ *     a viewer on stream A's detail page is untouched when stream B ingests.
+ *   - A message without one => PLUGIN-WIDE: the whole `[[pluginId]]` cache. The
+ *     signal chose this deliberately with `scope: "plugin"`; forgetting to
+ *     choose is a type error in `createSignal`.
  *
  * Foreign (pass 2) invalidation is always blanket - a foreign subscriber opts
  * into a plugin's reactivity wholesale and its own queries are not keyed on the
@@ -64,7 +69,6 @@ const INVALIDATION_WINDOW_MS = 300;
 export function SignalAutoInvalidator(): React.ReactNode {
   const queryClient = useQueryClient();
   const foreignSubscriberPluginIds = useForeignSignalMap();
-  const signalRegistry = useSignalRegistry();
 
   // The coalescer's `flush` closes over the latest queryClient via a ref, so a
   // single coalescer instance lives for the component's lifetime without ever
@@ -101,23 +105,37 @@ export function SignalAutoInvalidator(): React.ReactNode {
     });
   }
 
+  // While the global scope is paused ("Paused at 14:22"), invalidations are
+  // held (deduplicated per bucket) and released on resume, so a paused page
+  // does not change under the user.
+  const bufferRef = useRef<PauseBuffer<InvalidationTarget> | null>(null);
+  if (bufferRef.current === null) {
+    bufferRef.current = createPauseBuffer<InvalidationTarget>({
+      isPaused: scopePauseStore.isPaused,
+      keyOf: invalidationBucketKey,
+      run: (job) => coalescerRef.current?.schedule({ job }),
+    });
+  }
+
   useEffect(() => {
+    const unsubscribe = scopePauseStore.subscribe((paused) => {
+      if (!paused) bufferRef.current?.flush();
+    });
     return () => {
+      unsubscribe();
       coalescerRef.current?.dispose();
       coalescerRef.current = null;
     };
   }, []);
 
-  useSubscribeAllSignals(({ signalId, pluginId, payload }) => {
-    const coalescer = coalescerRef.current;
-    if (!coalescer) return;
+  useSubscribeAllSignals(({ signalId, pluginId, resourceKey }) => {
+    const buffer = bufferRef.current;
+    if (!buffer) return;
+    const coalescer = { schedule: ({ job }: { job: InvalidationTarget }) => buffer.submit(job) };
 
-    // Owning plugin: resource-scoped when the signal declares a resourceKey and
-    // it yields an id, else blanket.
-    const resourceId = resolveSignalResourceId({
-      signal: signalRegistry.get(signalId),
-      payload,
-    });
+    // Owning plugin: resource-scoped when the backend sent a resourceKey,
+    // plugin-wide otherwise.
+    const resourceId = resolveEnvelopeResourceId({ resourceKey });
     coalescer.schedule({ job: { pluginId, resourceId } });
 
     // Foreign subscribers: always blanket (resourceId undefined).
@@ -130,41 +148,6 @@ export function SignalAutoInvalidator(): React.ReactNode {
   });
 
   return null;
-}
-
-/**
- * Builds a `signalId → Signal` map from every registered plugin's `signals`
- * (and `foreignSignals`, which are Signal objects too), so the invalidator can
- * recover a received signal's `resourceKey` extractor from its id. Rebuilds
- * when plugins are dynamically loaded or unloaded.
- */
-function useSignalRegistry(): Map<string, Signal<unknown>> {
-  const [map, setMap] = useState<Map<string, Signal<unknown>>>(() =>
-    buildSignalRegistry(),
-  );
-
-  useEffect(() => {
-    return pluginRegistry.subscribe(() => {
-      setMap(buildSignalRegistry());
-    });
-  }, []);
-
-  return map;
-}
-
-function buildSignalRegistry(): Map<string, Signal<unknown>> {
-  const map = new Map<string, Signal<unknown>>();
-  for (const plugin of pluginRegistry.getPlugins()) {
-    for (const signal of plugin.signals ?? []) {
-      map.set(signal.id, signal);
-    }
-    for (const signal of plugin.foreignSignals ?? []) {
-      // Only fill from a foreign declaration when the owning plugin did not
-      // already register a (canonical) def - never overwrite it.
-      if (!map.has(signal.id)) map.set(signal.id, signal);
-    }
-  }
-  return map;
 }
 
 /**

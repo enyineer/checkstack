@@ -8,12 +8,14 @@
  */
 import { z } from "zod";
 import { extractErrorMessage } from "@checkstack/common";
-import type {
-  ConfigService,
-  Logger,
-  Migration,
-} from "@checkstack/backend-api";
+import { Versioned } from "@checkstack/common";
+import type { ConfigService, Logger } from "@checkstack/backend-api";
 import type { IntegrationProviderRegistry } from "./provider-registry";
+import type {
+  IntegrationProvider,
+  TypedProviderConnection,
+} from "./provider-types";
+import { parseConnectionConfig } from "./define-provider";
 import type {
   ProviderConnection,
   ProviderConnectionRedacted,
@@ -44,7 +46,20 @@ const ConnectionIndexSchema = z.object({
   connectionIds: z.array(z.string()),
 });
 
+// Every provider's connection schema is an object; the store handles the
+// stored config generically as a record (secret extraction / inflation).
+const ConnectionConfigRecordSchema = z.record(z.string(), z.unknown());
+
 const CONNECTION_STORAGE_VERSION = 1;
+
+const connectionMetadataConfig = new Versioned({
+  version: CONNECTION_STORAGE_VERSION,
+  schema: ConnectionMetadataSchema,
+});
+const connectionIndexConfig = new Versioned({
+  version: CONNECTION_STORAGE_VERSION,
+  schema: ConnectionIndexSchema,
+});
 
 /**
  * Configuration key for a single connection's config.
@@ -76,6 +91,14 @@ function getConnectionIndexKey(providerId: string): string {
   return `integration_connection_index_${sanitizedProvider}`;
 }
 
+/** Thrown by the store when a connection id does not resolve. */
+export class ConnectionNotFoundError extends Error {
+  constructor(connectionId: string) {
+    super(`Connection not found: ${connectionId}`);
+    this.name = "ConnectionNotFoundError";
+  }
+}
+
 export interface ConnectionStore {
   /** List all connections for a provider (secrets redacted) */
   listConnections(providerId: string): Promise<ProviderConnectionRedacted[]>;
@@ -85,10 +108,31 @@ export interface ConnectionStore {
     connectionId: string
   ): Promise<ProviderConnectionRedacted | undefined>;
 
-  /** Get a connection with full credentials (internal use only) */
+  /**
+   * Get a connection with full credentials as a generic record (platform
+   * use: masking, secret reporting). Provider plugins use
+   * {@link ConnectionStore.getConnectionForProvider} instead, which types and
+   * parses the config through the provider's schema.
+   */
   getConnectionWithCredentials(
     connectionId: string
   ): Promise<ProviderConnection | undefined>;
+
+  /**
+   * Get a connection of `provider` with full credentials, its config parsed
+   * through the provider's own versioned connection schema (the type is
+   * inferred from `provider.config`). `undefined` when the id does not resolve
+   * to a connection of this provider. Throws when `provider` was never
+   * registered or the stored config no longer matches its schema.
+   *
+   * Resolves through `getConnectionWithCredentials` on the same object, so a
+   * wrapper that intercepts that method (the automation run's secret masking)
+   * also sees these reads. Call it as a method, never detached.
+   */
+  getConnectionForProvider<TConnection>(params: {
+    provider: IntegrationProvider<TConnection>;
+    connectionId: string;
+  }): Promise<TypedProviderConnection<TConnection> | undefined>;
 
   /** Create a new connection */
   createConnection(params: {
@@ -132,7 +176,20 @@ interface ConnectionStoreDeps {
 export type ConnectionStoreWithMigration = ConnectionStore & {
   /** Consolidate legacy inline credentials onto the secrets platform. */
   runCredentialMigration(): Promise<void>;
+  /**
+   * Every connection with its RAW stored config (secret templates intact,
+   * never resolved). Internal: used to report `${{ secrets.NAME }}`
+   * references to the secrets platform. Not on the public interface.
+   */
+  listRawConnectionConfigs(): Promise<RawConnectionConfig[]>;
 };
+
+export interface RawConnectionConfig {
+  id: string;
+  providerId: string;
+  name: string;
+  config: Record<string, unknown>;
+}
 
 export function createConnectionStore(
   deps: ConnectionStoreDeps
@@ -147,11 +204,7 @@ export function createConnectionStore(
    */
   async function getConnectionIndex(providerId: string): Promise<string[]> {
     const key = getConnectionIndexKey(providerId);
-    const data = await configService.get(
-      key,
-      ConnectionIndexSchema,
-      CONNECTION_STORAGE_VERSION
-    );
+    const data = await configService.get({ id: key, config: connectionIndexConfig });
     return data?.connectionIds ?? [];
   }
 
@@ -163,12 +216,11 @@ export function createConnectionStore(
     connectionIds: string[]
   ): Promise<void> {
     const key = getConnectionIndexKey(providerId);
-    await configService.set(
-      key,
-      ConnectionIndexSchema,
-      CONNECTION_STORAGE_VERSION,
-      { connectionIds }
-    );
+    await configService.set({
+      id: key,
+      config: connectionIndexConfig,
+      data: { connectionIds },
+    });
   }
 
   /**
@@ -179,11 +231,7 @@ export function createConnectionStore(
     connectionId: string
   ): Promise<z.infer<typeof ConnectionMetadataSchema> | undefined> {
     const key = getConnectionMetadataKey(providerId, connectionId);
-    return configService.get(
-      key,
-      ConnectionMetadataSchema,
-      CONNECTION_STORAGE_VERSION
-    );
+    return configService.get({ id: key, config: connectionMetadataConfig });
   }
 
   /**
@@ -195,12 +243,11 @@ export function createConnectionStore(
     metadata: z.infer<typeof ConnectionMetadataSchema>
   ): Promise<void> {
     const key = getConnectionMetadataKey(providerId, connectionId);
-    await configService.set(
-      key,
-      ConnectionMetadataSchema,
-      CONNECTION_STORAGE_VERSION,
-      metadata
-    );
+    await configService.set({
+      id: key,
+      config: connectionMetadataConfig,
+      data: metadata,
+    });
   }
 
   /**
@@ -211,18 +258,13 @@ export function createConnectionStore(
     connectionId: string
   ): Promise<Record<string, unknown> | undefined> {
     const provider = providerRegistry.getProvider(providerId);
-    if (!provider?.connectionSchema) return undefined;
+    if (!provider?.config) return undefined;
 
     const key = getConnectionConfigKey(providerId, connectionId);
-    const config = await configService.get(
-      key,
-      provider.connectionSchema.schema,
-      provider.connectionSchema.version,
-      provider.connectionSchema.migrations as
-        | Migration<unknown, unknown>[]
-        | undefined
-    );
-    return config as Record<string, unknown> | undefined;
+    const config = await configService.get({ id: key, config: provider.config });
+    return config === undefined
+      ? undefined
+      : ConnectionConfigRecordSchema.parse(config);
   }
 
   /**
@@ -233,18 +275,13 @@ export function createConnectionStore(
     connectionId: string
   ): Promise<Record<string, unknown> | undefined> {
     const provider = providerRegistry.getProvider(providerId);
-    if (!provider?.connectionSchema) return undefined;
+    if (!provider?.config) return undefined;
 
     const key = getConnectionConfigKey(providerId, connectionId);
-    const config = await configService.getRedacted(
-      key,
-      provider.connectionSchema.schema,
-      provider.connectionSchema.version,
-      provider.connectionSchema.migrations as
-        | Migration<unknown, unknown>[]
-        | undefined
-    );
-    return config as Record<string, unknown> | undefined;
+    const config = await configService.getRedacted({ id: key, config: provider.config });
+    return config === undefined
+      ? undefined
+      : ConnectionConfigRecordSchema.parse(config);
   }
 
   /**
@@ -256,17 +293,12 @@ export function createConnectionStore(
     config: Record<string, unknown>
   ): Promise<void> {
     const provider = providerRegistry.getProvider(providerId);
-    if (!provider?.connectionSchema) {
+    if (!provider?.config) {
       throw new Error(`Provider ${providerId} has no connectionSchema`);
     }
 
     const key = getConnectionConfigKey(providerId, connectionId);
-    await configService.set(
-      key,
-      provider.connectionSchema.schema,
-      provider.connectionSchema.version,
-      config
-    );
+    await configService.set({ id: key, config: provider.config, data: config });
   }
 
   /**
@@ -287,12 +319,12 @@ export function createConnectionStore(
     previousConfig?: Record<string, unknown>
   ): Promise<void> {
     const provider = providerRegistry.getProvider(providerId);
-    if (credentials && provider?.connectionSchema) {
+    if (credentials && provider?.config) {
       const { config: rewritten } = await extractInlineCredentials({
         providerId,
         connectionId,
         config,
-        schema: provider.connectionSchema.schema,
+        schema: provider.config.schema,
         internalSecrets: credentials.internalSecrets,
       });
       await setConnectionConfig(providerId, connectionId, rewritten);
@@ -352,17 +384,17 @@ export function createConnectionStore(
     }
 
     const configKey = getConnectionConfigKey(providerId, connectionId);
-    await configService.delete(configKey);
+    await configService.delete({ id: configKey });
 
     const metaKey = getConnectionMetadataKey(providerId, connectionId);
-    await configService.delete(metaKey);
+    await configService.delete({ id: metaKey });
   }
 
   return {
     async listConnections(providerId) {
       // Validate provider exists and has connectionSchema
       const provider = providerRegistry.getProvider(providerId);
-      if (!provider?.connectionSchema) {
+      if (!provider?.config) {
         return [];
       }
 
@@ -444,12 +476,12 @@ export function createConnectionStore(
       // raw config is used as-is.
       const provider = providerRegistry.getProvider(providerId);
       let resolvedConfig = config;
-      if (credentials && provider?.connectionSchema) {
+      if (credentials && provider?.config) {
         const inflated = await inflateConnectionCredentials({
           providerId,
           connectionId,
           config,
-          schema: provider.connectionSchema.schema,
+          schema: provider.config.schema,
           deps: credentials,
         });
         resolvedConfig = inflated.config;
@@ -462,6 +494,28 @@ export function createConnectionStore(
         config: resolvedConfig,
         createdAt: metadata.createdAt,
         updatedAt: metadata.updatedAt,
+      };
+    },
+
+    async getConnectionForProvider({ provider, connectionId }) {
+      const registered = providerRegistry.getProviderByDefinition(provider);
+      if (!registered || !provider.config) {
+        throw new Error(
+          `Integration provider "${provider.id}" is not registered with a connection schema; pass the same definition object you registered.`
+        );
+      }
+      // Through `this` (not the closure) so a proxy over the store sees it.
+      const connection = await this.getConnectionWithCredentials(connectionId);
+      if (!connection || connection.providerId !== registered.qualifiedId) {
+        return;
+      }
+      return {
+        ...connection,
+        config: parseConnectionConfig({
+          config: provider.config,
+          raw: connection.config,
+          providerId: registered.qualifiedId,
+        }),
       };
     },
 
@@ -504,7 +558,7 @@ export function createConnectionStore(
         (await this.findConnectionProvider(connectionId));
 
       if (!providerId) {
-        throw new Error(`Connection not found: ${connectionId}`);
+        throw new ConnectionNotFoundError(connectionId);
       }
 
       const metadata = await getConnectionMetadata(providerId, connectionId);
@@ -514,7 +568,7 @@ export function createConnectionStore(
       );
 
       if (!metadata || !existingConfig) {
-        throw new Error(`Connection not found: ${connectionId}`);
+        throw new ConnectionNotFoundError(connectionId);
       }
 
       const updatedMetadata = {
@@ -577,7 +631,7 @@ export function createConnectionStore(
 
       // Iterate through providers that have connectionSchema
       for (const provider of providerRegistry.getProviders()) {
-        if (!provider.connectionSchema) continue;
+        if (!provider.config) continue;
 
         const connectionIds = await getConnectionIndex(provider.qualifiedId);
         if (connectionIds.includes(connectionId)) {
@@ -592,6 +646,27 @@ export function createConnectionStore(
     // Not part of the public ConnectionStore interface (so callers are
     // unchanged) — invoked once from afterPluginsReady to consolidate any
     // legacy inline credentials onto the secrets platform.
+    async listRawConnectionConfigs() {
+      const out: RawConnectionConfig[] = [];
+      for (const provider of providerRegistry.getProviders()) {
+        const ids = await getConnectionIndex(provider.qualifiedId);
+        for (const connectionId of ids) {
+          const [metadata, config] = await Promise.all([
+            getConnectionMetadata(provider.qualifiedId, connectionId),
+            getConnectionConfigRaw(provider.qualifiedId, connectionId),
+          ]);
+          if (!metadata || !config) continue;
+          out.push({
+            id: connectionId,
+            providerId: provider.qualifiedId,
+            name: metadata.name,
+            config,
+          });
+        }
+      }
+      return out;
+    },
+
     async runCredentialMigration() {
       if (!credentials) return;
       await migrateConnectionCredentials({
@@ -602,7 +677,7 @@ export function createConnectionStore(
         loadConnections: async () => {
           const out: ConnectionForMigration[] = [];
           for (const provider of providerRegistry.getProviders()) {
-            if (!provider.connectionSchema) continue;
+            if (!provider.config) continue;
             const ids = await getConnectionIndex(provider.qualifiedId);
             for (const connectionId of ids) {
               const config = await getConnectionConfigRaw(
@@ -613,8 +688,8 @@ export function createConnectionStore(
               out.push({
                 providerId: provider.qualifiedId,
                 connectionId,
-                schema: provider.connectionSchema.schema,
-                schemaVersion: provider.connectionSchema.version,
+                schema: provider.config.schema,
+                schemaVersion: provider.config.version,
                 config,
               });
             }

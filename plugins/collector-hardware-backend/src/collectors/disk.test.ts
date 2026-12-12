@@ -115,7 +115,7 @@ describe("DiskCollector", () => {
       const collector = new DiskCollector();
 
       expect(collector.id).toBe("disk");
-      expect(collector.displayName).toBe("Disk Metrics");
+      expect(collector.label).toBe("Disk metrics");
       expect(collector.supportedPlugins).toHaveLength(1);
     });
   });

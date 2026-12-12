@@ -34,7 +34,8 @@ Strings sort locale-aware and case-insensitively (so `item 2` precedes `item 10`
 ## Basic usage
 
 ```tsx
-import { DataTable, type DataTableColumn } from "@checkstack/ui";
+import { DataTable, StatusBadge, type DataTableColumn } from "@checkstack/ui";
+import { healthStatusToKind } from "@checkstack/healthcheck-common";
 
 const columns: DataTableColumn<System>[] = [
   {
@@ -47,7 +48,7 @@ const columns: DataTableColumn<System>[] = [
   {
     id: "status",
     header: "Status",
-    cell: (s) => <HealthBadge status={s.status} />,
+    cell: (s) => <StatusBadge status={healthStatusToKind({ status: s.status })} />,
     sortValue: (s) => s.status,
   },
 ];
@@ -97,11 +98,32 @@ Pass `renderMobileCard` to swap to a stacked card layout below the `sm` breakpoi
   renderMobileCard={(s) => (
     <Card className="p-3">
       <p className="font-medium">{s.name}</p>
-      <HealthBadge status={s.status} />
+      <StatusBadge status={healthStatusToKind({ status: s.status })} />
     </Card>
   )}
 />
 ```
+
+## Sideways scrolling
+
+Every table (`Table`, so `DataTable` too) scrolls sideways inside a `TableScroller` when it is wider than its column. You do not wire anything up. It keeps one page scroll and makes the sideways scroll reachable on a long table:
+
+- The horizontal scrollbar sticks to the bottom of the screen while the table's own bottom is off-screen, so a mouse user does not have to scroll to the end of the table first. Once the table ends, the scrollbar sits right under it.
+- The scroll area is a named, focusable region while it overflows, so keyboard users scroll it with the arrow keys.
+- A solid edge line shows that more columns are hidden to the left or right.
+
+Name the region with `scrollLabel` on `Table`. Wrap a raw `<table>` (for example rendered markdown) in `TableScroller` yourself:
+
+```tsx
+import { TableScroller } from "@checkstack/ui";
+
+<TableScroller label="Error codes">
+  <table className="w-full text-sm">...</table>
+</TableScroller>
+```
+
+> [!WARNING]
+> Do not put a table inside a wrapper with `overflow-hidden` or `overflow-x-auto`: it traps the sticky scrollbar. Use `overflow-clip` for rounded corners. Development builds log a warning naming the wrapper, and `scripts/table-scroller.test.ts` fails on a raw `<table>` without `TableScroller` or a table in an `overflow-x-auto` wrapper.
 
 ## Row actions
 
@@ -200,13 +222,13 @@ Do NOT pre-filter `data` yourself and hand the table the survivors. `emptyState`
   label: "Status",
   kind: "pills",
   options: [
-    { value: "healthy", label: "Healthy", tone: "ok" },
+    { value: "healthy", label: STATUS_WORD.up, tone: "ok" },
     { value: "failing", label: "Failing", tone: "down" },
   ],
 }
 ```
 
-Reserve `tone` for a dimension that genuinely IS a status. On a health surface green and red are the product's vocabulary, and a selected "Failing" that looks identical to a selected "Healthy" throws that away. Leave it unset for everything else - a neutral selected state is right for "enabled/disabled", and colouring those dilutes the tones that mean something. Tone is presentation only; it never affects matching.
+Reserve `tone` for a dimension that genuinely IS a status. On a health surface green and red are the product's vocabulary, and a selected "Failing" that looks identical to a selected "Up" throws that away. Leave it unset for everything else - a neutral selected state is right for "enabled/disabled", and colouring those dilutes the tones that mean something. Tone is presentation only; it never affects matching.
 
 ### Disabling a facet
 

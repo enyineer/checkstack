@@ -23,19 +23,25 @@
       "path": "../frontend-api"
     },
     {
-      "path": "../healthcheck-frontend"
+      "path": "../healthcheck-common"
     },
     {
       "path": "../logstream-common"
     },
     {
-      "path": "../signal-common"
+      "path": "../problems-common"
+    },
+    {
+      "path": "../problems-frontend"
     },
     {
       "path": "../telemetry-common"
     },
     {
       "path": "../telemetry-frontend"
+    },
+    {
+      "path": "../test-utils-frontend"
     },
     {
       "path": "../tracestream-common"

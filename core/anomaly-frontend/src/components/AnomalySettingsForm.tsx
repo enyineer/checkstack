@@ -7,12 +7,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@checkstack/ui";
-import type {
-  AnomalyDirection,
-  AnomalyFieldConfig,
-} from "@checkstack/anomaly-common";
+import type { AnomalyFieldConfig } from "@checkstack/anomaly-common";
 import { AnomalyFieldOverridesEditor } from "./AnomalyFieldOverridesEditor";
 import type { AnomalyFieldMeta } from "./useAnomalyFields";
+import type { FieldOverrideErrors } from "./settingsValidation.logic";
 
 export interface AnomalySettingsFormValues {
   enabled: boolean;
@@ -29,32 +27,34 @@ export interface AnomalySettingsFormProps {
   ) => void;
   availableFields: AnomalyFieldMeta[];
   isLocked?: boolean;
-  /** Copy variant — template defaults vs assignment overrides. */
+  /** Copy variant: the check's defaults vs one system's own settings. */
   variant: "template" | "assignment";
+  /** Per-field problems of the last save attempt. */
+  fieldErrors?: FieldOverrideErrors;
 }
 
 const COPY = {
   template: {
     enabledLabel: "Enable anomaly detection by default",
     enabledDescription:
-      "Run background analysis to detect deviations from expected behavior across all systems using this template.",
-    fieldOverridesTitle: "Field-level defaults",
+      "Watch every system this check runs on for results that differ from their usual behavior.",
+    fieldOverridesTitle: "Per-metric settings",
     fieldOverridesDescription:
-      "Tune anomaly detection for specific metrics. Each field uses the plugin's tuned defaults until you override it here.",
+      "Tune anomaly detection for specific metrics. Each metric uses its recommended settings until you change it here.",
     notifyLabel: "Send notifications on confirmed anomalies",
     notifyDescription:
-      "Page the assigned subscribers when an anomaly transitions to confirmed.",
+      "Notify the followers of the system when an anomaly transitions to confirmed.",
   },
   assignment: {
-    enabledLabel: "Enable assignment exceptions",
+    enabledLabel: "Use different settings on this system",
     enabledDescription:
-      "Run background analysis for this specific system assignment.",
-    fieldOverridesTitle: "Field-level overrides",
+      "Watch this check's results on this one system with its own settings.",
+    fieldOverridesTitle: "Per-metric settings on this system",
     fieldOverridesDescription:
-      "Override anomaly settings for specific metrics on this system. Other systems using the same template are unaffected.",
+      "Change anomaly settings for specific metrics on this system only. Other systems that run this check are unaffected.",
     notifyLabel: "Send notifications on confirmed anomalies",
     notifyDescription:
-      "Page the assigned subscribers for this system when an anomaly transitions to confirmed.",
+      "Notify the followers of this system when an anomaly transitions to confirmed.",
   },
 } as const;
 
@@ -72,38 +72,24 @@ export function AnomalySettingsForm({
   availableFields,
   isLocked,
   variant,
+  fieldErrors,
 }: AnomalySettingsFormProps) {
   const copy = COPY[variant];
   const { enabled, baselineWindow, notify, fieldOverrides } = values;
 
-  const handleFieldOverrideChange = (
+  const handleFieldChange = (
     field: string,
-    key: keyof AnomalyFieldConfig,
-    value: number | boolean | AnomalyDirection | undefined,
+    override: AnomalyFieldConfig | undefined,
   ) => {
     const next = { ...fieldOverrides };
-    next[field] = { ...next[field], [key]: value };
-    onChange("fieldOverrides", next);
-  };
-
-  const handleFieldPatch = (
-    field: string,
-    patch: Partial<AnomalyFieldConfig>,
-  ) => {
-    const next = { ...fieldOverrides };
-    next[field] = { ...next[field], ...patch };
-    onChange("fieldOverrides", next);
-  };
-
-  const handleFieldReset = (field: string) => {
-    const next = { ...fieldOverrides };
-    delete next[field];
+    if (override === undefined) delete next[field];
+    else next[field] = override;
     onChange("fieldOverrides", next);
   };
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between rounded-[var(--d-card-r)] border border-border/70 bg-gradient-to-b from-surface-2 to-surface p-[var(--d-pad)] shadow-[0_1px_2px_hsl(var(--foreground)/0.04)]">
+      <div className="flex items-center justify-between rounded-lg border border-border/70 bg-card p-[var(--d-pad)]">
         <div className="space-y-0.5">
           <Label className="text-base font-medium">{copy.enabledLabel}</Label>
           <div className="text-sm text-muted-foreground">
@@ -115,6 +101,7 @@ export function AnomalySettingsForm({
             {enabled ? "Enabled" : "Disabled"}
           </span>
           <Toggle
+            aria-label={copy.enabledLabel}
             checked={enabled}
             onCheckedChange={(val) => onChange("enabled", val)}
             disabled={isLocked}
@@ -122,7 +109,7 @@ export function AnomalySettingsForm({
         </div>
       </div>
 
-      <div className="grid gap-6 md:grid-cols-2 rounded-[var(--d-card-r)] border border-border/70 bg-gradient-to-b from-surface-2 to-surface p-[var(--d-pad)] shadow-[0_1px_2px_hsl(var(--foreground)/0.04)]">
+      <div className="grid gap-6 md:grid-cols-2 rounded-lg border border-border/70 bg-card p-[var(--d-pad)]">
         <div className="space-y-2">
           <Label htmlFor="baselineWindow" className="text-sm font-medium">
             Baseline window
@@ -158,6 +145,7 @@ export function AnomalySettingsForm({
             </div>
           </div>
           <Toggle
+            aria-label={copy.notifyLabel}
             checked={notify}
             onCheckedChange={(val) => onChange("notify", val)}
             disabled={!enabled || isLocked}
@@ -170,9 +158,8 @@ export function AnomalySettingsForm({
         description={copy.fieldOverridesDescription}
         availableFields={availableFields}
         fieldOverrides={fieldOverrides}
-        onChange={handleFieldOverrideChange}
-        onPatchField={handleFieldPatch}
-        onResetField={handleFieldReset}
+        onFieldChange={handleFieldChange}
+        fieldErrors={fieldErrors}
         parentEnabled={enabled}
         isLocked={isLocked}
       />

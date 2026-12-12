@@ -8,8 +8,9 @@
  * so we don't need to set up a template runtime here.
  */
 import { describe, it, expect, beforeEach } from "bun:test";
+import { toJsonSchema } from "@checkstack/backend-api";
 import type { Logger, RpcClient } from "@checkstack/backend-api";
-import { createMockLogger } from "@checkstack/test-utils-backend";
+import { createMockLogger, createMockRpcClient } from "@checkstack/test-utils-backend";
 
 import {
   createWebhookSendAction,
@@ -90,7 +91,7 @@ const ctxBase = {
   getService: async <T,>(): Promise<T> => {
     throw new Error("not used");
   },
-  rpcClient: { forPlugin: () => ({}) } as unknown as RpcClient,
+  rpcClient: createMockRpcClient(),
 };
 
 const baseConfig = {
@@ -410,5 +411,84 @@ describe("webhook.send SSRF guard", () => {
     expect(new Headers(fetchFixture.calls[1]!.init.headers).get("authorization")).toBeNull();
     // The 307 replays the method + body.
     expect(fetchFixture.calls[1]!.init.method).toBe("POST");
+  });
+});
+
+
+/**
+ * The fields of an action's served config JSON Schema that carry no `x-help`
+ * with a summary. The form and AI agents both read the served schema.
+ */
+function fieldsWithoutHelp({
+  schema,
+  fields,
+}: {
+  schema: unknown;
+  fields: string[];
+}): string[] {
+  const json = toJsonSchema(schema as never) as {
+    properties: Record<string, Record<string, unknown>>;
+  };
+  return fields.filter((field) => {
+    const help = json.properties[field]?.["x-help"] as
+      | { summary?: unknown }
+      | undefined;
+    return typeof help?.summary !== "string" || help.summary.length === 0;
+  });
+}
+
+describe("webhook actions config field help", () => {
+  it("serves x-help in the config JSON Schema for fields that need explaining", () => {
+    const cases = [
+      { schema: webhookSendAction.config.schema, fields: ["url", "contentType", "authType", "bearerToken", "customHeaders", "body", "timeout", "retryOnStatus"] },
+    ];
+    for (const { schema, fields } of cases) {
+      expect(fieldsWithoutHelp({ schema, fields })).toEqual([]);
+    }
+  });
+});
+
+describe("webhook.send delivery health", () => {
+  function recordingAction() {
+    const observed: Array<{ url: string; ok: boolean; status: number | null; secrets: unknown[] }> = [];
+    const action = createWebhookSendAction({
+      lookupFn: publicLookup,
+      fetchImpl: stubbedFetch,
+      deliveryHealth: {
+        observe: async ({ url, outcome, secrets, automationId, runId }) => {
+          expect(automationId).toBe("auto-1");
+          expect(runId).toBe("run-1");
+          observed.push({ url, ok: outcome.ok, status: outcome.status, secrets: [...secrets] });
+        },
+      },
+    });
+    return { action, observed };
+  }
+
+  it("reports every outcome: success, non-2xx, retryable status and network error", async () => {
+    const { action, observed } = recordingAction();
+    fetchFixture = setupFetchSequence([
+      { status: 200, raw: "ok" },
+      { status: 500, raw: "boom" },
+      { status: 503, raw: "later" },
+      { throws: new Error("ECONNREFUSED 127.0.0.1") },
+    ]);
+    const config = {
+      ...baseConfig,
+      authType: "bearer" as const,
+      bearerToken: "tok",
+      retryOnStatus: [503],
+    };
+    for (let i = 0; i < 4; i++) {
+      await action.execute({ ...ctxBase, consumedArtifacts: {}, config });
+    }
+    expect(observed.map(({ ok, status }) => ({ ok, status }))).toEqual([
+      { ok: true, status: 200 },
+      { ok: false, status: 500 },
+      { ok: false, status: 503 },
+      { ok: false, status: null },
+    ]);
+    expect(observed[0]!.secrets).toContain("tok");
+    expect(observed[0]!.url).toBe(baseConfig.url);
   });
 });

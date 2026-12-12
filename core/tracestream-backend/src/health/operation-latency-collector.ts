@@ -1,3 +1,4 @@
+import { defineCollectorResult } from "@checkstack/common";
 /**
  * `operation-latency` collector: assert on ONE service/operation's latency +
  * error profile within a window - e.g. `p95Ms > 500` for a slow endpoint, or
@@ -10,6 +11,7 @@
  * (transport failure); a zero-span window is a metric assertions decide on.
  */
 
+import { field } from "@checkstack/common";
 import {
   Versioned,
   z,
@@ -19,7 +21,6 @@ import {
   mergeAverage,
   mergeMinMax,
   configString,
-  configNumber,
   type HealthCheckRunForAggregation,
   type CollectorResult,
   type CollectorStrategy,
@@ -33,12 +34,15 @@ import {
   MIN_WINDOW_SECONDS,
 } from "@checkstack/healthcheck-common";
 import {
-  pluginMetadata,
   TRACESTREAM_SERVICE_OPTIONS_RESOLVER,
   TRACESTREAM_OPERATION_OPTIONS_RESOLVER,
 } from "@checkstack/tracestream-common";
-import type { TraceStreamHealthClient } from "./strategy";
+import {
+  tracestreamTransportPlugin,
+  type TraceStreamHealthClient,
+} from "./strategy";
 import { buildOperationLatency } from "./window";
+
 
 export const OPERATION_LATENCY_COLLECTOR_ID = "operation-latency";
 
@@ -48,34 +52,43 @@ export const OPERATION_LATENCY_COLLECTOR_ID = "operation-latency";
 
 const operationLatencyConfigSchema = z.object({
   serviceName: configString({
-    "x-options-resolver": TRACESTREAM_SERVICE_OPTIONS_RESOLVER,
+    "x-options-resolver": TRACESTREAM_SERVICE_OPTIONS_RESOLVER.id,
   })
     .min(1)
+    .max(256)
     .describe(
       "The service to evaluate. Select the trace stream under General first - " +
         "this list offers that stream's discovered services (empty until the " +
         "stream has received spans).",
     ),
   spanName: configString({
-    "x-options-resolver": TRACESTREAM_OPERATION_OPTIONS_RESOLVER,
+    "x-options-resolver": TRACESTREAM_OPERATION_OPTIONS_RESOLVER.id,
     // The operation picker reads `serviceName` from the SAME form; the editor
     // only re-fetches a picker's options when a field in `x-depends-on` changes.
     // Without this the fetch runs once at mount (serviceName still empty) and the
     // picker stays permanently at "No options available".
     "x-depends-on": ["serviceName"],
   })
+    .max(1024)
     .optional()
     .describe(
       "Optional operation (span name) to narrow to. Leave empty to aggregate " +
         "every operation of the selected service.",
     ),
-  windowSeconds: configNumber({})
+  // Stored in seconds (unchanged); edited as a duration. The 1m minimum is
+  // MIN_WINDOW_SECONDS and the 24h maximum the window cap.
+  windowSeconds: field
+    .duration({
+      label: "Window",
+      description:
+        "Window to evaluate, in seconds (floored to whole minutes; min 60). Defaults to the check interval.",
+      storedAs: "s",
+      presets: ["5m", "15m", "1h", "24h"],
+      min: "1m",
+      max: "24h",
+    })
     .int()
-    .min(MIN_WINDOW_SECONDS)
-    .optional()
-    .describe(
-      "Window to evaluate, in seconds (floored to whole minutes; min 60). Defaults to the check interval.",
-    ),
+    .optional(),
 });
 
 export type OperationLatencyConfig = z.infer<
@@ -202,25 +215,51 @@ export type OperationLatencyAggregatedResult = InferAggregatedResult<
 // COLLECTOR
 // ============================================================================
 
+/** What this result means to a user: assertable fields, default rules. */
+export const operationLatencyResultContract = defineCollectorResult({
+  schema: operationLatencyResultSchema,
+  assertable: {
+    p95Ms: { label: "Latency (p95)", kind: "duration", unit: "ms" },
+    avgMs: { label: "Average latency", kind: "duration", unit: "ms" },
+    maxMs: { label: "Maximum latency", kind: "duration", unit: "ms" },
+    spanCount: { label: "Spans", kind: "number" },
+    errorCount: { label: "Error spans", kind: "number" },
+    errorRate: { label: "Error rate", kind: "percent" },
+  },
+});
+
 export class OperationLatencyCollector
   implements
     CollectorStrategy<
       TraceStreamHealthClient,
       OperationLatencyConfig,
       OperationLatencyResultShape,
-      OperationLatencyAggregatedResult
+      typeof operationLatencyAggregatedFields
     >
 {
   id = OPERATION_LATENCY_COLLECTOR_ID;
-  displayName = "Operation Latency";
+  label = "Operation latency";
   description =
-    "Windowed p95/avg latency + error rate for one service/operation (assertable)";
+    "Windowed p95/avg latency + error rate for one service/operation";
 
-  supportedPlugins = [pluginMetadata];
+  supportedPlugins = [tracestreamTransportPlugin];
   allowMultiple = true;
+
+  /** This instance's name in a run (see `CollectorStrategy.describeInstance`). */
+  describeInstance({
+    config,
+  }: {
+    config: OperationLatencyConfig | undefined;
+    result: OperationLatencyResultShape | undefined;
+  }): string | undefined {
+    if (!config) return undefined;
+    const operation = [config.serviceName, config.spanName].filter(Boolean).join(" ");
+    return operation ? `${operation} latency` : undefined;
+  }
 
   config = new Versioned({ version: 1, schema: operationLatencyConfigSchema });
   result = new Versioned({ version: 1, schema: operationLatencyResultSchema });
+  resultContract = operationLatencyResultContract;
   aggregatedResult = new VersionedAggregated({
     version: 1,
     fields: operationLatencyAggregatedFields,

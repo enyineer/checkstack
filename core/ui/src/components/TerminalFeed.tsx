@@ -23,23 +23,23 @@ interface TerminalFeedProps {
 const variantConfig = {
   success: {
     symbol: "✓",
-    textClass: "text-emerald-400",
+    textClass: "text-status-up-text",
   },
   warning: {
-    symbol: "⚠",
-    textClass: "text-amber-400",
+    symbol: "!",
+    textClass: "text-status-degraded-text",
   },
   error: {
     symbol: "✗",
-    textClass: "text-red-400",
+    textClass: "text-status-down-text",
   },
   info: {
     symbol: "●",
-    textClass: "text-blue-400",
+    textClass: "text-muted-foreground",
   },
   default: {
     symbol: "→",
-    textClass: "text-gray-400",
+    textClass: "text-muted-foreground",
   },
 };
 
@@ -75,21 +75,17 @@ export const TerminalFeed: React.FC<TerminalFeedProps> = ({
   return (
     <div
       className={cn(
-        "rounded-lg overflow-hidden border border-border/50 @container",
-        "bg-[#0d1117] shadow-xl",
+        // Porcelain: a flat inset well that follows the light/dark theme, no
+        // faux-window chrome or drop shadow.
+        "rounded-lg overflow-hidden border border-border @container",
+        "bg-surface-inset text-foreground",
         className
       )}
     >
       {/* Terminal header */}
-      <div className="flex items-center gap-2 px-4 py-2 bg-[#161b22] border-b border-border/30">
-        {/* Window controls */}
-        <div className="flex shrink-0 items-center gap-1.5">
-          <div className="w-3 h-3 rounded-full bg-red-500/80" />
-          <div className="w-3 h-3 rounded-full bg-yellow-500/80" />
-          <div className="w-3 h-3 rounded-full bg-green-500/80" />
-        </div>
+      <div className="flex items-center gap-2 px-4 py-2 bg-surface border-b border-border">
         {/* Title */}
-        <span className="ml-2 min-w-0 truncate text-xs text-gray-400 font-mono" title={title}>
+        <span className="min-w-0 truncate text-xs text-muted-foreground font-mono" title={title}>
           $ {title}
         </span>
       </div>
@@ -103,7 +99,7 @@ export const TerminalFeed: React.FC<TerminalFeedProps> = ({
         onMouseLeave={() => setIsHovering(false)}
       >
         {displayEntries.length === 0 ? (
-          <div className={cn("text-gray-500", !isLowPower && "animate-pulse")}>
+          <div className={cn("text-muted-foreground", !isLowPower && "animate-pulse")}>
             Waiting for events...
           </div>
         ) : (
@@ -115,7 +111,7 @@ export const TerminalFeed: React.FC<TerminalFeedProps> = ({
                 className="flex flex-wrap items-start gap-x-2 group"
               >
                 {/* Timestamp */}
-                <span className="text-gray-500 flex-shrink-0">
+                <span className="text-muted-foreground flex-shrink-0">
                   [{formatTime(entry.timestamp)}]
                 </span>
                 {/* Status symbol */}
@@ -123,12 +119,12 @@ export const TerminalFeed: React.FC<TerminalFeedProps> = ({
                   {config.symbol}
                 </span>
                 {/* Content - allows wrapping */}
-                <span className="text-gray-300 break-words">
+                <span className="text-foreground break-words">
                   {entry.content}
                 </span>
                 {/* Optional suffix (e.g., response time) */}
                 {entry.suffix && (
-                  <span className="text-gray-500 text-xs flex-shrink-0 ml-auto">
+                  <span className="text-muted-foreground text-xs flex-shrink-0 ml-auto">
                     {entry.suffix}
                   </span>
                 )}
@@ -139,9 +135,9 @@ export const TerminalFeed: React.FC<TerminalFeedProps> = ({
 
         {/* Blinking cursor - animation disabled in low power mode */}
         <div className="flex items-center gap-1 mt-2">
-          <span className="text-emerald-400">$</span>
+          <span className="text-muted-foreground">$</span>
           <span className={cn(
-            "w-2 h-4 bg-emerald-400",
+            "w-2 h-4 bg-foreground",
             !isLowPower && "animate-pulse"
           )} />
         </div>

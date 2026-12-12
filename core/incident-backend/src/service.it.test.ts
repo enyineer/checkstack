@@ -13,19 +13,23 @@
  * skipped in the default `bun test` run, matching the other *.it.test.ts here.
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "bun:test";
-import { drizzle } from "drizzle-orm/node-postgres";
-import { Pool } from "pg";
-import type {
-  AdvisoryLockService,
-  SafeDatabase,
-} from "@checkstack/backend-api";
+import { fileURLToPath } from "node:url";
+import { dirname, resolve } from "node:path";
+import {
+  isIntegrationEnabled,
+  withTestDb,
+  type TestDb,
+} from "@checkstack/test-utils-backend";
+import type { Pool } from "pg";
+import type { AdvisoryLockService } from "@checkstack/backend-api";
 import * as schema from "./schema";
 import { IncidentService } from "./service";
 
-const PG_URL =
-  process.env.CHECKSTACK_IT_PG_URL ??
-  "postgres://postgres:postgres@localhost:5432/postgres";
-const SCHEMA = "incident_it_removelink";
+const migrationsFolder = resolve(
+  dirname(fileURLToPath(import.meta.url)),
+  "..",
+  "drizzle",
+);
 
 // removeLink never touches the advisory lock, so a no-op faithful stub is all
 // the constructor needs (no cast).
@@ -34,7 +38,7 @@ const noopAdvisoryLock: AdvisoryLockService = {
   withXactLock: async ({ fn }) => fn(),
 };
 
-let admin: Pool;
+let testDb: TestDb<typeof schema>;
 let pool: Pool;
 let service: IncidentService;
 
@@ -43,8 +47,13 @@ async function insertLink(row: {
   incidentId: string;
   url: string;
 }): Promise<void> {
+  // The real schema's foreign key needs the parent incident.
   await pool.query(
-    `INSERT INTO "${SCHEMA}".incident_links (id, incident_id, url)
+    `INSERT INTO incidents (id, title) VALUES ($1, 'it') ON CONFLICT (id) DO NOTHING`,
+    [row.incidentId],
+  );
+  await pool.query(
+    `INSERT INTO incident_links (id, incident_id, url)
      VALUES ($1, $2, $3)`,
     [row.id, row.incidentId, row.url],
   );
@@ -52,49 +61,28 @@ async function insertLink(row: {
 
 async function linkExists(id: string): Promise<boolean> {
   const res = await pool.query(
-    `SELECT 1 FROM "${SCHEMA}".incident_links WHERE id = $1`,
+    `SELECT 1 FROM incident_links WHERE id = $1`,
     [id],
   );
   return res.rowCount === 1;
 }
 
-describe.skipIf(!process.env.CHECKSTACK_IT)(
+describe.skipIf(!isIntegrationEnabled())(
   "IncidentService.removeLink anti-spoof scoping (shared Postgres)",
   () => {
     beforeAll(async () => {
-      admin = new Pool({ connectionString: PG_URL });
-      await admin.query(`DROP SCHEMA IF EXISTS "${SCHEMA}" CASCADE`);
-      await admin.query(`CREATE SCHEMA "${SCHEMA}"`);
-      // Only the incident_links table is exercised; no FK to incidents so the
-      // DDL stays minimal and focused on the WHERE-clause behavior.
-      await admin.query(
-        `CREATE TABLE "${SCHEMA}".incident_links (
-          id text PRIMARY KEY,
-          incident_id text NOT NULL,
-          label text,
-          url text NOT NULL,
-          visibility text NOT NULL DEFAULT 'public',
-          created_at timestamp NOT NULL DEFAULT now()
-        )`,
-      );
-      pool = new Pool({
-        connectionString: PG_URL,
-        options: `-c search_path=${SCHEMA}`,
-      });
-      const db = drizzle(pool, {
-        schema,
-      }) as unknown as SafeDatabase<typeof schema>;
+      testDb = await withTestDb({ schema, migrationsFolder });
+      pool = testDb.pool;
+      const db = testDb.db;
       service = new IncidentService(db, noopAdvisoryLock);
     });
 
     afterAll(async () => {
-      await pool?.end();
-      await admin.query(`DROP SCHEMA IF EXISTS "${SCHEMA}" CASCADE`);
-      await admin.end();
+      await testDb?.dispose();
     });
 
     beforeEach(async () => {
-      await pool.query(`TRUNCATE "${SCHEMA}".incident_links`);
+      await pool.query(`TRUNCATE incident_links`);
     });
 
     it("removes the link and returns the incidentId when the pair matches", async () => {
@@ -143,7 +131,7 @@ describe.skipIf(!process.env.CHECKSTACK_IT)(
       expect(updated?.visibility).toBe("internal");
 
       const res = await pool.query(
-        `SELECT url, label, visibility FROM "${SCHEMA}".incident_links WHERE id = $1`,
+        `SELECT url, label, visibility FROM incident_links WHERE id = $1`,
         ["lnk-1"],
       );
       expect(res.rows[0]).toEqual({
@@ -167,7 +155,7 @@ describe.skipIf(!process.env.CHECKSTACK_IT)(
       ).toBeUndefined();
 
       const res = await pool.query(
-        `SELECT url FROM "${SCHEMA}".incident_links WHERE id = $1`,
+        `SELECT url FROM incident_links WHERE id = $1`,
         ["lnk-1"],
       );
       // The link is untouched.

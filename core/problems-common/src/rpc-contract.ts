@@ -1,0 +1,120 @@
+import { createClientDefinition, proc, ResourceIdSchema } from "@checkstack/common";
+import { z } from "zod";
+import {
+  ListProblemsInputSchema,
+  ProblemCountsSchema,
+  ProblemDetailSchema,
+  ProblemKindInfoSchema,
+  ProblemPageSchema,
+} from "./schemas";
+import { problemRetentionSettings } from "./retention-settings";
+import { pluginMetadata } from "./plugin-metadata";
+
+/**
+ * Reads are authorized PER KIND in the handler (each kind declares its own
+ * gate), so the procedures carry no access rule of their own and document the
+ * handler-enforced filter with `accessNote`.
+ */
+const PER_KIND_ACCESS_NOTE =
+  "Each problem is visible only when the caller passes its kind's read gate (for example read access on the problem's system for health problems, or the anomaly read rule AND system read for anomaly problems). The filter runs in the database before pagination, so totals count only readable problems.";
+
+export const problemsContract = {
+  listProblems: proc({
+    userType: "authenticated",
+    access: [],
+    accessNote: { summary: PER_KIND_ACCESS_NOTE },
+    docs: {
+      summary: "List problems, newest first",
+      description:
+        "Problems are durable records of one thing going wrong (a failing health check, an anomaly, a disconnected satellite). By default lists the open, recovering and flapping ones.",
+    },
+    ai: {
+      effect: "read",
+      description:
+        "List problems (things going wrong right now or recently): failing health checks, anomalies, breached SLOs, disconnected satellites and more. Default: open, recovering and flapping problems. Filter by state, kind (ids from {{tool:problems.listProblemKinds}}), systems (ids from {{tool:catalog.listSystems}}), environment and a since time for closed ones. Each row has the permalink href. A row with backfilled true already existed when Checkstack first saw it: call its openedAt \"first seen\", not when it started.",
+    },
+  })
+    .input(ListProblemsInputSchema)
+    .output(ProblemPageSchema),
+
+  getProblem: proc({
+    userType: "authenticated",
+    access: [],
+    accessNote: {
+      summary:
+        "Returns NOT_FOUND unless the caller passes the problem's kind read gate. Linked objects are shown only when the caller can also read them.",
+    },
+    docs: {
+      summary: "Get one problem with its evidence, timeline and links",
+      description:
+        "The permalink view: what was known when it opened and when it closed, the latest evidence, the timeline, flap information, earlier occurrences of the same key and linked objects (incidents).",
+    },
+    ai: {
+      effect: "read",
+      description:
+        "Get one problem by id: evidence at open and close, the timeline, how often it flapped, earlier occurrences and linked incidents. When backfilled is true, openedAt is when it was first seen (it started earlier). Find ids with {{tool:problems.listProblems}}.",
+    },
+  })
+    .input(z.object({ id: ResourceIdSchema.describe("The problem id.") }))
+    .output(ProblemDetailSchema),
+
+  getProblemCounts: proc({
+    userType: "authenticated",
+    access: [],
+    accessNote: { summary: PER_KIND_ACCESS_NOTE },
+    docs: { summary: "Count open, recovering and flapping problems" },
+    ai: {
+      effect: "read",
+      description:
+        "Count the problems that are not over (open, recovering, flapping), optionally for some systems and an environment. Use it to answer how many open problems there are without listing them.",
+    },
+  })
+    .route({ method: "POST" })
+    .input(
+      z.object({
+        systemIds: z.array(ResourceIdSchema).max(500).optional().describe("Only these systems."),
+        environmentId: ResourceIdSchema.nullable()
+          .optional()
+          .describe("An environment id (plus problems not tied to one), or null for only those."),
+      }),
+    )
+    .output(ProblemCountsSchema),
+
+  listProblemKinds: proc({
+    userType: "authenticated",
+    access: [],
+    docs: { summary: "List the kinds of problems this instance can raise" },
+    ai: {
+      effect: "read",
+      description:
+        "List the kinds of problems the installed plugins can raise on this instance (health check failing, anomaly, SLO breach, ...), with each kind's id, description and default recovery time.",
+    },
+  }).output(z.array(ProblemKindInfoSchema)),
+
+  listLinkedProblems: proc({
+    userType: "authenticated",
+    access: [],
+    accessNote: {
+      summary:
+        "Returns nothing unless the caller can read the linked object (the link type's own gate); each problem is then filtered by its kind's read gate.",
+    },
+    docs: { summary: "List problems linked to an object, such as an incident" },
+    ai: {
+      effect: "read",
+      description:
+        "List the problems linked to an object, for example the problems behind an incident (linkTypeId incident.incident and the incident id).",
+    },
+  })
+    .input(
+      z.object({
+        linkTypeId: ResourceIdSchema.describe("The link type, e.g. incident.incident."),
+        objectId: ResourceIdSchema.describe("The linked object's id."),
+      }),
+    )
+    .output(ProblemPageSchema),
+
+  // Retention get / update procedures come from `problemRetentionSettings`.
+  ...problemRetentionSettings.procedures,
+};
+
+export const ProblemsApi = createClientDefinition(problemsContract, pluginMetadata);

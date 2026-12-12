@@ -1,0 +1,310 @@
+import React from "react";
+import type { z } from "zod";
+import type { FormDefinition } from "@checkstack/common";
+import { countLabel } from "@checkstack/common";
+
+import { Button } from "../Button";
+import { cn, focusRing } from "../../utils";
+import type { JsonSchema } from "./types";
+import { FormBody, fieldDomId, type SharedFieldProps } from "./FormBody";
+import { useFormOptionsResolvers } from "./FormHost";
+import { layoutForm } from "./formLayout.logic";
+import { extractDefaults } from "./utils";
+import {
+  omitKeepExistingSecrets,
+  type FieldErrorMap,
+} from "./validation.logic";
+import { validateWithZod, visibleProblems } from "./schemaValidation.logic";
+import { errorSummary, isDirty, mergeProblems } from "./schemaForm.logic";
+
+export interface SchemaFormProps<
+  S extends z.ZodObject,
+> extends SharedFieldProps {
+  /** The form, declared once with `defineForm` in the owning `*-common`. */
+  form: FormDefinition<S>;
+  value: Record<string, unknown>;
+  onChange: (value: Record<string, unknown>) => void;
+  /**
+   * Called with the parsed value when it passes validation. Blank secrets
+   * kept from the stored value (`keepExistingSecretFields`) are omitted.
+   * Throwing keeps the form as is; show the reason with `serverErrors`.
+   */
+  onSubmit: (value: z.output<S>) => void | Promise<void>;
+  /**
+   * The value the form started from. "Unsaved changes" compares against it;
+   * defaults to the first `value` the form received.
+   */
+  initialValue?: Record<string, unknown>;
+  /** Reset to `initialValue`. Shown as "Discard" while there are changes. */
+  onDiscard?: () => void;
+  submitLabel?: string;
+  /** Field problems the server reported, by path. Always shown. */
+  serverErrors?: FieldErrorMap;
+  /** Secret fields stored on the server: blank keeps the stored secret. */
+  keepExistingSecretFields?: string[];
+  /**
+   * `sticky` keeps the save bar at the bottom of the scroll area (default);
+   * `none` renders no save bar (the caller saves on change).
+   */
+  saveBar?: "sticky" | "static" | "none";
+  /** Prefix of field DOM ids. Set it when a page shows two forms. */
+  idPrefix?: string;
+  /**
+   * A save the caller runs outside `onSubmit` (a mutation's `isPending`) is
+   * in flight: Save reads "Saving…" and is disabled, as for an awaited
+   * `onSubmit`.
+   */
+  saving?: boolean;
+  className?: string;
+}
+
+/**
+ * A complete form from one declaration (`defineForm`): sections, "More
+ * options", labelled fields and validation with the exact zod schema the
+ * server uses.
+ *
+ * Errors follow one rule: nothing shouts while you type. A malformed format
+ * (URL, email, regular expression) shows when you leave the field; every
+ * other problem appears on the first Save, as a summary on top (each line
+ * jumps to its field) and inline under each field, then follows your edits
+ * live. "More options" opens by itself when it holds an error. Save is never
+ * disabled (except while saving), so a click always explains what is missing.
+ *
+ * The save bar is a solid surface with no blur or animation, so it costs
+ * nothing on low-power devices.
+ */
+export function SchemaForm<S extends z.ZodObject>({
+  form,
+  value,
+  onChange,
+  onSubmit,
+  initialValue,
+  onDiscard,
+  submitLabel = "Save",
+  serverErrors,
+  keepExistingSecretFields,
+  saveBar = "sticky",
+  idPrefix = "field",
+  saving = false,
+  className,
+  optionsResolvers,
+  ...shared
+}: SchemaFormProps<S>): React.ReactElement {
+  const jsonSchema = React.useMemo(
+    () => form.toJsonSchema() as JsonSchema,
+    [form],
+  );
+  const resolvers = useFormOptionsResolvers(optionsResolvers);
+  const [submitted, setSubmitted] = React.useState(false);
+  const [submittingOwn, setSubmitting] = React.useState(false);
+  const submitting = submittingOwn || saving;
+  const [blurred, setBlurred] = React.useState<ReadonlySet<string>>(
+    () => new Set(),
+  );
+  const summaryRef = React.useRef<HTMLDivElement>(null);
+  const [baseline] = React.useState(() => initialValue ?? value);
+  // Defaults the form fills in are not changes.
+  const startValue = React.useMemo(
+    () => ({ ...extractDefaults(jsonSchema), ...(initialValue ?? baseline) }),
+    [jsonSchema, initialValue, baseline],
+  );
+
+  // Apply schema defaults once, like DynamicForm.
+  React.useEffect(() => {
+    const merged = { ...extractDefaults(jsonSchema), ...value };
+    if (JSON.stringify(merged) !== JSON.stringify(value)) onChange(merged);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs only when the form changes; including value/onChange would loop
+  }, [jsonSchema]);
+
+  const keep = keepExistingSecretFields ?? [];
+  // A kept secret may stay blank, so validate with those fields optional.
+  const validationSchema = React.useMemo(() => {
+    const base: z.ZodObject = form.schema;
+    if (keep.length === 0) return base;
+    const relaxed: Record<string, z.ZodType> = {};
+    for (const key of keep) {
+      const field = base.shape[key];
+      if (field) relaxed[key] = field.optional();
+    }
+    return base.extend(relaxed);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on the field list, not the array identity
+  }, [form, keep.join(" ")]);
+
+  const problems = React.useMemo(
+    () =>
+      validateWithZod({
+        schema: validationSchema,
+        jsonSchema,
+        value,
+        keepExistingSecretFields: keep,
+      }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- keep is covered by validationSchema
+    [validationSchema, jsonSchema, value],
+  );
+
+  const shown = {
+    ...visibleProblems({ problems, submitted, blurred }),
+    ...serverErrors,
+  };
+  const fieldOrder = layoutForm({ schema: jsonSchema, values: value }).flatMap(
+    (section) => [
+      ...section.fields.map((field) => field.key),
+      ...section.advanced.map((field) => field.key),
+    ],
+  );
+  const summary = submitted
+    ? errorSummary({
+        problems: mergeProblems({ client: problems, server: serverErrors }),
+        fieldOrder,
+      })
+    : [];
+  const dirty = isDirty({
+    value: { ...extractDefaults(jsonSchema), ...value },
+    initialValue: startValue,
+  });
+
+  const handleSubmit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setSubmitted(true);
+    if (problems.length > 0) {
+      // Move focus to the summary so a screen reader announces it and the
+      // person sees every problem at once.
+      requestAnimationFrame(() => summaryRef.current?.focus());
+      return;
+    }
+    const toSave = omitKeepExistingSecrets({
+      schema: jsonSchema,
+      value,
+      keepExistingSecretFields: keep,
+    });
+    const parsed = validationSchema.safeParse(toSave);
+    if (!parsed.success) return;
+    setSubmitting(true);
+    try {
+      // The partial schema only relaxes kept secrets, which the server keeps.
+      await onSubmit(parsed.data as z.output<S>);
+    } catch {
+      // The caller reports the reason through `serverErrors` or a toast.
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const formSummary =
+    problems.length === 0 && form.summary
+      ? safeSummary({ form, value })
+      : undefined;
+
+  return (
+    <form
+      noValidate
+      onSubmit={(event) => void handleSubmit(event)}
+      className={cn("space-y-6", className)}
+    >
+      {summary.length > 0 && (
+        <div
+          ref={summaryRef}
+          tabIndex={-1}
+          role="alert"
+          aria-labelledby={`${idPrefix}-error-summary-title`}
+          className={cn(
+            focusRing,
+            "rounded-md border border-destructive bg-card p-4",
+          )}
+        >
+          <p
+            id={`${idPrefix}-error-summary-title`}
+            className="text-sm font-semibold text-destructive"
+          >
+            {summary.length === 1
+              ? "Fix 1 problem to save"
+              : `Fix ${countLabel({ count: summary.length, singular: "problem" })} to save`}
+          </p>
+          <ul className="mt-2 list-disc space-y-1 pl-5 text-sm">
+            {summary.map((item) => (
+              <li key={item.path}>
+                <a
+                  href={`#${fieldDomId({ idPrefix, key: item.fieldKey })}`}
+                  className="underline underline-offset-2 hover:text-foreground"
+                  onClick={(event) => {
+                    event.preventDefault();
+                    const target = document.querySelector<HTMLElement>(
+                      `#${CSS.escape(fieldDomId({ idPrefix, key: item.fieldKey }))}`,
+                    );
+                    target?.scrollIntoView({ block: "center" });
+                    target?.focus();
+                  }}
+                >
+                  {item.message}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      <FormBody
+        schema={jsonSchema}
+        value={value}
+        errors={shown}
+        idPrefix={idPrefix}
+        keepExistingSecretFields={keep}
+        shared={{ ...shared, optionsResolvers: resolvers }}
+        onFieldBlur={(key) => {
+          if (!blurred.has(key)) setBlurred(new Set([...blurred, key]));
+        }}
+        onFieldChange={({ key, value: next }) =>
+          onChange({ ...value, [key]: next })
+        }
+      />
+      {saveBar !== "none" && (
+        <div
+          className={cn(
+            "flex flex-wrap items-center justify-end gap-3 border-t border-border bg-card px-4 py-3",
+            saveBar === "sticky" && "sticky bottom-0 z-10",
+          )}
+        >
+          {formSummary && (
+            <p className="mr-auto min-w-0 truncate text-sm text-muted-foreground">
+              {formSummary}
+            </p>
+          )}
+          {dirty && (
+            <span className="text-sm text-muted-foreground">
+              Unsaved changes
+            </span>
+          )}
+          {dirty && onDiscard && (
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={onDiscard}
+              disabled={submitting}
+            >
+              Discard
+            </Button>
+          )}
+          <Button type="submit" disabled={submitting}>
+            {submitting ? "Saving…" : submitLabel}
+          </Button>
+        </div>
+      )}
+    </form>
+  );
+}
+
+function safeSummary<S extends z.ZodObject>({
+  form,
+  value,
+}: {
+  form: FormDefinition<S>;
+  value: Record<string, unknown>;
+}): string | undefined {
+  const schema: S = form.schema;
+  const parsed = schema.safeParse(value);
+  if (!parsed.success || !form.summary) return undefined;
+  try {
+    return form.summary(parsed.data);
+  } catch {
+    return undefined;
+  }
+}

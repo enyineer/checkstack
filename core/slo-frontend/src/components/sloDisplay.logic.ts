@@ -1,3 +1,7 @@
+import {
+  formatDuration,
+  type StatusKind,
+} from "@checkstack/common";
 /**
  * Pure, DOM-free display helpers for the SLO dashboard components.
  *
@@ -69,61 +73,16 @@ export function consumedBarWidthPercent({
   return Math.min(consumedPercent, 100);
 }
 
-/**
- * Overall SLO health tier shown on the objective card. Checked most-severe
- * first: an actively breaching objective always reads `"breaching"`, an open
- * downtime `"degraded"`, a budget at/under 20% remaining `"at-risk"`, and
- * everything else `"healthy"`.
- */
-export type SloStatusTier = "breaching" | "degraded" | "at-risk" | "healthy";
-
-/** Threshold (in % budget remaining) below which a healthy SLO reads "at risk". */
-export const AT_RISK_BUDGET_REMAINING_PERCENT = 20;
-
-export function classifySloStatus({
-  isBreaching,
-  hasOpenDowntime,
-  errorBudgetRemainingPercent,
-}: {
-  isBreaching: boolean;
-  hasOpenDowntime: boolean;
-  errorBudgetRemainingPercent: number;
-}): SloStatusTier {
-  if (isBreaching) return "breaching";
-  if (hasOpenDowntime) return "degraded";
-  if (errorBudgetRemainingPercent <= AT_RISK_BUDGET_REMAINING_PERCENT)
-    return "at-risk";
-  return "healthy";
-}
-
-/** The colorblind-safe status-triad stem a tier maps onto. */
-export type StatusTone = "ok" | "warn" | "down";
+// The tier classification moved to @checkstack/slo-common so the backend and
+// the UI share it; re-exported here for existing imports.
+export {
+  classifySloStatus,
+  type SloStatusTier,
+} from "@checkstack/slo-common";
 
 export interface SloStatusPresentation {
   label: string;
-  tone: StatusTone;
-}
-
-/** Map an {@link SloStatusTier} to its human label + status-triad tone. */
-export function presentSloStatus({
-  tier,
-}: {
-  tier: SloStatusTier;
-}): SloStatusPresentation {
-  switch (tier) {
-    case "breaching": {
-      return { label: "Breaching", tone: "down" };
-    }
-    case "degraded": {
-      return { label: "Degraded", tone: "warn" };
-    }
-    case "at-risk": {
-      return { label: "At risk", tone: "warn" };
-    }
-    default: {
-      return { label: "Healthy", tone: "ok" };
-    }
-  }
+  status: Extract<StatusKind, "up" | "degraded" | "down">;
 }
 
 /** Streak heat tier, escalating at the 7 / 30 / 90 consecutive-day marks. */
@@ -145,8 +104,8 @@ export function classifyStreak({
 }
 
 /**
- * Format a downtime duration (in seconds) as a compact human string. Under an
- * hour it reads as `"<n> min"`; an hour or more reads as `"<h>h <m>m"`. A
+ * Format a downtime duration (in seconds) in the shared compact style
+ * (`"45m"`, `"2h 5m"`, `"<1m"`). A
  * missing or zero duration yields `undefined` (ongoing/unknown or no measurable
  * downtime), so the timeline shows no duration chip for it.
  */
@@ -156,7 +115,9 @@ export function formatDowntimeDuration({
   durationSeconds: number | null | undefined;
 }): string | undefined {
   if (!durationSeconds) return;
-  const minutes = Math.round(durationSeconds / 60);
-  if (minutes < 60) return `${minutes} min`;
-  return `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
+  return formatDuration({
+    ms: durationSeconds * 1000,
+    style: "compact",
+    smallest: "min",
+  });
 }

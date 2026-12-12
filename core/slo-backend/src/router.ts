@@ -1,38 +1,31 @@
-import { implement, ORPCError } from "@orpc/server";
+import { sloContract } from "@checkstack/slo-common";
 import {
-  sloContract,
-  SLO_STATUS_CHANGED,
-} from "@checkstack/slo-common";
-import {
-  autoAuthMiddleware,
-  correlationMiddleware,
-  type RpcContext,
   type RpcClient,
+  implementContract,
+  notFound,
 } from "@checkstack/backend-api";
-import type { SignalService } from "@checkstack/signal-common";
 import { CatalogApi } from "@checkstack/catalog-common";
 import type { SloService } from "./service";
 import type { SloEngine } from "./slo-engine";
 import type { SloCache } from "./cache";
-import { filterSloRowsForCaller } from "./read-access";
+import type { SloObjectiveWrites } from "./objective-writes";
+import { filterSloRowsForCaller, readableObjectiveIds } from "./read-access";
 
 export function createRouter({
   service,
   engine,
-  signalService,
   rpcClient,
   cache,
+  writes,
 }: {
   service: SloService;
   engine: SloEngine;
-  signalService: SignalService;
   rpcClient: RpcClient;
   cache: SloCache;
+  /** The shared objective write path (see ./objective-writes.ts). */
+  writes: SloObjectiveWrites;
 }) {
-  const os = implement(sloContract)
-    .$context<RpcContext>()
-    .use(correlationMiddleware)
-    .use(autoAuthMiddleware);
+  const os = implementContract(sloContract);
 
   // Self-heal a missed recovery before reporting status. Closing a downtime
   // window relies on a transient health-recovery edge (`onEntityChanged`), and
@@ -79,21 +72,23 @@ export function createRouter({
       };
     }),
 
-    getObjective: os.getObjective.handler(async ({ input }) =>
-      cache.wrapObjective(input.id, async () => {
+    getObjective: os.getObjective.handler(async ({ input }) => {
+      const result = await cache.wrapObjective(input.id, async () => {
         const objective = await service.getObjective({ id: input.id });
         if (!objective) {
-           
           return null;
         }
         const status = await computeStatusFresh(objective);
         return { objective, status };
-      }),
-    ),
+      });
+      // Private systems propagate in the platform's `idParam` gate (an SLO of a
+      // system the caller cannot reach is refused before this handler runs).
+      return result;
+    }),
 
     getObjectivesForSystem: os.getObjectivesForSystem.handler(
-      async ({ input }) =>
-        cache.wrapSystem(input.systemId, async () => {
+      async ({ input, context }) => {
+        const entries = await cache.wrapSystem(input.systemId, async () => {
           const objectives = await service.getObjectivesForSystem({
             systemId: input.systemId,
           });
@@ -103,11 +98,21 @@ export function createRouter({
               status: await computeStatusFresh(objective),
             })),
           );
-        }),
+        });
+        // The parent gate authorized the SYSTEM; a team-private SLO on it is
+        // still hidden from callers who cannot read it (after the shared
+        // cache, which holds every objective of the system).
+        const readable = await readableObjectiveIds({
+          user: context.user,
+          auth: context.auth,
+          ids: entries.map((entry) => entry.objective.id),
+        });
+        return entries.filter((entry) => readable.has(entry.objective.id));
+      },
     ),
 
     getBulkObjectivesForSystems: os.getBulkObjectivesForSystems.handler(
-      async ({ input }) => {
+      async ({ input, context }) => {
         // Per-entity caching: see ./cache.ts for the invalidation contract.
         const systems: Record<
           string,
@@ -133,87 +138,45 @@ export function createRouter({
           }),
         );
 
-        return { systems };
+        // One batched readability check over every objective of every
+        // system: team-private SLOs stay hidden from callers who cannot read
+        // them (the parentRecord gate only authorized the systems).
+        const readable = await readableObjectiveIds({
+          user: context.user,
+          auth: context.auth,
+          ids: Object.values(systems).flatMap((entries) =>
+            entries.map((entry) => entry.objective.id),
+          ),
+        });
+        return {
+          systems: Object.fromEntries(
+            Object.entries(systems).map(([systemId, entries]) => [
+              systemId,
+              entries.filter((entry) => readable.has(entry.objective.id)),
+            ]),
+          ),
+        };
       },
     ),
 
-    createObjective: os.createObjective.handler(
-      async ({ input, context }) => {
-        // The objective (+ its streak row) is committed atomically here. Once it
-        // returns, the write is durable and the create has SUCCEEDED - the
-        // post-commit steps below are best-effort enrichment/notification and
-        // must never turn a committed create into a client-visible error.
-        const objective = await service.createObjective({ input });
-
-        // Mutation invariant: db.write → cache.invalidate (await) → signals.emit.
-        // cache.invalidate* and signalService.* are already non-throwing by
-        // platform contract; reconcile/computeStatus are guarded here so a
-        // transient health-read failure can't fail the (already committed) create.
-        try {
-          // Reconcile initial state: if system is already down, open an initial
-          // downtime event immediately.
-          await engine.reconcileObjective({ objective });
-          const status = await engine.computeStatus({ objective });
-          await cache.invalidateForMutation({
-            objectiveId: objective.id,
-            systemId: objective.systemId,
-          });
-          await signalService.broadcast(SLO_STATUS_CHANGED, {
-            systemId: objective.systemId,
-            objectiveId: objective.id,
-            budgetRemainingPercent: status.errorBudgetRemainingPercent,
-            isBreaching: status.isBreaching,
-          });
-        } catch (error) {
-          context.logger.warn(
-            `createObjective: objective ${objective.id} committed, but post-create reconcile/notify failed`,
-            { error },
-          );
-        }
-
-        return objective;
-      },
+    // Writes go through the shared write path (also used by the GitOps `SLO`
+    // kind) so validation and side effects are identical; only the RPC error
+    // mapping lives here.
+    createObjective: os.createObjective.handler(async ({ input, context }) =>
+      writes.create({ input, logger: context.logger }),
     ),
 
     updateObjective: os.updateObjective.handler(async ({ input }) => {
-      const objective = await service.updateObjective({ input });
+      const objective = await writes.update({ input });
       if (!objective) {
-        throw new ORPCError("NOT_FOUND", {
-          message: "SLO objective not found",
-        });
+        throw notFound("SLO objective");
       }
-
-      // Reconcile: if system is currently down but no event exists
-      await engine.reconcileObjective({ objective });
-
-      const status = await engine.computeStatus({ objective });
-      await cache.invalidateForMutation({
-        objectiveId: objective.id,
-        systemId: objective.systemId,
-      });
-      await signalService.broadcast(SLO_STATUS_CHANGED, {
-        systemId: objective.systemId,
-        objectiveId: objective.id,
-        budgetRemainingPercent: status.errorBudgetRemainingPercent,
-        isBreaching: status.isBreaching,
-      });
-
       return objective;
     }),
 
-    deleteObjective: os.deleteObjective.handler(async ({ input }) => {
-      // Look up the objective first so we can target the per-system cache
-      // entry; otherwise we'd have no way to know which system to drop.
-      const existing = await service.getObjective({ id: input.id });
-      const success = await service.deleteObjective({ id: input.id });
-      if (success && existing) {
-        await cache.invalidateForMutation({
-          objectiveId: existing.id,
-          systemId: existing.systemId,
-        });
-      }
-      return { success };
-    }),
+    deleteObjective: os.deleteObjective.handler(async ({ input }) => ({
+      success: await writes.delete({ id: input.id }),
+    })),
 
     // =========================================================================
     // DOWNTIME EVENTS & SNAPSHOTS
@@ -261,9 +224,15 @@ export function createRouter({
       };
     }),
 
-    getAchievements: os.getAchievements.handler(async ({ input }) => {
-      const achievements = await service.getAchievements({
-        systemId: input.systemId,
+    getAchievements: os.getAchievements.handler(async ({ input, context }) => {
+      // Achievements are SYSTEM-level rows (no objective id): the same
+      // visibility rule as `getRecentMilestones`, which lists the same rows
+      // across systems.
+      const achievements = await filterSloRowsForCaller({
+        user: context.user,
+        auth: context.auth,
+        rows: await service.getAchievements({ systemId: input.systemId }),
+        getSystemId: (achievement) => achievement.systemId,
       });
       return { achievements };
     }),

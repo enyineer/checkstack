@@ -1,5 +1,4 @@
 import type { EventBus, Logger } from "@checkstack/backend-api";
-import { qualifyAccessRuleId } from "@checkstack/common";
 import type {
   Signal,
   SignalMessage,
@@ -19,11 +18,47 @@ interface AuthClientForSignals {
 }
 
 /**
+ * The resource id a signal is about, computed from its `scope` for the wire
+ * envelope. `undefined` for a plugin-wide signal, and when the extractor yields
+ * nothing or throws: a bad payload degrades to a plugin-wide refresh, never to
+ * a failed send.
+ */
+export function resolveResourceKey<T>({
+  signal,
+  payload,
+}: {
+  signal: Signal<T>;
+  payload: T;
+}): string | undefined {
+  if (!signal.resourceKey) return undefined;
+  try {
+    const key = signal.resourceKey(payload);
+    return typeof key === "string" && key.length > 0 ? key : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function resourceKeyField<T>({
+  signal,
+  payload,
+}: {
+  signal: Signal<T>;
+  payload: T;
+}): { resourceKey?: string } {
+  const resourceKey = resolveResourceKey({ signal, payload });
+  return resourceKey === undefined ? {} : { resourceKey };
+}
+
+/**
  * SignalService implementation that uses EventBus for multi-instance coordination.
  *
  * When a signal is emitted, it goes through the EventBus (backed by the queue system),
  * ensuring all backend instances receive it and can push to their local WebSocket clients.
  */
+/** Most user ids per `auth.filterUsersByAccessRule` call (the procedure's bound). */
+const AUTH_FILTER_CHUNK = 1000;
+
 export class SignalServiceImpl implements SignalService {
   private authClient?: AuthClientForSignals;
 
@@ -71,6 +106,9 @@ export class SignalServiceImpl implements SignalService {
       pluginId: signal.pluginId,
       payload,
       timestamp: new Date().toISOString(),
+      ...resourceKeyField({ signal, payload }),
+      // Lets each pod decide whether its anonymous sockets may receive it.
+      ...(signal.accessRule ? { accessRule: signal.accessRule } : {}),
     };
 
     this.logger.debug(`Broadcasting signal: ${signal.id}`);
@@ -91,6 +129,7 @@ export class SignalServiceImpl implements SignalService {
       pluginId: signal.pluginId,
       payload,
       timestamp: new Date().toISOString(),
+      ...resourceKeyField({ signal, payload }),
     };
 
     this.logger.debug(`Sending signal ${signal.id} to user ${userId}`);
@@ -115,7 +154,7 @@ export class SignalServiceImpl implements SignalService {
     userIds: string[],
     payload: T,
     pluginMetadata: { pluginId: string },
-    accessRule: { id: string }
+    accessRule: { qualifiedId: string }
   ): Promise<void> {
     if (userIds.length === 0) return;
 
@@ -126,18 +165,28 @@ export class SignalServiceImpl implements SignalService {
       return;
     }
 
-    // Construct fully-qualified access rule ID: ${pluginMetadata.pluginId}.${accessRule.id}
-    const qualifiedAccessRule = qualifyAccessRuleId(pluginMetadata, accessRule);
+    // The rule carries its fully-qualified id.
+    const qualifiedAccessRule = accessRule.qualifiedId;
 
     // Filter users via auth RPC. Best-effort like the send itself: if the auth
     // lookup transiently fails, skip the live nudge rather than fail the caller's
     // already-committed write.
     let authorizedIds: string[];
     try {
-      authorizedIds = await this.authClient.filterUsersByAccessRule({
-        userIds,
-        accessRule: qualifiedAccessRule,
-      });
+      // The auth procedure bounds its id list, so ask in chunks.
+      const chunks: string[][] = [];
+      for (let index = 0; index < userIds.length; index += AUTH_FILTER_CHUNK) {
+        chunks.push(userIds.slice(index, index + AUTH_FILTER_CHUNK));
+      }
+      const results = await Promise.all(
+        chunks.map((chunk) =>
+          this.authClient!.filterUsersByAccessRule({
+            userIds: chunk,
+            accessRule: qualifiedAccessRule,
+          }),
+        ),
+      );
+      authorizedIds = results.flat();
     } catch (error) {
       this.logger.warn(
         `Signal delivery failed (authz filter for ${signal.id}) - the write succeeded; clients will reconcile on next fetch.`,

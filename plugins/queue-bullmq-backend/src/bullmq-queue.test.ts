@@ -28,6 +28,14 @@ interface CapturedWorkerOptions {
 }
 
 const workerOptionsCalls: CapturedWorkerOptions[] = [];
+type CapturedProcessor = (job: {
+  id: string;
+  data: unknown;
+  opts: { priority?: number };
+  timestamp: number;
+  attemptsMade: number;
+}) => Promise<void>;
+const workerProcessors: CapturedProcessor[] = [];
 
 interface CapturedSchedulerCall {
   jobSchedulerId: string;
@@ -43,10 +51,11 @@ const schedulerCalls: CapturedSchedulerCall[] = [];
 class FakeWorker {
   constructor(
     _name: string,
-    _processor: unknown,
+    processor: CapturedProcessor,
     options: CapturedWorkerOptions,
   ) {
     workerOptionsCalls.push(options);
+    workerProcessors.push(processor);
   }
   on(): this {
     return this;
@@ -70,6 +79,7 @@ class FakeQueue {
 mock.module("bullmq", () => ({
   Queue: FakeQueue,
   Worker: FakeWorker,
+  UnrecoverableError: realBullmq.UnrecoverableError,
 }));
 
 afterAll(() => {
@@ -79,6 +89,7 @@ afterAll(() => {
 // Import AFTER registering the module mock so the SUT picks up the fakes.
 const { BullMQQueue } = await import("./bullmq-queue");
 import type { BullMQConfig } from "./plugin";
+import { UnrecoverableJobError } from "@checkstack/queue-api";
 
 const config: BullMQConfig = {
   host: "localhost",
@@ -172,5 +183,51 @@ describe("BullMQQueue recurring startDelay (herd de-clustering)", () => {
     expect(repeat.pattern).toBe("0 * * * *");
     expect(repeat.every).toBeUndefined();
     expect(repeat.startDate).toBeUndefined();
+  });
+});
+
+describe("BullMQQueue unrecoverable jobs", () => {
+  beforeEach(() => {
+    workerProcessors.length = 0;
+  });
+
+  const fakeJob = {
+    id: "1",
+    data: { bad: true },
+    opts: {},
+    timestamp: Date.now(),
+    attemptsMade: 0,
+  };
+
+  it("turns an UnrecoverableJobError into BullMQ's UnrecoverableError (no retries)", async () => {
+    const queue = new BullMQQueue("test-queue", config);
+    await queue.consume(
+      async () => {
+        throw new UnrecoverableJobError("payload does not match");
+      },
+      { consumerGroup: "group-u" },
+    );
+    const processor = workerProcessors[0]!;
+    let thrown: unknown;
+    try {
+      await processor(fakeJob);
+    } catch (error) {
+      thrown = error;
+    }
+    expect(thrown).toBeInstanceOf(realBullmq.UnrecoverableError);
+    expect((thrown as Error).message).toBe("payload does not match");
+  });
+
+  it("rethrows any other error unchanged so BullMQ retries it", async () => {
+    const queue = new BullMQQueue("test-queue", config);
+    const failure = new Error("transient");
+    await queue.consume(
+      async () => {
+        throw failure;
+      },
+      { consumerGroup: "group-r" },
+    );
+    const processor = workerProcessors[0]!;
+    await expect(processor(fakeJob)).rejects.toBe(failure);
   });
 });

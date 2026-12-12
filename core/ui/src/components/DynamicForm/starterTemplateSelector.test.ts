@@ -1,6 +1,85 @@
 import { describe, expect, it } from "bun:test";
-import { pickStarterForEmptyField } from "./starterTemplateSelector";
-import type { EditorStarterTemplates } from "./types";
+import {
+  applyStarterChoice,
+  codeFieldDescriptionMode,
+  canOfferStarterChoices,
+  matchingStarterId,
+  pickStarterForEmptyField,
+  starterChoicesFor,
+} from "./starterTemplateSelector";
+import type { EditorStarterTemplates, StarterTemplateChoice } from "./types";
+
+const CHOICES: StarterTemplateChoice[] = [
+  { id: "success", label: "Return success", content: "export default { success: true };\n" },
+  { id: "fetch", label: "Fetch a URL", content: "const res = await fetch(url);\n" },
+];
+
+describe("named starter choices", () => {
+  it("seeds an empty field with the FIRST choice", () => {
+    expect(
+      pickStarterForEmptyField({
+        value: "",
+        selectedType: "typescript",
+        starterTemplates: { typescript: CHOICES },
+      }),
+    ).toBe(CHOICES[0]!.content);
+  });
+
+  it("treats a plain string as one default choice and drops empty ones", () => {
+    expect(
+      starterChoicesFor({ selectedType: "shell", starterTemplates: { shell: "echo hi" } }),
+    ).toEqual([{ id: "default", label: "Starter", content: "echo hi" }]);
+    expect(starterChoicesFor({ selectedType: "shell", starterTemplates: { shell: "" } })).toEqual([]);
+    expect(
+      starterChoicesFor({
+        selectedType: "typescript",
+        starterTemplates: { typescript: [...CHOICES, { id: "x", label: "X", content: "" }] },
+      }),
+    ).toHaveLength(2);
+    expect(starterChoicesFor({ selectedType: "shell" })).toEqual([]);
+  });
+
+  it("recognises an unchanged starter, ignoring surrounding whitespace", () => {
+    expect(matchingStarterId({ value: `  ${CHOICES[1]!.content}  `, choices: CHOICES })).toBe("fetch");
+    expect(matchingStarterId({ value: "edited", choices: CHOICES })).toBeUndefined();
+  });
+
+  it("offers the menu whenever a starter differs from the editor content", () => {
+    expect(canOfferStarterChoices({ value: "", choices: CHOICES })).toBe(true);
+    expect(canOfferStarterChoices({ value: CHOICES[0]!.content, choices: CHOICES })).toBe(true);
+    // A custom script can be replaced too: picking hands back an undo.
+    expect(canOfferStarterChoices({ value: "my own script", choices: CHOICES })).toBe(true);
+    expect(
+      canOfferStarterChoices({ value: "my own script", choices: CHOICES.slice(0, 1) }),
+    ).toBe(true);
+    // The only starter is already in the editor: nothing to pick.
+    expect(
+      canOfferStarterChoices({ value: CHOICES[0]!.content, choices: CHOICES.slice(0, 1) }),
+    ).toBe(false);
+    expect(canOfferStarterChoices({ value: "", choices: [] })).toBe(false);
+  });
+
+  it("returns an undo only when picking a starter discards the user's script", () => {
+    // Regression: picking a starter on a saved custom script silently
+    // overwrote it.
+    expect(
+      applyStarterChoice({ value: "my own script", choices: CHOICES, choiceId: "fetch" }),
+    ).toEqual({ content: CHOICES[1]!.content, label: "Fetch a URL", undoValue: "my own script" });
+    // Swapping one untouched starter for another loses nothing.
+    expect(
+      applyStarterChoice({ value: CHOICES[0]!.content, choices: CHOICES, choiceId: "fetch" }),
+    ).toEqual({ content: CHOICES[1]!.content, label: "Fetch a URL" });
+    expect(applyStarterChoice({ value: "", choices: CHOICES, choiceId: "success" })).toEqual({
+      content: CHOICES[0]!.content,
+      label: "Return success",
+    });
+    // The same starter again, or an unknown id: nothing to do.
+    expect(
+      applyStarterChoice({ value: CHOICES[1]!.content, choices: CHOICES, choiceId: "fetch" }),
+    ).toBeUndefined();
+    expect(applyStarterChoice({ value: "", choices: CHOICES, choiceId: "nope" })).toBeUndefined();
+  });
+});
 
 /**
  * Regression suite for the starter-template seeding behaviour in
@@ -14,10 +93,10 @@ import type { EditorStarterTemplates } from "./types";
  * regardless of the React effect ordering trap.
  */
 
-const STARTERS: EditorStarterTemplates = {
+const STARTERS = {
   typescript: "// starter for TypeScript",
   shell: "#!/bin/sh\necho starter for shell",
-};
+} satisfies EditorStarterTemplates;
 
 describe("pickStarterForEmptyField", () => {
   it("returns the starter for the selected language when the field is empty", () => {
@@ -92,5 +171,17 @@ describe("pickStarterForEmptyField", () => {
         starterTemplates: { typescript: "" },
       }),
     ).toBeUndefined();
+  });
+});
+
+describe("codeFieldDescriptionMode", () => {
+  it("folds a script's how-to description and keeps other helper lines inline", () => {
+    // Regression: the inline-script SDK prose with raw backticks crowded the
+    // code editor.
+    expect(codeFieldDescriptionMode({ selectedType: "typescript" })).toBe("collapsed");
+    expect(codeFieldDescriptionMode({ selectedType: "javascript" })).toBe("collapsed");
+    expect(codeFieldDescriptionMode({ selectedType: "shell" })).toBe("collapsed");
+    expect(codeFieldDescriptionMode({ selectedType: "json" })).toBe("inline");
+    expect(codeFieldDescriptionMode({ selectedType: "raw" })).toBe("inline");
   });
 });

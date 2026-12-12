@@ -10,6 +10,7 @@ import {
   ListJobsOptions,
   ListJobsResult,
   JobState,
+  isUnrecoverableJobError,
 } from "@checkstack/queue-api";
 import type { Logger } from "@checkstack/backend-api";
 import {
@@ -330,9 +331,7 @@ export class InMemoryQueue<T> implements Queue<T> {
           metadata.timerId = setTimeout(
             () => {
               if (!this.stopped && metadata.enabled) {
-                const uniqueId = `${jobId}:${Date.now()}-${Math.random()
-                  .toString(36)
-                  .slice(2, 8)}`;
+                const uniqueId = `${jobId}:${Date.now()}-${crypto.randomUUID().slice(0, 8)}`;
                 void this.enqueue(data, { jobId: uniqueId, priority });
                 scheduleNextCronRun(); // Reschedule for next cron time
               }
@@ -388,9 +387,7 @@ export class InMemoryQueue<T> implements Queue<T> {
 
     const fireOnce = (): void => {
       if (this.stopped || !metadata.enabled) return;
-      const uniqueId = `${jobId}:${Date.now()}-${Math.random()
-        .toString(36)
-        .slice(2, 8)}`;
+      const uniqueId = `${jobId}:${Date.now()}-${crypto.randomUUID().slice(0, 8)}`;
       void this.enqueue(data, { jobId: uniqueId, priority });
     };
     const startInterval = (): void => {
@@ -408,9 +405,7 @@ export class InMemoryQueue<T> implements Queue<T> {
     } else {
       // No delay: preserve the prior behavior of firing the first execution
       // immediately (awaited), then every interval.
-      const firstJobId = `${jobId}:${Date.now()}-${Math.random()
-        .toString(36)
-        .slice(2, 8)}`;
+      const firstJobId = `${jobId}:${Date.now()}-${crypto.randomUUID().slice(0, 8)}`;
       await this.enqueue(data, { jobId: firstJobId, priority });
       startInterval();
     }
@@ -559,8 +554,12 @@ export class InMemoryQueue<T> implements Queue<T> {
         error,
       );
 
-      // Retry logic
-      if (job.attempts! < consumer.maxRetries) {
+      // Retry logic. A job that can never succeed (malformed persisted data)
+      // skips its retries and goes straight to failed.
+      if (
+        !isUnrecoverableJobError(error) &&
+        job.attempts! < consumer.maxRetries
+      ) {
         job.attempts!++;
         isRetrying = true;
 

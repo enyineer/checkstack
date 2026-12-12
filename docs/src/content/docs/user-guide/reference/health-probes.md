@@ -42,7 +42,7 @@ While init is in flight, the response is `{ "ready": false, "reason":
 If init failed permanently (the process is about to exit), it returns
 `{ "ready": false, "error": "<message>" }`.
 
-## Plugin-Contributed Probes
+## Plugin-contributed probes
 
 Plugins register readiness probes via the
 `coreServices.readinessRegistry` service. Probes registered during
@@ -90,7 +90,44 @@ env.registerInit({
   is surfaced via the `error` field.
 - All probes run in parallel - total `/.checkstack/ready` latency ≈ slowest probe.
 
-## Init Lifecycle
+## Graceful shutdown
+
+On `SIGTERM` or `SIGINT` the backend drains instead of dying mid-request:
+
+1. `/.checkstack/ready` starts returning `503` (`"reason": "shutting down"`) so
+   load balancers stop routing to the pod. Optionally the backend waits
+   `CHECKSTACK_SHUTDOWN_READINESS_DELAY_MS` here to let endpoint removal propagate.
+2. The server stops accepting new HTTP and WebSocket connections.
+3. Plugins stop taking new work: telemetry listeners stop, satellite connections
+   get a close frame, and AI chat streams end with a "server restarting" event.
+4. Every open WebSocket receives a close frame with code `1001` ("going away"),
+   so browsers reconnect to another pod immediately.
+5. In-flight HTTP requests finish (bounded to 10 seconds).
+6. Plugin shutdown hooks run in reverse dependency order, each with its own
+   timeout (default 10 seconds), so buffered state is flushed and timers stop.
+7. Remaining WebSockets close, then the event bus and queue workers stop. BullMQ
+   lets the job currently running finish; a job that cannot finish in time is
+   re-delivered by the queue and is not lost. Script sandbox processes that are
+   still running when the process exits are killed.
+8. The metrics exporter, the cache and the database pools close and the process
+   exits with code `0`.
+
+A second signal, or exceeding `CHECKSTACK_SHUTDOWN_TIMEOUT_MS` (default 25
+seconds), forces exit with code `1`. The default stays below the Kubernetes
+`terminationGracePeriodSeconds` default of 30 seconds; if you raise the
+timeout, raise the grace period above it.
+
+```yaml
+spec:
+  terminationGracePeriodSeconds: 40
+  containers:
+    - name: checkstack
+      env:
+        - name: CHECKSTACK_SHUTDOWN_TIMEOUT_MS
+          value: "35000"
+```
+
+## Init lifecycle
 
 The backend starts answering `/.checkstack/health` and `/.checkstack/ready` immediately at
 process start, but holds all other requests until plugin init is

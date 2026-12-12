@@ -1,3 +1,4 @@
+import { defineCollectorResult } from "@checkstack/common";
 import {
   Versioned,
   z,
@@ -12,8 +13,10 @@ import {
   type InferAggregatedResult,
 } from "@checkstack/backend-api";
 import { healthResultNumber } from "@checkstack/healthcheck-common";
-import { pluginMetadata } from "../plugin-metadata";
-import type { JenkinsTransportClient } from "../transport-client";
+import {
+  jenkinsTransportPlugin,
+  type JenkinsTransportClient,
+} from "../transport-client";
 
 // ============================================================================
 // CONFIGURATION SCHEMA
@@ -30,7 +33,7 @@ export type QueueInfoConfig = z.infer<typeof queueInfoConfigSchema>;
 const queueInfoResultSchema = z.object({
   queueLength: healthResultNumber({
     "x-chart-type": "counter",
-    "x-chart-label": "Queue Length",
+    "x-chart-label": "Queue length",
     "x-anomaly-enabled": true,
     "x-anomaly-direction": "lower-is-better",
     "x-anomaly-sensitivity": 2,
@@ -44,25 +47,25 @@ const queueInfoResultSchema = z.object({
   // queue depth and wait times carry the saturation signal.
   blockedCount: healthResultNumber({
     "x-chart-type": "counter",
-    "x-chart-label": "Blocked Items",
+    "x-chart-label": "Blocked items",
     "x-anomaly-enabled": false,
     "x-chart-priority": 90,
   }),
   buildableCount: healthResultNumber({
     "x-chart-type": "counter",
-    "x-chart-label": "Buildable Items",
+    "x-chart-label": "Buildable items",
     "x-anomaly-enabled": false,
     "x-chart-priority": 90,
   }),
   stuckCount: healthResultNumber({
     "x-chart-type": "counter",
-    "x-chart-label": "Stuck Items",
+    "x-chart-label": "Stuck items",
     "x-anomaly-enabled": false,
     "x-chart-priority": 90,
   }),
   oldestWaitingMs: healthResultNumber({
     "x-chart-type": "line",
-    "x-chart-label": "Oldest Wait Time",
+    "x-chart-label": "Oldest wait time",
     "x-chart-unit": "ms",
     "x-anomaly-enabled": true,
     "x-anomaly-direction": "lower-is-better",
@@ -74,7 +77,7 @@ const queueInfoResultSchema = z.object({
   }),
   avgWaitingMs: healthResultNumber({
     "x-chart-type": "line",
-    "x-chart-label": "Avg Wait Time",
+    "x-chart-label": "Avg wait time",
     "x-chart-unit": "ms",
     "x-anomaly-enabled": true,
     "x-anomaly-direction": "lower-is-better",
@@ -92,7 +95,7 @@ export type QueueInfoResult = z.infer<typeof queueInfoResultSchema>;
 const queueInfoAggregatedFields = {
   avgQueueLength: aggregatedAverage({
     "x-chart-type": "line",
-    "x-chart-label": "Avg Queue Length",
+    "x-chart-label": "Avg queue length",
     "x-anomaly-enabled": true,
     "x-anomaly-direction": "lower-is-better",
     "x-anomaly-sensitivity": 2,
@@ -106,14 +109,14 @@ const queueInfoAggregatedFields = {
   // the stable saturation signal.
   maxQueueLength: aggregatedMinMax({
     "x-chart-type": "line",
-    "x-chart-label": "Max Queue Length",
+    "x-chart-label": "Max queue length",
     "x-anomaly-enabled": false,
     "x-chart-priority": 90,
     "x-chart-good-direction": "down",
   }),
   avgWaitTime: aggregatedAverage({
     "x-chart-type": "line",
-    "x-chart-label": "Avg Wait Time",
+    "x-chart-label": "Avg wait time",
     "x-chart-unit": "ms",
     "x-anomaly-enabled": true,
     "x-anomaly-direction": "lower-is-better",
@@ -134,6 +137,22 @@ export type QueueInfoAggregatedResult = InferAggregatedResult<
 // QUEUE INFO COLLECTOR
 // ============================================================================
 
+/** What this result means to a user: assertable fields, default rules. */
+export const queueInfoResultContract = defineCollectorResult({
+  schema: queueInfoResultSchema,
+  assertable: {
+    queueLength: { label: "Queue length", kind: "number" },
+    blockedCount: { label: "Blocked items", kind: "number" },
+    buildableCount: { label: "Buildable items", kind: "number" },
+    stuckCount: { label: "Stuck items", kind: "number" },
+    oldestWaitingMs: { label: "Oldest wait time", kind: "duration", unit: "ms" },
+    avgWaitingMs: { label: "Average wait time", kind: "duration", unit: "ms" },
+  },
+  defaults: [
+    { field: "stuckCount", operator: "equals", value: 0, expectedType: "number", severity: "degraded" },
+  ],
+});
+
 /**
  * Collector for Jenkins build queue.
  * Monitors queue length and wait times.
@@ -142,16 +161,17 @@ export class QueueInfoCollector implements CollectorStrategy<
   JenkinsTransportClient,
   QueueInfoConfig,
   QueueInfoResult,
-  QueueInfoAggregatedResult
+  typeof queueInfoAggregatedFields
 > {
   id = "queue-info";
-  displayName = "Queue Info";
+  label = "Queue info";
   description = "Monitor Jenkins build queue length and wait times";
 
-  supportedPlugins = [pluginMetadata];
+  supportedPlugins = [jenkinsTransportPlugin];
 
   config = new Versioned({ version: 1, schema: queueInfoConfigSchema });
   result = new Versioned({ version: 1, schema: queueInfoResultSchema });
+  resultContract = queueInfoResultContract;
   aggregatedResult = new VersionedAggregated({
     version: 1,
     fields: queueInfoAggregatedFields,

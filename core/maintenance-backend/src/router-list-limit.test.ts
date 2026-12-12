@@ -1,14 +1,17 @@
 import { describe, it, expect, mock } from "bun:test";
 import { call } from "@orpc/server";
-import { createMockRpcContext, type RpcContext } from "@checkstack/backend-api";
+import type { RpcContext } from "@checkstack/backend-api";
+import { filterIdsByReadScope, type ReadScope } from "@checkstack/common";
+import { createMockRpcContext } from "@checkstack/test-utils-backend";
 import { createRouter } from "./router";
 
 /**
- * `listMaintenances` with a `limit` for a TEAM-SCOPED caller. The SQL LIMIT
- * runs before the `listKey` read post-filter, so without the `listAccess` fill
- * the caller would get only the readable rows inside the first SQL page. These
- * tests drive the REAL router through `call` against an in-memory table that
- * honors `limit` / `offset` the way the service does.
+ * `listMaintenances` pagination. The handler passes the caller's read scope into
+ * the service query (`listMaintenancePage`), which filters BEFORE limit/offset, so
+ * `total` and every page count only READABLE rows. These tests drive the REAL
+ * router through `call` (including the auth middleware that resolves the scope)
+ * against an in-memory table whose `listMaintenancePage` applies the scope the way
+ * the SQL predicate does, for each kind of principal.
  */
 
 interface Row {
@@ -37,20 +40,26 @@ const TABLE: Row[] = Array.from({ length: 200 }, (_, i) => ({
 }));
 
 function buildRouter() {
-  const listMaintenances = mock(
-    async (filters?: { limit?: number; offset?: number }) => {
-      const offset = filters?.offset ?? 0;
-      return filters?.limit === undefined
-        ? TABLE
-        : TABLE.slice(offset, offset + filters.limit);
+  const listMaintenancePage = mock(
+    async ({
+      scope,
+      limit,
+      offset,
+    }: {
+      scope: ReadScope;
+      limit: number;
+      offset: number;
+    }) => {
+      const readable = new Set(
+        filterIdsByReadScope({ scope, ids: TABLE.map((r) => r.id) }),
+      );
+      const rows = TABLE.filter((r) => readable.has(r.id));
+      return { items: rows.slice(offset, offset + limit), total: rows.length };
     },
-  );
-  const wrapList = mock(
-    async (_filters: unknown, loader: () => Promise<Row[]>) => loader(),
   );
 
   const router = createRouter({
-    service: { listMaintenances } as unknown as Parameters<
+    service: { listMaintenancePage } as unknown as Parameters<
       typeof createRouter
     >[0]["service"],
     signalService: {} as never,
@@ -58,14 +67,13 @@ function buildRouter() {
     notificationClient: {} as never,
     authClient: {} as never,
     logger: createMockRpcContext().logger,
-    cache: { wrapList } as unknown as Parameters<
-      typeof createRouter
-    >[0]["cache"],
+    cache: {} as never,
     entityHandle: {} as never,
   });
-  return { router, listMaintenances, wrapList };
+  return { router, listMaintenancePage };
 }
 
+/** A caller holding no global rule, scoped by team grants to `granted`. */
 function teamScopedContext(granted: Set<string>): RpcContext {
   const base = createMockRpcContext({
     pluginMetadata: { pluginId: "maintenance" },
@@ -75,71 +83,158 @@ function teamScopedContext(granted: Set<string>): RpcContext {
     ...base,
     auth: {
       ...base.auth,
-      listAccessibleObjectIds: (p: { objectIds: string[] }) =>
-        Promise.resolve(p.objectIds.filter((id) => granted.has(id))),
+      resolveReadScope: () =>
+        Promise.resolve({ kind: "ids" as const, ids: [...granted] }),
+      hasAnyTypeGrant: () => Promise.resolve({ hasGrant: granted.size > 0 }),
     },
   };
 }
 
-describe("maintenance router listMaintenances limit fill", () => {
-  it("returns `limit` readable rows even when they sit beyond the first SQL page", async () => {
-    const { router, listMaintenances } = buildRouter();
-    // Only every 7th maintenance is readable: the first 20 rows hold just 3.
-    const granted = new Set(
-      TABLE.filter((_, i) => i % 7 === 0).map((r) => r.id),
-    );
-    const { maintenances } = await call(
+/** A caller holding the global read rule; `hidden` are team-private maintenances. */
+function globalContext(hidden: string[] = []): RpcContext {
+  const base = createMockRpcContext({
+    pluginMetadata: { pluginId: "maintenance" },
+    user: { type: "user", id: "u2", accessRules: ["maintenance.maintenance.read"] },
+  });
+  return {
+    ...base,
+    auth: {
+      ...base.auth,
+      resolveReadScope: () =>
+        Promise.resolve({ kind: "all" as const, except: hidden }),
+    },
+  };
+}
+
+describe("maintenance router listMaintenances pagination", () => {
+  it("team-grant holder: an exact page of readable rows and the readable total", async () => {
+    const { router } = buildRouter();
+    // Only every 7th row is readable (29 of 200).
+    const granted = new Set(TABLE.filter((_, i) => i % 7 === 0).map((r) => r.id));
+    const out = await call(
       router.listMaintenances,
-      { limit: 20, includeCompleted: true },
+      { limit: 10, offset: 5, includeCompleted: true },
       { context: teamScopedContext(granted) },
     );
 
-    expect(maintenances).toHaveLength(20);
-    expect(maintenances.every((m) => granted.has(m.id))).toBe(true);
-    expect(maintenances.map((m) => m.id)).toEqual(
-      Array.from({ length: 20 }, (_, n) => `m-${n * 7}`),
+    expect(out.total).toBe(granted.size);
+    expect(out.limit).toBe(10);
+    expect(out.offset).toBe(5);
+    // List order is preserved: readable rows 5..14.
+    expect(out.items.map((r) => r.id)).toEqual(
+      Array.from({ length: 10 }, (_, n) => `m-${(n + 5) * 7}`),
     );
-    expect(listMaintenances.mock.calls.length).toBeGreaterThan(1);
   });
 
-  it("routes batches through the list cache with the offset in the key input", async () => {
-    const { router, wrapList } = buildRouter();
+  it("global-rule holder: sees everything except private maintenances without a grant", async () => {
+    const { router } = buildRouter();
+    const out = await call(
+      router.listMaintenances,
+      { limit: 100, offset: 0 },
+      { context: globalContext(["m-0", "m-1"]) },
+    );
+    expect(out.total).toBe(198);
+    expect(out.items[0]?.id).toBe("m-2");
+    expect(out.items.map((r) => r.id)).not.toContain("m-0");
+  });
+
+  it("neither a rule nor a grant: a categorical 403 instead of an empty page", async () => {
+    const { router } = buildRouter();
+    await expect(
+      call(
+        router.listMaintenances,
+        { limit: 10, offset: 0 },
+        { context: teamScopedContext(new Set()) },
+      ),
+    ).rejects.toThrow();
+  });
+
+  it("service caller: unrestricted scope", async () => {
+    const { router, listMaintenancePage } = buildRouter();
+    const base = createMockRpcContext({
+      pluginMetadata: { pluginId: "maintenance" },
+    });
+    const out = await call(
+      router.listMaintenances,
+      { limit: 5, offset: 0 },
+      {
+        context: {
+          ...base,
+          user: { type: "service", pluginId: "automation" },
+        },
+      },
+    );
+    expect(out.total).toBe(200);
+    expect(listMaintenancePage.mock.calls[0]?.[0].scope).toEqual({
+      kind: "all",
+      except: [],
+    });
+  });
+
+  it("hands the filters, scope and page to the query (nothing is filtered afterwards)", async () => {
+    const { router, listMaintenancePage } = buildRouter();
     await call(
       router.listMaintenances,
-      { limit: 5, includeCompleted: true },
-      { context: teamScopedContext(new Set(["m-60"])) },
+      { limit: 3, offset: 6, includeCompleted: true, query: "db" },
+      { context: teamScopedContext(new Set(["m-1", "m-2"])) },
     );
-    const keyInputs = wrapList.mock.calls.map(
-      (c) => c[0] as { offset: number; limit: number },
-    );
-    expect(keyInputs.length).toBeGreaterThan(1);
-    expect(keyInputs.map((k) => k.offset)).toEqual(
-      keyInputs.map((_, n) => n * 50),
-    );
+    expect(listMaintenancePage.mock.calls).toHaveLength(1);
+    const args = listMaintenancePage.mock.calls[0]?.[0] as unknown as {
+      filters: { includeCompleted?: boolean; query?: string };
+      scope: ReadScope;
+      limit: number;
+      offset: number;
+    };
+    expect(args.filters).toMatchObject({ includeCompleted: true, query: "db" });
+    expect(args.scope).toEqual({ kind: "ids", ids: ["m-1", "m-2"] });
+    expect([args.limit, args.offset]).toEqual([3, 6]);
   });
 
-  it("returns fewer rows only when fewer readable rows exist", async () => {
+  it("pages through the whole readable set without gaps or repeats", async () => {
     const { router } = buildRouter();
-    const { maintenances } = await call(
-      router.listMaintenances,
-      { limit: 20, includeCompleted: true },
-      { context: teamScopedContext(new Set(["m-150", "m-199"])) },
-    );
-    expect(maintenances.map((m) => m.id)).toEqual(["m-150", "m-199"]);
+    const granted = new Set(TABLE.filter((_, i) => i % 7 === 0).map((r) => r.id));
+    const seen: string[] = [];
+    for (let offset = 0; offset < granted.size; offset += 10) {
+      const page = await call(
+        router.listMaintenances,
+        { limit: 10, offset },
+        { context: teamScopedContext(granted) },
+      );
+      expect(page.total).toBe(granted.size);
+      seen.push(...page.items.map((r) => r.id));
+    }
+    expect(seen).toEqual(Array.from({ length: granted.size }, (_, n) => `m-${n * 7}`));
   });
 
-  it("leaves the unlimited path unchanged (single unbounded read, no offset)", async () => {
-    const { router, listMaintenances, wrapList } = buildRouter();
-    const { maintenances } = await call(
+  it("returns an empty page past the end but keeps the total", async () => {
+    const { router } = buildRouter();
+    const out = await call(
       router.listMaintenances,
-      { includeCompleted: true },
+      { limit: 10, offset: 90 },
       { context: teamScopedContext(new Set(["m-3", "m-9"])) },
     );
-    expect(listMaintenances).toHaveBeenCalledTimes(1);
-    expect(wrapList).toHaveBeenCalledTimes(1);
-    const arg = listMaintenances.mock.calls[0]?.[0] as Record<string, unknown>;
-    expect("offset" in arg).toBe(false);
-    expect("limit" in arg).toBe(false);
-    expect(maintenances.map((m) => m.id)).toEqual(["m-3", "m-9"]);
+    expect(out).toEqual({ items: [], total: 2, limit: 10, offset: 90 });
+  });
+
+  it("applies the default page size when the caller sends none", async () => {
+    const { router } = buildRouter();
+    const out = await call(router.listMaintenances, undefined, {
+      context: teamScopedContext(new Set(TABLE.map((r) => r.id))),
+    });
+    expect(out.limit).toBe(20);
+    expect(out.offset).toBe(0);
+    expect(out.items).toHaveLength(20);
+    expect(out.total).toBe(200);
+  });
+
+  it("rejects a page size above the platform maximum", async () => {
+    const { router } = buildRouter();
+    await expect(
+      call(
+        router.listMaintenances,
+        { limit: 101 },
+        { context: teamScopedContext(new Set(["m-1"])) },
+      ),
+    ).rejects.toThrow();
   });
 });

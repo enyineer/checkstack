@@ -21,7 +21,7 @@ You can mix GitOps-managed and UI-managed resources in the same instance. Anythi
 Every YAML descriptor uses a Kubernetes-style envelope:
 
 ```yaml
-apiVersion: checkstack.io/v1alpha1
+apiVersion: checkstack.io/v1
 kind: System
 metadata:
   name: payment-api           # url-safe id, lowercase + hyphens
@@ -40,18 +40,21 @@ spec:
 
 You write one descriptor per resource. They can live in one big file, in per-resource files, in per-team subdirectories, whatever shape your repo prefers. The reconciler walks every YAML file it finds.
 
+The current `apiVersion` is `checkstack.io/v1`. A manifest that still says `checkstack.io/v1alpha1` keeps syncing unchanged: that spelling is accepted forever as an alias of `checkstack.io/v1`, so an existing repository needs no change.
+
 ## Which kinds are supported
 
 The built-in kinds at the time of writing:
 
 | Kind | Owner plugin | What it declares |
 |------|---------------|------------------|
-| `System` | catalog | A catalog system, plus extended healthcheck and dependency fields. |
-| `Group` | catalog | A catalog group and its membership. |
+| `System` | catalog | A catalog system, its group and environment memberships, plus extended health check, dependency and anomaly fields. |
+| `Group` | catalog | A catalog group. Systems join it through `System.groups`. |
+| `Environment` | catalog | An environment (production, staging, ...) with its custom fields. |
 | `Healthcheck` | healthcheck | A health-check configuration. |
 | `SLO` | slo | A service-level objective. |
 | `Satellite` | satellite | A registered satellite agent. |
-| `View` | catalog | A saved catalog view configuration. |
+| `Automation` | automation | An automation: its triggers, conditions and actions. |
 
 Plugins can register additional kinds (or extend the built-in ones). For the full YAML schema of every kind, including extension fields and examples, see [GitOps kind reference](/checkstack/user-guide/reference/gitops-kinds/).
 
@@ -68,7 +71,8 @@ The typical loop:
                                             v
                               +-----------------------------+
                               |  Checkstack provider polls  |
-                              |  (or webhook triggers sync) |
+                              |  (or "Trigger sync" in the  |
+                              |  provider list)             |
                               +-----------------------------+
                                             |
                                             v
@@ -110,7 +114,7 @@ spec:
 
 The reconciler resolves these only in fields the registering plugin marked as secret. That means a secret reference accidentally placed in `metadata.title` will not get expanded and leak. When you rotate a secret, every entity referencing it is flagged for re-reconciliation on the next sync.
 
-Secrets are managed centrally in **Settings -> Secrets** (the platform-wide secret store), and the same `${{ secrets.NAME }}` references work everywhere, not just in GitOps. By default they are encrypted at rest with your `ENCRYPTION_MASTER_KEY`; an external backend (HashiCorp Vault) can be selected instead. See the [Secrets platform](/checkstack/developer-guide/backend/secrets/) reference for the full model.
+Secrets are managed centrally in **Settings > Organization > Secrets** (the platform-wide secret store, which also shows which GitOps files reference each secret), and the same `${{ secrets.NAME }}` references work everywhere, not just in GitOps. By default they are encrypted at rest with your `ENCRYPTION_MASTER_KEY`; an external backend (HashiCorp Vault) can be selected instead. See the [Secrets platform](/checkstack/developer-guide/backend/secrets/) reference for the full model.
 
 ## Providers
 
@@ -124,6 +128,10 @@ A **provider** is the source of the YAML files. Checkstack ships with GitHub and
 
 Multiple providers can coexist in one Checkstack instance; you can have a Payments team repo and a Platform team repo each reconciled independently.
 
+Each object belongs to exactly one provider. If a second repository declares an object with the same kind and name, that document fails to sync with a conflict error that names the repository and file that already manage it. The second repository never changes or deletes the first one's object. The first sync of a new object claims its name before creating it, so a slow or failed create never lets another repository create a duplicate; the claim shows as an error with "Claimed by this provider" until a sync creates the object. Declare each object in one repository, or rename one of them. Two syncs of the same provider never run at the same time, even across several Checkstack instances.
+
+GitOps writes behave exactly like changes made in the UI or the API: the same validation, automation triggers, notifications and cleanup of dependent data apply.
+
 ## Entity references
 
 Use Kubernetes-style structured references to link descriptors together:
@@ -136,7 +144,15 @@ spec:
         name: payment-db-check
 ```
 
+A reference must name the kind the field expects: a health check reference where a system is expected is rejected when the file is validated.
+
 The reconciler builds a dependency graph from these refs and visits descriptors in topological order, so by the time `payment-api` is reconciled, `payment-db-check` already exists.
+
+### References across repositories
+
+A reference resolves to the object whatever repository manages it, so one repository can use what another declares: a team's system can join a group, use an environment or assign a health check that the platform repository owns. This is deliberate, for shared groups, environments and checks.
+
+A link is always declared on the referencing object (a system lists its groups, environments, health checks and dependencies; an SLO names its system), and each sync changes only the links of the objects its own repository manages. So the owning repository's syncs never remove a link another repository declared, and another repository can never change the links of an object it does not manage. To keep other repositories from linking to an object, do not share it: give each team its own group or environment.
 
 ## UI vs YAML in practice
 
@@ -153,10 +169,14 @@ A few honest trade-offs:
 
 | Where to go | What you do there |
 |-------------|-------------------|
-| **Infrastructure -> GitOps -> Providers** | Connect a Git repo, set the branch and path. |
-| **Settings -> Secrets** | Manage the secrets that `${{ secrets.NAME }}` references resolve to (platform-wide). |
-| **Infrastructure -> GitOps -> Entities** | See which resources are GitOps-managed and their last sync status. |
+| **Settings > Organization > GitOps > Providers** (`/settings/gitops/providers`) | Connect a Git repo, set the branch and path. |
+| **Settings > Organization > Secrets** (`/settings/secrets`) | Manage the secrets that `${{ secrets.NAME }}` references resolve to (platform-wide). |
+| **Settings > Organization > GitOps > Sync status** (`/settings/gitops/status`) | See which resources are GitOps-managed and their last sync status. |
 | **Sync now** button | Trigger an immediate reconciliation outside the schedule. |
+
+The sync status and history of an object are shown only to people who can see that object, or who can view the GitOps providers.
+
+Each managed entity also keeps a short sync history: when it was created, updated or deleted from the repository, and which syncs failed. Unchanged resyncs are not recorded. A system's recent changes on its system page include these syncs.
 
 ## Where to go next
 

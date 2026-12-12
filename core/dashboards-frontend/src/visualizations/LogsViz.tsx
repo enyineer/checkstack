@@ -1,14 +1,14 @@
 import React, { useMemo, useState } from "react";
 import { ScrollText } from "lucide-react";
 import type { LogEntry, VisualizationProps } from "@checkstack/dashboards-common";
-import { cn } from "@checkstack/ui";
-import { LOG_LEVEL_CSS } from "../lib/palette";
+import { StatusGlyph, cn, statusKindStyles, getDisplayIntlZone } from "@checkstack/ui";
+import { LOG_LEVEL_STATUS } from "../lib/palette";
 import { LogsOptionsSchema, parseOptions } from "../lib/viz-options";
 import { PanelMessage } from "../components/option-fields";
 
 function timeLabel(ts: number): string {
   const d = new Date(ts);
-  return `${d.toLocaleDateString(undefined, { month: "2-digit", day: "2-digit" })} ${d.toLocaleTimeString(undefined, { hour12: false })}`;
+  return `${d.toLocaleDateString(undefined, { month: "2-digit", day: "2-digit", timeZone: getDisplayIntlZone() })} ${d.toLocaleTimeString(undefined, { hour12: false, timeZone: getDisplayIntlZone() })}`;
 }
 
 const LogRow: React.FC<{ entry: LogEntry; showTime: boolean; wrap: boolean }> = ({
@@ -18,6 +18,7 @@ const LogRow: React.FC<{ entry: LogEntry; showTime: boolean; wrap: boolean }> = 
 }) => {
   const [open, setOpen] = useState(false);
   const attributes = Object.entries(entry.attributes ?? {});
+  const levelStatus = LOG_LEVEL_STATUS[entry.level];
   return (
     <div className="border-b border-border/50 last:border-0">
       <button
@@ -25,17 +26,16 @@ const LogRow: React.FC<{ entry: LogEntry; showTime: boolean; wrap: boolean }> = 
         onClick={() => setOpen((o) => !o)}
         className="flex w-full items-start gap-2 px-1.5 py-1 text-left font-mono text-xs hover:bg-accent/30"
       >
-        <span
-          className="mt-0.5 h-3.5 w-1 shrink-0 rounded-full"
-          style={{ background: LOG_LEVEL_CSS[entry.level] }}
-          title={entry.level}
-        />
+        {/* Level glyph (error/fatal = down, warn = degraded; other levels
+            carry no status and keep the column width with an empty box). */}
+        <span className="mt-0.5 flex h-3.5 w-2 shrink-0 items-center" title={entry.level}>
+          <StatusGlyph status={levelStatus} size={8} />
+        </span>
         {showTime && (
           <span className="shrink-0 tabular-nums text-muted-foreground">{timeLabel(entry.ts)}</span>
         )}
         <span
-          className="w-10 shrink-0 uppercase"
-          style={{ color: LOG_LEVEL_CSS[entry.level] }}
+          className={cn("w-10 shrink-0 uppercase", statusKindStyles[levelStatus].text)}
         >
           {entry.level === "unknown" ? "—" : entry.level}
         </span>

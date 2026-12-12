@@ -1,0 +1,549 @@
+import {
+  compareSeverity,
+  deriveProblemWindows,
+  type ProblemClear,
+  type ProblemEventType,
+  type ProblemMessage,
+  type ProblemSeverity,
+  type ProblemState,
+} from "@checkstack/problems-common";
+import { countLabel } from "@checkstack/common";
+
+/**
+ * The problem lifecycle as a PURE state machine. The store loads the current
+ * row (under a per-key advisory lock), asks this module what to do, and writes
+ * the result (row, timeline events, outbox messages) in ONE transaction.
+ *
+ * Three rules (resolution-3 section 1):
+ * 1. Start: the first bad report opens the problem.
+ * 2. Recovery time R: it closes after it stayed healthy for R. Failing again
+ *    inside R continues the same problem and nobody is notified.
+ * 3. Flapping: a bad report within W = max(1 h, 4 R) after close reopens the
+ *    same problem as `flapping`: one "flapping" message, then silence until it
+ *    stayed healthy for S = max(30 min, 3 R), then one "recovered".
+ *
+ * Mutes ("you hear the end of what you heard the start of"):
+ * - opening (or reopening) while muted: silent for the problem's whole life;
+ * - escalations while muted are silent;
+ * - "recovered" is sent exactly when the opening was sent;
+ * - the mute ending while it is still open sends one "still-open".
+ */
+
+export interface MuteRef {
+  kind: string;
+  id: string;
+  /**
+   * How the timeline names the mute, e.g. `the maintenance window "DB upgrade"`.
+   * Display only: never stored, never compared.
+   */
+  label?: string;
+}
+
+/** "silenced by <the mute>" for a timeline note; never the internal mute kind id. */
+export function silencedBy({ mute }: { mute: MuteRef }): string {
+  return mute.label ? `silenced by ${mute.label}` : "silenced";
+}
+
+/**
+ * The display label of a mute from its source's noun and the mute object's
+ * own label: `the maintenance window "DB upgrade"`, `"DB upgrade"`,
+ * `a maintenance window`, or undefined when neither is known.
+ */
+export function muteLabel({ noun, label }: { noun?: string; label?: string }): string | undefined {
+  if (noun && label) return `the ${noun} "${label}"`;
+  if (label) return `"${label}"`;
+  if (noun) return `${/^[aeiou]/i.test(noun) ? "an" : "a"} ${noun}`;
+  return undefined;
+}
+
+/** The lifecycle-relevant columns of a problem row. */
+export interface ProblemRecord {
+  id: string;
+  state: ProblemState;
+  severity: ProblemSeverity;
+  title: string;
+  summary: string | null;
+  openedAt: Date;
+  /** `openedAt` is when it was first seen; the condition started earlier, at an unknown time. */
+  backfilled: boolean;
+  lastBadAt: Date;
+  recoveringSince: Date | null;
+  closeAt: Date | null;
+  closedAt: Date | null;
+  flapCount: number;
+  flapStartedAt: Date | null;
+  occurrence: number;
+  recoveryMs: number;
+  flapLookbackMs: number | null;
+  observedAt: Date;
+  mutedBy: MuteRef | null;
+  openNotified: boolean;
+  seq: number;
+  evidenceAtOpen: Record<string, unknown>;
+  evidenceAtClose: Record<string, unknown> | null;
+  evidenceLatest: Record<string, unknown>;
+}
+
+export interface LifecycleReport {
+  condition: "bad" | "clear";
+  severity: ProblemSeverity;
+  title: string;
+  summary: string | null;
+  evidence: Record<string, unknown>;
+  observedAt: Date;
+  /** R for this source (kind default or the source's override), already clamped. */
+  recoveryMs: number;
+  /** A fixed flap lookback (kind or source); undefined = derived from R. */
+  flapLookbackMs: number | undefined;
+  /**
+   * The source knows the condition was already present before this
+   * observation (it predates problem tracking). A problem this report OPENS is
+   * marked backfilled; reports to an existing problem never change the mark.
+   */
+  alreadyOngoing?: boolean;
+}
+
+export interface TimelineEvent {
+  seq: number;
+  at: Date;
+  type: ProblemEventType;
+  severity: ProblemSeverity | null;
+  note: string | null;
+}
+
+export interface OutboxMessage {
+  /** The seq of the event that caused it (unique per problem). */
+  seq: number;
+  message: ProblemMessage;
+}
+
+export type LifecycleDecision =
+  | { action: "ignore"; reason: string }
+  | {
+      action: "create";
+      record: Omit<ProblemRecord, "id">;
+      events: TimelineEvent[];
+      messages: OutboxMessage[];
+    }
+  | {
+      action: "update";
+      record: ProblemRecord;
+      events: TimelineEvent[];
+      messages: OutboxMessage[];
+    };
+
+interface Kind {
+  clear: ProblemClear;
+  notifyOnDeescalate: boolean;
+}
+
+/** W and S of a problem, from its stored R and lookback. */
+export function windowsOf({ record }: { record: Pick<ProblemRecord, "recoveryMs" | "flapLookbackMs"> }) {
+  return deriveProblemWindows({
+    recoveryMs: record.recoveryMs,
+    flapLookbackMs: record.flapLookbackMs ?? undefined,
+  });
+}
+
+function minutes(ms: number): string {
+  const m = Math.round(ms / 60_000);
+  if (m < 1) return "less than a minute";
+  if (m < 120) return `${m} min`;
+  const h = Math.round(m / 60);
+  return `${h} h`;
+}
+
+/** "flapped 6 times in 2 h" for the recovered message and the timeline. */
+export function flapSummary({
+  record,
+  until,
+}: {
+  record: Pick<ProblemRecord, "flapCount" | "flapStartedAt">;
+  until: Date;
+}): string | null {
+  if (record.flapCount === 0 || !record.flapStartedAt) return null;
+  const times = record.flapCount === 1 ? "once" : countLabel({ count: record.flapCount, singular: "time" });
+  return `flapped ${times} in ${minutes(until.getTime() - record.flapStartedAt.getTime())}`;
+}
+
+class Recorder {
+  readonly events: TimelineEvent[] = [];
+  readonly messages: OutboxMessage[] = [];
+  constructor(private seq: number) {}
+  event(args: Omit<TimelineEvent, "seq">): number {
+    this.seq += 1;
+    this.events.push({ seq: this.seq, ...args });
+    return this.seq;
+  }
+  message(seq: number, message: ProblemMessage) {
+    this.messages.push({ seq, message });
+  }
+  get lastSeq() {
+    return this.seq;
+  }
+}
+
+/** Close a problem now-ish (at `at`), appending the close event and message. */
+function closeRecord({
+  record,
+  at,
+  rec,
+}: {
+  record: ProblemRecord;
+  at: Date;
+  rec: Recorder;
+}): ProblemRecord {
+  const summary = flapSummary({ record, until: at });
+  const seq = rec.event({
+    at,
+    type: "closed",
+    severity: null,
+    note: summary ? `Recovered, ${summary}` : "Recovered",
+  });
+  if (record.openNotified) rec.message(seq, "recovered");
+  return {
+    ...record,
+    state: "closed",
+    closedAt: at,
+    closeAt: null,
+    evidenceAtClose: record.evidenceLatest,
+    seq: rec.lastSeq,
+  };
+}
+
+/**
+ * Apply one report. `current` is the problem of this key that is not closed
+ * (if any); `latest` is the newest problem of this key (closed or not), used
+ * for the flap lookback and the stale check. `mutedNow` is the mute that
+ * covers the problem right now (only asked for bad reports).
+ */
+export function applyReport({
+  current,
+  latest,
+  report,
+  kind,
+  mutedNow,
+}: {
+  current: ProblemRecord | null;
+  latest: ProblemRecord | null;
+  report: LifecycleReport;
+  kind: Kind;
+  mutedNow: MuteRef | null;
+}): LifecycleDecision {
+  const newest = current ?? latest;
+  if (newest && report.observedAt.getTime() < newest.observedAt.getTime()) {
+    return { action: "ignore", reason: "stale report (an older observation than the last applied one)" };
+  }
+  if (current) return applyToActive({ current, report, kind, mutedNow });
+  if (report.condition === "clear") {
+    return { action: "ignore", reason: "clear with no open problem" };
+  }
+  if (latest && latest.closedAt) {
+    const { flapLookbackMs } = windowsOf({ record: latest });
+    const gap = report.observedAt.getTime() - latest.closedAt.getTime();
+    if (gap <= flapLookbackMs) return reopenAsFlapping({ latest, report, kind, mutedNow, gap });
+  }
+  return createProblem({ latest, report, kind, mutedNow });
+}
+
+function createProblem({
+  latest,
+  report,
+  kind,
+  mutedNow,
+}: {
+  latest: ProblemRecord | null;
+  report: LifecycleReport;
+  kind: Kind;
+  mutedNow: MuteRef | null;
+}): LifecycleDecision {
+  const rec = new Recorder(0);
+  const at = report.observedAt;
+  const opened = rec.event({
+    at,
+    type: "opened",
+    severity: report.severity,
+    note: report.title,
+  });
+  if (mutedNow) {
+    rec.event({
+      at,
+      type: "muted",
+      severity: null,
+      note: `Opened while ${silencedBy({ mute: mutedNow })}; nothing is sent for this problem until that ends`,
+    });
+  } else {
+    rec.message(opened, "opened");
+  }
+  const windows = deriveProblemWindows({
+    recoveryMs: report.recoveryMs,
+    flapLookbackMs: report.flapLookbackMs,
+  });
+  return {
+    action: "create",
+    record: {
+      state: "open",
+      severity: report.severity,
+      title: report.title,
+      summary: report.summary,
+      openedAt: at,
+      backfilled: report.alreadyOngoing === true,
+      lastBadAt: at,
+      recoveringSince: null,
+      closeAt: kind.clear === "quiet" ? new Date(at.getTime() + windows.recoveryMs) : null,
+      closedAt: null,
+      flapCount: 0,
+      flapStartedAt: null,
+      occurrence: (latest?.occurrence ?? 0) + 1,
+      recoveryMs: windows.recoveryMs,
+      flapLookbackMs: report.flapLookbackMs ?? null,
+      observedAt: at,
+      mutedBy: mutedNow,
+      openNotified: mutedNow === null,
+      seq: rec.lastSeq,
+      evidenceAtOpen: report.evidence,
+      evidenceAtClose: null,
+      evidenceLatest: report.evidence,
+    },
+    events: rec.events,
+    messages: rec.messages,
+  };
+}
+
+function reopenAsFlapping({
+  latest,
+  report,
+  kind,
+  mutedNow,
+  gap,
+}: {
+  latest: ProblemRecord;
+  report: LifecycleReport;
+  kind: Kind;
+  mutedNow: MuteRef | null;
+  gap: number;
+}): LifecycleDecision {
+  const rec = new Recorder(latest.seq);
+  const at = report.observedAt;
+  const flapCount = latest.flapCount + 1;
+  const seq = rec.event({
+    at,
+    type: "reopened",
+    severity: report.severity,
+    note: `Came back ${minutes(gap)} after recovering (flap ${flapCount})`,
+  });
+  if (mutedNow) {
+    rec.event({
+      at,
+      type: "muted",
+      severity: null,
+      note: `Reopened while ${silencedBy({ mute: mutedNow })}`,
+    });
+  } else {
+    rec.message(seq, "flapping");
+  }
+  const recoveryMs = report.recoveryMs;
+  const windows = deriveProblemWindows({ recoveryMs, flapLookbackMs: report.flapLookbackMs });
+  return {
+    action: "update",
+    record: {
+      ...latest,
+      state: "flapping",
+      severity: report.severity,
+      title: report.title,
+      summary: report.summary,
+      lastBadAt: at,
+      recoveringSince: null,
+      closeAt: kind.clear === "quiet" ? new Date(at.getTime() + windows.stableMs) : null,
+      closedAt: null,
+      flapCount,
+      flapStartedAt: latest.flapStartedAt ?? at,
+      recoveryMs: windows.recoveryMs,
+      flapLookbackMs: report.flapLookbackMs ?? latest.flapLookbackMs,
+      observedAt: at,
+      mutedBy: mutedNow,
+      openNotified: mutedNow === null,
+      seq: rec.lastSeq,
+      evidenceAtClose: null,
+      evidenceLatest: report.evidence,
+    },
+    events: rec.events,
+    messages: rec.messages,
+  };
+}
+
+function applyToActive({
+  current,
+  report,
+  kind,
+  mutedNow,
+}: {
+  current: ProblemRecord;
+  report: LifecycleReport;
+  kind: Kind;
+  mutedNow: MuteRef | null;
+}): LifecycleDecision {
+  const rec = new Recorder(current.seq);
+  const at = report.observedAt;
+  const windows = deriveProblemWindows({
+    recoveryMs: report.recoveryMs,
+    flapLookbackMs: report.flapLookbackMs ?? current.flapLookbackMs ?? undefined,
+  });
+  let next: ProblemRecord = {
+    ...current,
+    recoveryMs: windows.recoveryMs,
+    flapLookbackMs: report.flapLookbackMs ?? current.flapLookbackMs,
+    observedAt: at,
+    evidenceLatest: report.evidence,
+  };
+
+  if (report.condition === "clear") {
+    if (current.recoveringSince !== null) {
+      // Already recovering (or healthy while flapping): the clock keeps running.
+      return { action: "update", record: { ...next, seq: rec.lastSeq }, events: [], messages: [] };
+    }
+    const flapping = current.state === "flapping";
+    const holdMs = flapping ? windows.stableMs : windows.recoveryMs;
+    rec.event({
+      at,
+      type: "recovering",
+      severity: null,
+      note: flapping
+        ? `Healthy again; closes after ${minutes(holdMs)} without failing`
+        : `Healthy again; closes in ${minutes(holdMs)} unless it fails again`,
+    });
+    next = {
+      ...next,
+      state: flapping ? "flapping" : "recovering",
+      recoveringSince: at,
+      closeAt: new Date(at.getTime() + holdMs),
+      seq: rec.lastSeq,
+    };
+    if (holdMs === 0) next = closeRecord({ record: next, at, rec });
+    return { action: "update", record: next, events: rec.events, messages: rec.messages };
+  }
+
+  // A bad report on a problem that is not closed.
+  const silenced = current.mutedBy !== null || mutedNow !== null;
+  const gapSinceBad = at.getTime() - current.lastBadAt.getTime();
+  if (current.state === "recovering") {
+    rec.event({
+      at,
+      type: "relapsed",
+      severity: report.severity,
+      note: "Failed again while recovering; the same problem continues and nobody is notified",
+    });
+    next = { ...next, state: "open", recoveringSince: null, closeAt: null };
+  } else if (current.state === "flapping") {
+    const cameBack =
+      current.recoveringSince !== null ||
+      (kind.clear === "quiet" && gapSinceBad > windows.recoveryMs);
+    if (cameBack) {
+      const flapCount = current.flapCount + 1;
+      rec.event({
+        at,
+        type: "failing",
+        severity: report.severity,
+        note: `Failed again (flap ${flapCount})`,
+      });
+      next = { ...next, flapCount, recoveringSince: null, closeAt: null };
+    }
+  }
+  if (kind.clear === "quiet") {
+    const holdMs = next.state === "flapping" ? windows.stableMs : windows.recoveryMs;
+    next = { ...next, closeAt: new Date(at.getTime() + holdMs) };
+  }
+
+  const severityChange = compareSeverity({ a: report.severity, b: current.severity });
+  if (severityChange !== 0) {
+    const escalated = severityChange > 0;
+    const seq = rec.event({
+      at,
+      type: escalated ? "escalated" : "deescalated",
+      severity: report.severity,
+      note: `${current.severity} -> ${report.severity}`,
+    });
+    const wanted = escalated || kind.notifyOnDeescalate;
+    if (wanted && !silenced && current.openNotified) {
+      rec.message(seq, escalated ? "escalated" : "deescalated");
+    }
+  }
+
+  next = {
+    ...next,
+    severity: report.severity,
+    title: report.title,
+    summary: report.summary,
+    lastBadAt: at,
+    seq: rec.lastSeq,
+  };
+  return { action: "update", record: next, events: rec.events, messages: rec.messages };
+}
+
+/**
+ * The timer: close a problem whose `closeAt` passed. Run by the per-problem
+ * delayed job and by the sweep (missed timers); idempotent.
+ */
+export function applyTimer({
+  current,
+  now,
+}: {
+  current: ProblemRecord;
+  now: Date;
+}): LifecycleDecision {
+  if (current.state === "closed" || current.closeAt === null) {
+    return { action: "ignore", reason: "nothing scheduled" };
+  }
+  if (current.closeAt.getTime() > now.getTime()) {
+    return { action: "ignore", reason: "not due yet" };
+  }
+  const rec = new Recorder(current.seq);
+  const record = closeRecord({ record: current, at: current.closeAt, rec });
+  return { action: "update", record, events: rec.events, messages: rec.messages };
+}
+
+/**
+ * A mute that silenced the opening ended. `stillMuted` is another mute that
+ * covers the problem now (then it stays silent under that one).
+ */
+export function applyUnmute({
+  current,
+  now,
+  stillMuted,
+}: {
+  current: ProblemRecord;
+  now: Date;
+  stillMuted: MuteRef | null;
+}): LifecycleDecision {
+  if (current.state === "closed" || current.mutedBy === null) {
+    return { action: "ignore", reason: "not muted" };
+  }
+  const rec = new Recorder(current.seq);
+  if (stillMuted) {
+    rec.event({
+      at: now,
+      type: "muted",
+      severity: null,
+      note: `Still ${silencedBy({ mute: stillMuted })}`,
+    });
+    return {
+      action: "update",
+      record: { ...current, mutedBy: stillMuted, seq: rec.lastSeq },
+      events: rec.events,
+      messages: [],
+    };
+  }
+  const seq = rec.event({
+    at: now,
+    type: "unmuted",
+    severity: null,
+    note: "No longer silenced while still open",
+  });
+  rec.message(seq, "still-open");
+  return {
+    action: "update",
+    record: { ...current, mutedBy: null, openNotified: true, seq: rec.lastSeq },
+    events: rec.events,
+    messages: rec.messages,
+  };
+}

@@ -1,9 +1,9 @@
 import { describe, expect, test } from "bun:test";
 import {
   compareIncidentHistory,
+  isCreateDraftDirty,
   deriveIncidentFieldErrors,
   sortIncidentHistory,
-  validateIncidentForm,
   validateIncidentUpdate,
   type SortableIncident,
 } from "./incident.logic";
@@ -83,26 +83,6 @@ describe("sortIncidentHistory", () => {
   });
 });
 
-describe("validateIncidentForm", () => {
-  test("accepts a title and at least one system", () => {
-    expect(
-      validateIncidentForm({ title: "Outage", selectedSystemCount: 1 }),
-    ).toEqual({ ok: true });
-  });
-
-  test("rejects a blank title before checking systems", () => {
-    expect(
-      validateIncidentForm({ title: "  ", selectedSystemCount: 0 }),
-    ).toEqual({ ok: false, error: "Title is required" });
-  });
-
-  test("requires at least one system", () => {
-    expect(
-      validateIncidentForm({ title: "Outage", selectedSystemCount: 0 }),
-    ).toEqual({ ok: false, error: "At least one system must be selected" });
-  });
-});
-
 describe("deriveIncidentFieldErrors", () => {
   test("returns an empty map when title and a system are present", () => {
     expect(
@@ -148,5 +128,39 @@ describe("validateIncidentUpdate", () => {
       ok: false,
       error: "Update message is required",
     });
+  });
+});
+
+describe("isCreateDraftDirty", () => {
+  const draft = {
+    title: "",
+    description: "",
+    severity: "major" as const,
+    healthOverride: "none" as const,
+    suppressNotifications: false,
+    systemIds: [] as string[],
+    ownerTeamId: null,
+  };
+  const preset = { title: "Payments degraded", severity: "critical" as const, systemIds: ["b", "a"] };
+
+  test("an empty form without a preset is clean; typing makes it dirty", () => {
+    expect(isCreateDraftDirty({ preset: undefined, draft })).toBe(false);
+    expect(isCreateDraftDirty({ preset: undefined, draft: { ...draft, title: "x" } })).toBe(true);
+  });
+
+  test("a form still showing its preset is clean (closing does not nag)", () => {
+    expect(
+      isCreateDraftDirty({
+        preset,
+        draft: { ...draft, title: "Payments degraded", severity: "critical", systemIds: ["a", "b"] },
+      }),
+    ).toBe(false);
+  });
+
+  test("changing a preset field or clearing a preset system is dirty", () => {
+    const shown = { ...draft, title: "Payments degraded", severity: "critical" as const, systemIds: ["a", "b"] };
+    expect(isCreateDraftDirty({ preset, draft: { ...shown, severity: "major" } })).toBe(true);
+    expect(isCreateDraftDirty({ preset, draft: { ...shown, systemIds: ["a"] } })).toBe(true);
+    expect(isCreateDraftDirty({ preset, draft: { ...shown, title: "Other" } })).toBe(true);
   });
 });

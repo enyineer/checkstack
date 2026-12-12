@@ -39,6 +39,8 @@ import {
   buildVerdaccioConfig,
   buildNpmrc,
   buildNpmViewVersionArgs,
+  ciRegistryToken,
+  createRegistryUser,
   discoverWorkspacePackages,
   publishWorkspacePackages,
   findMonorepoRoot,
@@ -143,10 +145,9 @@ describe.skipIf(!process.env.CHECKSTACK_IT)(
       fs.mkdirSync(cacheDir, { recursive: true });
 
       // The throwaway .npmrc routing every fetch/publish at the local
-      // registry, plus the fake auth token that satisfies the publish proto.
+      // registry; written once the registry user's token is known.
       registryUrl = process.env.CHECKSTACK_SCAFFOLD_REGISTRY ?? DEFAULT_REGISTRY_URL;
       npmrcPath = path.join(tmpRoot, ".npmrc");
-      fs.writeFileSync(npmrcPath, buildNpmrc({ registryUrl }));
 
       // Two modes:
       //   - CI provides Verdaccio AND publishes the workspace itself (a
@@ -157,12 +158,16 @@ describe.skipIf(!process.env.CHECKSTACK_IT)(
       //   - Local runs own the lifecycle: spin up Verdaccio here and publish
       //     the full non-private workspace into it.
       const registryProvidedByCi = Boolean(process.env.CHECKSTACK_SCAFFOLD_REGISTRY);
-      if (!registryProvidedByCi) {
+      if (registryProvidedByCi) {
+        fs.writeFileSync(npmrcPath, buildNpmrc({ registryUrl, token: ciRegistryToken() }));
+      } else {
         const storageDir = path.join(tmpRoot, "verdaccio-storage");
         const configPath = path.join(tmpRoot, "verdaccio.yaml");
         fs.mkdirSync(storageDir, { recursive: true });
         fs.writeFileSync(configPath, buildVerdaccioConfig({ storageDir }));
         ownedRegistry = await startVerdaccio({ configPath, url: registryUrl });
+        const token = await createRegistryUser({ url: registryUrl });
+        fs.writeFileSync(npmrcPath, buildNpmrc({ registryUrl, token }));
 
         // Publish the full non-private workspace to the local registry. We
         // use `bun publish --registry <url>` (resolves workspace:* to
@@ -215,13 +220,14 @@ describe.skipIf(!process.env.CHECKSTACK_IT)(
       // siblings stay workspace:* (resolved from the local Bun workspace).
       const resolveVersion = createNpmViewResolver({
         registry: registryUrl,
-        localSiblings: localSiblingNames({ baseName: BASE_NAME, packageScope: PACKAGE_SCOPE }),
+        localSiblings: localSiblingNames({ baseName: BASE_NAME, packageScope: PACKAGE_SCOPE, layout: "packages" }),
       });
       await scaffoldStandaloneWorkspace({
         rootDir: workspaceDir,
         baseName: BASE_NAME,
         description: "Widget e2e plugin",
         packageScope: PACKAGE_SCOPE,
+        layout: "packages",
         resolveVersion,
       });
 
@@ -258,7 +264,7 @@ describe.skipIf(!process.env.CHECKSTACK_IT)(
           `if (typeof document !== "undefined") {\n` +
           `  const __el = document.createElement("div");\n` +
           `  __el.id = "__e2e_monaco__";\n` +
-          `  __el.style.cssText = "position:fixed;bottom:0;right:0;width:480px;height:260px;z-index:99999;background:#fff";\n` +
+          `  __el.style.cssText = "position:fixed;bottom:0;right:0;width:480px;height:260px;z-index:99999;background:hsl(var(--card))";\n` +
           `  document.body.appendChild(__el);\n` +
           `  const __E2EEditor = () => {\n` +
           `    const [v, setV] = __e2eUseState("interface H { status: \\"ok\\" | \\"down\\" }\\nconst p: H = { status: \\"ok\\" }\\n");\n` +
@@ -274,7 +280,7 @@ describe.skipIf(!process.env.CHECKSTACK_IT)(
       // Every @checkstack/* dep must be a concrete (caret) version, never
       // workspace:* — install rejects workspace ranges. Only the local trio
       // siblings keep workspace:* (they resolve from the local workspace).
-      const siblings = localSiblingNames({ baseName: BASE_NAME, packageScope: PACKAGE_SCOPE });
+      const siblings = localSiblingNames({ baseName: BASE_NAME, packageScope: PACKAGE_SCOPE, layout: "packages" });
       for (const type of ["common", "backend", "frontend"]) {
         const pkg = JSON.parse(
           fs.readFileSync(
@@ -309,7 +315,8 @@ describe.skipIf(!process.env.CHECKSTACK_IT)(
     it("installs from the local registry", () => {
       const install = run({
         command: "bun",
-        args: ["install"],
+        // Never run lifecycle scripts of the public packages it pulls in.
+        args: ["install", "--ignore-scripts"],
         cwd: workspaceDir,
         env: {
           NPM_CONFIG_USERCONFIG: npmrcPath,
@@ -334,6 +341,22 @@ describe.skipIf(!process.env.CHECKSTACK_IT)(
       expect(resolves("@checkstack/dev-server")).toBe(true);
     }, 600_000);
 
+    it("compat finds every @checkstack import in the installed host's export snapshots", () => {
+      // --strict: a published package without its exports-snapshot.json fails,
+      // so this also proves the snapshots ship in the tarballs.
+      const compat = run({
+        command: "bun",
+        args: ["run", "compat", "--strict"],
+        cwd: workspaceDir,
+        env: {
+          NPM_CONFIG_USERCONFIG: npmrcPath,
+          BUN_CONFIG_REGISTRY: registryUrl,
+          BUN_INSTALL_CACHE_DIR: cacheDir,
+        },
+      });
+      expect(compat.status, `${compat.stdout}\n${compat.stderr}`).toBe(0);
+    });
+
     it("validates, packs, and bundles (workspace rewrite is a no-op for @checkstack deps)", () => {
       const packEnv = {
         NPM_CONFIG_USERCONFIG: npmrcPath,
@@ -346,7 +369,7 @@ describe.skipIf(!process.env.CHECKSTACK_IT)(
         cwd: backendDir,
         env: packEnv,
       });
-      expect(validate.status, validate.stderr || validate.stdout).toBe(0);
+      expect(validate.status, `${validate.stdout}\n${validate.stderr}`).toBe(0);
 
       const bundle = run({
         command: "bun",
@@ -354,7 +377,7 @@ describe.skipIf(!process.env.CHECKSTACK_IT)(
         cwd: backendDir,
         env: packEnv,
       });
-      expect(bundle.status, bundle.stderr || bundle.stdout).toBe(0);
+      expect(bundle.status, `${bundle.stdout}\n${bundle.stderr}`).toBe(0);
 
       const distDir = path.join(backendDir, "dist");
       const bundleTarball = fs
@@ -400,7 +423,7 @@ describe.skipIf(!process.env.CHECKSTACK_IT)(
             throw new Error(`dev server exited early (${devChild.exitCode}):\n${bootLog}`);
           }
           try {
-            const res = await fetch(`http://localhost:${BACKEND_PORT}/api/${PLUGIN_ID}/getItems`, {
+            const res = await fetch(`http://localhost:${BACKEND_PORT}/api/${PLUGIN_ID}/listItems`, {
               method: "POST",
               headers: { "content-type": "application/json" },
               body: JSON.stringify({ json: {} }),
@@ -412,7 +435,7 @@ describe.skipIf(!process.env.CHECKSTACK_IT)(
           }
         },
       });
-      expect(body, `no 200 from /api/${PLUGIN_ID}/getItems.\nboot log:\n${bootLog}`).toBeDefined();
+      expect(body, `no 200 from /api/${PLUGIN_ID}/listItems.\nboot log:\n${bootLog}`).toBeDefined();
       // oRPC wraps the array output in a { json: [...] } envelope.
       const payload =
         body && typeof body === "object" && "json" in body

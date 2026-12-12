@@ -1,0 +1,25 @@
+{
+  "package": "@checkstack/notification-frontend",
+  "hasExportsMap": false,
+  "entryPoints": {
+    ".": {
+      "FollowButton": "function",
+      "FollowButtonProps": "type",
+      "FollowDetailsComponent": "type",
+      "FollowDetailsMetadata": "interface",
+      "FollowDetailsSlot": "const",
+      "FollowEnvironmentOption": "interface",
+      "FollowStatesProvider": "function",
+      "NotificationSubjects": "function",
+      "SubjectKindMetadata": "interface",
+      "SubjectKindRenderer": "interface",
+      "SubjectKindSlot": "const",
+      "followDetails": "function",
+      "notificationPlugin": "const",
+      "useFollowDetails": "function",
+      "useFollowState": "function",
+      "useSubjectKindRenderer": "function"
+    }
+  },
+  "patterns": []
+}

@@ -1,6 +1,7 @@
 import type {
   Queue,
   QueueManager,
+  QueuePlugin,
   SwitchResult,
   RecurringJobInfo,
   QueueStats,
@@ -9,18 +10,30 @@ import type {
   ListJobsResult,
 } from "@checkstack/queue-api";
 import type { QueuePluginRegistryImpl } from "./queue-plugin-registry";
-import type { Logger, ConfigService } from "@checkstack/backend-api";
+import {
+  createSettingsService,
+  type Logger,
+  type ConfigService,
+  type SettingsService,
+} from "@checkstack/backend-api";
 import { z } from "zod";
 import { QueueProxy } from "./queue-proxy";
-import { extractErrorMessage } from "@checkstack/common";
+import { countLabel, defineSettings, extractErrorMessage } from "@checkstack/common";
 
-// Schema for active plugin pointer with version for multi-instance coordination
-const activePluginPointerSchema = z.object({
-  activePluginId: z.string(),
-  version: z.number(),
+// The active backend pointer, with a version for multi-instance coordination.
+// An INTERNAL settings store: a row that was never saved means "no backend
+// chosen yet" (the in-memory default), so it is read with `find`. The id is
+// the PERSISTED config id.
+const activePluginPointerSettings = defineSettings({
+  id: "queue:active",
+  version: 1,
+  schema: z.object({
+    activePluginId: z.string(),
+    version: z.number(),
+  }),
+  default: { activePluginId: "memory", version: 0 },
 });
-
-type ActivePluginPointer = z.infer<typeof activePluginPointerSchema>;
+type ActivePluginPointer = z.infer<typeof activePluginPointerSettings.schema>;
 
 /**
  * QueueManagerImpl handles queue creation, backend switching, and multi-instance coordination.
@@ -42,20 +55,21 @@ export class QueueManagerImpl implements QueueManager {
   private pollingInterval: ReturnType<typeof setInterval> | undefined =
     undefined;
 
+  /** Typed reads of the pointer over the same config store. */
+  private readonly settings: SettingsService;
+
   constructor(
     private registry: QueuePluginRegistryImpl,
     private configService: ConfigService,
     private logger: Logger,
-  ) {}
+  ) {
+    this.settings = createSettingsService({ config: configService });
+  }
 
   async loadConfiguration(): Promise<void> {
     try {
       // Load active plugin pointer
-      const pointer = await this.configService.get<ActivePluginPointer>(
-        "queue:active",
-        activePluginPointerSchema,
-        1,
-      );
+      const pointer = await this.settings.find(activePluginPointerSettings);
 
       if (pointer) {
         this.activePluginId = pointer.activePluginId;
@@ -64,11 +78,7 @@ export class QueueManagerImpl implements QueueManager {
         // Load the actual config for this plugin
         const plugin = this.registry.getPlugin(this.activePluginId);
         if (plugin) {
-          const config = await this.configService.get(
-            this.activePluginId,
-            plugin.configSchema,
-            plugin.configVersion,
-          );
+          const config = await this.configService.get({ id: this.activePluginId, config: plugin.config });
 
           if (config) {
             this.activeConfig = config;
@@ -124,6 +134,14 @@ export class QueueManagerImpl implements QueueManager {
     return this.activePluginId;
   }
 
+  getPlugins(): QueuePlugin<unknown>[] {
+    return this.registry.getPlugins();
+  }
+
+  getPlugin(id: string): QueuePlugin<unknown> | undefined {
+    return this.registry.getPlugin(id);
+  }
+
   getActiveConfig(): unknown {
     return this.activeConfig;
   }
@@ -141,7 +159,7 @@ export class QueueManagerImpl implements QueueManager {
     }
 
     // 2. Validate config against schema
-    newPlugin.configSchema.parse(config);
+    newPlugin.config.validate(config);
 
     // 3. Test connection
     this.logger.info("🔍 Testing queue connection...");
@@ -164,7 +182,7 @@ export class QueueManagerImpl implements QueueManager {
     const inFlightCount = await this.getInFlightJobCount();
     if (inFlightCount > 0) {
       warnings.push(
-        `${inFlightCount} jobs are currently in-flight and may be disrupted`,
+        `${countLabel({ count: inFlightCount, singular: "job" })} are currently in-flight and may be disrupted`,
       );
       this.logger.warn(
         `⚠️ ${inFlightCount} in-flight jobs detected during backend switch`,
@@ -242,14 +260,9 @@ export class QueueManagerImpl implements QueueManager {
     }
 
     // 10. Save configuration
-    await this.configService.set(
-      pluginId,
-      newPlugin.configSchema,
-      newPlugin.configVersion,
-      config,
-    );
+    await this.configService.set({ id: pluginId, config: newPlugin.config, data: config });
 
-    await this.configService.set("queue:active", activePluginPointerSchema, 1, {
+    await this.settings.set(activePluginPointerSettings, {
       activePluginId: pluginId,
       version: this.configVersion,
     });
@@ -421,11 +434,7 @@ export class QueueManagerImpl implements QueueManager {
 
     this.pollingInterval = setInterval(async () => {
       try {
-        const pointer = await this.configService.get<ActivePluginPointer>(
-          "queue:active",
-          activePluginPointerSchema,
-          1,
-        );
+        const pointer = await this.settings.find(activePluginPointerSettings);
 
         if (pointer && pointer.version !== this.configVersion) {
           this.logger.info(
@@ -451,11 +460,7 @@ export class QueueManagerImpl implements QueueManager {
       return;
     }
 
-    const config = await this.configService.get(
-      pointer.activePluginId,
-      plugin.configSchema,
-      plugin.configVersion,
-    );
+    const config = await this.configService.get({ id: pointer.activePluginId, config: plugin.config });
 
     if (!config) {
       this.logger.error(

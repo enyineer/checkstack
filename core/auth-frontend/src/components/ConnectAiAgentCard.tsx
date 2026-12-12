@@ -67,12 +67,14 @@ export const McpClientSetupGuide: React.FC<{ url: string }> = ({ url }) => {
 export const ConnectAiAgentCard: React.FC = () => {
   const authClient = usePluginClient(AuthApi);
   const { baseUrl } = useRuntimeConfig();
-  const { data } = authClient.getMcpConnectionInfo.useQuery({});
+  const info = authClient.getMcpConnectionInfo.useGatedQuery({});
 
-  if (!data?.enabled) return;
+  // Hidden unless the server is known to be on (a failed read hides it too:
+  // there is nothing to connect to that we know of).
+  if (info.state !== "ready" || !info.data.enabled) return;
 
   return (
-    <Card className="w-full max-w-2xl bg-card">
+    <Card className="w-full bg-card">
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <Bot className="h-5 w-5" />

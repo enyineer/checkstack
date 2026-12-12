@@ -19,6 +19,7 @@ import {
   createListDocsTool,
   createSearchDocsTool,
 } from "./docs-tools";
+import { stubRpcClient } from "@checkstack/test-utils-backend";
 
 const FIXTURE_INDEX: DocsIndexEntry[] = [
   {
@@ -47,11 +48,11 @@ const PRINCIPAL = userWith(["ai.chat.read"]);
 
 // The docs tools read the bundled docs index, never the RPC client, so a
 // never-called stub satisfies the user-scoped `rpcClient` arg of `execute`.
-const rpcClient = {
+const rpcClient = stubRpcClient({
   forPlugin: () => {
     throw new Error("docs tools must not call the RPC client");
   },
-} as unknown as RpcClient;
+});
 
 describe("ai.searchDocs tool", () => {
   test("returns DocHit[] validating the wire schema", async () => {
@@ -234,9 +235,10 @@ describe("ai.listDocs tool", () => {
 describe("docs tools registration + resolution", () => {
   test("both qualify to ai.* and a chat user sees them", () => {
     const registry = createAiToolRegistry();
-    const { toolExtensionPoint } = createRegistryExtensionPoints({ registry });
+    const { toolExtensionPoint: createTool } = createRegistryExtensionPoints({ registry });
+    const toolExtensionPoint = createTool({ plugin: aiPluginMetadata });
     for (const tool of createDocsTools({ index: FIXTURE_INDEX })) {
-      toolExtensionPoint.registerTool(tool, aiPluginMetadata);
+      toolExtensionPoint.register(tool);
     }
     const resolver = createAiToolResolver({ registry });
 
@@ -249,9 +251,10 @@ describe("docs tools registration + resolution", () => {
 
   test("a principal without ai.chat.read sees neither docs tool", () => {
     const registry = createAiToolRegistry();
-    const { toolExtensionPoint } = createRegistryExtensionPoints({ registry });
+    const { toolExtensionPoint: createTool } = createRegistryExtensionPoints({ registry });
+    const toolExtensionPoint = createTool({ plugin: aiPluginMetadata });
     for (const tool of createDocsTools({ index: FIXTURE_INDEX })) {
-      toolExtensionPoint.registerTool(tool, aiPluginMetadata);
+      toolExtensionPoint.register(tool);
     }
     const resolver = createAiToolResolver({ registry });
 

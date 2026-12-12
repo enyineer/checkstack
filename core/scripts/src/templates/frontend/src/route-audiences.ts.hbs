@@ -1,0 +1,19 @@
+import type { GateMatrixExpectation } from "@checkstack/test-utils-frontend";
+import { {{pluginNameCamel}}Routes } from "{{commonImport}}";
+
+/**
+ * Who may open each page, by dev persona (`checkstack-dev --as <persona>`):
+ *
+ * - `admin`  every access rule
+ * - `editor` the Viewer role plus a team grant to create and edit
+ * - `viewer` read-only global rules, no team
+ * - `guest`  signed out
+ *
+ * ONE object pins both layers: `gates.test.ts` checks it without a browser
+ * (it evaluates each route's gate for each persona) and `e2e/personas.e2e.ts`
+ * checks the same object against a running dev server. When you change a
+ * route's `gate`, change its audience here.
+ */
+export const routeAudiences = {
+  [{{pluginNameCamel}}Routes.routes.home.id]: ["admin", "editor", "viewer"],
+} as const satisfies GateMatrixExpectation;

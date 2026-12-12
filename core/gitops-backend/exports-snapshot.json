@@ -1,0 +1,24 @@
+{
+  "package": "@checkstack/gitops-backend",
+  "hasExportsMap": false,
+  "entryPoints": {
+    ".": {
+      "EntityKindDefinition": "type",
+      "EntityKindExtensionDefinition": "interface",
+      "EntityKindRegistry": "interface",
+      "GitOpsProviderPreviewArgs": "interface",
+      "GitOpsProviderType": "interface",
+      "GitOpsProviderTypeExtensionPoint": "interface",
+      "InternalEntityKindRegistry": "type",
+      "KindDocsProblem": "interface",
+      "ReconcileContext": "interface",
+      "createEntityKindRegistry": "function",
+      "default": "const",
+      "entityKindExtensionPoint": "const",
+      "gitopsHooks": "const",
+      "gitopsProviderTypeExtensionPoint": "const",
+      "validateKindDocs": "function"
+    }
+  },
+  "patterns": []
+}

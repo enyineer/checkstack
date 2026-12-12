@@ -1,0 +1,31 @@
+{
+  "package": "@checkstack/telemetry-frontend",
+  "hasExportsMap": true,
+  "entryPoints": {
+    ".": {
+      "CreateStreamForm": "function",
+      "CreateStreamFormProps": "interface",
+      "CreateStreamInput": "interface",
+      "CreateTelemetrySource": "type",
+      "SampleRateInput": "function",
+      "SampleRateInputProps": "interface",
+      "SignalsScopeNotice": "function",
+      "SourceBinding": "type",
+      "SourceMode": "type",
+      "SourceTypeDescriptor": "type",
+      "StreamSettingsSchemaForm": "function",
+      "StreamSettingsSchemaFormProps": "interface",
+      "StreamSourcesSection": "function",
+      "StreamSourcesSectionProps": "interface",
+      "TelemetryApi": "const",
+      "TelemetrySignal": "type",
+      "TelemetrySource": "type",
+      "TestSourceConfig": "type",
+      "TestSourceConfigResult": "type",
+      "UpdateTelemetrySource": "type",
+      "WebhookInfo": "type",
+      "default": "const"
+    }
+  },
+  "patterns": []
+}

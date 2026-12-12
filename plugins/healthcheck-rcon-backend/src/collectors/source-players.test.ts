@@ -118,7 +118,7 @@ players : 0 humans, 0 bots (24 max)
       const collector = new SourcePlayersCollector();
 
       expect(collector.id).toBe("source-players");
-      expect(collector.displayName).toBe("Source Player List");
+      expect(collector.label).toBe("Source player list");
       expect(collector.allowMultiple).toBe(false);
     });
   });

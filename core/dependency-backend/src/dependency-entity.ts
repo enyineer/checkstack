@@ -18,21 +18,22 @@
  * impact propagation is a fan-out signal, not a single mutable field.
  */
 import { z } from "zod";
+import { entityKind } from "@checkstack/common";
 import { ImpactTypeSchema } from "@checkstack/dependency-common";
 import type {
-  EntityChangeDeriver,
-  EntityChangePayloadMapper,
+  EntityChangeOf,
   EntityHandle,
   EntityRead,
 } from "@checkstack/automation-backend";
 import {
+  defineEntityType,
   withEntityRemove,
   withEntityWrite,
 } from "@checkstack/automation-backend";
 
 import type { DependencyService } from "./services/dependency-service";
 
-export const DEPENDENCY_EDGE_ENTITY_KIND = "dependency-edge";
+export const DEPENDENCY_EDGE_ENTITY_KIND = entityKind("dependency-edge");
 
 export const DependencyEdgeStateSchema = z.object({
   sourceSystemId: z.string(),
@@ -43,27 +44,11 @@ export const DependencyEdgeStateSchema = z.object({
 
 export type DependencyEdgeState = z.infer<typeof DependencyEdgeStateSchema>;
 
-export const DEPENDENCY_TRIGGER_EVENTS = {
-  created: "dependency.created",
-  updated: "dependency.updated",
-  deleted: "dependency.deleted",
-} as const;
-
-/**
- * `dependency-edge` change → trigger events. Create (`prev === null`),
- * tombstone (`next === null`), or a field update map to the matching
- * lifecycle event (the handle suppresses no-op diffs, so an update always
- * carries a real change).
- */
-export const deriveDependencyTriggerEvents: EntityChangeDeriver = (changed) => {
-  if (changed.prev === null && changed.next !== null) {
-    return [DEPENDENCY_TRIGGER_EVENTS.created];
-  }
-  if (changed.next === null) {
-    return [DEPENDENCY_TRIGGER_EVENTS.deleted];
-  }
-  return [DEPENDENCY_TRIGGER_EVENTS.updated];
-};
+/** The reactive `dependency-edge` entity: its kind and state schema. */
+export const dependencyEdgeEntity = defineEntityType({
+  kind: DEPENDENCY_EDGE_ENTITY_KIND,
+  state: DependencyEdgeStateSchema,
+});
 
 /**
  * Map a `dependency-edge` change to the domain-named `trigger.payload` the
@@ -77,18 +62,27 @@ export const deriveDependencyTriggerEvents: EntityChangeDeriver = (changed) => {
  * the removed edge's endpoints. `impactType` is omitted on a delete (the
  * `deleted` schema does not declare it).
  */
-export const dependencyChangeToPayload: EntityChangePayloadMapper = (
-  changed,
-) => {
-  const source = changed.next ?? changed.prev;
-  const impactType = source?.["impactType"];
+export function dependencyChangeToPayload(
+  changed: EntityChangeOf<DependencyEdgeState>,
+): {
+  dependencyId: string;
+  sourceSystemId: string;
+  targetSystemId: string;
+  impactType: DependencyEdgeState["impactType"];
+} {
+  const edge = changed.next ?? changed.prev;
+  if (!edge) {
+    throw new Error(
+      `dependency-edge change ${changed.id} has neither prev nor next`,
+    );
+  }
   return {
     dependencyId: changed.id,
-    sourceSystemId: source?.["sourceSystemId"],
-    targetSystemId: source?.["targetSystemId"],
-    ...(impactType === undefined ? {} : { impactType }),
+    sourceSystemId: edge.sourceSystemId,
+    targetSystemId: edge.targetSystemId,
+    impactType: edge.impactType,
   };
-};
+}
 
 /**
  * Build the PLUGIN-BACKED `read` accessor for the `dependency-edge` entity.

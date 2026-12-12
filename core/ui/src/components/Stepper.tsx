@@ -1,6 +1,6 @@
 import React, { useCallback, useState } from "react";
 import { Check } from "lucide-react";
-import { cn } from "../utils";
+import { cn, focusRing } from "../utils";
 import { usePerformance } from "./PerformanceProvider";
 import {
   clampStepIndex,
@@ -26,14 +26,14 @@ export interface StepperProps {
   className?: string;
 }
 
-// Indicator chip shared by every status: a 36px circle that holds either a step
+// Indicator chip shared by every status: a 32px square that holds either a step
 // number or - once completed - a check. Colour comes from the per-status class.
 const indicatorBase =
-  "flex h-9 w-9 shrink-0 items-center justify-center rounded-full border text-sm font-medium";
+  "flex size-8 shrink-0 items-center justify-center rounded-md border text-sm font-medium numeric";
 
 const indicatorStatusClass: Record<StepStatus, string> = {
   completed: "border-primary bg-primary text-primary-foreground",
-  current: "border-primary bg-background text-primary font-semibold",
+  current: "border-link bg-card text-foreground font-bold",
   upcoming: "border-border bg-card text-muted-foreground",
 };
 
@@ -64,7 +64,7 @@ export function Stepper({
 
   const connectorClass = (filled: boolean, hidden: boolean) =>
     cn(
-      "h-0.5 flex-1 rounded-full",
+      "h-px flex-1",
       // Edge connectors stay in the layout (keeping each indicator centred in
       // its equal-width column) but are visually hidden.
       hidden ? "invisible" : filled ? "bg-primary" : "bg-border",
@@ -104,8 +104,8 @@ export function Stepper({
               className={cn(
                 indicatorBase,
                 indicatorStatusClass[status],
-                "cursor-pointer hover:border-primary/80 hover:bg-primary/90",
-                "focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+                "cursor-pointer hover:bg-hover",
+                focusRing,
                 !isLowPower && "transition-colors duration-200",
               )}
             >

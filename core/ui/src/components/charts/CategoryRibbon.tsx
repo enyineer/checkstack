@@ -1,4 +1,5 @@
 import React, { useMemo } from "react";
+import { countLabel } from "@checkstack/common";
 import { cn } from "../../utils";
 import { summarizeCategories, type CategoryCell } from "./chart-math";
 
@@ -26,7 +27,7 @@ const BAR_W = 4;
 const RADIUS = 1.5;
 
 /**
- * Categorical history ribbon: the `UptimeRibbon` treatment for text metrics.
+ * Categorical history ribbon: the heartbeat-strip treatment for text metrics.
  * Cells matching the highlight (or dominant) category render in the primary
  * tone; anything else renders in the warn tone so a changed value is instantly
  * visible without implying "down". Each cell exposes a `<title>` with the
@@ -54,7 +55,7 @@ export const CategoryRibbon: React.FC<CategoryRibbonProps> = ({
     ariaLabel ??
     (expected === undefined
       ? "Category history: no data."
-      : `Category history: "${expected}" in ${summary.counts[expected] ?? 0} of ${summary.total} periods` +
+      : `Category history: "${expected}" in ${summary.counts[expected] ?? 0} of ${countLabel({ count: summary.total, singular: "period" })}` +
         (changedCount > 0 ? `, ${changedCount} differing.` : "."));
 
   if (cells.length === 0) {
@@ -63,7 +64,7 @@ export const CategoryRibbon: React.FC<CategoryRibbonProps> = ({
         role="img"
         aria-label={description}
         className={cn(
-          "flex items-center justify-center rounded-[var(--d-card-r)] bg-[hsl(var(--surface-inset))] text-sm text-muted-foreground",
+          "flex items-center justify-center rounded-lg bg-[hsl(var(--surface-inset))] text-sm text-muted-foreground",
           className,
         )}
         style={{ height: Math.max(height, 40) }}

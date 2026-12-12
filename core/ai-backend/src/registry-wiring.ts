@@ -1,9 +1,7 @@
-import type { PluginMetadata } from "@checkstack/common";
+import type { ExtensionPointFactory } from "@checkstack/backend-api";
 import type {
   AiGuidanceExtensionPoint,
   AiToolExtensionPoint,
-  SystemSignalsContributor,
-  SystemSignalsExtensionPoint,
 } from "./extension-points";
 import type { AiToolRegistry } from "./tool-registry";
 import type { GuidanceRegistry } from "./guidance";
@@ -24,16 +22,18 @@ export function createRegistryExtensionPoints({
 }: {
   registry: AiToolRegistry;
 }): {
-  toolExtensionPoint: AiToolExtensionPoint;
+  toolExtensionPoint: ExtensionPointFactory<AiToolExtensionPoint>;
 } {
-  const toolExtensionPoint: AiToolExtensionPoint = {
-    registerTool: (tool, metadata: PluginMetadata) => {
+  const toolExtensionPoint: ExtensionPointFactory<AiToolExtensionPoint> = ({
+    plugin,
+  }) => ({
+    register: (tool) => {
       const qualifiedName = tool.name.includes(".")
         ? tool.name
-        : `${metadata.pluginId}.${tool.name}`;
+        : `${plugin.pluginId}.${tool.name}`;
       registry.register({ ...tool, name: qualifiedName });
     },
-  };
+  });
   return { toolExtensionPoint };
 }
 
@@ -46,36 +46,15 @@ export function createGuidanceExtensionPoint({
   guidance,
 }: {
   guidance: GuidanceRegistry;
-}): AiGuidanceExtensionPoint {
-  return {
-    contribute: (section, metadata: PluginMetadata) => {
-      guidance.contribute({
+}): ExtensionPointFactory<AiGuidanceExtensionPoint> {
+  return ({ plugin }) => ({
+    register: (section) => {
+      guidance.register({
         ...section,
         id: section.id.includes(".")
           ? section.id
-          : `${metadata.pluginId}.${section.id}`,
+          : `${plugin.pluginId}.${section.id}`,
       });
     },
-  };
-}
-
-/**
- * Build the {@link SystemSignalsExtensionPoint} implementation that accumulates
- * every registered contributor into a shared array. The returned
- * `contributors` array is the SAME reference the `system.issues` tool reads at
- * execute time, so contributors registered from any plugin's `init` are visible
- * to the tool by the time it runs.
- */
-export function createSystemSignalsExtensionPoint(): {
-  systemSignalsExtensionPoint: SystemSignalsExtensionPoint;
-  /** Every contributor registered via the point (populated lazily at init). */
-  contributors: SystemSignalsContributor[];
-} {
-  const contributors: SystemSignalsContributor[] = [];
-  const systemSignalsExtensionPoint: SystemSignalsExtensionPoint = {
-    contribute: (contributor) => {
-      contributors.push(contributor);
-    },
-  };
-  return { systemSignalsExtensionPoint, contributors };
+  });
 }

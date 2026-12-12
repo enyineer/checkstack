@@ -1,117 +1,100 @@
-import { describe, expect, test } from "bun:test";
-import { validateCollectorAssertions } from "./assertion-validation";
+import { describe, expect, it } from "bun:test";
+import { defineCollectorResult } from "@checkstack/common";
 import type { CollectorConfigEntry } from "@checkstack/healthcheck-common";
+import { z } from "zod";
+import { validateCollectorAssertions } from "./assertion-validation";
 
-const httpResultSchema: Record<string, unknown> = {
-  type: "object",
-  properties: {
-    statusCode: { type: "number" },
-    body: { type: "string" },
-    ok: { type: "boolean" },
+const contract = defineCollectorResult({
+  schema: z.object({
+    statusCode: z.number(),
+    statusText: z.string(),
+    body: z.string().optional(),
+  }),
+  assertable: {
+    statusCode: { label: "Status code", kind: "number" },
+    statusText: { label: "Status text", kind: "string" },
+    body: { label: "Response body", kind: "json" },
   },
-};
+}).toDto();
 
-const schemas = new Map([["healthcheck-http.request", httpResultSchema]]);
+const contractsById = new Map([["healthcheck-http.request", contract]]);
 
-function collector(
+const entry = (
   assertions: CollectorConfigEntry["assertions"],
-): CollectorConfigEntry[] {
-  return [
-    {
-      id: "c1",
-      collectorId: "healthcheck-http.request",
-      config: {},
-      assertions,
-    },
-  ];
-}
+): CollectorConfigEntry => ({
+  id: "e1",
+  collectorId: "healthcheck-http.request",
+  config: {},
+  assertions,
+});
 
-describe("validateCollectorAssertions", () => {
-  test("accepts a valid field + operator", () => {
-    const issues = validateCollectorAssertions({
-      collectors: collector([
-        { field: "statusCode", operator: "equals", value: 200 },
-      ]),
-      resultSchemasById: schemas,
-    });
-    expect(issues).toEqual([]);
-  });
-
-  test("rejects an unknown operator (the reported 'eq' bug)", () => {
-    const issues = validateCollectorAssertions({
-      collectors: collector([
-        { field: "statusCode", operator: "eq", value: 200 },
-      ]),
-      resultSchemasById: schemas,
-    });
-    expect(issues).toHaveLength(1);
-    expect(issues[0].path).toEqual(["collectors", 0, "assertions", 0, "operator"]);
-    expect(issues[0].message).toContain("Unknown operator");
-    expect(issues[0].message).toContain("equals");
-  });
-
-  test("rejects an unknown field (the reported 'status' bug)", () => {
-    const issues = validateCollectorAssertions({
-      collectors: collector([
-        { field: "status", operator: "equals", value: 200 },
-      ]),
-      resultSchemasById: schemas,
-    });
-    expect(issues).toHaveLength(1);
-    expect(issues[0].path).toEqual(["collectors", 0, "assertions", 0, "field"]);
-    expect(issues[0].message).toContain("statusCode");
-  });
-
-  test("rejects an operator not valid for the field's type", () => {
-    const issues = validateCollectorAssertions({
-      // contains is a string operator; statusCode is a number field.
-      collectors: collector([
-        { field: "statusCode", operator: "contains", value: "2" },
-      ]),
-      resultSchemasById: schemas,
-    });
-    expect(issues).toHaveLength(1);
-    expect(issues[0].message).toContain("not valid for number field");
-  });
-
-  test("validates a JSONPath assertion against the dynamic operator set only", () => {
-    const ok = validateCollectorAssertions({
-      collectors: collector([
-        { field: "body", jsonPath: "$.data.id", operator: "exists" },
-      ]),
-      resultSchemasById: schemas,
-    });
-    expect(ok).toEqual([]);
-
-    const bad = validateCollectorAssertions({
-      collectors: collector([
-        { field: "body", jsonPath: "$.items", operator: "lengthEquals", value: 3 },
-      ]),
-      resultSchemasById: schemas,
-    });
-    expect(bad).toHaveLength(1);
-    expect(bad[0].message).toContain("JSONPath");
-  });
-
-  test("skips validation when the collector's result schema is unknown", () => {
-    const issues = validateCollectorAssertions({
-      collectors: collector([
-        { field: "anything", operator: "equals", value: 1 },
-      ]),
-      resultSchemasById: new Map(),
-    });
-    expect(issues).toEqual([]);
-  });
-
-  test("no collectors or no assertions yields no issues", () => {
-    expect(
-      validateCollectorAssertions({ collectors: undefined, resultSchemasById: schemas }),
-    ).toEqual([]);
+describe("validateCollectorAssertions (AI dry run)", () => {
+  it("accepts a valid draft, legacy flat form included", () => {
     expect(
       validateCollectorAssertions({
-        collectors: collector(undefined),
-        resultSchemasById: schemas,
+        collectors: [
+          entry([
+            { field: "statusCode", operator: "equals", value: 200 },
+            { field: "body", jsonPath: "$.status", operator: "equals", value: "ok" },
+          ]),
+        ],
+        contractsById,
       }),
     ).toEqual([]);
+  });
+
+  it("rejects a field the collector does not expose, naming the path", () => {
+    const issues = validateCollectorAssertions({
+      collectors: [entry([{ field: "status", operator: "equals", value: 200 }])],
+      contractsById,
+    });
+    expect(issues).toHaveLength(1);
+    expect(issues[0]?.path.slice(0, 4)).toEqual(["collectors", 0, "assertions", 0]);
+    expect(issues[0]?.message).toContain("status");
+  });
+
+  it("rejects an unsafe or invalid regex at save", () => {
+    const issues = validateCollectorAssertions({
+      collectors: [
+        entry([
+          { field: "statusText", operator: "matches", value: "(a+)+$" },
+          { field: "statusText", operator: "matches", value: "([" },
+        ]),
+      ],
+      contractsById,
+    });
+    expect(issues.length).toBe(2);
+  });
+
+  it("rejects an invalid JSONPath and reports every issue at once", () => {
+    const issues = validateCollectorAssertions({
+      collectors: [
+        entry([
+          { field: "body", jsonPath: "$..[", operator: "exists" },
+          { field: "statusCode", operator: "lessThan", value: "fast" },
+        ]),
+      ],
+      contractsById,
+    });
+    expect(issues.length).toBe(2);
+  });
+
+  it("validates group members", () => {
+    const issues = validateCollectorAssertions({
+      collectors: [
+        entry([
+          {
+            kind: "group",
+            mode: "any",
+            rules: [
+              { field: "statusCode", operator: "equals", value: 200 },
+              { field: "nope", operator: "exists" },
+            ],
+          },
+        ]),
+      ],
+      contractsById,
+    });
+    expect(issues).toHaveLength(1);
   });
 });

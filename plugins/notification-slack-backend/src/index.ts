@@ -6,8 +6,10 @@ import {
   type NotificationStrategy,
   type NotificationSendContext,
   type NotificationDeliveryResult,
-  type NotificationSubject,
+  type NotificationPayload,
+  type NotificationDigestSendContext,
   markdownToSlackMrkdwn,
+  secret,
 } from "@checkstack/backend-api";
 import {
   notificationStrategyExtensionPoint,
@@ -15,20 +17,49 @@ import {
   createWebhookFetch,
   validateWebhookUrl,
   type WebhookEgressOptions,
-  IMPORTANCE_EMOJI,
-  renderSubjectsAsMarkdown,
+  SUBJECT_STATUS_EMOJI,
+  escapeSlackText,
+  omittedSubjectCount,
+  stripUnsafeMarkdownLinks,
+  toRichNotification,
+  truncateText,
+  type RichNotification,
 } from "@checkstack/notification-backend";
 import { pluginMetadata } from "./plugin-metadata";
+import {
+  slackInteractionHandler,
+  SLACK_ACK_ACTION_ID,
+} from "./interactions";
+import { buildSlackDigestPayload } from "./digest";
+import {
+  callSlackApi,
+  listSlackChannels,
+  slackChannelOptions,
+  SLACK_THREAD_GONE_ERRORS,
+} from "./bot-api";
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // Configuration Schemas
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
 /**
- * Admin configuration for Slack strategy.
- * Optional - no admin config required since users provide their own webhooks.
+ * Admin configuration for Slack strategy. Everything is optional: users bring
+ * their own incoming webhook, and each extra unlocks one feature.
  */
-const slackConfigSchemaV1 = z.object({});
+const slackConfigSchemaV1 = z.object({
+  signingSecret: secret()
+    .max(256)
+    .optional()
+    .describe(
+      "Signing secret of your Slack app. Enables the Acknowledge button (set the app's Interactivity Request URL to <BASE_URL>/api/notification/interactions/notification-slack.slack).",
+    ),
+  botToken: secret()
+    .max(512)
+    .optional()
+    .describe(
+      "Bot token (xoxb-...) of your Slack app with chat:write. Enables threaded incident updates for users who also set a channel ID, and (with channels:read / groups:read) lets team managers pick a team channel from a list.",
+    ),
+});
 
 type SlackConfig = z.infer<typeof slackConfigSchemaV1>;
 
@@ -36,10 +67,68 @@ type SlackConfig = z.infer<typeof slackConfigSchemaV1>;
  * User configuration for Slack - users provide their webhook URL.
  */
 const slackUserConfigSchema = z.object({
-  webhookUrl: configString({}).url().describe("Slack Incoming Webhook URL"),
+  webhookUrl: configString({})
+    .url()
+    .max(2048)
+    .describe("Slack incoming webhook URL"),
+  channelId: configString({})
+    .max(64)
+    .optional()
+    .describe(
+      "Optional channel ID (for example C0123456789) of the webhook's channel. With the bot token configured by your admin, updates of an incident are posted as replies in one thread.",
+    ),
 });
 
 type SlackUserConfig = z.infer<typeof slackUserConfigSchema>;
+
+/**
+ * A team channel's address: an incoming webhook, or (with the admin's bot
+ * token) just the channel, picked from the channel list. Both together thread
+ * through the bot and keep the webhook for digests when the bot is removed.
+ */
+const slackTeamAddressSchema = z
+  .object({
+    webhookUrl: configString({})
+      .url()
+      .max(2048)
+      .optional()
+      .describe("Slack incoming webhook URL of the team's channel. Optional when you pick a channel."),
+    channelId: configString({})
+      .max(64)
+      .optional()
+      .describe(
+        "Channel ID (for example C0123456789). With the admin's bot token this is enough on its own, and updates of an incident arrive as one thread.",
+      ),
+  })
+  .refine((address) => address.webhookUrl !== undefined || address.channelId !== undefined, {
+    message: "Enter the webhook URL or pick a channel.",
+    path: ["webhookUrl"],
+  });
+
+type SlackTeamAddress = z.infer<typeof slackTeamAddressSchema>;
+
+/** `contact` of a team channel addressed by channel only (bot delivery). */
+export const SLACK_CHANNEL_CONTACT_PREFIX = "slack-channel:";
+
+/**
+ * Where a send goes: the user's (or team's) webhook and/or channel. A team
+ * channel without a webhook arrives as `contact = slack-channel:<id>`.
+ */
+export function slackTargetOf({
+  contact,
+  userConfig,
+}: {
+  contact: string;
+  userConfig: Partial<SlackUserConfig> | undefined;
+}): { webhookUrl?: string; channelId?: string } {
+  if (userConfig?.webhookUrl) {
+    return { webhookUrl: userConfig.webhookUrl, channelId: userConfig.channelId };
+  }
+  if (contact.startsWith(SLACK_CHANNEL_CONTACT_PREFIX)) {
+    return { channelId: contact.slice(SLACK_CHANNEL_CONTACT_PREFIX.length) };
+  }
+  return {};
+}
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // Instructions
@@ -51,7 +140,19 @@ const adminInstructions = `
 Slack notifications are delivered via incoming webhooks that users configure individually.
 Each user provides their own webhook URL in their notification settings.
 
-No admin configuration is required for this strategy.
+No admin configuration is required to receive notifications. Two optional
+settings unlock more:
+
+- **Signing secret** (Slack app > Basic Information > Signing Secret): turns on the
+  **Acknowledge** button. In the app, enable **Interactivity & Shortcuts** and set the
+  Request URL to \`<BASE_URL>/api/notification/interactions/notification-slack.slack\`.
+  The webhook must belong to this app.
+- **Bot token** (OAuth & Permissions, scope \`chat:write\`, plus \`reactions:write\` to
+  mark resolved threads): lets incident updates arrive as replies in one thread for
+  users who also enter a channel ID. Incoming webhooks cannot thread on their own, so
+  without it every update is a new message. Add \`channels:read\` (and \`groups:read\`
+  for private channels) so team managers can pick a team channel from a list instead of
+  pasting a webhook; the bot must be a member of the channel to post there.
 `.trim();
 
 const userInstructions = `
@@ -63,6 +164,11 @@ const userInstructions = `
 4. Select a channel where you want to receive notifications
 5. Copy the **Webhook URL** and paste it in the field above
 
+Optional: to get incident updates as replies in one thread, also enter the
+**channel ID** of that channel (open the channel details in Slack, the ID is at the
+bottom), and make sure your admin configured a bot token and the bot is a member
+of the channel.
+
 > **Tip**: You can create webhooks for private channels or your own DM channel for personal notifications.
 `.trim();
 
@@ -70,91 +176,223 @@ const userInstructions = `
 // Slack Block Kit Builder
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-interface SlackBlockOptions {
-  title: string;
-  body?: string;
-  importance: "info" | "warning" | "critical";
-  action?: { label: string; url: string };
-  subjects?: NotificationSubject[];
-}
+type SlackBlock = Record<string, unknown>;
 
 interface SlackPayload {
-  text: string; // Fallback text for notifications
-  blocks: Array<Record<string, unknown>>;
-  attachments?: Array<{ color: string }>;
+  /** Fallback text for push notifications and clients without Block Kit. */
+  text: string;
+  /**
+   * The message lives in ONE attachment so its colour bar (severity) wraps the
+   * Block Kit content; top-level blocks cannot be coloured.
+   */
+  attachments: Array<{ color: string; blocks: SlackBlock[] }>;
 }
 
-function buildSlackPayload(options: SlackBlockOptions): SlackPayload {
-  const { title, body, importance, action, subjects } = options;
+/** Slack's documented Block Kit limits. */
+const SLACK_LIMITS = {
+  header: 150,
+  sectionText: 3000,
+  fieldText: 2000,
+  fieldsPerSection: 10,
+  buttonText: 75,
+  buttonUrl: 3000,
+  blocks: 50,
+  fallbackText: 3000,
+} as const;
 
+// Attachment colors for importance-based accent: the Porcelain status
+// hexes. Info is neutral grey (Porcelain never colours info).
+const SEVERITY_COLORS = {
+  info: "#575C64", // neutral (muted ink)
+  warning: "#B56A00", // degraded
+  critical: "#C42A1C", // down
+} as const;
 
-  // Attachment colors for importance-based accent
-  const importanceColors: Record<string, string> = {
-    info: "#3b82f6", // Blue
-    warning: "#f59e0b", // Amber
-    critical: "#ef4444", // Red
-  };
+/** Markdown body to Slack mrkdwn with mentions, links and entities neutralized. */
+function bodyToMrkdwn({ markdown }: { markdown: string }): string {
+  // 1. Non-web links become plain labels. 2. `& < >` become entities, so an
+  // authored `<!channel>` / `<@U123>` is literal text. 3. Only THEN convert
+  // markdown, whose `[t](u)` -> `<u|t>` is the one place real angle brackets
+  // are allowed to appear.
+  return markdownToSlackMrkdwn(
+    escapeSlackText({ text: stripUnsafeMarkdownLinks({ markdown }) }),
+  );
+}
 
-  const blocks: Array<Record<string, unknown>> = [
-    // Header section with title
+function subjectsMrkdwn({
+  subjects,
+  omitted,
+}: {
+  subjects: RichNotification["subjects"];
+  omitted: number;
+}): string {
+  const lines: string[] = [];
+  let used = 0;
+  let shown = 0;
+  for (const subject of subjects) {
+    const emoji = subject.status ? SUBJECT_STATUS_EMOJI[subject.status] : "•";
+    const name = escapeSlackText({ text: subject.name });
+    const line = subject.url
+      ? `${emoji} <${subject.url}|${name}>`
+      : `${emoji} ${name}`;
+    if (used + line.length + 1 > SLACK_LIMITS.sectionText - 40) break;
+    lines.push(line);
+    used += line.length + 1;
+    shown += 1;
+  }
+  const hidden = subjects.length - shown + omitted;
+  if (hidden > 0) lines.push(`_+${hidden} more_`);
+  return `*Affected*\n${lines.join("\n")}`;
+}
+
+/**
+ * Build the Slack Block Kit message: a header, the body, key/value fields, the
+ * affected list, an image, a context line (severity, source, event time) and a
+ * link button, wrapped in a severity-coloured attachment, with a plain
+ * fallback `text`. Untrusted text is entity-escaped so it can never ping a
+ * channel or forge a link, and Slack's block limits are enforced.
+ */
+function buildSlackPayload({
+  notification,
+  now,
+  interactive = true,
+}: {
+  notification: NotificationPayload;
+  now?: Date;
+  /** Render the Acknowledge button when the notification carries one. */
+  interactive?: boolean;
+}): SlackPayload {
+  const rich = toRichNotification({ notification, now });
+  const blocks: SlackBlock[] = [
     {
-      type: "section",
+      type: "header",
       text: {
-        type: "mrkdwn",
-        text: `${IMPORTANCE_EMOJI[importance]} *${title}*`,
+        type: "plain_text",
+        text: truncateText({
+          text: `${rich.emoji} ${rich.title}`,
+          max: SLACK_LIMITS.header,
+        }),
+        emoji: true,
       },
     },
   ];
 
-  // Body section (if provided)
-  if (body) {
-    const mrkdwnBody = markdownToSlackMrkdwn(body);
+  if (rich.body) {
     blocks.push({
       type: "section",
       text: {
         type: "mrkdwn",
-        text: mrkdwnBody,
+        text: truncateText({
+          text: bodyToMrkdwn({ markdown: rich.body }),
+          max: SLACK_LIMITS.sectionText,
+        }),
       },
     });
   }
 
-  // Subjects section (if provided)
-  if (subjects && subjects.length > 0) {
+  for (
+    let i = 0;
+    i < rich.fields.length;
+    i += SLACK_LIMITS.fieldsPerSection
+  ) {
+    blocks.push({
+      type: "section",
+      fields: rich.fields.slice(i, i + SLACK_LIMITS.fieldsPerSection).map((f) => ({
+        type: "mrkdwn",
+        text: truncateText({
+          text: `*${escapeSlackText({ text: f.name })}*\n${escapeSlackText({ text: f.value })}`,
+          max: SLACK_LIMITS.fieldText,
+        }),
+      })),
+    });
+  }
+
+  if (rich.subjects.length > 0) {
     blocks.push(
       { type: "divider" },
       {
         type: "section",
         text: {
           type: "mrkdwn",
-          text: renderSubjectsAsMarkdown({ subjects, linkStyle: "slack" }),
+          text: subjectsMrkdwn({
+            subjects: rich.subjects,
+            omitted: omittedSubjectCount({ notification }),
+          }),
         },
       },
     );
   }
 
-  // Action button (if provided)
-  if (action?.url) {
+  if (rich.imageUrl) {
     blocks.push({
-      type: "actions",
-      elements: [
-        {
-          type: "button",
-          text: {
-            type: "plain_text",
-            text: action.label,
-            emoji: true,
-          },
-          url: action.url,
-          action_id: "notification_action",
-        },
-      ],
+      type: "image",
+      image_url: rich.imageUrl,
+      alt_text: truncateText({ text: rich.title, max: 2000 }),
     });
   }
 
+  // Context line: severity, source and the event time as a Slack date token
+  // (rendered in each reader's own timezone; the text after `|` is the fallback).
+  const unix = Math.floor(rich.timestamp.getTime() / 1000);
+  const contextParts = [
+    rich.severityLabel,
+    ...(rich.source ? [escapeSlackText({ text: rich.source })] : []),
+    `<!date^${unix}^{date_short_pretty} {time}|${rich.timestamp.toISOString()}>`,
+  ];
+  blocks.push({
+    type: "context",
+    elements: [{ type: "mrkdwn", text: contextParts.join(" · ") }],
+  });
+
+  const buttons: SlackBlock[] = [];
+  if (rich.link && rich.link.url.length <= SLACK_LIMITS.buttonUrl) {
+    buttons.push({
+      type: "button",
+      text: {
+        type: "plain_text",
+        text: truncateText({
+          text: rich.link.label,
+          max: SLACK_LIMITS.buttonText,
+        }),
+        emoji: true,
+      },
+      url: rich.link.url,
+      action_id: "notification_action",
+      ...(rich.severity === "critical" ? { style: "danger" } : {}),
+    });
+  }
+  const acknowledge = interactive ? notification.interactive?.acknowledge : undefined;
+  if (acknowledge) {
+    buttons.push({
+      type: "button",
+      text: {
+        type: "plain_text",
+        text: truncateText({
+          text: acknowledge.label ?? "Acknowledge",
+          max: SLACK_LIMITS.buttonText,
+        }),
+        emoji: true,
+      },
+      action_id: SLACK_ACK_ACTION_ID,
+      value: acknowledge.actionId,
+      style: "primary",
+    });
+  }
+  if (buttons.length > 0) {
+    blocks.push({ type: "actions", elements: buttons });
+  }
+
   return {
-    text: `${IMPORTANCE_EMOJI[importance]} ${title}`, // Fallback for notifications
-    blocks,
-    attachments: [{ color: importanceColors[importance] }],
+    text: truncateText({
+      text: escapeSlackText({ text: `${rich.emoji} ${rich.title}` }),
+      max: SLACK_LIMITS.fallbackText,
+    }),
+    attachments: [
+      {
+        color: SEVERITY_COLORS[rich.severity],
+        blocks: blocks.slice(0, SLACK_LIMITS.blocks),
+      },
+    ],
   };
 }
 
@@ -170,12 +408,131 @@ function buildSlackPayload(options: SlackBlockOptions): SlackPayload {
  */
 function createSlackStrategy({
   egress = {},
+  apiFetch,
 }: {
   egress?: WebhookEgressOptions;
-} = {}): NotificationStrategy<SlackConfig, SlackUserConfig> {
+  /** Test seam for the Slack Web API (bot mode); production uses global fetch. */
+  apiFetch?: typeof fetch;
+} = {}): NotificationStrategy<SlackConfig, SlackUserConfig, undefined, SlackTeamAddress> {
+  /** Deliver through the user's incoming webhook (SSRF guarded). */
+  const sendViaWebhook = async ({
+    webhookUrl,
+    body,
+    logger,
+  }: {
+    webhookUrl: string;
+    body: unknown;
+    logger: NotificationSendContext<SlackConfig, SlackUserConfig>["logger"];
+  }): Promise<NotificationDeliveryResult> => {
+    // SSRF guard: the webhook URL is user-supplied. Reject it up front if it
+    // resolves to an internal/reserved address, and refuse redirects below so a
+    // receiver cannot 3xx us at an internal host past this pre-flight.
+    const validation = await validateWebhookUrl({
+      url: webhookUrl,
+      lookupFn: egress.lookupFn,
+    });
+    if (!validation.ok) {
+      logger.warn(`Blocked Slack delivery to ${webhookUrl}: ${validation.error}`);
+      return { success: false, error: validation.error };
+    }
+    const result = await postJson({
+      url: webhookUrl,
+      body,
+      // Pinned to the validated IP (no DNS-rebind window) and fails closed on
+      // any 3xx, so a receiver cannot redirect us at an internal host.
+      fetchImpl: createWebhookFetch({ logger, ...egress }),
+      serviceName: "Slack",
+      logger,
+    });
+    return result.ok
+      ? { success: true }
+      : { success: false, error: result.error };
+  };
+
+  /**
+   * Deliver through the Web API so the message ts is known and updates can
+   * reply in a thread. A vanished root (deleted message, archived channel)
+   * falls back to a new message that becomes the new root.
+   */
+  const sendViaBot = async ({
+    token,
+    channel,
+    payload,
+    notification,
+    logger,
+  }: {
+    token: string;
+    channel: string;
+    payload: SlackPayload;
+    notification: NotificationPayload;
+    logger: NotificationSendContext<SlackConfig, SlackUserConfig>["logger"];
+  }): Promise<NotificationDeliveryResult> => {
+    const thread = notification.thread;
+    const root = thread?.root;
+    const message = { text: payload.text, attachments: payload.attachments };
+
+    if (thread && thread.event !== "start" && root?.meta?.channel) {
+      const reply = await callSlackApi({
+        method: "chat.postMessage",
+        token,
+        body: {
+          ...message,
+          channel: root.meta.channel,
+          thread_ts: root.externalId,
+        },
+        fetchImpl: apiFetch,
+        logger,
+      });
+      if (reply.ok) {
+        if (thread.event === "resolve") {
+          // Best effort: mark the thread root as resolved. Needs reactions:write.
+          await callSlackApi({
+            method: "reactions.add",
+            token,
+            body: {
+              channel: root.meta.channel,
+              timestamp: root.externalId,
+              name: "white_check_mark",
+            },
+            fetchImpl: apiFetch,
+            logger,
+          });
+        }
+        return { success: true, externalId: reply.ts };
+      }
+      if (!SLACK_THREAD_GONE_ERRORS.has(reply.error)) {
+        return { success: false, error: `Slack rejected the message: ${reply.error}` };
+      }
+      logger.debug(`Slack thread root is gone (${reply.error}); starting a new thread`);
+    }
+
+    const posted = await callSlackApi({
+      method: "chat.postMessage",
+      token,
+      body: { ...message, channel },
+      fetchImpl: apiFetch,
+      logger,
+    });
+    if (!posted.ok) {
+      return { success: false, error: `Slack rejected the message: ${posted.error}` };
+    }
+    return {
+      success: true,
+      externalId: posted.ts,
+      ...(thread && posted.ts
+        ? {
+            threadRoot: {
+              externalId: posted.ts,
+              meta: { channel: posted.channel ?? channel },
+            },
+          }
+        : {}),
+    };
+  };
+
   return {
     id: "slack",
-    displayName: "Slack",
+    label: "Slack",
     description: "Send notifications via Slack incoming webhooks",
     icon: "Hash",
 
@@ -195,54 +552,96 @@ function createSlackStrategy({
     adminInstructions,
     userInstructions,
 
+    // A team channel: an incoming webhook of the team's Slack channel and/or
+    // its channel id. With the bot token the channel can be picked from the
+    // list and needs no webhook (`contact` then names the channel).
+    team: {
+      address: new Versioned({ version: 1, schema: slackTeamAddressSchema }),
+      describe: ({ address }) =>
+        address.channelId ? `Slack channel ${address.channelId}` : "Slack incoming webhook",
+      toRecipient: ({ address }) =>
+        address.webhookUrl
+          ? {
+              contact: address.webhookUrl,
+              userConfig: { webhookUrl: address.webhookUrl, channelId: address.channelId },
+            }
+          : { contact: `${SLACK_CHANNEL_CONTACT_PREFIX}${address.channelId ?? ""}`, userConfig: undefined },
+      canList: ({ strategyConfig }) => Boolean(strategyConfig.botToken),
+      list: async ({ strategyConfig, query }) => {
+        if (!strategyConfig.botToken) return [];
+        const channels = await listSlackChannels({
+          token: strategyConfig.botToken,
+          fetchImpl: apiFetch,
+        });
+        return slackChannelOptions({ channels, query });
+      },
+      instructions:
+        "Pick the team's Slack channel from the list (when your admin configured the bot token, invite the bot to the channel first), or create an incoming webhook for it (Slack app > Incoming Webhooks > Add New Webhook) and paste its URL. A webhook plus the channel ID gets incident updates as one thread. The verification code is posted to the channel.",
+    },
+
+    interactions: slackInteractionHandler,
+
     async send(
       context: NotificationSendContext<SlackConfig, SlackUserConfig>,
     ): Promise<NotificationDeliveryResult> {
-      const { userConfig, notification, logger } = context;
+      const { contact, userConfig, notification, logger, strategyConfig } = context;
+      const target = slackTargetOf({ contact, userConfig });
 
-      if (!userConfig?.webhookUrl) {
+      // Buttons only when the app's signing secret is configured, otherwise a
+      // click could never be verified.
+      const interactive = slackInteractionHandler.isEnabled({ strategyConfig });
+      const payload = buildSlackPayload({ notification, interactive });
+
+      // Bot mode (admin bot token + a channel ID): chat.postMessage returns
+      // the message ts, which is what threads need.
+      if (strategyConfig.botToken && target.channelId) {
+        return sendViaBot({
+          token: strategyConfig.botToken,
+          channel: target.channelId,
+          payload,
+          notification,
+          logger,
+        });
+      }
+
+      if (!target.webhookUrl) {
         return {
           success: false,
-          error: "User has not configured their Slack webhook URL",
+          error: target.channelId
+            ? "This Slack channel needs the bot token in the Slack settings (or a webhook URL)"
+            : "User has not configured their Slack webhook URL",
         };
       }
+      return sendViaWebhook({ webhookUrl: target.webhookUrl, body: payload, logger });
+    },
 
-      // SSRF guard: the webhook URL is user-supplied. Reject it up front if it
-      // resolves to an internal/reserved address, and refuse redirects below so a
-      // receiver cannot 3xx us at an internal host past this pre-flight.
-      const validation = await validateWebhookUrl({
-        url: userConfig.webhookUrl,
-        lookupFn: egress.lookupFn,
-      });
-      if (!validation.ok) {
-        logger.warn(
-          `Blocked Slack delivery to ${userConfig.webhookUrl}: ${validation.error}`,
-        );
-        return { success: false, error: validation.error };
+    async sendDigest(
+      context: NotificationDigestSendContext<SlackConfig, SlackUserConfig>,
+    ): Promise<NotificationDeliveryResult> {
+      const { contact, userConfig, digest, logger, strategyConfig } = context;
+      const target = slackTargetOf({ contact, userConfig });
+      const body = buildSlackDigestPayload({ digest });
+      if (target.webhookUrl) {
+        return sendViaWebhook({ webhookUrl: target.webhookUrl, body, logger });
       }
-
-      // Build the Slack payload
-      const payload = buildSlackPayload({
-        title: notification.title,
-        body: notification.body,
-        importance: notification.importance,
-        action: notification.action,
-        subjects: notification.subjects,
-      });
-
-      // Send to Slack webhook
-      const result = await postJson({
-        url: userConfig.webhookUrl,
-        body: payload,
-        // Pinned to the validated IP (no DNS-rebind window) and fails closed on
-        // any 3xx, so a receiver cannot redirect us at an internal host.
-        fetchImpl: createWebhookFetch({ logger, ...egress }),
-        serviceName: "Slack",
-        logger,
-      });
-      return result.ok
-        ? { success: true }
-        : { success: false, error: result.error };
+      if (strategyConfig.botToken && target.channelId) {
+        const posted = await callSlackApi({
+          method: "chat.postMessage",
+          token: strategyConfig.botToken,
+          body: { ...body, channel: target.channelId },
+          fetchImpl: apiFetch,
+          logger,
+        });
+        return posted.ok
+          ? { success: true, externalId: posted.ts }
+          : { success: false, error: `Slack rejected the message: ${posted.error}` };
+      }
+      return {
+        success: false,
+        error: target.channelId
+          ? "This Slack channel needs the bot token in the Slack settings (or a webhook URL)"
+          : "User has not configured their Slack webhook URL",
+      };
     },
   };
 }
@@ -257,13 +656,18 @@ export default createBackendPlugin({
   metadata: pluginMetadata,
 
   register(env) {
-    // Get the notification strategy extension point
-    const extensionPoint = env.getExtensionPoint(
-      notificationStrategyExtensionPoint,
-    );
+    env.registerInit({
+      deps: {},
+      init: async () => {
+        // Get the notification strategy extension point
+        const extensionPoint = env.getExtensionPoint(
+          notificationStrategyExtensionPoint,
+        );
 
-    // Register the Slack strategy with our plugin metadata
-    extensionPoint.addStrategy(slackStrategy, pluginMetadata);
+        // Register the Slack strategy with our plugin metadata
+        extensionPoint.register(slackStrategy);
+      },
+    });
   },
 });
 
@@ -272,12 +676,15 @@ export default createBackendPlugin({
  * public API surface.
  * @internal
  */
+export { slackInteractionHandler } from "./interactions";
+export { buildSlackDigestPayload } from "./digest";
 export {
   slackConfigSchemaV1,
   slackUserConfigSchema,
   buildSlackPayload,
+  SLACK_LIMITS,
   slackStrategy,
   createSlackStrategy,
 };
 /** @internal */
-export type { SlackConfig, SlackUserConfig, SlackBlockOptions, SlackPayload };
+export type { SlackConfig, SlackUserConfig, SlackPayload, SlackTeamAddress };

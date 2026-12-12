@@ -19,10 +19,12 @@
  * Templates inside `config.script` are expanded by the dispatch engine
  * before `execute` runs.
  */
+import { defineAction, defineArtifactType } from "@checkstack/automation-backend";
 import { z } from "zod";
 import {
   configNumber,
   configString,
+  coreServices,
   defaultEsmScriptRunner,
   defaultShellScriptRunner,
   requestTimeoutMs,
@@ -30,21 +32,20 @@ import {
   Versioned,
   withConfigMeta,
   type EffectiveSandbox,
-  type Migration,
+  migrationChain,
   type EsmScriptRunner,
   type Logger,
   type ServiceRef,
   type ShellScriptRunner,
 } from "@checkstack/backend-api";
 import type {
-  ActionDefinition,
   ActionRunScope,
+  DefinedActionOf,
 } from "@checkstack/automation-backend";
 import type { ResolutionRootStatus } from "@checkstack/script-packages-backend";
 import { extractErrorMessage, SYSTEM_ACTOR } from "@checkstack/common";
 import { secretEnvMappingSchema } from "@checkstack/secrets-common";
 import {
-  secretResolverRef,
   EMPTY_MASKING_CONTEXT,
   type SecretMaskingContext,
 } from "@checkstack/secrets-backend";
@@ -77,7 +78,7 @@ async function resolveRunSecrets({
   if (!secretEnv || Object.keys(secretEnv).length === 0) {
     return { env: {}, masking: EMPTY_MASKING_CONTEXT };
   }
-  const resolver = await getService(secretResolverRef);
+  const { resolver } = await getService(coreServices.secrets);
   return resolver.resolveForRun({ secretEnv });
 }
 
@@ -105,27 +106,68 @@ const EMPTY_SCOPE: ActionRunScope = {
 
 // ─── Shell action ──────────────────────────────────────────────────────────
 
-const shellRunConfigSchema = z.object({
+export const shellRunConfigSchema = z.object({
   script: configString({
     "x-editor-types": ["shell"],
     "x-script-testable": true,
-  }).describe("Bash script to execute"),
-  env: z
-    .record(z.string(), configString({}))
+    "x-help": {
+      summary: "The Bash commands to run. A non-zero exit code fails the step.",
+      details:
+        "{{ }} templates are NOT filled in here. Read run data from $CHECKSTACK_* variables instead: type $ for the list. Output is captured for later steps as artifacts.<actionId>.shell_result.stdout.",
+      example: 'echo "Restarting $CHECKSTACK_TRIGGER_PAYLOAD_SYSTEMID"',
+    },
+  })
+    .max(1_000_000)
+    .describe("Bash script to execute"),
+  env: withConfigMeta(
+    z
+      .record(z.string().max(128), configString({}).max(65_536))
+      .refine((value) => Object.keys(value).length <= 200, {
+        message: "At most 200 environment variables are allowed",
+      }),
+    {
+      "x-help": {
+        summary: "Extra variables the script can read, as a JSON object of names and values.",
+        details:
+          "Unlike the script itself, values here DO accept {{ }} templates, which makes this the place to hand a computed value to the script. Use the secret mapping below for passwords and tokens, never this field.",
+        example: '{ "TARGET_HOST": "{{ trigger.payload.systemName }}.internal" }',
+      },
+    },
+  )
     .optional()
     .describe(
       "Extra environment variables — keys must be uppercase shell-safe identifiers.",
     ),
-  secretEnv: withConfigMeta(secretEnvMappingSchema, { "x-secret-env": true })
+  secretEnv: withConfigMeta(secretEnvMappingSchema, {
+    "x-secret-env": true,
+    "x-help": {
+      summary: "Gives the script only the secrets it needs, as environment variables.",
+      details:
+        "Choose a variable name and a secret from Settings. The value exists for this run only and is replaced by **** if the script prints it.",
+      example: "API_TOKEN -> deploy_token, read as $API_TOKEN",
+    },
+  })
     .optional()
     .describe(
       "Map environment variables to secrets. Pick a secret by name; its value is injected as $<ENV_NAME> for this run only. Secret values are masked out of the captured output.",
     ),
-  workingDirectory: z
-    .string()
+  workingDirectory: configString({
+    "x-help": {
+      summary: "The folder the script starts in. Leave empty for a fresh temporary folder.",
+      details:
+        "Use an absolute path. The folder must exist on the machine that runs the script.",
+      example: "/opt/deploy",
+    },
+  })
+    .max(4096)
     .optional()
     .describe("Working directory for script execution"),
-  timeout: configNumber({})
+  timeout: configNumber({
+    "x-help": {
+      summary: "How long the script may run, in milliseconds, before it is stopped and the step fails.",
+      example: "60000",
+    },
+  })
     .min(1000)
     .max(300_000)
     .default(30_000)
@@ -146,12 +188,21 @@ export type ShellRunConfig = z.infer<typeof shellRunConfigSchema>;
  * sandbox" error. The drop is idempotent — a fresh config without the key
  * is unchanged.
  */
-const dropSandboxMigration: Migration<Record<string, unknown>, unknown> = {
-  fromVersion: 1,
-  toVersion: 2,
-  description: "Drop the removed per-action `sandbox` override key",
-  migrate: ({ sandbox: _sandbox, ...rest }) => rest,
-};
+function dropSandboxChain<TConfig extends object>({
+  example,
+}: {
+  example: TConfig & { sandbox?: unknown };
+}) {
+  // v1 is the current shape plus the removed key; v2 is the current shape.
+  return migrationChain<TConfig & { sandbox?: unknown }>({
+    examples: [example],
+  }).step({
+    fromVersion: 1,
+    toVersion: 2,
+    description: "Drop the removed per-action `sandbox` override key",
+    migrate: ({ sandbox: _sandbox, ...rest }): Omit<TConfig, "sandbox"> => rest,
+  });
+}
 
 const shellResultDataSchema = z.object({
   exitCode: z.number().int(),
@@ -163,12 +214,12 @@ const shellResultDataSchema = z.object({
 
 export type ShellResultArtifact = z.infer<typeof shellResultDataSchema>;
 
-export const shellResultArtifactType = {
+export const shellResultArtifactType = defineArtifactType({
   id: "shell_result",
-  displayName: "Shell Script Result",
+  label: "Shell script result",
   description: "Exit code + stdout + stderr from a `sh -c` run",
   schema: shellResultDataSchema,
-} as const;
+});
 
 export interface ShellActionDeps {
   /**
@@ -181,20 +232,27 @@ export interface ShellActionDeps {
 
 export function createShellRunAction(
   deps: ShellActionDeps = {},
-): ActionDefinition<ShellRunConfig, ShellResultArtifact> {
+): DefinedActionOf<ShellRunConfig, ShellResultArtifact> {
   const runner = deps.runner ?? defaultShellScriptRunner;
-  return {
+  return defineAction({
     id: "run_shell",
-    displayName: "Run Shell Script",
+    // No `dryRun` on purpose: running a script IS its side effect, and the
+    // editor hides the generic "Test this step" panel for actions with a code
+    // editor (`hasCodeEditor` in automation-frontend's action-leaf-cards.tsx).
+    // These steps have their own sandboxed test panel (`testScript`), which
+    // runs the code against a fake context and shows its output.
+    label: "Run shell script",
     description: "Execute a bash script and capture its output",
     category: "Script",
     icon: "Terminal",
     config: new Versioned({
       version: 2,
       schema: shellRunConfigSchema,
-      migrations: [dropSandboxMigration],
+      migrations: dropSandboxChain<z.input<typeof shellRunConfigSchema>>({
+        example: { script: "echo hello", sandbox: "strict" },
+      }),
     }),
-    produces: "shell_result",
+    produces: shellResultArtifactType,
     execute: async ({ config, logger, scope = EMPTY_SCOPE, getService }) => {
       const startedAt = Date.now();
       // Resolve the declared least-privilege secret allowlist into env +
@@ -299,26 +357,47 @@ export function createShellRunAction(
         };
       }
     },
-  };
+  });
 }
 
 export const shellRunAction = createShellRunAction();
 
 // ─── ESM-script action ─────────────────────────────────────────────────────
 
-const scriptRunConfigSchema = z.object({
+export const scriptRunConfigSchema = z.object({
   script: configString({
     "x-editor-types": ["typescript"],
     "x-script-testable": true,
-  }).describe(
+    "x-help": {
+      summary: "A module whose default export receives context and returns a result.",
+      details:
+        "Read run data from context.trigger.payload and context.artifacts; {{ }} templates are NOT filled in here. Later steps read the return value as artifacts.<actionId>.script_result.result.",
+      example: "export default async (context) => ({ id: context.trigger.payload.systemId })",
+    },
+  })
+    .max(1_000_000)
+    .describe(
     "TypeScript/JavaScript module to execute. Default-export an async function that receives `context` and returns a JSON-serialisable value (e.g. `{ id }`). The Monaco editor for this field consumes `generateAutomationContextTypes` from `@checkstack/automation-frontend` so `context.trigger.payload` is typed as a discriminated union over the automation's subscribed triggers.",
   ),
-  secretEnv: withConfigMeta(secretEnvMappingSchema, { "x-secret-env": true })
+  secretEnv: withConfigMeta(secretEnvMappingSchema, {
+    "x-secret-env": true,
+    "x-help": {
+      summary: "Gives the script only the secrets it needs, as environment variables.",
+      details:
+        "Choose a variable name and a secret from Settings. The value exists for this run only and is replaced by **** if it appears in the output or the return value.",
+      example: "API_TOKEN -> deploy_token, read as process.env.API_TOKEN",
+    },
+  })
     .optional()
     .describe(
       "Map environment variables to secrets. Pick a secret by name; its value is injected as `process.env.<ENV_NAME>` for this run only. Secret values are masked out of the captured output and the return value.",
     ),
-  timeout: requestTimeoutMs().describe("Maximum execution time in milliseconds"),
+  timeout: withConfigMeta(requestTimeoutMs(), {
+    "x-help": {
+      summary: "How long the script may run, in milliseconds, before it is stopped and the step fails.",
+      example: "15000",
+    },
+  }).describe("Maximum execution time in milliseconds"),
 });
 
 export type ScriptRunConfig = z.infer<typeof scriptRunConfigSchema>;
@@ -334,13 +413,13 @@ const scriptResultDataSchema = z.object({
 
 export type ScriptResultArtifact = z.infer<typeof scriptResultDataSchema>;
 
-export const scriptResultArtifactType = {
+export const scriptResultArtifactType = defineArtifactType({
   id: "script_result",
-  displayName: "Script Result",
+  label: "Script result",
   description:
     "Return value + stdout + stderr from a Bun-subprocess ESM script run",
   schema: scriptResultDataSchema,
-} as const;
+});
 
 /**
  * Context object exposed to user scripts as `globalThis.context`. Kept
@@ -395,7 +474,7 @@ export interface ScriptContext {
 function extractExternalId(value: unknown): string | undefined {
   if (!value || typeof value !== "object") return;
   const obj = value as Record<string, unknown>;
-  const candidate = obj.id ?? obj.externalId;
+  const candidate = obj.id;
   if (typeof candidate === "string") return candidate;
   if (typeof candidate === "number") return String(candidate);
   return;
@@ -419,11 +498,16 @@ export interface ScriptActionDeps {
 
 export function createScriptRunAction(
   deps: ScriptActionDeps = {},
-): ActionDefinition<ScriptRunConfig, ScriptResultArtifact> {
+): DefinedActionOf<ScriptRunConfig, ScriptResultArtifact> {
   const runner = deps.runner ?? defaultEsmScriptRunner;
-  return {
+  return defineAction({
     id: "run_script",
-    displayName: "Run Script (TypeScript)",
+    // No `dryRun` on purpose: running a script IS its side effect, and the
+    // editor hides the generic "Test this step" panel for actions with a code
+    // editor (`hasCodeEditor` in automation-frontend's action-leaf-cards.tsx).
+    // These steps have their own sandboxed test panel (`testScript`), which
+    // runs the code against a fake context and shows its output.
+    label: "Run script (TypeScript)",
     description:
       "Execute a TypeScript/JavaScript module in a sandboxed Bun subprocess",
     category: "Script",
@@ -431,9 +515,11 @@ export function createScriptRunAction(
     config: new Versioned({
       version: 2,
       schema: scriptRunConfigSchema,
-      migrations: [dropSandboxMigration],
+      migrations: dropSandboxChain<z.input<typeof scriptRunConfigSchema>>({
+        example: { script: "export default () => 1;", sandbox: "strict" },
+      }),
     }),
-    produces: "script_result",
+    produces: scriptResultArtifactType,
     execute: async ({
       config,
       logger,
@@ -574,7 +660,7 @@ export function createScriptRunAction(
         };
       }
     },
-  };
+  });
 }
 
 export const scriptRunAction = createScriptRunAction();

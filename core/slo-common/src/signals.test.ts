@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
-  deriveSloSignals,
+  deriveSloSignal,
   SLO_AT_RISK_BUDGET_PERCENT,
   SLO_SIGNAL_SOURCE_ID,
   type SloSignalRow,
@@ -59,111 +59,62 @@ function row({
   };
 }
 
-describe("deriveSloSignals", () => {
+describe("deriveSloSignal", () => {
   test("emits an error signal for a breaching objective", () => {
-    const result = deriveSloSignals({
-      rowsBySystemId: {
-        "sys-a": [
-          row({
-            objective: { id: "obj-1", target: 99.9, windowDays: 30 },
-            status: { isBreaching: true, errorBudgetRemainingPercent: -5 },
-          }),
-        ],
-      },
-    });
+    const signal = deriveSloSignal(
+      row({
+        objective: { id: "obj-1", target: 99.9, windowDays: 30 },
+        status: { isBreaching: true, errorBudgetRemainingPercent: -5 },
+      }),
+    );
 
-    expect(result["sys-a"]).toEqual([
-      {
-        source: SLO_SIGNAL_SOURCE_ID,
-        tone: "error",
-        label: "SLO breaching",
-        detail: "99.9% target over 30d",
-        href: "/slo/obj-1",
-        accessRule: expect.objectContaining({ id: "slo.read" }),
-        iconName: "Target",
-      },
-    ]);
+    expect(signal).toEqual({
+      source: SLO_SIGNAL_SOURCE_ID,
+      tone: "error",
+      status: "down",
+      label: "SLO breaching",
+      detail: "99.9% target over 30d",
+      href: "/slos/obj-1",
+      accessRule: expect.objectContaining({ id: "slo.read" }),
+      iconName: "Target",
+    });
   });
 
   test("emits a warn signal for an objective with open downtime (degraded)", () => {
-    const result = deriveSloSignals({
-      rowsBySystemId: {
-        "sys-a": [
-          row({
-            status: { hasOpenDowntime: true, errorBudgetRemainingPercent: 80 },
-          }),
-        ],
-      },
-    });
+    const signal = deriveSloSignal(
+      row({ status: { hasOpenDowntime: true, errorBudgetRemainingPercent: 80 } }),
+    );
 
-    expect(result["sys-a"]?.[0]?.tone).toBe("warn");
-    expect(result["sys-a"]?.[0]?.label).toBe("SLO degraded");
+    expect(signal?.tone).toBe("warn");
+    expect(signal?.label).toBe("SLO degraded");
   });
 
   test("emits a warn signal when the budget is at or below the at-risk threshold", () => {
-    const result = deriveSloSignals({
-      rowsBySystemId: {
-        "sys-a": [
-          row({
-            status: {
-              errorBudgetRemainingPercent: SLO_AT_RISK_BUDGET_PERCENT,
-            },
-          }),
-        ],
-      },
-    });
+    const signal = deriveSloSignal(
+      row({ status: { errorBudgetRemainingPercent: SLO_AT_RISK_BUDGET_PERCENT } }),
+    );
 
-    expect(result["sys-a"]?.[0]?.tone).toBe("warn");
-    expect(result["sys-a"]?.[0]?.label).toBe("SLO at risk");
+    expect(signal?.tone).toBe("warn");
+    expect(signal?.label).toBe("SLO at risk");
   });
 
   test("breaching takes precedence over open downtime and at-risk budget", () => {
-    const result = deriveSloSignals({
-      rowsBySystemId: {
-        "sys-a": [
-          row({
-            status: {
-              isBreaching: true,
-              hasOpenDowntime: true,
-              errorBudgetRemainingPercent: 5,
-            },
-          }),
-        ],
-      },
-    });
+    const signal = deriveSloSignal(
+      row({
+        status: {
+          isBreaching: true,
+          hasOpenDowntime: true,
+          errorBudgetRemainingPercent: 5,
+        },
+      }),
+    );
 
-    expect(result["sys-a"]?.[0]?.label).toBe("SLO breaching");
+    expect(signal?.label).toBe("SLO breaching");
   });
 
-  test("omits healthy objectives and systems with no problems", () => {
-    const result = deriveSloSignals({
-      rowsBySystemId: {
-        "sys-a": [row({ status: { errorBudgetRemainingPercent: 95 } })],
-        "sys-b": [],
-      },
-    });
-
-    expect(result).toEqual({});
-  });
-
-  test("keeps only problem objectives within a mixed system", () => {
-    const result = deriveSloSignals({
-      rowsBySystemId: {
-        "sys-a": [
-          row({
-            objective: { id: "healthy" },
-            status: { errorBudgetRemainingPercent: 90 },
-          }),
-          row({
-            objective: { id: "breaching" },
-            status: { isBreaching: true },
-          }),
-        ],
-      },
-    });
-
-    expect(result["sys-a"]).toHaveLength(1);
-    expect(result["sys-a"]?.[0]?.label).toBe("SLO breaching");
-    expect(result["sys-a"]?.[0]?.href).toBe("/slo/breaching");
+  test("emits nothing for a healthy objective", () => {
+    expect(
+      deriveSloSignal(row({ status: { errorBudgetRemainingPercent: 95 } })),
+    ).toBeNull();
   });
 });

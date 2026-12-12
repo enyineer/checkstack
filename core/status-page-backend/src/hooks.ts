@@ -1,4 +1,5 @@
-import { createHook } from "@checkstack/backend-api";
+import { defineHook } from "@checkstack/backend-api";
+import { z } from "zod";
 
 /**
  * Status-page hooks for cross-plugin audit. Publishing a page is a deliberate
@@ -6,12 +7,28 @@ import { createHook } from "@checkstack/backend-api";
  * which resources a page exposed, when, and by whom.
  */
 export const statusPageHooks = {
-  published: createHook<{
-    pageId: string;
-    slug: string;
-    /** Qualified `type:id` of every resource the published widgets expose. */
-    exposedResources: string[];
-    publishedBy: string;
-    publishedAt: string;
-  }>("statuspage.page.published"),
+  published: defineHook({
+    id: "statuspage.page.published",
+    payload: z.object({
+      pageId: z.string(),
+      slug: z.string(),
+      /** Qualified `type:id` of every resource the published widgets expose. */
+      exposedResources: z.array(z.string()),
+      publishedBy: z.string(),
+      publishedAt: z.string(),
+    }),
+  }),
+  /**
+   * A page write changed which systems the status pages show (create, edit,
+   * publish, unpublish, delete). Carries every system the page showed before
+   * OR shows now, so a consumer can refresh exactly those systems. Cluster-wide
+   * (subscribe in work-queue mode to act once per event).
+   */
+  systemReferencesChanged: defineHook({
+    id: "statuspage.systemReferences.announced",
+    payload: z.object({
+      pageId: z.string(),
+      systemIds: z.array(z.string()),
+    }),
+  }),
 } as const;

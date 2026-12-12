@@ -35,6 +35,7 @@ function buildRegistry() {
     "catalog.createEnvironment",
     "catalog.setSystemEnvironments",
     "healthcheck.associateSystem",
+    "healthcheck.testNow",
   ]) {
     registry.register(stub(name));
   }
@@ -47,7 +48,7 @@ function buildGuidance() {
     resolveName: (name) => registry.resolveName(name),
   });
   for (const section of buildHealthcheckGuidance()) {
-    guidance.contribute(section);
+    guidance.register(section);
   }
   return guidance;
 }
@@ -86,6 +87,24 @@ describe("healthcheck guidance", () => {
     expect(ONBOARDING_INSTRUCTION).toContain("assignToSystemId");
     expect(ONBOARDING_INSTRUCTION).toContain("stateThresholds");
     expect(ONBOARDING_INSTRUCTION).toContain("instead of cloning the system");
+    expect(ONBOARDING_INSTRUCTION).toContain("{{tool:healthcheck.testNow}}");
+    // Rule authoring: groups, severity, optional rules, match modes, types.
+    for (const phrase of [
+      "All of",
+      "Any of",
+      "None of",
+      '"degraded"',
+      "optional",
+      '"every", "any", "none" or "index"',
+      "expectedType",
+      "pick a value from the raw response",
+      // Check-level defaults with per-system overrides.
+      "assignmentDefaults",
+      "inherit",
+      "override",
+    ]) {
+      expect(ONBOARDING_INSTRUCTION).toContain(phrase);
+    }
     expect(shoutedWords(ONBOARDING_INSTRUCTION)).toEqual([]);
   });
 });

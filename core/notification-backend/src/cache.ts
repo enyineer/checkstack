@@ -15,10 +15,8 @@ const NOTIFICATION_TTL_MS = 15_000;
 
 const UNREAD_PREFIX = "unread:";
 const NOTIFS_PREFIX = "notifs:";
-const SUBS_PREFIX = "subs:";
 
 const unreadKey = (userId: string): string => `${UNREAD_PREFIX}${userId}`;
-const subsKey = (userId: string): string => `${SUBS_PREFIX}${userId}`;
 
 function stableStringify(value: unknown): string {
   if (value === null || typeof value !== "object") {
@@ -47,19 +45,12 @@ export interface NotificationCache {
     filters: unknown,
     loader: () => Promise<T>,
   ) => Promise<T>;
-  wrapSubscriptions: <T>(
-    userId: string,
-    loader: () => Promise<T>,
-  ) => Promise<T>;
 
   /**
    * Drop unread + notifications cache for a single user. Used after a
    * mutation that adds/removes/marks-as-read a notification for that user.
    */
   invalidateForUser: (userId: string) => Promise<void>;
-
-  /** Drop subscriptions cache for one user (subscribe/unsubscribe). */
-  invalidateSubscriptions: (userId: string) => Promise<void>;
 
   scope: CachedScope;
 }
@@ -84,8 +75,6 @@ export function createNotificationCache({
     wrapUnread: (userId, loader) => scope.wrap(unreadKey(userId), loader),
     wrapNotifications: (userId, filters, loader) =>
       scope.wrap(notifsKey(userId, filters), loader),
-    wrapSubscriptions: (userId, loader) =>
-      scope.wrap(subsKey(userId), loader),
 
     invalidateForUser: async (userId) => {
       await Promise.all([
@@ -93,8 +82,6 @@ export function createNotificationCache({
         scope.invalidatePrefix(notifsPrefixForUser(userId)),
       ]);
     },
-
-    invalidateSubscriptions: (userId) => scope.invalidate(subsKey(userId)),
 
     scope,
   };

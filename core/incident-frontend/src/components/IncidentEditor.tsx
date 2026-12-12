@@ -7,19 +7,22 @@ import {
   accessApiRef,
   useMentions,
 } from "@checkstack/frontend-api";
-import { resolveRoute } from "@checkstack/common";
+import { extractErrorMessage, resolveRoute } from "@checkstack/common";
+import { presentIncidentHealthOverride } from "../utils/badges.logic";
 import { IncidentApi } from "../api";
 import type {
   IncidentWithSystems,
   IncidentSeverity,
   IncidentHealthOverride,
 } from "@checkstack/incident-common";
-import { incidentAccess, incidentRoutes } from "@checkstack/incident-common";
-import type { System } from "@checkstack/catalog-common";
 import {
-  catalogAccess,
-  catalogResourceTypes,
-} from "@checkstack/catalog-common";
+  IncidentHealthOverrideEnum,
+  IncidentSeverityEnum,
+  incidentAccess,
+  incidentRoutes,
+  incidentSeverityLabel,
+} from "@checkstack/incident-common";
+import { catalogResourceTypes } from "@checkstack/catalog-common";
 import {
   Dialog,
   DialogContent,
@@ -32,55 +35,63 @@ import {
   Label,
   MarkdownEditor,
   Checkbox,
-  useToast,
   Select,
   SelectTrigger,
   SelectValue,
   SelectContent,
   SelectItem,
-  toastError,
   FormError,
-  ConfirmationModal,
-  SystemMultiSelect,
-  useUnsavedChanges,
+  useUnsavedChangesGuard,
 } from "@checkstack/ui";
 import {
+  ScopedResourcePicker,
   TeamOwnershipPicker,
   teamCreateErrorMessage,
-  useManageableResources,
 } from "@checkstack/auth-frontend";
 import {
+  isCreateDraftDirty,
   deriveIncidentFieldErrors,
   type IncidentFieldKey,
 } from "../utils/incident.logic";
+
+/**
+ * A draft to open the CREATE editor with (ignored when editing): a system's
+ * "Declare incident" pre-selects the system; "Open incident" on a problem
+ * pre-fills title, severity and systems and links the problem on create.
+ */
+export interface IncidentEditorPreset {
+  title?: string;
+  severity?: IncidentSeverity;
+  systemIds?: string[];
+  /**
+   * Problems the incident is opened from. The server checks the caller can
+   * read each, links them and names them only in an INTERNAL update.
+   */
+  fromProblemIds?: string[];
+}
 
 interface Props {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   incident?: IncidentWithSystems;
-  systems: System[];
   onSave: () => void;
-  /**
-   * Systems to pre-select when opening in CREATE mode (no `incident`). Lets a
-   * caller open the editor already scoped to a system - e.g. "Report incident"
-   * on that system's overview page. Ignored when editing an existing incident,
-   * whose own systems win.
-   */
-  presetSystemIds?: string[];
+  /** Called with the new incident after a create succeeded. */
+  onCreated?: (incident: IncidentWithSystems) => void;
+  /** The draft for CREATE mode. See {@link IncidentEditorPreset}. */
+  preset?: IncidentEditorPreset;
 }
 
 export const IncidentEditor: React.FC<Props> = ({
   open,
   onOpenChange,
   incident,
-  systems,
   onSave,
-  presetSystemIds,
+  onCreated,
+  preset,
 }) => {
   const incidentClient = usePluginClient(IncidentApi);
   const accessApi = useApi(accessApiRef);
   const queryClient = useQueryClient();
-  const toast = useToast();
   // The description is authored markdown exactly like an update message, so it
   // gets the same `#` picker. Its mentions were already RESOLVED on the detail
   // page (the description is one of the documents fed to `useMentionResolution`)
@@ -96,8 +107,10 @@ export const IncidentEditor: React.FC<Props> = ({
     void queryClient.invalidateQueries({ queryKey: [["healthcheck"]] });
   };
 
+  // Creating needs the Respond (operate) rule; editing an existing incident
+  // needs Manage. Either global rule lets the picker offer every system.
   const { allowed: allowGlobal } = accessApi.useAccess(
-    incidentAccess.incident.manage,
+    incident ? incidentAccess.incident.manage : incidentAccess.incident.operate,
   );
 
   // Owning-team selection — create mode only
@@ -118,19 +131,13 @@ export const IncidentEditor: React.FC<Props> = ({
   );
   const [suppressNotifications, setSuppressNotifications] = useState(false);
 
-  // Systems offered in the picker: everything for a global incident manager,
-  // otherwise only systems the user manages, plus any already attached to the
-  // incident being edited (so existing links stay visible even if unmanaged).
-  // The backend requires manage on EVERY referenced system, so filtering here
-  // keeps the picker consistent with what the create/update will accept.
-  const { manageable: selectableSystems } = useManageableResources({
-    items: systems,
-    getId: (s) => s.id,
-    accessRule: catalogAccess.system.manage,
-    objectType: catalogResourceTypes.system,
-    keepIds: selectedSystemIds,
-    allowAllOverride: allowGlobal,
-  });
+  // Systems offered in the picker (server-side, caller-scoped): every system
+  // the caller can see for a global incident manager, otherwise only systems
+  // the caller manages. The backend requires manage on EVERY referenced system
+  // otherwise, so the picker offers exactly what the save accepts. Systems
+  // already attached stay visible ("No longer accessible" when unmanaged).
+  // The same picker renders the automation "create incident" action's systems.
+  const systemPickAction = allowGlobal ? "read" : "manage";
 
   // Inline validation: a per-field error map is the single source of truth for
   // both the inline FormError messages and submit-validity. Errors are only
@@ -144,14 +151,22 @@ export const IncidentEditor: React.FC<Props> = ({
   // Dirty tracking for the unsaved-changes guard. We snapshot the editor's
   // fields and compare against the live values; the snapshot is reset whenever
   // the dialog (re)opens for a given incident.
-  const [discardOpen, setDiscardOpen] = useState(false);
 
   // Mutations
+  const fromProblemIds = incident ? [] : (preset?.fromProblemIds ?? []);
   const createMutation = incidentClient.createIncident.useMutation({
-    onSuccess: () => {
+    toast: { ok: "Incident reported", fail: "Failed to report incident" },
+    onSuccess: (created) => {
+      // Saved: no "Discard changes?" on the close or on opening the new
+      // incident (UX re-check N2).
+      guard.markSaved();
       invalidateSystemHealth();
-      toast.success("Incident created");
+      // Linked problems show the incident: refresh the problems plugin too.
+      if (fromProblemIds.length > 0) {
+        void queryClient.invalidateQueries({ queryKey: [["problems"]] });
+      }
       onSave();
+      onCreated?.(created);
     },
     onError: (error) => {
       const inline = teamCreateErrorMessage(error);
@@ -159,18 +174,15 @@ export const IncidentEditor: React.FC<Props> = ({
         setOwnerTeamError(inline);
         return;
       }
-      toastError(toast, "Failed to create incident", error);
     },
   });
 
   const updateMutation = incidentClient.updateIncident.useMutation({
+    toast: { ok: "Incident updated", fail: "Failed to update incident" },
     onSuccess: () => {
+      guard.markSaved();
       invalidateSystemHealth();
-      toast.success("Incident updated");
       onSave();
-    },
-    onError: (error) => {
-      toastError(toast, "Failed to update incident", error);
     },
   });
 
@@ -178,7 +190,6 @@ export const IncidentEditor: React.FC<Props> = ({
   useEffect(() => {
     setTouched({});
     setSubmitAttempted(false);
-    setDiscardOpen(false);
     if (incident) {
       setTitle(incident.title);
       setDescription(incident.description ?? "");
@@ -187,16 +198,16 @@ export const IncidentEditor: React.FC<Props> = ({
       setSelectedSystemIds(new Set(incident.systemIds));
       setSuppressNotifications(incident.suppressNotifications);
     } else {
-      setTitle("");
+      setTitle(preset?.title ?? "");
       setDescription("");
-      setSeverity("major");
+      setSeverity(preset?.severity ?? "major");
       setHealthOverride("none");
-      setSelectedSystemIds(new Set(presetSystemIds));
+      setSelectedSystemIds(new Set(preset?.systemIds));
       setSuppressNotifications(false);
       setOwnerTeamId(null);
       setOwnerTeamError(null);
     }
-  }, [incident, open, presetSystemIds]);
+  }, [incident, open, preset]);
 
   // Per-field error map (single source of truth for inline errors + validity).
   const fieldErrors = deriveIncidentFieldErrors({
@@ -216,7 +227,7 @@ export const IncidentEditor: React.FC<Props> = ({
     // counts as dirty the moment it opens and closing it nags to discard.
     const initialSystemIds = incident
       ? incident.systemIds.toSorted()
-      : [...(presetSystemIds ?? [])].toSorted();
+      : [...(preset?.systemIds ?? [])].toSorted();
     const currentSystemIds = [...selectedSystemIds].toSorted();
     const systemsChanged =
       initialSystemIds.length !== currentSystemIds.length ||
@@ -231,49 +242,36 @@ export const IncidentEditor: React.FC<Props> = ({
         systemsChanged
       );
     }
-    return (
-      title.trim() !== "" ||
-      description.trim() !== "" ||
-      severity !== "major" ||
-      healthOverride !== "none" ||
-      suppressNotifications ||
-      currentSystemIds.length > 0 ||
-      ownerTeamId !== null
-    );
+    return isCreateDraftDirty({
+      preset,
+      draft: {
+        title,
+        description,
+        severity,
+        healthOverride,
+        suppressNotifications,
+        systemIds: [...selectedSystemIds],
+        ownerTeamId,
+      },
+    });
   })();
 
-  const { confirmDiscard, cancelDiscard, isBlocked } = useUnsavedChanges({
-    isDirty: isDirty && open,
+  const guard = useUnsavedChangesGuard({
+    dirty: isDirty && open,
+    prompt: {
+      title: "Discard changes?",
+      description:
+        "You have unsaved changes. Are you sure you want to discard them?",
+      confirmLabel: "Discard",
+      cancelLabel: "Keep editing",
+      variant: "warning",
+    },
   });
 
-  // Resolve a react-router-blocked navigation through the discard modal so the
-  // in-app guard and the close-button guard share one confirmation surface.
-  useEffect(() => {
-    if (isBlocked) setDiscardOpen(true);
-  }, [isBlocked]);
-
-  // Close the dialog, guarding against discarding unsaved edits. A dirty form
-  // opens the confirm modal instead of closing immediately.
-  const requestClose = () => {
-    if (isDirty) {
-      setDiscardOpen(true);
-      return;
-    }
-    onOpenChange(false);
-  };
-
-  const handleDiscardConfirm = () => {
-    setDiscardOpen(false);
-    if (isBlocked) {
-      confirmDiscard();
-      return;
-    }
-    onOpenChange(false);
-  };
-
-  const handleDiscardCancel = () => {
-    setDiscardOpen(false);
-    if (isBlocked) cancelDiscard();
+  // Close the dialog, guarding against discarding unsaved edits: a dirty form
+  // asks for confirmation first.
+  const requestClose = async () => {
+    if (await guard.confirmDiscard()) onOpenChange(false);
   };
 
   const handleSystemChange = (ids: string[]) => {
@@ -308,11 +306,19 @@ export const IncidentEditor: React.FC<Props> = ({
         suppressNotifications,
         systemIds: [...selectedSystemIds],
         teamId: ownerTeamId ?? undefined,
+        fromProblemIds: fromProblemIds.length > 0 ? fromProblemIds : undefined,
       });
     }
   };
 
   const saving = createMutation.isPending || updateMutation.isPending;
+  // A failed save is shown in the form (not only as a toast). The owning-team
+  // error is already shown on the team picker, so it is not repeated here.
+  const saveFailure = createMutation.error ?? updateMutation.error;
+  const saveError =
+    saveFailure && submitAttempted && !ownerTeamError
+      ? extractErrorMessage(saveFailure, "Could not save.")
+      : undefined;
 
   return (
     <Dialog
@@ -329,7 +335,7 @@ export const IncidentEditor: React.FC<Props> = ({
         <form onSubmit={handleSubmit}>
         <DialogHeader>
           <DialogTitle>
-            {incident ? "Edit Incident" : "Create Incident"}
+            {incident ? "Edit incident" : "Report incident"}
           </DialogTitle>
           <DialogDescription className="sr-only">
             {incident
@@ -337,6 +343,13 @@ export const IncidentEditor: React.FC<Props> = ({
               : "Report a new incident affecting your systems"}
           </DialogDescription>
         </DialogHeader>
+        {fromProblemIds.length > 0 && (
+          <p className="text-sm text-muted-foreground">
+            The problem is linked to the new incident and named in an internal
+            update. The title and public updates stay about the affected
+            systems, so status-page readers never see check details.
+          </p>
+        )}
 
         <div className="grid gap-6 py-4">
           {/* Basic Info Section */}
@@ -384,28 +397,40 @@ export const IncidentEditor: React.FC<Props> = ({
               </Label>
               <Select
                 value={severity}
-                onValueChange={(v) => setSeverity(v as IncidentSeverity)}
+                onValueChange={(v) => {
+                  const parsed = IncidentSeverityEnum.safeParse(v);
+                  if (parsed.success) setSeverity(parsed.data);
+                }}
               >
                 <SelectTrigger aria-labelledby="severity-label">
                   <SelectValue placeholder="Select severity" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="minor">Minor</SelectItem>
-                  <SelectItem value="major">Major</SelectItem>
-                  <SelectItem value="critical">Critical</SelectItem>
+                  {IncidentSeverityEnum.options.map((option) => (
+                    <SelectItem key={option} value={option}>
+                      {incidentSeverityLabel({ severity: option })}
+                    </SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
             </div>
 
             <div className="grid gap-2">
-              <Label id="systems-label" required>
-                Affected Systems
+              <Label htmlFor="incident-systems" required>
+                Affected systems
               </Label>
-              <SystemMultiSelect
-                systems={selectableSystems}
-                selectedIds={[...selectedSystemIds]}
+              <ScopedResourcePicker
+                id="incident-systems"
+                resourceType={catalogResourceTypes.system}
+                action={systemPickAction}
+                noun="system"
+                multiple
+                value={[...selectedSystemIds]}
                 onChange={handleSystemChange}
-                labelledBy="systems-label"
+                invalid={Boolean(showError("systems"))}
+                aria-describedby={
+                  showError("systems") ? "systems-error" : undefined
+                }
               />
               <FormError id="systems-error" className="text-xs">
                 {showError("systems")}
@@ -417,17 +442,22 @@ export const IncidentEditor: React.FC<Props> = ({
               <Label id="health-override-label">Override system health</Label>
               <Select
                 value={healthOverride}
-                onValueChange={(v) =>
-                  setHealthOverride(v as IncidentHealthOverride | "none")
-                }
+                onValueChange={(v) => {
+                  const parsed = IncidentHealthOverrideEnum.safeParse(v);
+                  setHealthOverride(parsed.success ? parsed.data : "none");
+                }}
               >
                 <SelectTrigger aria-labelledby="health-override-label">
                   <SelectValue placeholder="No override" />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="none">No override</SelectItem>
-                  <SelectItem value="degraded">Degraded</SelectItem>
-                  <SelectItem value="unhealthy">Unhealthy</SelectItem>
+                  <SelectItem value="degraded">
+                    {presentIncidentHealthOverride("degraded").label}
+                  </SelectItem>
+                  <SelectItem value="unhealthy">
+                    {presentIncidentHealthOverride("unhealthy").label}
+                  </SelectItem>
                 </SelectContent>
               </Select>
               <p className="text-xs text-muted-foreground">
@@ -501,27 +531,18 @@ export const IncidentEditor: React.FC<Props> = ({
           )}
         </div>
 
+        <FormError>{saveError}</FormError>
         <DialogFooter>
-          <Button type="button" variant="outline" onClick={requestClose}>
+          <Button type="button" variant="secondary" onClick={requestClose}>
             Cancel
           </Button>
           <Button type="submit" disabled={saving}>
-            {saving ? "Saving..." : incident ? "Update" : "Create"}
+            {saving ? "Saving..." : incident ? "Save changes" : "Report incident"}
           </Button>
         </DialogFooter>
         </form>
       </DialogContent>
 
-      <ConfirmationModal
-        isOpen={discardOpen}
-        onClose={handleDiscardCancel}
-        onConfirm={handleDiscardConfirm}
-        title="Discard changes?"
-        message="You have unsaved changes. Are you sure you want to discard them?"
-        confirmText="Discard"
-        cancelText="Keep editing"
-        variant="warning"
-      />
     </Dialog>
   );
 };

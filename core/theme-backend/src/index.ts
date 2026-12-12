@@ -2,11 +2,15 @@ import {
   createBackendPlugin,
   coreServices,
 } from "@checkstack/backend-api";
-import { pluginMetadata, themeContract } from "@checkstack/theme-common";
+import {
+  appearanceSettingsPage,
+  pluginMetadata,
+  themeContract,
+} from "@checkstack/theme-common";
+import { searchProviderExtensionPoint } from "@checkstack/command-backend";
 import { eq } from "drizzle-orm";
 import * as schema from "./schema";
 import { createThemeRouter } from "./router";
-import { authHooks } from "@checkstack/auth-backend";
 
 export default createBackendPlugin({
   metadata: pluginMetadata,
@@ -24,13 +28,16 @@ export default createBackendPlugin({
         // Create and register the theme router
         const router = createThemeRouter(database);
         rpc.registerRouter(router, themeContract);
+        // Settings > Personal > Appearance: palette + command.findSettings.
+        env.getExtensionPoint(searchProviderExtensionPoint).register({
+          settings: { pages: [appearanceSettingsPage] },
+        });
       },
-      afterPluginsReady: async ({ database, logger, onHook }) => {
+      afterPluginsReady: async ({ database, logger }) => {
         const db = database;
 
         // Subscribe to user deletion to clean up theme preferences
-        onHook(
-          authHooks.userDeleted,
+        env.onUserDeleted(
           async ({ userId }) => {
             logger.debug(
               `Cleaning up theme preference for deleted user: ${userId}`
@@ -40,7 +47,6 @@ export default createBackendPlugin({
               .where(eq(schema.userThemePreference.userId, userId));
             logger.debug(`Cleaned up theme preference for user: ${userId}`);
           },
-          { mode: "work-queue", workerGroup: "user-cleanup" }
         );
 
         logger.debug("✅ Theme Backend afterPluginsReady complete.");

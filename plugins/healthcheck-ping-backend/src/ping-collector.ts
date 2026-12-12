@@ -1,3 +1,4 @@
+import { defineCollectorResult } from "@checkstack/common";
 import {
   Versioned,
   z,
@@ -9,13 +10,17 @@ import {
   aggregatedAverage,
   configString,
   type InferAggregatedResult,
+  MAX_HOSTNAME_CHARS,
+  MAX_TIMEOUT_MS,
 } from "@checkstack/backend-api";
 import {
   healthResultNumber,
   healthResultSchema,
 } from "@checkstack/healthcheck-common";
-import { pluginMetadata } from "./plugin-metadata";
-import type { PingTransportClient } from "./transport-client";
+import {
+  pingTransportPlugin,
+  type PingTransportClient,
+} from "./transport-client";
 
 // ============================================================================
 // CONFIGURATION SCHEMA
@@ -28,6 +33,7 @@ const pingConfigSchema = z.object({
   // `execute` because an empty render must not run as a successful probe.
   host: configString({ "x-templatable": true })
     .min(1)
+    .max(MAX_HOSTNAME_CHARS)
     .describe(
       "Hostname or IP address to ping. Supports templating, e.g. {{ environment.host }}",
     ),
@@ -37,12 +43,20 @@ const pingConfigSchema = z.object({
     .min(1)
     .max(10)
     .default(3)
-    .describe("Number of ping packets"),
+    .describe(
+      "Number of ping packets to send",
+    )
+    .meta({ title: "Packets" }),
   timeout: z
     .number()
+    .int()
     .min(100)
+    .max(MAX_TIMEOUT_MS)
     .default(5000)
-    .describe("Timeout in milliseconds"),
+    .describe(
+      "How long to wait for the replies, in milliseconds (100 to 600000)",
+    )
+    .meta({ title: "Ping timeout" }),
 });
 
 export type PingConfig = z.infer<typeof pingConfigSchema>;
@@ -73,7 +87,7 @@ const pingResultSchema = healthResultSchema({
   // chartable; opt in if a probe count genuinely varies.
   packetsSent: healthResultNumber({
     "x-chart-type": "counter",
-    "x-chart-label": "Packets Sent",
+    "x-chart-label": "Packets sent",
     "x-chart-priority": 90,
     "x-anomaly-enabled": false,
   }),
@@ -82,7 +96,7 @@ const pingResultSchema = healthResultSchema({
   // default to avoid duplicate, drift-prone alerts.
   packetsReceived: healthResultNumber({
     "x-chart-type": "counter",
-    "x-chart-label": "Packets Received",
+    "x-chart-label": "Packets received",
     "x-chart-priority": 90,
     "x-anomaly-enabled": false,
   }),
@@ -91,7 +105,7 @@ const pingResultSchema = healthResultSchema({
   // jitter from alerting.
   packetLoss: healthResultNumber({
     "x-chart-type": "gauge",
-    "x-chart-label": "Packet Loss",
+    "x-chart-label": "Packet loss",
     "x-chart-unit": "%",
     "x-chart-priority": 20,
     "x-anomaly-enabled": true,
@@ -104,7 +118,7 @@ const pingResultSchema = healthResultSchema({
   // three latency stats, so it is off by default. avgLatency is the kept signal.
   minLatency: healthResultNumber({
     "x-chart-type": "line",
-    "x-chart-label": "Min Latency",
+    "x-chart-label": "Min latency",
     "x-chart-unit": "ms",
     "x-chart-good-direction": "down",
     "x-anomaly-enabled": false,
@@ -113,7 +127,7 @@ const pingResultSchema = healthResultSchema({
   // both floors so fast endpoints do not alert on small jitter.
   avgLatency: healthResultNumber({
     "x-chart-type": "line",
-    "x-chart-label": "Avg Latency",
+    "x-chart-label": "Avg latency",
     "x-chart-unit": "ms",
     "x-chart-priority": 10,
     "x-anomaly-enabled": true,
@@ -127,7 +141,7 @@ const pingResultSchema = healthResultSchema({
   // it) and is a frequent false-positive source, so it is off by default.
   maxLatency: healthResultNumber({
     "x-chart-type": "line",
-    "x-chart-label": "Max Latency",
+    "x-chart-label": "Max latency",
     "x-chart-unit": "ms",
     "x-chart-good-direction": "down",
     "x-anomaly-enabled": false,
@@ -140,7 +154,7 @@ export type PingResult = z.infer<typeof pingResultSchema>;
 const pingAggregatedFields = {
   avgPacketLoss: aggregatedAverage({
     "x-chart-type": "gauge",
-    "x-chart-label": "Avg Packet Loss",
+    "x-chart-label": "Avg packet loss",
     "x-chart-unit": "%",
     "x-chart-priority": 20,
     "x-anomaly-enabled": true,
@@ -151,7 +165,7 @@ const pingAggregatedFields = {
   }),
   avgLatency: aggregatedAverage({
     "x-chart-type": "line",
-    "x-chart-label": "Avg Latency",
+    "x-chart-label": "Avg latency",
     "x-chart-unit": "ms",
     "x-chart-priority": 10,
     "x-anomaly-enabled": true,
@@ -172,6 +186,23 @@ export type PingAggregatedResult = InferAggregatedResult<
 // PING COLLECTOR
 // ============================================================================
 
+/** What this result means to a user: assertable fields, default rules. */
+export const pingResultContract = defineCollectorResult({
+  schema: pingResultSchema,
+  assertable: {
+    packetsSent: { label: "Packets sent", kind: "number" },
+    packetsReceived: { label: "Packets received", kind: "number" },
+    packetLoss: { label: "Packet loss", kind: "percent", unit: "%" },
+    minLatency: { label: "Minimum latency", kind: "duration", unit: "ms" },
+    avgLatency: { label: "Average latency", kind: "duration", unit: "ms" },
+    maxLatency: { label: "Maximum latency", kind: "duration", unit: "ms" },
+  },
+  defaults: [
+    { field: "packetLoss", operator: "lessThan", value: 100, expectedType: "number" },
+    { field: "packetLoss", operator: "lessThanOrEqual", value: 20, expectedType: "number", severity: "degraded" },
+  ],
+});
+
 /**
  * Built-in Ping collector.
  * Performs ICMP ping and checks latency.
@@ -180,18 +211,29 @@ export class PingCollector implements CollectorStrategy<
   PingTransportClient,
   PingConfig,
   PingResult,
-  PingAggregatedResult
+  typeof pingAggregatedFields
 > {
   id = "ping";
-  displayName = "ICMP Ping";
+  label = "ICMP ping";
   description = "Ping a host and check latency";
 
-  supportedPlugins = [pluginMetadata];
+  supportedPlugins = [pingTransportPlugin];
 
   allowMultiple = true;
 
+  /** This instance's name in a run (see `CollectorStrategy.describeInstance`). */
+  describeInstance({
+    config,
+  }: {
+    config: PingConfig | undefined;
+    result: PingResult | undefined;
+  }): string | undefined {
+    return config?.host ? `Ping ${config.host}` : undefined;
+  }
+
   config = new Versioned({ version: 1, schema: pingConfigSchema });
   result = new Versioned({ version: 1, schema: pingResultSchema });
+  resultContract = pingResultContract;
   aggregatedResult = new VersionedAggregated({
     version: 1,
     fields: pingAggregatedFields,
@@ -227,7 +269,8 @@ export class PingCollector implements CollectorStrategy<
           // already short-circuited to unhealthy by the `error` below.
           packetLoss: 100,
         },
-        error: `Rendered host is empty: ${JSON.stringify(config.host)}. ` +
+        error:
+          `Rendered host is empty: ${JSON.stringify(config.host)}. ` +
           `Check the {{ environment.* }} templating for this environment.`,
       };
     }

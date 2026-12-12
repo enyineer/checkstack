@@ -85,14 +85,14 @@ Create a common plugin when you need to:
 The fastest way to create a common plugin is using the CLI:
 
 ```bash
-bun run create
+# Whole plugin (common + backend + frontend), no prompts
+bun run create myfeature --kind full --location plugins --yes
+
+# Only the common package
+bun run create myfeature --kind common --location plugins --yes
 ```
 
-**Interactive prompts:**
-1. Select `common` as the plugin type
-2. Enter your plugin name (e.g., `myfeature`)
-3. Provide a description (optional)
-4. Confirm to generate
+Run `bun run create` without flags to be prompted for the kind, location, name and description. The command also writes one root changeset and refreshes the TypeScript references.
 
 This will create a complete common package with:
 - ✅ Package configuration with required dependencies (`@orpc/contract`, `zod`)
@@ -134,22 +134,18 @@ The generated plugin is a working example. Customize it for your domain:
 **src/access.ts:**
 
 ```typescript
-import { accessPair } from "@checkstack/common";
+import { defineResource } from "@checkstack/common";
+import { pluginMetadata } from "./plugin-metadata";
 
-export const access = {
-  myFeatureRead: accessPair(
-    "myfeature",
-    "read",
-    "Read myfeature data"
-  ),
-  myFeatureManage: accessPair(
-    "myfeature",
-    "manage",
-    "Manage myfeature data"
-  ),
-};
+export const myFeatureResource = defineResource(pluginMetadata, "myfeature", {
+  label: "My feature",
+  levels: {
+    read: { description: "Read myfeature data" },
+    manage: { description: "Manage myfeature data" },
+  },
+});
 
-export const accessRuleList = Object.values(access);
+export const myFeatureAccess = myFeatureResource.rules;
 ```
 
 #### Define Your Schemas
@@ -227,7 +223,7 @@ The `@checkstack/common` package is a special core package located in `core/comm
 
 **What it contains:**
 - Core type definitions (e.g., `AccessRule`, `PluginMetadata`)
-- Access rule utilities (`accessPair`, `qualifyAccessRuleId`)
+- Access rule utilities (`defineResource`, `defineAccessRule`, `foreignResourceType`)
 - Fundamental interfaces used across plugins
 - Zero runtime dependencies
 
@@ -259,40 +255,41 @@ interface ResourceAccessRule extends AccessRule {
 }
 ```
 
-### accessPair
+### defineResource and defineAccessRule
 
-Creates a standardized resource access rule with automatic ID generation:
-
-```typescript
-import { accessPair } from "@checkstack/common";
-
-const accessRule = accessPair(
-  "catalog",           // resource name
-  "read",              // action ("read" | "manage")
-  "Read catalog data", // optional description
-  {                    // optional options
-    isAuthenticatedDefault: true,  // assign to default "users" role
-    isPublicDefault: false,        // assign to "anonymous" role
-  }
-);
-
-// Result: { id: "catalog.read", resource: "catalog", action: "read", ... }
-```
-
-### qualifyAccessRuleId
-
-Creates a fully-qualified access rule ID by prefixing with the plugin ID. This is used internally by the RPC middleware and SignalService for authorization checks:
+`defineResource` declares a team-scopable resource once: its rule ids, its resource type and its labels.
 
 ```typescript
-import { qualifyAccessRuleId } from "@checkstack/common";
+import { defineResource } from "@checkstack/common";
 import { pluginMetadata } from "./plugin-metadata";
-import { access } from "./access";
 
-const qualifiedId = qualifyAccessRuleId(pluginMetadata, access.catalogRead);
-// Result: "catalog.catalog.read" (format: ${pluginId}.${accessRule.id})
+const catalogResource = defineResource(pluginMetadata, "catalog", {
+  label: "Catalog entry",
+  levels: {
+    read: { description: "Read catalog data" },
+    manage: { description: "Manage catalog data" },
+  },
+});
+
+catalogResource.type;      // "catalog.catalog" (branded ResourceType)
+catalogResource.rules;     // { read, manage } with ids "catalog.read" and "catalog.manage"
+catalogResource.allRules;  // [read, manage], for registration
 ```
 
-> **Note:** You typically don't need to call `qualifyAccessRuleId` directly. The platform handles access rule namespacing automatically during registration and authorization checks.
+`defineAccessRule(pluginMetadata, { resource, level, description })` declares ONE rule that guards no team-scopable resource (a settings page, an admin surface). `flattenAccessRules(record)` returns every rule found in a record.
+
+### rule.qualifiedId
+
+Every access rule carries its fully-qualified id, `plugin.resource.level`, as `rule.qualifiedId` (the plain `rule.id` stays `resource.level`). The RPC middleware, `SignalService` and AI tool gates use it, so there is no helper to call:
+
+```typescript
+import { catalogAccess } from "./access";
+
+const qualifiedId = catalogAccess.system.read.qualifiedId;
+// "catalog.system.read"
+```
+
+> **Note:** The qualified ids are the persisted ids stored in roles and grants.
 
 This ensures that all packages can reference core types without creating circular dependencies or violating the architecture rules.
 
@@ -379,7 +376,7 @@ To prevent circular dependencies (which cause `ReferenceError: Cannot access 'X'
 
 ### File Organization
 
-1. **`src/access.ts`**: Define access rules using `accessPair`
+1. **`src/access.ts`**: Define access rules using `defineResource` / `defineAccessRule`
 2. **`src/schemas.ts`**: Define all Zod schemas and derive types
 3. **`src/rpc-contract.ts`**: Define the oRPC contract
 4. **`src/index.ts`**: Barrel file that exports everything
@@ -392,33 +389,29 @@ Doing so creates a circular loop when the barrel file also exports the contract,
 
 ```typescript
 // ✅ Good - Import from specific files
-import { access } from "./access";
+import { catalogAccess } from "./access";
 import { SystemSchema } from "./schemas";
 
 // ❌ Bad - Creates circular dependency
-import { access, SystemSchema } from "./index";
+import { catalogAccess, SystemSchema } from "./index";
 ```
 
 ### Example Structure
 
 **src/access.ts:**
 ```typescript
-import { accessPair } from "@checkstack/common";
+import { defineResource } from "@checkstack/common";
+import { pluginMetadata } from "./plugin-metadata";
 
-export const access = {
-  catalogRead: accessPair(
-    "catalog",
-    "read",
-    "Read catalog entities"
-  ),
-  catalogManage: accessPair(
-    "catalog",
-    "manage",
-    "Manage catalog entities"
-  ),
-};
+export const catalogResource = defineResource(pluginMetadata, "catalog", {
+  label: "Catalog entry",
+  levels: {
+    read: { description: "Read catalog entities" },
+    manage: { description: "Manage catalog entities" },
+  },
+});
 
-export const accessRuleList = Object.values(access);
+export const catalogAccess = catalogResource.rules;
 ```
 
 **src/schemas.ts:**
@@ -447,7 +440,7 @@ export const CreateSystemSchema = z.object({
 import { oc } from "@orpc/contract";
 import { z } from "zod";
 import { SystemSchema, CreateSystemSchema } from "./schemas"; // Direct import
-import { access } from "./access"; // Direct import
+import { catalogAccess } from "./access"; // Direct import
 
 // 1. Define metadata type (must match backend-api's ProcedureMetadata structure)
 export interface CatalogMetadata {
@@ -458,7 +451,7 @@ export interface CatalogMetadata {
 const _base = oc.$meta<CatalogMetadata>({});
 
 export const catalogContract = {
-  getSystems: _base
+  listSystems: _base
     .meta({ access: [access.catalogRead.id] })
     .output(z.array(SystemSchema)),
   
@@ -474,7 +467,7 @@ export type CatalogContract = typeof catalogContract;
 **src/index.ts:**
 ```typescript
 // Export access rules
-export { access, accessRuleList } from "./access";
+export { catalogResource, catalogAccess } from "./access";
 
 // Export schemas and types
 export * from "./schemas";
@@ -537,7 +530,7 @@ const _base = oc.$meta<ProcedureMetadata>({});
 
 export const catalogContract = {
   // User-only endpoints with access requirements
-  getSystems: _base
+  listSystems: _base
     .meta({ userType: "user", access: [access.catalogRead.id] })
     .output(z.array(SystemSchema)),
   
@@ -597,7 +590,6 @@ import { proc } from "@checkstack/common";
 
 export const incidentContract = {
   listIncidents: proc({
-    operationType: "query",
     userType: "public",
     access: [incidentAccess.incident.read],
     ai: {
@@ -611,7 +603,7 @@ export const incidentContract = {
   }).output(IncidentListSchema),
 
   rotateSigningKey: proc({
-    operationType: "mutation",
+    operationType: "mutation", // no effect to derive it from, so say it
     userType: "user",
     access: [adminAccess.manage],
     ai: { exclude: "Returns signing key material." },
@@ -619,13 +611,43 @@ export const incidentContract = {
 };
 ```
 
-The three variants of `ai` are:
+The variants of `ai` are:
 
 | Variant | Meaning |
 |---------|---------|
-| `{ effect, description, name?, transports?, core?, projectResult? }` | Expose as a tool. `description` may reference other tools with `{{tool:<name>}}` placeholders, resolved at registration (`resolveAiToolPlaceholders` in `@checkstack/common`). |
+| `{ effect: "read", description, name?, transports?, core?, projectResult? }` | Expose as a read tool. `description` may reference other tools with `{{tool:<name>}}` placeholders, resolved at registration (`resolveAiToolPlaceholders` in `@checkstack/common`). |
+| `{ effect: "mutate" \| "destructive", description, preview?, ... }` | Expose as a GENERATED mutation tool: its dry run validates the call against the procedure's input schema (every issue at once) and returns a readable confirm card, then the call runs as the user with the procedure's own access rules. `preview` shapes the card (below). |
 | `{ exclude: "<specific reason>" }` | Deliberately not a tool: credential material, binary or streaming plumbing, or the AI mechanism itself. |
-| `{ coveredBy: "<tool name>" }` | A hand-authored tool registered via `aiToolExtensionPoint` covers this procedure. |
+| `{ handTool: <ref> }` | A hand-authored tool covers this procedure (a cross-procedure workflow such as `healthcheck.propose`). `<ref>` is a typed `AiToolRef` made with `defineAiToolRef` in the owning `*-common` package; the backend names the same ref when it registers the tool, so a rename cannot drift. |
+
+The query/mutation kind of a procedure is derived from `effect` (`read` is a query, `mutate` and `destructive` are mutations), so you never write `operationType` next to an `effect`. The variants with no effect (`exclude`, `handTool`) and `service` / `anonymous` procedures say it explicitly, as does a read that must be a `POST`.
+
+### Mutation preview
+
+A generated mutation tool needs no hand-written code. To make its confirm card name the object and show a diff, add a declarative `preview` (plain data, so it stays in the contract):
+
+```ts
+updateSystem: proc({
+  userType: "user",
+  access: [catalogAccess.system.manage],
+  instanceAccess: { by: "id", param: "id" },
+  ai: {
+    effect: "mutate",
+    description: "Rename or re-describe a system. Find the id with {{tool:catalog.listSystems}}.",
+    preview: {
+      summary: 'Update system "{current.name}"[ to "{input.name}"].',
+      current: {
+        procedure: "getSystem",
+        args: { systemId: "id" },
+        notFound: "No system with that id. Find it with {{tool:catalog.listSystems}}.",
+      },
+      diff: { name: "name", description: "description" },
+    },
+  },
+}).input(UpdateSystemInputSchema).output(SystemSchema),
+```
+
+`{input.<path>}` and `{current.<path>}` fill from the call and the loaded object, `[...]` is dropped when a placeholder inside it is empty, and `{input.flag? text}` prints `text` only when the flag is set. `current.procedure` must be a read procedure of the same contract; `check:ai-surface` and the registration audit reject a preview that points at a missing procedure or argument.
 
 Choose `effect` by what the call does: queries are `read`, creates, updates and toggles are `mutate`, and deletes, revokes, uninstalls and bulk deletes are `destructive`. Write calm prose descriptions that say what the tool returns, when to use it and where required ids come from. Keep `projectResult` in the `*-common` package when it is pure.
 
@@ -633,21 +655,18 @@ The CI guard `bun run check:ai-exposure` imports every `*-common` contract and f
 
 ### Backend Enforcement
 
-The `autoAuthMiddleware` from `@checkstack/backend-api` automatically enforces auth based on contract metadata:
+`implementContract` from `@checkstack/backend-api` returns the oRPC builder with the correlation and auth middleware already applied, so auth is always enforced from contract metadata:
 
 ```typescript
-import { implement } from "@orpc/server";
-import { autoAuthMiddleware, type RpcContext, type RealUser } from "@checkstack/backend-api";
+import { implementContract, type RealUser } from "@checkstack/backend-api";
 import { catalogContract } from "@checkstack/catalog-common";
 
-// Create implementer with context and auth middleware
-const os = implement(catalogContract)
-  .$context<RpcContext>()
-  .use(autoAuthMiddleware);
+// Create the implementer (auth middleware is built in)
+const os = implementContract(catalogContract);
 
 // Auth and access rules are automatically enforced!
 return os.router({
-  getSystems: os.getSystems.handler(async ({ context }) => {
+  listSystems: os.listSystems.handler(async ({ context }) => {
     // context.user is guaranteed to be RealUser by contract meta
     const userId = (context.user as RealUser).id;
     // ...
@@ -663,51 +682,42 @@ This approach:
 ### In Common Plugin (`catalog-common/src/access.ts`)
 
 ```typescript
-import { accessPair } from "@checkstack/common";
+import { defineResource } from "@checkstack/common";
+import { pluginMetadata } from "./plugin-metadata";
 
-export const access = {
-  catalogRead: accessPair(
-    "catalog",
-    "read",
-    "Read catalog entities",
-    { isAuthenticatedDefault: true } // Auto-assigned to "users" role
-  ),
-  catalogManage: accessPair(
-    "catalog",
-    "manage",
-    "Manage catalog entities"
-  ),
-};
+export const catalogResource = defineResource(pluginMetadata, "catalog", {
+  label: "Catalog entry",
+  levels: {
+    read: { description: "Read catalog entities" },
+    manage: { description: "Manage catalog entities" },
+  },
+});
 
-// Export as array for backend registration
-export const accessRuleList = Object.values(access);
+export const catalogAccess = catalogResource.rules;
 ```
 
-> **Note**: Access rules with `isDefault: true` are automatically synced to the built-in "users" role on startup. See [Backend Plugin Development](/checkstack/developer-guide/backend/plugins/#default-access-rules-and-the-users-role) for details.
+> **Note**: There is no per-rule default flag and no "users" role. Roles get access through capabilities. See [Backend Plugin Development](/checkstack/developer-guide/backend/plugins/#roles-get-access-through-capabilities) for details.
 
 ### In Backend Plugin
 
 ```typescript
-import { implement } from "@orpc/server";
-import { autoAuthMiddleware, type RpcContext, type RealUser } from "@checkstack/backend-api";
-import { catalogContract, accessRuleList } from "@checkstack/catalog-common";
+import { implementContract, type RealUser } from "@checkstack/backend-api";
+import { catalogContract, catalogResource } from "@checkstack/catalog-common";
 
 export default createBackendPlugin({
   metadata: pluginMetadata,
   register(env) {
-    // Register all access rules with the core
-    env.registerAccessRules(accessRuleList);
+    // Register the resource (its rules, resolver and inheritance) with the core
+    env.registerResource(catalogResource);
 
     env.registerInit({
       // ...
       init: async ({ rpc }) => {
         // Contract-based implementation with auto auth enforcement
-        const os = implement(catalogContract)
-          .$context<RpcContext>()
-          .use(autoAuthMiddleware);
+        const os = implementContract(catalogContract);
         
         const router = os.router({
-          getSystems: os.getSystems.handler(async ({ context }) => {
+          listSystems: os.listSystems.handler(async ({ context }) => {
             // Auth and access rules auto-enforced from contract meta
             const userId = (context.user as RealUser).id;
             // Implementation...
@@ -747,44 +757,6 @@ export const CatalogConfigPage = () => {
 6. **Self-Documenting**: Access requirements declared in contract metadata
 7. **Refactoring Support**: IDE can find all usages when renaming
 8. **No Duplication**: Eliminates hardcoded strings and duplicate type definitions
-
-## Migrating Legacy Interfaces
-
-In older parts of the codebase, contracts might be defined as simple TypeScript interfaces:
-
-```typescript
-// Legacy src/rpc-contract.ts
-export interface MyLegacyContract {
-  getData: (id: string) => Promise<Data[]>;
-  updateData: (input: { id: string; data: Partial<Data> }) => Promise<Data>;
-}
-```
-
-To migrate to the oRPC pattern:
-
-1. **Define Zod Schemas**: Create schemas for `Data`, `CreateInput`, etc., in `src/schemas.ts`
-2. **Rewrite with oc**: Use `oc.$meta<MyMetadata>({})` to create a base builder
-   ```typescript
-   const _base = oc.$meta<MyMetadata>({});
-
-   export const myContract = {
-     getData: _base
-       .meta({ access: [access.myRead.id] })
-       .input(z.string())
-       .output(z.array(DataSchema)),
-
-     updateData: _base
-       .meta({ access: [access.myManage.id] })
-       .input(z.object({ id: z.string(), data: DataSchema.partial() }))
-       .output(DataSchema),
-   };
-   ```
-3. **Update Type Exports**: Replace the `interface` with a `typeof` export
-   ```typescript
-   export type MyContract = typeof myContract;
-   ```
-4. **Update Router**: Refactor backend router to use `os.router()` and manual middleware
-5. **Update Frontend**: Import the client type from the common package (`MyClient`)
 
 ## Troubleshooting Type Export Issues
 
@@ -849,16 +821,16 @@ Since common plugins have minimal runtime dependencies, they're easy to test:
 
 ```typescript
 import { describe, expect, test } from "bun:test";
-import { access, accessRuleList } from "./access";
+import { catalogResource } from "./access";
 import { SystemSchema } from "./schemas";
 
 describe("Access Rules", () => {
-  test("access rule list contains all access rules", () => {
-    expect(accessRuleList).toHaveLength(2);
+  test("the resource contains all access rules", () => {
+    expect(catalogResource.allRules).toHaveLength(2);
   });
 
   test("access rule IDs are correctly formatted", () => {
-    expect(access.catalogRead.id).toBe("catalog.read");
+    expect(catalogResource.rules.read.id).toBe("catalog.read");
   });
 });
 

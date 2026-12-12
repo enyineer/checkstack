@@ -26,13 +26,16 @@
       "path": "../healthcheck-frontend"
     },
     {
-      "path": "../notification-common"
-    },
-    {
       "path": "../notification-frontend"
     },
     {
-      "path": "../signal-frontend"
+      "path": "../problems-common"
+    },
+    {
+      "path": "../problems-frontend"
+    },
+    {
+      "path": "../test-utils-frontend"
     },
     {
       "path": "../ui"

@@ -1,0 +1,715 @@
+import {
+  clientDefinitionOf,
+  coreServices,
+  createSettingsService,
+  implementContract,
+  isOptionalClient,
+  resolveJobNames,
+  eraseWorker,
+  type ErasedWorker,
+  type BackendPlugin,
+  type BackendPluginRegistry,
+  type ClientsSpec,
+  type ConfigService,
+  type ExtensionPoint,
+  type JobDefinition,
+  type RegisterResourceOptions,
+  type RegisterRouterOptions,
+  type ResourceRuntime,
+  type RpcService,
+  type SafeDatabase,
+  type ServiceRef,
+  type ShutdownHook,
+  type UserDeletedContext,
+  type WorkerDefinition,
+  type WorkerHandle,
+} from "@checkstack/backend-api";
+import { isSecretSchema } from "@checkstack/common";
+import { z } from "zod";
+import type {
+  AccessRule,
+  CapabilityDefinition,
+  PluginMetadata,
+  ResourceDefinition,
+  ResourceLevels,
+  SettingsDefinition,
+} from "@checkstack/common";
+import type { AnyContractRouter } from "@orpc/contract";
+import type { Hook } from "@checkstack/backend-api";
+import { createFakeAuth } from "./fake-auth";
+import { createMockDb } from "./mock-db";
+import { createMockEventBus } from "./mock-event-bus";
+import { createMockFetch } from "./mock-fetch";
+import { createMockLogger } from "./mock-logger";
+import { createMockQueueManager } from "./mock-queue-factory";
+import { createMockRpcClient, type MockApi } from "./mock-rpc-client";
+import { createMockSignalService } from "./mock-signal-service";
+import { createRecordingProxy } from "@checkstack/backend-api/recording-proxy";
+
+/** A service a test supplies in place of the default fake. */
+export interface ServiceProvision {
+  ref: ServiceRef<unknown>;
+  impl: unknown;
+}
+
+/**
+ * Supply `impl` for `ref` instead of the default fake. Typed: `impl` must be
+ * the service the ref names.
+ *
+ * @example
+ * provideService(coreServices.logger, myLogger)
+ */
+export function provideService<T>(
+  ref: ServiceRef<T>,
+  impl: T,
+): ServiceProvision {
+  return { ref, impl };
+}
+
+/** A handle a test supplies for an extension point the plugin contributes to. */
+export interface ExtensionPointStub {
+  ref: ExtensionPoint<unknown>;
+  handle: unknown;
+}
+
+/**
+ * Give the plugin a working handle for an extension point whose methods return
+ * a value it uses. Calls are still recorded in `contributions`.
+ */
+export function stubExtensionPoint<T>(
+  ref: ExtensionPoint<T>,
+  handle: T,
+): ExtensionPointStub {
+  return { ref, handle };
+}
+
+/** One call a plugin made on an extension point handle. */
+export interface Contribution {
+  /** The id of the extension point. */
+  extensionPoint: string;
+  /** The handle method (`register`, `addStrategy`, ...). */
+  method: string;
+  args: unknown[];
+}
+
+/** A router the plugin registered. */
+export interface CapturedRouter {
+  router: unknown;
+  contract: AnyContractRouter;
+  version: number | undefined;
+}
+
+/** A `registerSettings` call. */
+export interface CapturedSettings {
+  definition: SettingsDefinition<never, string, string>;
+  options: unknown;
+}
+
+const noop = () => {};
+
+/** A `registerResource` call. */
+export interface CapturedResource {
+  resource: ResourceDefinition<ResourceLevels>;
+  options: RegisterResourceOptions | undefined;
+  /** What the plugin handed to `registration.provide(...)` in `init`. */
+  runtime: ResourceRuntime | undefined;
+  /** How often `registration.linksChanged()` ran. */
+  linksChangedCount: number;
+}
+
+/** A worker the plugin registered, with the jobs enqueued on it. */
+export interface CapturedWorker {
+  /** The worker's id and persisted names (its typed handler is behind `worker`). */
+  definition: Pick<WorkerDefinition<unknown>, "id" | "names" | "retries">;
+  /** The worker erased the way the host erases it: parses, then handles. */
+  worker: ErasedWorker;
+  /** The persisted queue, group and job key the framework would derive. */
+  names: ReturnType<typeof resolveJobNames>;
+  /** Every payload `handle.enqueue(...)` received, in order. */
+  enqueued: unknown[];
+}
+
+/** What `registerInit` declared. */
+export interface InitDeclaration {
+  /** Names of the service dependencies. */
+  deps: string[];
+  /** Names of the typed cross-plugin clients. */
+  clients: string[];
+  /** Whether a database schema was declared. */
+  hasSchema: boolean;
+  /** The extension points `contributes` names (by id). */
+  contributes: string[];
+  hasAfterPluginsReady: boolean;
+}
+
+export interface TestPluginOptions {
+  plugin: BackendPlugin;
+  /**
+   * The database the plugin receives, typically a `createMockDb()` whose
+   * query chains the test stubs. Defaults to a fresh `createMockDb()`; read it
+   * back with `services.get(coreServices.database)`.
+   */
+  database?: object;
+  /** Replace default fakes (logger, config, queue manager, ...). */
+  services?: ServiceProvision[];
+  /**
+   * The cross-plugin APIs the plugin calls, typed:
+   * `[mockApi(CatalogApi, { getSystem: async () => system })]`. Feeds both
+   * `registerInit({ clients })` and `coreServices.rpcClient`.
+   */
+  apis?: ReadonlyArray<MockApi>;
+  /**
+   * Plugin ids that are NOT installed: an `optional(...)` client of one of them
+   * is `undefined` in `init`, as on an instance without that plugin.
+   */
+  absentPlugins?: string[];
+  /** Handles for extension points the plugin contributes to. */
+  extensionPoints?: ExtensionPointStub[];
+  /**
+   * What a service the test did not provide does when used. `"throw"` (the
+   * default) fails naming the service so a test never silently uses a fake it
+   * did not choose; `"record"` answers with a permissive proxy.
+   */
+  unprovidedServices?: "throw" | "record";
+}
+
+type AnyInit = (deps: Record<string, unknown>) => Promise<unknown>;
+
+interface RawInit {
+  deps: Record<string, ServiceRef<unknown>>;
+  clients: ClientsSpec | undefined;
+  schema: unknown;
+  contributes: ExtensionPoint<unknown>[];
+  init: AnyInit;
+  afterPluginsReady:
+    | ((deps: Record<string, unknown>) => Promise<void>)
+    | undefined;
+}
+
+/** The harness `createTestPlugin` returns. */
+export interface TestPlugin {
+  /** The plugin's metadata. */
+  metadata: PluginMetadata;
+  /** What `registerInit` declared (undefined when `register` never called it). */
+  initDeclaration: InitDeclaration | undefined;
+  /** Routers passed to `rpc.registerRouter` (during `register` or `init`). */
+  routers: CapturedRouter[];
+  /**
+   * The router registered by `register`/`init`, typed as the router you built
+   * (`typeof router`). `index` picks among several (versioned) routers.
+   */
+  routerAt<TRouter>(args?: { index?: number }): TRouter;
+  /** Scheduled jobs from `registerJob`. */
+  jobs: JobDefinition[];
+  /** Queue workers from `registerWorker`. */
+  workers: CapturedWorker[];
+  /** `registerSettings` calls. */
+  settings: CapturedSettings[];
+  /** Rules from `registerAccessRules`. */
+  accessRules: AccessRule[];
+  /** `registerResource` calls. */
+  resources: CapturedResource[];
+  /** Capabilities from `registerCapabilities`. */
+  capabilities: CapabilityDefinition[];
+  /** Services the plugin offers to others (`registerService`). */
+  providedServices: ServiceProvision[];
+  /** Every call the plugin made on an extension point handle. */
+  contributions: Contribution[];
+  /** Extension points this plugin offers (`registerExtensionPoint`), by id. */
+  ownedExtensionPoints: string[];
+  /** Cleanup handlers (`registerCleanup`), in registration order. */
+  cleanups: Array<() => Promise<void>>;
+  /** Shutdown hooks (`registerShutdownHook`). */
+  shutdownHooks: ShutdownHook[];
+  /** Hooks emitted by `emitHook` in `afterPluginsReady`. */
+  emittedHooks: Array<{ hook: string; payload: unknown }>;
+  /** The services `init` receives, by ref id. Fakes are inspectable. */
+  services: {
+    get<T>(ref: ServiceRef<T>): T;
+  };
+  /** Every contribution the plugin made to one extension point. */
+  contributionsTo(ref: ExtensionPoint<unknown>): Contribution[];
+  /**
+   * The handle of an extension point THIS plugin offers, as a contributing
+   * plugin would get it, so a test can contribute to it.
+   */
+  extensionPointHandle<T>(args: {
+    ref: ExtensionPoint<T>;
+    contributor?: PluginMetadata;
+  }): T;
+  /** Run `init` against the fake services. Returns what `init` returned. */
+  init(): Promise<unknown>;
+  /** Run `afterPluginsReady` with the value `init` returned. */
+  afterPluginsReady(): Promise<void>;
+  /** `init()` then `afterPluginsReady()`. */
+  boot(): Promise<void>;
+  /**
+   * Deliver a hook event to the listeners the plugin subscribed with `onHook`
+   * in `afterPluginsReady`.
+   */
+  fireHook<T>(args: { hook: Hook<T>; payload: T }): Promise<void>;
+  /** Run a registered job's `run` once. */
+  runJob(args: { id: string }): Promise<void>;
+  /** Hand a payload to a registered worker's handler. */
+  runWorker(args: { id: string; data: unknown }): Promise<void>;
+  /** Run the `onUserDeleted` handler the plugin registered. */
+  deleteUser(args: { userId: string; tx?: UserDeletedContext["tx"] }): Promise<void>;
+  /** Run every registered cleanup, last registered first. */
+  cleanup(): Promise<void>;
+}
+
+/** The top-level `secret()` fields of a config schema, as production sees them. */
+function secretKeys(schema: unknown): string[] {
+  if (!(schema instanceof z.ZodObject)) return [];
+  return Object.entries(schema.shape as Record<string, z.ZodTypeAny>)
+    .filter(([, field]) => isSecretSchema(field))
+    .map(([key]) => key);
+}
+
+/**
+ * An in-memory {@link ConfigService} with the production secret semantics:
+ * a write whose secret is blank or absent keeps the stored one, and a
+ * redacted read drops every `secret()` field. (Nothing is encrypted.)
+ */
+export function createMemoryConfig(): ConfigService {
+  const rows = new Map<string, Record<string, unknown>>();
+  return {
+    set: async ({ id, config, data }) => {
+      const next: Record<string, unknown> = {
+        ...(data as Record<string, unknown>),
+      };
+      const existing = rows.get(id);
+      if (existing) {
+        for (const key of secretKeys(config.schema)) {
+          const value = next[key];
+          const provided = typeof value === "string" && value.trim() !== "";
+          if (!provided && existing[key] !== undefined) {
+            next[key] = existing[key];
+          }
+        }
+      }
+      rows.set(id, next);
+    },
+    get: async <T>({ id }: { id: string }) => rows.get(id) as T | undefined,
+    getRedacted: async <T>({ id, config }: { id: string; config: { schema: unknown } }) => {
+      const stored = rows.get(id);
+      if (stored === undefined) return;
+      const redacted = { ...stored };
+      for (const key of secretKeys(config.schema)) delete redacted[key];
+      return redacted as Partial<T>;
+    },
+    delete: async ({ id }) => {
+      rows.delete(id);
+    },
+    list: async () => [...rows.keys()],
+  };
+}
+
+function unprovidedService({
+  ref,
+  mode,
+}: {
+  ref: ServiceRef<unknown>;
+  mode: "throw" | "record";
+}): unknown {
+  if (mode === "record") return createRecordingProxy();
+  const fail = (): never => {
+    throw new Error(
+      `The test did not provide ${ref.id}. Add provideService(...) to createTestPlugin({ services }).`,
+    );
+  };
+  return new Proxy(function () {}, {
+    get(_target, property) {
+      // `then` stays undefined so awaiting the service does not call it.
+      if (typeof property === "symbol" || property === "then") return;
+      return fail;
+    },
+    apply: fail,
+  });
+}
+
+/**
+ * Run a backend plugin's `register()` and `init()` against fake core services,
+ * so a test can assert what the plugin registered and drive its lifecycle
+ * without a database, a queue or a running host.
+ *
+ * `register` runs when this function is called. `init` and `afterPluginsReady`
+ * run when the test calls them (or `boot()`), so a test can first inspect what
+ * `register` captured.
+ *
+ * Defaults: a mock logger, a mock database (`createMockDb`), an in-memory
+ * config and settings store, a mock queue manager, event bus and signal service,
+ * a mock fetch, a fake auth service, an `rpc` service that captures routers
+ * (and builds routers through the real `implementContract`), and an
+ * `rpcClient` that serves the `apis` you mock. Any other service throws a
+ * message naming it when used. Replace a default with `provideService`.
+ *
+ * @example
+ * const t = createTestPlugin({ plugin: tipsPlugin });
+ * expect(t.routers).toHaveLength(0); // routers register in init
+ * await t.init();
+ * expect(t.routers[0]?.contract).toBe(tipsContract);
+ * const output = await callRouter({ procedure: t.routers[0].router.list, input: {}, as: userPrincipal({ rules: ["*"] }) });
+ */
+export function createTestPlugin({
+  plugin,
+  database = createMockDb(),
+  services = [],
+  apis = [],
+  absentPlugins = [],
+  extensionPoints = [],
+  unprovidedServices = "throw",
+}: TestPluginOptions): TestPlugin {
+  const metadata = plugin.metadata;
+  const absent = new Set(absentPlugins);
+
+  const routers: CapturedRouter[] = [];
+  const jobs: JobDefinition[] = [];
+  const workers: CapturedWorker[] = [];
+  const settings: CapturedSettings[] = [];
+  const accessRules: AccessRule[] = [];
+  const resources: CapturedResource[] = [];
+  const capabilities: CapabilityDefinition[] = [];
+  const providedServices: ServiceProvision[] = [];
+  const contributions: Contribution[] = [];
+  const ownedHandles = new Map<
+    string,
+    { ref: ExtensionPoint<unknown>; create: (a: { plugin: PluginMetadata }) => unknown }
+  >();
+  const cleanups: Array<() => Promise<void>> = [];
+  const shutdownHooks: ShutdownHook[] = [];
+  const emittedHooks: Array<{ hook: string; payload: unknown }> = [];
+  const hookListeners = new Map<string, Array<(payload: never) => Promise<void>>>();
+  let userDeletedHandler:
+    | ((context: UserDeletedContext) => Promise<void>)
+    | undefined;
+  let raw: RawInit | undefined;
+  let initResult: unknown;
+
+  // ---- default services ----------------------------------------------------
+  const config = createMemoryConfig();
+  const rpcClient = createMockRpcClient(apis);
+  const fakeAuth = createFakeAuth();
+  const rpc: RpcService = {
+    implement: implementContract,
+    registerRouter: (router, contract, options?: RegisterRouterOptions) => {
+      routers.push({ router, contract, version: options?.version });
+    },
+    registerHttpHandler: () => {},
+    registerWellKnownHandler: () => {},
+  };
+  const defaults = new Map<string, unknown>([
+    [coreServices.logger.id, createMockLogger()],
+    // The plugin sees the mock as the scoped database it declared a schema for.
+    [coreServices.database.id, database as SafeDatabase<Record<string, unknown>>],
+    [coreServices.rpc.id, rpc],
+    [coreServices.rpcClient.id, rpcClient],
+    [coreServices.rpcClientAs.id, async () => rpcClient],
+    [coreServices.rpcClientAsUser.id, async () => rpcClient],
+    [coreServices.config.id, config],
+    [coreServices.settings.id, createSettingsService({ config })],
+    [coreServices.queueManager.id, createMockQueueManager()],
+    [coreServices.eventBus.id, createMockEventBus()],
+    [coreServices.signalService.id, createMockSignalService()],
+    [coreServices.fetch.id, createMockFetch()],
+    [coreServices.auth.id, fakeAuth.auth],
+  ]);
+  for (const provision of services) defaults.set(provision.ref.id, provision.impl);
+
+  function resolveService<T>(ref: ServiceRef<T>): T {
+    if (defaults.has(ref.id)) return defaults.get(ref.id) as T;
+    const fallback = unprovidedService({ ref, mode: unprovidedServices }) as T;
+    defaults.set(ref.id, fallback);
+    return fallback;
+  }
+
+  // ---- extension points ----------------------------------------------------
+  const stubs = new Map(extensionPoints.map((s) => [s.ref.id, s.handle]));
+  function recordingHandle(ref: ExtensionPoint<unknown>): unknown {
+    const stub = stubs.get(ref.id) as Record<string, unknown> | undefined;
+    return new Proxy(
+      {},
+      {
+        get(_target, method) {
+          if (typeof method === "symbol" || method === "then") return;
+          return (...args: unknown[]) => {
+            contributions.push({ extensionPoint: ref.id, method, args });
+            const target = stub?.[method];
+            return typeof target === "function" ? target(...args) : undefined;
+          };
+        },
+      },
+    );
+  }
+
+  // ---- the registration environment ----------------------------------------
+  const env: BackendPluginRegistry = {
+    registerInit: (args) => {
+      if (raw) {
+        throw new Error(
+          `${metadata.pluginId}: registerInit was called twice. Call it exactly once from register.`,
+        );
+      }
+      raw = {
+        deps: args.deps,
+        clients: args.clients,
+        schema: args.schema,
+        contributes: args.contributes ?? [],
+        init: args.init as unknown as AnyInit,
+        afterPluginsReady: args.afterPluginsReady as unknown as RawInit["afterPluginsReady"],
+      };
+    },
+    registerJob: (job) => {
+      jobs.push(job);
+    },
+    registerWorker: <T,>(definition: WorkerDefinition<T>): WorkerHandle<T> => {
+      const names = resolveJobNames({
+        pluginId: metadata.pluginId,
+        id: definition.id,
+        names: definition.names,
+      });
+      const captured: CapturedWorker = {
+        definition: {
+          id: definition.id,
+          names: definition.names,
+          retries: definition.retries,
+        },
+        worker: eraseWorker({ definition, queue: names.queue }),
+        names,
+        enqueued: [],
+      };
+      workers.push(captured);
+      const queue = createMockQueueManager().getQueue<T>(captured.names.queue);
+      return {
+        queue,
+        enqueue: async (data) => {
+          captured.enqueued.push(data);
+          return `job-${captured.enqueued.length}`;
+        },
+      };
+    },
+    onUserDeleted: (handler) => {
+      userDeletedHandler = handler;
+    },
+    registerService: (ref, impl) => {
+      providedServices.push({ ref, impl });
+    },
+    getService: async (ref) => resolveService(ref),
+    registerExtensionPoint: (ref, create) => {
+      ownedHandles.set(ref.id, {
+        ref: ref as ExtensionPoint<unknown>,
+        create: create as (a: { plugin: PluginMetadata }) => unknown,
+      });
+    },
+    getExtensionPoint: <T,>(ref: ExtensionPoint<T>): T =>
+      recordingHandle(ref as ExtensionPoint<unknown>) as T,
+    registerAccessRules: (rules) => {
+      accessRules.push(...rules);
+    },
+    registerResource: (resource, options) => {
+      const captured: CapturedResource = {
+        resource: resource as unknown as ResourceDefinition<ResourceLevels>,
+        options,
+        runtime: undefined,
+        linksChangedCount: 0,
+      };
+      resources.push(captured);
+      accessRules.push(...Object.values(resource.rules));
+      return {
+        provide: (runtime) => {
+          captured.runtime = runtime;
+        },
+        linksChanged: async () => {
+          captured.linksChangedCount += 1;
+        },
+      };
+    },
+    registerCapabilities: (list) => {
+      capabilities.push(...list);
+    },
+    registerSettings: (definition, options) => {
+      settings.push({
+        definition: definition as unknown as CapturedSettings["definition"],
+        options,
+      });
+    },
+    registerRouter: (router, contract, options) => {
+      routers.push({ router, contract, version: options?.version });
+    },
+    registerCleanup: (cleanup) => {
+      cleanups.push(cleanup);
+    },
+    registerShutdownHook: (hook) => {
+      shutdownHooks.push(hook);
+    },
+    pluginManager: {
+      getAllAccessRules: () => accessRules.map((rule) => ({ id: rule.id })),
+      getAllCapabilities: () => capabilities,
+      getAnonymousUsableAccessRuleIds: () => [],
+      getResourceKinds: () => [],
+    },
+  };
+
+  plugin.register(env);
+
+  // ---- lifecycle -----------------------------------------------------------
+  function requireInit(): RawInit {
+    if (!raw) {
+      throw new Error(
+        `${metadata.pluginId} never called registerInit from register.`,
+      );
+    }
+    return raw;
+  }
+
+  function resolveInitDeps(): Record<string, unknown> {
+    const declared = requireInit();
+    const resolved: Record<string, unknown> = {};
+    for (const [name, ref] of Object.entries(declared.deps)) {
+      resolved[name] = resolveService(ref);
+    }
+    // Like the host: a plugin that declares a schema receives its scoped
+    // database as `database`, without listing it in `deps`.
+    if (declared.schema !== undefined) {
+      resolved.database = resolveService(coreServices.database);
+    }
+    if (declared.clients) {
+      const clients: Record<string, unknown> = {};
+      for (const [name, entry] of Object.entries(declared.clients)) {
+        const definition = clientDefinitionOf(entry);
+        clients[name] =
+          isOptionalClient(entry) && absent.has(definition.pluginId)
+            ? undefined
+            : rpcClient.forPlugin(definition);
+      }
+      resolved.clients = clients;
+    }
+    return resolved;
+  }
+
+  const initDeclaration = (): InitDeclaration | undefined =>
+    raw && {
+      deps: Object.keys(raw.deps),
+      clients: Object.keys(raw.clients ?? {}),
+      hasSchema: raw.schema !== undefined,
+      contributes: raw.contributes.map((point) => point.id),
+      hasAfterPluginsReady: raw.afterPluginsReady !== undefined,
+    };
+
+  const harness: TestPlugin = {
+    metadata,
+    get initDeclaration() {
+      return initDeclaration();
+    },
+    routers,
+    routerAt: <TRouter,>({ index = 0 }: { index?: number } = {}): TRouter => {
+      const captured = routers[index];
+      if (!captured) {
+        throw new Error(
+          `${metadata.pluginId} registered no router at index ${index}. Routers register in register() or init(); call init() first.`,
+        );
+      }
+      return captured.router as TRouter;
+    },
+    jobs,
+    workers,
+    settings,
+    accessRules,
+    resources,
+    capabilities,
+    providedServices,
+    contributions,
+    get ownedExtensionPoints() {
+      return [...ownedHandles.keys()];
+    },
+    cleanups,
+    shutdownHooks,
+    emittedHooks,
+    services: { get: (ref) => resolveService(ref) },
+    contributionsTo: (ref) =>
+      contributions.filter((entry) => entry.extensionPoint === ref.id),
+    extensionPointHandle: <T,>({
+      ref,
+      contributor = { pluginId: "test-contributor" },
+    }: {
+      ref: ExtensionPoint<T>;
+      contributor?: PluginMetadata;
+    }): T => {
+      const owned = ownedHandles.get(ref.id);
+      if (!owned) {
+        throw new Error(
+          `${metadata.pluginId} did not register the extension point ${ref.id}.`,
+        );
+      }
+      return owned.create({ plugin: contributor }) as T;
+    },
+    init: async () => {
+      const declared = requireInit();
+      initResult = await declared.init(resolveInitDeps());
+      return initResult;
+    },
+    afterPluginsReady: async () => {
+      const declared = requireInit();
+      if (!declared.afterPluginsReady) return;
+      await declared.afterPluginsReady({
+        ...resolveInitDeps(),
+        initResult,
+        onHook: (hook: Hook<never>, listener: (payload: never) => Promise<void>) => {
+          const list = hookListeners.get(hook.id) ?? [];
+          list.push(listener);
+          hookListeners.set(hook.id, list);
+          return noop;
+        },
+        emitHook: async (hook: Hook<unknown>, payload: unknown) => {
+          emittedHooks.push({ hook: hook.id, payload });
+        },
+      });
+    },
+    boot: async () => {
+      await harness.init();
+      await harness.afterPluginsReady();
+    },
+    fireHook: async ({ hook, payload }) => {
+      for (const listener of hookListeners.get(hook.id) ?? []) {
+        await (listener as (payload: unknown) => Promise<void>)(payload);
+      }
+    },
+    runJob: async ({ id }) => {
+      const job = jobs.find((candidate) => candidate.id === id);
+      if (!job) throw new Error(`${metadata.pluginId} registered no job ${id}.`);
+      await job.run({ logger: resolveService(coreServices.logger) });
+    },
+    runWorker: async ({ id, data }) => {
+      const worker = workers.find((candidate) => candidate.definition.id === id);
+      if (!worker) {
+        throw new Error(`${metadata.pluginId} registered no worker ${id}.`);
+      }
+      // The same parse-then-handle the host runs: data the worker's payload
+      // schema rejects throws an UnrecoverableJobError here too.
+      await worker.worker.run({
+        job: {
+          id: `job-${worker.enqueued.length}`,
+          data,
+          timestamp: new Date(),
+          attempts: 0,
+        },
+        logger: resolveService(coreServices.logger),
+      });
+    },
+    deleteUser: async ({ userId, tx }) => {
+      if (!userDeletedHandler) {
+        throw new Error(`${metadata.pluginId} registered no onUserDeleted handler.`);
+      }
+      await userDeletedHandler({
+        userId,
+        tx:
+          tx ??
+          (resolveService(coreServices.database) as unknown as UserDeletedContext["tx"]),
+      });
+    },
+    cleanup: async () => {
+      for (const cleanup of cleanups.toReversed()) await cleanup();
+    },
+  };
+  return harness;
+}

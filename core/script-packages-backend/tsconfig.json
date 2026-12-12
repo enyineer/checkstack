@@ -17,7 +17,16 @@
       "path": "../common"
     },
     {
+      "path": "../drizzle-helper"
+    },
+    {
       "path": "../notification-common"
+    },
+    {
+      "path": "../problems-backend"
+    },
+    {
+      "path": "../problems-common"
     },
     {
       "path": "../script-packages-common"
@@ -30,6 +39,9 @@
     },
     {
       "path": "../secrets-common"
+    },
+    {
+      "path": "../test-utils-backend"
     }
   ]
 }

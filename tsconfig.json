@@ -40,6 +40,9 @@
       "path": "./core/anomaly-frontend"
     },
     {
+      "path": "./core/api-docs-backend"
+    },
+    {
       "path": "./core/api-docs-common"
     },
     {
@@ -139,6 +142,18 @@
       "path": "./core/e2e"
     },
     {
+      "path": "./core/embed-backend"
+    },
+    {
+      "path": "./core/embed-common"
+    },
+    {
+      "path": "./core/embed-frontend"
+    },
+    {
+      "path": "./core/eslint-plugin"
+    },
+    {
       "path": "./core/frontend"
     },
     {
@@ -173,12 +188,6 @@
     },
     {
       "path": "./core/incident-frontend"
-    },
-    {
-      "path": "./core/infrastructure-common"
-    },
-    {
-      "path": "./core/infrastructure-frontend"
     },
     {
       "path": "./core/ingest-utils"
@@ -223,6 +232,15 @@
       "path": "./core/metricstream-frontend"
     },
     {
+      "path": "./core/navigation-backend"
+    },
+    {
+      "path": "./core/navigation-common"
+    },
+    {
+      "path": "./core/navigation-frontend"
+    },
+    {
       "path": "./core/notification-backend"
     },
     {
@@ -235,10 +253,28 @@
       "path": "./core/otlp-wire"
     },
     {
+      "path": "./core/outbound-proxy-backend"
+    },
+    {
+      "path": "./core/outbound-proxy-common"
+    },
+    {
+      "path": "./core/outbound-proxy-frontend"
+    },
+    {
       "path": "./core/pluginmanager-common"
     },
     {
       "path": "./core/pluginmanager-frontend"
+    },
+    {
+      "path": "./core/problems-backend"
+    },
+    {
+      "path": "./core/problems-common"
+    },
+    {
+      "path": "./core/problems-frontend"
     },
     {
       "path": "./core/queue-api"
@@ -301,6 +337,9 @@
       "path": "./core/secrets-frontend"
     },
     {
+      "path": "./core/settings-frontend"
+    },
+    {
       "path": "./core/signal-backend"
     },
     {
@@ -340,6 +379,9 @@
       "path": "./core/template-engine"
     },
     {
+      "path": "./core/test-dom-setup"
+    },
+    {
       "path": "./core/test-utils-backend"
     },
     {
@@ -373,7 +415,37 @@
       "path": "./core/tracestream-frontend"
     },
     {
+      "path": "./core/triage-backend"
+    },
+    {
+      "path": "./core/triage-common"
+    },
+    {
+      "path": "./core/triage-frontend"
+    },
+    {
       "path": "./core/ui"
+    },
+    {
+      "path": "./core/updates-backend"
+    },
+    {
+      "path": "./core/updates-common"
+    },
+    {
+      "path": "./core/updates-frontend"
+    },
+    {
+      "path": "./core/usage-ingest"
+    },
+    {
+      "path": "./core/usage-reporting-backend"
+    },
+    {
+      "path": "./core/usage-reporting-common"
+    },
+    {
+      "path": "./core/usage-reporting-frontend"
     },
     {
       "path": "./plugins/auth-credential-backend"
@@ -386,6 +458,15 @@
     },
     {
       "path": "./plugins/auth-saml-backend"
+    },
+    {
+      "path": "./plugins/backstage-backend"
+    },
+    {
+      "path": "./plugins/backstage-common"
+    },
+    {
+      "path": "./plugins/backstage-frontend"
     },
     {
       "path": "./plugins/cache-memory-backend"
@@ -475,6 +556,12 @@
       "path": "./plugins/integration-webhook-backend"
     },
     {
+      "path": "./plugins/integration-webhook-common"
+    },
+    {
+      "path": "./plugins/integration-webhook-frontend"
+    },
+    {
       "path": "./plugins/k8s-events-backend"
     },
     {
@@ -518,6 +605,9 @@
     },
     {
       "path": "./plugins/queue-memory-common"
+    },
+    {
+      "path": "./scripts"
     }
   ]
 }

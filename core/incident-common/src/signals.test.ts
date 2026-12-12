@@ -10,6 +10,8 @@ const baseIncident = (
   overrides: Partial<IncidentWithSystems>,
 ): IncidentWithSystems => ({
   id: "inc-1",
+  number: 1,
+  reference: "INC-1",
   title: "Database down",
   description: undefined,
   status: "investigating",
@@ -35,9 +37,10 @@ describe("deriveIncidentSignals", () => {
     expect(result["sys-1"][0]).toEqual({
       source: INCIDENT_SIGNAL_SOURCE_ID,
       tone: "error",
+      status: "down",
       label: "Critical incident",
       detail: "Database down",
-      href: "/incident/inc-1",
+      href: "/incidents/inc-1",
       accessRule: incidentAccess.incident.read,
       since: "2026-06-01T10:00:00.000Z",
       iconName: "TriangleAlert",
@@ -65,7 +68,8 @@ describe("deriveIncidentSignals", () => {
     expect(result["sys-1"][0].tone).toBe("warn");
     expect(result["sys-1"][0].label).toBe("Major incident");
     expect(result["sys-2"][0].tone).toBe("info");
-    expect(result["sys-2"][0].label).toBe("Incident");
+    expect(result["sys-2"][0].label).toBe("Informational incident");
+    expect(result["sys-2"][0].status).toBeUndefined();
   });
 
   test("skips resolved incidents and systems with no open problem", () => {

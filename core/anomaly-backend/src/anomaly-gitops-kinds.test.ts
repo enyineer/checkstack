@@ -1,6 +1,8 @@
 import { describe, it, expect, mock, beforeEach } from "bun:test";
 import type { ReconcileContext } from "@checkstack/gitops-common";
 import type { AnomalyService } from "./service";
+import { createMockLogger } from "@checkstack/test-utils-backend";
+import { createAnomalyConfigWriter } from "./config-writes";
 import {
   buildHealthcheckAnomalyExtension,
   buildSystemAnomalyExtension,
@@ -46,6 +48,17 @@ const stubService = () => {
   };
 };
 
+/** The REAL shared write path over the stub service. */
+const writerOver = (stub: ReturnType<typeof stubService>) =>
+  createAnomalyConfigWriter({
+    service: stub.service,
+    cache: {
+      invalidateAnomalies: async () => 0,
+      invalidateBaselines: async () => 0,
+    },
+    logger: createMockLogger(),
+  });
+
 describe("buildHealthcheckAnomalyExtension", () => {
   let stub: ReturnType<typeof stubService>;
   let extension: ReturnType<typeof buildHealthcheckAnomalyExtension>;
@@ -53,7 +66,7 @@ describe("buildHealthcheckAnomalyExtension", () => {
   beforeEach(() => {
     stub = stubService();
     extension = buildHealthcheckAnomalyExtension({
-      getService: () => stub.service,
+      getConfigWriter: () => writerOver(stub),
     });
   });
 
@@ -99,13 +112,31 @@ describe("buildSystemAnomalyExtension", () => {
   beforeEach(() => {
     stub = stubService();
     extension = buildSystemAnomalyExtension({
-      getService: () => stub.service,
+      getConfigWriter: () => writerOver(stub),
     });
   });
 
   it("registers on the System kind under namespace 'anomaly'", () => {
     expect(extension.kind).toBe("System");
     expect(extension.namespace).toBe("anomaly");
+  });
+
+  it("accepts a sensitivity level and reads older YAML's multiplier as its level", () => {
+    const parsed = extension.specSchema.parse([
+      {
+        healthcheckRef: { kind: "Healthcheck", name: "hc" },
+        fieldOverrides: { latencyMs: { sensitivity: 3 }, cpu: { sensitivity: "high" } },
+      },
+    ]);
+    expect(parsed?.[0]?.fieldOverrides).toEqual({
+      latencyMs: { sensitivity: "minimal" },
+      cpu: { sensitivity: "high" },
+    });
+    expect(
+      extension.specSchema.safeParse([
+        { healthcheckRef: { kind: "Healthcheck", name: "hc" }, fieldOverrides: { cpu: { sensitivity: "loud" } } },
+      ]).success,
+    ).toBe(false);
   });
 
   it("resolves each healthcheckRef and writes assignment overrides", async () => {
@@ -121,7 +152,7 @@ describe("buildSystemAnomalyExtension", () => {
           healthcheckRef: { kind: "Healthcheck", name: "hc-cpu" },
           enabled: false,
           fieldOverrides: {
-            "cpu.usage": { sensitivity: 0.5 },
+            "cpu.usage": { sensitivity: "very-high" },
           },
         },
         {
@@ -142,7 +173,7 @@ describe("buildSystemAnomalyExtension", () => {
       "cfg-cpu",
       {
         enabled: false,
-        fieldOverrides: { "cpu.usage": { sensitivity: 0.5 } },
+        fieldOverrides: { "cpu.usage": { sensitivity: "very-high" } },
       },
     );
     expect(stub.updateAnomalyAssignmentConfig).toHaveBeenNthCalledWith(

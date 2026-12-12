@@ -1,7 +1,11 @@
 import type { AuthUser, RpcClient } from "@checkstack/backend-api";
 import type { AiTool } from "@checkstack/ai-common";
 import { toProviderToolName } from "./tool-name";
-import { resolveAiToolPlaceholders } from "@checkstack/common";
+import {
+  mintToolName,
+  resolveAiToolPlaceholders,
+  type ToolName,
+} from "@checkstack/common";
 
 /**
  * A tool whose executors run with a Checkstack {@link AuthUser} principal and
@@ -57,15 +61,21 @@ export interface AiToolRegistry {
   /** Every alias and the canonical tool name it points at (for the surface guard). */
   listAliases(): ReadonlyMap<string, string>;
   /** Remove a tool (by provider-safe name). Returns whether it existed. */
-  unregister(name: string): boolean;
+  unregister(name: ToolName): boolean;
   getTools(): RegisteredAiTool[];
-  getTool(name: string): RegisteredAiTool | undefined;
-  hasTool(name: string): boolean;
+  getTool(name: ToolName): RegisteredAiTool | undefined;
+  /**
+   * Look a tool up by ANY spelling (`incident.list`, `incident_list`, an
+   * alias): the entry point for a name that came from outside (a model, an MCP
+   * client, a stored proposal), which is not yet a {@link ToolName}.
+   */
+  findTool(name: string): RegisteredAiTool | undefined;
+  hasTool(name: ToolName): boolean;
   /**
    * Map any spelling of a tool name (`incident.list`, `incident_list`, or a
    * registered alias) to the canonical provider-safe registry name.
    */
-  resolveName(name: string): string | undefined;
+  resolveName(name: string): ToolName | undefined;
   /**
    * Resolve `{{tool:...}}` placeholders in every tool description, from the
    * description each tool was REGISTERED with, so it is safe to call again after
@@ -75,17 +85,17 @@ export interface AiToolRegistry {
 }
 
 export function createAiToolRegistry(): AiToolRegistry {
-  const tools = new Map<string, RegisteredAiTool>();
+  const tools = new Map<ToolName, RegisteredAiTool>();
   /** The description as registered (with placeholders), by canonical name. */
-  const rawDescriptions = new Map<string, string>();
-  const aliases = new Map<string, string>();
+  const rawDescriptions = new Map<ToolName, string>();
+  const aliases = new Map<string, ToolName>();
 
-  const resolveName = (name: string): string | undefined => {
+  const resolveName = (name: string): ToolName | undefined => {
     // A real tool name always outranks an alias: a procedure's default
     // `<plugin>.<key>` spelling must never hijack the tool an author explicitly
     // named that (e.g. `logstream.listStreams` is the picker tool even though
     // the `listStreams` procedure carries another name).
-    const normalized = name.replaceAll(".", "_");
+    const normalized = mintToolName(name.replaceAll(".", "_"));
     if (tools.has(normalized)) return normalized;
     const aliased = aliases.get(name);
     return aliased !== undefined && tools.has(aliased) ? aliased : undefined;
@@ -126,7 +136,7 @@ export function createAiToolRegistry(): AiToolRegistry {
       return new Map(aliases);
     },
 
-    unregister(name: string): boolean {
+    unregister(name: ToolName): boolean {
       const existed = tools.delete(name);
       rawDescriptions.delete(name);
       for (const [alias, target] of aliases) {
@@ -139,11 +149,16 @@ export function createAiToolRegistry(): AiToolRegistry {
       return [...tools.values()];
     },
 
-    getTool(name: string): RegisteredAiTool | undefined {
+    getTool(name: ToolName): RegisteredAiTool | undefined {
       return tools.get(name);
     },
 
-    hasTool(name: string): boolean {
+    findTool(name: string): RegisteredAiTool | undefined {
+      const resolved = resolveName(name);
+      return resolved === undefined ? undefined : tools.get(resolved);
+    },
+
+    hasTool(name: ToolName): boolean {
       return tools.has(name);
     },
 

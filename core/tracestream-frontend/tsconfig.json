@@ -20,22 +20,19 @@
       "path": "../dashboards-common"
     },
     {
-      "path": "../dev-server"
-    },
-    {
-      "path": "../frontend"
-    },
-    {
       "path": "../frontend-api"
     },
     {
       "path": "../healthcheck-common"
     },
     {
-      "path": "../healthcheck-frontend"
+      "path": "../logstream-common"
     },
     {
-      "path": "../logstream-common"
+      "path": "../problems-common"
+    },
+    {
+      "path": "../problems-frontend"
     },
     {
       "path": "../telemetry-common"

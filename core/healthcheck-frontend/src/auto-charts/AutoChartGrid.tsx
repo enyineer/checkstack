@@ -12,12 +12,14 @@ import { useState } from "react";
 import {
   CategoryRibbon,
   DistributionBar,
-  RadialGauge,
+  GraduatedScale,
+  HeartbeatStrip,
+  KpiValue,
+  QueryErrorState,
   Skeleton,
   StackedTimeline,
   StatTile,
   TimeSeriesChart,
-  UptimeRibbon,
   cn,
   type SparklineTone,
 } from "@checkstack/ui";
@@ -28,7 +30,12 @@ import {
   computeAssertionKey,
   type CollectorConfigEntry,
 } from "@checkstack/healthcheck-common";
-import { usePluginClient } from "@checkstack/frontend-api";
+import { readyData, usePluginClient } from "@checkstack/frontend-api";
+import {
+  RESULT_VERDICT_WORD,
+  flattenAssertionSet,
+  readAssertionSet,
+} from "@checkstack/common";
 import type { ChartField } from "./schema-parser";
 import { extractChartFields } from "./schema-parser";
 import { useStrategySchemas } from "./useStrategySchemas";
@@ -37,11 +44,15 @@ import {
   buildAssertionTileModels,
   buildTileModels,
   formatMetricValue,
+  ribbonCellsToBuckets,
+  tileToneToKind,
   type AssertionTileModel,
   type TileModel,
 } from "./tile-model.logic";
 import { BaselineChipStack } from "./BaselineChips";
 import { labelForAssertionKey } from "../components/assertion-display.logic";
+
+const EMPTY_BASELINES: AnomalyBaselineDto[] = [];
 
 interface AutoChartGridProps {
   context: HealthCheckDiagramSlotContext;
@@ -52,19 +63,30 @@ interface AutoChartGridProps {
  * first, then one group per discovered collector instance.
  */
 export function AutoChartGrid({ context }: AutoChartGridProps) {
-  const { schemas, loading } = useStrategySchemas(context.strategyId);
+  const {
+    schemas,
+    loading,
+    error: schemasError,
+    refetch: refetchSchemas,
+  } = useStrategySchemas(context.strategyId);
   const anomalyClient = usePluginClient(AnomalyApi);
   const healthCheckClient = usePluginClient(HealthCheckApi);
-  const { data: baselines = [] } = anomalyClient.getAnomalyBaselines.useQuery({
-    systemId: context.systemId,
-    configurationId: context.configurationId,
-  });
+  // `readyData`: the Expected band is an overlay; tiles render without it.
+  const baselines =
+    readyData(
+      anomalyClient.getAnomalyBaselines.useGatedQuery({
+        systemId: context.systemId,
+        configurationId: context.configurationId,
+      }),
+    ) ?? EMPTY_BASELINES;
   // The configuration's CURRENT assertions seed the assertion tiles so a
   // freshly-added assertion shows up before any data exists. Readers without
   // configuration access simply get the historical series (retry: false —
   // a 403 is a valid answer, not a transient failure).
-  const { data: configurationsData } =
-    healthCheckClient.getConfigurations.useQuery({}, { retry: false });
+  // `readyData`: the seed is optional; the historical series render without it.
+  const configurationsData = readyData(
+    healthCheckClient.getConfigurations.useGatedQuery({}, { retry: false }),
+  );
   const configEntries: CollectorConfigEntry[] =
     configurationsData?.configurations.find(
       (c) => c.id === context.configurationId,
@@ -77,6 +99,16 @@ export function AutoChartGrid({ context }: AutoChartGridProps) {
         <Skeleton variant="card" />
         <Skeleton variant="card" />
       </div>
+    );
+  }
+
+  if (schemasError) {
+    return (
+      <QueryErrorState
+        error={schemasError}
+        onRetry={refetchSchemas}
+        resource="chart schemas"
+      />
     );
   }
 
@@ -219,8 +251,8 @@ function CollectorGroup({
     buckets: context.buckets,
     instanceKey: group.instanceKey,
     configuredKeys: configLoaded
-      ? (configEntry?.assertions ?? []).map((assertion) =>
-          computeAssertionKey({ assertion }),
+      ? flattenAssertionSet(readAssertionSet(configEntry?.assertions ?? [])).map(
+          ({ rule }) => computeAssertionKey({ assertion: rule }),
         )
       : undefined,
     labelForKey: labelForAssertionKey,
@@ -250,9 +282,11 @@ function CollectorGroup({
 
 /**
  * The 2-up (desktop) / 1-up (mobile) tile grid with single-tile expansion; an
- * expanded tile spans the full row.
+ * expanded tile spans the full row. Purely presentational (tile models in, no
+ * data fetching), which is why Storybook renders it directly for every chart
+ * kind - see `core/healthcheck-frontend/stories`.
  */
-function TileGrid({
+export function TileGrid({
   tiles,
   assertionTiles = [],
   hoverTitlePrefix,
@@ -357,7 +391,7 @@ function AssertionTile({
         <StackedTimeline
           buckets={tile.stacked}
           height={72}
-          toneLabels={{ ok: "Passed", down: "Failed" }}
+          toneLabels={{ ok: RESULT_VERDICT_WORD.passed, warn: RESULT_VERDICT_WORD.degraded, down: RESULT_VERDICT_WORD.failed }}
           ariaLabel={`Pass/fail counts of ${tile.label} over the loaded window`}
         />
         {tile.configured === false && (
@@ -395,10 +429,20 @@ function AutoTile({
   let footer: React.ReactNode;
   if (tile.kind === "boolean" && tile.boolCells !== undefined) {
     footer = (
-      <UptimeRibbon
-        cells={tile.boolCells}
+      <HeartbeatStrip
+        buckets={ribbonCellsToBuckets(tile.boolCells)}
         height={10}
-        gap={1}
+        ariaLabel={tile.label}
+        className="w-full"
+      />
+    );
+  } else if (tile.kind === "distribution" && tile.slices !== undefined) {
+    footer = (
+      <DistributionBar
+        slices={tile.slices}
+        showLegend={false}
+        height={10}
+        ariaLabel={`${tile.label} distribution over the loaded window`}
         className="w-full"
       />
     );
@@ -474,17 +518,17 @@ function ExpandedTileBody({ tile }: { tile: TileModel }) {
       // a long chip ("Usually successful (98%)") collides with the arc feet
       // in the caption slot, which is sized for short hero captions.
       const gaugeToneClass: Record<string, string> = {
-        ok: "text-[hsl(var(--status-ok))]",
-        warn: "text-[hsl(var(--status-warn))]",
-        down: "text-[hsl(var(--status-down))]",
+        ok: "text-status-up-text",
+        warn: "text-status-degraded-text",
+        down: "text-status-down-text",
       };
       return (
-        <div className="flex flex-col items-center gap-1.5">
-          <RadialGauge
-            value={tile.gaugeFraction ?? 0}
-            displayValue={tile.latestText}
-            variant="quiet"
-            width={180}
+        <div className="flex flex-col gap-1.5">
+          <KpiValue value={tile.latestText} size="card" />
+          <GraduatedScale
+            percent={(tile.gaugeFraction ?? 0) * 100}
+            status={tileToneToKind(tile.tone)}
+            ariaLabel={`${tile.label}: ${tile.latestText}`}
           />
           {tile.baselineChips?.expected && (
             <span
@@ -500,7 +544,7 @@ function ExpandedTileBody({ tile }: { tile: TileModel }) {
             <span
               className={
                 tile.baselineChips.trend.drifting
-                  ? "text-xs font-medium text-[hsl(var(--status-warn))]"
+                  ? "text-xs font-medium text-status-degraded-text"
                   : "text-xs text-muted-foreground"
               }
             >
@@ -523,7 +567,10 @@ function ExpandedTileBody({ tile }: { tile: TileModel }) {
       if (tile.boolCells === undefined) return <></>;
       return (
         <div className="space-y-2">
-          <UptimeRibbon cells={tile.boolCells} height={20} gap={2} />
+          <HeartbeatStrip
+            buckets={ribbonCellsToBuckets(tile.boolCells)}
+            ariaLabel={tile.label}
+          />
           {tile.dominantChip && (
             <p className="text-xs text-muted-foreground">{tile.dominantChip}</p>
           )}

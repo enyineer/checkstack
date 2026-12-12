@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { type ReactNode } from "react";
 import {
   Card,
   CardHeader,
@@ -7,8 +7,13 @@ import {
   CardContent,
   CardFooter,
   Button,
-  useInitOnceForKey,
+  useEditorForm,
 } from "@checkstack/ui";
+import {
+  MissingAccessNotice,
+  ResourceManagedBy,
+} from "@checkstack/auth-frontend";
+import { catalogResourceTypes } from "@checkstack/catalog-common";
 import {
   StreamSystemLinksEditor,
   type StreamSystemSuggestions,
@@ -19,7 +24,7 @@ export interface StreamSystemLinksSettingsCardProps {
   /**
    * Seed-once discriminator (the stream id). The draft is seeded from
    * `savedSystemIds` exactly once per key and is NOT reset by background
-   * refetches of the same stream - see {@link useInitOnceForKey}. Load the
+   * refetches of the same stream - see {@link useEditorForm}. Load the
    * links query with `gcTime: 0` so a stale-while-revalidate entry cannot race
    * the one-shot seed.
    */
@@ -40,6 +45,18 @@ export interface StreamSystemLinksSettingsCardProps {
   canManage: boolean;
   /** Observed `service.name` values feeding the editor's suggestion chips. */
   suggestions?: StreamSystemSuggestions;
+  /**
+   * The caller holds the stream plugin's global manage rule (may link any
+   * readable system); otherwise the picker offers only manageable systems.
+   */
+  allowAnyReadable?: boolean;
+  /**
+   * The stream's qualified resource type (e.g. `logstream.stream`). When set,
+   * the card also shows who looks after the stream through its linked systems
+   * ("via System X (Team Y, Responder)") and, for a viewer who cannot manage it,
+   * why and who to ask.
+   */
+  accessResourceType?: string;
   /** Card title. Defaults to "Linked systems". */
   title?: string;
   /** Card description copy (plugin-specific wording for what the links mean). */
@@ -64,11 +81,17 @@ export function StreamSystemLinksSettingsCard({
   saving,
   canManage,
   suggestions,
+  allowAnyReadable,
+  accessResourceType,
   title = "Linked systems",
   description,
 }: StreamSystemLinksSettingsCardProps) {
-  const [draft, setDraft] = useState<string[]>([]);
-  useInitOnceForKey(savedSystemIds, streamKey, (ids) => setDraft(ids));
+  const { form: draft, setForm: setDraft } = useEditorForm<string[], string[]>({
+    data: savedSystemIds,
+    key: () => streamKey,
+    toForm: (ids) => ids,
+    initial: [],
+  });
 
   const dirty = isLinksDraftDirty({ draft, saved: savedSystemIds });
   const disabled = !canManage || saving;
@@ -85,7 +108,34 @@ export function StreamSystemLinksSettingsCard({
           onChange={setDraft}
           disabled={disabled}
           suggestions={suggestions}
+          allowAnyReadable={allowAnyReadable}
         />
+        {accessResourceType && (
+          <div className="mt-4 space-y-3 border-t border-border pt-4">
+            {!canManage && (
+              <MissingAccessNotice
+                subject="this stream"
+                action="edit"
+                resourceType={accessResourceType}
+                resourceId={streamKey}
+                inheritedFrom={{
+                  parentType: catalogResourceTypes.system,
+                  parentIds: savedSystemIds ?? [],
+                  kind: "configuration",
+                }}
+              />
+            )}
+            <ResourceManagedBy
+              resourceType={accessResourceType}
+              resourceId={streamKey}
+              inheritedFrom={{
+                parentType: catalogResourceTypes.system,
+                parentIds: savedSystemIds ?? [],
+                kind: "configuration",
+              }}
+            />
+          </div>
+        )}
       </CardContent>
       {canManage && (
         <CardFooter className="justify-end">

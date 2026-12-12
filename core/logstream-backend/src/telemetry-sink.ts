@@ -13,7 +13,6 @@
  * apply identically no matter how the log entered the platform.
  */
 
-import { qualifyAccessRuleId } from "@checkstack/common";
 import type { AuthService, Logger } from "@checkstack/backend-api";
 import {
   applySeverityValueMap,
@@ -21,12 +20,10 @@ import {
   clampEventTimestamp,
   logstreamAccess,
   logstreamResourceTypes,
-  pluginMetadata,
   resolveSeverity,
   truncateBody,
   type IngestedLine,
-  type LogStreamConfig,
-} from "@checkstack/logstream-common";
+  type LogStreamConfig } from "@checkstack/logstream-common";
 import type {
   NormalizedLogRecord,
   TelemetryResource,
@@ -149,7 +146,7 @@ export function createLogstreamTelemetrySink({
       resolveStreams,
       listStreams,
       auth,
-      manageRuleId: qualifyAccessRuleId(pluginMetadata, logstreamAccess.manage),
+      manageRuleId: logstreamAccess.manage.qualifiedId,
       objectType: logstreamResourceTypes.stream,
       noun: "log stream",
     });

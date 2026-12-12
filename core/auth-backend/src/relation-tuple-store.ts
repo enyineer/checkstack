@@ -1,92 +1,100 @@
-import { and, eq, inArray, ne } from "drizzle-orm";
-import type { SafeDatabase } from "@checkstack/backend-api";
+import { and, eq, inArray, ne, or, sql } from "drizzle-orm";
+import type {
+  ResourceInheritanceEdge,
+  SafeDatabase,
+} from "@checkstack/backend-api";
+import {
+  PRIVATE_RELATION,
+  PUBLIC_SUBJECT_ID,
+  PUBLIC_SUBJECT_TYPE,
+  TEAM_ROLES,
+  evaluateAccess,
+  teamRolesSatisfying,
+  type InheritedAccess,
+  type ObjectAccessAction,
+  type ObjectTuple,
+  type ReadScope,
+  type TeamAccessAction,
+  type TeamRole,
+} from "@checkstack/common";
 import * as schema from "./schema";
 
 /**
  * The relation-tuple store (Target B): the single ReBAC engine that replaces
  * resource_team_access / resource_access_settings / resource_create_grant.
  *
- * Relations on a concrete object, with implication owner ⊃ editor ⊃ viewer:
- * - viewer: team may READ the object
- * - editor: team may READ + MANAGE the object
- * - owner:  the single owning team (implies editor)
- * The special `public:*` `viewer` tuple is the PRIVACY MARKER — present means
- * "the global RBAC path is open for this object" (today's teamOnly=false).
+ * Team roles on a concrete object, lowest to highest (see `@checkstack/common`
+ * `team-access.ts`, which owns the pure decision):
+ * - viewer:    READ
+ * - responder: READ + OPERATE
+ * - editor:    READ + OPERATE + MANAGE
+ * - owner:     the single owning team; editor + may SHARE the object
  * `creator` lives only on the type-level object (objectId "*").
+ *
+ * INHERITANCE: a child type (incident, ...) registers an edge to its parent
+ * system in the inheritance registry. Access to a child is then "a direct role
+ * on the child OR the team's role on its linked system(s)" (any/all by kind),
+ * and a private system makes its attached children private. Every method below
+ * resolves the links with ONE set-based call per parent edge and ONE tuple
+ * query per type - never per object.
  */
 // A single marker tuple `(object, "private", "public:*")` records that the
 // object is PRIVATE (the global RBAC path is closed for it). Its ABSENCE is the
-// default (globally readable). Privacy is encoded as an explicit marker — rather
-// than "absence of a public marker" — so that a private object with ZERO team
+// default (globally readable). Privacy is encoded as an explicit marker - rather
+// than "absence of a public marker" - so that a private object with ZERO team
 // grants is still distinguishable from a never-configured one and stays denied
 // to global-rule holders (preserving the old teamOnly fail-closed invariant).
-export const PUBLIC_SUBJECT_TYPE = "public";
-export const PUBLIC_SUBJECT_ID = "*";
-export const PRIVATE_RELATION = "private";
+export {
+  PRIVATE_RELATION,
+  PUBLIC_SUBJECT_ID,
+  PUBLIC_SUBJECT_TYPE,
+  evaluateAccess,
+  type ObjectTuple,
+} from "@checkstack/common";
 export const TYPE_OBJECT_ID = "*";
-export type Relation = "viewer" | "editor" | "owner" | "creator";
+
+export type Relation = TeamRole | "creator";
 
 /** Relations that grant access to a concrete object (not `creator`). */
-const READ_RELATIONS = new Set<string>(["viewer", "editor", "owner"]);
-const MANAGE_RELATIONS = new Set<string>(["editor", "owner"]);
-
-export interface ObjectTuple {
-  relation: string;
-  subjectType: string;
-  subjectId: string;
-}
+const READ_RELATIONS = new Set<string>(TEAM_ROLES);
 
 /**
- * PURE access decision for ONE object, given all its tuples. Extracted so the
- * security-critical logic is unit-testable without a database. Preserves the
- * exact semantics of the old `checkResourceTeamAccess` (teamOnly model):
- *
- * - PRIVATE (marker present): the global path is closed — team grants ONLY. A
- *   private object with no team grants denies everyone (the old teamOnly
- *   fail-closed invariant).
- * - NOT private + no team grants → default-open: the caller's global verdict.
- * - NOT private + team grants + global access → allow (global path open).
- * - NOT private + team grants, no global → the caller must be in a team holding
- *   a relation satisfying the action (read: viewer|editor|owner; manage:
- *   editor|owner).
+ * The tuple relations that count as "a team grant on this type" for the
+ * frontend surface gate. `manage` (default) is creator + editor + owner;
+ * `operate` is responder and up; `read` adds the viewer relation. With
+ * `objectGrantsOnly` the type-wide `creator` grant (which covers no existing
+ * object) is dropped.
  */
-export function evaluateAccess({
-  tuples,
-  userTeamIds,
+export function relationsForTypeGrants({
   action,
-  hasGlobalAccess,
+  objectGrantsOnly,
 }: {
-  tuples: ObjectTuple[];
-  userTeamIds: string[];
-  action: "read" | "manage";
-  hasGlobalAccess: boolean;
-}): boolean {
-  const teamGrants = tuples.filter(
-    (t) => t.subjectType === "team" && READ_RELATIONS.has(t.relation),
-  );
-  const isPrivate = tuples.some(
-    (t) =>
-      t.subjectType === PUBLIC_SUBJECT_TYPE && t.relation === PRIVATE_RELATION,
-  );
-  const need = action === "read" ? READ_RELATIONS : MANAGE_RELATIONS;
-  const teamSet = new Set(userTeamIds);
-  const hasTeamGrant = () =>
-    teamGrants.some((t) => teamSet.has(t.subjectId) && need.has(t.relation));
+  action: TeamAccessAction;
+  objectGrantsOnly: boolean;
+}): Relation[] {
+  const relations: Relation[] = [...teamRolesSatisfying({ action })];
+  if (action === "manage" && !objectGrantsOnly) relations.unshift("creator");
+  return relations;
+}
 
-  if (isPrivate) {
-    // Global path closed: team grants only (no grants ⇒ deny everyone).
-    return hasTeamGrant();
-  }
-  // Not private:
-  if (teamGrants.length === 0) return hasGlobalAccess; // default-open
-  if (hasGlobalAccess) return true; // global path open
-  return hasTeamGrant();
+/** Where the store reads inheritance edges from (the shared registry). */
+export interface InheritanceSource {
+  get(childType: string): ResourceInheritanceEdge | undefined;
+  childTypesOf(parentType: string): string[];
+  list(): ResourceInheritanceEdge[];
 }
 
 type AuthDb = SafeDatabase<typeof schema>;
 
 export class RelationTupleStore {
-  constructor(private readonly db: AuthDb) {}
+  constructor(
+    private readonly db: AuthDb,
+    /**
+     * The inheritance registry (child type -> parent system). Absent in tests
+     * that exercise direct grants only: no type then inherits anything.
+     */
+    private readonly inheritance?: InheritanceSource,
+  ) {}
 
   private rowsForObject(objectType: string, objectId: string) {
     return this.db
@@ -104,6 +112,172 @@ export class RelationTupleStore {
       );
   }
 
+  /**
+   * The tuples that can influence a decision for `objectIds` of one type: the
+   * privacy marker and the caller's own team roles (every other tuple is
+   * irrelevant to the verdict, so it is never read). Grouped per object id.
+   */
+  private async decisionTuples({
+    objectType,
+    objectIds,
+    userTeamIds,
+  }: {
+    objectType: string;
+    objectIds: string[];
+    userTeamIds: readonly string[];
+  }): Promise<Map<string, ObjectTuple[]>> {
+    const rows = await this.db
+      .select({
+        objectId: schema.relationTuple.objectId,
+        relation: schema.relationTuple.relation,
+        subjectType: schema.relationTuple.subjectType,
+        subjectId: schema.relationTuple.subjectId,
+      })
+      .from(schema.relationTuple)
+      .where(
+        and(
+          eq(schema.relationTuple.objectType, objectType),
+          inArray(schema.relationTuple.objectId, objectIds),
+          or(
+            and(
+              eq(schema.relationTuple.subjectType, PUBLIC_SUBJECT_TYPE),
+              eq(schema.relationTuple.relation, PRIVATE_RELATION),
+            ),
+            userTeamIds.length > 0
+              ? and(
+                  eq(schema.relationTuple.subjectType, "team"),
+                  inArray(schema.relationTuple.subjectId, [...userTeamIds]),
+                  inArray(schema.relationTuple.relation, [...TEAM_ROLES]),
+                )
+              : undefined,
+          ),
+        ),
+      );
+    const byObject = new Map<string, ObjectTuple[]>();
+    for (const r of rows) {
+      const list = byObject.get(r.objectId) ?? [];
+      list.push(r);
+      byObject.set(r.objectId, list);
+    }
+    return byObject;
+  }
+
+  /**
+   * The parent systems each child of `objectType` is attached to, with each
+   * parent's decision tuples, for children whose type registered an inheritance
+   * edge. TWO set-based reads regardless of how many children: the owning
+   * plugin's `parentsOf` and one tuple query over the union of parents. Children
+   * with no linked parent are absent (they inherit nothing). Throws when the
+   * contributor fails: the callers fail CLOSED.
+   */
+  private async inheritedAccessFor({
+    objectType,
+    objectIds,
+    userTeamIds,
+  }: {
+    objectType: string;
+    objectIds: string[];
+    userTeamIds: readonly string[];
+  }): Promise<Map<string, InheritedAccess>> {
+    const edge = this.inheritance?.get(objectType);
+    if (!edge || objectIds.length === 0) return new Map();
+    const links = await edge.parentsOf({ childIds: objectIds });
+    const parentIds = [...new Set([...links.values()].flat())];
+    if (parentIds.length === 0) return new Map();
+    const parentTuples = await this.decisionTuples({
+      objectType: edge.parentType,
+      objectIds: parentIds,
+      userTeamIds,
+    });
+    const result = new Map<string, InheritedAccess>();
+    for (const [childId, ids] of links) {
+      const unique = [...new Set(ids)];
+      if (unique.length === 0) continue;
+      result.set(childId, {
+        kind: edge.kind,
+        parents: unique.map((id) => ({
+          id,
+          tuples: parentTuples.get(id) ?? [],
+        })),
+      });
+    }
+    return result;
+  }
+
+  /**
+   * Everything the access decision for ONE object reads, for `auth.explainAccess`:
+   * its privacy marker plus the given teams' roles on it, and (for a type that
+   * inherits) the attached systems with the same facts. The very same reads
+   * `check` uses, so an explanation can never describe a different decision.
+   */
+  async decisionFacts({
+    objectType,
+    objectId,
+    userTeamIds,
+  }: {
+    objectType: string;
+    objectId: string;
+    userTeamIds: readonly string[];
+  }): Promise<{
+    tuples: ObjectTuple[];
+    inherited?: InheritedAccess;
+    parentType?: string;
+  }> {
+    const [tuples, inherited] = await Promise.all([
+      this.decisionTuples({ objectType, objectIds: [objectId], userTeamIds }),
+      this.inheritedAccessFor({
+        objectType,
+        objectIds: [objectId],
+        userTeamIds,
+      }),
+    ]);
+    return {
+      tuples: tuples.get(objectId) ?? [],
+      inherited: inherited.get(objectId),
+      parentType: this.inheritance?.get(objectType)?.parentType,
+    };
+  }
+
+  /**
+   * The ids of `candidateIds` the caller may access at `action`: direct team
+   * roles, inherited roles through the linked systems, the privacy marker (own
+   * or propagated) and the caller's global verdict. Order is preserved.
+   */
+  private async decide({
+    objectType,
+    candidateIds,
+    userTeamIds,
+    action,
+    hasGlobalAccess,
+  }: {
+    objectType: string;
+    candidateIds: string[];
+    userTeamIds: string[];
+    action: ObjectAccessAction;
+    hasGlobalAccess: boolean;
+  }): Promise<string[]> {
+    if (candidateIds.length === 0) return [];
+    // No global verdict and no team: nothing can grant access, so skip the reads.
+    if (!hasGlobalAccess && userTeamIds.length === 0) return [];
+    const [byObject, inherited] = await Promise.all([
+      this.decisionTuples({ objectType, objectIds: candidateIds, userTeamIds }),
+      this.inheritedAccessFor({
+        objectType,
+        objectIds: candidateIds,
+        userTeamIds,
+      }),
+    ]);
+    return candidateIds.filter((id) =>
+      evaluateAccess({
+        tuples: byObject.get(id) ?? [],
+        userTeamIds,
+        action,
+        hasGlobalAccess,
+        inherited: inherited.get(id),
+      }),
+    );
+  }
+
   /** Decide access to a single object. */
   async check({
     objectType,
@@ -115,11 +289,17 @@ export class RelationTupleStore {
     objectType: string;
     objectId: string;
     userTeamIds: string[];
-    action: "read" | "manage";
+    action: ObjectAccessAction;
     hasGlobalAccess: boolean;
   }): Promise<boolean> {
-    const tuples = await this.rowsForObject(objectType, objectId);
-    return evaluateAccess({ tuples, userTeamIds, action, hasGlobalAccess });
+    const allowed = await this.decide({
+      objectType,
+      candidateIds: [objectId],
+      userTeamIds,
+      action,
+      hasGlobalAccess,
+    });
+    return allowed.length > 0;
   }
 
   /** Filter candidate ids of a type to those the caller can access. */
@@ -133,46 +313,260 @@ export class RelationTupleStore {
     objectType: string;
     candidateIds: string[];
     userTeamIds: string[];
-    action: "read" | "manage";
+    action: ObjectAccessAction;
     hasGlobalAccess: boolean;
   }): Promise<string[]> {
-    if (candidateIds.length === 0) return [];
-    const rows = await this.db
-      .select({
-        objectId: schema.relationTuple.objectId,
-        relation: schema.relationTuple.relation,
-        subjectType: schema.relationTuple.subjectType,
-        subjectId: schema.relationTuple.subjectId,
-      })
-      .from(schema.relationTuple)
-      .where(
-        and(
-          eq(schema.relationTuple.objectType, objectType),
-          inArray(schema.relationTuple.objectId, candidateIds),
-        ),
-      );
-    const byObject = new Map<string, ObjectTuple[]>();
-    for (const r of rows) {
-      const list = byObject.get(r.objectId) ?? [];
-      list.push(r);
-      byObject.set(r.objectId, list);
-    }
-    return candidateIds.filter((id) =>
-      evaluateAccess({
-        tuples: byObject.get(id) ?? [],
-        userTeamIds,
-        action,
-        hasGlobalAccess,
-      }),
-    );
+    return this.decide({
+      objectType,
+      candidateIds,
+      userTeamIds,
+      action,
+      hasGlobalAccess,
+    });
   }
 
   /**
-   * Every TEAM-PRIVATE object id of a type (objects carrying the privacy
-   * marker). One query served by the `relation_tuple_by_subject` index
-   * (`public`, `*`, objectType, relation). Backs the anonymous privacy filter.
+   * The caller's READ SCOPE over `objectType` at `action`, for list endpoints
+   * that filter in their own database. Mirrors {@link decide} for every object:
+   *
+   * - team-granted ids = direct roles satisfying `action` plus roles reached
+   *   through a parent system (a team grant never restricts, it only adds);
+   * - a PRIVATE object (own marker, or every linked system private) closes the
+   *   global path, so it is readable only through a team role;
+   * - hence global caller: everything except the private objects with no team
+   *   role; non-global caller: exactly the team-granted ids.
+   *
+   * Set-based: one `listObjectsForTeams` (+ inheritance reads) and, only for a
+   * global caller, one `listPrivateObjectIds` (served by the caller from cache).
+   */
+  async resolveReadScope({
+    objectType,
+    userTeamIds,
+    action,
+    hasGlobalAccess,
+    loadPrivateIds,
+  }: {
+    objectType: string;
+    userTeamIds: string[];
+    action: TeamAccessAction;
+    hasGlobalAccess: boolean;
+    /** Private object ids of the type (cache-first in the router). */
+    loadPrivateIds: () => Promise<string[]>;
+  }): Promise<ReadScope> {
+    if (!hasGlobalAccess && userTeamIds.length === 0) {
+      return { kind: "ids", ids: [] };
+    }
+    const granted =
+      userTeamIds.length === 0
+        ? []
+        : await this.listObjectsForTeams({
+            objectType,
+            teamIds: userTeamIds,
+            relations: [...teamRolesSatisfying({ action })],
+            inheritedAction: action,
+          });
+    if (!hasGlobalAccess) return { kind: "ids", ids: granted };
+    const grantedSet = new Set(granted);
+    const privateIds = await loadPrivateIds();
+    return {
+      kind: "all",
+      except: privateIds.filter((id) => !grantedSet.has(id)),
+    };
+  }
+
+  /**
+   * Every concrete object id of a type on which one of `teamIds` holds one of
+   * `relations` (never the type-level `*` row). One query served by the
+   * `relation_tuple_by_subject` index (`team`, teamId, objectType, relation).
+   */
+  async listObjectsForTeams({
+    objectType,
+    teamIds,
+    relations,
+    inheritedAction,
+  }: {
+    objectType: string;
+    teamIds: string[];
+    relations: TeamRole[];
+    /**
+     * When set, a type that inherits through a parent system ALSO returns the
+     * children reachable through the teams' roles on their systems, resolved at
+     * this action (any/all by the edge's kind). Omitted: direct grants only.
+     */
+    inheritedAction?: TeamAccessAction;
+  }): Promise<string[]> {
+    if (teamIds.length === 0 || relations.length === 0) return [];
+    const rows = await this.db
+      .selectDistinct({ objectId: schema.relationTuple.objectId })
+      .from(schema.relationTuple)
+      .where(
+        and(
+          eq(schema.relationTuple.subjectType, "team"),
+          inArray(schema.relationTuple.subjectId, teamIds),
+          eq(schema.relationTuple.objectType, objectType),
+          inArray(schema.relationTuple.relation, relations),
+          ne(schema.relationTuple.objectId, TYPE_OBJECT_ID),
+        ),
+      );
+    const direct = rows.map((r) => r.objectId);
+    if (!inheritedAction) return direct;
+    const inherited = await this.listInheritedObjectIds({
+      objectType,
+      teamIds,
+      action: inheritedAction,
+    });
+    return [...new Set([...direct, ...inherited])];
+  }
+
+  /**
+   * Every child object of a type that the teams reach THROUGH their roles on
+   * its linked systems at `action` (read: any linked system; operate/manage:
+   * any for an `operational` edge, every one for a `configuration` edge).
+   * Direct grants on the child are not included. Three set-based reads: the
+   * systems the teams hold the role on, the owning plugin's `childrenOf` for
+   * them, and (all-semantics only) its `parentsOf` for the candidates.
+   */
+  async listInheritedObjectIds({
+    objectType,
+    teamIds,
+    action,
+  }: {
+    objectType: string;
+    teamIds: string[];
+    action: TeamAccessAction;
+  }): Promise<string[]> {
+    const edge = this.inheritance?.get(objectType);
+    if (!edge || teamIds.length === 0) return [];
+    const parentIds = await this.listObjectsForTeams({
+      objectType: edge.parentType,
+      teamIds,
+      relations: [...teamRolesSatisfying({ action })],
+    });
+    if (parentIds.length === 0) return [];
+    const children = await edge.childrenOf({ parentIds });
+    const candidates = [...new Set([...children.values()].flat())];
+    if (action === "read" || edge.kind === "operational") return candidates;
+    // Configuration child, write action: every linked system must be covered.
+    const covered = new Set(parentIds);
+    const links = await edge.parentsOf({ childIds: candidates });
+    return candidates.filter((id) => {
+      const linked = links.get(id) ?? [];
+      return linked.length > 0 && linked.every((p) => covered.has(p));
+    });
+  }
+
+  /**
+   * What a team "also covers": for every inheritance edge, how many child
+   * objects (incidents, checks, SLOs, ...) are attached to the systems the team
+   * holds ANY role on (read semantics: any linked system). Backs the Teams
+   * page, together with the parent types (the platform's "systems") so the UI
+   * never hard-codes them. Reads the team's parent ids once per parent type,
+   * then ONE `childrenOf` per registered edge; edges with no children are
+   * omitted.
+   */
+  async listInheritedCoverage({
+    teamId,
+  }: {
+    teamId: string;
+  }): Promise<{
+    parentTypes: string[];
+    covers: Array<{ resourceType: string; count: number }>;
+  }> {
+    const edges = this.inheritance?.list() ?? [];
+    if (edges.length === 0) return { parentTypes: [], covers: [] };
+    const parentIdsByType = new Map<string, string[]>();
+    for (const parentType of new Set(edges.map((e) => e.parentType))) {
+      parentIdsByType.set(
+        parentType,
+        await this.listObjectsForTeams({
+          objectType: parentType,
+          teamIds: [teamId],
+          relations: [...TEAM_ROLES],
+        }),
+      );
+    }
+    const coverage: Array<{ resourceType: string; count: number }> = [];
+    for (const edge of edges) {
+      const parentIds = parentIdsByType.get(edge.parentType) ?? [];
+      if (parentIds.length === 0) continue;
+      const children = await edge.childrenOf({ parentIds });
+      const count = new Set([...children.values()].flat()).size;
+      if (count > 0) coverage.push({ resourceType: edge.childType, count });
+    }
+    return {
+      parentTypes: [...parentIdsByType.keys()].toSorted(),
+      covers: coverage.toSorted((a, b) =>
+        a.resourceType.localeCompare(b.resourceType),
+      ),
+    };
+  }
+
+  /**
+   * The owning team (relation `owner`) of each object, with its name. Objects
+   * without an owner are omitted. One query joined to `team`.
+   */
+  async getObjectOwners({
+    objectType,
+    objectIds,
+  }: {
+    objectType: string;
+    objectIds: string[];
+  }): Promise<Array<{ objectId: string; teamId: string; teamName: string }>> {
+    if (objectIds.length === 0) return [];
+    return this.db
+      .select({
+        objectId: schema.relationTuple.objectId,
+        teamId: schema.team.id,
+        teamName: schema.team.name,
+      })
+      .from(schema.relationTuple)
+      .innerJoin(schema.team, eq(schema.team.id, schema.relationTuple.subjectId))
+      .where(
+        and(
+          eq(schema.relationTuple.objectType, objectType),
+          inArray(schema.relationTuple.objectId, objectIds),
+          eq(schema.relationTuple.relation, "owner"),
+          eq(schema.relationTuple.subjectType, "team"),
+        ),
+      );
+  }
+
+  /**
+   * Every TEAM-PRIVATE object id of a type: objects carrying the privacy marker
+   * and, for a type that inherits through a parent system, every child whose
+   * linked systems are ALL private (a private system makes what is attached to
+   * it private). Backs the anonymous privacy filter.
+   *
+   * The direct read is one query served by the `relation_tuple_by_subject`
+   * index (`public`, `*`, objectType, relation); the inherited part adds the
+   * owning plugin's `childrenOf` and `parentsOf` (two set-based reads) and only
+   * runs when the parent type has private objects.
    */
   async listPrivateObjectIds({
+    objectType,
+  }: {
+    objectType: string;
+  }): Promise<string[]> {
+    const own = await this.listMarkedPrivateIds({ objectType });
+    const edge = this.inheritance?.get(objectType);
+    if (!edge) return own;
+    const privateParents = await this.listMarkedPrivateIds({
+      objectType: edge.parentType,
+    });
+    if (privateParents.length === 0) return own;
+    const children = await edge.childrenOf({ parentIds: privateParents });
+    const candidates = [...new Set([...children.values()].flat())];
+    if (candidates.length === 0) return own;
+    const links = await edge.parentsOf({ childIds: candidates });
+    const privateSet = new Set(privateParents);
+    const inherited = candidates.filter((id) => {
+      const linked = links.get(id) ?? [];
+      return linked.length > 0 && linked.every((p) => privateSet.has(p));
+    });
+    return [...new Set([...own, ...inherited])];
+  }
+
+  private async listMarkedPrivateIds({
     objectType,
   }: {
     objectType: string;
@@ -194,6 +588,11 @@ export class RelationTupleStore {
   /**
    * Does the caller belong to a team holding ANY access grant of the required
    * level on a concrete object of this type? Powers the G11 categorical-403.
+   *
+   * For a type that inherits through a parent system, a role satisfying the
+   * level on ANY concrete object of the parent type also counts: the team can
+   * reach children of that system (and create them) even before one exists.
+   * Still ONE query (an OR over the type's own relations and the parent's).
    */
   async hasAnyTypeGrant({
     objectType,
@@ -203,10 +602,10 @@ export class RelationTupleStore {
   }: {
     objectType: string;
     userTeamIds: string[];
-    action: "read" | "manage";
+    action: TeamAccessAction;
     /**
      * Also count a type-level `creator` (create-capability) grant, and stop
-     * excluding the type object id. Used by the `typeScoped` gate so a team
+     * excluding the type object id. Used by the `type-scoped` gate so a team
      * member who may CREATE the type is authorized for its authoring utilities
      * before they own any concrete instance. Default false preserves the
      * list/record post-filter semantics (a creator who owns nothing has nothing
@@ -215,23 +614,36 @@ export class RelationTupleStore {
     includeCreator?: boolean;
   }): Promise<boolean> {
     if (userTeamIds.length === 0) return false;
-    const base = action === "read" ? READ_RELATIONS : MANAGE_RELATIONS;
+    const base = teamRolesSatisfying({ action });
     const need = includeCreator ? [...base, "creator"] : [...base];
+    const edge = this.inheritance?.get(objectType);
     const [row] = await this.db
       .select({ objectId: schema.relationTuple.objectId })
       .from(schema.relationTuple)
       .where(
         and(
-          eq(schema.relationTuple.objectType, objectType),
-          // Concrete-object grants (viewer/editor/owner) live on real ids; the
-          // `creator` grant lives on the type object id (`*`). Only exclude the
-          // type id when we are NOT counting creator grants.
-          includeCreator
-            ? undefined
-            : ne(schema.relationTuple.objectId, TYPE_OBJECT_ID),
           eq(schema.relationTuple.subjectType, "team"),
           inArray(schema.relationTuple.subjectId, userTeamIds),
-          inArray(schema.relationTuple.relation, need),
+          or(
+            and(
+              eq(schema.relationTuple.objectType, objectType),
+              // Concrete-object grants (viewer/responder/editor/owner) live on
+              // real ids; the `creator` grant lives on the type object id
+              // (`*`). Only exclude the type id when we are NOT counting
+              // creator grants.
+              includeCreator
+                ? undefined
+                : ne(schema.relationTuple.objectId, TYPE_OBJECT_ID),
+              inArray(schema.relationTuple.relation, need),
+            ),
+            edge
+              ? and(
+                  eq(schema.relationTuple.objectType, edge.parentType),
+                  ne(schema.relationTuple.objectId, TYPE_OBJECT_ID),
+                  inArray(schema.relationTuple.relation, [...base]),
+                )
+              : undefined,
+          ),
         ),
       )
       .limit(1);
@@ -244,24 +656,54 @@ export class RelationTupleStore {
    * least one concrete object of the type (may manage an existing one). Powers
    * the frontend nav/route/page "should this management surface be visible?"
    * gate for team-scoped users who hold no global manage rule.
+   *
+   * `action: "read"` widens it to any viewer/responder/editor/owner grant on a
+   * concrete object (a read-only team member), `"operate"` to responder and up,
+   * and `objectGrantsOnly` drops the type-wide `creator` grant: together they
+   * answer "does a team grant cover at least one object of this type at this
+   * action", which is what a bulk-by-parent read needs to be reachable.
+   *
+   * INHERITED types are included: a role satisfying the action on a concrete
+   * parent object (a system) makes every child type registered against that
+   * parent reachable (a Viewer on any system reaches the incidents surface).
    */
   async manageableTypesForTeams({
     userTeamIds,
+    action = "manage",
+    objectGrantsOnly = false,
   }: {
     userTeamIds: string[];
+    action?: TeamAccessAction;
+    objectGrantsOnly?: boolean;
   }): Promise<string[]> {
     if (userTeamIds.length === 0) return [];
+    const relations = relationsForTypeGrants({ action, objectGrantsOnly });
     const rows = await this.db
-      .select({ objectType: schema.relationTuple.objectType })
+      .select({
+        objectType: schema.relationTuple.objectType,
+        typeLevel: sql<boolean>`${schema.relationTuple.objectId} <> ${TYPE_OBJECT_ID}`,
+      })
       .from(schema.relationTuple)
       .where(
         and(
           eq(schema.relationTuple.subjectType, "team"),
           inArray(schema.relationTuple.subjectId, userTeamIds),
-          inArray(schema.relationTuple.relation, ["creator", "editor", "owner"]),
+          inArray(schema.relationTuple.relation, relations),
+          objectGrantsOnly
+            ? ne(schema.relationTuple.objectId, TYPE_OBJECT_ID)
+            : undefined,
         ),
       );
-    return [...new Set(rows.map((r) => r.objectType))];
+    const types = new Set(rows.map((r) => r.objectType));
+    // Concrete object grants only: a type-wide `creator` grant on the parent
+    // type reaches no child. (`typeLevel` is true for a concrete object row.)
+    const concreteTypes = new Set(
+      rows.filter((r) => r.typeLevel).map((r) => r.objectType),
+    );
+    for (const edge of this.inheritance?.list() ?? []) {
+      if (concreteTypes.has(edge.parentType)) types.add(edge.childType);
+    }
+    return [...types];
   }
 
   /** Teams (of the caller's) that may CREATE the given type. */
@@ -292,7 +734,10 @@ export class RelationTupleStore {
 
   /**
    * Set a team's access relation on an object to exactly `relation` (replacing
-   * any other viewer/editor/owner it has there). Use for the read/manage editor.
+   * any other viewer/responder/editor/owner it has there). Use for the team
+   * role editor. There is ONE owning team per object: making a team the owner
+   * moves the previous owner to editor (it keeps managing, it just stops being
+   * the one that may share).
    */
   async setTeamRelation({
     objectType,
@@ -317,6 +762,20 @@ export class RelationTupleStore {
             inArray(schema.relationTuple.relation, [...READ_RELATIONS]),
           ),
         );
+      if (relation === "owner") {
+        await tx
+          .update(schema.relationTuple)
+          .set({ relation: "editor" })
+          .where(
+            and(
+              eq(schema.relationTuple.objectType, objectType),
+              eq(schema.relationTuple.objectId, objectId),
+              eq(schema.relationTuple.relation, "owner"),
+              eq(schema.relationTuple.subjectType, "team"),
+              ne(schema.relationTuple.subjectId, teamId),
+            ),
+          );
+      }
       await tx
         .insert(schema.relationTuple)
         .values({
@@ -604,6 +1063,39 @@ export class RelationTupleStore {
         ),
       );
     return rows;
+  }
+
+  /**
+   * How many parent objects (the platform's "systems") each team looks after:
+   * distinct concrete objects of any parent type on which the team holds a role.
+   * ONE grouped query for all `teamIds`, so a list of teams never costs a query
+   * per row. Teams with none are absent from the map (read it with `?? 0`).
+   */
+  async countParentObjectsByTeam({
+    teamIds,
+    parentTypes,
+  }: {
+    teamIds: readonly string[];
+    parentTypes: readonly string[];
+  }): Promise<Map<string, number>> {
+    if (teamIds.length === 0 || parentTypes.length === 0) return new Map();
+    const rows = await this.db
+      .select({
+        teamId: schema.relationTuple.subjectId,
+        count: sql<number>`count(distinct ${schema.relationTuple.objectType} || ':' || ${schema.relationTuple.objectId})`,
+      })
+      .from(schema.relationTuple)
+      .where(
+        and(
+          eq(schema.relationTuple.subjectType, "team"),
+          inArray(schema.relationTuple.subjectId, [...teamIds]),
+          inArray(schema.relationTuple.objectType, [...parentTypes]),
+          ne(schema.relationTuple.objectId, TYPE_OBJECT_ID),
+          inArray(schema.relationTuple.relation, [...READ_RELATIONS]),
+        ),
+      )
+      .groupBy(schema.relationTuple.subjectId);
+    return new Map(rows.map((row) => [row.teamId, Number(row.count)]));
   }
 
   /** Resource types a team may create (creator tuples). */

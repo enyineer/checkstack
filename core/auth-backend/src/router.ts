@@ -1,36 +1,67 @@
-import { implement, ORPCError } from "@orpc/server";
+import { authStrategyConfig } from "./strategy-config";
+import { ORPCError } from "@orpc/server";
 import {
-  autoAuthMiddleware,
-  correlationMiddleware,
-  type RpcContext,
   type AuthUser,
   type RealUser,
   type AuthStrategy,
   type ConfigService,
+  type SettingsService,
+  createSettingsService,
   toJsonSchema,
+  implementContract,
+  coreHooks,
+  notFound,
+  containsPattern,
 } from "@checkstack/backend-api";
 import {
   authContract,
   passwordSchema,
   authAccess,
-  pluginMetadata,
   isApplicationBindable,
-  DEFAULT_MCP_WRITE_TOOLS_POLICY,
-  OAUTH_TOKEN_TTL_BOUNDS,
-} from "@checkstack/auth-common";
-import { qualifyAccessRuleId, isAccessRuleSatisfied } from "@checkstack/common";
+  mcpOAuthSettings,
+  registrationSettings } from "@checkstack/auth-common";
+import {
+  isAccessRuleSatisfied,
+  isRuleGranted,
+  countLabel,
+  extractErrorMessage,
+  teamRolesSatisfying,
+  type CapabilityDefinition,
+  type TeamRole,
+} from "@checkstack/common";
+import { decideTeamReadable, teamsVouchedByManagers } from "./team-principal";
+import {
+  canMintPersonalAccessToken,
+  createPersonalAccessTokenStore,
+  type PersonalAccessTokenStore,
+} from "./personal-access-tokens";
 import { hashPassword } from "better-auth/crypto";
 import * as schema from "./schema";
 import { RelationTupleStore } from "./relation-tuple-store";
+import { createExplainAccess, type ProcedureResolver } from "./explain-access-handler";
 
-/** Narrow the store's string relation to the access-relation union. */
-function asRelation(r: string): "viewer" | "editor" | "owner" {
-  return r === "owner" ? "owner" : r === "editor" ? "editor" : "viewer";
+/** Narrow the store's string relation to the team-role union. */
+function asRelation(r: string): TeamRole {
+  switch (r) {
+    case "owner":
+    case "editor":
+    case "responder": {
+      return r;
+    }
+    default: {
+      return "viewer";
+    }
+  }
 }
 import { eq, inArray, and, or, ilike, sql } from "drizzle-orm";
-import type { SafeDatabase, ResourceResolver } from "@checkstack/backend-api";
+import type {
+  SafeDatabase,
+  ResourceResolver,
+  ResourceInheritanceRegistry,
+} from "@checkstack/backend-api";
 import { authHooks } from "./hooks";
 import {
+  enrichUser,
   enrichApplicationPrincipal as resolveApplicationPrincipal,
   resolveAllApplicationAccessRules,
 } from "./utils/user";
@@ -40,9 +71,41 @@ import {
   assertCallerHoldsRules,
   assertMayRemoveRoles,
   isWildcardOrService,
+  mayActAsUser,
+  NO_TEAM_AUTHORITY,
+  type TeamAuthority,
 } from "./delegation";
-import { decideExternalLogin, REFUSE_LINK_MESSAGE } from "./external-login";
-import { CLIENT_IP_HEADER } from "./client-ip";
+import { checkSignInLockout } from "./external-login";
+import {
+  applyExternalLogin,
+  bindLinkIntent as bindLinkIntentRow,
+  createLinkIntent as createLinkIntentRow,
+  decideLinkRequests,
+  listIdentityAuditEvents,
+  recordIdentityAudit,
+  listLinkRequests,
+  markEmailsVerified,
+  hasAdminSetPassword,
+  takeOverBootstrapAccount,
+} from "./account-linking-store";
+import {
+  BOOTSTRAP_CONNECT_REFUSED_MESSAGE,
+  IDENTITY_OWNED_BY_OTHER_USER_MESSAGE,
+  isPlaceholderEmail,
+  LINK_INTENT_INVALID_MESSAGE,
+  LINK_REQUEST_PENDING_MESSAGE,
+} from "@checkstack/auth-common";
+import {
+  CLIENT_IP_HEADER,
+  resolveClientIp,
+  trustedProxyHopsFromEnv,
+} from "./client-ip";
+import {
+  clearLinkFlowCookieHeader,
+  isSecureBaseUrl,
+  readLinkFlowToken,
+  type LinkByCodeService,
+} from "./link-by-code";
 import {
   isLoginAllowed,
   loginThrottleKey,
@@ -50,6 +113,17 @@ import {
 } from "./login-throttle";
 import { consumeOneTimeId as consumeOneTimeIdRow } from "./one-time-id-store";
 import { resolvableResourceIds } from "./resource-name-scope";
+import {
+  describeSelected,
+  pickPage,
+  excludeFromPickScope,
+  linkedChildIds,
+  restrictPickScope,
+  pickRuleId,
+  resolvePickScope,
+  type PickAction,
+  type PickPrincipal,
+} from "./pick-resources";
 import {
   createAccountSessionService,
   type AccountSessionService,
@@ -63,26 +137,39 @@ function isRealUser(user: AuthUser | undefined): user is RealUser {
   return user?.type === "user";
 }
 import {
-  strategyMetaConfigV1,
-  STRATEGY_META_CONFIG_VERSION,
+  strategyMetaConfig,
 } from "./meta-config";
-import {
-  platformRegistrationConfigV1,
-  PLATFORM_REGISTRATION_CONFIG_VERSION,
-  PLATFORM_REGISTRATION_CONFIG_ID,
-} from "./platform-registration-config";
-import {
-  mcpOAuthConfigV1,
-  MCP_OAUTH_CONFIG_VERSION,
-  MCP_OAUTH_CONFIG_ID,
-} from "./mcp-oauth-config";
 
 import {
   ADMIN_ROLE_ID,
-  USERS_ROLE_ID,
+  DEFAULT_ROLE_ID,
+  LEGACY_USERS_ROLE_ID,
   ANONYMOUS_ROLE_ID,
   APPLICATIONS_ROLE_ID,
 } from "./role-ids";
+import { ROLE_MODEL_CONVERSION_KEY } from "./role-conversion";
+import { authGrantHooks, roleKindOf } from "@checkstack/auth-common";
+import {
+  loadEffectiveRoleRules,
+  EMPTY_CAPABILITY_REGISTRY,
+} from "./role-rules";
+import {
+  createRoleRepository,
+  type RoleRepository,
+} from "./role-repository";
+import {
+  assertCallerMayGrant,
+  assertValidDraft,
+  buildCapabilityCatalog,
+  describeRole,
+  draftOfRecord,
+  mergeDraft,
+  previewRoleChange as previewRoleChangeFor,
+  rulesOfDraft,
+  toDefinitionWrite,
+  validateDefinitionDraft,
+  type RoleDefinitionDraft,
+} from "./roles-service";
 
 /**
  * Value for the legacy, now-nullable `account.issuer` column (Better Auth
@@ -95,15 +182,38 @@ function legacyLocalAccountIssuer(providerId: string): string {
 }
 
 /**
+ * Whether a signed-in user can connect this strategy from their profile:
+ * better-auth social providers (OAuth `linkSocial`) and strategies that accept
+ * a link intent (LDAP, SAML). Password login is set, not connected.
+ */
+function strategySupportsConnect(strategy: AuthStrategy<unknown>): boolean {
+  if (strategy.id === "credential") return false;
+  const flow = strategy.clientFlow;
+  if (!flow || flow.type === "oauth") return true;
+  if (flow.type === "credential") return false;
+  return strategy.supportsLinkIntent === true;
+}
+
+/** Whether the caller holds the role itself (and is not a platform admin). */
+function callerHoldsRoleWithoutWildcard({
+  caller,
+  roleId,
+}: {
+  caller: AuthUser | undefined;
+  roleId: string;
+}): boolean {
+  const roles = isRealUser(caller) ? caller.roles || [] : [];
+  return roles.includes(roleId) && !isWildcardOrService(caller);
+};
+
+
+/**
  * Creates the auth router using contract-based implementation.
  *
  * Auth and access rules are automatically enforced via autoAuthMiddleware
  * based on the contract's meta.userType and meta.access.
  */
-const os = implement(authContract)
-  .$context<RpcContext>()
-  .use(correlationMiddleware)
-  .use(autoAuthMiddleware);
+const os = implementContract(authContract);
 
 /**
  * Get the enabled state for an authentication strategy from its meta config.
@@ -118,11 +228,7 @@ async function getStrategyEnabled(
   strategyId: string,
   configService: ConfigService,
 ): Promise<boolean> {
-  const metaConfig = await configService.get(
-    `${strategyId}.meta`,
-    strategyMetaConfigV1,
-    STRATEGY_META_CONFIG_VERSION,
-  );
+  const metaConfig = await configService.get({ id: `${strategyId}.meta`, config: strategyMetaConfig });
 
   // Default: credential=true (fresh installs), others=false (require explicit config)
   return metaConfig?.enabled ?? strategyId === "credential";
@@ -136,33 +242,20 @@ async function setStrategyEnabled(
   enabled: boolean,
   configService: ConfigService,
 ): Promise<void> {
-  await configService.set(
-    `${strategyId}.meta`,
-    strategyMetaConfigV1,
-    STRATEGY_META_CONFIG_VERSION,
-    { enabled },
-  );
+  await configService.set({ id: `${strategyId}.meta`, config: strategyMetaConfig, data: { enabled } });
 }
 
 /**
  * Check if platform-wide registration is currently allowed.
  *
- * @param configService - The ConfigService instance
+ * @param settings - The auth plugin's settings service
  * @returns true if registration is allowed, false otherwise
  */
 async function isRegistrationAllowed(
-  configService: ConfigService,
+  settings: SettingsService,
 ): Promise<boolean> {
-  const config = await configService.get(
-    PLATFORM_REGISTRATION_CONFIG_ID,
-    platformRegistrationConfigV1,
-    PLATFORM_REGISTRATION_CONFIG_VERSION,
-  );
-  return config?.allowRegistration ?? true;
-}
-
-export interface AuthStrategyInfo {
-  id: string;
+  const { allowRegistration } = await settings.get(registrationSettings);
+  return allowRegistration;
 }
 
 /**
@@ -217,11 +310,10 @@ async function assertTeamManagementAccess({
   // Services are trusted via middleware
   if (user?.type === "service") return;
 
-  const hasGlobalManage =
-    user?.accessRules?.includes("*") ||
-    user?.accessRules?.includes(
-      qualifyAccessRuleId(pluginMetadata, authAccess.teams.manage),
-    );
+  const hasGlobalManage = isRuleGranted({
+    granted: user?.accessRules ?? [],
+    rule: authAccess.teams.manage.qualifiedId,
+  });
 
   if (hasGlobalManage) return; // Global manage allows all teams
 
@@ -265,6 +357,15 @@ const DEFAULT_LOGGER = {
   debug: () => {},
 };
 
+/** `user.email` equals `email`, ignoring case (matches `user_email_lower_uidx`). */
+function emailEqualsIgnoringCase(email: string) {
+  return sql`lower(${schema.user.email}) = lower(${email})`;
+}
+
+function linkFlowTokenOf(headers: Headers | undefined): string | undefined {
+  return readLinkFlowToken({ cookieHeader: headers?.get("cookie") });
+}
+
 export const createAuthRouter = (
   internalDb: SafeDatabase<typeof schema>,
   strategyRegistry: { getStrategies: () => AuthStrategy<unknown>[] },
@@ -274,15 +375,22 @@ export const createAuthRouter = (
     getAccessRules: () => {
       id: string;
       description?: string;
-      isDefault?: boolean;
       isPublic?: boolean;
       /** Whether an anonymous caller can actually use this rule (a public RPC requires it). */
       anonymousUsable?: boolean;
     }[];
+    /**
+     * The capability registry (identical on every pod for one version). Presets
+     * and capability-based roles resolve their rules against it. Optional in
+     * tests (defaults to an empty registry).
+     */
+    getCapabilities?: () => readonly CapabilityDefinition[];
     /** Team-scopable resource kinds for the teams admin UI (optional in tests). */
     getResourceKinds?: () => {
       resourceType: string;
       label: string;
+      /** Plural of `label` ("Health checks"). */
+      labelPlural: string;
       pluginId: string;
       createCapable: boolean;
     }[];
@@ -301,6 +409,11 @@ export const createAuthRouter = (
    */
   resourceResolverRegistry?: {
     get(resourceType: string): ResourceResolver | undefined;
+    /**
+     * Team access inheritance (child type -> parent system), contributed by the
+     * domain plugins. Absent in tests that only exercise direct grants.
+     */
+    inheritance?: ResourceInheritanceRegistry;
   },
   /**
    * Shared auth read-path cache. Defaults to a no-op cache (uncached, no-op
@@ -319,36 +432,56 @@ export const createAuthRouter = (
     ) => Promise<string | undefined>;
     /** Session store; defaults to the real one on `internalDb`. */
     accountSessions?: AccountSessionService;
+    /** Personal access token store; defaults to the real one on `internalDb`. */
+    patStore?: PersonalAccessTokenStore;
+    /** Role reads; defaults to the real one on `internalDb` (a test seam). */
+    roleRepository?: RoleRepository;
+    /**
+     * Looks up a procedure of any plugin contract (for `explainAccess` on a
+     * procedure). Absent in tests that do not explain procedures.
+     */
+    resolveProcedure?: ProcedureResolver;
+    /**
+     * "Send me a code" on the waiting page (account linking case (d)).
+     * Absent in tests that do not exercise it; its procedures then fail.
+     */
+    linkByCode?: LinkByCodeService;
   } = {},
 ) => {
+  // Typed reads of the auth plugin's `defineSettings` rows (registration, MCP).
+  const settings = createSettingsService({ config: configService });
   const accountSessions =
     sessionDeps.accountSessions ??
     createAccountSessionService({ db: internalDb });
   const resolveCurrentSessionId =
     sessionDeps.resolveCurrentSessionId ?? noCurrentSession;
+  const patStore =
+    sessionDeps.patStore ??
+    createPersonalAccessTokenStore({ db: internalDb });
   // The single sanctioned writer of role / role_access_rule / user_role. Every
   // mutation of those tables MUST go through this store so the write and its
   // shared-cache invalidation can never drift apart (enforced by the
   // `no-direct-role-membership-writes` lint rule).
   const roleMembershipStore = new RoleMembershipStore(internalDb, authCache);
 
+  const getCapabilities = (): readonly CapabilityDefinition[] =>
+    (accessRuleRegistry.getCapabilities ?? EMPTY_CAPABILITY_REGISTRY)();
+  const roleRepository =
+    sessionDeps.roleRepository ?? createRoleRepository({ db: internalDb });
+
   /**
    * Effective access rules granted by a set of roles (the admin role grants
-   * `*`). Used by the delegation guard (a caller may only hand out rules they
-   * hold themselves).
+   * `*`; presets and capability-based roles resolve against the capability
+   * registry). Used by the delegation guard (a caller may only hand out rules
+   * they hold themselves).
    */
   const resolveRoleRules = async (roleIds: readonly string[]) => {
-    const rules = new Set<string>();
-    if (roleIds.includes(ADMIN_ROLE_ID)) rules.add("*");
-    const nonAdminRoleIds = roleIds.filter((r) => r !== ADMIN_ROLE_ID);
-    if (nonAdminRoleIds.length > 0) {
-      const rows = await internalDb
-        .select({ accessRuleId: schema.roleAccessRule.accessRuleId })
-        .from(schema.roleAccessRule)
-        .where(inArray(schema.roleAccessRule.roleId, nonAdminRoleIds));
-      for (const row of rows) rules.add(row.accessRuleId);
-    }
-    return [...rules];
+    const rulesByRole = await loadEffectiveRoleRules({
+      runner: internalDb,
+      roleIds,
+      registry: getCapabilities(),
+    });
+    return [...new Set([...rulesByRole.values()].flat())];
   };
 
   // Public endpoint for enabled strategies (no authentication required)
@@ -360,25 +493,15 @@ export const createAuthRouter = (
         // Get enabled state from meta config
         const enabled = await getStrategyEnabled(strategy.id, configService);
 
-        // Determine strategy type (backward compatibility)
-        let type: "credential" | "social" | "ldap" | "saml" = "social";
-        if (strategy.id === "credential") {
-          type = "credential";
-        } else if (strategy.clientFlow?.type === "form") {
-          type = "ldap"; // Map generic 'form' to 'ldap' for frontend compat
-        } else if (strategy.clientFlow?.type === "redirect") {
-          type = "saml"; // Map generic 'redirect' to 'saml' for frontend compat
-        }
-
         return {
           id: strategy.id,
           displayName: strategy.displayName,
           description: strategy.description,
-          type,
           enabled,
           icon: strategy.icon,
           requiresManualRegistration: strategy.requiresManualRegistration,
           clientFlow: strategy.clientFlow,
+          supportsConnect: strategySupportsConnect(strategy),
         };
       }),
     );
@@ -392,14 +515,21 @@ export const createAuthRouter = (
   // built from, so the format matches and the frontend's access checks behave
   // identically for guests and users.
   const loadAnonymousAccessRules = async (): Promise<string[]> => {
-    const rolePerms = await internalDb
-      .select()
-      .from(schema.roleAccessRule)
-      .where(eq(schema.roleAccessRule.roleId, ANONYMOUS_ROLE_ID));
-    return rolePerms.map((rp) => rp.accessRuleId);
+    const rules = await resolveRoleRules([ANONYMOUS_ROLE_ID]);
+    return rules.toSorted();
   };
 
-  const accessRulesHandler = os.accessRules.handler(async ({ context }) => {
+  /** Whether the user is a manager of at least one team (`team_manager` row). */
+  const userManagesAnyTeam = async (userId: string): Promise<boolean> => {
+    const [managerRow] = await internalDb
+      .select({ teamId: schema.teamManager.teamId })
+      .from(schema.teamManager)
+      .where(eq(schema.teamManager.userId, userId))
+      .limit(1);
+    return !!managerRow;
+  };
+
+  const accessRulesHandler = os.getMyAccessRules.handler(async ({ context }) => {
     const user = context.user;
     // Anonymous callers get the anonymous role's effective rules (NOT empty), so
     // the UI can gate on what a guest may actually do.
@@ -407,29 +537,22 @@ export const createAuthRouter = (
       return {
         accessRules: await loadAnonymousAccessRules(),
         isInAnyTeam: false,
+        managesAnyTeam: false,
       };
     }
-    // `isInAnyTeam` lets the frontend show the Teams page/nav to a team-scoped
-    // user who holds no global rule. It must count MANAGER-only teams too
-    // (managers are not necessarily members), so `user.teamIds` - which is
-    // membership-only - is not sufficient on its own: fall back to a manager
-    // lookup only when the user is a member of no team (the cheap common case
-    // short-circuits without the extra query).
-    let isInAnyTeam = (user.teamIds?.length ?? 0) > 0;
-    if (!isInAnyTeam) {
-      const [managerRow] = await internalDb
-        .select({ teamId: schema.teamManager.teamId })
-        .from(schema.teamManager)
-        .where(eq(schema.teamManager.userId, user.id))
-        .limit(1);
-      isInAnyTeam = !!managerRow;
-    }
-    return { accessRules: user.accessRules || [], isInAnyTeam };
+    // `managesAnyTeam` reveals the Teams and access settings page to a team
+    // manager who holds no global rule (a plain member can only read their
+    // teams, so they get no settings page). `isInAnyTeam` counts members AND
+    // managers (managers are not necessarily members, and `user.teamIds` is
+    // membership-only).
+    const managesAnyTeam = await userManagesAnyTeam(user.id);
+    const isInAnyTeam = managesAnyTeam || (user.teamIds?.length ?? 0) > 0;
+    return { accessRules: user.accessRules || [], isInAnyTeam, managesAnyTeam };
   });
 
   const getUsers = os.getUsers.handler(async ({ input }) => {
     const q = input?.query?.trim();
-    const pattern = q ? `%${q}%` : undefined;
+    const pattern = q ? containsPattern(q) : undefined;
     const baseQuery = internalDb.select().from(schema.user);
     const filtered = pattern
       ? baseQuery.where(
@@ -473,11 +596,10 @@ export const createAuthRouter = (
     if (user?.type === "service") {
       // Trusted S2S caller; no directory restriction.
     } else {
-      const hasGlobalManage =
-        user?.accessRules?.includes("*") ||
-        user?.accessRules?.includes(
-          qualifyAccessRuleId(pluginMetadata, authAccess.teams.manage),
-        );
+      const hasGlobalManage = isRuleGranted({
+        granted: user?.accessRules ?? [],
+        rule: authAccess.teams.manage.qualifiedId,
+      });
       if (!hasGlobalManage) {
         let managesAnyTeam = false;
         if (isRealUser(user)) {
@@ -499,7 +621,7 @@ export const createAuthRouter = (
 
     const q = input.query.trim();
     if (q.length === 0) return [];
-    const pattern = `%${q}%`;
+    const pattern = containsPattern(q);
     const rows = await internalDb
       .select({
         id: schema.user.id,
@@ -514,7 +636,7 @@ export const createAuthRouter = (
     return rows;
   });
 
-  const deleteUser = os.deleteUser.handler(async ({ input: id, context }) => {
+  const deleteUser = os.deleteUser.handler(async ({ input: { id }, context }) => {
     // Check if user has admin role - prevent deletion to avoid lockout
     const userRoles = await internalDb
       .select({ roleId: schema.userRole.roleId })
@@ -549,243 +671,240 @@ export const createAuthRouter = (
     });
 
     // Emit hook for cross-plugin cleanup (notifications, theme preferences, etc.)
-    await context.emitHook(authHooks.userDeleted, { userId: id });
+    await context.emitHook(coreHooks.userDeleted, { userId: id });
   });
 
   const getRoles = os.getRoles.handler(async () => {
-    const roles = await internalDb.select().from(schema.role);
-    const roleAccessRules = await internalDb
-      .select()
-      .from(schema.roleAccessRule);
-
-    return roles.map((role) => ({
-      id: role.id,
-      name: role.name,
-      description: role.description,
-      accessRules: roleAccessRules
-        .filter((rp) => rp.roleId === role.id)
-        .map((rp) => rp.accessRuleId),
-      isSystem: role.isSystem || false,
-      // Anonymous role cannot be assigned to users - it's for unauthenticated access
-      isAssignable: role.id !== ANONYMOUS_ROLE_ID,
-    }));
+    const records = await roleRepository.listRoles();
+    const registry = getCapabilities();
+    const allRuleIds = accessRuleRegistry.getAccessRules().map((rule) => rule.id);
+    return records.map((record) =>
+      describeRole({ record, registry, allRuleIds }),
+    );
   });
+
+  const getCapabilitiesHandler = os.getCapabilities.handler(async () =>
+    buildCapabilityCatalog({ registry: getCapabilities() }),
+  );
+
+  const previewRoleChange = os.previewRoleChange.handler(async ({ input }) =>
+    previewRoleChangeFor({
+      input,
+      repository: roleRepository,
+      registry: getCapabilities(),
+      accessRules: accessRuleRegistry.getAccessRules(),
+    }),
+  );
 
   const getAccessRules = os.getAccessRules.handler(async () => {
     // Return only currently active access rules (registered by loaded plugins)
     return accessRuleRegistry.getAccessRules();
   });
 
-  const createRole = os.createRole.handler(async ({ input, context }) => {
-    const { name, description, accessRules: inputAccessRules } = input;
+  /**
+   * Keep the "admin removed this public default" markers in step with what the
+   * Anonymous role holds: a public default it no longer grants is marked
+   * disabled (so the boot sync does not re-add it), one it holds again is
+   * unmarked.
+   */
+  const syncPublicDefaultMarkers = async ({
+    effectiveRules,
+  }: {
+    effectiveRules: readonly string[];
+  }): Promise<void> => {
+    const held = new Set(effectiveRules);
+    const publicDefaultIds = accessRuleRegistry
+      .getAccessRules()
+      .filter((rule) => rule.isPublic)
+      .map((rule) => rule.id);
+    for (const ruleId of publicDefaultIds.filter((id) => !held.has(id))) {
+      await internalDb
+        .insert(schema.disabledPublicDefaultAccessRule)
+        .values({ accessRuleId: ruleId, disabledAt: new Date() })
+        .onConflictDoNothing();
+    }
+    for (const ruleId of publicDefaultIds.filter((id) => held.has(id))) {
+      await internalDb
+        .delete(schema.disabledPublicDefaultAccessRule)
+        .where(eq(schema.disabledPublicDefaultAccessRule.accessRuleId, ruleId));
+    }
+  };
 
-    // Generate UUID for new role
-    const id = crypto.randomUUID();
-
-    // Get active access rules to filter input
-    const activeAccessRules = new Set(
-      accessRuleRegistry.getAccessRules().map((p) => p.id),
-    );
-
-    // Filter to only include active access rules
-    const validAccessRules = inputAccessRules.filter((p) =>
-      activeAccessRules.has(p),
-    );
-
-    // Delegation guard: a role manager cannot mint a role carrying rules they
-    // do not hold themselves (no privilege escalation).
-    assertCallerHoldsRules({
-      caller: context.user,
-      rules: validAccessRules,
-      action: "create a role with these access rules",
+  const createRoleFromDraft = async ({
+    name,
+    description,
+    draft,
+    caller,
+  }: {
+    name: string;
+    description?: string;
+    draft: RoleDefinitionDraft;
+    caller: AuthUser | undefined;
+  }): Promise<string> => {
+    const registry = getCapabilities();
+    assertValidDraft({
+      issues: validateDefinitionDraft({
+        kind: "custom",
+        draft,
+        registry,
+        accessRules: accessRuleRegistry.getAccessRules(),
+        existingExtraRules: [],
+      }),
     });
-
+    // Escalation guard: a role manager cannot mint a role carrying access they
+    // do not hold themselves.
+    assertCallerMayGrant({
+      caller,
+      before: { basePreset: "none", added: [], removed: [], extraRules: [] },
+      after: draft,
+      registry,
+    });
+    const id = crypto.randomUUID();
     // The store owns the write (+ any cache invalidation). A brand-new role
     // cannot be cached yet, so createRole needs no invalidation.
     await roleMembershipStore.createRole({
       id,
       name,
       description: description || undefined,
-      accessRuleIds: validAccessRules,
+      definition: toDefinitionWrite({ draft, registry }),
     });
-  });
+    return id;
+  };
 
-  const updateRole = os.updateRole.handler(async ({ input, context }) => {
-    const { id, name, description, accessRules: inputAccessRules } = input;
-
-    // Track if user has this role (for access elevation prevention). A platform
-    // admin (wildcard `*`) is exempt: they already hold every access rule, so
-    // editing a role they belong to cannot elevate them - and blocking it would
-    // lock them out of configuring roles they were automatically added to.
-    const userRoles = isRealUser(context.user) ? context.user.roles || [] : [];
-    const isWildcardAdmin =
-      isRealUser(context.user) &&
-      (context.user.accessRules || []).includes("*");
-    const isUserOwnRole = userRoles.includes(id) && !isWildcardAdmin;
-
-    // Check if role exists
-    const existingRole = await internalDb
-      .select()
-      .from(schema.role)
-      .where(eq(schema.role.id, id));
-
-    if (existingRole.length === 0) {
-      throw new ORPCError("NOT_FOUND", {
-        message: `Role ${id} not found`,
+  /**
+   * Update a custom (or the Anonymous) role. `draft` undefined leaves the
+   * definition untouched (name/description only).
+   */
+  const updateRoleFromDraft = async ({
+    id,
+    name,
+    description,
+    nextDraft,
+    caller,
+  }: {
+    id: string;
+    name?: string;
+    description?: string;
+    /** Computes the new definition from the stored one (omitted = unchanged). */
+    nextDraft: (current: RoleDefinitionDraft) => RoleDefinitionDraft | undefined;
+    caller: AuthUser | undefined;
+  }): Promise<void> => {
+    const record = await roleRepository.getRole({ roleId: id });
+    if (!record) {
+      throw notFound("Role", { id: id });
+    }
+    const kind = roleKindOf({ roleId: id });
+    if (kind === "preset") {
+      // Presets are built in: contents are computed live from the registry.
+      // Name and description stay as they are too.
+      throw new ORPCError("FORBIDDEN", {
+        message:
+          "Preset roles (Admin, Viewer, Responder, Editor) are built in and cannot be changed. Create a custom role that starts from the preset.",
       });
     }
 
-    const isUsersRole = id === USERS_ROLE_ID;
-    const isAdminRole = id === ADMIN_ROLE_ID;
+    const registry = getCapabilities();
+    const current = draftOfRecord({ record });
+    const requested = nextDraft(current);
+    let definition: ReturnType<typeof toDefinitionWrite> | undefined;
+    let effectiveAfter: string[] | undefined;
 
-    // System roles can have name/description edited, but not deleted
-    // Admin role: access rules cannot be changed (wildcard access)
-    // Users role: access rules can be changed with default tracking
-    // User's own role: access rules cannot be changed (prevent access elevation)
-
-    // Get active access rules to filter input
-    const activeAccessRules = new Set(
-      accessRuleRegistry.getAccessRules().map((p) => p.id),
-    );
-
-    // Filter to only include active access rules
-    const validAccessRules = inputAccessRules.filter((p) =>
-      activeAccessRules.has(p),
-    );
-
-    // Track disabled authenticated default access rules for "users" role
-    if (isUsersRole && !isUserOwnRole) {
-      const allPerms = accessRuleRegistry.getAccessRules();
-      const defaultPermIds = allPerms
-        .filter((p) => p.isDefault)
-        .map((p) => p.id);
-
-      // Find authenticated default access rules that are being removed
-      const removedDefaults = defaultPermIds.filter(
-        (defId) => !validAccessRules.includes(defId),
-      );
-
-      // Insert into disabled_default_access_rule table
-      for (const permId of removedDefaults) {
-        await internalDb
-          .insert(schema.disabledDefaultAccessRule)
-          .values({
-            accessRuleId: permId,
-            disabledAt: new Date(),
-          })
-          .onConflictDoNothing();
-      }
-
-      // Remove from disabled table if being re-added
-      const readdedDefaults = validAccessRules.filter((p) =>
-        defaultPermIds.includes(p),
-      );
-      for (const permId of readdedDefaults) {
-        await internalDb
-          .delete(schema.disabledDefaultAccessRule)
-          .where(eq(schema.disabledDefaultAccessRule.accessRuleId, permId));
-      }
-    }
-
-    // Track disabled public default access rules for "anonymous" role
-    const isAnonymousRole = id === ANONYMOUS_ROLE_ID;
-    if (isAnonymousRole) {
-      const allPerms = accessRuleRegistry.getAccessRules();
-
-      // GUARDRAIL: refuse to ADD an access rule to the anonymous role that no
-      // `public` endpoint uses. The auth middleware rejects unauthenticated
-      // callers BEFORE checking access rules, so such a grant is inert and
-      // misleading (the admin would think anonymous users gained a capability
-      // they cannot actually use). Only NEWLY-added inert rules are blocked;
-      // anything already on the role is left untouched so this can never wedge
-      // an existing configuration.
-      const usableIds = new Set(
-        allPerms.filter((p) => p.anonymousUsable).map((p) => p.id),
-      );
-      const currentAnonRows = await internalDb
-        .select()
-        .from(schema.roleAccessRule)
-        .where(eq(schema.roleAccessRule.roleId, ANONYMOUS_ROLE_ID));
-      const currentAnonRules = new Set(
-        currentAnonRows.map((r) => r.accessRuleId),
-      );
-      const inertAdditions = validAccessRules.filter(
-        (p) => !usableIds.has(p) && !currentAnonRules.has(p),
-      );
-      if (inertAdditions.length > 0) {
-        throw new ORPCError("BAD_REQUEST", {
-          message:
-            "These access rules cannot be granted to the anonymous role - no " +
-            "public endpoint uses them, so only authenticated callers could " +
-            `ever exercise them: ${inertAdditions.join(", ")}`,
+    if (requested) {
+      const changed =
+        JSON.stringify(toDefinitionWrite({ draft: requested, registry })) !==
+        JSON.stringify(toDefinitionWrite({ draft: current, registry }));
+      if (changed && callerHoldsRoleWithoutWildcard({ caller, roleId: id })) {
+        // Prevent self-elevation: a non-admin cannot change a role they hold.
+        throw new ORPCError("FORBIDDEN", {
+          message: "You cannot change the access of a role you currently have.",
+        });
+      } else if (changed) {
+        assertValidDraft({
+          issues: validateDefinitionDraft({
+            kind: kind === "anonymous" ? "anonymous" : "custom",
+            draft: requested,
+            registry,
+            accessRules: accessRuleRegistry.getAccessRules(),
+            existingExtraRules: current.extraRules,
+          }),
+        });
+        // Delegation guard: a non-`*` role manager may only ADD access they
+        // hold themselves. Access already on the role is left alone (so
+        // renaming a role, or removing access, keeps working for delegates).
+        assertCallerMayGrant({
+          caller,
+          before: current,
+          after: requested,
+          registry,
+        });
+        definition = toDefinitionWrite({ draft: requested, registry });
+        effectiveAfter = rulesOfDraft({
+          draft: requested,
+          registry,
         });
       }
-
-      const publicDefaultPermIds = allPerms
-        .filter((p) => p.isPublic)
-        .map((p) => p.id);
-
-      // Find public default access rules that are being removed
-      const removedPublicDefaults = publicDefaultPermIds.filter(
-        (defId) => !validAccessRules.includes(defId),
-      );
-
-      // Insert into disabled_public_default_access_rule table
-      for (const permId of removedPublicDefaults) {
-        await internalDb
-          .insert(schema.disabledPublicDefaultAccessRule)
-          .values({
-            accessRuleId: permId,
-            disabledAt: new Date(),
-          })
-          .onConflictDoNothing();
-      }
-
-      // Remove from disabled table if being re-added
-      const readdedPublicDefaults = validAccessRules.filter((p) =>
-        publicDefaultPermIds.includes(p),
-      );
-      for (const permId of readdedPublicDefaults) {
-        await internalDb
-          .delete(schema.disabledPublicDefaultAccessRule)
-          .where(
-            eq(schema.disabledPublicDefaultAccessRule.accessRuleId, permId),
-          );
-      }
     }
 
-    // Delegation guard: a non-`*` role manager may only ADD rules they hold
-    // themselves. Rules already on the role are left alone (so editing a role's
-    // name/description, or removing rules, keeps working for delegates).
-    const willReplaceRules = !(isAdminRole || isUserOwnRole);
-    if (willReplaceRules && !isWildcardOrService(context.user)) {
-      const currentRows = await internalDb
-        .select({ accessRuleId: schema.roleAccessRule.accessRuleId })
-        .from(schema.roleAccessRule)
-        .where(eq(schema.roleAccessRule.roleId, id));
-      const current = new Set(currentRows.map((r) => r.accessRuleId));
-      assertCallerHoldsRules({
-        caller: context.user,
-        rules: validAccessRules.filter((rule) => !current.has(rule)),
-        action: "add these access rules to the role",
-      });
+    if (kind === "anonymous" && effectiveAfter) {
+      await syncPublicDefaultMarkers({ effectiveRules: effectiveAfter });
     }
 
     // Persist via the store, which owns the write + shared-cache invalidation
-    // (including the separate anonymous-role entry). Access rules are left
-    // untouched for the admin role (wildcard) and the caller's own role
-    // (prevents self-elevation); passing `undefined` skips the rule replace AND
-    // its invalidation, matching the previous early-return.
+    // (including the separate anonymous-role entry).
     await roleMembershipStore.updateRole({
       roleId: id,
       name,
       description,
-      replaceAccessRuleIds:
-        isAdminRole || isUserOwnRole ? undefined : validAccessRules,
+      definition,
     });
-  });
+  };
 
-  const deleteRole = os.deleteRole.handler(async ({ input: id, context }) => {
+  const createCustomRole = os.createCustomRole.handler(
+    async ({ input, context }) => {
+      const id = await createRoleFromDraft({
+        name: input.name,
+        description: input.description,
+        draft: {
+          basePreset: input.basePreset,
+          added: input.addedCapabilities,
+          removed: input.removedCapabilities,
+          extraRules: input.extraRules,
+        },
+        caller: context.user,
+      });
+      return { id };
+    },
+  );
+
+  const updateCustomRole = os.updateCustomRole.handler(
+    async ({ input, context }) => {
+      const touchesDefinition =
+        input.basePreset !== undefined ||
+        input.addedCapabilities !== undefined ||
+        input.removedCapabilities !== undefined ||
+        input.extraRules !== undefined;
+      await updateRoleFromDraft({
+        id: input.id,
+        name: input.name,
+        description: input.description,
+        caller: context.user,
+        nextDraft: (current) =>
+          touchesDefinition
+            ? mergeDraft({
+                current,
+                input: {
+                  basePreset: input.basePreset,
+                  addedCapabilities: input.addedCapabilities,
+                  removedCapabilities: input.removedCapabilities,
+                  extraRules: input.extraRules,
+                },
+              })
+            : undefined,
+      });
+    },
+  );
+
+  const deleteRole = os.deleteRole.handler(async ({ input: { id }, context }) => {
     // Security check: prevent users from deleting their own roles (access
     // elevation / self-lockout). A platform admin (wildcard `*`) is exempt -
     // they hold every rule regardless of role membership, and blocking this
@@ -808,9 +927,7 @@ export const createAuthRouter = (
       .where(eq(schema.role.id, id));
 
     if (existingRole.length === 0) {
-      throw new ORPCError("NOT_FOUND", {
-        message: `Role ${id} not found`,
-      });
+      throw notFound("Role", { id: id });
     }
 
     if (existingRole[0].isSystem) {
@@ -867,6 +984,22 @@ export const createAuthRouter = (
         });
       }
 
+      // Lockout protection: demoting the LAST administrator would leave the
+      // platform without anyone who can manage it.
+      if (!roles.includes(ADMIN_ROLE_ID)) {
+        const adminRows = await internalDb
+          .select({ userId: schema.userRole.userId })
+          .from(schema.userRole)
+          .where(eq(schema.userRole.roleId, ADMIN_ROLE_ID));
+        const adminIds = adminRows.map((row) => row.userId);
+        if (adminIds.includes(userId) && adminIds.length === 1) {
+          throw new ORPCError("FORBIDDEN", {
+            message:
+              "Cannot remove the admin role from the last administrator. Make another user an administrator first.",
+          });
+        }
+      }
+
       // The store replaces the user's roles and busts the cached user -> roles
       // entry.
       await roleMembershipStore.setUserRoles({ userId, roleIds: roles });
@@ -879,12 +1012,7 @@ export const createAuthRouter = (
     return Promise.all(
       registeredStrategies.map(async (strategy) => {
         // Get redacted config from ConfigService
-        const config = await configService.getRedacted(
-          strategy.id,
-          strategy.configSchema,
-          strategy.configVersion,
-          strategy.migrations,
-        );
+        const config = await configService.getRedacted({ id: strategy.id, config: authStrategyConfig({ strategy }) });
 
         // Convert Zod schema to JSON Schema with automatic secret metadata
         const jsonSchema = toJsonSchema(strategy.configSchema);
@@ -912,20 +1040,30 @@ export const createAuthRouter = (
     const strategy = strategyRegistry.getStrategies().find((s) => s.id === id);
 
     if (!strategy) {
-      throw new ORPCError("NOT_FOUND", {
-        message: `Strategy ${id} not found`,
+      throw notFound("Strategy", { id: id });
+    }
+
+    // Lockout guard: turning a strategy off must leave at least one platform
+    // admin with a connected account on a strategy that stays enabled.
+    if (!enabled && (await getStrategyEnabled(id, configService))) {
+      const enabledAfter = new Set<string>();
+      for (const s of strategyRegistry.getStrategies()) {
+        if (s.id !== id && (await getStrategyEnabled(s.id, configService))) {
+          enabledAfter.add(s.id);
+        }
+      }
+      const verdict = checkSignInLockout({
+        admins: await loadAdminSignInMethods(),
+        enabledStrategyIdsAfter: enabledAfter,
       });
+      if (!verdict.ok) {
+        throw new ORPCError("PRECONDITION_FAILED", { message: verdict.message });
+      }
     }
 
     // Save strategy configuration (if provided)
     if (config) {
-      await configService.set(
-        id,
-        strategy.configSchema,
-        strategy.configVersion,
-        config, // Just the config, no enabled mixed in
-        strategy.migrations,
-      );
+      await configService.set({ id: id, config: authStrategyConfig({ strategy }), data: config });
     }
 
     // Save enabled state separately in meta config
@@ -942,91 +1080,24 @@ export const createAuthRouter = (
     return { success: true };
   });
 
-  const getRegistrationSchema = os.getRegistrationSchema.handler(() => {
-    return toJsonSchema(platformRegistrationConfigV1);
-  });
-
   const getRegistrationStatus = os.getRegistrationStatus.handler(async () => {
-    const allowRegistration = await isRegistrationAllowed(configService);
+    const allowRegistration = await isRegistrationAllowed(settings);
     return { allowRegistration };
   });
 
-  const setRegistrationStatus = os.setRegistrationStatus.handler(
-    async ({ input }) => {
-      await configService.set(
-        PLATFORM_REGISTRATION_CONFIG_ID,
-        platformRegistrationConfigV1,
-        PLATFORM_REGISTRATION_CONFIG_VERSION,
-        { allowRegistration: input.allowRegistration },
-      );
-      // Trigger auth reload to apply new settings
-      await reloadAuthFn();
-      return { success: true };
-    },
-  );
-
-  const getMcpOAuthSettings = os.getMcpOAuthSettings.handler(async () => {
-    const cfg = await configService.get(
-      MCP_OAUTH_CONFIG_ID,
-      mcpOAuthConfigV1,
-      MCP_OAUTH_CONFIG_VERSION,
-    );
-    // Defaults mirror the schema (off by default).
-    return {
-      enabled: cfg?.enabled ?? false,
-      allowDynamicClientRegistration:
-        cfg?.allowDynamicClientRegistration ?? false,
-      dcrRateLimitMax: cfg?.dcrRateLimitMax ?? 5,
-      dcrRateLimitWindowSeconds: cfg?.dcrRateLimitWindowSeconds ?? 3600,
-      writeTools: cfg?.writeTools ?? DEFAULT_MCP_WRITE_TOOLS_POLICY,
-      accessTokenTtlSeconds:
-        cfg?.accessTokenTtlSeconds ??
-        OAUTH_TOKEN_TTL_BOUNDS.accessToken.default,
-      refreshTokenTtlSeconds:
-        cfg?.refreshTokenTtlSeconds ??
-        OAUTH_TOKEN_TTL_BOUNDS.refreshToken.default,
-    };
-  });
+  // `getRegistrationSettings` / `setRegistrationStatus` and
+  // `getMcpOAuthSettings` / `setMcpOAuthSettings` are served by the platform
+  // (`env.registerSettings`); the reads below are derived views of them.
 
   const getMcpWriteToolsPolicy = os.getMcpWriteToolsPolicy.handler(async () => {
-    const cfg = await configService.get(
-      MCP_OAUTH_CONFIG_ID,
-      mcpOAuthConfigV1,
-      MCP_OAUTH_CONFIG_VERSION,
-    );
-    return { writeTools: cfg?.writeTools ?? DEFAULT_MCP_WRITE_TOOLS_POLICY };
+    const { writeTools } = await settings.get(mcpOAuthSettings);
+    return { writeTools };
   });
 
   const getMcpConnectionInfo = os.getMcpConnectionInfo.handler(async () => {
-    const cfg = await configService.get(
-      MCP_OAUTH_CONFIG_ID,
-      mcpOAuthConfigV1,
-      MCP_OAUTH_CONFIG_VERSION,
-    );
-    return { enabled: cfg?.enabled ?? false };
+    const { enabled, writeTools } = await settings.get(mcpOAuthSettings);
+    return { enabled, writeToolsCeiling: writeTools };
   });
-
-  const setMcpOAuthSettings = os.setMcpOAuthSettings.handler(
-    async ({ input }) => {
-      await configService.set(
-        MCP_OAUTH_CONFIG_ID,
-        mcpOAuthConfigV1,
-        MCP_OAUTH_CONFIG_VERSION,
-        {
-          enabled: input.enabled,
-          allowDynamicClientRegistration: input.allowDynamicClientRegistration,
-          dcrRateLimitMax: input.dcrRateLimitMax,
-          dcrRateLimitWindowSeconds: input.dcrRateLimitWindowSeconds,
-          writeTools: input.writeTools,
-          accessTokenTtlSeconds: input.accessTokenTtlSeconds,
-          refreshTokenTtlSeconds: input.refreshTokenTtlSeconds,
-        },
-      );
-      // Enabling/disabling the plugins requires re-initializing better-auth.
-      await reloadAuthFn();
-      return { success: true };
-    },
-  );
 
   // ==========================================================================
   // ONBOARDING ENDPOINTS
@@ -1160,9 +1231,7 @@ export const createAuthRouter = (
         .limit(1);
 
       if (users.length === 0) {
-        throw new ORPCError("NOT_FOUND", {
-          message: "User not found",
-        });
+        throw notFound("User");
       }
 
       // Check if user has a credential account
@@ -1182,6 +1251,8 @@ export const createAuthRouter = (
         name: users[0].name,
         email: users[0].email,
         hasCredentialAccount: accounts.length > 0,
+        emailVerified: users[0].emailVerified,
+        emailIsPlaceholder: isPlaceholderEmail({ email: users[0].email }),
       };
     },
   );
@@ -1216,11 +1287,11 @@ export const createAuthRouter = (
           });
         }
 
-        // Check email uniqueness
+        // Check email uniqueness (regardless of case, like the unique index)
         const existingUsers = await internalDb
           .select({ id: schema.user.id })
           .from(schema.user)
-          .where(eq(schema.user.email, email))
+          .where(emailEqualsIgnoringCase(email))
           .limit(1);
 
         if (existingUsers.length > 0 && existingUsers[0].id !== user.id) {
@@ -1267,30 +1338,151 @@ export const createAuthRouter = (
     loadAnonymousAccessRules(),
   );
 
-  const filterUsersByAccessRule = os.filterUsersByAccessRule.handler(
-    async ({ input }) => {
-      const { userIds, accessRule } = input;
+  /**
+   * Role ids the 1.0 conversion replaced. The uncustomized "users" role is
+   * removed in favour of Viewer; a customized one is kept and replaces nothing.
+   */
+  const loadReplacedRoles = async (): Promise<
+    { fromRoleId: string; toRoleId: string }[]
+  > => {
+    const [marker] = await internalDb
+      .select({ key: schema.accessModelMigration.key })
+      .from(schema.accessModelMigration)
+      .where(eq(schema.accessModelMigration.key, ROLE_MODEL_CONVERSION_KEY))
+      .limit(1);
+    if (!marker) return [];
+    const stillExists = await roleRepository.getRole({
+      roleId: LEGACY_USERS_ROLE_ID,
+    });
+    return stillExists
+      ? []
+      : [{ fromRoleId: LEGACY_USERS_ROLE_ID, toRoleId: DEFAULT_ROLE_ID }];
+  };
 
+  const getReplacedRoles = os.getReplacedRoles.handler(async () =>
+    loadReplacedRoles(),
+  );
+
+  const listUserIdentityFacts = os.listUserIdentityFacts.handler(
+    async ({ input }) => {
+      const { providerId, userIds, afterId, limit } = input;
+      const conditions = [
+        ...(userIds ? [inArray(schema.user.id, userIds)] : []),
+        ...(afterId ? [sql`${schema.user.id} > ${afterId}`] : []),
+      ];
+      const rows = await internalDb
+        .select({
+          id: schema.user.id,
+          name: schema.user.name,
+          email: schema.user.email,
+          emailVerified: schema.user.emailVerified,
+        })
+        .from(schema.user)
+        .where(conditions.length > 0 ? and(...conditions) : undefined)
+        .orderBy(schema.user.id)
+        .limit(limit + 1);
+      const page = rows.slice(0, limit);
+      const accountIds = new Map<string, string>();
+      if (providerId && page.length > 0) {
+        const accounts = await internalDb
+          .select({
+            userId: schema.account.userId,
+            accountId: schema.account.accountId,
+          })
+          .from(schema.account)
+          .where(
+            and(
+              eq(schema.account.providerId, providerId),
+              inArray(
+                schema.account.userId,
+                page.map((row) => row.id),
+              ),
+            ),
+          );
+        for (const account of accounts) {
+          accountIds.set(account.userId, account.accountId);
+        }
+      }
+      return {
+        users: page.map((row) => {
+          const accountId = accountIds.get(row.id);
+          return {
+            ...row,
+            emailIsPlaceholder: isPlaceholderEmail({ email: row.email }),
+            ...(accountId === undefined ? {} : { accountId }),
+          };
+        }),
+        ...(rows.length > limit
+          ? { nextAfterId: page.at(-1)?.id }
+          : {}),
+      };
+    },
+  );
+
+  /**
+   * Which of `userIds` hold `accessRule` through their roles (team grants do
+   * not count). Shared by `filterUsersByAccessRule` and the team-manager vouch.
+   */
+  const usersHoldingRule = async ({
+    userIds,
+    accessRule,
+  }: {
+    userIds: string[];
+    accessRule: string;
+  }): Promise<string[]> => {
       if (userIds.length === 0) return [];
 
-      // Single efficient query: join user_role with role_access_rule
-      // and filter by both userIds AND the specific access rule
-      const usersWithAccess = await internalDb
-        .select({ userId: schema.userRole.userId })
+      // One query for the users' role ids, then the roles' effective rules
+      // (presets and capability-based roles resolve against the registry; the
+      // level implication applies exactly as in the RPC middleware).
+      const memberships = await internalDb
+        .select({
+          userId: schema.userRole.userId,
+          roleId: schema.userRole.roleId,
+        })
         .from(schema.userRole)
-        .innerJoin(
-          schema.roleAccessRule,
-          eq(schema.userRole.roleId, schema.roleAccessRule.roleId),
-        )
-        .where(
-          and(
-            inArray(schema.userRole.userId, userIds),
-            eq(schema.roleAccessRule.accessRuleId, accessRule),
-          ),
-        )
-        .groupBy(schema.userRole.userId);
+        .where(inArray(schema.userRole.userId, userIds));
+      const rulesByRole = await loadEffectiveRoleRules({
+        runner: internalDb,
+        roleIds: [...new Set(memberships.map((m) => m.roleId))],
+        registry: getCapabilities(),
+      });
+      const allowed = new Set<string>();
+      for (const membership of memberships) {
+        const granted = rulesByRole.get(membership.roleId) ?? [];
+        if (isRuleGranted({ granted, rule: accessRule })) {
+          allowed.add(membership.userId);
+        }
+      }
+      return [...allowed];
+  };
 
-      return usersWithAccess.map((row) => row.userId);
+  const filterUsersByAccessRule = os.filterUsersByAccessRule.handler(
+    async ({ input }) =>
+      usersHoldingRule({ userIds: input.userIds, accessRule: input.accessRule }),
+  );
+
+  const listUsersWithAccessRule = os.listUsersWithAccessRule.handler(
+    async ({ input }) => {
+      const roles = await internalDb.select({ id: schema.role.id }).from(schema.role);
+      const rulesByRole = await loadEffectiveRoleRules({
+        runner: internalDb,
+        roleIds: roles.map((role) => role.id),
+        registry: getCapabilities(),
+      });
+      const grantingRoles = roles
+        .map((role) => role.id)
+        .filter((roleId) =>
+          isRuleGranted({ granted: rulesByRole.get(roleId) ?? [], rule: input.accessRule }),
+        );
+      if (grantingRoles.length === 0) return [];
+      const rows = await internalDb
+        .selectDistinct({ userId: schema.userRole.userId })
+        .from(schema.userRole)
+        .where(inArray(schema.userRole.roleId, grantingRoles))
+        .orderBy(schema.userRole.userId)
+        .limit(input.limit);
+      return rows.map((row) => row.userId);
     },
   );
 
@@ -1316,7 +1508,7 @@ export const createAuthRouter = (
     const users = await internalDb
       .select({ id: schema.user.id })
       .from(schema.user)
-      .where(eq(schema.user.email, input.email))
+      .where(emailEqualsIgnoringCase(input.email))
       .limit(1);
 
     return users.length > 0 ? { id: users[0].id } : undefined;
@@ -1333,154 +1525,104 @@ export const createAuthRouter = (
         autoUpdateUser,
         syncRoles,
         managedRoleIds,
-        linkExistingAccountsByEmail,
+        linkIntent,
+        emailIsPlaceholder,
       } = input;
 
-      const issuer = legacyLocalAccountIssuer(providerId);
-
-      // 1. Is this external identity already bound to a user?
-      const [accountRow] = await internalDb
-        .select({ userId: schema.account.userId })
-        .from(schema.account)
-        .where(
-          and(
-            eq(schema.account.providerId, providerId),
-            eq(schema.account.accountId, accountId),
-          ),
-        )
-        .limit(1);
-
-      // 2. Otherwise: is there a user with the asserted e-mail, and has that
-      //    user signed in through this provider before?
-      let emailMatchUserId: string | undefined;
-      let emailMatchHasProviderAccount = false;
-      if (!accountRow) {
-        const [emailMatch] = await internalDb
-          .select({ id: schema.user.id })
-          .from(schema.user)
-          .where(eq(schema.user.email, email))
-          .limit(1);
-        emailMatchUserId = emailMatch?.id;
-        if (emailMatchUserId) {
-          const [providerAccount] = await internalDb
-            .select({ id: schema.account.id })
-            .from(schema.account)
-            .where(
-              and(
-                eq(schema.account.userId, emailMatchUserId),
-                eq(schema.account.providerId, providerId),
-              ),
-            )
-            .limit(1);
-          emailMatchHasProviderAccount = !!providerAccount;
-        }
-      }
-
-      const decision = decideExternalLogin({
-        accountOwnerUserId: accountRow?.userId,
-        emailMatchUserId,
-        emailMatchHasProviderAccount,
-        // Omitted by third-party strategies = historical behavior (link).
-        linkExistingAccountsByEmail: linkExistingAccountsByEmail ?? true,
+      // Account linking is decided in ONE place (account-linking-store +
+      // the pure decideExternalLogin): never by email alone.
+      const outcome = await applyExternalLogin({
+        db: internalDb,
+        providerId,
+        accountId,
+        email,
+        name,
+        password,
+        issuer: legacyLocalAccountIssuer(providerId),
+        linkIntent,
+        emailIsPlaceholder: emailIsPlaceholder ?? false,
+        isRegistrationAllowed: () => isRegistrationAllowed(settings),
       });
 
-      let userId: string;
-      let created = false;
-
-      if (decision.kind === "refuse-link") {
+      if (outcome.kind === "registration-disabled") {
+        throw new ORPCError("FORBIDDEN", {
+          message: "Registration is disabled. Please contact an administrator.",
+        });
+      }
+      if (outcome.kind === "link-request") {
         context.logger.warn(
-          `Refused to link ${providerId} login to existing user by email ` +
-            `(linkExistingAccountsByEmail is disabled): ${email}`,
+          `Refused to link ${providerId} sign-in to an existing user by email; link request ${outcome.requestId} (${outcome.status}).`,
         );
-        throw new ORPCError("FORBIDDEN", { message: REFUSE_LINK_MESSAGE });
+        // A pending request hands the browser a flow so the owner can
+        // approve with a code; a denied one stays a plain refusal.
+        if (outcome.linkFlowToken) {
+          return {
+            outcome: "link-pending" as const,
+            linkFlowToken: outcome.linkFlowToken,
+          };
+        }
+        throw new ORPCError("FORBIDDEN", {
+          message: LINK_REQUEST_PENDING_MESSAGE,
+        });
+      }
+      if (outcome.kind === "refused") {
+        throw new ORPCError("FORBIDDEN", {
+          message:
+            outcome.reason === "intent-invalid"
+              ? LINK_INTENT_INVALID_MESSAGE
+              : IDENTITY_OWNED_BY_OTHER_USER_MESSAGE,
+        });
       }
 
-      if (decision.kind === "create") {
-        // Check if registration is allowed before creating new user
-        const registrationAllowed = await isRegistrationAllowed(configService);
-        if (!registrationAllowed) {
-          throw new ORPCError("FORBIDDEN", {
-            message:
-              "Registration is disabled. Please contact an administrator.",
-          });
-        }
-
-        // Create new user and account in a transaction
-        userId = crypto.randomUUID();
-        const accountEntryId = crypto.randomUUID();
-        const now = new Date();
-
-        await internalDb.transaction(async (tx) => {
-          // Create user
-          await tx.insert(schema.user).values({
-            id: userId,
-            email,
-            name,
-            emailVerified: false,
-            createdAt: now,
-            updatedAt: now,
-          });
-
-          // Create account
-          await tx.insert(schema.account).values({
-            id: accountEntryId,
-            issuer,
-            accountId,
-            providerId,
-            userId,
-            password,
-            createdAt: now,
-            updatedAt: now,
-          });
-        });
-
+      const { userId, created, linked } = outcome;
+      await authCache.markSessionsRevoked(outcome.revokedSessionIds);
+      if (created) {
         context.logger.info(`Created new user from ${providerId}: ${email}`);
-        created = true;
-      } else {
-        userId = decision.userId;
-
-        if (decision.kind === "link-by-email") {
-          // Record the link so this identity resolves to the user directly
-          // next time (and keeps working if linking is later disabled).
-          const now = new Date();
-          await internalDb
-            .insert(schema.account)
-            .values({
-              id: crypto.randomUUID(),
-              issuer,
-              accountId,
-              providerId,
-              userId,
-              password,
-              createdAt: now,
-              updatedAt: now,
-            })
-            .onConflictDoNothing();
-          context.logger.info(
-            `Linked ${providerId} login to existing user by email: ${email}`,
-          );
-        }
-
-        if (autoUpdateUser) {
-          await internalDb
-            .update(schema.user)
-            .set({ name, updatedAt: new Date() })
-            .where(eq(schema.user.id, userId));
-        }
+      } else if (linked) {
+        context.logger.info(`Linked ${providerId} sign-in to user ${userId}`);
+      }
+      // A Connect only adds a sign-in method to the signed-in user: it never
+      // renames them and never applies the directory's group-to-role mapping
+      // (a Connect must not be a way to collect roles).
+      if (linkIntent) {
+        return { outcome: "signed-in" as const, userId, created, linked };
+      }
+      if (!created && autoUpdateUser) {
+        await internalDb
+          .update(schema.user)
+          .set({ name, updatedAt: new Date() })
+          .where(eq(schema.user.id, userId));
       }
 
       // Handle role sync if syncRoles is provided
       // Uses managedRoleIds to determine which roles are controlled by directory
       if (syncRoles) {
-        const syncRoleSet = new Set(syncRoles);
+        // A directory mapping that still names a role the conversion replaced
+        // (the old "users" role) means its replacement.
+        // Only a mapping that names the old role needs the lookup (this runs on
+        // every external login).
+        const namesLegacyRole = [
+          ...syncRoles,
+          ...(managedRoleIds ?? []),
+        ].includes(LEGACY_USERS_ROLE_ID);
+        const replacedRoles = namesLegacyRole ? await loadReplacedRoles() : [];
+        const replaced = new Map(
+          replacedRoles.map((r) => [r.fromRoleId, r.toRoleId]),
+        );
+        const remap = (ids: readonly string[]) => [
+          ...new Set(ids.map((id) => replaced.get(id) ?? id)),
+        ];
+        const syncRoleList = remap(syncRoles);
+        const managedList = managedRoleIds ? remap(managedRoleIds) : undefined;
+        const syncRoleSet = new Set(syncRoleList);
 
         // Validate which sync roles actually exist in the database
         const validSyncRoles =
-          syncRoles.length > 0
+          syncRoleList.length > 0
             ? await internalDb
                 .select({ id: schema.role.id })
                 .from(schema.role)
-                .where(inArray(schema.role.id, syncRoles))
+                .where(inArray(schema.role.id, syncRoleList))
             : [];
         const validSyncRoleIds = new Set(validSyncRoles.map((r) => r.id));
 
@@ -1499,15 +1641,15 @@ export const createAuthRouter = (
         // Remove roles that are managed but user no longer has in directory:
         // currently has + is managed + NOT in sync roles.
         const rolesToRemove =
-          managedRoleIds && managedRoleIds.length > 0
+          managedList && managedList.length > 0
             ? [...currentRoleIds].filter(
-                (id) => managedRoleIds.includes(id) && !syncRoleSet.has(id),
+                (id) => managedList.includes(id) && !syncRoleSet.has(id),
               )
             : [];
 
         if (rolesToAdd.length > 0) {
           context.logger.info(
-            `Added ${rolesToAdd.length} roles for external user: ${email}`,
+            `Added ${countLabel({ count: rolesToAdd.length, singular: "role" })} for external user: ${email}`,
           );
         }
         if (rolesToRemove.length > 0) {
@@ -1524,14 +1666,40 @@ export const createAuthRouter = (
           addRoleIds: rolesToAdd,
           removeRoleIds: rolesToRemove,
         });
+
+        // The directory just gave this user more authority: nothing done
+        // through a password an administrator chose for them may carry it
+        // (the takeover revokes it all; a no-op outside the bootstrap state).
+        if (rolesToAdd.length > 0) {
+          const takeover = await internalDb.transaction((tx) =>
+            takeOverBootstrapAccount({
+              runner: tx,
+              userId,
+              reason: "directory-roles-added",
+              keepAccount: { providerId, accountId },
+            }),
+          );
+          await authCache.markSessionsRevoked(takeover.revokedSessionIds);
+        }
       }
 
-      return { userId, created };
+      return { outcome: "signed-in" as const, userId, created, linked };
     },
   );
 
-  const createSession = os.createSession.handler(async ({ input }) => {
-    const { userId, ipAddress, userAgent } = input;
+  /**
+   * Mint a better-auth session for `userId` through the internal trusted-login
+   * bridge and return its cookies (one string per cookie).
+   */
+  const mintSession = async ({
+    userId,
+    ipAddress,
+    userAgent,
+  }: {
+    userId: string;
+    ipAddress: string | null | undefined;
+    userAgent: string | null | undefined;
+  }): Promise<{ sessionId: string; setCookies: string[] }> => {
     const auth = getBetterAuth();
 
     if (!auth) {
@@ -1608,7 +1776,351 @@ export const createAuthRouter = (
       sessionId: body.sessionId,
       setCookies,
     };
+  };
+
+  // A strategy binds a Connect to the browser that carries it: only a request
+  // with the live session that minted the intent gets the binding secret
+  // `upsertExternalUser` requires.
+  const bindLinkIntent = os.bindLinkIntent.handler(async ({ input }) => {
+    const requestSessionId = await resolveCurrentSessionId(
+      new Headers({ cookie: input.cookieHeader }),
+    );
+    const result = await bindLinkIntentRow({
+      runner: internalDb,
+      token: input.token,
+      providerId: input.providerId,
+      requestSessionId,
+    });
+    return result.kind === "bound"
+      ? { outcome: "bound" as const, binding: result.binding }
+      : { outcome: "refused" as const };
   });
+
+  const createSession = os.createSession.handler(async ({ input }) =>
+    mintSession({
+      userId: input.userId,
+      ipAddress: input.ipAddress,
+      userAgent: input.userAgent,
+    }),
+  );
+
+  // ==========================================================================
+  // ACCOUNT LINKING & EMAIL VERIFICATION
+  // ==========================================================================
+
+  /** Platform admins (Admin role holders) and the providers of their accounts. */
+  const loadAdminSignInMethods = async (): Promise<
+    Array<{ userId: string; providerIds: string[] }>
+  > => {
+    const rows = await internalDb
+      .select({
+        userId: schema.userRole.userId,
+        providerId: schema.account.providerId,
+      })
+      .from(schema.userRole)
+      .innerJoin(schema.account, eq(schema.account.userId, schema.userRole.userId))
+      .where(eq(schema.userRole.roleId, ADMIN_ROLE_ID));
+    const byUser = new Map<string, string[]>();
+    for (const row of rows) {
+      const list = byUser.get(row.userId) ?? [];
+      list.push(row.providerId);
+      byUser.set(row.userId, list);
+    }
+    return [...byUser].map(([userId, providerIds]) => ({ userId, providerIds }));
+  };
+
+  const listMySignInMethods = os.listMySignInMethods.handler(
+    async ({ context }) => {
+      const user = requireRealUser(context.user);
+      const rows = await internalDb
+        .select({
+          providerId: schema.account.providerId,
+          createdAt: schema.account.createdAt,
+        })
+        .from(schema.account)
+        .where(eq(schema.account.userId, user.id));
+      return {
+        methods: rows.map((r) => ({
+          providerId: r.providerId,
+          linkedAt: r.createdAt,
+        })),
+      };
+    },
+  );
+
+  const createLinkIntent = os.createLinkIntent.handler(
+    async ({ input, context }) => {
+      const user = requireRealUser(context.user);
+      const strategy = strategyRegistry
+        .getStrategies()
+        .find((s) => s.id === input.providerId);
+      if (!strategy || !strategySupportsConnect(strategy)) {
+        throw new ORPCError("BAD_REQUEST", {
+          message: "This sign-in method cannot be connected.",
+        });
+      }
+      if (!(await getStrategyEnabled(strategy.id, configService))) {
+        throw new ORPCError("BAD_REQUEST", {
+          message: "This sign-in method is not enabled.",
+        });
+      }
+      // A session of an account still on its administrator-set password may
+      // be whoever knew that password: it cannot attach an identity that
+      // would survive the real person's takeover.
+      if (await hasAdminSetPassword({ runner: internalDb, userId: user.id })) {
+        throw new ORPCError("FORBIDDEN", {
+          message: BOOTSTRAP_CONNECT_REFUSED_MESSAGE,
+        });
+      }
+      // Bound to the browser session that starts the Connect: a token or an
+      // API key cannot start one.
+      const sessionId = await resolveCurrentSessionId(context.requestHeaders);
+      if (!sessionId) {
+        throw new ORPCError("BAD_REQUEST", {
+          message: "Connecting a sign-in method needs a browser session.",
+        });
+      }
+      return createLinkIntentRow({
+        db: internalDb,
+        userId: user.id,
+        sessionId,
+        providerId: strategy.id,
+      });
+    },
+  );
+
+  /**
+   * Delegation guard for link approval and email vouching: whether the caller
+   * may let someone act as `userId` (see `mayActAsUser`).
+   */
+  const mayCallerActAsUser = async ({
+    caller,
+    userId,
+  }: {
+    caller: AuthUser | undefined;
+    userId: string;
+  }): Promise<boolean> => {
+    if (isWildcardOrService(caller)) return true;
+    if (!caller || caller.type === "service") return false;
+    const roleRows = await internalDb
+      .select({ roleId: schema.userRole.roleId })
+      .from(schema.userRole)
+      .where(eq(schema.userRole.userId, userId));
+    const targetRules = await resolveRoleRules(roleRows.map((r) => r.roleId));
+    const [targetTeams, callerTeams] = await Promise.all([
+      loadTeamAuthority({ userId }),
+      // An application holds no user team membership or management.
+      caller.type === "user"
+        ? loadTeamAuthority({ userId: caller.id })
+        : Promise.resolve(NO_TEAM_AUTHORITY),
+    ]);
+    return mayActAsUser({ caller, callerTeams, targetRules, targetTeams });
+  };
+
+  /** The teams a user is a member of and the teams they manage. */
+  async function loadTeamAuthority({
+    userId,
+  }: {
+    userId: string;
+  }): Promise<TeamAuthority> {
+    const [memberRows, managerRows] = await Promise.all([
+      internalDb
+        .select({ teamId: schema.userTeam.teamId })
+        .from(schema.userTeam)
+        .where(eq(schema.userTeam.userId, userId)),
+      internalDb
+        .select({ teamId: schema.teamManager.teamId })
+        .from(schema.teamManager)
+        .where(eq(schema.teamManager.userId, userId)),
+    ]);
+    return {
+      memberOf: memberRows.map((r) => r.teamId),
+      manages: managerRows.map((r) => r.teamId),
+    };
+  }
+
+  const markEmailVerified = os.markEmailVerified.handler(
+    async ({ input, context }) => {
+      const actor = requireRealUser(context.user);
+      const forbiddenUserIds = new Set<string>();
+      for (const userId of new Set(input.userIds)) {
+        if (!(await mayCallerActAsUser({ caller: context.user, userId }))) {
+          forbiddenUserIds.add(userId);
+        }
+      }
+      const results = await markEmailsVerified({
+        db: internalDb,
+        userIds: input.userIds,
+        actorId: actor.id,
+        forbiddenUserIds,
+      });
+      const verified = results.filter((r) => r.outcome === "verified");
+      if (verified.length > 0) {
+        context.logger.info(
+          `User ${actor.id} marked ${verified.length} email address(es) verified.`,
+        );
+      }
+      return { results };
+    },
+  );
+
+  const listAccountLinkRequests = os.listAccountLinkRequests.handler(
+    async ({ input }) => ({
+      requests: await listLinkRequests({
+        db: internalDb,
+        status: input?.status,
+        limit: input?.limit ?? 200,
+      }),
+    }),
+  );
+
+  const decideAccountLinkRequests = os.decideAccountLinkRequests.handler(
+    async ({ input, context }) => {
+      const actor = requireRealUser(context.user);
+      const results = await decideLinkRequests({
+        db: internalDb,
+        ids: input.ids,
+        decision: input.decision,
+        actorId: actor.id,
+        // Approving lets whoever controls the identity sign in as the target:
+        // a delegated user manager may not do that for a user with more
+        // access than they hold (an administrator).
+        mayApproveForTarget: (targetUserId) =>
+          mayCallerActAsUser({ caller: context.user, userId: targetUserId }),
+        onSessionsRevoked: (sessionIds) =>
+          authCache.markSessionsRevoked(sessionIds),
+      });
+      context.logger.info(
+        `User ${actor.id} decided ${results.length} link request(s): ${input.decision}.`,
+      );
+      return { results };
+    },
+  );
+
+  const getIdentityAuditLog = os.getIdentityAuditLog.handler(
+    async ({ input }) => ({
+      events: await listIdentityAuditEvents({
+        db: internalDb,
+        limit: input?.limit ?? 100,
+      }),
+    }),
+  );
+
+  const recordIdentityAuditEvent = os.recordIdentityAuditEvent.handler(
+    async ({ input }) => {
+      await recordIdentityAudit({
+        runner: internalDb,
+        actorId: input.actorId,
+        action: input.action,
+        targetUserId: input.targetUserId,
+        details: input.details,
+      });
+      return { recorded: true };
+    },
+  );
+
+  // Approve a link request yourself with a code. The browser flow is keyed by
+  // the HttpOnly link-flow cookie of the browser that made the sign-in.
+  const requireLinkByCode = (): LinkByCodeService => {
+    if (!sessionDeps.linkByCode) {
+      throw new ORPCError("INTERNAL_SERVER_ERROR", {
+        message: "Approving a sign-in with a code is not available.",
+      });
+    }
+    return sessionDeps.linkByCode;
+  };
+
+  const getPendingLinkByCode = os.getPendingLinkByCode.handler(
+    async ({ context }) =>
+      requireLinkByCode().getPending({
+        token: linkFlowTokenOf(context.requestHeaders),
+      }),
+  );
+
+  const sendLinkCode = os.sendLinkCode.handler(async ({ input, context }) => {
+    const result = await requireLinkByCode().sendCode({
+      token: linkFlowTokenOf(context.requestHeaders),
+      channelId: input.channelId,
+    });
+    if (!result.ok) {
+      context.logger.info(`Link code not sent: ${result.reason}.`);
+    }
+    return result;
+  });
+
+  const confirmLinkCode = os.confirmLinkCode.handler(
+    async ({ input, context }) => {
+      // Signing in sets cookies: refuse before consuming the code when this
+      // transport cannot carry them.
+      const responseHeaders = context.responseHeaders;
+      if (!responseHeaders) {
+        throw new ORPCError("BAD_REQUEST", {
+          message: "Entering a sign-in code needs a browser request.",
+        });
+      }
+      const result = await requireLinkByCode().confirm({
+        token: linkFlowTokenOf(context.requestHeaders),
+        code: input.code,
+      });
+      if (!result.ok) return result;
+      const headers = context.requestHeaders;
+      const { setCookies } = await mintSession({
+        userId: result.userId,
+        ipAddress: headers
+          ? resolveClientIp({
+              headers,
+              trustedProxyHops: trustedProxyHopsFromEnv(),
+            })
+          : undefined,
+        userAgent: headers?.get("user-agent"),
+      });
+      for (const cookie of setCookies) {
+        responseHeaders.append("set-cookie", cookie);
+      }
+      responseHeaders.append(
+        "set-cookie",
+        clearLinkFlowCookieHeader({
+          secure: isSecureBaseUrl({ baseUrl: process.env.BASE_URL }),
+        }),
+      );
+      context.logger.info(
+        `User ${result.userId} approved a link request with a code and signed in.`,
+      );
+      return { ok: true as const };
+    },
+  );
+
+  const getMyLinkRequest = os.getMyLinkRequest.handler(
+    async ({ input, context }) => {
+      const user = requireRealUser(context.user);
+      const request = await requireLinkByCode().getMyRequest({
+        userId: user.id,
+        requestId: input.requestId,
+      });
+      // Another account's request does not exist for this caller.
+      if (!request) throw new ORPCError("NOT_FOUND", { message: "Not found" });
+      return request;
+    },
+  );
+
+  const reportLinkRequestNotMe = os.reportLinkRequestNotMe.handler(
+    async ({ input, context }) => {
+      const user = requireRealUser(context.user);
+      const outcome = await requireLinkByCode().reportNotMe({
+        userId: user.id,
+        requestId: input.requestId,
+      });
+      if (outcome === "not-found") {
+        throw new ORPCError("NOT_FOUND", { message: "Not found" });
+      }
+      if (outcome === "denied") {
+        context.logger.warn(
+          `User ${user.id} reported link request ${input.requestId} as not theirs; denied.`,
+        );
+      }
+      return { outcome };
+    },
+  );
 
   // ==========================================================================
   // ADMIN USER CREATION (bypasses registration check)
@@ -1640,11 +2152,13 @@ export const createAuthRouter = (
         });
       }
 
-      // Check if user already exists
+      // Check if user already exists (regardless of case, like the unique
+      // index: a case variant would let an invite capture the real person's
+      // first external sign-in).
       const existingUsers = await internalDb
         .select({ id: schema.user.id })
         .from(schema.user)
-        .where(eq(schema.user.email, email))
+        .where(emailEqualsIgnoringCase(email))
         .limit(1);
 
       if (existingUsers.length > 0) {
@@ -1666,6 +2180,15 @@ export const createAuthRouter = (
           email,
           name,
           emailVerified: true, // Admin-created users are pre-verified
+          // The admin vouched for this address: the first external sign-in
+          // asserting it may link without an approval (cleared on first
+          // sign-in).
+          invitedPending: true,
+          // The admin chose this password and may know it: the account stays
+          // in the bootstrap state (a password change does not end it) until
+          // an external identity takes it over or directory sync adds roles,
+          // which revokes every credential (`takeOverBootstrapAccount`).
+          adminSetPassword: true,
           createdAt: now,
           updatedAt: now,
         });
@@ -1682,17 +2205,17 @@ export const createAuthRouter = (
           updatedAt: now,
         });
 
-        // Assign "users" role to new user (via the store; a just-created user
-        // cannot be cached yet, so no invalidation).
+        // Assign the default role (Viewer) to the new user (via the store; a
+        // just-created user cannot be cached yet, so no invalidation).
         await roleMembershipStore.grantInitialRoles({
           runner: tx,
           userId,
-          roleIds: [USERS_ROLE_ID],
+          roleIds: [DEFAULT_ROLE_ID],
         });
       });
 
       context.logger.info(
-        `[auth-backend] Admin created credential user: ${email}`,
+        `Admin created credential user: ${email}`,
       );
 
       return { userId };
@@ -1719,6 +2242,7 @@ export const createAuthRouter = (
     const principal = await resolveApplicationPrincipal(
       applicationId,
       internalDb,
+      getCapabilities,
     );
     assertCallerHoldsRules({
       caller,
@@ -1794,7 +2318,7 @@ export const createAuthRouter = (
       });
 
       context.logger.info(
-        `[auth-backend] Created application: ${name} (${id})`,
+        `Created application: ${name} (${id})`,
       );
 
       return {
@@ -1823,9 +2347,7 @@ export const createAuthRouter = (
         .limit(1);
 
       if (existing.length === 0) {
-        throw new ORPCError("NOT_FOUND", {
-          message: `Application ${id} not found`,
-        });
+        throw notFound("Application", { id: id });
       }
 
       // Delegation guard: a non-`*` application manager may only modify an
@@ -1889,7 +2411,7 @@ export const createAuthRouter = (
   );
 
   const deleteApplication = os.deleteApplication.handler(
-    async ({ input: id, context }) => {
+    async ({ input: { id }, context }) => {
       // Check if application exists
       const existing = await internalDb
         .select()
@@ -1898,9 +2420,7 @@ export const createAuthRouter = (
         .limit(1);
 
       if (existing.length === 0) {
-        throw new ORPCError("NOT_FOUND", {
-          message: `Application ${id} not found`,
-        });
+        throw notFound("Application", { id: id });
       }
 
       // Cascade delete is handled by FK constraint on applicationRole
@@ -1909,12 +2429,12 @@ export const createAuthRouter = (
         .delete(schema.application)
         .where(eq(schema.application.id, id));
 
-      context.logger.info(`[auth-backend] Deleted application: ${id}`);
+      context.logger.info(`Deleted application: ${id}`);
     },
   );
 
   const regenerateApplicationSecret = os.regenerateApplicationSecret.handler(
-    async ({ input: id, context }) => {
+    async ({ input: { id }, context }) => {
       // Check if application exists
       const existing = await internalDb
         .select()
@@ -1923,9 +2443,7 @@ export const createAuthRouter = (
         .limit(1);
 
       if (existing.length === 0) {
-        throw new ORPCError("NOT_FOUND", {
-          message: `Application ${id} not found`,
-        });
+        throw notFound("Application", { id: id });
       }
 
       // Delegation guard: re-keying an application hands its full authority
@@ -1944,10 +2462,35 @@ export const createAuthRouter = (
         .where(eq(schema.application.id, id));
 
       context.logger.info(
-        `[auth-backend] Regenerated secret for application: ${id}`,
+        `Regenerated secret for application: ${id}`,
       );
 
       return { secret: `ck_${id}_${secret}` };
+    },
+  );
+
+  // S2S: a user's live roles, rules and teams (same enrichment as a session).
+  const enrichUserPrincipal = os.enrichUserPrincipal.handler(
+    async ({ input }) => {
+      const [row] = await internalDb
+        .select()
+        .from(schema.user)
+        .where(eq(schema.user.id, input.userId))
+        .limit(1);
+      if (!row) return null;
+      const enriched = await enrichUser({
+        user: row,
+        db: internalDb,
+        authCache,
+        getCapabilities,
+      });
+      return {
+        id: enriched.id,
+        name: enriched.name ?? row.name,
+        roles: enriched.roles ?? [],
+        accessRules: enriched.accessRules ?? [],
+        teamIds: enriched.teamIds ?? [],
+      };
     },
   );
 
@@ -1957,6 +2500,7 @@ export const createAuthRouter = (
       const enriched = await resolveApplicationPrincipal(
         input.applicationId,
         internalDb,
+        getCapabilities,
       );
       return enriched ?? null;
     },
@@ -1993,7 +2537,10 @@ export const createAuthRouter = (
       // Otherwise resolve every application's rules in a fixed number of queries
       // (not one query per app) — needed for the non-admin subset check and/or
       // to return `accessRules` when requested.
-      const rulesByApp = await resolveAllApplicationAccessRules(internalDb);
+      const rulesByApp = await resolveAllApplicationAccessRules(
+        internalDb,
+        getCapabilities,
+      );
 
       const bindable: {
         id: string;
@@ -2107,12 +2654,26 @@ export const createAuthRouter = (
       ? teams
       : teams.filter((t) => scope!.has(t.id));
 
+    // Systems per team: ONE grouped query for the whole visible list.
+    const parentTypes = [
+      ...new Set(
+        (resourceResolverRegistry?.inheritance?.list() ?? []).map(
+          (edge) => edge.parentType,
+        ),
+      ),
+    ];
+    const systemCounts = await tupleStore.countParentObjectsByTeam({
+      teamIds: visibleTeams.map((t) => t.id),
+      parentTypes,
+    });
+
     return visibleTeams.map((t) => ({
       id: t.id,
       name: t.name,
       description: t.description,
       memberCount: memberCounts.filter((m) => m.teamId === t.id).length,
       isManager: managedTeamIds.has(t.id),
+      systemCount: systemCounts.get(t.id) ?? 0,
     }));
   });
 
@@ -2182,7 +2743,7 @@ export const createAuthRouter = (
       createdAt: now,
       updatedAt: now,
     });
-    context.logger.info(`[auth-backend] Created team: ${input.name}`);
+    context.logger.info(`Created team: ${input.name}`);
     return { id };
   });
 
@@ -2208,10 +2769,10 @@ export const createAuthRouter = (
       .update(schema.team)
       .set(updates)
       .where(eq(schema.team.id, id));
-    context.logger.info(`[auth-backend] Updated team: ${id}`);
+    context.logger.info(`Updated team: ${id}`);
   });
 
-  const deleteTeam = os.deleteTeam.handler(async ({ input: id, context }) => {
+  const deleteTeam = os.deleteTeam.handler(async ({ input: { id }, context }) => {
     await assertTeamManagementAccess({
       user: context.user,
       teamId: id,
@@ -2238,7 +2799,14 @@ export const createAuthRouter = (
         );
       await tx.delete(schema.team).where(eq(schema.team.id, id));
     });
-    context.logger.info(`[auth-backend] Deleted team: ${id}`);
+    // Every grant of the team is gone.
+    // A team's read set (team notification channels) changed with its grants.
+    await authCache.invalidateTeamReadable();
+    await context.emitHook(authGrantHooks.teamGrantsChanged, {
+      teamIds: [id],
+      objectIds: [],
+    });
+    context.logger.info(`Deleted team: ${id}`);
   });
 
   const addUserToTeam = os.addUserToTeam.handler(async ({ input, context }) => {
@@ -2304,7 +2872,25 @@ export const createAuthRouter = (
   );
 
   // The single ReBAC store (relation tuples) backing the whole access layer.
-  const tupleStore = new RelationTupleStore(internalDb);
+  const inheritance = resourceResolverRegistry?.inheritance;
+  const tupleStore = new RelationTupleStore(internalDb, inheritance);
+
+  // The anonymous privacy filter caches the private-id set PER TYPE. A child
+  // type's set (children of private systems) also depends on its parent links,
+  // so a contributor reports link changes here and the cached entry is dropped
+  // cluster-wide (shared cache). A parent type's privacy change drops its child
+  // types' entries too (see `invalidatePrivacyOf`).
+  inheritance?.onLinksChanged(async ({ childType }) => {
+    await authCache.invalidatePrivateObjectIds(childType);
+    // What a team reads of the child type follows its system links too.
+    await authCache.invalidateTeamReadable(childType);
+  });
+  const invalidatePrivacyOf = async (objectType: string) => {
+    await authCache.invalidatePrivateObjectIds(objectType);
+    for (const childType of inheritance?.childTypesOf(objectType) ?? []) {
+      await authCache.invalidatePrivateObjectIds(childType);
+    }
+  };
 
   // Resolve a principal's team ids (users and applications use distinct tables).
   const resolveUserTeamIds = async (
@@ -2450,12 +3036,16 @@ export const createAuthRouter = (
     ) {
       return true;
     }
-    // Otherwise the caller must be able to MANAGE this exact object. The object's
-    // global manage rule is `${objectType}.manage` by the RLAC keying convention
-    // (resourceType `${pluginId}.${resource}` <-> rule id `${resource}.manage`).
+    // Otherwise the caller must be able to SHARE this exact object: be an Owner
+    // of it (directly, or through the system it is attached to), or hold its
+    // global manage rule on a non-private object. The object's global manage rule
+    // is `${objectType}.manage` by the RLAC keying convention (resourceType
+    // `${pluginId}.${resource}` <-> rule id `${resource}.manage`).
     const rules = user?.accessRules ?? [];
-    const hasResourceManage =
-      rules.includes("*") || rules.includes(`${objectType}.manage`);
+    const hasResourceManage = isRuleGranted({
+      granted: rules,
+      rule: `${objectType}.manage`,
+    });
     const userTeamIds =
       user && (user.type === "user" || user.type === "application")
         ? await resolveUserTeamIds(user.id, user.type)
@@ -2464,7 +3054,7 @@ export const createAuthRouter = (
       objectType,
       objectId,
       userTeamIds,
-      action: "manage",
+      action: "share",
       hasGlobalAccess: hasResourceManage,
     });
   };
@@ -2476,7 +3066,7 @@ export const createAuthRouter = (
   // the shared predicate behind the `canManageObjectAccess` verdict query (which
   // returns a boolean and so cannot be a middleware gate). Phase 3 of the plan
   // derives that verdict from the same contract and removes the query.
-  const writeRelation = os.writeRelation.handler(async ({ input }) => {
+  const writeRelation = os.writeRelation.handler(async ({ input, context }) => {
     assertKnownResourceType(input.objectType);
     await tupleStore.setTeamRelation({
       objectType: input.objectType,
@@ -2484,13 +3074,31 @@ export const createAuthRouter = (
       teamId: input.teamId,
       relation: input.relation,
     });
+    // Making a team the owner demotes the previous owner to editor: only the
+    // object's grants changed, so naming the written team is enough for
+    // listeners that re-derive "systems a team owns or edits" (both keep
+    // managing). Emitted after the write committed.
+    // A team's read set (team notification channels) changed with its grants.
+    await authCache.invalidateTeamReadable();
+    await context.emitHook(authGrantHooks.teamGrantsChanged, {
+      teamIds: [input.teamId],
+      objectType: input.objectType,
+      objectIds: [input.objectId],
+    });
   });
 
-  const removeRelation = os.removeRelation.handler(async ({ input }) => {
+  const removeRelation = os.removeRelation.handler(async ({ input, context }) => {
     await tupleStore.removeTeamFromObject({
       objectType: input.objectType,
       objectId: input.objectId,
       teamId: input.teamId,
+    });
+    // A team's read set (team notification channels) changed with its grants.
+    await authCache.invalidateTeamReadable();
+    await context.emitHook(authGrantHooks.teamGrantsChanged, {
+      teamIds: [input.teamId],
+      objectType: input.objectType,
+      objectIds: [input.objectId],
     });
   });
 
@@ -2501,8 +3109,9 @@ export const createAuthRouter = (
       objectId: input.objectId,
       isPublic: input.isPublic,
     });
-    // The anonymous privacy filter caches the private-id set per type.
-    await authCache.invalidatePrivateObjectIds(input.objectType);
+    // The anonymous privacy filter caches the private-id set per type (and a
+    // system's privacy decides the private set of everything attached to it).
+    await invalidatePrivacyOf(input.objectType);
   });
 
   const canManageObjectAccess = os.canManageObjectAccess.handler(
@@ -2528,6 +3137,24 @@ export const createAuthRouter = (
     return { hasAccess };
   });
 
+  const listObjectsForTeams = os.listObjectsForTeams.handler(
+    async ({ input }) => ({
+      objectIds: await tupleStore.listObjectsForTeams({
+        objectType: input.objectType,
+        teamIds: input.teamIds,
+        relations: input.relations,
+        inheritedAction: input.inheritedAction,
+      }),
+    }),
+  );
+
+  const getObjectOwners = os.getObjectOwners.handler(async ({ input }) => ({
+    owners: await tupleStore.getObjectOwners({
+      objectType: input.objectType,
+      objectIds: input.objectIds,
+    }),
+  }));
+
   const listAccessibleObjectIds = os.listAccessibleObjectIds.handler(
     async ({ input }) => {
       if (input.objectIds.length === 0) return [];
@@ -2544,6 +3171,28 @@ export const createAuthRouter = (
       });
     },
   );
+
+  const resolveReadScope = os.resolveReadScope.handler(async ({ input }) => {
+    const userTeamIds =
+      input.userId && input.userType
+        ? await resolveUserTeamIds(input.userId, input.userType)
+        : [];
+    const scope = await tupleStore.resolveReadScope({
+      objectType: input.objectType,
+      userTeamIds,
+      action: input.action,
+      hasGlobalAccess: input.hasGlobalAccess,
+      loadPrivateIds: () =>
+        authCache.resolvePrivateObjectIds({
+          objectType: input.objectType,
+          loadIds: () =>
+            tupleStore.listPrivateObjectIds({ objectType: input.objectType }),
+        }),
+    });
+    return scope.kind === "all"
+      ? { kind: "all" as const, except: [...scope.except] }
+      : { kind: "ids" as const, ids: [...scope.ids] };
+  });
 
   // Cache-first: the shared entry this writes is the one `core/backend`'s
   // anonymous privacy filter reads; every privacy write invalidates it.
@@ -2567,7 +3216,7 @@ export const createAuthRouter = (
           ),
         );
       // A deleted object may have carried the privacy marker.
-      await authCache.invalidatePrivateObjectIds(input.objectType);
+      await invalidatePrivacyOf(input.objectType);
     },
   );
 
@@ -2582,6 +3231,122 @@ export const createAuthRouter = (
     });
     return { hasGrant };
   });
+
+  const isTeamManager = os.isTeamManager.handler(async ({ input }) => ({
+    isTeamManager: await userManagesAnyTeam(input.userId),
+  }));
+
+  const teamExists = async (teamId: string): Promise<boolean> => {
+    const [row] = await internalDb
+      .select({ id: schema.team.id })
+      .from(schema.team)
+      .where(eq(schema.team.id, teamId))
+      .limit(1);
+    return !!row;
+  };
+
+  const isManagerOfTeam = os.isManagerOfTeam.handler(async ({ input }) => {
+    const [team] = await internalDb
+      .select({ name: schema.team.name })
+      .from(schema.team)
+      .where(eq(schema.team.id, input.teamId))
+      .limit(1);
+    if (!team) return { isManager: false, isMember: false, teamExists: false };
+    const [[managerRow], [memberRow]] = await Promise.all([
+      internalDb
+        .select({ teamId: schema.teamManager.teamId })
+        .from(schema.teamManager)
+        .where(
+          and(
+            eq(schema.teamManager.teamId, input.teamId),
+            eq(schema.teamManager.userId, input.userId),
+          ),
+        )
+        .limit(1),
+      internalDb
+        .select({ teamId: schema.userTeam.teamId })
+        .from(schema.userTeam)
+        .where(
+          and(
+            eq(schema.userTeam.teamId, input.teamId),
+            eq(schema.userTeam.userId, input.userId),
+          ),
+        )
+        .limit(1),
+    ]);
+    return {
+      isManager: !!managerRow,
+      isMember: !!managerRow || !!memberRow,
+      teamExists: true,
+      teamName: team.name,
+    };
+  });
+
+  // The team principal (see `team-principal.ts`). The team's own read set is
+  // cached per (type, team) on the shared cache; grant writes and link changes
+  // invalidate it above.
+  const filterTeamReadable = os.filterTeamReadable.handler(async ({ input }) => {
+    if (input.objectIds.length === 0) return { readableIds: [] };
+    const exists = await teamExists(input.teamId);
+    if (!exists) return { readableIds: [] };
+    const readable = await authCache.resolveTeamReadableIds({
+      objectType: input.objectType,
+      teamId: input.teamId,
+      loadIds: () =>
+        tupleStore.listObjectsForTeams({
+          objectType: input.objectType,
+          teamIds: [input.teamId],
+          relations: [...teamRolesSatisfying({ action: "read" })],
+          inheritedAction: "read",
+        }),
+    });
+    const publicReadable =
+      input.readRule !== undefined &&
+      isRuleGranted({
+        granted: await loadAnonymousAccessRules(),
+        rule: input.readRule,
+      });
+    const privateIds = publicReadable
+      ? await authCache.resolvePrivateObjectIds({
+          objectType: input.objectType,
+          loadIds: () =>
+            tupleStore.listPrivateObjectIds({ objectType: input.objectType }),
+        })
+      : [];
+    return {
+      readableIds: decideTeamReadable({
+        objectIds: input.objectIds,
+        teamExists: true,
+        teamReadableIds: new Set(readable),
+        publicReadable,
+        privateIds: new Set(privateIds),
+      }),
+    };
+  });
+
+  const filterTeamsVouchedByManagers = os.filterTeamsVouchedByManagers.handler(
+    async ({ input }) => {
+      if (input.teamIds.length === 0) return { teamIds: [] };
+      const managers = await internalDb
+        .select({
+          teamId: schema.teamManager.teamId,
+          userId: schema.teamManager.userId,
+        })
+        .from(schema.teamManager)
+        .where(inArray(schema.teamManager.teamId, input.teamIds));
+      const holders = await usersHoldingRule({
+        userIds: [...new Set(managers.map((m) => m.userId))],
+        accessRule: input.accessRule,
+      });
+      return {
+        teamIds: teamsVouchedByManagers({
+          teamIds: input.teamIds,
+          managers,
+          ruleHolders: new Set(holders),
+        }),
+      };
+    },
+  );
 
   const getResourceKinds = os.getResourceKinds.handler(async () => {
     return { kinds: accessRuleRegistry.getResourceKinds?.() ?? [] };
@@ -2617,7 +3382,11 @@ export const createAuthRouter = (
       if (allowedIds.length === 0) return { names: {} };
       try {
         const map = await resolver.resolveNames(allowedIds);
-        return { names: Object.fromEntries(map) };
+        return {
+          names: Object.fromEntries(map),
+          // The owning plugin answered, so an id it did not return is gone.
+          missing: allowedIds.filter((id) => !map.has(id)),
+        };
       } catch (error) {
         logger.error(
           `resolveResourceNames failed for ${input.resourceType}: ${String(error)}`,
@@ -2642,6 +3411,148 @@ export const createAuthRouter = (
     }
   });
 
+  // The picker behind every `field.resource`: caller-scoped search + paging
+  // and the display of an existing selection (pick-resources.ts, tested there).
+  const pickResources = os.pickResources.handler(async ({ input, context }) => {
+    const resolver = resourceResolverRegistry?.get(input.resourceType);
+    if (!resolver) {
+      return {
+        items: [],
+        hasMore: false,
+        selected: input.selectedIds.map((id) => ({ id, name: null, accessible: false })),
+      };
+    }
+    const user = context.user;
+    const teamIds =
+      user && (user.type === "user" || user.type === "application")
+        ? await resolveUserTeamIds(user.id, user.type)
+        : [];
+    const principalFor = (action: PickAction): PickPrincipal => {
+      if (user?.type === "service") return { kind: "service" };
+      if (!user || (user.type !== "user" && user.type !== "application")) {
+        return { kind: "anonymous" };
+      }
+      return {
+        kind: "member",
+        hasGlobalRule: isRuleGranted({
+          granted: user.accessRules ?? [],
+          rule: pickRuleId({
+            resourceType: input.resourceType,
+            action,
+            readAccessRuleId: resolver.readAccessRuleId,
+          }),
+        }),
+        teamIds,
+      };
+    };
+    const scopeFor = (action: PickAction) =>
+      resolvePickScope({
+        principal: principalFor(action),
+        readScope: ({ hasGlobalAccess, userTeamIds }) =>
+          tupleStore.resolveReadScope({
+            objectType: input.resourceType,
+            userTeamIds,
+            action,
+            hasGlobalAccess,
+            loadPrivateIds: () =>
+              authCache.resolvePrivateObjectIds({
+                objectType: input.resourceType,
+                loadIds: () =>
+                  tupleStore.listPrivateObjectIds({ objectType: input.resourceType }),
+              }),
+          }),
+      });
+    try {
+      const callerScope = await scopeFor(input.action);
+      // A field that searches within a parent (`x-resource.within`) only
+      // offers what is linked to it: the type's inheritance edge.
+      const edge = inheritance?.get(input.resourceType);
+      const pickScope =
+        input.withinParentIds === undefined
+          ? callerScope
+          : restrictPickScope({
+              scope: callerScope,
+              linkedIds: await linkedChildIds({
+                parentIds: input.withinParentIds,
+                childrenOf: edge ? (args) => edge.childrenOf(args) : undefined,
+              }),
+            });
+      const page = await pickPage({
+        scope: excludeFromPickScope({ scope: pickScope, excludeIds: input.excludeIds }),
+        query: input.query,
+        limit: input.limit,
+        offset: input.offset,
+        search: (query, limit) => resolver.search(query, limit),
+        resolveNames: (ids) => resolver.resolveNames(ids),
+      });
+      if (input.selectedIds.length === 0) return { ...page, selected: [] };
+      const readScope = input.action === "read" ? callerScope : await scopeFor("read");
+      const names = await resolver.resolveNames([...new Set(input.selectedIds)]);
+      return {
+        ...page,
+        selected: describeSelected({ ids: input.selectedIds, pickScope, readScope, names }),
+      };
+    } catch (error) {
+      logger.error(`pickResources failed for ${input.resourceType}: ${String(error)}`);
+      return {
+        items: [],
+        hasMore: false,
+        selected: input.selectedIds.map((id) => ({ id, name: null, accessible: false })),
+      };
+    }
+  });
+
+  // Search for the "add a resource to this team" picker, limited to what the
+  // caller may SHARE. An admin sees every match; anyone else is filtered through
+  // the same share check as `canEditObjectAccess` (Owner team role, directly or
+  // through a system, or the type's global manage rule on a non-private object).
+  const searchShareableResources = os.searchShareableResources.handler(
+    async ({ input, context }) => {
+      const resolver = resourceResolverRegistry?.get(input.resourceType);
+      if (!resolver) return { results: [] };
+      const user = context.user;
+      const isAdmin =
+        user?.type === "service" ||
+        isAccessRuleSatisfied(user?.accessRules ?? [], authAccess.teams.manage);
+      try {
+        if (isAdmin) {
+          return {
+            results: await resolver.search(input.query, input.limit ?? 20),
+          };
+        }
+        if (!user || (user.type !== "user" && user.type !== "application")) {
+          return { results: [] };
+        }
+        // Over-fetch, then keep the shareable ones: the filter can drop most.
+        const candidates = await resolver.search(input.query, 50);
+        if (candidates.length === 0) return { results: [] };
+        const userTeamIds = await resolveUserTeamIds(user.id, user.type);
+        const shareable = new Set(
+          await tupleStore.listAccessibleObjectIds({
+            objectType: input.resourceType,
+            candidateIds: candidates.map((c) => c.id),
+            userTeamIds,
+            action: "share",
+            hasGlobalAccess: isRuleGranted({
+              granted: user.accessRules ?? [],
+              rule: `${input.resourceType}.manage`,
+            }),
+          }),
+        );
+        return {
+          results: candidates
+            .filter((c) => shareable.has(c.id))
+            .slice(0, input.limit ?? 20),
+        };
+      } catch (error) {
+        logger.error(
+          `searchShareableResources failed for ${input.resourceType}: ${String(error)}`,
+        );
+        return { results: [] };
+      }
+    },
+  );
+
   const listSubjectRelations = os.listSubjectRelations.handler(
     async ({ input, context }) => {
       await assertTeamVisible(context.user, input.teamId);
@@ -2658,10 +3569,17 @@ export const createAuthRouter = (
     },
   );
 
+  const getTeamCoverage = os.getTeamCoverage.handler(
+    async ({ input, context }) => {
+      await assertTeamVisible(context.user, input.teamId);
+      return tupleStore.listInheritedCoverage({ teamId: input.teamId });
+    },
+  );
+
   const getMyTeams = os.getMyTeams.handler(async ({ context }) => {
     const user = context.user;
     if (!user || (user.type !== "user" && user.type !== "application")) {
-      return { teams: [] };
+      return { teams: [], managedTeams: [] };
     }
     const isUser = user.type === "user";
     const teamTable = isUser ? schema.userTeam : schema.applicationTeam;
@@ -2676,7 +3594,15 @@ export const createAuthRouter = (
       .from(teamTable)
       .innerJoin(schema.team, eq(teamIdCol, schema.team.id))
       .where(eq(idCol, user.id));
-    return { teams: rows };
+    // Only users can manage teams (applications are members only).
+    const managedTeams = isUser
+      ? await internalDb
+          .select({ id: schema.team.id, name: schema.team.name })
+          .from(schema.teamManager)
+          .innerJoin(schema.team, eq(schema.teamManager.teamId, schema.team.id))
+          .where(eq(schema.teamManager.userId, user.id))
+      : [];
+    return { teams: rows, managedTeams };
   });
 
   const setCreateGrant = os.setCreateGrant.handler(async ({ input }) => {
@@ -2814,15 +3740,16 @@ export const createAuthRouter = (
       }
     }
 
-    // Parent gate: managing any object of the parent type authorizes creating
-    // the child for it (e.g. manage a system -> open an incident/maintenance).
+    // Parent gate: a role satisfying the create rule's level on any object of
+    // the parent type authorizes creating the child for it (e.g. Responder on a
+    // system -> open an incident for it; Editor -> configuration).
     if (input.parentType) {
-      const hasParentManage = await tupleStore.hasAnyTypeGrant({
+      const hasParentRole = await tupleStore.hasAnyTypeGrant({
         objectType: input.parentType,
         userTeamIds,
-        action: "manage",
+        action: input.parentAction ?? "manage",
       });
-      if (hasParentManage) return { allowed: true };
+      if (hasParentRole) return { allowed: true };
     }
 
     return { allowed: false };
@@ -2841,6 +3768,38 @@ export const createAuthRouter = (
       if (userTeamIds.length === 0) return { types: [] };
       const types = await tupleStore.manageableTypesForTeams({ userTeamIds });
       return { types };
+    },
+  );
+
+  // Sibling of `myManageableTypes` with a level and an object-grants-only switch.
+  const myAccessibleTypes = os.myAccessibleTypes.handler(
+    async ({ context, input }) => {
+      const user = context.user;
+      if (!user || (user.type !== "user" && user.type !== "application")) {
+        return { types: [] };
+      }
+      const userTeamIds = await resolveUserTeamIds(user.id, user.type);
+      const actions = [...new Set(input.actions)];
+      if (userTeamIds.length === 0) {
+        return input.actions === undefined
+          ? { types: [] }
+          : { types: [], byAction: Object.fromEntries(actions.map((action) => [action, []])) };
+      }
+      const typesAt = (action: typeof input.action) =>
+        tupleStore.manageableTypesForTeams({
+          userTeamIds,
+          action,
+          objectGrantsOnly: input.objectGrantsOnly,
+        });
+      const [types, ...perAction] = await Promise.all([
+        typesAt(input.action),
+        ...actions.map((action) => typesAt(action)),
+      ]);
+      if (input.actions === undefined) return { types };
+      return {
+        types,
+        byAction: Object.fromEntries(actions.map((action, index) => [action, perAction[index]])),
+      };
     },
   );
 
@@ -2916,6 +3875,15 @@ export const createAuthRouter = (
         }
         return { ownerTeamId: requestedTeamId, isPrivate: false };
       }
+      // A child type that INHERITS through its systems needs no owning team:
+      // the creator's team already holds a role on the system(s) it is created
+      // for, and that role flows to the new object, so it is reachable (and
+      // editable at the role's level) without a direct grant. Naming a team
+      // above still writes one. This is what removes the "choose an owning
+      // team" friction for multi-team users.
+      if (inheritance?.has(objectType)) {
+        return { ownerTeamId: null, isPrivate: false };
+      }
       // No team requested. A parent-gated creator has NO global manage (that
       // branch returned above), so an object with no owning team would be
       // UNEDITABLE by them afterwards (no team grant, no global rule). If the
@@ -2985,7 +3953,7 @@ export const createAuthRouter = (
     return { ownerTeamId: eligibleTeamIds[0], isPrivate: false };
   });
 
-  const setOwner = os.setOwner.handler(async ({ input }) => {
+  const setOwner = os.setOwner.handler(async ({ input, context }) => {
     // The store writes the `public` marker unless the object is private; a
     // freshly-created object is globally readable by default (isPrivate=false).
     await tupleStore.setOwner({
@@ -2994,9 +3962,16 @@ export const createAuthRouter = (
       teamId: input.teamId,
       isPublic: !(input.isPrivate ?? false),
     });
+    // A team's read set (team notification channels) changed with its grants.
+    await authCache.invalidateTeamReadable();
+    await context.emitHook(authGrantHooks.teamGrantsChanged, {
+      teamIds: [input.teamId],
+      objectType: input.objectType,
+      objectIds: [input.objectId],
+    });
     // Only a private create writes the privacy marker.
     if (input.isPrivate) {
-      await authCache.invalidatePrivateObjectIds(input.objectType);
+      await invalidatePrivacyOf(input.objectType);
     }
   });
 
@@ -3018,24 +3993,15 @@ export const createAuthRouter = (
         .find((s) => s.id === strategyId);
 
       if (!strategy) {
-        throw new ORPCError("NOT_FOUND", {
-          message: `No strategy found for plugin ${callerPluginId} (inferred strategy ID: ${strategyId})`,
-        });
+        throw notFound("Strategy", { message: `No strategy found for plugin ${callerPluginId} (inferred strategy ID: ${strategyId})` });
       }
 
       // Load full (non-redacted) config from ConfigService
       // These configurations are stored in the auth-backend's scope
-      const config = await configService.get(
-        strategy.id,
-        strategy.configSchema,
-        strategy.configVersion,
-        strategy.migrations,
-      );
+      const config = await configService.get({ id: strategy.id, config: authStrategyConfig({ strategy }) });
 
       if (!config) {
-        throw new ORPCError("NOT_FOUND", {
-          message: `Configuration not found for strategy ${strategyId}`,
-        });
+        throw notFound("Configuration", { message: `Configuration not found for strategy ${strategyId}` });
       }
 
       // The admin's enable toggle: strategies MUST refuse to mint sessions
@@ -3139,6 +4105,74 @@ export const createAuthRouter = (
     },
   );
 
+  // Personal access tokens: the subject is ALWAYS the caller.
+  const createPersonalAccessToken = os.createPersonalAccessToken.handler(
+    async ({ input, context }) => {
+      const user = requireRealUser(context.user);
+      const verdict = canMintPersonalAccessToken({ user });
+      if (!verdict.allowed) {
+        throw new ORPCError("FORBIDDEN", { message: verdict.message });
+      }
+      let created: Awaited<ReturnType<typeof patStore.create>>;
+      try {
+        created = await patStore.create({
+          userId: user.id,
+          name: input.name,
+          expiresInDays: input.expiresInDays,
+        });
+      } catch (error) {
+        throw new ORPCError("CONFLICT", { message: extractErrorMessage(error) });
+      }
+      const { personalAccessToken: token } = created;
+      logger.info("Personal access token created", {
+        userId: user.id,
+        tokenId: token.id,
+        prefix: token.prefix,
+      });
+      await context.emitHook(authHooks.personalAccessTokenChanged, {
+        action: "created",
+        tokenId: token.id,
+        userId: user.id,
+        name: token.name,
+        prefix: token.prefix,
+        expiresAt: token.expiresAt.toISOString(),
+      });
+      return created;
+    },
+  );
+
+  const listPersonalAccessTokens = os.listPersonalAccessTokens.handler(
+    async ({ context }) => {
+      const user = requireRealUser(context.user);
+      return { tokens: await patStore.list({ userId: user.id }) };
+    },
+  );
+
+  const revokePersonalAccessToken = os.revokePersonalAccessToken.handler(
+    async ({ input, context }) => {
+      const user = requireRealUser(context.user);
+      const tokens = await patStore.list({ userId: user.id });
+      const target = tokens.find((t) => t.id === input.id);
+      const revoked = await patStore.revoke({ userId: user.id, id: input.id });
+      if (revoked && target) {
+        logger.info("Personal access token revoked", {
+          userId: user.id,
+          tokenId: target.id,
+          prefix: target.prefix,
+        });
+        await context.emitHook(authHooks.personalAccessTokenChanged, {
+          action: "revoked",
+          tokenId: target.id,
+          userId: user.id,
+          name: target.name,
+          prefix: target.prefix,
+          expiresAt: target.expiresAt.toISOString(),
+        });
+      }
+      return { revoked };
+    },
+  );
+
   // Admin (users.manage, enforced by the contract): the subject is the input.
   const listUserSessions = os.listUserSessions.handler(
     async ({ input, context }) => {
@@ -3196,7 +4230,29 @@ export const createAuthRouter = (
     }),
   );
 
+  const explainAccessImpl = createExplainAccess({
+    db: internalDb,
+    tupleStore,
+    getCapabilities,
+    getAccessRuleTitle: (ruleId) =>
+      accessRuleRegistry.getAccessRules().find((r) => r.id === ruleId)
+        ?.description,
+    resourceResolverRegistry,
+    resolveProcedure: sessionDeps.resolveProcedure,
+    getResourceKindLabel: (resourceType) =>
+      accessRuleRegistry
+        .getResourceKinds?.()
+        .find((k) => k.resourceType === resourceType)?.label,
+  });
+  const explainAccess = os.explainAccess.handler(async ({ input, context }) =>
+    explainAccessImpl({ input, caller: context.user }),
+  );
+
   return os.router({
+    explainAccess,
+    createPersonalAccessToken,
+    listPersonalAccessTokens,
+    revokePersonalAccessToken,
     listMySessions,
     revokeMySession,
     revokeAllMyOtherSessions,
@@ -3206,24 +4262,23 @@ export const createAuthRouter = (
     listOAuthClients: listOAuthClientsHandler,
     deleteOAuthClient: deleteOAuthClientHandler,
     getEnabledStrategies,
-    accessRules: accessRulesHandler,
+    getMyAccessRules: accessRulesHandler,
     getUsers,
     searchUsers,
     deleteUser,
     getRoles,
+    getCapabilities: getCapabilitiesHandler,
+    previewRoleChange,
     getAccessRules,
-    createRole,
-    updateRole,
+    getReplacedRoles,
+    createCustomRole,
+    updateCustomRole,
     deleteRole,
     updateUserRoles,
     getStrategies,
     updateStrategy,
     reloadAuth,
-    getRegistrationSchema,
     getRegistrationStatus,
-    setRegistrationStatus,
-    getMcpOAuthSettings,
-    setMcpOAuthSettings,
     getMcpWriteToolsPolicy,
     getMcpConnectionInfo,
     getOnboardingStatus,
@@ -3233,10 +4288,25 @@ export const createAuthRouter = (
     updateCurrentUser,
     getAnonymousAccessRules,
     getUserById,
+    listUserIdentityFacts,
     filterUsersByAccessRule,
+    listUsersWithAccessRule,
     findUserByEmail,
     upsertExternalUser,
+    bindLinkIntent,
+    listMySignInMethods,
+    createLinkIntent,
+    markEmailVerified,
+    listAccountLinkRequests,
+    decideAccountLinkRequests,
+    getIdentityAuditLog,
+    recordIdentityAuditEvent,
     createSession,
+    getPendingLinkByCode,
+    sendLinkCode,
+    confirmLinkCode,
+    getMyLinkRequest,
+    reportLinkRequestNotMe,
     createCredentialUser,
     getApplications,
     createApplication,
@@ -3244,6 +4314,7 @@ export const createAuthRouter = (
     deleteApplication,
     regenerateApplicationSecret,
     enrichApplicationPrincipal,
+    enrichUserPrincipal,
     getBindableApplications,
     getOwnStrategyConfig,
     checkLoginThrottle,
@@ -3267,24 +4338,33 @@ export const createAuthRouter = (
     canManageObjectAccess,
     check,
     listAccessibleObjectIds,
+    resolveReadScope,
+    listObjectsForTeams,
+    getObjectOwners,
     listPrivateObjectIds,
     deleteObjectRelations,
     hasAnyTypeGrant,
+    isTeamManager,
+    isManagerOfTeam,
+    filterTeamReadable,
+    filterTeamsVouchedByManagers,
     getResourceKinds,
     resolveResourceNames,
     searchResources,
+    pickResources,
+    searchShareableResources,
     listSubjectRelations,
+    getTeamCoverage,
     getMyTeams,
     getMyManagingTeams,
     setCreateGrant,
     listTeamCreateGrants,
     canCreate,
     myManageableTypes,
+    myAccessibleTypes,
     listMyAccessibleResources,
     hasCreateCapability,
     authorizeCreate,
     setOwner,
   });
 };
-
-export type AuthRouter = ReturnType<typeof createAuthRouter>;

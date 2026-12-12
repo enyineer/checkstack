@@ -1,0 +1,21 @@
+{
+  "package": "@checkstack/outbound-proxy-common",
+  "hasExportsMap": true,
+  "entryPoints": {
+    ".": {
+      "MAX_PROXY_VALUE_LENGTH": "const",
+      "OUTBOUND_PROXY_MANAGE_RULE_ID": "const",
+      "OutboundProxyApi": "const",
+      "OutboundProxySettings": "type",
+      "OutboundProxySettingsSchema": "const",
+      "outboundProxyAccess": "const",
+      "outboundProxyCapabilities": "const",
+      "outboundProxyContract": "const",
+      "outboundProxyRoutes": "const",
+      "outboundProxySettings": "const",
+      "outboundProxySettingsPage": "const",
+      "pluginMetadata": "const"
+    }
+  },
+  "patterns": []
+}

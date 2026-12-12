@@ -10,8 +10,9 @@
  * Card before posting — we assert that wrapping here.
  */
 import { describe, it, expect, beforeEach, mock } from "bun:test";
+import { toJsonSchema } from "@checkstack/backend-api";
 import type { Logger } from "@checkstack/backend-api";
-import { createMockLogger } from "@checkstack/test-utils-backend";
+import { createMockLogger, createMockRpcClient } from "@checkstack/test-utils-backend";
 import {
   connectionStoreRef,
   type ConnectionStore,
@@ -63,7 +64,7 @@ function setupFetchSequence(responses: StagedResponse[]) {
 }
 
 function makeConnectionStore(): ConnectionStore {
-  return {
+  const store = {
     listConnections: mock(async () => []),
     getConnection: mock(async () => undefined),
     getConnectionWithCredentials: mock(async (id: string) =>
@@ -90,6 +91,15 @@ function makeConnectionStore(): ConnectionStore {
     }),
     deleteConnection: mock(async () => false),
     findConnectionProvider: mock(async () => undefined),
+  };
+  // The actions read through the typed accessor; the stub resolves it from
+  // the same canned connection (the real store parses it via the schema).
+  return {
+    ...store,
+    getConnectionForProvider: mock(
+      async ({ connectionId }: { connectionId: string }) =>
+        store.getConnectionWithCredentials(connectionId),
+    ),
   } as unknown as ConnectionStore;
 }
 
@@ -112,7 +122,7 @@ function makeCtx(store: ConnectionStore) {
       }
       throw new Error(`Unstubbed service requested: ${ref.id}`);
     },
-    rpcClient: { forPlugin: () => ({}) } as unknown as RpcClient,
+    rpcClient: createMockRpcClient(),
   };
 }
 
@@ -286,5 +296,40 @@ describe("teams.post_message", () => {
     if (result.success) return;
     expect(result.error).toMatch(/Graph API error \(403\)/);
     expect(result.error).toMatch(/forbidden/);
+  });
+});
+
+
+/**
+ * The fields of an action's served config JSON Schema that carry no `x-help`
+ * with a summary. The form and AI agents both read the served schema.
+ */
+function fieldsWithoutHelp({
+  schema,
+  fields,
+}: {
+  schema: unknown;
+  fields: string[];
+}): string[] {
+  const json = toJsonSchema(schema as never) as {
+    properties: Record<string, Record<string, unknown>>;
+  };
+  return fields.filter((field) => {
+    const help = json.properties[field]?.["x-help"] as
+      | { summary?: unknown }
+      | undefined;
+    return typeof help?.summary !== "string" || help.summary.length === 0;
+  });
+}
+
+describe("Teams actions config field help", () => {
+  it("serves x-help in the config JSON Schema for fields that need explaining", () => {
+    const [postMessage] = createTeamsActions();
+    const cases = [
+      { schema: postMessage!.config.schema, fields: ["connectionId", "title", "body"] },
+    ];
+    for (const { schema, fields } of cases) {
+      expect(fieldsWithoutHelp({ schema, fields })).toEqual([]);
+    }
   });
 });

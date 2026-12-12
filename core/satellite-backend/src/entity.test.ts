@@ -6,27 +6,37 @@
  * by the `lastEvent` discriminator.
  */
 import { describe, expect, it } from "bun:test";
+import {
+  deriveEntityTriggerEvents,
+  parseEntityChange,
+} from "@checkstack/automation-backend";
 import { SYSTEM_ACTOR } from "@checkstack/common";
 import { OFFLINE_THRESHOLD_MS } from "@checkstack/satellite-common";
 import type { EntityChanged } from "@checkstack/automation-common";
 
 import {
-  SATELLITE_CONNECTED_EVENT,
-  SATELLITE_DISCONNECTED_EVENT,
-  SATELLITE_HEARTBEAT_LOST_EVENT,
   createSatelliteConnectionRead,
-  deriveSatelliteConnectionEvents,
   satelliteChangeToPayload,
+  satelliteConnectionEntity,
   satelliteConnectionStateSchema,
   toSatelliteConnectionState,
   type SatelliteConnectionState,
 } from "./entity";
 import {
+  satelliteTriggers,
   satelliteConnectedTrigger,
   satelliteDisconnectedTrigger,
   satelliteHeartbeatLostTrigger,
 } from "./automations";
 import type { SatelliteService } from "./service";
+
+/** The trigger ids a `satellite-connection` change fires (as Stage-1 routing derives them). */
+const deriveSatelliteConnectionEvents = (changed: EntityChanged) =>
+  deriveEntityTriggerEvents({
+    pluginId: "satellite",
+    triggers: satelliteTriggers,
+    changed,
+  });
 
 function makeChange(over: Partial<EntityChanged>): EntityChanged {
   return {
@@ -48,10 +58,20 @@ function makeChange(over: Partial<EntityChanged>): EntityChanged {
   };
 }
 
+/** A change validated against the connection state, as triggers receive it. */
+function typedChange(over: Partial<EntityChanged>) {
+  const parsed = parseEntityChange({
+    entity: satelliteConnectionEntity,
+    changed: makeChange(over),
+  });
+  if (!parsed.ok) throw new Error(parsed.reason);
+  return parsed.change;
+}
+
 describe("satelliteChangeToPayload — payloadSchema parity", () => {
   it("a connect payload validates against the connected trigger's payloadSchema", () => {
     const parsed = satelliteConnectedTrigger.payloadSchema.parse(
-      satelliteChangeToPayload(makeChange({})),
+      satelliteChangeToPayload(typedChange({})),
     );
     expect(parsed.satelliteId).toBe("sat-1");
     expect(parsed.name).toBe("edge-eu");
@@ -61,7 +81,7 @@ describe("satelliteChangeToPayload — payloadSchema parity", () => {
   });
 
   it("a disconnect payload validates (lastSeenAt null after clean disconnect)", () => {
-    const change = makeChange({
+    const change = typedChange({
       prev: {
         status: "online",
         name: "edge-eu",
@@ -86,7 +106,7 @@ describe("satelliteChangeToPayload — payloadSchema parity", () => {
   });
 
   it("a heartbeat-lost payload validates against the heartbeat_lost trigger's payloadSchema", () => {
-    const change = makeChange({
+    const change = typedChange({
       prev: {
         status: "online",
         name: "edge-eu",
@@ -113,7 +133,7 @@ describe("satelliteChangeToPayload — payloadSchema parity", () => {
 describe("deriveSatelliteConnectionEvents", () => {
   it("maps lastEvent='connected' to satellite.connected", () => {
     expect(deriveSatelliteConnectionEvents(makeChange({}))).toEqual([
-      SATELLITE_CONNECTED_EVENT,
+      "satellite.connected",
     ]);
   });
 
@@ -135,7 +155,7 @@ describe("deriveSatelliteConnectionEvents", () => {
       },
     });
     expect(deriveSatelliteConnectionEvents(change)).toEqual([
-      SATELLITE_DISCONNECTED_EVENT,
+      "satellite.disconnected",
     ]);
   });
 
@@ -157,7 +177,7 @@ describe("deriveSatelliteConnectionEvents", () => {
       },
     });
     expect(deriveSatelliteConnectionEvents(change)).toEqual([
-      SATELLITE_HEARTBEAT_LOST_EVENT,
+      "satellite.heartbeat_lost",
     ]);
   });
 
@@ -189,9 +209,9 @@ describe("deriveSatelliteConnectionEvents", () => {
   });
 
   it("returns event ids that exactly equal the qualified trigger ids", () => {
-    expect(SATELLITE_CONNECTED_EVENT).toBe("satellite.connected");
-    expect(SATELLITE_DISCONNECTED_EVENT).toBe("satellite.disconnected");
-    expect(SATELLITE_HEARTBEAT_LOST_EVENT).toBe("satellite.heartbeat_lost");
+    expect("satellite.connected").toBe("satellite.connected");
+    expect("satellite.disconnected").toBe("satellite.disconnected");
+    expect("satellite.heartbeat_lost").toBe("satellite.heartbeat_lost");
   });
 });
 

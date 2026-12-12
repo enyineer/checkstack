@@ -1,0 +1,27 @@
+# Cloudflare Worker behind https://usage.checkstack.dev (opt-in anonymous usage
+# reporting). Setup and deploy steps: README.md.
+name = "checkstack-usage-ingest"
+main = "src/index.ts"
+compatibility_date = "2026-10-01"
+
+# Served on the custom domain only. The workers.dev URL stays off so there is
+# exactly one public address.
+workers_dev = false
+routes = [{ pattern = "usage.checkstack.dev", custom_domain = true }]
+
+# The deployed version id is part of the edge-cache key of the public page and
+# /v1/stats, so a deploy shows its changes at once instead of after the hour.
+[version_metadata]
+binding = "CF_VERSION_METADATA"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "checkstack-usage"
+database_id = "a9d3cd0e-6b36-44e7-84b7-a182ebf244b1"
+migrations_dir = "migrations"
+
+# Daily snapshot and retention, 06:00 UTC: after instances send the previous
+# day's report (03:07 UTC), so "yesterday" is complete. Keep in step with
+# SNAPSHOT_TIME_UTC in src/handler.ts (a test pins both).
+[triggers]
+crons = ["0 6 * * *"]

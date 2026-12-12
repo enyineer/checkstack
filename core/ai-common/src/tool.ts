@@ -50,6 +50,22 @@ export interface AiProposalPreview<TPayload = unknown> {
    * visible. Omit for a create (the whole payload is new).
    */
   diff?: AiFieldDiff[];
+  /**
+   * Readable rows of what the proposal does ("Target URL: https://...",
+   * "Assigned to: Checkout API"), shown on the confirm / applied card instead
+   * of the raw payload. A tool with a richer understanding of its draft (names
+   * resolved, collectors described) supplies them; otherwise the platform
+   * derives them from the payload and the input schema (`buildPreviewDetails`).
+   */
+  details?: AiPreviewDetail[];
+}
+
+/** One readable row of a proposal preview. */
+export interface AiPreviewDetail {
+  label: string;
+  value: string;
+  /** Long or multi-line text (a script, a body): shown as a block. */
+  multiline?: boolean;
 }
 
 /**
@@ -66,6 +82,16 @@ export interface AiProposalPreview<TPayload = unknown> {
  *   concrete `AuthUser` type. Kept generic here so `ai-common` does not depend
  *   on `@checkstack/backend-api`.
  */
+/** How a team grant can stand in for a tool's global access rule. */
+export interface AiToolTeamGate {
+  /** Fully qualified id of the rule the gate stands in for. */
+  ruleId: string;
+  /** Qualified resource type team grants are keyed on. */
+  objectType: string;
+  /** Grant level the caller needs on that type. */
+  action: "read" | "operate" | "manage";
+}
+
 export interface AiTool<
   TInput = unknown,
   TOutput = unknown,
@@ -88,6 +114,14 @@ export interface AiTool<
    * access-rule IDs (`<pluginId>.<resource>.<level>`).
    */
   requiredAccessRules: string[];
+  /**
+   * Set for a tool whose procedure is team-scopable (its contract declares an
+   * instance mode other than `global`). A caller who lacks the global rule is
+   * still offered the tool when they hold a team grant of `objectType`, the same
+   * verdict the frontend's `useProcedureAccess` reaches. The handler-side check
+   * stays the authority on every call. Absent for global-only tools.
+   */
+  teamGate?: AiToolTeamGate;
   /**
    * Optional transport restriction. Omitted means the tool is offered over every
    * transport. Applied by the resolver (offering) AND the executor (calling), so

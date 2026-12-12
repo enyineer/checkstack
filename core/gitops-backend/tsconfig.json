@@ -5,6 +5,12 @@
   ],
   "references": [
     {
+      "path": "../ai-backend"
+    },
+    {
+      "path": "../auth-common"
+    },
+    {
       "path": "../backend-api"
     },
     {
@@ -20,10 +26,28 @@
       "path": "../gitops-common"
     },
     {
+      "path": "../notification-common"
+    },
+    {
+      "path": "../problems-backend"
+    },
+    {
+      "path": "../problems-common"
+    },
+    {
       "path": "../queue-api"
     },
     {
       "path": "../secrets-backend"
+    },
+    {
+      "path": "../secrets-common"
+    },
+    {
+      "path": "../test-utils-backend"
+    },
+    {
+      "path": "../tips-backend"
     }
   ]
 }

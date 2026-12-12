@@ -1,4 +1,7 @@
 import { mcp } from "@better-auth/mcp";
+import { aiGuidanceExtensionPoint, aiToolExtensionPoint } from "@checkstack/ai-backend";
+import { buildAuthGuidance } from "./ai/guidance";
+import { createProposeRoleTool } from "./ai/propose-role-tool";
 import { buildMcpProviderOptions } from "./mcp-provider-options";
 import { betterAuth } from "better-auth";
 import type { BetterAuthPlugin } from "better-auth/types";
@@ -8,29 +11,42 @@ import { APIError, createAuthEndpoint } from "better-auth/api";
 import { setSessionCookie } from "better-auth/cookies";
 import { jwt } from "better-auth/plugins";
 import { z } from "zod";
+import { authStrategyConfig } from "./strategy-config";
 import {
   createBackendPlugin,
   coreServices,
   coreHooks,
+  runOnce,
   authenticationStrategyServiceRef,
   assertMigrationChainFromV1,
   type AuthStrategy,
   type Hook,
+  configRegistryValidatorExtensionPoint,
 } from "@checkstack/backend-api";
+import { createAuthConfigValidator } from "./config-registry-validator";
 import {
   pluginMetadata,
-  authAccessRules,
+  authCapabilities,
   authAccess,
   authContract,
   authRoutes,
+  accessSettingsPage,
+  apiTokensSettingsPage,
+  profileSettingsPage,
+  signInSettingsPage,
+  mcpOAuthSettings,
+  registrationSettings,
 } from "@checkstack/auth-common";
 import { NotificationApi } from "@checkstack/notification-common";
+import { usageMetricsExtensionPoint } from "@checkstack/usage-reporting-backend";
+import { count as usageCount } from "drizzle-orm";
 import * as schema from "./schema";
+import { seedDevPersonas } from "./dev-persona-seed";
 import { eq } from "drizzle-orm";
 import { SafeDatabase, withScopedTransaction } from "@checkstack/backend-api";
 import { BetterAuthOptions, User } from "better-auth/types";
 import { verifyPassword } from "better-auth/crypto";
-import { createExtensionPoint } from "@checkstack/backend-api";
+import { createExtensionPoint, enforceConfigBounds } from "@checkstack/backend-api";
 import {
   enrichUser,
   enrichApplicationPrincipal,
@@ -40,24 +56,21 @@ import { createAuthRouter } from "./router";
 import { SESSION_COOKIE_CACHE_MAX_AGE_SECONDS } from "./account-sessions";
 import { resolveLiveBrowserSession } from "./browser-session-guard";
 import { validateStrategySchema } from "./utils/validate-schema";
-import { USERS_ROLE_ID } from "./role-ids";
+import { DEFAULT_ROLE_ID } from "./role-ids";
+import { runRoleModelConversion } from "./role-conversion-runner";
 import { RoleMembershipStore } from "./role-membership-store";
 import { seedSystemRoles, syncAccessRulesToDb } from "./access-rule-sync";
+import { selectAccessRulesToRemove } from "./plugin-access-rule-cleanup";
 import { createAuthCache, type AuthCache } from "./auth-cache";
 import {
-  strategyMetaConfigV1,
-  STRATEGY_META_CONFIG_VERSION,
+  strategyMetaConfig,
 } from "./meta-config";
+import { createSocialLinkingHooks } from "./social-account-linking";
+import { createLinkByCodeService } from "./link-by-code";
 import {
-  platformRegistrationConfigV1,
-  PLATFORM_REGISTRATION_CONFIG_VERSION,
-  PLATFORM_REGISTRATION_CONFIG_ID,
-} from "./platform-registration-config";
-import {
-  mcpOAuthConfigV1,
-  MCP_OAUTH_CONFIG_VERSION,
-  MCP_OAUTH_CONFIG_ID,
-} from "./mcp-oauth-config";
+  createLinkCodeChannelRegistry,
+  linkCodeChannelExtensionPoint,
+} from "./link-code-channels";
 import {
   narrowedPrincipalFromSession,
   introspectOpaqueToken,
@@ -69,14 +82,21 @@ import {
   createBetterAuthRateLimitStore,
   pruneExpiredBetterAuthRateLimits,
 } from "./better-auth-rate-limit-store";
-import { registerSearchProvider } from "@checkstack/command-backend";
-import { resolveRoute, extractErrorMessage} from "@checkstack/common";
+import { searchProviderExtensionPoint } from "@checkstack/command-backend";
+import { resolveRoute, countLabel, extractErrorMessage, type ProcedureWithMeta, flattenAccessRules } from "@checkstack/common";
 import {
   CLIENT_IP_HEADER,
   resolveClientIp,
   trustedProxyHopsFromEnv,
 } from "./client-ip";
 import { safeSecretEquals } from "./utils/secret-compare";
+import {
+  createPersonalAccessTokenStore,
+  parsePersonalAccessToken,
+  shouldTouchLastUsed,
+  toPersonalAccessTokenPrincipal,
+  verifyPersonalAccessToken,
+} from "./personal-access-tokens";
 import {
   isLoginAllowed,
   pruneExpiredLoginThrottleRows,
@@ -85,7 +105,10 @@ import {
 import { createEmailSignInThrottlePlugin } from "./email-sign-in-throttle";
 import { pruneExpiredOneTimeIds } from "./one-time-id-store";
 import { authHooks } from "./hooks";
+import { createOrphanSweepStore, sweepOrphanGrants } from "./orphan-grants";
+import { orphanGrantSweepJob, rateLimitPruneJob } from "./jobs";
 import { selfServiceUserCreationRefusal } from "./user-create-guard";
+import { changedAuthSettingKeys } from "./auth-settings-diff";
 
 // Periodic prune of expired `better_auth_rate_limit` rows. The limiter's
 // `consume()` operation never deletes, so the table grows one row per distinct
@@ -102,11 +125,7 @@ const OAUTH_DISCOVERY_WELL_KNOWN_PATHS = [
   "openid-configuration",
 ] as const;
 
-const RATE_LIMIT_PRUNE_QUEUE = "auth-rate-limit-prune";
-const RATE_LIMIT_PRUNE_JOB_ID = "auth-rate-limit-prune-sweep";
-const RATE_LIMIT_PRUNE_WORKER_GROUP = "auth-rate-limit-prune-worker";
-/** Run the prune sweep hourly (cron at minute 0). */
-const RATE_LIMIT_PRUNE_CRON = "0 * * * *";
+const ORPHAN_SWEEP_LOCK_KEY = "auth.orphan-grant-sweep";
 
 /**
  * Safety-net interval for converging this pod's better-auth instance with the
@@ -130,13 +149,17 @@ function clientIpOf(req: Request): string {
   );
 }
 
-export interface BetterAuthExtensionPoint {
-  addStrategy(strategy: AuthStrategy<unknown>): void;
+export interface AuthStrategyExtensionPoint {
+  register(strategy: AuthStrategy<unknown>): void;
 }
 
-export const betterAuthExtensionPoint =
-  createExtensionPoint<BetterAuthExtensionPoint>(
-    "auth.betterAuthExtensionPoint",
+/**
+ * Register an authentication strategy (credential, OAuth, SAML, ...) with the
+ * better-auth instance.
+ */
+export const authStrategyExtensionPoint =
+  createExtensionPoint<AuthStrategyExtensionPoint>(
+    "auth.strategy",
   );
 
 export default createBackendPlugin({
@@ -154,6 +177,8 @@ export default createBackendPlugin({
     // Set during init once the CacheManager is available; the `validate` closure
     // and the RoleMembershipStore instances read it from here.
     let authCache: AuthCache | undefined;
+    /** Runs the orphan grant sweep on at most one pod (set in `init`). */
+    let runOrphanGrantSweep: (() => Promise<void>) | undefined;
 
     const strategies: AuthStrategy<unknown>[] = [];
 
@@ -170,6 +195,10 @@ export default createBackendPlugin({
       getStrategies: () => strategies,
     };
 
+    // The capability registry: identical on every pod for one version. Presets
+    // and capability-based roles resolve their rules against it.
+    const getCapabilities = () => env.pluginManager.getAllCapabilities();
+
     // Access rule registry - gets all access rules from PluginManager, annotated
     // with `anonymousUsable` (whether a `public` procedure actually requires the
     // rule) so the role editor can guard anonymous-role grants.
@@ -184,27 +213,42 @@ export default createBackendPlugin({
         }));
       },
       getResourceKinds: () => env.pluginManager.getResourceKinds(),
+      getCapabilities,
     };
 
-    env.registerAccessRules(authAccessRules);
+    env.registerAccessRules(flattenAccessRules(authAccess));
+    env.registerCapabilities(Object.values(authCapabilities));
 
-    env.registerExtensionPoint(betterAuthExtensionPoint, {
-      addStrategy: (s) => {
+    // Delivery of link codes ("Send me a code" on the waiting page) to a
+    // user's confirmed channels, contributed by notification-backend.
+    const linkCodeChannels = createLinkCodeChannelRegistry();
+    env.registerExtensionPoint(linkCodeChannelExtensionPoint, () => ({
+      register: (provider) => linkCodeChannels.register(provider),
+    }));
+
+    env.registerExtensionPoint(authStrategyExtensionPoint, () => ({
+      register: (s) => {
         // Validate that the strategy schema doesn't have required fields without defaults
         try {
           validateStrategySchema(s.configSchema, s.id);
+          // Every config field is described and bounded (no unbounded
+          // string / number / array reaches an admin form or a stored config).
+          enforceConfigBounds({
+            label: `auth strategy "${s.id}"`,
+            schema: s.configSchema,
+          });
           // Fail fast at registration (boot) if the strategy's
           // v1->configVersion migration chain is incomplete or broken.
           // Auth's read path migrates-then-validates via
           // `configService.get(id, schema, configVersion, migrations)`, so a
           // missing covering migration would otherwise only surface LAZILY
           // on the first stale read. This guard surfaces it at boot for
-          // every registered strategy exactly once — `addStrategy` is the
+          // every registered strategy exactly once — `register` is the
           // single canonical registration chokepoint (all read sites in
           // index.ts/router.ts only consume the already-registered list).
           assertMigrationChainFromV1({
             version: s.configVersion,
-            migrations: s.migrations ?? [],
+            migrations: s.migrations?.steps ?? [],
           });
         } catch (error) {
           const message =
@@ -215,12 +259,12 @@ export default createBackendPlugin({
         }
         strategies.push(s);
       },
-    });
+    }));
 
     // Helper to fetch access rules
     const enrichUserLocal = async (user: User) => {
       if (!db || !authCache) return user;
-      return enrichUser({ user, db, authCache });
+      return enrichUser({ user, db, authCache, getCapabilities });
     };
 
     // 2. Register Authentication Strategy (used by Core AuthService)
@@ -283,6 +327,7 @@ export default createBackendPlugin({
                   const enriched = await enrichApplicationPrincipal(
                     applicationId,
                     db,
+                    getCapabilities,
                   );
                   if (!enriched) return;
 
@@ -300,6 +345,42 @@ export default createBackendPlugin({
             }
           }
           return; // Invalid API key
+        }
+
+        // Personal access token branch (Bearer ckpat_<id>_<secret>). Checked
+        // BEFORE the opaque-bearer branch and regardless of the MCP toggle: a
+        // PAT is a first-class API credential. The principal is the OWNER's
+        // live enrichment (never more than the owner holds right now).
+        const pat = parsePersonalAccessToken({ authorization: authHeader });
+        if (pat) {
+          const patStore = createPersonalAccessTokenStore({ db });
+          const row = await patStore.findForAuth({ id: pat.id });
+          if (!row) return;
+          const now = new Date();
+          const verdict = verifyPersonalAccessToken({
+            row,
+            secret: pat.secret,
+            now,
+          });
+          if (!verdict.ok) return;
+          const owners = await db
+            .select()
+            .from(schema.user)
+            .where(eq(schema.user.id, row.userId))
+            .limit(1);
+          if (owners.length === 0) return;
+          if (shouldTouchLastUsed({ lastUsedAt: row.lastUsedAt, now })) {
+            patStore.touchLastUsed({ id: row.id }).catch(() => {
+              // lastUsedAt is informational; never fail the request on it.
+            });
+          }
+          const owner = await readEnrichedUser({
+            user: owners[0],
+            runner: db,
+            authCache,
+            getCapabilities,
+          });
+          return toPersonalAccessTokenPrincipal({ owner, tokenId: row.id });
         }
 
         // Bearer OAuth-access-token branch (AI platform MCP / OAuth AS).
@@ -341,6 +422,7 @@ export default createBackendPlugin({
               user: userRow[0],
               runner: tx,
               authCache: resolvedAuthCache,
+              getCapabilities,
             });
             const catalogRows = await tx
               .select({ id: schema.accessRule.id })
@@ -373,31 +455,89 @@ export default createBackendPlugin({
     });
 
     // 3. Register Init logic
+    // The auth-settings reconcile poller (started in init). Stopping it on a
+    // graceful shutdown keeps a tick from reloading better-auth while the
+    // database is closing. Idempotent: shared by the shutdown hook and the
+    // plugin removal cleanup.
+    let reconcileTimer: ReturnType<typeof setInterval> | undefined;
+    const stopAuthReconcile = runOnce(async () => {
+      if (reconcileTimer) clearInterval(reconcileTimer);
+      reconcileTimer = undefined;
+    });
+    env.registerShutdownHook({
+      name: "stop-auth-settings-reconcile",
+      run: stopAuthReconcile,
+    });
+    env.registerCleanup(stopAuthReconcile);
+
     env.registerInit({
+      clients: { notification: NotificationApi },
       schema,
       deps: {
         database: coreServices.database,
         rpc: coreServices.rpc,
-        rpcClient: coreServices.rpcClient,
         logger: coreServices.logger,
         auth: coreServices.auth,
         config: coreServices.config,
+        settings: coreServices.settings,
         resourceResolverRegistry: coreServices.resourceResolverRegistry,
-        queueManager: coreServices.queueManager,
         cacheManager: coreServices.cacheManager,
+        contractRegistry: coreServices.contractRegistry,
+        advisoryLock: coreServices.advisoryLock,
+        verification: coreServices.verification,
       },
-      init: async ({
+      init: async ({ clients,
         database,
         rpc,
-        rpcClient,
         logger,
         auth: _auth,
         config,
+        settings,
         resourceResolverRegistry,
-        queueManager,
         cacheManager,
+        contractRegistry,
+        advisoryLock,
+        verification,
       }) => {
-        logger.debug("[auth-backend] Initializing Auth Backend...");
+        // Opt-in anonymous usage reporting: contribute bucketed sizes (see
+        // usage-reporting-backend). Inert unless an admin opted in.
+        const usageMetrics = env.getExtensionPoint(usageMetricsExtensionPoint);
+
+        // The AI dry run checks strategy configs against the strategy schema.
+        env.getExtensionPoint(configRegistryValidatorExtensionPoint).register(
+          createAuthConfigValidator({ getStrategies: () => strategies }),
+        );
+
+        // Role design for agents: the propose tool (dry run + apply) and its guide.
+        env.getExtensionPoint(aiToolExtensionPoint).register(
+          createProposeRoleTool(),
+        );
+        const aiGuidance = env.getExtensionPoint(aiGuidanceExtensionPoint);
+        for (const section of buildAuthGuidance()) {
+          aiGuidance.register(section);
+        }
+
+        usageMetrics.register({ kind: "size",
+            key: "users",
+            collect: async () => {
+              const [row] = await database
+                .select({ n: usageCount() })
+                .from(schema.user);
+              return Number(row?.n ?? 0);
+            },
+          },
+        );
+        usageMetrics.register({ kind: "size",
+            key: "teams",
+            collect: async () => {
+              const [row] = await database
+                .select({ n: usageCount() })
+                .from(schema.team);
+              return Number(row?.n ?? 0);
+            },
+          },
+        );
+        logger.debug("Initializing Auth Backend...");
 
         db = database;
         // The shared auth read-path cache. Built on the platform CacheManager so
@@ -430,7 +570,7 @@ export default createBackendPlugin({
             })
             .onConflictDoNothing();
           logger.warn(
-            "[auth-backend] Seeded synthetic dev-auth user (CHECKSTACK_DEV_AUTH).",
+            "Seeded synthetic dev-auth user (CHECKSTACK_DEV_AUTH).",
           );
         }
 
@@ -446,17 +586,8 @@ export default createBackendPlugin({
           for (const strategy of strategies) {
             // Skip credential strategy - it's built into better-auth
             if (strategy.id === "credential") continue;
-            const strategyConfig = await config.get(
-              strategy.id,
-              strategy.configSchema,
-              strategy.configVersion,
-              strategy.migrations,
-            );
-            const metaConfig = await config.get(
-              `${strategy.id}.meta`,
-              strategyMetaConfigV1,
-              STRATEGY_META_CONFIG_VERSION,
-            );
+            const strategyConfig = await config.get({ id: strategy.id, config: authStrategyConfig({ strategy }) });
+            const metaConfig = await config.get({ id: `${strategy.id}.meta`, config: strategyMetaConfig });
             strategySettings.push({
               id: strategy.id,
               enabled: metaConfig?.enabled ?? false,
@@ -467,28 +598,15 @@ export default createBackendPlugin({
             (s) => s.id === "credential",
           );
           const credentialMetaConfig = credentialStrategy
-            ? await config.get(
-                "credential.meta",
-                strategyMetaConfigV1,
-                STRATEGY_META_CONFIG_VERSION,
-              )
+            ? await config.get({ id: "credential.meta", config: strategyMetaConfig })
             : undefined;
-          const platformRegistrationConfig = await config.get(
-            PLATFORM_REGISTRATION_CONFIG_ID,
-            platformRegistrationConfigV1,
-            PLATFORM_REGISTRATION_CONFIG_VERSION,
-          );
-          const mcpOAuthConfig = await config.get(
-            MCP_OAUTH_CONFIG_ID,
-            mcpOAuthConfigV1,
-            MCP_OAUTH_CONFIG_VERSION,
-          );
+          const platformRegistrationConfig = await settings.get(registrationSettings);
+          const mcpOAuthConfig = await settings.get(mcpOAuthSettings);
           return {
             strategySettings,
             // Default to true on fresh installs (no meta config)
             credentialEnabled: credentialMetaConfig?.enabled ?? true,
-            registrationAllowed:
-              platformRegistrationConfig?.allowRegistration ?? true,
+            registrationAllowed: platformRegistrationConfig.allowRegistration,
             mcpOAuthConfig,
           };
         };
@@ -500,26 +618,30 @@ export default createBackendPlugin({
 
         /** Live registration flag (never a value closed over at build time). */
         const isRegistrationAllowedLive = async (): Promise<boolean> => {
-          const cfg = await config.get(
-            PLATFORM_REGISTRATION_CONFIG_ID,
-            platformRegistrationConfigV1,
-            PLATFORM_REGISTRATION_CONFIG_VERSION,
-          );
-          return cfg?.allowRegistration ?? true;
+          const { allowRegistration } = await settings.get(registrationSettings);
+          return allowRegistration;
         };
 
         const trustedProxyHops = trustedProxyHopsFromEnv();
         if (trustedProxyHops !== undefined) {
           logger.info(
-            `[auth-backend] Trusted-proxy mode: client IP = X-Forwarded-For entry ${trustedProxyHops} from the right (CHECKSTACK_TRUSTED_PROXY_HOPS).`,
+            `Trusted-proxy mode: client IP = X-Forwarded-For entry ${trustedProxyHops} from the right (CHECKSTACK_TRUSTED_PROXY_HOPS).`,
           );
         }
+
+        const socialLinking = createSocialLinkingHooks({
+          db: database,
+          logger,
+          baseUrl: process.env.BASE_URL,
+          onSessionsRevoked: (sessionIds) =>
+            resolvedAuthCache.markSessionsRevoked(sessionIds),
+        });
 
         // Function to initialize/reinitialize better-auth
         const initializeBetterAuth = async (settings: AuthSettings) => {
           const socialProviders: Record<string, unknown> = {};
           logger.debug(
-            `[auth-backend] Processing ${strategies.length} strategies...`,
+            `Processing ${countLabel({ count: strategies.length, singular: "strategy", plural: "strategies" })}...`,
           );
 
           for (const {
@@ -529,19 +651,19 @@ export default createBackendPlugin({
           } of settings.strategySettings) {
             const strategy = { id: strategyId };
             logger.debug(
-              `[auth-backend]    -> Processing auth strategy: ${strategy.id}`,
+              `   -> Processing auth strategy: ${strategy.id}`,
             );
 
             if (!enabled) {
               logger.debug(
-                `[auth-backend]    -> Strategy ${strategy.id} is disabled, skipping`,
+                `   -> Strategy ${strategy.id} is disabled, skipping`,
               );
               continue;
             }
 
             // Add to socialProviders (secrets are already decrypted by ConfigService)
             logger.debug(
-              `[auth-backend]    -> Config keys for ${
+              `   -> Config keys for ${
                 strategy.id
               }: ${Object.keys(strategyConfig || {}).join(", ")}`,
             );
@@ -555,11 +677,11 @@ export default createBackendPlugin({
                 providerFactory as (options: unknown) => unknown
               )(strategyConfig);
               logger.debug(
-                `[auth-backend]    -> ✅ Added ${strategy.id} to socialProviders`,
+                `   -> ✅ Added ${strategy.id} to socialProviders`,
               );
             } else {
               logger.debug(
-                `[auth-backend]    -> Strategy ${strategy.id} is not a standard social provider, skipping better-auth registration`,
+                `   -> Strategy ${strategy.id} is not a standard social provider, skipping better-auth registration`,
               );
             }
           }
@@ -570,14 +692,14 @@ export default createBackendPlugin({
           const baseUrl = process.env.BASE_URL;
           if (!baseUrl) {
             throw new Error(
-              "[auth-backend] BASE_URL environment variable is not defined.",
+              "BASE_URL environment variable is not defined.",
             );
           }
 
           const betterAuthSecret = process.env.BETTER_AUTH_SECRET;
           if (!betterAuthSecret) {
             throw new Error(
-              "[auth-backend] BETTER_AUTH_SECRET environment variable is not defined.",
+              "BETTER_AUTH_SECRET environment variable is not defined.",
             );
           }
 
@@ -640,7 +762,7 @@ export default createBackendPlugin({
           };
 
           // AI platform OAuth AS + MCP server settings (off by default).
-          const mcpEnabled = mcpOAuthConfig?.enabled ?? false;
+          const mcpEnabled = mcpOAuthConfig.enabled;
           mcpOAuthEnabled = mcpEnabled;
 
           // The OAuth AS + MCP plugin. Enabled only when an operator opts in.
@@ -657,21 +779,21 @@ export default createBackendPlugin({
                   buildMcpProviderOptions({
                     baseUrl,
                     allowDynamicClientRegistration:
-                      mcpOAuthConfig?.allowDynamicClientRegistration ?? false,
+                      mcpOAuthConfig.allowDynamicClientRegistration,
                     accessRuleIds: env.pluginManager
                       .getAllAccessRules()
                       .map((rule) => rule.id),
                     hashToken: (token: string) => hashOAuthToken(token),
-                    accessTokenTtlSeconds: mcpOAuthConfig?.accessTokenTtlSeconds,
+                    accessTokenTtlSeconds: mcpOAuthConfig.accessTokenTtlSeconds,
                     refreshTokenTtlSeconds:
-                      mcpOAuthConfig?.refreshTokenTtlSeconds,
+                      mcpOAuthConfig.refreshTokenTtlSeconds,
                   }),
                 ),
               ]
             : [];
 
           logger.debug(
-            `[auth-backend] Initializing Better Auth with ${
+            `Initializing Better Auth with ${
               Object.keys(socialProviders).length
             } social providers: ${Object.keys(socialProviders).join(", ")}`,
           );
@@ -727,7 +849,7 @@ export default createBackendPlugin({
               sendResetPassword: async ({ user, token }) => {
                 // Send password reset notification via all enabled strategies
                 // Using void to prevent timing attacks revealing email existence
-                const notificationClient = rpcClient.forPlugin(NotificationApi);
+                const notificationClient = clients.notification;
                 const resetUrl = `${baseUrl}/auth/reset-password?token=${encodeURIComponent(
                   token,
                 )}`;
@@ -735,17 +857,17 @@ export default createBackendPlugin({
                 void notificationClient.sendTransactional({
                   userId: user.id,
                   notification: {
-                    title: "Password Reset Request",
+                    title: "Password reset request",
                     body: `You requested to reset your password. Click the button below to set a new password. This link will expire in 1 hour.\n\nIf you didn't request this, please ignore this message or contact support if you're concerned.`,
                     action: {
-                      label: "Reset Password",
+                      label: "Reset password",
                       url: resetUrl,
                     },
                   },
                 });
 
                 logger.debug(
-                  `[auth-backend] Password reset email sent to user: ${user.id}`,
+                  `Password reset email sent to user: ${user.id}`,
                 );
               },
               resetPasswordTokenExpiresIn: 60 * 60, // 1 hour
@@ -757,7 +879,7 @@ export default createBackendPlugin({
             databaseHooks: {
               user: {
                 create: {
-                  before: async (user) => {
+                  before: async (user, ctx) => {
                     // Until onboarding created the first administrator, no
                     // self-service account may be created; afterwards the
                     // registration toggle applies. Both are read LIVE (not the
@@ -776,11 +898,18 @@ export default createBackendPlugin({
                     if (refusal) {
                       throw new APIError("FORBIDDEN", { message: refusal });
                     }
-                    return { data: user };
+                    // Remember the id so the account hook below can tell a
+                    // sign-up from an implicit link to an existing user.
+                    const { id } = socialLinking.onUserCreate({
+                      user,
+                      context: ctx,
+                    });
+                    return { data: { ...user, id } };
                   },
                   after: async (user) => {
-                    // Auto-assign "users" role to new users (via the store; a
-                    // just-created user cannot be cached yet, so no invalidation).
+                    // Auto-assign the default role (Viewer) to new users (via the
+                    // store; a just-created user cannot be cached yet, so no
+                    // invalidation).
                     try {
                       await new RoleMembershipStore(
                         database,
@@ -788,19 +917,55 @@ export default createBackendPlugin({
                       ).grantInitialRoles({
                         runner: database,
                         userId: user.id,
-                        roleIds: [USERS_ROLE_ID],
+                        roleIds: [DEFAULT_ROLE_ID],
                       });
                       logger.debug(
-                        `[auth-backend] Assigned 'users' role to new user: ${user.id}`,
+                        `Assigned default role to new user: ${user.id}`,
                       );
                     } catch (error) {
                       // Role might not exist yet on first boot, that's okay
                       logger.debug(
-                        `[auth-backend] Could not assign 'users' role to ${user.id}: ${error}`,
+                        `Could not assign default role to ${user.id}: ${error}`,
                       );
                     }
                   },
                 },
+              },
+              account: {
+                create: {
+                  // No implicit, email-based linking: see
+                  // social-account-linking.ts.
+                  before: async (account, ctx) => {
+                    await socialLinking.onAccountCreate({
+                      account,
+                      context: ctx,
+                    });
+                    return { data: account };
+                  },
+                },
+              },
+              session: {
+                create: {
+                  after: async (session) => {
+                    // First sign-in ends an admin invite's linking window.
+                    await socialLinking.onSessionCreated({
+                      userId: session.userId,
+                    });
+                  },
+                },
+              },
+            },
+            account: {
+              accountLinking: {
+                // Kept on so the OAuth callback reaches the account hook,
+                // which decides every link itself.
+                enabled: true,
+                // Reach the hook even when the local email is unverified, so
+                // the attempt becomes a link request instead of a dead end.
+                requireLocalEmailVerified: false,
+                // An explicit, session-bound Connect may use a GitHub account
+                // with a different email.
+                allowDifferentEmails: true,
               },
             },
             // better-auth 1.7.1's own plugin factory return types don't
@@ -828,12 +993,20 @@ export default createBackendPlugin({
 
         // Initialize better-auth
         let currentFingerprint: string | undefined;
+        let currentSettings: AuthSettings | undefined;
+        /** Which top-level settings differ (for the reconcile log; never values). */
+        let lastChangedKeys: string[] = [];
         const rebuildLocal = async ({ force }: { force: boolean }) => {
           const settings = await loadAuthSettings();
           const fingerprint = fingerprintOf(settings);
           if (!force && fingerprint === currentFingerprint) return false;
+          lastChangedKeys = changedAuthSettingKeys({
+            before: currentSettings,
+            after: settings,
+          });
           auth = await initializeBetterAuth(settings);
           currentFingerprint = fingerprint;
+          currentSettings = settings;
           return true;
         };
         await rebuildLocal({ force: true });
@@ -844,10 +1017,10 @@ export default createBackendPlugin({
         // rebuild too (plus the periodic reconcile below as a safety net).
         const reloadAuth = async () => {
           logger.info(
-            "[auth-backend] Reloading authentication configuration...",
+            "Reloading authentication configuration...",
           );
           await rebuildLocal({ force: true });
-          logger.info("[auth-backend] ✅ Authentication reloaded successfully");
+          logger.info("✅ Authentication reloaded successfully");
           if (emitHookRef) {
             try {
               await emitHookRef(authHooks.authConfigChanged, {
@@ -856,7 +1029,7 @@ export default createBackendPlugin({
             } catch (error) {
               // The periodic reconcile still converges the other pods.
               logger.warn(
-                `[auth-backend] Failed to broadcast auth config change: ${extractErrorMessage(error)}`,
+                `Failed to broadcast auth config change: ${extractErrorMessage(error)}`,
               );
             }
           }
@@ -864,17 +1037,21 @@ export default createBackendPlugin({
         reconcileAuth = async () => {
           try {
             if (await rebuildLocal({ force: false })) {
+              // The reconcile reads THIS instance's database: the change came
+              // from another pod of the same deployment (or a settings write
+              // that bypassed reloadAuth), never from a parallel instance on
+              // another database (UX critic L14 read it as cross-instance).
               logger.info(
-                "[auth-backend] Auth settings changed on another instance - reloaded.",
+                `Auth settings reloaded (${lastChangedKeys.join(", ") || "unknown"}).`,
               );
             }
           } catch (error) {
             logger.warn(
-              `[auth-backend] Auth settings reconcile failed: ${extractErrorMessage(error)}`,
+              `Auth settings reconcile failed: ${extractErrorMessage(error)}`,
             );
           }
         };
-        const reconcileTimer = setInterval(() => {
+        reconcileTimer = setInterval(() => {
           void reconcileAuth?.();
         }, AUTH_SETTINGS_RECONCILE_INTERVAL_MS);
         reconcileTimer.unref?.();
@@ -898,9 +1075,27 @@ export default createBackendPlugin({
           resourceResolverRegistry,
           resolvedAuthCache,
           {
+            // `auth.explainAccess` on a procedure reads its contract metadata.
+            resolveProcedure: ({ pluginId, procedure }) => {
+              const router = contractRegistry.getContracts().get(pluginId) as
+                | Record<string, unknown>
+                | undefined;
+              return router?.[procedure] as ProcedureWithMeta | undefined;
+            },
             // The caller's own browser session id (never the cookie-cached
             // copy), so "sign out everywhere" can keep it and the list can
             // mark it current. Undefined for bearer / service callers.
+            linkByCode: createLinkByCodeService({
+              db: database as SafeDatabase<typeof schema>,
+              verification,
+              channels: linkCodeChannels,
+              providerName: (providerId) =>
+                strategies.find((s) => s.id === providerId)?.displayName ??
+                providerId,
+              baseUrl: process.env.BASE_URL,
+              onSessionsRevoked: (sessionIds) =>
+                resolvedAuthCache.markSessionsRevoked(sessionIds),
+            }),
             resolveCurrentSessionId: async (headers) => {
               if (!auth || !headers) return;
               const current = await auth.api.getSession({
@@ -911,6 +1106,10 @@ export default createBackendPlugin({
             },
           },
         );
+        // The registration and MCP get / update procedures are served by the
+        // platform; a saved change reloads authentication on every pod.
+        env.registerSettings(registrationSettings, { onChange: reloadAuth });
+        env.registerSettings(mcpOAuthSettings, { onChange: reloadAuth });
         rpc.registerRouter(authRouter, authContract);
 
         // 5. Register Better Auth native handler.
@@ -939,17 +1138,13 @@ export default createBackendPlugin({
             req.method === "POST" &&
             url.pathname.endsWith("/oauth2/register")
           ) {
-            const cfg = await config.get(
-              MCP_OAUTH_CONFIG_ID,
-              mcpOAuthConfigV1,
-              MCP_OAUTH_CONFIG_VERSION,
-            );
+            const cfg = await settings.get(mcpOAuthSettings);
             const ip = clientIpOf(req);
             const result = await checkRateLimit({
               db: database as SafeDatabase<typeof schema>,
               key: `dcr:${ip}`,
-              max: cfg?.dcrRateLimitMax ?? 5,
-              windowSeconds: cfg?.dcrRateLimitWindowSeconds ?? 3600,
+              max: cfg.dcrRateLimitMax,
+              windowSeconds: cfg.dcrRateLimitWindowSeconds,
             });
             if (!result.allowed) {
               return Response.json(
@@ -985,66 +1180,71 @@ export default createBackendPlugin({
         // Note: Admin user seeding removed - handled via onboarding flow
 
         // Register command palette commands
-        registerSearchProvider({
-          pluginMetadata,
+        env.getExtensionPoint(searchProviderExtensionPoint).register({
+          // Auth settings pages (palette + command.findSettings).
+          settings: {
+            pages: [
+              profileSettingsPage,
+              apiTokensSettingsPage,
+              accessSettingsPage,
+              signInSettingsPage,
+            ],
+          },
           commands: [
             {
               id: "users",
-              title: "Manage Users",
+              title: "Manage users",
               subtitle: "View and manage platform users",
               iconName: "Users",
               shortcuts: ["meta+shift+u", "ctrl+shift+u"],
-              route: resolveRoute(authRoutes.routes.settings) + "?tab=users",
+              route: resolveRoute(authRoutes.routes.accessSection, { section: "users" }),
               requiredAccessRules: [authAccess.users.read],
             },
             {
               id: "createUser",
-              title: "Create User",
+              title: "Create user",
               subtitle: "Create a new user account",
               iconName: "UserPlus",
               route:
-                resolveRoute(authRoutes.routes.settings) +
-                "?tab=users&action=create",
-              requiredAccessRules: [authAccess.users.create],
+                resolveRoute(authRoutes.routes.accessSection, { section: "users" }) +
+                "?action=create",
+              requiredAccessRules: [authAccess.users.manage],
             },
             {
               id: "roles",
-              title: "Manage Roles",
+              title: "Manage roles",
               subtitle: "Manage roles and access rules",
               iconName: "Shield",
-              route: resolveRoute(authRoutes.routes.settings) + "?tab=roles",
+              route: resolveRoute(authRoutes.routes.accessSection, { section: "roles" }),
               requiredAccessRules: [authAccess.roles.read],
             },
             {
               id: "mcpServer",
-              title: "MCP Server Settings",
+              title: "MCP server settings",
               subtitle: "Enable the MCP server and client registration",
               iconName: "Bot",
-              route: resolveRoute(authRoutes.routes.settings) + "?tab=mcp",
+              route: resolveRoute(authRoutes.routes.signInSection, { section: "mcp" }),
               requiredAccessRules: [authAccess.strategies],
             },
             {
               id: "applications",
-              title: "Manage Applications",
+              title: "Manage applications",
               subtitle: "Manage external API applications",
               iconName: "Key",
               route:
-                resolveRoute(authRoutes.routes.settings) + "?tab=applications",
+                resolveRoute(authRoutes.routes.accessSection, {
+                  section: "applications",
+                }),
               requiredAccessRules: [authAccess.applications],
             },
           ],
         });
 
-        // Periodically prune expired better-auth rate-limit rows so the shared
-        // `better_auth_rate_limit` table does not grow unbounded (the limiter's
-        // upsert never deletes). Uses the platform's recurring-queue mechanism;
-        // the work-queue consumer group means exactly one pod runs each fire,
-        // and the DELETE is idempotent regardless.
-        const pruneQueue = queueManager.getQueue<Record<string, never>>(
-          RATE_LIMIT_PRUNE_QUEUE,
-        );
-        await pruneQueue.consume(
-          async () => {
+        // Periodically prune expired better-auth rate-limit rows (see
+        // `rateLimitPruneJob`).
+        env.registerJob({
+          ...rateLimitPruneJob,
+          run: async ({ logger: jobLogger }) => {
             const sweepDb = database as SafeDatabase<typeof schema>;
             const { deletedCount: authLimitRows } =
               await pruneExpiredBetterAuthRateLimits({ db: sweepDb });
@@ -1054,23 +1254,45 @@ export default createBackendPlugin({
               await pruneExpiredOneTimeIds({ db: sweepDb });
             const deletedCount = authLimitRows + throttleRows + oneTimeIdRows;
             if (deletedCount > 0) {
-              logger.debug(
-                `[auth-backend] Pruned ${deletedCount} expired rate-limit row(s).`,
+              jobLogger.debug(
+                `Pruned ${deletedCount} expired rate-limit row(s).`,
               );
             }
           },
-          {
-            consumerGroup: RATE_LIMIT_PRUNE_WORKER_GROUP,
-            maxRetries: 0, // Idempotent sweep; next tick retries anyway.
+        });
+
+        // Orphan grant sweep (see `orphan-grants.ts`): one pod at a time.
+        const orphanSweepStore = createOrphanSweepStore({
+          db: database as SafeDatabase<typeof schema>,
+        });
+        runOrphanGrantSweep = async () => {
+          const lock = await advisoryLock.tryAcquire(ORPHAN_SWEEP_LOCK_KEY);
+          if (!lock) {
+            logger.debug(
+              "Orphan grant sweep already running on another pod, skipping.",
+            );
+            return;
+          }
+          try {
+            await sweepOrphanGrants({
+              store: orphanSweepStore,
+              resolverFor: (objectType) =>
+                resourceResolverRegistry.get(objectType),
+              logger,
+              onTypeChanged: async (objectType) => {
+                await authCache?.invalidatePrivateObjectIds(objectType);
+              },
+            });
+          } finally {
+            await lock.release();
+          }
+        };
+        env.registerJob({
+          ...orphanGrantSweepJob,
+          run: async () => {
+            await runOrphanGrantSweep?.();
           },
-        );
-        await pruneQueue.scheduleRecurring(
-          {},
-          {
-            jobId: RATE_LIMIT_PRUNE_JOB_ID,
-            cronPattern: RATE_LIMIT_PRUNE_CRON,
-          },
-        );
+        });
 
         logger.debug("✅ Auth Backend initialized.");
       },
@@ -1092,25 +1314,50 @@ export default createBackendPlugin({
         const resolvedAuthCache = authCache;
         if (!resolvedAuthCache) {
           throw new Error(
-            "[auth-backend] authCache not initialized before afterPluginsReady",
+            "authCache not initialized before afterPluginsReady",
           );
         }
-        // Now that all plugins are ready, sync access rules including defaults
-        // This is critical because during init, other plugins haven't registered yet
+        // Now that all plugins are ready, the capability registry is complete.
+        // FIRST convert pre-1.0 role data to the capability model (once per
+        // database, one pod, idempotent): it needs the registry and must run
+        // BEFORE the orphan-rule cleanup below, which would otherwise drop
+        // grants the conversion still has to read.
         const allAccessRules = accessRuleRegistry.getAccessRules();
+        await runRoleModelConversion({
+          store: new RoleMembershipStore(
+            database as SafeDatabase<typeof schema>,
+            resolvedAuthCache,
+          ),
+          registry: {
+            capabilities: getCapabilities(),
+            accessRules: allAccessRules,
+          },
+          logger,
+        });
+
+        // Sync access rules (and the Anonymous role's public defaults).
+        // This is critical because during init, other plugins haven't registered yet
         logger.debug(
-          `[auth-backend] afterPluginsReady: syncing ${allAccessRules.length} access rules from all plugins`,
+          `afterPluginsReady: syncing ${countLabel({ count: allAccessRules.length, singular: "access rule" })} from all plugins`,
         );
         await syncAccessRulesToDb({
           database: database as SafeDatabase<typeof schema>,
           logger,
           accessRules: allAccessRules,
           fullSync: true,
-          // Shared cache: a later pod's boot / a redeploy runs this against a
-          // warm cluster cache, so evict when a default-rule change actually
-          // mutates a non-admin role's grants (idempotent no-change = no evict).
+          // Shared cache: a later pod's boot runs this against a warm cluster
+          // cache, so evict when the sync actually mutates a role's grants
+          // (idempotent no-change = no evict).
           authCache: resolvedAuthCache,
+          getCapabilities,
         });
+
+        // Preset roles (Viewer, Responder, Editor) and capability-based roles
+        // resolve against the registry of the version that is booting, so a
+        // booting pod drops every cached role -> rules entry (a new version may
+        // have added capabilities). Idempotent and cheap.
+        await resolvedAuthCache.invalidateRoleAccessRules();
+        await resolvedAuthCache.invalidateAnonymousAccessRules();
 
         // Subscribe to access rule registration hook for future registrations
         // This syncs new access rules when other plugins register them dynamically
@@ -1122,6 +1369,9 @@ export default createBackendPlugin({
               logger,
               accessRules,
             });
+            // A runtime-registered plugin adds capabilities to the presets.
+            await resolvedAuthCache.invalidateRoleAccessRules();
+            await resolvedAuthCache.invalidateAnonymousAccessRules();
           },
           {
             mode: "work-queue",
@@ -1134,18 +1384,27 @@ export default createBackendPlugin({
         // When a plugin is removed at runtime, delete its access rules from DB
         onHook(
           coreHooks.pluginDeregistered,
-          async ({ pluginId }) => {
+          async ({ packageName, metadataPluginId }) => {
+            // Access rules are keyed `<metadata plugin id>.<rule>`, never by the
+            // npm package name; a package without a backend plugin has none.
+            if (!metadataPluginId) {
+              logger.debug(
+                `Package ${packageName} registered no plugin id; no access rules to clean up`,
+              );
+              return;
+            }
             logger.debug(
-              `[auth-backend] Cleaning up access rules for deregistered plugin: ${pluginId}`,
+              `Cleaning up access rules for deregistered plugin: ${metadataPluginId} (package ${packageName})`,
             );
 
             // Delete all access rules with this plugin's prefix
             const allDbAccessRules = await database
               .select()
               .from(schema.accessRule);
-            const pluginAccessRules = allDbAccessRules.filter((p) =>
-              p.id.startsWith(`${pluginId}.`),
-            );
+            const pluginAccessRules = selectAccessRulesToRemove({
+              accessRules: allDbAccessRules,
+              metadataPluginId,
+            });
 
             // Remove the role -> access-rule mappings via the store, which busts
             // the role -> rules cache on the shared backend; then delete the
@@ -1156,6 +1415,16 @@ export default createBackendPlugin({
               resolvedAuthCache,
             ).removeAccessRuleMappings({ accessRuleIds });
             for (const perm of pluginAccessRules) {
+              // Also drop the legacy "admin removed this default" markers that
+              // reference the rule (FKs don't cascade).
+              await database
+                .delete(schema.disabledDefaultAccessRule)
+                .where(eq(schema.disabledDefaultAccessRule.accessRuleId, perm.id));
+              await database
+                .delete(schema.disabledPublicDefaultAccessRule)
+                .where(
+                  eq(schema.disabledPublicDefaultAccessRule.accessRuleId, perm.id),
+                );
               await database
                 .delete(schema.accessRule)
                 .where(eq(schema.accessRule.id, perm.id));
@@ -1163,7 +1432,7 @@ export default createBackendPlugin({
             }
 
             logger.debug(
-              `[auth-backend] Cleaned up ${pluginAccessRules.length} access rules for ${pluginId}`,
+              `Cleaned up ${countLabel({ count: pluginAccessRules.length, singular: "access rule" })} for ${metadataPluginId}`,
             );
           },
           {
@@ -1177,6 +1446,32 @@ export default createBackendPlugin({
         // platform CacheManager, so a mutation's `invalidate` (a `delete` on the
         // shared backend) is visible to every pod immediately with a distributed
         // provider. The prior per-pod caches + broadcast hooks were removed.
+
+        // Every plugin has registered its resolver by now: clean up grants left
+        // on objects that no longer exist. Background and best-effort - a failed
+        // sweep retries on the recurring schedule.
+        void runOrphanGrantSweep?.().catch((error: unknown) => {
+          logger.warn(
+            `Orphan grant sweep failed: ${String(error)}`,
+          );
+        });
+
+        // Dev personas (`checkstack-dev --as editor|viewer`): seed the real
+        // users, role, team and create grants they authenticate as. Strictly
+        // dev-only, after the roles and the resource kinds exist.
+        if (process.env.CHECKSTACK_DEV_AUTH === "true") {
+          const kinds = accessRuleRegistry.getResourceKinds();
+          await seedDevPersonas({
+            database,
+            createCapableTypes: kinds
+              .filter((kind) => kind.createCapable)
+              .map((kind) => kind.resourceType),
+            authCache: resolvedAuthCache,
+          });
+          logger.warn(
+            "Seeded dev personas (editor, viewer) for CHECKSTACK_DEV_AUTH.",
+          );
+        }
 
         logger.debug("✅ Auth Backend afterPluginsReady complete.");
       },
@@ -1193,6 +1488,17 @@ export {
   TRUSTED_PROXY_HOPS_ENV,
 } from "./client-ip";
 
+// Account linking case (d): a strategy answers `link-pending` with this, and
+// the delivery side contributes the confirmed-channel provider.
+export { linkPendingResponse } from "./link-by-code";
+export {
+  linkCodeChannelExtensionPoint,
+  type LinkCodeChannelExtensionPoint,
+  type LinkCodeChannelProvider,
+  type LinkCodeDeliveryResult,
+  type LinkCodeMessage,
+} from "./link-code-channels";
+
 // Re-export hooks for cross-plugin communication
 export { authHooks } from "./hooks";
 
@@ -1202,7 +1508,6 @@ export {
   narrowScopes,
   expandBundles,
   SCOPE_BUNDLE,
-  type ScopeBundle,
 } from "./scope-narrowing";
 export {
   narrowedPrincipalFromSession,
@@ -1216,9 +1521,3 @@ export {
   windowStartFor,
   type RateLimitResult,
 } from "./rate-limit";
-export {
-  mcpOAuthConfigV1,
-  MCP_OAUTH_CONFIG_ID,
-  MCP_OAUTH_CONFIG_VERSION,
-  type McpOAuthConfig,
-} from "./mcp-oauth-config";

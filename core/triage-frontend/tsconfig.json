@@ -1,0 +1,35 @@
+{
+  "extends": "@checkstack/tsconfig/frontend.json",
+  "include": [
+    "src"
+  ],
+  "references": [
+    {
+      "path": "../auth-common"
+    },
+    {
+      "path": "../auth-frontend"
+    },
+    {
+      "path": "../common"
+    },
+    {
+      "path": "../frontend-api"
+    },
+    {
+      "path": "../problems-common"
+    },
+    {
+      "path": "../problems-frontend"
+    },
+    {
+      "path": "../test-utils-frontend"
+    },
+    {
+      "path": "../triage-common"
+    },
+    {
+      "path": "../ui"
+    }
+  ]
+}

@@ -75,32 +75,29 @@ The `QueuePlugin` interface defines how to create queue instances:
 ```typescript
 interface QueuePlugin<Config = unknown> {
   id: string;                      // Unique plugin identifier (e.g., "memory", "redis")
-  displayName: string;             // Human-readable name
+  label: string;                   // Human-readable name (sentence case)
   description?: string;            // Optional description
-  
-  configVersion: number;           // Current config schema version
-  configSchema: z.ZodType<Config>; // Zod schema for validation
-  migrations?: MigrationChain<Config>; // Optional version migrations
-  
+  icon?: LucideIconName;           // Optional icon
+
+  config: Versioned<Config>;       // Schema, version and migrations
+
   createQueue<T>(name: string, config: Config): Queue<T>;
 }
 ```
 
 All queue plugins must implement this interface to be compatible with the system.
 
-#### QueuePluginRegistry
+#### Queue backend extension point
 
-A central registry where queue plugins are registered at startup:
+Queue plugins register on `queueBackendExtensionPoint` (id `queue.backend`) from `@checkstack/backend-api`:
 
 ```typescript
-interface QueuePluginRegistry {
+interface QueueBackendExtensionPoint {
   register(plugin: QueuePlugin<unknown>): void;
-  getPlugin(id: string): QueuePlugin<unknown> | undefined;
-  getPlugins(): QueuePlugin<unknown>[];
 }
 ```
 
-Plugins are typically registered in their backend plugin's `register` lifecycle hook.
+Register from `init`, and declare `contributes: [queueBackendExtensionPoint]` on `registerInit` so the queue manager initializes after every backend has registered.
 
 #### QueueManager
 
@@ -156,7 +153,7 @@ interface Queue<T = unknown> {
     data: T,
     options?: {
       priority?: number;
-      startDelay?: number;  // Delay before job becomes available (renamed from delaySeconds)
+      startDelay?: number;  // Delay before job becomes available
       jobId?: string;       // For deduplication
     }
   ): Promise<string>;
@@ -373,18 +370,113 @@ Use these metrics for monitoring, alerting, and capacity planning.
 
 Queue plugins support versioned configurations with automatic migrations:
 
-- **configVersion**: The current schema version
-- **migrations**: Array of migration functions to upgrade old configs
+- **config.version**: The current schema version
+- **config.migrations**: The typed migration chain (`migrationChain<V1>().step(...)`) that upgrades old configs
 
 When loading a config, the system:
 
-1. Checks the stored `configVersion`
+1. Checks the stored version
 2. Applies necessary migrations in sequence
-3. Validates the final config against `configSchema`
+3. Validates the final config against `config.schema`
 
 This ensures backward compatibility when queue configuration evolves.
 
 ---
+
+## Scheduled jobs and workers
+
+Most plugins never touch `queueManager`. Declare a scheduled job or a queue worker on the plugin environment and the platform wires the queue, the consumer group, the recurring schedule and the error handling.
+
+```ts
+import { z } from "zod";
+import type { JobSpec, WorkerSpec } from "@checkstack/backend-api";
+
+// jobs.ts - a plain spec, so tests and the persisted-ids guard can read it
+export const sweepJob = { id: "sweep", cron: "17 * * * *" } satisfies JobSpec;
+export const exportWorker = { id: "export", retries: 3 } satisfies WorkerSpec;
+
+// The payload schema is the single source of the job's shape.
+export const ExportRequestSchema = z.object({ reportId: z.string() });
+export type ExportRequest = z.infer<typeof ExportRequestSchema>;
+
+// index.ts
+register(env) {
+  env.registerInit({
+    deps: { logger: coreServices.logger },
+    init: async ({ logger }) => {
+      env.registerJob({
+        ...sweepJob,
+        run: async ({ logger }) => {
+          await pruneOldRows();
+        },
+      });
+
+      const exports = env.registerWorker({
+        ...exportWorker,
+        payload: ExportRequestSchema,
+        handler: async (request) => {
+          await buildExport(request);
+        },
+      });
+      // Anywhere later (a router, a hook): enqueue typed work.
+      await exports.enqueue({ reportId: "r1" }, { startDelay: 5_000 });
+    },
+  });
+}
+```
+
+### Payload schemas
+
+A job is enqueued on one pod and handled on whichever pod claims it, possibly
+by a newer release after a deploy. So the data a handler receives is
+**untrusted input**, not a value the compiler has seen. Every worker declares
+a required `payload` zod schema; the handler's type and the typed `enqueue`
+are both inferred from it, and the platform parses every job with it before
+the handler runs:
+
+- A valid job reaches the handler as the PARSED value (unknown keys stripped,
+  defaults applied).
+- A job that does not match is logged with the worker id, the queue and the
+  job id, and moved straight to **failed without retries** (it can never
+  succeed, so retrying would only repeat the error). Both queue backends
+  honour this through `UnrecoverableJobError` from `@checkstack/queue-api`.
+
+Keep the schema accepting every shape an older release may have enqueued and
+that is still in the queue at deploy time. Add new fields as optional or with
+a `.default(...)`, never as a new required field:
+
+```ts
+export const HealthCheckJobPayloadSchema = z.object({
+  configId: z.string(),
+  systemId: z.string(),
+  // Added later: jobs queued before the field existed read as env-less.
+  environmentId: z.string().nullable().default(null),
+});
+```
+
+Event-bus hooks follow the same rule: a hook's `payload` schema parses every
+delivery before a listener runs, and a mismatch fails the delivery without
+retries.
+
+### Naming and persisted ids
+
+Queue names, consumer groups and recurring-job keys are persisted in the queue backend, so the defaults are derived from the plugin id and the job id and never change on their own:
+
+| Value | Default |
+|---|---|
+| Queue | `<pluginId>-<id>` |
+| Consumer group | `<queue>-worker` |
+| Recurring job id | the queue name |
+
+A job that predates this convention pins its historic strings with `names: { queue, group, jobId }` so an existing install keeps exactly one schedule per job. `scripts/persisted-ids.test.ts` holds a hand-written table of every job and fails when a derived string drifts.
+
+### Behavior
+
+- A job runs once per tick across all pods. Jobs of one plugin that share a queue and group share one consumer and are dispatched by their `id`.
+- A failing `run` is caught and logged. With `retries` above 0 it is rethrown so the queue retries; the default for a job is 0 because the next tick is the retry. A worker uses the queue default of 3 retries and rethrows after logging.
+- Schedules left behind by a job that no longer exists are removed when the plugin starts.
+- Jobs start after every plugin has initialised. A job registered in `afterPluginsReady` starts right after that hook.
+- `queueManager` stays available for dynamic per-record schedules (for example one schedule per health check assignment).
 
 ## Implementing Custom Queue Plugins
 
@@ -493,10 +585,9 @@ import { QueuePlugin } from '@checkstack/queue-api';
 
 export class RedisQueuePlugin implements QueuePlugin<RedisQueueConfig> {
   id = 'redis';
-  displayName = 'Redis Queue';
+  label = 'Redis queue';
   description = 'Production-ready queue backed by Redis';
-  configVersion = 1;
-  configSchema = redisConfigSchema;
+  config = new Versioned({ version: 1, schema: redisConfigSchema });
 
   createQueue<T>(name: string, config: RedisQueueConfig): Queue<T> {
     return new RedisQueue<T>(name, config);
@@ -506,10 +597,14 @@ export class RedisQueuePlugin implements QueuePlugin<RedisQueueConfig> {
 
 ### Step 4: Register the Plugin
 
-In your backend plugin's `register` lifecycle:
+In your backend plugin:
 
 ```typescript
-import { createBackendPlugin, coreServices } from '@checkstack/backend-api';
+import {
+  createBackendPlugin,
+  coreServices,
+  queueBackendExtensionPoint,
+} from '@checkstack/backend-api';
 import { RedisQueuePlugin } from './redis-queue-plugin';
 import { pluginMetadata } from './plugin-metadata';
 
@@ -519,11 +614,14 @@ export default createBackendPlugin({
     env.registerInit({
       deps: {
         logger: coreServices.logger,
-        queueRegistry: coreServices.queuePluginRegistry,
       },
-      init: async ({ logger, queueRegistry }) => {
+      // The queue manager needs the backends registered: initialize first.
+      contributes: [queueBackendExtensionPoint],
+      init: async ({ logger }) => {
         logger.debug('🔌 Registering Redis Queue Plugin...');
-        queueRegistry.register(new RedisQueuePlugin());
+        env.getExtensionPoint(queueBackendExtensionPoint).register(
+          new RedisQueuePlugin(),
+        );
       },
     });
   },
@@ -994,6 +1092,6 @@ The Checkstack Queue system provides a powerful, flexible foundation for asynchr
 By implementing the `QueuePlugin` interface, you can integrate any backend (Redis, RabbitMQ, AWS SQS, etc.) while maintaining a consistent API for the rest of your application.
 
 For reference implementations, see:
-- [`InMemoryQueue`](/plugins/queue-memory-backend/src/memory-queue.ts) - Complete working example
-- [`Queue API`](/core/queue-api/src/queue.ts) - Core interfaces
-- [`QueuePlugin Interface`](/core/queue-api/src/queue-plugin.ts) - Plugin contract
+- [`InMemoryQueue`](https://github.com/enyineer/checkstack/blob/main/plugins/queue-memory-backend/src/memory-queue.ts) - Complete working example
+- [`Queue API`](https://github.com/enyineer/checkstack/blob/main/core/queue-api/src/queue.ts) - Core interfaces
+- [`QueuePlugin Interface`](https://github.com/enyineer/checkstack/blob/main/core/queue-api/src/queue-plugin.ts) - Plugin contract

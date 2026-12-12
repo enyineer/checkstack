@@ -1,20 +1,35 @@
 import { describe, expect, test } from "bun:test";
 import { z } from "zod";
 import { toJsonSchema, type RpcClient } from "@checkstack/backend-api";
-import { access, proc } from "@checkstack/common";
+import {
+  defineAccessRule,
+  defineAiToolRef,
+  foreignResourceType,
+  proc as typedProc,
+  type InstanceAccess,
+} from "@checkstack/common";
 import type { AnyContractProcedure } from "@orpc/contract";
 import {
   buildProjectedTool,
   collectContractExposures,
+  deriveTeamGate,
   planProjectedInput,
   unwrapProjectedInput,
   type AiToolExposure,
 } from "./projection";
 import { ToolValidationError } from "./propose-apply/validation-error";
+import { stubRpcClient } from "@checkstack/test-utils-backend";
 
-const incidentRead = access("incident", "read", "View incidents", {
-  pluginId: "incident",
-});
+/**
+ * These fixtures build deliberately odd metadata (a loosely typed `ai`, a
+ * service procedure that carries `ai`, ...) to exercise the runtime audit, so
+ * the compile-time shape check of `proc()` is bypassed here.
+ */
+const proc = (meta: object) => typedProc(meta as never);
+
+const proposeTool = defineAiToolRef({ pluginId: "automation", name: "propose" });
+
+const incidentRead = defineAccessRule({ pluginId: "incident" }, { resource: "incident", level: "read", description: "View incidents" });
 
 function exposure(overrides: Partial<AiToolExposure> = {}): AiToolExposure {
   return { effect: "read", description: "List incidents.", ...overrides };
@@ -24,6 +39,7 @@ function exposure(overrides: Partial<AiToolExposure> = {}): AiToolExposure {
 const listIncidents = proc({
   operationType: "query",
   userType: "authenticated",
+  docs: { summary: "Test procedure" },
   access: [incidentRead],
   ai: exposure(),
 })
@@ -35,6 +51,7 @@ const listIncidents = proc({
 const resolveIncident = proc({
   operationType: "mutation",
   userType: "authenticated",
+  docs: { summary: "Test procedure" },
   access: [incidentRead],
   ai: exposure({
     effect: "mutate",
@@ -54,7 +71,7 @@ function recordingClient(result: unknown): {
     procedureKey: string;
     input: unknown;
   }> = [];
-  const client = {
+  const client = stubRpcClient({
     forPlugin: (def: { pluginId: string }) =>
       new Proxy(
         {},
@@ -66,9 +83,61 @@ function recordingClient(result: unknown): {
             },
         },
       ),
-  } as unknown as RpcClient;
+  });
   return { client, calls };
 }
+
+describe("buildProjectedTool: versions and deprecation", () => {
+  const deprecatedList = proc({
+    operationType: "query",
+    userType: "authenticated",
+    docs: { summary: "Test procedure" },
+    access: [incidentRead],
+    ai: exposure(),
+    deprecated: { since: "1.3.0", removeIn: "v2", use: "incident.search" },
+  }).input(z.object({})) as unknown as AnyContractProcedure;
+
+  test("a deprecated procedure's tool description tells agents to avoid it", () => {
+    const tool = buildProjectedTool({
+      procedure: deprecatedList,
+      pluginId: "incident",
+      procedureKey: "listIncidents",
+      exposure: exposure(),
+    });
+    expect(tool.description).toStartWith("DEPRECATED");
+    expect(tool.description).toContain("incident.search");
+    expect(tool.description).toContain("List incidents.");
+  });
+
+  test("a non-deprecated procedure's description is untouched", () => {
+    const tool = buildProjectedTool({
+      procedure: listIncidents,
+      pluginId: "incident",
+      procedureKey: "listIncidents",
+      exposure: exposure(),
+    });
+    expect(tool.description).toBe("List incidents.");
+  });
+
+  test("the tool calls the plugin's current contract version", async () => {
+    const versions: Array<number | undefined> = [];
+    const client = stubRpcClient({
+      forPlugin: (def: { version?: number }) => {
+        versions.push(def.version);
+        return { listIncidents: () => Promise.resolve([]) };
+      },
+    });
+    const tool = buildProjectedTool({
+      procedure: listIncidents,
+      pluginId: "incident",
+      procedureKey: "listIncidents",
+      exposure: exposure(),
+      apiVersion: 2,
+    });
+    await tool.execute({ input: {}, rpcClient: client } as never);
+    expect(versions).toEqual([2]);
+  });
+});
 
 describe("buildProjectedTool", () => {
   test("requiredAccessRules equals the procedure's qualified access rules", () => {
@@ -154,8 +223,8 @@ describe("buildProjectedTool", () => {
 
   test("a bare-string input is exposed as an object and unwrapped for the call", async () => {
     const deleteRole = proc({
-      operationType: "mutation",
       userType: "authenticated",
+      docs: { summary: "Test procedure" },
       access: [],
       ai: { effect: "destructive", description: "Delete a role." },
     }).input(z.string()) as unknown as AnyContractProcedure;
@@ -181,8 +250,8 @@ describe("buildProjectedTool", () => {
 
   test("a void input is exposed as an empty object and called with undefined", async () => {
     const list = proc({
-      operationType: "query",
       userType: "authenticated",
+      docs: { summary: "Test procedure" },
       access: [],
       ai: { effect: "read", description: "List." },
     }).input(z.void()) as unknown as AnyContractProcedure;
@@ -282,30 +351,38 @@ describe("collectContractExposures", () => {
     access: [],
     operationType: "query",
     userType: "authenticated",
+    docs: { summary: "Test procedure" },
     ai: { exclude: "returns a signing key" },
   });
   const covered = proc({
     access: [],
     operationType: "mutation",
     userType: "authenticated",
-    ai: { coveredBy: "automation.propose" },
+    docs: { summary: "Test procedure" },
+    ai: { handTool: proposeTool },
   });
+  // Deliberately omits `ai` (and `docs`): the types require them, which is why
+  // the fixture is cast. The runtime audit must still flag the gap.
   const undeclared = proc({
-    access: [], operationType: "query", userType: "authenticated" });
+    access: [],
+    operationType: "query",
+    userType: "authenticated",
+  } as never);
   const serviceOnly = proc({
     access: [],
     operationType: "query",
     userType: "service",
     ai: exposure(),
-  });
+    // Services never carry `ai` by type; the runtime audit still has to cope.
+  } as never);
   const malformed = proc({
     access: [],
-    operationType: "query",
     userType: "authenticated",
+    docs: { summary: "Test procedure" },
     ai: { effect: "read", description: "" },
   });
 
-  test("sorts procedures into projections, coveredBy, and invalid", () => {
+  test("sorts procedures into projections, handTools, and invalid", () => {
     const collected = collectContractExposures({
       contracts: new Map<string, unknown>([
         [
@@ -325,16 +402,257 @@ describe("collectContractExposures", () => {
     expect(collected.projections.map((p) => p.procedureKey)).toEqual([
       "listIncidents",
     ]);
-    expect(collected.coveredBy).toEqual([
+    expect(collected.handTools).toEqual([
       {
         pluginId: "incident",
         procedureKey: "covered",
-        coveredBy: "automation.propose",
+        handTool: "automation.propose",
       },
     ]);
     expect(collected.invalid.map((i) => i.procedureKey).sort()).toEqual([
       "malformed",
       "serviceOnly",
+    ]);
+  });
+});
+
+describe("deriveTeamGate", () => {
+  const hcManage = defineAccessRule({ pluginId: "healthcheck" }, { resource: "healthcheck", level: "manage", description: "Manage" });
+  const make = ({
+    instanceAccess,
+  }: {
+    instanceAccess?: InstanceAccess;
+  }) =>
+    proc({
+      operationType: "mutation",
+      userType: "authenticated",
+      docs: { summary: "Test procedure" },
+      access: [hcManage],
+      ai: exposure({ effect: "mutate" }),
+      ...(instanceAccess ? { instanceAccess } : {}),
+    }).input(z.object({ id: z.string() })) as unknown as AnyContractProcedure;
+
+  test("a global-only procedure has no team gate", () => {
+    expect(
+      deriveTeamGate({ procedure: make({ instanceAccess: { by: "global" } }) }),
+    ).toBeUndefined();
+  });
+
+  test("an idParam procedure is reachable by a team grant on its type", () => {
+    expect(
+      deriveTeamGate({ procedure: make({ instanceAccess: { by: "id", param: "id" } }) }),
+    ).toEqual({
+      ruleId: "healthcheck.healthcheck.manage",
+      objectType: "healthcheck.healthcheck",
+      action: "manage",
+    });
+  });
+
+  test("a parentScope procedure needs its OWN rule or a team grant on the parent type", () => {
+    // A team grant on the PARENT type at the action the own rule's level maps
+    // to; holding only the parent's global rule is not enough.
+    expect(
+      deriveTeamGate({
+        procedure: make({
+          instanceAccess: { by: "parent", type: foreignResourceType({ qualified: "catalog.system" }), idParam: "id" },
+        }),
+      }),
+    ).toEqual({
+      ruleId: "healthcheck.healthcheck.manage",
+      objectType: "catalog.system",
+      action: "manage",
+    });
+  });
+
+  test("an operate-level procedure gates on the operate team action", () => {
+    const incOperate = defineAccessRule({ pluginId: "incident" }, { resource: "incident", level: "operate", description: "Operate" });
+    const procedure = proc({
+      operationType: "mutation",
+      userType: "authenticated",
+      docs: { summary: "Test procedure" },
+      access: [incOperate],
+      ai: exposure({ effect: "mutate" }),
+      instanceAccess: { by: "id", param: "id" },
+    }).input(z.object({ id: z.string() })) as unknown as AnyContractProcedure;
+    expect(deriveTeamGate({ procedure })).toEqual({
+      ruleId: "incident.incident.operate",
+      objectType: "incident.incident",
+      action: "operate",
+    });
+  });
+
+  test("a typeScoped procedure is reachable by a team grant on its type", () => {
+    expect(
+      deriveTeamGate({
+        procedure: make({ instanceAccess: { by: "type" } }),
+      })?.objectType,
+    ).toBe("healthcheck.healthcheck");
+  });
+});
+
+describe("generated mutation tools: the dry-run confirm card", () => {
+  const getThing = proc({
+    userType: "authenticated",
+    docs: { summary: "Test procedure" },
+    access: [incidentRead],
+    ai: { effect: "read", description: "Get a thing." },
+  })
+    .input(z.object({ id: z.string() }))
+    .output(z.unknown()) as unknown as AnyContractProcedure;
+
+  const updateThing = (preview: object) =>
+    proc({
+      userType: "authenticated",
+      docs: { summary: "Test procedure" },
+      access: [incidentRead],
+      ai: {
+        effect: "mutate",
+        description: "Update a thing. More text.",
+        preview,
+      },
+    }).input(
+      z.object({
+        id: z.string(),
+        title: z.string().min(3).optional(),
+        severity: z.enum(["minor", "major"]).optional(),
+      }),
+    ) as unknown as AnyContractProcedure;
+
+  const preview = {
+    summary: 'Update "{current.title}"[ to {input.severity}].',
+    current: {
+      procedure: "getThing",
+      args: { id: "id" },
+      notFound: "No thing with that id. List things first.",
+    },
+    diff: { title: "title", severity: "severity" },
+  };
+
+  function build(procedure: AnyContractProcedure) {
+    return buildProjectedTool({
+      procedure,
+      pluginId: "demo",
+      procedureKey: "updateThing",
+      exposure: (
+        procedure as unknown as { "~orpc": { meta: { ai: AiToolExposure } } }
+      )["~orpc"].meta.ai,
+    });
+  }
+
+  test("renders the summary and the before -> after diff from the loaded object", async () => {
+    const { client, calls } = recordingClient({
+      id: "t1",
+      title: "Old title",
+      severity: "minor",
+    });
+    const result = await build(updateThing(preview)).dryRun?.({
+      input: { id: "t1", title: "New title" },
+      rpcClient: client,
+    } as never);
+
+    expect(calls).toEqual([
+      { pluginId: "demo", procedureKey: "getThing", input: { id: "t1" } },
+    ]);
+    expect(result?.summary).toBe('Update "Old title".');
+    // A field the call leaves out keeps its current value (no diff row for it).
+    expect(result?.diff).toEqual([
+      { path: "title", before: "Old title", after: "New title" },
+    ]);
+    expect(result?.payload).toEqual({ id: "t1", title: "New title" });
+  });
+
+  test("fails with the spec's own message when the object does not exist", async () => {
+    const { client } = recordingClient(null);
+    await expect(
+      build(updateThing(preview)).dryRun?.({
+        input: { id: "gone" },
+        rpcClient: client,
+      } as never),
+    ).rejects.toThrow("No thing with that id. List things first.");
+  });
+
+  test("picks the object out of a list read with `match`", async () => {
+    const { client } = recordingClient([
+      { id: "a", title: "A" },
+      { id: "b", title: "B" },
+    ]);
+    const result = await build(
+      updateThing({
+        summary: 'Update "{current.title}".',
+        current: {
+          procedure: "getThing",
+          args: {},
+          match: { field: "id", input: "id" },
+          notFound: "No thing.",
+        },
+      }),
+    ).dryRun?.({ input: { id: "b" }, rpcClient: client } as never);
+    expect(result?.summary).toBe('Update "B".');
+  });
+
+  test("reports every invalid field at once, before loading anything", async () => {
+    const { client, calls } = recordingClient({});
+    let error: unknown;
+    try {
+      await build(updateThing(preview)).dryRun?.({
+        input: { id: 1, title: "ab", severity: "huge" },
+        rpcClient: client,
+      } as never);
+    } catch (caught) {
+      error = caught;
+    }
+    expect(error).toBeInstanceOf(ToolValidationError);
+    const issues = (error as ToolValidationError).issues;
+    expect(issues.map((issue) => issue.path[0]).toSorted()).toEqual([
+      "id",
+      "severity",
+      "title",
+    ]);
+    expect(calls).toEqual([]);
+  });
+
+  test("without a preview the card is the description's first sentence", async () => {
+    const procedure = proc({
+      userType: "authenticated",
+      docs: { summary: "Test procedure" },
+      access: [incidentRead],
+      ai: { effect: "mutate", description: "Update a thing. More text." },
+    }).input(z.object({ id: z.string() })) as unknown as AnyContractProcedure;
+    const result = await build(procedure).dryRun?.({
+      input: { id: "t1" },
+      rpcClient: recordingClient({}).client,
+    } as never);
+    expect(result?.summary).toBe("Update a thing.");
+  });
+
+  test("a preview that points at a missing or non-read procedure is invalid", () => {
+    const collected = collectContractExposures({
+      contracts: new Map<string, unknown>([
+        [
+          "demo",
+          {
+            getThing,
+            updateGhost: updateThing({
+              ...preview,
+              current: { ...preview.current, procedure: "ghost" },
+            }),
+            updateBadArg: updateThing({
+              ...preview,
+              current: { ...preview.current, args: { nope: "id" } },
+            }),
+            updateOk: updateThing(preview),
+          },
+        ],
+      ]),
+    });
+    expect(collected.projections.map((p) => p.procedureKey).toSorted()).toEqual(
+      ["getThing", "updateOk"],
+    );
+    expect(
+      collected.invalid.map((item) => [item.procedureKey, item.reason]),
+    ).toEqual([
+      ["updateGhost", expect.stringContaining('"ghost" is not a procedure')],
+      ["updateBadArg", expect.stringContaining('"nope"')],
     ]);
   });
 });

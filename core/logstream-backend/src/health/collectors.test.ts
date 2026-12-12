@@ -1,13 +1,33 @@
 import { describe, it, expect } from "bun:test";
-import { evaluateAssertion, toJsonSchema } from "@checkstack/backend-api";
+import { toJsonSchema } from "@checkstack/backend-api";
 import type { StreamSeverityTotals } from "@checkstack/logstream-common";
 import type { CollectorRunContext } from "@checkstack/backend-api";
 import type { LogStreamHealthClient } from "./strategy";
-import type { LogStreamHealthReader } from "./reader";
+import type { LogStreamHealthReader, PatternDetail } from "./reader";
+import { MAX_EVIDENCE_LINE_CHARS } from "./window";
 import { WindowMetricsCollector } from "./window-metrics-collector";
 import { PatternOccurrenceCollector } from "./pattern-occurrence-collector";
 import { PatternMetricCollector } from "./pattern-metric-collector";
 import type { PatternVariableWindow } from "@checkstack/logstream-common";
+import { evaluateAssertionSet, normalizeAssertionSet } from "@checkstack/common";
+/** Evaluate one rule with the v2 engine; `passed` mirrors the old helper. */
+function ruleOutcome({
+  rule,
+  result,
+}: {
+  rule: unknown;
+  result: object;
+}): { passed: boolean; actual: unknown } {
+  const evaluation = evaluateAssertionSet({
+    set: normalizeAssertionSet([rule]),
+    result: { ...result },
+  });
+  return {
+    passed: evaluation.verdict === "healthy",
+    actual: evaluation.rules[0]?.actual,
+  };
+}
+
 
 const STREAM_CREATED = new Date("2026-01-01T00:00:00.000Z");
 const NOW = new Date("2026-01-01T12:03:00.000Z");
@@ -21,13 +41,28 @@ const zeroSeverity: StreamSeverityTotals = {
   fatal: 0,
 };
 
+function seenPattern({
+  lastSeenAt,
+  sampleBody = "Player Bob was kicked from the game",
+}: {
+  lastSeenAt: Date;
+  sampleBody?: string;
+}): PatternDetail {
+  return {
+    template: "Player <*> was kicked from the game",
+    sampleBody,
+    lastSeenAt,
+    totalCount: 4,
+  };
+}
+
 interface FakeReads {
   severity?: Partial<StreamSeverityTotals>;
   newPatternCount?: number;
   distinctPatternCount?: number;
   lastReceivedAt?: Date | null;
   occurrenceCount?: number;
-  patternLastSeenAt?: Date | null;
+  patternDetail?: PatternDetail | null;
   variableWindow?: PatternVariableWindow;
   /** When set, the named read rejects (simulating a DB/transport failure). */
   failOn?: keyof LogStreamHealthReader;
@@ -65,9 +100,9 @@ function fakeReader(reads: FakeReads): LogStreamHealthReader {
     readPatternOccurrence: () =>
       fail("readPatternOccurrence") ??
       Promise.resolve(reads.occurrenceCount ?? 0),
-    readPatternLastSeenAt: () =>
-      fail("readPatternLastSeenAt") ??
-      Promise.resolve(reads.patternLastSeenAt ?? null),
+    readPatternDetail: () =>
+      fail("readPatternDetail") ??
+      Promise.resolve(reads.patternDetail ?? null),
     readPatternVariableWindow: () =>
       fail("readPatternVariableWindow") ??
       Promise.resolve(reads.variableWindow ?? zeroVariableWindow),
@@ -165,20 +200,14 @@ describe("window-metrics assertions (end-to-end via backend-api evaluator)", () 
 
   it("fails `errorCount >= 5` on a 7-error window", async () => {
     const result = await errorCountResult(7);
-    const evaluated = evaluateAssertion(
-      { field: "errorCount", operator: "greaterThanOrEqual", value: 5 },
-      result,
-    );
+    const evaluated = ruleOutcome({ rule: { field: "errorCount", operator: "greaterThanOrEqual", value: 5 }, result: result });
     expect(evaluated.passed).toBe(true);
     expect(evaluated.actual).toBe(7);
   });
 
   it("passes (does not trip) `errorCount >= 5` on a 3-error window", async () => {
     const result = await errorCountResult(3);
-    const evaluated = evaluateAssertion(
-      { field: "errorCount", operator: "greaterThanOrEqual", value: 5 },
-      result,
-    );
+    const evaluated = ruleOutcome({ rule: { field: "errorCount", operator: "greaterThanOrEqual", value: 5 }, result: result });
     expect(evaluated.passed).toBe(false);
     expect(evaluated.actual).toBe(3);
   });
@@ -194,10 +223,7 @@ describe("window-metrics assertions (end-to-end via backend-api evaluator)", () 
       runContext: runContext(60),
     });
     // 13 minutes of silence = 780s; assert "no logs for 10 min" => fails.
-    const evaluated = evaluateAssertion(
-      { field: "secondsSinceLastLog", operator: "lessThan", value: 600 },
-      result as unknown as Record<string, unknown>,
-    );
+    const evaluated = ruleOutcome({ rule: { field: "secondsSinceLastLog", operator: "lessThan", value: 600 }, result: result });
     expect(result.secondsSinceLastLog).toBe(780);
     expect(evaluated.passed).toBe(false);
   });
@@ -210,7 +236,7 @@ describe("PatternOccurrenceCollector", () => {
       config: { patternId: "pat-1", windowSeconds: 600 },
       client: fakeClient({
         occurrenceCount: 12,
-        patternLastSeenAt: new Date("2026-01-01T11:45:00.000Z"),
+        patternDetail: seenPattern({ lastSeenAt: new Date("2026-01-01T11:45:00.000Z") }),
       }),
       pluginId: "logstream.logstream",
       runContext: runContext(60),
@@ -227,7 +253,12 @@ describe("PatternOccurrenceCollector", () => {
       config: { patternId: "custom-circuit-breaker" },
       client: fakeClient({
         occurrenceCount: 0,
-        patternLastSeenAt: new Date("2026-01-01T12:00:00.000Z"),
+        patternDetail: {
+          template: "Circuit breaker <*> opened",
+          sampleBody: "Circuit breaker <*> opened",
+          lastSeenAt: new Date("2026-01-01T12:00:00.000Z"),
+          totalCount: 0,
+        },
       }),
       pluginId: "logstream.logstream",
       runContext: runContext(60),
@@ -235,6 +266,10 @@ describe("PatternOccurrenceCollector", () => {
     expect(outcome.error).toBeUndefined();
     expect(outcome.result.occurrenceCount).toBe(0);
     expect(outcome.result.minutesSinceLastSeen).toBe(3);
+    // Never matched: the pattern is named, but there is no line to show.
+    expect(outcome.result.pattern).toBe("Circuit breaker <*> opened");
+    expect(outcome.result.lastMatchedLine).toBeUndefined();
+    expect(outcome.result.lastMatchedAt).toBeUndefined();
     // Assertions are health conditions (a failing one = unhealthy), so "alert
     // when it happens" is `occurrenceCount equals 0`: healthy while quiet...
     const alertWhenSeen = {
@@ -243,26 +278,57 @@ describe("PatternOccurrenceCollector", () => {
       value: 0,
     } as const;
     expect(
-      evaluateAssertion(
-        alertWhenSeen,
-        outcome.result as unknown as Record<string, unknown>,
-      ).passed,
+      ruleOutcome({ rule: alertWhenSeen, result: outcome.result }).passed,
     ).toBe(true);
 
     // ...and unhealthy on the first matching line.
     const fired = await collector.execute({
       config: { patternId: "custom-circuit-breaker" },
-      client: fakeClient({ occurrenceCount: 1, patternLastSeenAt: NOW }),
+      client: fakeClient({ occurrenceCount: 1, patternDetail: seenPattern({ lastSeenAt: NOW }) }),
       pluginId: "logstream.logstream",
       runContext: runContext(60),
     });
     expect(fired.error).toBeUndefined();
     expect(
-      evaluateAssertion(
-        alertWhenSeen,
-        fired.result as unknown as Record<string, unknown>,
-      ).passed,
+      ruleOutcome({ rule: alertWhenSeen, result: fired.result }).passed,
     ).toBe(false);
+  });
+
+  it("carries the pattern and its latest line, credentials redacted and size-capped", async () => {
+    const collector = new PatternOccurrenceCollector(() => NOW);
+    const { result } = await collector.execute({
+      config: { patternId: "pat-1" },
+      client: fakeClient({
+        occurrenceCount: 1,
+        patternDetail: seenPattern({
+          lastSeenAt: new Date("2026-01-01T12:02:10.000Z"),
+          sampleBody: `Player Bob was kicked token=sk_live_abcdefghijkl1234 ${"x".repeat(900)}`,
+        }),
+      }),
+      pluginId: "logstream.logstream",
+      runContext: runContext(60),
+    });
+    expect(result.pattern).toBe("Player <*> was kicked from the game");
+    expect(result.lastMatchedAt).toBe("2026-01-01T12:02:10.000Z");
+    expect(result.lastMatchedLine).toStartWith("Player Bob was kicked token=[redacted] ");
+    expect(result.lastMatchedLine).not.toContain("sk_live_");
+    expect(result.lastMatchedLine?.length).toBe(MAX_EVIDENCE_LINE_CHARS);
+    // Every evidence field is valid against the stored result schema.
+    expect(collector.result.schema.safeParse(result).success).toBe(true);
+    // The instance is named by its pattern.
+    expect(collector.describeInstance({ config: { patternId: "pat-1" }, result })).toBe(
+      "“Player <*> was kicked from the game” pattern",
+    );
+  });
+
+  it("still parses a run stored before the evidence fields", () => {
+    const collector = new PatternOccurrenceCollector(() => NOW);
+    expect(
+      collector.result.schema.safeParse({ occurrenceCount: 1, minutesSinceLastSeen: 2 }).success,
+    ).toBe(true);
+    expect(
+      collector.describeInstance({ config: { patternId: "pat-1" }, result: undefined }),
+    ).toBeUndefined();
   });
 
   it("propagates a read failure as a thrown transport error", async () => {
@@ -290,7 +356,7 @@ describe("PatternMetricCollector", () => {
     expect(jsonSchema).toMatchObject({
       properties: {
         variableIndex: {
-          "x-options-resolver": "logstreamVariableIndex",
+          "x-options-resolver": "logstream.pattern-variables",
           "x-depends-on": ["patternId"],
         },
       },
@@ -350,10 +416,70 @@ describe("PatternMetricCollector", () => {
     });
     // maxValue is 0 on an empty window, so `maxValue < 50` would falsely pass;
     // pairing it with `sampleCount > 0` distinguishes "no data" from a real low.
-    const hasSamples = evaluateAssertion(
-      { field: "sampleCount", operator: "greaterThan", value: 0 },
-      result as unknown as Record<string, unknown>,
-    );
+    const hasSamples = ruleOutcome({ rule: { field: "sampleCount", operator: "greaterThan", value: 0 }, result: result });
     expect(hasSamples.passed).toBe(false);
+  });
+});
+
+describe("naming an old run from the current config (resolveInstanceText)", () => {
+  it("PatternOccurrenceCollector names from the config's template when the result lacks the pattern", () => {
+    const collector = new PatternOccurrenceCollector(() => NOW);
+    // The result of a run recorded before the evidence field carries no `pattern`.
+    expect(
+      collector.describeInstance({
+        config: { patternId: "pat-1" },
+        result: { occurrenceCount: 1, minutesSinceLastSeen: 2 },
+        instanceText: "Player <*> was kicked from the game",
+      }),
+    ).toBe("“Player <*> was kicked from the game” pattern");
+  });
+
+  it("PatternOccurrenceCollector resolves every pattern id in ONE batch call", async () => {
+    const calls: string[][] = [];
+    const resolve = async (ids: ReadonlyArray<string>) => {
+      calls.push([...ids]);
+      return new Map([
+        ["pat-1", "Player <*> joined"],
+        ["pat-2", "Player <*> kicked"],
+      ]);
+    };
+    const collector = new PatternOccurrenceCollector(() => NOW, undefined, resolve);
+    const texts = await collector.resolveInstanceText({
+      configs: [{ patternId: "pat-1" }, { patternId: "pat-2" }, undefined],
+    });
+    expect(calls.length).toBe(1);
+    expect(texts).toEqual(["Player <*> joined", "Player <*> kicked", undefined]);
+  });
+
+  it("PatternOccurrenceCollector resolves nothing without a resolver wired", async () => {
+    const collector = new PatternOccurrenceCollector(() => NOW);
+    expect(
+      await collector.resolveInstanceText({ configs: [{ patternId: "pat-1" }] }),
+    ).toEqual([undefined]);
+  });
+
+  it("PatternMetricCollector names from the config's template and its variable index", () => {
+    const collector = new PatternMetricCollector(() => NOW);
+    expect(
+      collector.describeInstance({
+        config: { patternId: "pat-1", variableIndex: 1 },
+        result: { avgValue: 1, minValue: 1, maxValue: 1, sampleCount: 1 },
+        instanceText: "Request took <*> ms",
+      }),
+    ).toBe("variable 2 of “Request took <*> ms”");
+  });
+
+  it("PatternMetricCollector resolves every pattern id in ONE batch call", async () => {
+    const calls: string[][] = [];
+    const resolve = async (ids: ReadonlyArray<string>) => {
+      calls.push([...ids]);
+      return new Map([["pat-1", "Request took <*> ms"]]);
+    };
+    const collector = new PatternMetricCollector(() => NOW, resolve);
+    const texts = await collector.resolveInstanceText({
+      configs: [{ patternId: "pat-1", variableIndex: 0 }, { patternId: "pat-1", variableIndex: 1 }],
+    });
+    expect(calls.length).toBe(1);
+    expect(texts).toEqual(["Request took <*> ms", "Request took <*> ms"]);
   });
 });

@@ -1,0 +1,622 @@
+import { describe, expect, it } from "bun:test";
+import { z } from "zod";
+import type {
+  Logger,
+  NotificationContactResolution,
+  NotificationDeliveryResult,
+  NotificationDigestSendContext,
+  NotificationPayload,
+  NotificationSendContext,
+  NotificationStrategy,
+  NotificationStrategyRegistry,
+  RpcClient,
+} from "@checkstack/backend-api";
+import { createAcknowledgeActionRegistry } from "./acknowledge-actions";
+import type { UserSchedule } from "./delivery-stores";
+import {
+  DEFAULT_CHANNEL_PREFS,
+  DEFAULT_QUIET_HOURS,
+} from "./delivery-schedule";
+import {
+  createExternalDelivery,
+  type IdentityContactResolver,
+  type PreparedStrategyConfig,
+} from "./external-delivery";
+import {
+  createMemoryDigestStore,
+  createMemoryInteractionStore,
+  createMemoryThreadStore,
+} from "./test-doubles";
+import type { StrategyService } from "./strategy-service";
+import { stubRpcClient } from "@checkstack/test-utils-backend";
+
+const QID = "notification-fake.fake";
+const THREAD = "incident.1";
+const logger = { debug() {}, info() {}, warn() {}, error() {} } as unknown as Logger;
+// 2026-03-02 03:00 UTC = 04:00 Europe/Berlin (inside a 22:00-07:00 window).
+const NIGHT = new Date("2026-03-02T03:00:00Z");
+const NOON = new Date("2026-03-02T11:00:00Z");
+
+interface Harness {
+  sends: NotificationSendContext<unknown, unknown, unknown>[];
+  digestSends: NotificationDigestSendContext<unknown, unknown, unknown>[];
+  digests: ReturnType<typeof createMemoryDigestStore>;
+  threads: ReturnType<typeof createMemoryThreadStore>;
+  interactions: ReturnType<typeof createMemoryInteractionStore>;
+  delivery: ReturnType<typeof createExternalDelivery>;
+  prepared: Map<string, PreparedStrategyConfig>;
+  setNow: (d: Date) => void;
+}
+
+function harness({
+  sendResult = (n) => ({
+    success: true,
+    threadRoot: { externalId: `ts-${n}` },
+  }),
+  withSendDigest = false,
+  interactive = true,
+  contactResolution = { type: "auth-email" },
+  userPreference,
+  identityContacts,
+}: {
+  sendResult?: (callIndex: number) => NotificationDeliveryResult;
+  withSendDigest?: boolean;
+  interactive?: boolean;
+  contactResolution?: NotificationContactResolution;
+  userPreference?: { enabled: boolean; userConfig?: Record<string, unknown> };
+  identityContacts?: IdentityContactResolver;
+} = {}): Harness {
+  let now = NOON;
+  const sends: Harness["sends"] = [];
+  const digestSends: Harness["digestSends"] = [];
+  const strategy = {
+    qualifiedId: QID,
+    label: "Fake",
+    contactResolution,
+    send: async (ctx: NotificationSendContext<unknown, unknown, unknown>) => {
+      sends.push(ctx);
+      return sendResult(sends.length);
+    },
+    ...(withSendDigest
+      ? {
+          sendDigest: async (
+            ctx: NotificationDigestSendContext<unknown, unknown, unknown>,
+          ) => {
+            digestSends.push(ctx);
+            return { success: true };
+          },
+        }
+      : {}),
+    ...(interactive
+      ? { interactions: { isEnabled: () => true, handle: async () => ({}) } }
+      : {}),
+  } as unknown as NotificationStrategy<unknown, unknown, unknown>;
+  const registry = {
+    getStrategy: (id: string) => (id === QID ? strategy : undefined),
+    getStrategies: () => [strategy],
+  } as unknown as NotificationStrategyRegistry;
+  const strategyService = {
+    getUserPreference: async () => userPreference,
+    getStrategyMeta: async () => ({ enabled: true }),
+    getStrategyConfig: async () => ({ any: "config" }),
+    getLayoutConfig: async () => ({}),
+  } as unknown as StrategyService;
+  const rpcApi = stubRpcClient({
+    forPlugin: () => ({
+      getUserById: async ({ userId }: { userId: string }) => ({
+        id: userId,
+        email: `${userId}@example.com`,
+        name: userId,
+      }),
+    }),
+  });
+  const digests = createMemoryDigestStore();
+  const threads = createMemoryThreadStore();
+  const interactions = createMemoryInteractionStore();
+  const schedules = new Map<string, UserSchedule>();
+  const acknowledgeActions = createAcknowledgeActionRegistry();
+  acknowledgeActions.extensionPoint({
+    plugin: { pluginId: "triage" } as never,
+  }).register({
+      id: "triage.acknowledge",
+      label: "Acknowledge",
+      paramsSchema: z.object({ systemIds: z.array(z.string()).min(1) }),
+      execute: async () => ({ status: "done", message: "ok" }),
+    });
+  const database = {
+    insert: () => ({ values: async () => {} }),
+  } as never;
+  const delivery = createExternalDelivery({
+    database,
+    logger,
+    strategyRegistry: registry,
+    strategyService,
+    rpcApi,
+    schedule: {
+      loadForUsers: async () => schedules,
+      setQuietHours: async () => {},
+      setChannel: async () => {},
+    },
+    digests,
+    threads,
+    interactions,
+    acknowledgeActions,
+    getDispatchHookSink: () => undefined,
+    getBaseUrl: () => "https://cs.example.com",
+    ...(identityContacts ? { identityContacts } : {}),
+    now: () => now,
+  });
+  const prepared = new Map<string, PreparedStrategyConfig>([
+    [QID, { strategyConfig: { any: "config" }, layoutConfig: {} }],
+  ]);
+  (delivery as unknown as { schedules: typeof schedules }).schedules = schedules;
+  return {
+    sends,
+    digestSends,
+    digests,
+    threads,
+    interactions,
+    delivery,
+    prepared,
+    setNow: (d) => {
+      now = d;
+    },
+    ...{ schedules },
+  } as Harness & { schedules: Map<string, UserSchedule> };
+}
+
+function quietBerlin(): UserSchedule {
+  return {
+    quiet: {
+      ...DEFAULT_QUIET_HOURS,
+      timeZone: "Europe/Berlin",
+      quietHoursEnabled: true,
+      quietStart: "22:00",
+      quietEnd: "07:00",
+      criticalBypass: true,
+    },
+    channels: new Map(),
+  };
+}
+
+async function sendOne({
+  h,
+  importance = "info",
+  thread,
+  acknowledge,
+  userId = "u1",
+}: {
+  h: Harness;
+  importance?: NotificationPayload["importance"];
+  thread?: { key: string; event: "start" | "update" | "resolve" };
+  acknowledge?: { actionId: string; params: Record<string, unknown> };
+  userId?: string;
+}) {
+  const fanOut = await h.delivery.prepareFanOut({
+    recipients: [userId],
+    notificationIds: new Map([[userId, `n-${Math.random()}`]]),
+    preparedConfigs: h.prepared,
+    thread,
+    acknowledge,
+  });
+  await h.delivery.sendToUserChannels({
+    userId,
+    notificationId: `n-${crypto.randomUUID()}`,
+    notification: { title: "Incident", body: "b", importance },
+    preparedConfigs: h.prepared,
+    qualifiedAction: undefined,
+    qualifiedSubjects: undefined,
+    fanOut,
+  });
+}
+
+describe("contact resolution", () => {
+  it("reaches a user without saved settings when the channel falls back to their email (Backstage)", async () => {
+    const h = harness({
+      contactResolution: {
+        type: "user-config",
+        field: "entityRef",
+        fallbackToEmail: true,
+      },
+    });
+    await sendOne({ h });
+    expect(h.sends).toHaveLength(1);
+    expect(h.sends[0]?.contact).toBe("u1@example.com");
+  });
+
+  it("prefers the saved field over the email fallback", async () => {
+    const h = harness({
+      contactResolution: {
+        type: "user-config",
+        field: "entityRef",
+        fallbackToEmail: true,
+      },
+      userPreference: {
+        enabled: true,
+        userConfig: { entityRef: "user:default/jane" },
+      },
+    });
+    await sendOne({ h });
+    expect(h.sends[0]?.contact).toBe("user:default/jane");
+  });
+
+  it("skips a user-config channel whose field is missing (never sends to \"undefined\")", async () => {
+    const h = harness({
+      contactResolution: { type: "user-config", field: "chatId" },
+      userPreference: { enabled: true, userConfig: {} },
+    });
+    await sendOne({ h });
+    expect(h.sends).toHaveLength(0);
+  });
+
+  it("a disabled channel stays disabled even with the email fallback", async () => {
+    const h = harness({
+      contactResolution: {
+        type: "user-config",
+        field: "entityRef",
+        fallbackToEmail: true,
+      },
+      userPreference: { enabled: false },
+    });
+    await sendOne({ h });
+    expect(h.sends).toHaveLength(0);
+  });
+});
+
+describe("personal (identity) channels", () => {
+  it("loads every recipient's proven address in ONE batch and sends to it", async () => {
+    const calls: string[][] = [];
+    const h = harness({
+      contactResolution: { type: "identity" },
+      identityContacts: async ({ userIds }) => {
+        calls.push(userIds);
+        return new Map([["u1", "user:default/ann"]]);
+      },
+    });
+    const fanOut = await h.delivery.prepareFanOut({
+      recipients: ["u1", "u2"],
+      notificationIds: new Map([
+        ["u1", "n1"],
+        ["u2", "n2"],
+      ]),
+      preparedConfigs: h.prepared,
+    });
+    for (const userId of ["u1", "u2"]) {
+      await h.delivery.sendToUserChannels({
+        userId,
+        notificationId: `n-${userId}`,
+        notification: { title: "Down", body: "b", importance: "critical", alertType: "health.down" },
+        preparedConfigs: h.prepared,
+        qualifiedAction: undefined,
+        qualifiedSubjects: undefined,
+        fanOut,
+      });
+    }
+    expect(calls).toEqual([["u1", "u2"]]);
+    // u2 has no proven address: never guessed from the email.
+    expect(h.sends).toHaveLength(1);
+    expect(h.sends[0]?.contact).toBe("user:default/ann");
+    expect(h.sends[0]?.notification.alertType).toBe("health.down");
+  });
+
+  it("reaches nobody without the identity resolver (never falls back to email)", async () => {
+    const h = harness({ contactResolution: { type: "identity" } });
+    await sendOne({ h });
+    expect(h.sends).toHaveLength(0);
+  });
+
+  it("falls back to a per-user lookup when the batch load failed", async () => {
+    let call = 0;
+    const h = harness({
+      contactResolution: { type: "identity" },
+      identityContacts: async ({ userIds }) => {
+        call += 1;
+        if (call === 1) throw new Error("db down");
+        return new Map(userIds.map((id) => [id, `user:default/${id}`]));
+      },
+    });
+    await sendOne({ h });
+    expect(h.sends[0]?.contact).toBe("user:default/u1");
+  });
+});
+
+describe("quiet hours and digest hold", () => {
+  it("sends immediately with default settings", async () => {
+    const h = harness();
+    await sendOne({ h });
+    expect(h.sends).toHaveLength(1);
+    expect(h.digests.rows).toHaveLength(0);
+  });
+
+  it("holds a non-critical notification during quiet hours until the window ends", async () => {
+    const h = harness() as Harness & { schedules: Map<string, UserSchedule> };
+    h.schedules.set("u1", quietBerlin());
+    h.setNow(NIGHT);
+    await sendOne({ h });
+    expect(h.sends).toHaveLength(0);
+    expect(h.digests.rows).toHaveLength(1);
+    // 07:00 Berlin (CET, UTC+1) = 06:00Z.
+    expect(h.digests.rows[0]?.releaseAt.toISOString()).toBe("2026-03-02T06:00:00.000Z");
+    expect(h.digests.rows[0]?.heldBy).toBe("quiet-hours");
+  });
+
+  it("critical bypasses quiet hours when configured, and is held when not", async () => {
+    const h = harness() as Harness & { schedules: Map<string, UserSchedule> };
+    h.schedules.set("u1", quietBerlin());
+    h.setNow(NIGHT);
+    await sendOne({ h, importance: "critical" });
+    expect(h.sends).toHaveLength(1);
+
+    const strict = quietBerlin();
+    strict.quiet = { ...strict.quiet, criticalBypass: false };
+    h.schedules.set("u1", strict);
+    await sendOne({ h, importance: "critical" });
+    expect(h.sends).toHaveLength(1);
+    expect(h.digests.rows).toHaveLength(1);
+  });
+
+  it("a daily-digest channel holds everything non-critical until the next boundary", async () => {
+    const h = harness() as Harness & { schedules: Map<string, UserSchedule> };
+    h.schedules.set("u1", {
+      quiet: DEFAULT_QUIET_HOURS,
+      channels: new Map([
+        [QID, { ...DEFAULT_CHANNEL_PREFS, mode: "daily", dailyAt: "08:00" }],
+      ]),
+    });
+    await sendOne({ h });
+    expect(h.sends).toHaveLength(0);
+    expect(h.digests.rows[0]?.heldBy).toBe("daily");
+  });
+});
+
+describe("digest delivery", () => {
+  it("renders ONE digest through the strategy's native sendDigest", async () => {
+    const h = harness({ withSendDigest: true }) as Harness & { schedules: Map<string, UserSchedule> };
+    h.schedules.set("u1", quietBerlin());
+    h.setNow(NIGHT);
+    await sendOne({ h });
+    await sendOne({ h });
+    await sendOne({ h, importance: "warning" });
+    h.setNow(new Date("2026-03-02T06:00:00Z"));
+    const items = await h.digests.claimDue({
+      now: new Date("2026-03-02T06:00:00Z"),
+      claimToken: "t",
+      limit: 10,
+      leaseMs: 60_000,
+    });
+    const outcome = await h.delivery.deliverDigest({
+      userId: "u1",
+      strategyQualifiedId: QID,
+      items,
+    });
+    expect(outcome.outcome).toBe("delivered");
+    expect(h.digestSends).toHaveLength(1);
+    expect(h.digestSends[0]?.digest.totalCount).toBe(3);
+    expect(h.digestSends[0]?.digest.importance).toBe("warning");
+    expect(h.digestSends[0]?.digest.reason).toBe("quiet-hours-ended");
+    expect(h.digestSends[0]?.digest.inboxUrl).toBe(
+      "https://cs.example.com/notifications",
+    );
+    expect(h.sends).toHaveLength(0);
+  });
+
+  it("falls back to a plain message for a channel without sendDigest", async () => {
+    const h = harness({ withSendDigest: false }) as Harness & { schedules: Map<string, UserSchedule> };
+    h.schedules.set("u1", quietBerlin());
+    h.setNow(NIGHT);
+    await sendOne({ h });
+    h.setNow(new Date("2026-03-02T06:00:00Z"));
+    const items = await h.digests.claimDue({
+      now: new Date("2026-03-02T06:00:00Z"),
+      claimToken: "t",
+      limit: 10,
+      leaseMs: 60_000,
+    });
+    const outcome = await h.delivery.deliverDigest({
+      userId: "u1",
+      strategyQualifiedId: QID,
+      items,
+    });
+    expect(outcome.outcome).toBe("delivered");
+    expect(h.sends).toHaveLength(1);
+    expect(h.sends[0]?.notification.title).toContain("Digest");
+  });
+
+  it("skips a held row whose stored payload no longer parses (never sends it malformed)", async () => {
+    const h = harness({ withSendDigest: true }) as Harness & { schedules: Map<string, UserSchedule> };
+    h.schedules.set("u1", quietBerlin());
+    h.setNow(NIGHT);
+    await sendOne({ h });
+    // A row an older release wrote in a shape the payload schema rejects.
+    await h.digests.insert({
+      item: {
+        userId: "u1",
+        strategyQualifiedId: QID,
+        notificationId: null,
+        payload: { title: 42, importance: "loud" },
+        importance: "info",
+        heldBy: "quiet-hours",
+        releaseAt: NIGHT,
+      },
+    });
+    const items = await h.digests.claimDue({
+      now: new Date("2026-03-02T06:00:00Z"),
+      claimToken: "t",
+      limit: 10,
+      leaseMs: 60_000,
+    });
+    expect(items).toHaveLength(2);
+
+    const outcome = await h.delivery.deliverDigest({
+      userId: "u1",
+      strategyQualifiedId: QID,
+      items,
+    });
+
+    expect(outcome.outcome).toBe("delivered");
+    const digest = h.digestSends[0]?.digest;
+    expect(digest?.items).toHaveLength(1);
+    expect(digest?.totalCount).toBe(1);
+    expect(digest?.items.every((item) => typeof item.title === "string")).toBe(
+      true,
+    );
+  });
+
+  it("drops a digest whose held rows are all unreadable", async () => {
+    const h = harness({ withSendDigest: true });
+    await h.digests.insert({
+      item: {
+        userId: "u1",
+        strategyQualifiedId: QID,
+        notificationId: null,
+        payload: { body: "no title, no type" },
+        importance: "info",
+        heldBy: "quiet-hours",
+        releaseAt: NIGHT,
+      },
+    });
+    const items = await h.digests.claimDue({
+      now: new Date("2026-03-02T06:00:00Z"),
+      claimToken: "t",
+      limit: 10,
+      leaseMs: 60_000,
+    });
+
+    const outcome = await h.delivery.deliverDigest({
+      userId: "u1",
+      strategyQualifiedId: QID,
+      items,
+    });
+
+    expect(outcome).toEqual({
+      outcome: "dropped",
+      reason: "no readable held notification",
+    });
+    expect(h.digestSends).toHaveLength(0);
+    expect(h.sends).toHaveLength(0);
+  });
+
+  it("drops a digest whose channel is no longer registered", async () => {
+    const h = harness();
+    const outcome = await h.delivery.deliverDigest({
+      userId: "u1",
+      strategyQualifiedId: "notification-gone.gone",
+      items: [],
+    });
+    expect(outcome.outcome).toBe("dropped");
+  });
+
+  it("reports a failed send so the flush can retry", async () => {
+    const h = harness({
+      withSendDigest: false,
+      sendResult: () => ({ success: false, error: "429" }),
+    }) as Harness & { schedules: Map<string, UserSchedule> };
+    h.schedules.set("u1", quietBerlin());
+    h.setNow(NIGHT);
+    await sendOne({ h });
+    const items = await h.digests.claimDue({
+      now: new Date("2026-03-02T06:00:00Z"),
+      claimToken: "t",
+      limit: 10,
+      leaseMs: 60_000,
+    });
+    const outcome = await h.delivery.deliverDigest({
+      userId: "u1",
+      strategyQualifiedId: QID,
+      items,
+    });
+    expect(outcome).toEqual({ outcome: "failed", error: "429" });
+  });
+});
+
+describe("threads", () => {
+  it("stores the root a first send established and replies to it afterwards", async () => {
+    const h = harness();
+    await sendOne({ h, thread: { key: THREAD, event: "start" } });
+    expect(h.sends[0]?.notification.thread).toEqual({ event: "start", key: THREAD });
+    expect(h.threads.roots.get(`${THREAD}|${QID}|u1`)).toEqual({ externalId: "ts-1" });
+
+    await sendOne({ h, thread: { key: THREAD, event: "update" } });
+    expect(h.sends[1]?.notification.thread).toEqual({
+      event: "update",
+      key: THREAD,
+      root: { externalId: "ts-1" },
+    });
+  });
+
+  it("an update with no stored root (original lost) becomes a fresh root", async () => {
+    const h = harness();
+    await sendOne({ h, thread: { key: THREAD, event: "update" } });
+    expect(h.sends[0]?.notification.thread).toEqual({ event: "start", key: THREAD });
+    expect(h.threads.roots.has(`${THREAD}|${QID}|u1`)).toBe(true);
+  });
+
+  it("resolve carries the stored root so the channel can mark the original", async () => {
+    const h = harness({ sendResult: () => ({ success: true }) });
+    h.threads.roots.set(`${THREAD}|${QID}|u1`, { externalId: "ts-9" });
+    await sendOne({ h, thread: { key: THREAD, event: "resolve" } });
+    expect(h.sends[0]?.notification.thread).toEqual({
+      event: "resolve",
+      key: THREAD,
+      root: { externalId: "ts-9" },
+    });
+    expect(h.threads.touched).toContain(`${THREAD}|${QID}|u1`);
+  });
+
+  it("a start for an already-threaded recipient is treated as an update", async () => {
+    const h = harness({ sendResult: () => ({ success: true }) });
+    h.threads.roots.set(`${THREAD}|${QID}|u1`, { externalId: "ts-9" });
+    await sendOne({ h, thread: { key: THREAD, event: "start" } });
+    expect(h.sends[0]?.notification.thread?.event).toBe("update");
+  });
+
+  it("a failed send stores nothing", async () => {
+    const h = harness({ sendResult: () => ({ success: false, error: "x" }) });
+    await sendOne({ h, thread: { key: THREAD, event: "start" } });
+    expect(h.threads.roots.size).toBe(0);
+  });
+
+  it("sends no thread context when the caller did not ask for threading", async () => {
+    const h = harness();
+    await sendOne({ h });
+    expect(h.sends[0]?.notification.thread).toBeUndefined();
+  });
+});
+
+describe("acknowledge buttons", () => {
+  const ack = { actionId: "triage.acknowledge", params: { systemIds: ["s1"] } };
+
+  it("mints a server-side handle per recipient and puts it on the payload", async () => {
+    const h = harness();
+    await sendOne({ h, acknowledge: ack });
+    const handle = h.sends[0]?.notification.interactive?.acknowledge?.actionId;
+    expect(handle).toBeDefined();
+    expect(h.interactions.actions.get(handle!)).toMatchObject({
+      actionId: "triage.acknowledge",
+      strategyQualifiedId: QID,
+      recipientUserId: "u1",
+      params: { systemIds: ["s1"] },
+    });
+    expect(h.sends[0]?.notification.interactive?.acknowledge?.label).toBe("Acknowledge");
+  });
+
+  it("no button for channels without interactions, for unknown actions or bad params", async () => {
+    const noInteractions = harness({ interactive: false });
+    await sendOne({ h: noInteractions, acknowledge: ack });
+    expect(noInteractions.sends[0]?.notification.interactive).toBeUndefined();
+
+    const unknown = harness();
+    await sendOne({ h: unknown, acknowledge: { actionId: "x.y", params: {} } });
+    expect(unknown.sends[0]?.notification.interactive).toBeUndefined();
+
+    const bad = harness();
+    await sendOne({ h: bad, acknowledge: { actionId: "triage.acknowledge", params: { systemIds: [] } } });
+    expect(bad.sends[0]?.notification.interactive).toBeUndefined();
+  });
+
+  it("no button on the resolving message", async () => {
+    const h = harness();
+    await sendOne({ h, acknowledge: ack, thread: { key: THREAD, event: "resolve" } });
+    expect(h.sends[0]?.notification.interactive).toBeUndefined();
+  });
+});

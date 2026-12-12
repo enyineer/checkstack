@@ -1,11 +1,16 @@
 import { z } from "zod";
 import {
   createExtensionPoint,
+  enforceConfigBounds,
   toJsonSchema,
   type AuthUser,
   type Logger,
 } from "@checkstack/backend-api";
-import type { PluginMetadata } from "@checkstack/common";
+import {
+  resolveText,
+  type PluginMetadata,
+  type RegistryDefinition,
+} from "@checkstack/common";
 import type {
   PushEndpointDescriptor,
   SourceBinding,
@@ -63,11 +68,9 @@ export interface TelemetrySinkContribution<
    * `logstream.stream`) - the same `qualifyResourceType(pluginId, resource)`
    * value the owning plugin keys its stream team grants on. Used by the
    * platform's team-grant backfill/cleanup to read a bound stream's team
-   * relations and mirror them onto the source. OPTIONAL during rollout: a sink
-   * that has not declared it makes the backfill skip that binding (logged),
-   * never guess a type.
+   * relations and mirror them onto the source.
    */
-  streamResourceType?: string;
+  streamResourceType: string;
   /**
    * Throw (FORBIDDEN / NOT_FOUND oRPC errors preferred) unless `user` may
    * MANAGE the stream - global manage rule OR a team grant on the instance.
@@ -167,12 +170,13 @@ export function createTelemetrySinkRegistry(): TelemetrySinkRegistry {
 
 /** Extension point: a signal-owning plugin contributes its sink. */
 export interface TelemetrySinkExtensionPoint {
-  registerSink(
-    contribution: TelemetrySinkContribution,
-    pluginMetadata: PluginMetadata,
-  ): void;
+  register(contribution: TelemetrySinkContribution): void;
 }
 
+/**
+ * Register the sink a signal-owning plugin uses to store ingested telemetry
+ * records.
+ */
 export const telemetrySinkExtensionPoint =
   createExtensionPoint<TelemetrySinkExtensionPoint>("telemetry.sink");
 
@@ -339,22 +343,25 @@ export interface TelemetryDeriveContext<Config = unknown> {
 /**
  * A contributed source type. At least one seam (`pull`, `webhook`, `listener`,
  * `derive`) must be implemented; a type may implement several. Config schemas mark secret fields
- * with backend-api's `configString({ "x-secret": true })` so the platform
+ * with backend-api's `secret()` so the platform
  * encrypts them at rest and the editor masks them.
  *
  * The platform ALWAYS validates an instance's config with `configSchema`
  * before invoking a seam, so implementations may trust `ctx.config`'s shape.
  */
-export interface TelemetrySourceTypeDefinition<Config = unknown> {
+export interface TelemetrySourceTypeDefinition<Config = unknown>
+  extends RegistryDefinition<Config> {
   /** Local id, qualified with the registering plugin id ("prometheus"). */
   id: string;
-  displayName: string;
   description: string;
-  /** Lucide icon name for the source catalog grid. */
-  icon?: string;
+  /**
+   * `label`, `icon` (shown in the source catalog grid) and the versioned
+   * `config` come from {@link RegistryDefinition}. Stored instance configs
+   * carry no version of their own (they are read as version 1 and migrated
+   * forward), so the first `Versioned` of a type is always version 1.
+   */
   /** Signals the type can emit; instances bind a non-empty subset. */
   signals: TelemetrySignal[];
-  configSchema: z.ZodType<Config>;
   pull?: {
     defaultIntervalSeconds: number;
     minIntervalSeconds: number;
@@ -499,19 +506,20 @@ export type TelemetryDeriveDispatch = (input: {
  * sources over its signal - the seam is opt-in per signal.
  */
 export interface TelemetryDeriveTapExtensionPoint {
-  connectTap(
-    input: {
-      /** The signal whose flushed batches the caller will dispatch. */
-      signal: TelemetrySignal;
-      onReady(dispatch: TelemetryDeriveDispatch): void;
-    },
-    meta: PluginMetadata,
-  ): void;
+  register(input: {
+    /** The signal whose flushed batches the caller will dispatch. */
+    signal: TelemetrySignal;
+    onReady(dispatch: TelemetryDeriveDispatch): void;
+  }): void;
 }
 
+/**
+ * Connect a signal's post-flush record tap to the platform's derive
+ * dispatcher so derive sources can read it.
+ */
 export const telemetryDeriveTapExtensionPoint =
   createExtensionPoint<TelemetryDeriveTapExtensionPoint>(
-    "telemetry.deriveTapExtensionPoint",
+    "telemetry.deriveTap",
   );
 
 /**
@@ -615,8 +623,12 @@ export function createTelemetrySourceRegistry(): TelemetrySourceRegistry {
       // HARD guard: every x-secret config field must be a top-level string that
       // accepts the internal-secret marker (so the persisted marker round-trips).
       assertConfigSecretFieldsValid({
-        schema: def.configSchema,
+        schema: def.config.schema,
         label: qualifiedId,
+      });
+      enforceConfigBounds({
+        label: `telemetry-source:${qualifiedId}`,
+        schema: def.config.schema,
       });
       sources.set(qualifiedId, {
         ...def,
@@ -635,12 +647,13 @@ export function createTelemetrySourceRegistry(): TelemetrySourceRegistry {
 
 /** Extension point: any plugin contributes a source type. */
 export interface TelemetrySourceExtensionPoint {
-  registerSourceType(
-    def: TelemetrySourceTypeDefinition,
-    pluginMetadata: PluginMetadata,
-  ): void;
+  register(def: TelemetrySourceTypeDefinition): void;
 }
 
+/**
+ * Register a telemetry source type (a way to pull or receive telemetry from
+ * an external system).
+ */
 export const telemetrySourceExtensionPoint =
   createExtensionPoint<TelemetrySourceExtensionPoint>("telemetry.source");
 
@@ -661,12 +674,12 @@ export function toSourceTypeDescriptor(
   return {
     id: registered.qualifiedId,
     ownerPluginId: registered.ownerPluginId,
-    displayName: registered.displayName,
-    description: registered.description,
+    displayName: resolveText(registered.label),
+    description: resolveText(registered.description),
     icon: registered.icon,
     signals: registered.signals,
     modes,
-    configSchema: toJsonSchema(registered.configSchema),
+    configSchema: toJsonSchema(registered.config.schema),
     pull: registered.pull
       ? {
           defaultIntervalSeconds: registered.pull.defaultIntervalSeconds,

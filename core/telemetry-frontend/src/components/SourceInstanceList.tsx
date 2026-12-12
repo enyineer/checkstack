@@ -1,18 +1,20 @@
 import { useState } from "react";
-import { usePluginClient } from "@checkstack/frontend-api";
+import { usePluginClient, useApi, accessApiRef } from "@checkstack/frontend-api";
 import {
   Badge,
   Button,
   Toggle,
   StatusBadge,
-  ConfirmationModal,
+  useConfirm,
   DynamicIcon,
-  useToast,
-  toastError,
   formatRelativeTime,
   type LucideIconName,
 } from "@checkstack/ui";
-import { Pencil, Trash2, KeyRound, Check, Ban, TriangleAlert } from "lucide-react";
+import {
+  Pencil,
+  Trash2,
+  KeyRound,
+} from "lucide-react";
 import {
   TelemetryApi,
   type SourceTypeDescriptor,
@@ -33,6 +35,8 @@ export interface SourceInstanceListProps {
   typeIndex: Map<string, SourceTypeDescriptor>;
   /** Per-row manage verdict (ReBAC-aware), from the parent's useResourceAccess. */
   canManage: (id: string) => boolean;
+  /** Per-row operate verdict (test the connection), same source as `canManage`. */
+  canOperate: (id: string) => boolean;
 }
 
 /**
@@ -41,15 +45,26 @@ export interface SourceInstanceListProps {
  * manage actions (edit, delete, and - for webhook and push types - rotate the
  * secret/token). Push types show a "last received" liveness hint instead of the
  * run timestamp. Pull types expose an inline "Test connection" that reuses the
- * instance's stored secrets. All writes are gated on the per-row manage verdict.
+ * instance's stored secrets (operate level). Edits are gated on the per-row
+ * manage verdict; rotating a credential is an admin permission, gated on the
+ * rotate procedures themselves.
  */
 export function SourceInstanceList({
   sources,
   typeIndex,
   canManage,
+  canOperate,
 }: SourceInstanceListProps) {
   const client = usePluginClient(TelemetryApi);
-  const toast = useToast();
+  const accessApi = useApi(accessApiRef);
+  // Rotating mints a credential that grants ingest access: an admin rule, global
+  // (not per source), so one verdict each serves every row.
+  const { allowed: canRotatePush } = accessApi.useProcedureAccess(
+    TelemetryApi.contract.rotatePushToken,
+  );
+  const { allowed: canRotateWebhook } = accessApi.useProcedureAccess(
+    TelemetryApi.contract.rotateWebhookSecret,
+  );
 
   const [editState, setEditState] = useState<{
     source: TelemetrySource;
@@ -59,19 +74,29 @@ export function SourceInstanceList({
     source: TelemetrySource;
     descriptor: SourceTypeDescriptor;
   } | null>(null);
-  const [deleteSource, setDeleteSource] = useState<TelemetrySource | null>(null);
+  const confirm = useConfirm();
 
   const toggleMutation = client.updateSource.useMutation({
-    onError: (e) => toastError(toast, "Failed to update source", e),
+    toast: { fail: "Failed to update source" },
   });
 
   const deleteMutation = client.deleteSource.useMutation({
-    onSuccess: () => {
-      toast.success("Source deleted");
-      setDeleteSource(null);
-    },
-    onError: (e) => toastError(toast, "Failed to delete source", e),
+    toast: { ok: "Source deleted", fail: "Failed to delete source" },
   });
+  const requestDelete = async (source: TelemetrySource) => {
+    const confirmed = await confirm({
+      title: "Delete source",
+      description: (
+        <>
+          Delete <strong>{source.name}</strong>? Checkstack will stop ingesting
+          telemetry from it. This cannot be undone.
+        </>
+      ),
+      confirmLabel: "Delete source",
+      variant: "danger",
+    });
+    if (confirmed) deleteMutation.mutate({ id: source.id });
+  };
 
   return (
     <ul className="space-y-2">
@@ -126,15 +151,16 @@ export function SourceInstanceList({
                   )}
                   <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
                     {health.failing && (
-                      <span
-                        className="inline-flex items-center gap-1.5 rounded-full bg-destructive/10 px-2 py-0.5 text-xs font-medium text-destructive"
-                        title={health.lastError ?? undefined}
-                      >
-                        <TriangleAlert className="size-3" aria-hidden />
-                        Failing
-                        {health.consecutiveFailures > 1
-                          ? ` (${health.consecutiveFailures})`
-                          : ""}
+                      <span title={health.lastError ?? undefined}>
+                        <StatusBadge
+                          status="down"
+                          size="sm"
+                          label={`Failing${
+                            health.consecutiveFailures > 1
+                              ? ` (${health.consecutiveFailures})`
+                              : ""
+                          }`}
+                        />
                       </span>
                     )}
                     {liveness ? (
@@ -164,6 +190,7 @@ export function SourceInstanceList({
               <div className="flex shrink-0 items-center gap-1">
                 {manageable ? (
                   <Toggle
+                    aria-label={`Enable ${source.name}`}
                     checked={source.enabled}
                     disabled={toggleMutation.isPending}
                     onCheckedChange={(checked) =>
@@ -175,8 +202,7 @@ export function SourceInstanceList({
                   />
                 ) : (
                   <StatusBadge
-                    tone={source.enabled ? "ok" : "neutral"}
-                    icon={source.enabled ? Check : Ban}
+                    status={source.enabled ? "up" : "paused"}
                     label={source.enabled ? "On" : "Off"}
                   />
                 )}
@@ -191,9 +217,9 @@ export function SourceInstanceList({
                     <Pencil className="size-4" />
                   </Button>
                 )}
-                {manageable &&
-                  descriptor &&
-                  (isWebhookType(descriptor) || isPushType(descriptor)) && (
+                {descriptor &&
+                  ((isPushType(descriptor) && canRotatePush) ||
+                    (isWebhookType(descriptor) && canRotateWebhook)) && (
                     <Button
                       variant="ghost"
                       size="sm"
@@ -212,7 +238,7 @@ export function SourceInstanceList({
                     variant="ghost"
                     size="sm"
                     aria-label="Delete source"
-                    onClick={() => setDeleteSource(source)}
+                    onClick={() => void requestDelete(source)}
                   >
                     <Trash2 className="size-4" />
                   </Button>
@@ -220,7 +246,7 @@ export function SourceInstanceList({
               </div>
             </div>
 
-            {manageable && descriptor && isPullType(descriptor) && (
+            {canOperate(source.id) && descriptor && isPullType(descriptor) && (
               <TestConnectionButton
                 sourceTypeId={source.sourceTypeId}
                 config={source.config}
@@ -248,24 +274,6 @@ export function SourceInstanceList({
           onOpenChange={(open) => !open && setRotateState(null)}
         />
       )}
-
-      <ConfirmationModal
-        isOpen={deleteSource !== null}
-        onClose={() => setDeleteSource(null)}
-        onConfirm={() =>
-          deleteSource && deleteMutation.mutate({ id: deleteSource.id })
-        }
-        title="Delete source"
-        message={
-          <>
-            Delete <strong>{deleteSource?.name}</strong>? Checkstack will stop
-            ingesting telemetry from it. This cannot be undone.
-          </>
-        }
-        confirmText="Delete source"
-        variant="danger"
-        isLoading={deleteMutation.isPending}
-      />
     </ul>
   );
 }

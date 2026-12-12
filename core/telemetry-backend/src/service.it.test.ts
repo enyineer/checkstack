@@ -1,4 +1,12 @@
-import { describe, it, expect, beforeAll, afterAll, beforeEach } from "bun:test";
+import { Versioned } from "@checkstack/backend-api";
+import {
+  describe,
+  it,
+  expect,
+  beforeAll,
+  afterAll,
+  beforeEach,
+} from "bun:test";
 import path from "node:path";
 import { z } from "zod";
 import { eq } from "drizzle-orm";
@@ -7,10 +15,9 @@ import {
   isIntegrationEnabled,
   createMockLogger,
   createMockSignalService,
-  type TestDb,
-} from "@checkstack/test-utils-backend";
+  type TestDb, stubRpcClient } from "@checkstack/test-utils-backend";
 import { SECRET_CLEAR_SENTINEL } from "@checkstack/common";
-import { configString } from "@checkstack/backend-api";
+import { secret } from "@checkstack/backend-api";
 import type { AuthUser, EventBus, RpcClient } from "@checkstack/backend-api";
 import { createSourceTokenKit } from "@checkstack/ingest-utils";
 import { telemetryResourceTypes } from "@checkstack/telemetry-common";
@@ -55,13 +62,13 @@ function memInternalSecrets(): {
 
 const sourceType = defineTelemetrySourceType({
   id: "vendor",
-  displayName: "Vendor",
+  label: "Vendor",
   description: "",
   signals: ["logs"],
-  configSchema: z.object({
-    url: z.string(),
-    apiToken: configString({ "x-secret": true }).optional(),
-  }),
+  config: new Versioned({ version: 1, schema: z.object({
+    url: z.string().max(500).describe("URL"),
+    apiToken: secret().max(500).optional().describe("Token"),
+  }) }),
   pull: { defaultIntervalSeconds: 60, minIntervalSeconds: 30, execute: async () => {} },
   webhook: { handle: async () => new Response(null) },
 });
@@ -70,13 +77,13 @@ const sourceType = defineTelemetrySourceType({
 let capturedTestConfig: unknown;
 const capturingSourceType = defineTelemetrySourceType({
   id: "capture",
-  displayName: "Capture",
+  label: "Capture",
   description: "",
   signals: ["logs"],
-  configSchema: z.object({
-    url: z.string(),
-    apiToken: configString({ "x-secret": true }).optional(),
-  }),
+  config: new Versioned({ version: 1, schema: z.object({
+    url: z.string().max(500).describe("URL"),
+    apiToken: secret().max(500).optional().describe("Token"),
+  }) }),
   pull: {
     defaultIntervalSeconds: 60,
     minIntervalSeconds: 30,
@@ -89,10 +96,10 @@ const capturingSourceType = defineTelemetrySourceType({
 /** A webhook type that verifies vendor HMAC signatures (stores the raw secret). */
 const signedWebhookType = defineTelemetrySourceType({
   id: "signedhook",
-  displayName: "Signed hook",
+  label: "Signed hook",
   description: "",
   signals: ["logs"],
-  configSchema: z.object({}),
+  config: new Versioned({ version: 1, schema: z.object({}) }),
   webhook: {
     handle: async () => new Response(null),
     signature: {
@@ -113,10 +120,10 @@ function webhookSecretKey(sourceId: string): string {
 /** A push type, for token minting / rotation / enable-flip invalidation. */
 const pushSourceType = defineTelemetrySourceType({
   id: "otlp",
-  displayName: "OTLP",
+  label: "OTLP",
   description: "",
   signals: ["logs"],
-  configSchema: z.object({}),
+  config: new Versioned({ version: 1, schema: z.object({}) }),
   push: {
     tokenPrefix: "ckpush_",
     endpoints: [{ kind: "otlp", path: "/api/x/v1/logs", label: "OTLP logs" }],
@@ -126,10 +133,10 @@ const pushSourceType = defineTelemetrySourceType({
 /** A multi-signal push type, for the stream-deletion cascade (keeps a binding). */
 const pushMultiType = defineTelemetrySourceType({
   id: "otlp-multi",
-  displayName: "OTLP multi",
+  label: "OTLP multi",
   description: "",
   signals: ["logs", "metrics"],
-  configSchema: z.object({}),
+  config: new Versioned({ version: 1, schema: z.object({}) }),
   push: {
     tokenPrefix: "ckpush_",
     endpoints: [{ kind: "otlp", path: "/api/x/v1/all", label: "OTLP" }],
@@ -160,10 +167,10 @@ function capturingBus(): {
 /** A satellite-capable pull type, for the binding + notify paths. */
 const satelliteSourceType = defineTelemetrySourceType({
   id: "edge",
-  displayName: "Edge",
+  label: "Edge",
   description: "",
   signals: ["logs"],
-  configSchema: z.object({ url: z.string() }),
+  config: new Versioned({ version: 1, schema: z.object({ url: z.string().max(500).describe("URL") }) }),
   pull: { defaultIntervalSeconds: 60, minIntervalSeconds: 30, execute: async () => {} },
   supportsSatellite: true,
 });
@@ -173,6 +180,7 @@ function sinkRegistry() {
   const logsSink: RegisteredTelemetrySink = {
     signal: "logs",
     ownerPluginId: "logstream",
+    streamResourceType: "test.stream",
     assertBindable: async () => {},
     describeStream: async () => null,
     write: async () => ({ accepted: 0, rejected: 0 }),
@@ -180,6 +188,7 @@ function sinkRegistry() {
   const metricsSink: RegisteredTelemetrySink = {
     signal: "metrics",
     ownerPluginId: "metricstream",
+    streamResourceType: "test.stream",
     assertBindable: async () => {},
     describeStream: async () => null,
     write: async () => ({ accepted: 0, rejected: 0 }),
@@ -209,14 +218,14 @@ function build(
   const { bus, pushEmissions } = capturingBus();
   // Structural test fake: RpcClient.forPlugin(AuthApi) yields a client that only
   // records deleteObjectRelations (the sole auth call the service makes).
-  const rpcClient = {
+  const rpcClient = stubRpcClient({
     forPlugin: () => ({
       deleteObjectRelations: async (input: {
         objectType: string;
         objectId: string;
       }) => void deletedGrants.push(input),
     }),
-  } as unknown as RpcClient;
+  });
   const service = createTelemetryService({
     db,
     sourceRegistry,

@@ -57,6 +57,20 @@
       "when": 1783607735789,
       "tag": "0007_colorful_true_believers",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1796685860275,
+      "tag": "0008_flippant_red_shift",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796968609577,
+      "tag": "0009_thick_punisher",
+      "breakpoints": true
     }
   ]
 }

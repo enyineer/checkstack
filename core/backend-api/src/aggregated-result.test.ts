@@ -12,12 +12,12 @@ describe("aggregatedAverage", () => {
   it("creates field with correct type and merge function", () => {
     const field = aggregatedAverage({
       "x-chart-type": "line",
-      "x-chart-label": "Avg Response Time",
+      "x-chart-label": "Avg response time",
       "x-anomaly-enabled": false,
     });
 
     expect(field.type).toBe("average");
-    expect(field.meta["x-chart-label"]).toBe("Avg Response Time");
+    expect(field.meta["x-chart-label"]).toBe("Avg response time");
   });
 
   it("mergeStates correctly merges two average states", () => {
@@ -39,7 +39,7 @@ describe("aggregatedRate", () => {
   it("creates field with correct type", () => {
     const field = aggregatedRate({
       "x-chart-type": "gauge",
-      "x-chart-label": "Success Rate",
+      "x-chart-label": "Success rate",
       "x-anomaly-enabled": false,
     });
 
@@ -204,7 +204,7 @@ describe("chart metadata registration", () => {
   it("aggregatedAverage schema has chart metadata registered", () => {
     const field = aggregatedAverage({
       "x-chart-type": "line",
-      "x-chart-label": "Avg Response Time",
+      "x-chart-label": "Avg response time",
       "x-chart-unit": "ms",
       "x-anomaly-enabled": false,
     });
@@ -215,14 +215,14 @@ describe("chart metadata registration", () => {
 
     expect(meta).toBeDefined();
     expect(meta?.["x-chart-type"]).toBe("line");
-    expect(meta?.["x-chart-label"]).toBe("Avg Response Time");
+    expect(meta?.["x-chart-label"]).toBe("Avg response time");
     expect(meta?.["x-chart-unit"]).toBe("ms");
   });
 
   it("aggregatedRate schema has chart metadata registered", () => {
     const field = aggregatedRate({
       "x-chart-type": "gauge",
-      "x-chart-label": "Success Rate",
+      "x-chart-label": "Success rate",
       "x-chart-unit": "%",
       "x-anomaly-enabled": false,
     });
@@ -231,7 +231,7 @@ describe("chart metadata registration", () => {
 
     expect(meta).toBeDefined();
     expect(meta?.["x-chart-type"]).toBe("gauge");
-    expect(meta?.["x-chart-label"]).toBe("Success Rate");
+    expect(meta?.["x-chart-label"]).toBe("Success rate");
   });
 
   it("aggregatedCounter schema has chart metadata registered", () => {

@@ -50,7 +50,7 @@ Finish the wizard. Open the **Sign On** tab and either:
 
 ## 3. Open the Checkstack auth settings
 
-Sign in to Checkstack as an administrator. From the user menu, open **Settings -> Authentication -> Strategies** and select the **SAML 2.0** strategy.
+Sign in to Checkstack as an administrator. Open **Settings > Organization > Sign-in > Sign-in strategies** (`/settings/sign-in/strategies`) and select the **SAML 2.0** strategy.
 
 ## 4. Fill in the IdP configuration
 
@@ -106,6 +106,21 @@ In the **Group Mapping** section:
 4. You are redirected to Okta. Authenticate, then return to Checkstack.
 
 On first login, Checkstack provisions the user account, sets the email and name from the SAML response, and applies the role mappings.
+
+> [!IMPORTANT]
+> Configure your IdP to send a **persistent** NameID. Checkstack identifies a
+> SAML account by its NameID, so a transient NameID makes every sign-in look
+> like a new identity. If a user with the same email already exists (for
+> example a password account), the first SAML sign-in becomes a link request
+> for an administrator; users can skip that by connecting SAML themselves
+> under Settings > Profile > Sign-in methods. See
+> [Connect sign-in methods](/checkstack/user-guide/guides/connect-sign-in-methods/).
+>
+> A SAML Connect accepts only the assertion that answers the AuthnRequest its
+> own browser sent (`InResponseTo` in the signed assertion), so the IdP must
+> answer SP-initiated requests with `InResponseTo` set. Also turn on
+> **Sign authentication requests sent to IdP** (with an SP key) and have the IdP require signed requests: otherwise
+> anyone who learns a request ID could ask the IdP for an assertion answering it.
 
 ## 7. Troubleshoot
 

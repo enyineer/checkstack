@@ -1,20 +1,20 @@
 import { describe, it, expect } from "bun:test";
 import type {
+  EntityChangeOf,
   EntityChanged,
   EntityHandle,
   MutateInput,
 } from "@checkstack/automation-backend";
+import { deriveEntityTriggerEvents } from "@checkstack/automation-backend";
 import { SYSTEM_ACTOR } from "@checkstack/common";
 
 import {
   HEALTH_ENTITY_KIND,
-  HEALTH_TRIGGER_EVENTS,
   HealthEntityStateSchema,
   classifyHealthChange,
   computeHealthEntityState,
   createHealthEntityRead,
   createHealthEntitySerializer,
-  deriveHealthTriggerEvents,
   healthChangeToPayload,
   writeHealthEntity,
   type HealthEntityState,
@@ -25,12 +25,21 @@ import {
   parseHealthEntityId,
 } from "./health-entity-id";
 import {
+  healthEntityTriggers,
   systemDegradedTrigger,
   systemHealthyTrigger,
   systemHealthChangedTrigger,
 } from "./automations";
 
 const HEALTHCHECK_PLUGIN_ID = "healthcheck";
+
+/** The trigger ids a `health` change fires (as Stage-1 routing derives them). */
+const deriveHealthTriggerEvents = (changed: EntityChanged) =>
+  deriveEntityTriggerEvents({
+    pluginId: "healthcheck",
+    triggers: healthEntityTriggers,
+    changed,
+  });
 
 function change(overrides: Partial<EntityChanged> = {}): EntityChanged {
   return {
@@ -46,29 +55,30 @@ function change(overrides: Partial<EntityChanged> = {}): EntityChanged {
   };
 }
 
-describe("HEALTH_TRIGGER_EVENTS (must equal the trigger qualifiedIds)", () => {
-  it("emits the underscore trigger qualifiedIds, not the dotted hook ids", () => {
-    // Stage-1 routing fires automations on `t.event === trigger.qualifiedId`
-    // (`${pluginId}.${trigger.id}`). The healthcheck triggers have ids
-    // `system_degraded` / `system_healthy` / `system_health_changed`, so the
-    // deriver MUST emit these — NOT the dotted hook ids.
-    expect(HEALTH_TRIGGER_EVENTS.degraded).toBe("healthcheck.system_degraded");
-    expect(HEALTH_TRIGGER_EVENTS.healthy).toBe("healthcheck.system_healthy");
-    expect(HEALTH_TRIGGER_EVENTS.healthChanged).toBe(
-      "healthcheck.system_health_changed",
-    );
-  });
+/** A typed `health` change (the shape `healthChangeToPayload` receives). */
+function healthChange(
+  overrides: Partial<EntityChangeOf<HealthEntityState>> = {},
+): EntityChangeOf<HealthEntityState> {
+  return {
+    ...change(),
+    prev: { status: "healthy", healthyChecks: 2, totalChecks: 2 },
+    next: { status: "unhealthy", healthyChecks: 0, totalChecks: 2 },
+    ...overrides,
+  };
+}
 
-  it("matches the registered trigger qualifiedIds exactly", () => {
-    // Compare as plain strings (the constants are narrow literal types).
+describe("health trigger qualified ids", () => {
+  it("are the underscore trigger ids, not the dotted hook ids", () => {
+    // Stage-1 routing fires automations on `t.event === trigger.qualifiedId`
+    // (`${pluginId}.${trigger.id}`); stored automations reference these.
     expect(`${HEALTHCHECK_PLUGIN_ID}.${systemDegradedTrigger.id}`).toBe(
-      HEALTH_TRIGGER_EVENTS.degraded,
+      "healthcheck.system_degraded",
     );
     expect(`${HEALTHCHECK_PLUGIN_ID}.${systemHealthyTrigger.id}`).toBe(
-      HEALTH_TRIGGER_EVENTS.healthy,
+      "healthcheck.system_healthy",
     );
     expect(`${HEALTHCHECK_PLUGIN_ID}.${systemHealthChangedTrigger.id}`).toBe(
-      HEALTH_TRIGGER_EVENTS.healthChanged,
+      "healthcheck.system_health_changed",
     );
   });
 });
@@ -77,8 +87,8 @@ describe("deriveHealthTriggerEvents", () => {
   it("maps a healthy → unhealthy transition to degraded + umbrella", () => {
     const events = deriveHealthTriggerEvents(change());
     expect(events).toEqual([
-      HEALTH_TRIGGER_EVENTS.degraded,
-      HEALTH_TRIGGER_EVENTS.healthChanged,
+      "healthcheck.system_degraded",
+      "healthcheck.system_health_changed",
     ]);
   });
 
@@ -90,8 +100,8 @@ describe("deriveHealthTriggerEvents", () => {
       }),
     );
     expect(events).toEqual([
-      HEALTH_TRIGGER_EVENTS.healthy,
-      HEALTH_TRIGGER_EVENTS.healthChanged,
+      "healthcheck.system_healthy",
+      "healthcheck.system_health_changed",
     ]);
   });
 
@@ -103,7 +113,7 @@ describe("deriveHealthTriggerEvents", () => {
       }),
     );
     // Neither side is "healthy", so only the umbrella fires.
-    expect(events).toEqual([HEALTH_TRIGGER_EVENTS.healthChanged]);
+    expect(events).toEqual(["healthcheck.system_health_changed"]);
   });
 
   it("fires nothing on create (prev === null)", () => {
@@ -128,7 +138,7 @@ describe("deriveHealthTriggerEvents", () => {
 
 describe("healthChangeToPayload — payloadSchema parity", () => {
   it("a degradation payload validates against the degraded trigger's payloadSchema", () => {
-    const payload = healthChangeToPayload(change());
+    const payload = healthChangeToPayload(healthChange());
     const parsed = systemDegradedTrigger.payloadSchema.parse(payload);
     expect(parsed.systemId).toBe("sys-1");
     expect(parsed.previousStatus).toBe("healthy");
@@ -140,7 +150,7 @@ describe("healthChangeToPayload — payloadSchema parity", () => {
 
   it("a recovery payload validates against the healthy trigger's payloadSchema", () => {
     const payload = healthChangeToPayload(
-      change({
+      healthChange({
         prev: { status: "unhealthy", healthyChecks: 0, totalChecks: 2 },
         next: { status: "healthy", healthyChecks: 2, totalChecks: 2 },
       }),
@@ -153,7 +163,7 @@ describe("healthChangeToPayload — payloadSchema parity", () => {
   });
 
   it("any transition payload validates against the health_changed trigger's payloadSchema", () => {
-    const payload = healthChangeToPayload(change());
+    const payload = healthChangeToPayload(healthChange());
     const parsed = systemHealthChangedTrigger.payloadSchema.parse(payload);
     expect(parsed.systemId).toBe("sys-1");
     expect(parsed.previousStatus).toBe("healthy");
@@ -567,8 +577,8 @@ describe("first-run-unhealthy degradation (Defect 1 regression)", () => {
       occurredAt: new Date().toISOString(),
     });
     expect(events).toEqual([
-      HEALTH_TRIGGER_EVENTS.degraded,
-      HEALTH_TRIGGER_EVENTS.healthChanged,
+      "healthcheck.system_degraded",
+      "healthcheck.system_health_changed",
     ]);
 
     // The cross-plugin consumer predicate reports `degraded` (opens SLO /
@@ -934,7 +944,7 @@ describe("computeHealthEntityState — environment-aware", () => {
 describe("healthChangeToPayload — env-qualified id", () => {
   it("sets payload.environmentId for a PER-ENV change and validates against the schema", () => {
     const payload = healthChangeToPayload(
-      change({ id: encodeHealthEntityId({ systemId: "sys-1", environmentId: "prod" }) }),
+      healthChange({ id: encodeHealthEntityId({ systemId: "sys-1", environmentId: "prod" }) }),
     );
     const parsed = systemDegradedTrigger.payloadSchema.parse(payload);
     // systemId is the bare systemId portion; environmentId is the env.
@@ -943,7 +953,7 @@ describe("healthChangeToPayload — env-qualified id", () => {
   });
 
   it("OMITS environmentId for the system ROLLUP change (back-compat: bare systemId)", () => {
-    const payload = healthChangeToPayload(change({ id: "sys-1" }));
+    const payload = healthChangeToPayload(healthChange({ id: "sys-1" }));
     const parsed = systemHealthChangedTrigger.payloadSchema.parse(payload);
     expect(parsed.systemId).toBe("sys-1");
     // Absent for the rollup — existing system-level automations are unaffected.

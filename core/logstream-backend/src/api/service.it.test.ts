@@ -1,13 +1,8 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach, mock } from "bun:test";
 import path from "node:path";
 import { call } from "@orpc/server";
-import {
-  withTestDb,
-  isIntegrationEnabled,
-  createMockLogger,
-  type TestDb,
-} from "@checkstack/test-utils-backend";
-import { createMockRpcContext, type RpcContext } from "@checkstack/backend-api";
+import { withTestDb, isIntegrationEnabled, createMockLogger, type TestDb, createMockRpcContext } from "@checkstack/test-utils-backend";
+import { type RpcContext } from "@checkstack/backend-api";
 import { DEFAULT_LOG_STREAM_CONFIG } from "@checkstack/logstream-common";
 import type { EventCursor } from "@checkstack/logstream-common";
 import * as schema from "../schema";
@@ -157,7 +152,7 @@ describe.skipIf(!isIntegrationEnabled())("logstream service (integration)", () =
         ...WINDOW,
         limitPerStream: 50,
       });
-      // Two streams matched; each match's `id` IS the stream id (listKey key).
+      // Two streams matched; each match's `id` IS the stream id (listFilter key).
       expect(new Set(matches.map((m) => m.id))).toEqual(
         new Set([STREAM_A, STREAM_B]),
       );
@@ -829,6 +824,7 @@ describe.skipIf(!isIntegrationEnabled())("logstream service (integration)", () =
         const router = createLogstreamRouter({
           service,
           authorizeSystemLinks: authorize,
+          findPatternAlerts: async () => [],
         });
         // Keep the unreadable retained link, keep sys-1, ADD sys-2.
         await call(
@@ -837,7 +833,15 @@ describe.skipIf(!isIntegrationEnabled())("logstream service (integration)", () =
             streamId: STREAM_A,
             systemIds: ["sys-retained-unreadable", "sys-1", "sys-2"],
           },
-          { context: managerContext() },
+          // The caller must also manage every system it ADDS (the
+          // stream inherits access through it); grant sys-2 so this test
+          // isolates the added-only readability gate.
+          {
+            context: createMockRpcContext({
+              user: teamUser,
+              ...grantAuth([STREAM_A, "sys-2"]),
+            }),
+          },
         );
         // The authorizer saw ONLY the genuinely-added system.
         expect(authorize).toHaveBeenCalledTimes(1);
@@ -859,6 +863,7 @@ describe.skipIf(!isIntegrationEnabled())("logstream service (integration)", () =
         const router = createLogstreamRouter({
           service,
           authorizeSystemLinks: authorize,
+          findPatternAlerts: async () => [],
         });
         await call(
           router.setSystemLinks,
@@ -876,6 +881,7 @@ describe.skipIf(!isIntegrationEnabled())("logstream service (integration)", () =
         const router = createLogstreamRouter({
           service,
           authorizeSystemLinks: authorize,
+          findPatternAlerts: async () => [],
         });
         await expect(
           call(

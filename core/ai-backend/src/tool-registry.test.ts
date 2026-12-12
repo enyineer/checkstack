@@ -1,3 +1,4 @@
+import { mintToolName } from "@checkstack/common";
 import { describe, expect, test } from "bun:test";
 import { z } from "zod";
 import { createAiToolRegistry } from "./tool-registry";
@@ -21,12 +22,12 @@ describe("createAiToolRegistry", () => {
     registry.register(tool({ name: "incident.list" }), {
       aliases: ["incident.listIncidents"],
     });
-    expect(registry.resolveName("incident.listIncidents")).toBe("incident_list");
+    expect(registry.resolveName("incident.listIncidents")).toBe(mintToolName("incident_list"));
 
-    expect(registry.unregister("incident_list")).toBe(true);
-    expect(registry.hasTool("incident_list")).toBe(false);
+    expect(registry.unregister(mintToolName("incident_list"))).toBe(true);
+    expect(registry.hasTool(mintToolName("incident_list"))).toBe(false);
     expect(registry.resolveName("incident.listIncidents")).toBeUndefined();
-    expect(registry.unregister("incident_list")).toBe(false);
+    expect(registry.unregister(mintToolName("incident_list"))).toBe(false);
   });
 
   test("resolveName accepts dotted, provider-safe and aliased spellings", () => {
@@ -34,9 +35,9 @@ describe("createAiToolRegistry", () => {
     registry.register(tool({ name: "incident.list" }), {
       aliases: ["incident.listIncidents"],
     });
-    expect(registry.resolveName("incident.list")).toBe("incident_list");
-    expect(registry.resolveName("incident_list")).toBe("incident_list");
-    expect(registry.resolveName("incident.listIncidents")).toBe("incident_list");
+    expect(registry.resolveName("incident.list")).toBe(mintToolName("incident_list"));
+    expect(registry.resolveName("incident_list")).toBe(mintToolName("incident_list"));
+    expect(registry.resolveName("incident.listIncidents")).toBe(mintToolName("incident_list"));
     expect(registry.resolveName("incident.nope")).toBeUndefined();
   });
 
@@ -48,10 +49,10 @@ describe("createAiToolRegistry", () => {
     });
     registry.register(tool({ name: "logstream.listStreams" }));
     expect(registry.resolveName("logstream.listStreams")).toBe(
-      "logstream_listStreams",
+      mintToolName("logstream_listStreams"),
     );
     expect(registry.resolveName("logstream.listStreamDetails")).toBe(
-      "logstream_listStreamDetails",
+      mintToolName("logstream_listStreamDetails"),
     );
   });
 
@@ -63,7 +64,7 @@ describe("createAiToolRegistry", () => {
       registry.addAlias({ alias: "automation.createAutomation", target: "automation.propose" }),
     ).toBe(true);
     expect(registry.resolveName("automation.createAutomation")).toBe(
-      "automation_propose",
+      mintToolName("automation_propose"),
     );
     expect(
       registry.addAlias({ alias: "automation.other", target: "automation.propose" }),
@@ -88,7 +89,7 @@ describe("createAiToolRegistry", () => {
     expect(unresolved).toEqual([
       { toolName: "incident_get", reference: "ghost.tool" },
     ]);
-    expect(registry.getTool("incident_get")?.description).toBe(
+    expect(registry.findTool("incident_get")?.description).toBe(
       "Get one incident. Ids come from incident_list and {{tool:ghost.tool}}.",
     );
   });
@@ -102,7 +103,7 @@ describe("createAiToolRegistry", () => {
 
     registry.register(tool({ name: "incident.list" }));
     expect(registry.finalizeDescriptions()).toEqual([]);
-    expect(registry.getTool("incident_get")?.description).toBe(
+    expect(registry.findTool("incident_get")?.description).toBe(
       "Ids: incident_list.",
     );
   });

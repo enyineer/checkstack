@@ -1,11 +1,16 @@
-import { ZodSchema } from "zod";
-import { ClientDefinition, InferClient } from "@checkstack/common";
+import {
+  ClientDefinition,
+  InferClient,
+  type ObjectAccessAction,
+  type ReadScope,
+  type TeamAccessAction,
+} from "@checkstack/common";
 
 /**
- * The canonical `Logger` definition now lives in `@checkstack/common` so that
+ * The canonical `Logger` definition lives in `@checkstack/common` so that
  * low-level packages (`@checkstack/cache-api`, `@checkstack/queue-api`) can
  * reference it without depending on `backend-api` and creating a publish-time
- * dependency cycle. Re-exported here for backward compatibility.
+ * dependency cycle. Backend code imports it from here.
  */
 export type { Logger } from "@checkstack/common";
 
@@ -81,7 +86,8 @@ export interface AuthService {
     userType: "user" | "application";
     objectType: string;
     objectId: string;
-    action: "read" | "manage";
+    /** `share` is the owner-only act of granting other teams access. */
+    action: ObjectAccessAction;
     hasGlobalAccess: boolean;
   }): Promise<{ hasAccess: boolean }>;
   /**
@@ -93,9 +99,23 @@ export interface AuthService {
     userType: "user" | "application";
     objectType: string;
     objectIds: string[];
-    action: "read" | "manage";
+    action: TeamAccessAction;
     hasGlobalAccess: boolean;
   }): Promise<string[]>;
+  /**
+   * The caller's READ SCOPE over an object type (see `ReadScope`): either every
+   * object except some, or an explicit id list. Backs the `listFilter`
+   * instance-access mode, which hands it to the owning plugin so its list
+   * query filters in the database before pagination. Omit `userId` for an
+   * anonymous caller. FAILS CLOSED: an auth-service error yields an empty scope.
+   */
+  resolveReadScope(params: {
+    userId?: string;
+    userType?: "user" | "application";
+    objectType: string;
+    action: TeamAccessAction;
+    hasGlobalAccess: boolean;
+  }): Promise<ReadScope>;
   /**
    * Filter object ids of one type to those that are NOT team-private (no
    * privacy marker set via `setObjectPublic`). This is the privacy half of an
@@ -119,10 +139,10 @@ export interface AuthService {
     userId: string;
     userType: "user" | "application";
     objectType: string;
-    action: "read" | "manage";
+    action: TeamAccessAction;
     /**
      * Also count a type-level `creator` (create-capability) grant. Used by the
-     * `typeScoped` instanceAccess gate so a team member who may CREATE the type
+     * `type-scoped` instanceAccess gate so a team member who may CREATE the type
      * is authorized for its authoring utilities before owning any instance.
      */
     includeCreator?: boolean;
@@ -169,6 +189,15 @@ export interface AuthService {
     teamId: string;
     isPrivate?: boolean;
   }): Promise<void>;
+  /**
+   * Remove every team grant (and the privacy marker) of a deleted object. Run
+   * by `autoAuthMiddleware` for procedures that declare `deletes`; best-effort,
+   * never throws into the already-completed delete.
+   */
+  deleteObjectRelations(params: {
+    objectType: string;
+    objectId: string;
+  }): Promise<void>;
 }
 
 /**
@@ -181,14 +210,6 @@ export interface AuthenticationStrategy {
 
 // Runtime-plugin installer types live in ./plugin-source.ts and are
 // re-exported via the package index.
-
-/**
- * Options for declarative route definitions (Deprecated, will be replaced by oRPC procedures).
- */
-export interface RouteOptions {
-  accessRule?: string | string[];
-  schema?: ZodSchema;
-}
 
 /**
  * RPC Client for typed backend-to-backend communication.

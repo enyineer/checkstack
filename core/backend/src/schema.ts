@@ -44,6 +44,16 @@ export const plugins = pgTable("plugins", {
    * and a mismatch fails the load (tamper detection).
    */
   installedDigest: text("installed_digest"),
+  /**
+   * The `pluginId` of the package's `BackendPlugin` (`metadata.pluginId`, the
+   * id every in-process registry, the Postgres schema `plugin_<id>`, the
+   * `plugin_configs` rows and the `<id>.*` access rules are keyed by), which
+   * differs from `name` (the npm package name). Written by every pod when it
+   * loads the backend part, so uninstall can tear down and delete by the id the
+   * plugin actually registered under. NULL for packages without a backend part
+   * (`common`, `frontend`) and for rows not loaded yet.
+   */
+  metadataPluginId: text("metadata_plugin_id"),
 });
 
 // --- JWT Key Store Schema ---
@@ -130,5 +140,87 @@ export const pluginInstallEvents = pgTable(
       table.status,
       table.createdAt,
     ),
+  }),
+);
+
+// --- Verification codes (`coreServices.verification`) ---
+// One open challenge per (purpose, subject, user); issuing again replaces it.
+// Only an HMAC of the code is stored, never the code.
+export const verificationChallenges = pgTable(
+  "verification_challenges",
+  {
+    id: uuid("id").primaryKey(),
+    /** `<pluginId>.<what>`, e.g. `notification.chat-link`. */
+    purpose: text("purpose").notNull(),
+    /** What is being proven, e.g. `slack:U123`. */
+    subject: text("subject").notNull(),
+    /** The only user who may confirm. */
+    userId: text("user_id").notNull(),
+    codeHash: text("code_hash").notNull(),
+    /** Non-secret display data for the confirm screen. */
+    context: jsonb("context")
+      .$type<Record<string, string>>()
+      .default({})
+      .notNull(),
+    attempts: integer("attempts").default(0).notNull(),
+    maxAttempts: integer("max_attempts").notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => ({
+    activeIdx: uniqueIndex("verification_challenges_active_idx").on(
+      table.purpose,
+      table.subject,
+      table.userId,
+    ),
+    expiresIdx: index("verification_challenges_expires_idx").on(
+      table.expiresAt,
+    ),
+  }),
+);
+
+// Fixed-window issue rate limits of verification codes (per user, per
+// subject). One row per limit key; counted with an atomic upsert inside a
+// transaction, so the limit holds exactly across pods.
+export const verificationRateLimits = pgTable(
+  "verification_rate_limits",
+  {
+    /** `issue:user:<id>` or `issue:subject:<purpose>:<subject>`. */
+    key: text("key").primaryKey(),
+    /** Issues counted in the current window. */
+    count: integer("count").notNull(),
+    windowStart: timestamp("window_start", { withTimezone: true }).notNull(),
+  },
+  (table) => ({
+    windowStartIdx: index("verification_rate_limits_window_start_idx").on(
+      table.windowStart,
+    ),
+  }),
+);
+
+// Audit trail of verification codes: who asked for, confirmed, mistyped or
+// exhausted a code, for which purpose and subject. The code is never recorded.
+export const verificationEvents = pgTable(
+  "verification_events",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    challengeId: uuid("challenge_id"),
+    purpose: text("purpose").notNull(),
+    subject: text("subject").notNull(),
+    userId: text("user_id").notNull(),
+    /** issued | confirmed | wrong-code | locked | expired | not-yours | rate-limited */
+    event: text("event").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => ({
+    userCreatedIdx: index("verification_events_user_created_idx").on(
+      table.userId,
+      table.createdAt,
+    ),
+    createdIdx: index("verification_events_created_idx").on(table.createdAt),
   }),
 );

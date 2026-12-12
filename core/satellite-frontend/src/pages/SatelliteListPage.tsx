@@ -1,5 +1,6 @@
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import {
+  readyData,
   usePluginClient,
   accessApiRef,
   useApi,
@@ -8,8 +9,15 @@ import {
 import {
   SatelliteApi,
   satelliteAccess,
+  satelliteAlertType,
+  satelliteTarget,
   pluginMetadata as satellitePluginMetadata,
 } from "@checkstack/satellite-common";
+import { followRef } from "@checkstack/notification-common";
+import {
+  FollowButton,
+  FollowStatesProvider,
+} from "@checkstack/notification-frontend";
 import { Tip } from "@checkstack/tips-frontend";
 import type { SatelliteWithStatus } from "@checkstack/satellite-common";
 import {
@@ -17,17 +25,15 @@ import {
   LoadingSpinner,
   EmptyState,
   ListEmptyState,
-  QueryErrorState,
   DataTable,
   type DataTableColumn,
   RowActions,
   RowAction,
-  useToast,
-  ConfirmationModal,
-  PageLayout,
-  toastError,
-  cn,
+  useConfirm,
+  SettingsPageLayout,
+  SettingsSection,
   formatRelativeTime,
+  QueryBoundary,
 } from "@checkstack/ui";
 import { Plus, Satellite, Trash2, MapPin, KeyRound, Pencil } from "lucide-react";
 import { SatelliteStatusBadge } from "../components/SatelliteStatusBadge";
@@ -45,47 +51,59 @@ import {
 const SatelliteListPageContent: React.FC = () => {
   const satelliteClient = usePluginClient(SatelliteApi);
   const accessApi = useApi(accessApiRef);
-  const toast = useToast();
 
-  const { allowed: canManage, loading: accessLoading } = accessApi.useAccess(
-    satelliteAccess.satellite.manage,
+  // The page is a READ surface (list + status); create / edit / reset token /
+  // delete are manage actions. The read verdict gates the page, the manage
+  // verdict (derived from the create procedure) gates the controls.
+  const { allowed: canRead, loading: accessLoading } = accessApi.useAccess(
+    satelliteAccess.satellite.read,
+  );
+  const { allowed: canManage } = accessApi.useProcedureAccess(
+    SatelliteApi.contract.createSatellite,
   );
 
   const [createOpen, setCreateOpen] = useState(false);
   const [editTarget, setEditTarget] = useState<
     SatelliteWithStatus | undefined
   >();
-  const [deleteTarget, setDeleteTarget] = useState<
-    SatelliteWithStatus | undefined
-  >();
+  const confirm = useConfirm();
   const [rotateTarget, setRotateTarget] = useState<
     SatelliteWithStatus | undefined
   >();
 
   const { getLock } = useProvenanceLocks();
 
-  const satellitesQuery = satelliteClient.listSatellites.useQuery();
-  const { data: satellites, isLoading, refetch } = satellitesQuery;
+  const satellitesQuery = satelliteClient.listSatellites.useGatedQuery();
+  const { refetch } = satellitesQuery;
+  // Rows only for a ready read: the empty, error and denied states are the
+  // QueryBoundary's below.
+  const satellites = readyData(satellitesQuery);
 
   const deleteMutation = satelliteClient.deleteSatellite.useMutation({
+    toast: { ok: "Satellite deleted", fail: "Failed to delete satellite" },
     onSuccess: () => {
-      toast.success("Satellite deleted");
       void refetch();
-      setDeleteTarget(undefined);
-    },
-    onError: (error) => {
-      toastError(toast, "Failed to delete satellite", error);
     },
   });
 
-  const handleDelete = () => {
-    if (!deleteTarget) return;
-    deleteMutation.mutate({ id: deleteTarget.id });
+  const handleDelete = async (satellite: SatelliteWithStatus) => {
+    const confirmed = await confirm({
+      title: "Delete satellite",
+      description: `Are you sure you want to delete satellite "${satellite.name}"? This will remove all satellite assignments from health checks.`,
+      confirmLabel: "Delete",
+      variant: "danger",
+    });
+    if (confirmed) deleteMutation.mutate({ id: satellite.id });
   };
 
-  const satelliteList = satellites?.satellites ?? [];
+  const satelliteList = useMemo(() => satellites?.satellites ?? [], [satellites]);
+  // Every row's Follow button reads its state from ONE request.
+  const followItems = useMemo(
+    () => satelliteList.map((sat) => followRef(satelliteTarget, sat.id)),
+    [satelliteList],
+  );
 
-  const columns: DataTableColumn<SatelliteWithStatus>[] = [
+  const baseColumns: DataTableColumn<SatelliteWithStatus>[] = [
     {
       id: "name",
       header: "Name",
@@ -95,13 +113,6 @@ const SatelliteListPageContent: React.FC = () => {
         const lock = getLock({ kind: "Satellite", entityId: sat.id });
         return (
           <div className="flex items-center gap-3">
-            <span
-              className={cn(
-                "h-8 w-1 shrink-0 rounded-full",
-                sat.status === "online" ? "bg-status-ok" : "bg-status-down",
-              )}
-              aria-hidden
-            />
             {lock.isLocked && lock.provenance && (
               <GitOpsSourceBadge provenance={lock.provenance} />
             )}
@@ -165,9 +176,24 @@ const SatelliteListPageContent: React.FC = () => {
       cell: (sat) => <CapabilityBadges capabilities={sat.capabilities} />,
     },
     {
+      // Following is personal, so every reader gets it (not only managers).
+      id: "follow",
+      header: <span className="sr-only">Follow</span>,
+      width: "3rem",
+      cell: (sat) => (
+        <FollowButton
+          target={satelliteTarget}
+          resourceKey={sat.id}
+          label={sat.name}
+          compact
+        />
+      ),
+    },
+  ];
+  const actionsColumn: DataTableColumn<SatelliteWithStatus> = {
       id: "actions",
       header: "Actions",
-      headClassName: "w-20",
+      width: "5rem",
       cell: (sat) => {
         const lock = getLock({ kind: "Satellite", entityId: sat.id });
         return (
@@ -181,8 +207,8 @@ const SatelliteListPageContent: React.FC = () => {
             />
             <RowAction
               icon={KeyRound}
-              label={`Reset token for ${sat.name}`}
-              title="Reset token"
+              label={`Rotate token for ${sat.name}`}
+              title="Rotate token"
               onClick={() => setRotateTarget(sat)}
             />
             <RowAction
@@ -191,96 +217,110 @@ const SatelliteListPageContent: React.FC = () => {
               label={`Delete ${sat.name}`}
               disabled={lock.isLocked}
               title={lock.isLocked ? "Managed by GitOps" : "Delete satellite"}
-              onClick={() => setDeleteTarget(sat)}
+              onClick={() => void handleDelete(sat)}
             />
           </RowActions>
         );
       },
-    },
-  ];
+  };
+  // Read-only viewers get the list and status without the action column.
+  const columns = canManage ? [...baseColumns, actionsColumn] : baseColumns;
+
+  // The create action lives in the header; while the list is empty the empty
+  // state carries it instead (SettingsPageLayout hides the header copy), so the
+  // button shows once.
+  const listIsEmpty =
+    satellitesQuery.state === "ready" && satelliteList.length === 0;
+  const createAction = (
+    <Tip
+      plugin={satellitePluginMetadata}
+      id="create"
+      gate={{ procedure: SatelliteApi.contract.createSatellite }}
+      title="Run checks from anywhere"
+      description="A satellite is a small Checkstack agent you deploy somewhere this server can't reach directly - another region, a customer site, an air-gapped network. Once registered, you can pin specific health checks to it."
+      side="bottom"
+      align="end"
+    >
+      <Button onClick={() => setCreateOpen(true)}>
+        <Plus className="h-4 w-4 mr-2" />
+        Add satellite
+      </Button>
+    </Tip>
+  );
 
   return (
-    <PageLayout
+    <SettingsPageLayout
       title="Satellites"
-      subtitle="Manage distributed satellite nodes for remote health check execution"
-      icon={Satellite}
+      description="Manage distributed satellite nodes for remote health check execution"
       loading={accessLoading}
-      allowed={canManage}
+      allowed={canRead}
       actions={
-        <Tip
-          plugin={satellitePluginMetadata}
-          id="create"
-          title="Run checks from anywhere"
-          description="A satellite is a small Checkstack agent you deploy somewhere this server can't reach directly - another region, a customer site, an air-gapped network. Once registered, you can pin specific health checks to it."
-          side="bottom"
-          align="end"
-        >
-          <Button onClick={() => setCreateOpen(true)}>
-            <Plus className="h-4 w-4 mr-2" />
-            Create Satellite
-          </Button>
-        </Tip>
+        <div className="flex items-center gap-2">
+          {/* Connectivity of every satellite, including ones added later. */}
+          <FollowButton everything alertType={satelliteAlertType} />
+          {canManage && createAction}
+        </div>
       }
+      emptyStateOwnsActions={listIsEmpty && canManage}
     >
-      {satelliteList.length > 0 && (
-        <FleetSummaryStrip satellites={satelliteList} />
-      )}
-
-      <div>
-        {isLoading ? (
-          <div className="p-12 flex justify-center">
-            <LoadingSpinner />
+      <SettingsSection
+        id="satellites"
+        title="Registered satellites"
+        description="Registered agents with their connection status, region, version and capabilities."
+      >
+        {satelliteList.length > 0 && (
+          <div className="mb-4">
+            <FleetSummaryStrip satellites={satelliteList} />
           </div>
-        ) : satellitesQuery.isError ? (
-          <QueryErrorState
-            error={satellitesQuery.error}
-            onRetry={() => void satellitesQuery.refetch()}
-            resource="satellites"
-          />
-        ) : satelliteList.length === 0 ? (
-          <EmptyState
-            icon={<Satellite className="size-10" />}
-            title="No satellites yet"
-            description="A satellite is a small Checkstack agent you run somewhere else - another region, another VPC, a customer site - that executes health checks and reports results back to this server. You only need them if you want checks to run from a vantage point this server can't reach itself."
-            steps={[
-              "Create a satellite here to mint a registration token.",
-              "Deploy the satellite container or binary on the target machine using that token.",
-              "Once it's online, assign health checks to it on a per-check basis - TCP, HTTP, ping etc. all support satellite execution.",
-            ]}
-            actions={
-              canManage ? (
-                <Button onClick={() => setCreateOpen(true)}>
-                  <Plus className="h-4 w-4 mr-2" />
-                  Create satellite
-                </Button>
-              ) : undefined
-            }
-          />
-        ) : (
-          <DataTable
-            data={satelliteList}
-            columns={columns}
-            getRowId={(sat) => sat.id}
-            defaultSort={{ columnId: "name", direction: "asc" }}
-            searchPlaceholder="Search satellites..."
-            noResultsState={
-              <ListEmptyState
-                resource="satellites"
-                description="No satellites match the current search."
-              />
-            }
-            renderMobileCard={(sat) => (
-              <SatelliteMobileCard
-                satellite={sat}
-                lock={getLock({ kind: "Satellite", entityId: sat.id })}
-                onEdit={setEditTarget}
-                onRotate={setRotateTarget}
-                onDelete={setDeleteTarget}
-              />
-            )}
-          />
         )}
-      </div>
+
+        <div>
+          <QueryBoundary
+            query={satellitesQuery}
+            resource="satellites"
+            loading={<div className="p-12 flex justify-center">
+              <LoadingSpinner />
+            </div>}
+            empty={<EmptyState
+              icon={<Satellite className="size-10" />}
+              title="No satellites yet"
+              description="A satellite is a small Checkstack agent you run somewhere else - another region, another VPC, a customer site - that executes health checks and reports results back to this server. You only need them if you want checks to run from a vantage point this server can't reach itself."
+              steps={[
+                "Add a satellite here to mint a registration token.",
+                "Deploy the satellite container or binary on the target machine using that token.",
+                "Once it's online, assign health checks to it on a per-check basis - TCP, HTTP, ping etc. all support satellite execution.",
+              ]}
+              actions={canManage ? createAction : undefined}
+            />}
+            isEmpty={(data) => data.satellites.length === 0}
+          >
+            {() => (<FollowStatesProvider items={followItems}><DataTable
+              data={satelliteList}
+              columns={columns}
+              getRowId={(sat) => sat.id}
+              defaultSort={{ columnId: "name", direction: "asc" }}
+              searchPlaceholder="Search satellites..."
+              // Inside the opaque SettingsSection: no second panel surface.
+              surface={false}
+              noResultsState={
+                <ListEmptyState
+                  resource="satellites"
+                  description="No satellites match the current search."
+                />
+              }
+              renderMobileCard={(sat) => (
+                <SatelliteMobileCard
+                  satellite={sat}
+                  lock={getLock({ kind: "Satellite", entityId: sat.id })}
+                  onEdit={canManage ? setEditTarget : undefined}
+                  onRotate={canManage ? setRotateTarget : undefined}
+                  onDelete={canManage ? (sat) => void handleDelete(sat) : undefined}
+                />
+              )}
+            /></FollowStatesProvider>)}
+          </QueryBoundary>
+        </div>
+      </SettingsSection>
 
       <CreateSatelliteDialog
         open={createOpen}
@@ -294,23 +334,12 @@ const SatelliteListPageContent: React.FC = () => {
         onUpdated={() => void refetch()}
       />
 
-      <ConfirmationModal
-        isOpen={!!deleteTarget}
-        onClose={() => setDeleteTarget(undefined)}
-        title="Delete Satellite"
-        message={`Are you sure you want to delete satellite "${deleteTarget?.name}"? This will remove all satellite assignments from health checks.`}
-        confirmText="Delete"
-        variant="danger"
-        onConfirm={handleDelete}
-        isLoading={deleteMutation.isPending}
-      />
-
       <RotateSatelliteTokenDialog
         satellite={rotateTarget}
         onClose={() => setRotateTarget(undefined)}
         onRotated={() => void refetch()}
       />
-    </PageLayout>
+    </SettingsPageLayout>
   );
 };
 

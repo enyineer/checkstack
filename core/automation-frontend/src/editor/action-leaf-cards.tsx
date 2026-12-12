@@ -1,11 +1,14 @@
 import React from "react";
+import { HelpLabel } from "./HelpLabel";
 import { Link } from "react-router";
 import { resolveRoute } from "@checkstack/common";
 import { integrationRoutes } from "@checkstack/integration-common";
 import {
+  DurationInput,
   DynamicForm,
   Input,
   Label,
+  SegmentedControl,
   Select,
   SelectContent,
   SelectItem,
@@ -19,22 +22,29 @@ import {
   type TemplateCompletionProvider,
   type VariableNode,
 } from "@checkstack/ui";
-import type {
-  ConditionGuardInput,
-  ConditionInput,
-  DelayInput,
-  ProviderAction,
-  StopInput,
-  VariablesInput,
-  WaitForTriggerInput,
-  WaitUntilInput,
+import {
+  AUTOMATION_DURATION_FIELDS,
+  type CloseArtifactInput,
+  type ConditionGuardInput,
+  type ConditionInput,
+  type FindArtifactInput,
+  type DelayInput,
+  type ProviderAction,
+  type SetSubjectInput,
+  type StopInput,
+  type VariablesInput,
+  type WaitForTriggerInput,
+  type WaitUntilInput,
 } from "@checkstack/automation-common";
+import { DELAY_MODE_LABELS, optionsOf, type DelayMode } from "./select-options";
 import { useAutomationRegistry } from "./registry-context";
 import { ItemPicker } from "./ItemPicker";
 import { ConditionEditor } from "./ConditionEditor";
 import { TriggerFilterField } from "./TriggerFilterField";
 import { useActionOptionResolvers } from "./useActionOptionResolvers";
 import { automationScriptTestRenderer } from "./ScriptTestRenderer";
+import { StepTestPanel } from "./StepTestPanel";
+import { hasOwnScriptTest } from "./step-test.logic";
 import {
   useScriptPackageTypeAcquisition,
   useSdkTypeInjection,
@@ -58,7 +68,7 @@ export const ProviderActionBody: React.FC<{
   completionProvider: TemplateCompletionProvider;
   /**
    * Monaco `declare const context: …` lib for inline-script action
-   * editors (`Run Script (TypeScript)`), so `context.trigger.payload`
+   * editors (`Run script (TypeScript)`), so `context.trigger.payload`
    * is typed as the automation's trigger union instead of an untyped
    * default.
    */
@@ -150,17 +160,17 @@ export const ProviderActionBody: React.FC<{
   return (
     <div className="space-y-3">
       {selected.consumes && selected.consumes.length > 0 && (
-        <p className="text-[10px] text-muted-foreground">
+        <p className="text-xs text-muted-foreground">
           Consumes:{" "}
           <code className="font-mono">{selected.consumes.join(", ")}</code>
         </p>
       )}
       <div className="space-y-1">
-        <span className="block text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+        <span className="block text-xs font-medium text-muted-foreground">
           Configuration
         </span>
         {selected.connectionProviderId && (
-          <p className="text-[10px] text-muted-foreground">
+          <p className="text-xs text-muted-foreground">
             Connections are managed under{" "}
             <Link
               to={resolveRoute(integrationRoutes.routes.list)}
@@ -189,6 +199,12 @@ export const ProviderActionBody: React.FC<{
         sdkTypesResetKey={sdkTypesResetKey}
         importablePackages={importablePackages}
       />
+      {!hasOwnScriptTest(selected.configSchema) && (
+        <StepTestPanel
+          action={value}
+          supportsDryRun={selected.supportsDryRun === true}
+        />
+      )}
     </div>
   );
 };
@@ -228,7 +244,7 @@ export const VariablesActionBody: React.FC<{
 
   return (
     <div className="space-y-1">
-      <Label className="text-xs">Variables</Label>
+      <HelpLabel helpId="action.variables">Variables</HelpLabel>
       <KeyValueEditor
         id="vars"
         value={pairs}
@@ -237,12 +253,12 @@ export const VariablesActionBody: React.FC<{
         valuePlaceholder='"literal" or {{ template }}'
         templateProperties={templateProperties}
       />
-      <p className="text-[10px] text-muted-foreground">
+      <p className="text-xs text-muted-foreground">
         Values parsed as JSON when possible; otherwise treated as a string
         / template. Disabled state from the parent card is honoured.
       </p>
       {disabled && (
-        <p className="text-[10px] italic text-muted-foreground">
+        <p className="text-xs italic text-muted-foreground">
           Read-only.
         </p>
       )}
@@ -257,7 +273,7 @@ export const StopActionBody: React.FC<{
 }> = ({ value, onChange, disabled }) => (
   <div className="space-y-3">
     <div className="space-y-1">
-      <Label className="text-xs">Reason</Label>
+      <HelpLabel helpId="action.stop">Reason</HelpLabel>
       <Input
         value={value.stop.reason ?? ""}
         onChange={(event) =>
@@ -266,13 +282,14 @@ export const StopActionBody: React.FC<{
             stop: { ...value.stop, reason: event.target.value || undefined },
           })
         }
-        placeholder="Stopping because…"
+        placeholder="e.g. Stopping because the incident is resolved"
         disabled={disabled}
       />
     </div>
-    <div className="flex items-center justify-between">
+    <div className="flex items-center justify-between gap-3">
       <Label className="text-xs">Mark run as failed</Label>
       <Toggle
+        aria-label="Mark run as failed"
         checked={value.stop.error === true}
         onCheckedChange={(error) =>
           onChange({ ...value, stop: { ...value.stop, error } })
@@ -283,22 +300,289 @@ export const StopActionBody: React.FC<{
   </div>
 );
 
+/**
+ * `set_subject` card: make the run about the systems of an earlier step's
+ * output (`from`) or a list of system ids (`systems`), replacing or adding
+ * to what the run is about.
+ */
+export const SetSubjectActionBody: React.FC<{
+  value: SetSubjectInput;
+  onChange: (next: SetSubjectInput) => void;
+  completionProvider: TemplateCompletionProvider;
+  disabled?: boolean;
+}> = ({ value, onChange, completionProvider, disabled }) => {
+  const config = value.set_subject;
+  const source = config.systems === undefined ? "from" : "systems";
+  const mode = config.mode ?? "replace";
+  const update = (next: SetSubjectInput["set_subject"]) =>
+    onChange({ ...value, set_subject: next });
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <HelpLabel helpId="action.setSubject" subject="Set this run's system">
+          Systems from
+        </HelpLabel>
+        <SegmentedControl
+          size="sm"
+          ariaLabel="Systems from"
+          value={source}
+          onValueChange={(next) =>
+            update(
+              next === "from"
+                ? { from: "", mode }
+                : { systems: [], mode },
+            )
+          }
+          options={[
+            { value: "from", label: "An earlier step's output", disabled },
+            { value: "systems", label: "A list of systems", disabled },
+          ]}
+        />
+      </div>
+      {source === "from" ? (
+        <div className="space-y-1">
+          <Label className="text-xs">Step output</Label>
+          <TemplateValueInput
+            value={config.from ?? ""}
+            onChange={(next) => update({ from: next, mode })}
+            placeholder="e.g. {{ artifacts.open_incident.incident }}"
+            completionProvider={completionProvider}
+            disabled={disabled}
+          />
+          <p className="text-xs text-muted-foreground">
+            The systems that output refers to (for example an incident&apos;s
+            affected systems) become this run&apos;s systems.
+          </p>
+        </div>
+      ) : (
+        <div className="space-y-1">
+          <Label className="text-xs">System ids, one per line</Label>
+          <textarea
+            className="min-h-16 w-full rounded-md border border-input bg-background px-3 py-2 font-mono text-xs"
+            value={(config.systems ?? []).join("\n")}
+            onChange={(event) =>
+              update({
+                systems: event.target.value
+                  .split("\n")
+                  .map((line) => line.trim())
+                  .filter((line) => line.length > 0),
+                mode,
+              })
+            }
+            placeholder={"{{ trigger.payload.systemIds }}"}
+            disabled={disabled}
+          />
+        </div>
+      )}
+      <div className="flex flex-wrap items-center gap-2">
+        <Label className="text-xs">Mode</Label>
+        <SegmentedControl
+          size="sm"
+          ariaLabel="Mode"
+          value={mode}
+          onValueChange={(next) => update({ ...config, mode: next })}
+          options={[
+            { value: "replace", label: "Replace", title: "The run is about these systems only.", disabled },
+            { value: "add", label: "Add", title: "Keep the run's current systems and add these.", disabled },
+          ]}
+        />
+      </div>
+    </div>
+  );
+};
+
+type FindSource = "this_automation" | "any_automation" | "one";
+type FindAbout = "subject" | "key" | "any";
+
+/**
+ * `find_artifact` card: look up the newest artifact an earlier run produced
+ * (this automation, any readable automation, or one automation), optionally
+ * about this run's system or a key, open or closed. The match is read as
+ * `artifacts.<id>.<name>`.
+ */
+export const FindArtifactActionBody: React.FC<{
+  value: FindArtifactInput;
+  onChange: (next: FindArtifactInput) => void;
+  completionProvider: TemplateCompletionProvider;
+  disabled?: boolean;
+}> = ({ value, onChange, completionProvider, disabled }) => {
+  const { artifactTypes } = useAutomationRegistry();
+  const config = value.find_artifact;
+  const from = config.from ?? "this_automation";
+  const source: FindSource =
+    from === "this_automation" || from === "any_automation" ? from : "one";
+  const about: FindAbout =
+    config.key === undefined ? "any" : config.key.trim() === "subject" ? "subject" : "key";
+  const selected = artifactTypes.find((type) => type.qualifiedId === config.type);
+  const localName = selected
+    ? selected.qualifiedId.slice(selected.ownerPluginId.length + 1)
+    : "<name>";
+  const update = (next: Partial<FindArtifactInput["find_artifact"]>) =>
+    onChange({ ...value, find_artifact: { ...config, ...next } });
+  return (
+    <div className="space-y-3">
+      <div className="space-y-1">
+        <HelpLabel helpId="action.findArtifact" subject="Find artifact">
+          Artifact type
+        </HelpLabel>
+        <Select
+          value={config.type}
+          onValueChange={(type) => update({ type })}
+          disabled={disabled}
+        >
+          <SelectTrigger>
+            <SelectValue placeholder="Pick what to look for" />
+          </SelectTrigger>
+          <SelectContent>
+            {artifactTypes.map((type) => (
+              <SelectItem key={type.qualifiedId} value={type.qualifiedId}>
+                {type.displayName} ({type.qualifiedId})
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        {selected?.closesWhen ? (
+          <p className="text-xs text-muted-foreground">
+            Closes on its own {selected.closesWhen.description}.
+          </p>
+        ) : undefined}
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <Label className="text-xs">Search in</Label>
+        <SegmentedControl
+          size="sm"
+          ariaLabel="Search in"
+          value={source}
+          onValueChange={(next) =>
+            update({ from: next === "one" ? "" : next })
+          }
+          options={[
+            { value: "this_automation", label: "This automation", disabled },
+            {
+              value: "any_automation",
+              label: "Any automation",
+              title: "Every automation the run-as account can read.",
+              disabled,
+            },
+            { value: "one", label: "One automation", disabled },
+          ]}
+        />
+      </div>
+      {source === "one" ? (
+        <div className="space-y-1">
+          <Label className="text-xs">Automation id</Label>
+          <Input
+            value={from === "one" ? "" : from}
+            onChange={(event) => update({ from: event.target.value.trim() })}
+            placeholder="The id of the automation that produced it"
+            disabled={disabled}
+          />
+          <p className="text-xs text-muted-foreground">
+            The run-as account needs read access to that automation.
+          </p>
+        </div>
+      ) : undefined}
+      <div className="flex flex-wrap items-center gap-2">
+        <Label className="text-xs">About</Label>
+        <SegmentedControl
+          size="sm"
+          ariaLabel="About"
+          value={about}
+          onValueChange={(next) =>
+            update({
+              key: next === "subject" ? "subject" : next === "key" ? "" : undefined,
+            })
+          }
+          options={[
+            { value: "subject", label: "This run's system", disabled },
+            { value: "key", label: "A key", disabled },
+            { value: "any", label: "Anything", disabled },
+          ]}
+        />
+      </div>
+      {about === "key" ? (
+        <div className="space-y-1">
+          <Label className="text-xs">Key</Label>
+          <TemplateValueInput
+            value={config.key ?? ""}
+            onChange={(key) => update({ key })}
+            placeholder="e.g. {{ trigger.payload.issueKey }}"
+            completionProvider={completionProvider}
+            disabled={disabled}
+          />
+        </div>
+      ) : undefined}
+      <div className="flex flex-wrap items-center gap-2">
+        <Label className="text-xs">State</Label>
+        <SegmentedControl
+          size="sm"
+          ariaLabel="State"
+          value={config.state ?? "open"}
+          onValueChange={(state) => update({ state })}
+          options={[
+            { value: "open", label: "Open", disabled },
+            { value: "closed", label: "Closed", disabled },
+            { value: "any", label: "Either", disabled },
+          ]}
+        />
+      </div>
+      <p className="text-xs text-muted-foreground">
+        The newest match is readable as{" "}
+        <code>{`{{ artifacts.${value.id ?? "<id>"}.${localName} }}`}</code>; it is empty
+        when nothing matches.
+      </p>
+    </div>
+  );
+};
+
+/**
+ * `close_artifact` card: mark an artifact of this automation closed, named
+ * like any artifact reference (`{{ artifacts.<id>.<name> }}`).
+ */
+export const CloseArtifactActionBody: React.FC<{
+  value: CloseArtifactInput;
+  onChange: (next: CloseArtifactInput) => void;
+  completionProvider: TemplateCompletionProvider;
+  disabled?: boolean;
+}> = ({ value, onChange, completionProvider, disabled }) => (
+  <div className="space-y-1">
+    <HelpLabel helpId="action.closeArtifact" subject="Close artifact">
+      Artifact
+    </HelpLabel>
+    <TemplateValueInput
+      value={value.close_artifact.artifact}
+      onChange={(artifact) => onChange({ ...value, close_artifact: { artifact } })}
+      placeholder="e.g. {{ artifacts.open_issue.issue }}"
+      completionProvider={completionProvider}
+      disabled={disabled}
+    />
+    <p className="text-xs text-muted-foreground">
+      Later runs no longer find it as open. Nothing happens when it is not set
+      or already closed.
+    </p>
+  </div>
+);
+
 export const DelayActionBody: React.FC<{
   value: DelayInput;
   onChange: (next: DelayInput) => void;
   completionProvider: TemplateCompletionProvider;
   disabled?: boolean;
 }> = ({ value, onChange, completionProvider, disabled }) => {
-  const useTemplate = "template" in value.delay;
+  const delay = value.delay;
+  const mode: DelayMode = "template" in delay ? "template" : "fixed";
+  const baseId = React.useId();
 
   return (
     <div className="space-y-3">
-      <div className="flex items-center justify-between">
-        <Label className="text-xs">Source</Label>
+      <div className="flex items-center justify-between gap-3">
+        <HelpLabel helpId="action.delay" subject="Delay" htmlFor={`${baseId}-mode`}>
+          Wait for
+        </HelpLabel>
         <Select
-          value={useTemplate ? "template" : "seconds"}
+          value={mode}
           onValueChange={(next) => {
-            if (next === "seconds") {
+            if (next === "fixed") {
               onChange({ ...value, delay: { seconds: 30 } });
             } else {
               onChange({ ...value, delay: { template: "" } });
@@ -306,45 +590,81 @@ export const DelayActionBody: React.FC<{
           }}
           disabled={disabled}
         >
-          <SelectTrigger className="h-7 w-32 text-xs">
+          <SelectTrigger id={`${baseId}-mode`} className="h-7 w-40 text-xs">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="seconds">Seconds</SelectItem>
-            <SelectItem value="template">Template</SelectItem>
+            {optionsOf(DELAY_MODE_LABELS).map((option) => (
+              <SelectItem key={option.value} value={option.value}>
+                {option.label}
+              </SelectItem>
+            ))}
           </SelectContent>
         </Select>
       </div>
-      {useTemplate ? (
+      {"template" in delay ? (
         <div className="space-y-1">
           <Label className="text-xs">Template (renders to seconds)</Label>
           <TemplateValueInput
-            value={(value.delay as { template: string }).template}
+            value={delay.template}
             onChange={(next) =>
               onChange({ ...value, delay: { template: next } })
             }
-            placeholder="{{ trigger.payload.delaySeconds }}"
+            placeholder="e.g. {{ trigger.payload.delaySeconds }}"
             completionProvider={completionProvider}
             disabled={disabled}
           />
         </div>
       ) : (
-        <div className="space-y-1">
-          <Label className="text-xs">Seconds</Label>
-          <Input
-            type="number"
-            min={0}
-            max={86_400}
-            value={(value.delay as { seconds: number }).seconds}
-            onChange={(event) =>
-              onChange({
-                ...value,
-                delay: { seconds: Math.max(0, Number(event.target.value)) },
-              })
-            }
-            disabled={disabled}
-          />
-        </div>
+        <DurationInput
+          {...AUTOMATION_DURATION_FIELDS.delay}
+          value={delay.seconds}
+          onChange={(next: number | undefined) =>
+            onChange({ ...value, delay: { seconds: next ?? 0 } })
+          }
+          unitAriaLabel="Delay unit"
+          disabled={disabled}
+        />
+      )}
+    </div>
+  );
+};
+
+/**
+ * The optional `timeout_seconds` of a wait step: off means wait forever. On,
+ * the unit-aware duration input with the schema's bounds and quick picks.
+ */
+const WaitTimeoutField: React.FC<{
+  value: number | undefined;
+  onChange: (next: number | undefined) => void;
+  disabled?: boolean;
+}> = ({ value, onChange, disabled }) => {
+  const baseId = React.useId();
+  return (
+    <div className="space-y-1">
+      <div className="flex items-center gap-2">
+        <Toggle
+          id={`${baseId}-on`}
+          checked={value !== undefined}
+          onCheckedChange={(checked) => onChange(checked ? 3600 : undefined)}
+          disabled={disabled}
+        />
+        <Label htmlFor={`${baseId}-on`} className="text-xs">
+          Stop waiting after
+        </Label>
+      </div>
+      {value === undefined ? (
+        <p className="text-xs text-muted-foreground">No timeout: the run waits until it resumes.</p>
+      ) : (
+        <DurationInput
+          id={`${baseId}-value`}
+          {...AUTOMATION_DURATION_FIELDS.waitTimeout}
+          value={value}
+          // A cleared value stays visible with its "at least" message.
+          onChange={(next: number | undefined) => onChange(next ?? 0)}
+          unitAriaLabel="Timeout unit"
+          disabled={disabled}
+        />
       )}
     </div>
   );
@@ -370,7 +690,9 @@ export const WaitForTriggerActionBody: React.FC<{
   return (
     <div className="space-y-3">
       <div className="space-y-1">
-        <Label className="text-xs">Event to wait for</Label>
+        <HelpLabel helpId="action.waitForTrigger" subject="Wait for event">
+          Event to wait for
+        </HelpLabel>
         <ItemPicker
           items={pickerItems}
           value={value.wait_for_trigger.event}
@@ -399,29 +721,16 @@ export const WaitForTriggerActionBody: React.FC<{
         }
         disabled={disabled}
       />
-      <div className="grid gap-2 sm:grid-cols-2">
-        <div className="space-y-1">
-          <Label className="text-xs">Timeout (seconds)</Label>
-          <Input
-            type="number"
-            min={1}
-            value={value.wait_for_trigger.timeout_seconds ?? ""}
-            onChange={(event) =>
-              onChange({
-                ...value,
-                wait_for_trigger: {
-                  ...value.wait_for_trigger,
-                  timeout_seconds: event.target.value
-                    ? Number(event.target.value)
-                    : undefined,
-                },
-              })
-            }
-            disabled={disabled}
-            placeholder="No timeout"
-          />
-        </div>
-      </div>
+      <WaitTimeoutField
+        value={value.wait_for_trigger.timeout_seconds}
+        onChange={(timeout_seconds) =>
+          onChange({
+            ...value,
+            wait_for_trigger: { ...value.wait_for_trigger, timeout_seconds },
+          })
+        }
+        disabled={disabled}
+      />
       <div className="space-y-1">
         <Label className="text-xs">Context key (optional)</Label>
         <Input
@@ -452,7 +761,7 @@ export const ConditionGuardActionBody: React.FC<{
   disabled?: boolean;
 }> = ({ value, onChange, variableNodes, completionProvider }) => (
   <div className="space-y-1">
-    <Label className="text-xs">Condition</Label>
+    <HelpLabel helpId="action.condition">Condition</HelpLabel>
     <ConditionEditor
       value={value.condition}
       onChange={(next: ConditionInput) =>
@@ -486,7 +795,7 @@ export const WaitUntilActionBody: React.FC<{
   return (
     <div className="space-y-3">
       <div className="space-y-1">
-        <Label className="text-xs">Wait until condition</Label>
+        <HelpLabel helpId="action.waitUntil">Wait until condition</HelpLabel>
         <ConditionEditor
           value={wu.condition}
           onChange={(next: ConditionInput) => patch({ condition: next })}
@@ -495,28 +804,17 @@ export const WaitUntilActionBody: React.FC<{
           bare
         />
       </div>
-      <div className="space-y-1">
-        <Label className="text-xs">Timeout (seconds)</Label>
-        <Input
-          type="number"
-          min={1}
-          value={wu.timeout_seconds ?? ""}
-          onChange={(event) =>
-            patch({
-              timeout_seconds: event.target.value
-                ? Number(event.target.value)
-                : undefined,
-            })
-          }
-          disabled={disabled}
-          placeholder="No timeout"
-        />
-      </div>
-      <div className="flex items-center justify-between">
+      <WaitTimeoutField
+        value={wu.timeout_seconds}
+        onChange={(timeout_seconds) => patch({ timeout_seconds })}
+        disabled={disabled}
+      />
+      <div className="flex items-center justify-between gap-3">
         <Label className="text-xs">
           Continue on timeout (off = fail the run on timeout)
         </Label>
         <Toggle
+          aria-label="Continue on timeout"
           checked={wu.continue_on_timeout ?? true}
           onCheckedChange={(checked) => patch({ continue_on_timeout: checked })}
           disabled={disabled}

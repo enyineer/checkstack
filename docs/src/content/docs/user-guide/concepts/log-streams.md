@@ -7,6 +7,8 @@ A log stream is a push endpoint that accepts high-volume application or infrastr
 
 Log streams are for volume that would overwhelm a per-line pipeline: hundreds to thousands of lines per second. Nothing is evaluated per line. Ingestion is cheap and batched, and health is a periodic read of pre-aggregated counters. See [Ship logs to a stream](/checkstack/user-guide/guides/ship-logs/) for the shipper setup, and [Health checks](/checkstack/user-guide/concepts/health-checks/) for the assertion and status model that log streams plug into.
 
+To search lines across several streams at once, or to jump from a log line to its trace, use the [Signals explorer](/checkstack/user-guide/concepts/signals-explorer/) under **Explore > Signals**. The stream's own page under **Settings > Organization** is where you configure it.
+
 ## What a stream captures
 
 Every line you send is normalized into a common shape regardless of the protocol it arrived on:
@@ -24,6 +26,10 @@ Applications disagree about severity. One framework logs `WARNING` where another
 - **Pattern overrides** re-band every line that matches a chosen pattern. This is the tool for the service that logs genuine failures at `INFO`: pick the failure pattern and mark it `error`, and those lines count as errors everywhere - in charts, assertions, sampling, and spike detection.
 
 Severity rules apply to lines as they arrive; they do not rewrite history.
+
+## Environment
+
+A stream can belong to one environment, chosen in the **Environment** field when you create it or later in its settings. Choose **All environments** (the default) for a stream that is not tied to one. When you select an environment in the top bar, the [Signals explorer](/checkstack/user-guide/concepts/signals-explorer/) shows the streams of that environment plus the streams with no environment, and the stream counts on the Explore landing card follow the same rule. Metric and trace streams have the same field. The stream management lists under Settings always show every stream you can manage: each has an **Environment** column and an **Environment** filter that starts on all environments (it does not follow the top bar). Pick **No environment** in the filter to find streams that apply everywhere. You can only choose an environment that exists in the catalog; if an environment is deleted, the streams that used it are switched back to **All environments** automatically.
 
 ## Tiered storage
 
@@ -60,7 +66,7 @@ Patterns are mined with a fixed-depth Drain tree (depth 4). Knowing its rules he
 - **The rest is matched by similarity.** Among the patterns under those two keys, a line joins the most similar one if at least half of its positions match exactly (a similarity threshold of 0.5). Every position that differs becomes `<*>` in the pattern. A line below the threshold starts a new pattern.
 - **Quoted strings are masked**, except identifier-like values: a quoted value with no whitespace whose parts (separated by `.`, `:`, `/` or `-`) each start with a letter, such as `'partyRouter.getHistory'` or `"user.created"`, is kept as text because it is usually a name, not a parameter. `'Party not found'`, `'party:123'` and `'404'` are still masked.
 - **Generated ids are masked**, including ones attached to a prefix: `party:cmx8strqu01nlnm01462pr2ph` becomes `party:<*>`. A long token counts as a generated id when digits and letters alternate in it at least twice (`cmx8strqu01...`), so names like `sha256WithRSAEncryption` stay literal.
-- **Multi-line bodies are mined on their first line.** Stack traces and multi-line object dumps (for example Node's `console.error(obj)`) vary in length from line to line, which used to split one error into many patterns. By default only the first non-blank line is mined; the full body is still stored and shown. A body whose first line is only an opening bracket (pretty-printed JSON) is mined in full. You can switch a stream to mine the full body under **Settings > Pattern mining**.
+- **Multi-line bodies are mined on their first line.** Stack traces and multi-line object dumps (for example Node's `console.error(obj)`) vary in length from line to line, which used to split one error into many patterns. By default only the first non-blank line is mined; the full body is still stored and shown. A body whose first line is only an opening bracket (pretty-printed JSON) is mined in full. You can switch a stream to mine the full body in the **Pattern mining** section of the stream's settings (**Settings > Organization > Log streams**).
 
 When a pattern generalizes (a fixed token becomes `<*>`), it keeps its identity: its counts, its mute or hidden state, severity overrides and the health checks that reference it carry over to the more general template.
 
@@ -189,23 +195,27 @@ A shipper authenticates to a stream with a **source token**, minted when you add
 
 A source token authorizes ingest to exactly the streams the source is bound to and nothing else. It is not an application API key and carries no read access. Rotating the token or disabling/deleting the source stops it authenticating within about a minute. Anyone who can manage a stream can add a push source and rotate its token, so treat source-token management as sensitive.
 
+## Who can see and change a stream
+
+A stream you link to systems follows them. A team with any role on a linked system sees the stream. Changing the stream or its links needs the Editor role on **every** linked system (or the global log stream manage permission). When you link a system, the picker only offers systems you can change, because the stream would otherwise become read-only for you. A stream linked only to **Private** systems is hidden from everyone without a team role on one of them. A stream with no linked system uses only the grants given on it directly. See [Teams and access](/checkstack/user-guide/concepts/teams-and-access/#attached-things-follow-the-system).
+
 ## Log health checks
 
-A log stream becomes monitored when you attach a **Log Stream** health check to a system and assert on its metrics. This check probes nothing. On each interval it reads the stream's pre-aggregated buckets over a window and emits one normal health-check run, so the full pipeline (assertions, state thresholds, anomaly detection, incidents, status pages) works exactly as it does for any other check.
+A log stream becomes monitored when you attach a **Log stream** health check to a system and assert on its metrics. This check probes nothing. On each interval it reads the stream's pre-aggregated buckets over a window and emits one normal health-check run, so the full pipeline (assertions, state thresholds, anomaly detection, incidents, status pages) works exactly as it does for any other check.
 
 The **Window metrics** collector exposes, over a window of complete minutes, numeric assertable fields including `totalCount`, `fatalCount`, `errorCount`, `warnCount`, `infoCount`, `debugCount`, `errorRatePerMinute`, `secondsSinceLastLog`, `newPatternCount`, and `distinctPatternCount`. The severity counts and the error rate leave out lines of [muted patterns](#muting-patterns). You build assertions on these the same way you would on any collector, for example:
 
 - `errorCount` greater than or equal to `5` over the window.
 - `errorRatePerMinute` greater than `2`.
 
-The **Pattern occurrence** collector counts a single chosen pattern over the window and exposes `occurrenceCount` and `minutesSinceLastSeen`, so you can alert on a specific error template appearing (or on a heartbeat pattern going quiet).
+The **Pattern occurrence** collector counts a single chosen pattern over the window and exposes `occurrenceCount` and `minutesSinceLastSeen` (plus the evidence for a failed run: the `pattern`, its latest matching line with credentials redacted, and when it last matched), so you can alert on a specific error template appearing (or on a heartbeat pattern going quiet). To create such a check straight from a pattern, use the bell icon on the stream's **Patterns** tab or in the Signals **Logs** tab; see [Alert when a log pattern appears](/checkstack/user-guide/guides/alert-on-a-log-pattern/).
 
 ### Alert on a message that has not happened yet
 
 The message you most want to alert on is often one you have never seen: a circuit breaker opening, an out-of-memory error, a failover. Mined patterns only exist after a matching line arrives, but a [pattern you define yourself](#defining-your-own-patterns) exists from the moment you save it, so you can build the check today:
 
 1. On the stream's **Patterns** tab, choose **New pattern** and paste a sample line, real or hypothetical. Turn the variable parts into wildcards and keep the words that identify the message. The preview should show 0 matches for a message that has not happened yet.
-2. Create a **Log Stream** health check, pick the stream under General, and add the **Pattern occurrence** collector. Your pattern is listed first, marked **(custom, not seen yet)**.
+2. Create a **Log stream** health check, pick the stream under General, and add the **Pattern occurrence** collector. Your pattern is listed first, marked **(custom, not seen yet)**.
 3. Add the assertion `occurrenceCount` equals `0`. Assertions describe the healthy state, so the check stays healthy while the message is absent and turns unhealthy in the window where it first appears.
 
 A custom pattern matches a line only when the line has the same number of tokens and every fixed token is equal, after the same masking ingestion applies. Build it from a realistic full line (the first line of the body, unless the stream mines the full body), not from a fragment. Until the pattern first matches, `minutesSinceLastSeen` counts from when you created it.
@@ -260,3 +270,5 @@ Each stream has its own retention policy, editable in its settings. The defaults
 | Hourly aggregates, patterns, important events | 90 days |
 
 Minute buckets are folded into hourly buckets before they expire, so long-range charts survive even after the minute detail is gone. Raw lines age out on their own shorter schedule, and patterns are forgotten only once all of their aggregates have also aged out.
+
+In Signals, select a pattern to open the **Linked to the selected pattern** panel next to its lines. It shows a trace one of the pattern's lines belongs to (with how many log lines that trace has), the systems the stream is linked to, and a link to their metrics. The tab count on **Logs** is the number of log streams you can read, in red with the number that logged errors in the last 24 hours.

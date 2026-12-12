@@ -10,7 +10,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "../Select";
-import { pillToneStyles } from "../status-tone";
+import { statusKindStyles } from "../status/status-styles";
 import {
   ANY_FACET_VALUE,
   hasActiveTableFilters,
@@ -183,7 +183,10 @@ function FacetPills({
         // A selected option that names a status wears that status's hue; every
         // other selection is neutral. Applied only when SELECTED, so an idle
         // group stays a quiet row of buttons rather than a traffic light.
-        const toned = active && option.tone ? pillToneStyles[option.tone] : undefined;
+        const toned =
+          active && option.status
+            ? statusKindStyles[option.status]
+            : undefined;
         return (
           <Button
             key={option.value}
@@ -194,7 +197,7 @@ function FacetPills({
             disabled={facet.disabled}
             title={facet.disabled ? facet.disabledReason : undefined}
             onClick={() => onSelect(option.value)}
-            className={cn("h-7 px-2 text-xs", toned?.pill)}
+            className={cn("h-7 px-2 text-xs", toned?.text)}
           >
             {option.label}
           </Button>

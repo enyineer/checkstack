@@ -1,6 +1,11 @@
 import { z } from "zod";
 import { SECRET_TEMPLATE_REGEX } from "@checkstack/secrets-common";
-import { isSecretSchema } from "@checkstack/backend-api";
+import {
+  isSecretSchema,
+  type SecretResolutionResult,
+} from "@checkstack/backend-api";
+
+export type { SecretResolutionResult } from "@checkstack/backend-api";
 
 /**
  * Interface for resolving secret names to their decrypted values.
@@ -21,24 +26,10 @@ export interface SecretStore {
 }
 
 /**
- * Result of schema-driven secret resolution.
- */
-export interface SecretResolutionResult<T> {
-  /** The value with x-secret fields resolved. */
-  resolved: T;
-  /**
-   * Warnings for `${{ secrets.NAME }}` templates found in non-secret
-   * fields. These templates are NOT resolved — the field must be
-   * annotated with `configString({ "x-secret": true })` for resolution.
-   */
-  warnings: string[];
-}
-
-/**
  * Schema-driven secret resolver.
  *
  * Walks a Zod schema to find fields annotated with
- * `configString({ "x-secret": true })`, then resolves
+ * `secret()`, then resolves
  * `${{ secrets.NAME }}` templates **only** in those fields. Non-secret
  * fields are returned as-is, preventing accidental leaks into display
  * fields. Templates in non-secret fields are reported as warnings.
@@ -93,7 +84,7 @@ async function walkAndResolve(params: {
     const fieldPath = path || "(root)";
     warnings.push(
       `Field "${fieldPath}" contains a secret template but is not marked as a secret field. ` +
-        `Add configString({ "x-secret": true }) to the schema for this field to enable resolution.`,
+        `Add secret() to the schema for this field to enable resolution.`,
     );
     return value;
   }

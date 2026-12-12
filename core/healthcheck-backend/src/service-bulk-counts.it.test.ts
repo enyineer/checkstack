@@ -10,59 +10,64 @@
  * skipped in the default `bun test` run, matching the other *.it.test.ts here.
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "bun:test";
-import { drizzle } from "drizzle-orm/node-postgres";
-import { Pool } from "pg";
+import { fileURLToPath } from "node:url";
+import { dirname, resolve } from "node:path";
+import {
+  isIntegrationEnabled,
+  withTestDb,
+  type TestDb,
+} from "@checkstack/test-utils-backend";
+import type { Pool } from "pg";
 import type {
-  SafeDatabase,
   HealthCheckRegistry,
   CollectorRegistry,
 } from "@checkstack/backend-api";
 import * as schema from "./schema";
 import { HealthCheckService } from "./service";
 
-const PG_URL =
-  process.env.CHECKSTACK_IT_PG_URL ??
-  "postgres://postgres:postgres@localhost:5432/postgres";
-const SCHEMA = "healthcheck_it_bulk_counts";
+const migrationsFolder = resolve(
+  dirname(fileURLToPath(import.meta.url)),
+  "..",
+  "drizzle",
+);
 
-let admin: Pool;
+let testDb: TestDb<typeof schema>;
 let pool: Pool;
 let service: HealthCheckService;
+
+/**
+ * Seed the parent `health_check_configurations` row the real schema's foreign
+ * key requires (the migrations, not hand DDL, build the tables).
+ */
+async function insertConfiguration({ id }: { id: string }): Promise<void> {
+  await pool.query(
+    `INSERT INTO health_check_configurations
+       (id, name, strategy_id, config, interval_seconds)
+     VALUES ($1, 'it', 'it', '{}', 60)
+     ON CONFLICT (id) DO NOTHING`,
+    [id],
+  );
+}
 
 async function insertAssignment(row: {
   systemId: string;
   configurationId: string;
 }): Promise<void> {
+  await insertConfiguration({ id: row.configurationId });
   await pool.query(
-    `INSERT INTO "${SCHEMA}".system_health_checks (system_id, configuration_id)
+    `INSERT INTO system_health_checks (system_id, configuration_id)
      VALUES ($1, $2)`,
     [row.systemId, row.configurationId],
   );
 }
 
-describe.skipIf(!process.env.CHECKSTACK_IT)(
+describe.skipIf(!isIntegrationEnabled())(
   "HealthCheckService.getBulkAssignedHealthCheckCounts (shared Postgres)",
   () => {
     beforeAll(async () => {
-      admin = new Pool({ connectionString: PG_URL });
-      await admin.query(`DROP SCHEMA IF EXISTS "${SCHEMA}" CASCADE`);
-      await admin.query(`CREATE SCHEMA "${SCHEMA}"`);
-      // Only the columns the grouped COUNT touches; no FK to configurations so
-      // the DDL stays minimal and focused on the aggregation behaviour.
-      await admin.query(
-        `CREATE TABLE "${SCHEMA}".system_health_checks (
-          system_id text NOT NULL,
-          configuration_id uuid NOT NULL,
-          PRIMARY KEY (system_id, configuration_id)
-        )`,
-      );
-      pool = new Pool({
-        connectionString: PG_URL,
-        options: `-c search_path=${SCHEMA}`,
-      });
-      const db = drizzle(pool, {
-        schema,
-      }) as unknown as SafeDatabase<typeof schema>;
+      testDb = await withTestDb({ schema, migrationsFolder });
+      pool = testDb.pool;
+      const db = testDb.db;
       // registry / collectorRegistry are unused by the count method under test;
       // stub them so the constructor is satisfied without wiring real registries.
       const service_ = new HealthCheckService(
@@ -74,13 +79,11 @@ describe.skipIf(!process.env.CHECKSTACK_IT)(
     });
 
     afterAll(async () => {
-      await pool?.end();
-      await admin.query(`DROP SCHEMA IF EXISTS "${SCHEMA}" CASCADE`);
-      await admin.end();
+      await testDb?.dispose();
     });
 
     beforeEach(async () => {
-      await pool.query(`TRUNCATE "${SCHEMA}".system_health_checks`);
+      await pool.query(`TRUNCATE system_health_checks`);
     });
 
     it("groups counts per system and zero-fills systems with no assignments", async () => {

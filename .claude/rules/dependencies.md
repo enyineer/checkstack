@@ -58,12 +58,13 @@ Reference patterns already in the tree:
 
 - `automationActionExtensionPoint` (automation-backend) — plugins contribute
   actions; automation-backend imports no capability plugin.
-- `aiToolProjectionExtensionPoint` (ai-backend) — plugins project their read
-  procedures as AI tools.
+- `aiToolExtensionPoint` / `aiGuidanceExtensionPoint` (ai-backend) - plugins
+  register their hand-authored AI tools and task guidance; ai-backend imports
+  no capability plugin.
 - `statusWidgetTypeExtensionPoint` (status-page-backend) — owning plugins
-  (healthcheck/incident/maintenance) contribute their status-page widgets, so
-  `status-page-backend` depends only on `backend-api`, `common`, and its own
-  `status-page-common`.
+  (healthcheck/incident/maintenance/announcement) contribute their status-page
+  widgets, so `status-page-backend` imports no domain package (not
+  `healthcheck-*`, `incident-*` or `maintenance-*`, nor their `*-common`).
 
 Minimal shape:
 
@@ -83,12 +84,29 @@ system?"), put the check in the OWNING plugin's `*-common` (e.g.
 `catalog-common`'s `assertCatalogResourcesReadable`) and call it from the
 contributor — never reach back up into the platform.
 
+## Shared settings have their own owner
+
+A setting several plugins read is never owned by one of its consumers: a
+consumer would then depend on a sibling feature just to read configuration,
+and the setting would sit under that feature's settings page. Give the setting
+a small platform plugin of its own (contract, `defineSettings`, settings page),
+add it to `SHARED_SETTING_OWNERS` in `scripts/settings-ownership.test.ts`, and
+let each consumer depend on that plugin's `*-common`. See `ia-placement.md`
+rule 3a.
+
 ## Checks
 
 - After adding/removing any `@checkstack/*` dependency, run
   `bun run typecheck:references:generate` and commit the tsconfig changes
   (see [`typecheck.md`](./typecheck.md)). The reference graph is generated from
   `package.json` deps.
+- `bun run check:dependency-direction` fails when a platform package
+  (`auth`, `automation`, `ai`, `integration`, `command`, `status-page`,
+  `triage`, `satellite`, `notification`, `gitops`, `secrets`,
+  `script-packages`, `telemetry`, `usage-reporting`, `problems`, in any of `-common` / `-backend` / `-frontend`) depends on
+  a domain package. The lists live in
+  `scripts/check-dependency-direction.logic.ts`; there is no allowlist.
+  Docs: `docs/src/content/docs/developer-guide/architecture/dependency-direction.md`.
 - A pruned back-edge / dependency cycle reported by the generator is a **smell**:
   it usually means a platform package is reaching into a domain package. Fix the
   direction rather than living with the cycle.

@@ -2,8 +2,8 @@
  * Chart primitives for the UI rework (see `reviews/design/SYNTHESIS-SPEC.md`).
  *
  * Honest, token-driven, light/dark SVG charts: straight-segment lines (no
- * dishonest splines), aurora gradient reserved for the focal series + hero
- * gauge, motion gated behind `usePerformance().isLowPower`.
+ * dishonest splines), flat fills (no gradients), chart tokens only,
+ * motion gated behind `usePerformance().isLowPower`.
  *
  * The main `core/ui/src/index.ts` barrel wires this in separately.
  */
@@ -14,16 +14,27 @@ export {
   type HealthyBand,
   type ReferenceLineSpec,
 } from "./TimeSeriesChart";
+export {
+  MultiSeriesChart,
+  type MultiSeriesChartProps,
+  type PlotSeries,
+  type PlotBand,
+  type PlotLine,
+} from "./MultiSeriesChart";
+export {
+  SeriesLegend,
+  type SeriesLegendProps,
+  type SeriesLegendItem,
+} from "./SeriesLegend";
+export {
+  assignSeriesStyles,
+  seriesStyle,
+  SERIES_TOKEN_ORDER,
+  SERIES_DASHES,
+  type SeriesStyle,
+} from "./chart-palette";
+export { nextHiddenSet, downsampleM4 } from "./multi-series.logic";
 export { Sparkline, type SparklineProps, type SparklineTone } from "./Sparkline";
-export {
-  RadialGauge,
-  type RadialGaugeProps,
-  type GaugeCaptionTone,
-} from "./RadialGauge";
-export {
-  RequestWaterfall,
-  type RequestWaterfallProps,
-} from "./RequestWaterfall";
 export {
   TraceWaterfall,
   type TraceWaterfallProps,
@@ -42,7 +53,6 @@ export {
   type TraceTreeNode,
   type WaterfallRow,
 } from "./TraceWaterfall.logic";
-export { UptimeRibbon, type UptimeRibbonProps } from "./UptimeRibbon";
 export {
   ChartTooltip,
   type ChartTooltipProps,
@@ -83,10 +93,6 @@ export {
   projectSeries,
   toPolylineSegments,
   toAreaPaths,
-  layoutWaterfall,
-  summarizeRibbon,
-  clampFraction,
-  semicircleGauge,
   downsampleStacked,
   stackFractions,
   pickTickFormat,
@@ -101,13 +107,8 @@ export {
   type SeriesPoint,
   type Range,
   type PlotBox,
-  type WaterfallPhase,
-  type LaidOutPhase,
-  type WaterfallLayout,
   type RibbonStatus,
   type RibbonCell,
-  type RibbonSummary,
-  type GaugeArc,
   type StackTone,
   type StackedBucket,
   type StackedBar,

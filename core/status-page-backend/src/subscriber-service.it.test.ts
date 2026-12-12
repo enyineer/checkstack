@@ -1,3 +1,4 @@
+import { Versioned } from "@checkstack/backend-api";
 /**
  * Integration tests for status-page subscriber flows against a REAL Postgres:
  * reconcile-on-deletion, the per-page hourly quota, and the email-verification
@@ -7,9 +8,15 @@
  * skipped in the default `bun test` run, matching the other *.it.test.ts here.
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "bun:test";
+import { fileURLToPath } from "node:url";
+import { dirname, resolve } from "node:path";
+import {
+  isIntegrationEnabled,
+  withTestDb,
+  type TestDb,
+} from "@checkstack/test-utils-backend";
 import { z } from "zod";
-import { drizzle } from "drizzle-orm/node-postgres";
-import { Pool } from "pg";
+import type { Pool } from "pg";
 import type { Logger, SafeDatabase } from "@checkstack/backend-api";
 import { DEFAULT_EMAIL_SUBSCRIBERS_HOURLY_QUOTA } from "@checkstack/status-page-common";
 import * as schema from "./schema";
@@ -20,10 +27,11 @@ import type {
   WidgetTypeRegistry,
 } from "./widget-registry";
 
-const PG_URL =
-  process.env.CHECKSTACK_IT_PG_URL ??
-  "postgres://postgres:postgres@localhost:5432/postgres";
-const SCHEMA = "status_page_it_subscribers";
+const migrationsFolder = resolve(
+  dirname(fileURLToPath(import.meta.url)),
+  "..",
+  "drizzle",
+);
 
 const noopLogger: Logger = {
   debug: () => {},
@@ -47,7 +55,7 @@ const capturingMailer: SubscriberMailer = {
   },
 };
 
-let admin: Pool;
+let testDb: TestDb<typeof schema>;
 let pool: Pool;
 let db: SafeDatabase<typeof schema>;
 let service: SubscriberService;
@@ -64,7 +72,7 @@ function scopeRegistry(scope: string[]): WidgetTypeRegistry {
     id: "feed",
     qualifiedId: "test.feed",
     ownerPluginId: "test",
-    displayName: "Feed",
+    label: "Feed",
     description: "",
     category: "Events",
     // Stands in for an incident event feed: the fan-out per-category gate only
@@ -72,7 +80,7 @@ function scopeRegistry(scope: string[]): WidgetTypeRegistry {
     // source category, and the sole notifyForSystems test fans out an incident.
     subscriptionCategory: "incident",
     binding: "systems",
-    configSchema: z.unknown(),
+    config: new Versioned({ version: 1, schema: z.unknown() }),
     dtoSchema: z.object({}),
     boundResources: () => [],
     resolvePublic: async () => ({}),
@@ -107,7 +115,7 @@ async function insertPage(
   } = {},
 ): Promise<void> {
   await pool.query(
-    `INSERT INTO "${SCHEMA}".status_pages
+    `INSERT INTO status_pages
        (id, slug, title, email_subscriptions_enabled, email_subscribers_hourly_quota,
         email_verification_required, published_layout)
      VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb)`,
@@ -130,7 +138,7 @@ async function insertSubscriber(row: {
   verified?: boolean;
 }): Promise<void> {
   await pool.query(
-    `INSERT INTO "${SCHEMA}".status_page_subscribers
+    `INSERT INTO status_page_subscribers
        (id, status_page_id, email, unsubscribe_token, verified)
      VALUES ($1, $2, $3, $4, $5)`,
     [row.id, row.pageId, row.email, `unsub-${row.id}`, row.verified ?? true],
@@ -139,7 +147,7 @@ async function insertSubscriber(row: {
 
 async function seedGlobalVerified(email: string): Promise<void> {
   await pool.query(
-    `INSERT INTO "${SCHEMA}".status_page_verified_emails (id, email) VALUES ($1, $2)`,
+    `INSERT INTO status_page_verified_emails (id, email) VALUES ($1, $2)`,
     [`gv-${email}`, email],
   );
 }
@@ -158,7 +166,7 @@ async function getSubscriber(
 > {
   const res = await pool.query(
     `SELECT verified, verification_token, categories, system_ids
-       FROM "${SCHEMA}".status_page_subscribers
+       FROM status_page_subscribers
        WHERE status_page_id = $1 AND email = $2`,
     [pageId, email],
   );
@@ -174,7 +182,7 @@ async function getSubscriber(
 
 async function subscriberCount(pageId: string): Promise<number> {
   const res = await pool.query(
-    `SELECT count(*)::int AS n FROM "${SCHEMA}".status_page_subscribers WHERE status_page_id = $1`,
+    `SELECT count(*)::int AS n FROM status_page_subscribers WHERE status_page_id = $1`,
     [pageId],
   );
   return res.rows[0]?.n ?? 0;
@@ -182,76 +190,32 @@ async function subscriberCount(pageId: string): Promise<number> {
 
 async function globalVerifiedCount(email: string): Promise<number> {
   const res = await pool.query(
-    `SELECT count(*)::int AS n FROM "${SCHEMA}".status_page_verified_emails WHERE email = $1`,
+    `SELECT count(*)::int AS n FROM status_page_verified_emails WHERE email = $1`,
     [email],
   );
   return res.rows[0]?.n ?? 0;
 }
 
-describe.skipIf(!process.env.CHECKSTACK_IT)(
+describe.skipIf(!isIntegrationEnabled())(
   "status-page subscriber service (shared Postgres)",
   () => {
     beforeAll(async () => {
-      admin = new Pool({ connectionString: PG_URL });
-      await admin.query(`DROP SCHEMA IF EXISTS "${SCHEMA}" CASCADE`);
-      await admin.query(`CREATE SCHEMA "${SCHEMA}"`);
-      await admin.query(
-        `CREATE TABLE "${SCHEMA}".status_pages (
-           id text PRIMARY KEY,
-           slug text NOT NULL,
-           title text NOT NULL,
-           visibility text NOT NULL DEFAULT 'public',
-           published_layout jsonb,
-           email_subscriptions_enabled boolean NOT NULL DEFAULT false,
-           email_subscribers_hourly_quota integer,
-           email_verification_required boolean NOT NULL DEFAULT true,
-           published_environment_ids text[],
-           created_at timestamp NOT NULL DEFAULT now(),
-           updated_at timestamp NOT NULL DEFAULT now()
-         )`,
-      );
-      await admin.query(
-        `CREATE TABLE "${SCHEMA}".status_page_subscribers (
-           id text PRIMARY KEY,
-           status_page_id text NOT NULL
-             REFERENCES "${SCHEMA}".status_pages(id) ON DELETE CASCADE,
-           email text NOT NULL,
-           verification_token text,
-           verified boolean NOT NULL DEFAULT false,
-           unsubscribe_token text NOT NULL,
-           categories text[],
-           system_ids text[],
-           created_at timestamp NOT NULL DEFAULT now(),
-           verified_at timestamp
-         )`,
-      );
-      await admin.query(
-        `CREATE TABLE "${SCHEMA}".status_page_verified_emails (
-           id text PRIMARY KEY,
-           email text NOT NULL UNIQUE,
-           verified_at timestamp NOT NULL DEFAULT now()
-         )`,
-      );
-      pool = new Pool({
-        connectionString: PG_URL,
-        options: `-c search_path=${SCHEMA}`,
-      });
-      db = drizzle(pool, { schema }) as unknown as SafeDatabase<typeof schema>;
+      testDb = await withTestDb({ schema, migrationsFolder });
+      pool = testDb.pool;
+      db = testDb.db;
       service = makeService(inertRegistry);
     });
 
     afterAll(async () => {
-      await pool?.end();
-      await admin.query(`DROP SCHEMA IF EXISTS "${SCHEMA}" CASCADE`);
-      await admin.end();
+      await testDb?.dispose();
     });
 
     beforeEach(async () => {
       sentEmails.length = 0;
       await pool.query(
-        `TRUNCATE "${SCHEMA}".status_page_subscribers,
-                  "${SCHEMA}".status_page_verified_emails,
-                  "${SCHEMA}".status_pages CASCADE`,
+        `TRUNCATE status_page_subscribers,
+                  status_page_verified_emails,
+                  status_pages CASCADE`,
       );
     });
 
@@ -275,12 +239,12 @@ describe.skipIf(!process.env.CHECKSTACK_IT)(
       await insertSubscriber({ id: "s2", pageId: "p1", email: "b@x.com" });
       expect(await subscriberCount("p1")).toBe(2);
 
-      await pool.query(`DELETE FROM "${SCHEMA}".status_pages WHERE id = $1`, [
+      await pool.query(`DELETE FROM status_pages WHERE id = $1`, [
         "p1",
       ]);
 
       const res = await pool.query(
-        `SELECT count(*)::int AS n FROM "${SCHEMA}".status_page_subscribers`,
+        `SELECT count(*)::int AS n FROM status_page_subscribers`,
       );
       expect(res.rows[0]?.n).toBe(0);
     });

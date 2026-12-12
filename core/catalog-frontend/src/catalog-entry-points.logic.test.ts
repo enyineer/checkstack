@@ -1,18 +1,25 @@
 import { describe, expect, test } from "bun:test";
 import {
   catalogManageHref,
+  newSystemNextStepHref,
   resolveCatalogEntryActions,
 } from "./catalog-entry-points.logic";
 
+describe("newSystemNextStepHref", () => {
+  test("lands a new system on its Checks tab (UX critic M5)", () => {
+    expect(newSystemNextStepHref({ systemId: "sys-1" })).toBe("/systems/sys-1/checks");
+  });
+});
+
 describe("catalogManageHref", () => {
   test("defaults to the plain management page", () => {
-    expect(catalogManageHref()).toBe("/catalog/config");
-    expect(catalogManageHref({ intent: "browse" })).toBe("/catalog/config");
+    expect(catalogManageHref()).toBe("/systems?configure=1");
+    expect(catalogManageHref({ intent: "browse" })).toBe("/systems?configure=1");
   });
 
   test("create intent opens the add-system editor via ?action=create", () => {
     expect(catalogManageHref({ intent: "create" })).toBe(
-      "/catalog/config?action=create",
+      "/systems?configure=1&action=create",
     );
   });
 });

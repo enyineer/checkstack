@@ -14,12 +14,19 @@
  * per-user strategy preferences + contact resolution as code-driven
  * ones.
  */
+import { defineArtifactType } from "@checkstack/automation-backend";
 import { z } from "zod";
-import { configString, Versioned } from "@checkstack/backend-api";
+import { configString, Versioned, withConfigMeta } from "@checkstack/backend-api";
 import { AUTH_USER_OPTIONS_RESOLVER } from "@checkstack/auth-common";
 import type {
-  ActionDefinition,
-  TriggerDefinition,
+  DefinedAction,
+  DefinedTrigger,
+} from "@checkstack/automation-backend";
+import {
+  defineAction,
+  defineTrigger,
+  dryRunPlan,
+  dryRunProblems,
 } from "@checkstack/automation-backend";
 import { extractErrorMessage } from "@checkstack/common";
 import { NotificationApi } from "@checkstack/notification-common";
@@ -45,59 +52,96 @@ const failedPayloadSchema = z.object({
 
 // ─── Triggers ──────────────────────────────────────────────────────────
 
-export const notificationDeliveredTrigger: TriggerDefinition<
-  z.infer<typeof deliveredPayloadSchema>
-> = {
+export const notificationDeliveredTrigger = defineTrigger({
   id: "delivered",
-  displayName: "Notification Delivered",
+  label: "Notification delivered",
   description: "Fires when an external delivery attempt succeeded",
   category: "Notifications",
   icon: "BellRing",
   payloadSchema: deliveredPayloadSchema,
   hook: notificationHooks.delivered,
   contextKey: (p) => p.notificationId,
-};
+});
 
-export const notificationFailedTrigger: TriggerDefinition<
-  z.infer<typeof failedPayloadSchema>
-> = {
+export const notificationFailedTrigger = defineTrigger({
   id: "failed",
-  displayName: "Notification Failed",
+  label: "Notification failed",
   description: "Fires when an external delivery attempt failed",
   category: "Notifications",
   icon: "BellOff",
   payloadSchema: failedPayloadSchema,
   hook: notificationHooks.failed,
   contextKey: (p) => p.notificationId,
-};
+});
 
-export const notificationTriggers: TriggerDefinition<unknown>[] = [
-  notificationDeliveredTrigger as TriggerDefinition<unknown>,
-  notificationFailedTrigger as TriggerDefinition<unknown>,
+export const notificationTriggers: DefinedTrigger[] = [
+  notificationDeliveredTrigger,
+  notificationFailedTrigger,
 ];
 
 // ─── Action: notification.send ─────────────────────────────────────────
 
 const notificationSendConfigSchema = z.object({
   userId: configString({
-    "x-options-resolver": AUTH_USER_OPTIONS_RESOLVER,
+    "x-options-resolver": AUTH_USER_OPTIONS_RESOLVER.id,
     "x-searchable": true,
+    "x-help": {
+      summary: "The person who receives the notification.",
+      details:
+        "Pick a user, or switch to a template to notify someone from the event, such as the person who caused it. The value must be a user id, not an email address or a name.",
+      example: "{{ trigger.actor.id }}",
+    },
   })
     .min(1)
+    .max(200)
     .describe("The user to notify")
     .meta({ title: "User" }),
-  title: z.string().min(1).describe("Notification title"),
-  body: z.string().min(1).describe("Notification body (supports markdown)"),
-  importance: z
-    .enum(["info", "warning", "critical"])
+  title: z.string().min(1).max(200).describe("Notification title"),
+  body: configString({
+    "x-help": {
+      summary: "The message text, written in markdown.",
+      details:
+        "Use {{ }} templates to include details from the event so the reader does not have to open Checkstack to understand it.",
+      example: "**{{ trigger.payload.title }}** is now {{ trigger.payload.status }}.",
+    },
+  })
+    .min(1)
+    .max(10_000)
+    .describe("Notification body (supports markdown)"),
+  importance: withConfigMeta(z.enum(["info", "warning", "critical"]), {
+    "x-enum-labels": {
+      info: { label: "Info" },
+      warning: { label: "Warning" },
+      critical: { label: "Critical", description: "May bypass quiet hours when the user allows it." },
+    },
+    "x-help": {
+      summary: "How urgent the notification is. Leave empty for info.",
+      details:
+        "Only critical is sent straight away during a user's quiet hours or digest schedule, and only when that user allows critical notifications to bypass them.",
+      example: "warning",
+    },
+  })
     .optional()
     .describe("Severity; defaults to 'info'"),
-  actionLabel: z
-    .string()
+  actionLabel: configString({
+    "x-help": {
+      summary: "Text of a button that opens a link from the notification.",
+      details: "Set it together with the action URL; one without the other shows no button.",
+      example: "Open incident",
+    },
+  })
+    .max(100)
     .optional()
     .describe("Optional action button label"),
-  actionUrl: z
-    .string()
+  actionUrl: configString({
+    "x-help": {
+      summary: "Where the button goes, as a full URL.",
+      details:
+        "Usually built with a template from the event. Set it together with the action label; one without the other shows no button.",
+      example: "https://status.example.com/incidents/{{ trigger.payload.incidentId }}",
+    },
+  })
+    .max(2048)
     .optional()
     .describe("Optional action button URL"),
 });
@@ -122,17 +166,13 @@ const notificationSendArtifactSchema = z.object({
   ),
 });
 
-export type NotificationSendArtifact = z.infer<
-  typeof notificationSendArtifactSchema
->;
-
-export const notificationSendArtifactType = {
+export const notificationSendArtifactType = defineArtifactType({
   id: "send_result",
-  displayName: "Notification Send Result",
+  label: "Notification send result",
   description:
     "Per-strategy outcome from a `notification.send` automation action",
   schema: notificationSendArtifactSchema,
-} as const;
+});
 
 // ─── Action: notification.send ─────────────────────────────────────────
 
@@ -142,12 +182,33 @@ export const notificationSendArtifactType = {
  * fan-out + per-attempt persistence + delivered/failed hook emission as a
  * code-driven send. The service account must hold `notification.send`.
  */
-export const notificationSendAction: ActionDefinition<
-  NotificationSendConfig,
-  NotificationSendArtifact
-> = {
+/**
+ * The exact `sendTransactional` input for a config. Shared by `execute` and
+ * `dryRun` so the dry-run payload cannot drift from the real send.
+ */
+export function planNotificationSend({
+  config,
+}: {
+  config: NotificationSendConfig;
+}) {
+  const action =
+    config.actionLabel && config.actionUrl
+      ? { label: config.actionLabel, url: config.actionUrl }
+      : undefined;
+  return {
+    userId: config.userId,
+    notification: {
+      title: config.title,
+      body: config.body,
+      importance: config.importance,
+      action,
+    },
+  };
+}
+
+export const notificationSendAction = defineAction({
   id: "send",
-  displayName: "Send Notification",
+  label: "Send notification",
   description:
     "Send a transactional notification to a specific user via all enabled strategies",
   category: "Notifications",
@@ -156,23 +217,34 @@ export const notificationSendAction: ActionDefinition<
     version: 1,
     schema: notificationSendConfigSchema,
   }),
-  produces: "send_result",
+  produces: notificationSendArtifactType,
+  // Sends nothing and persists no attempt: validates the input and shows the
+  // exact `sendTransactional` input. The recipient's existence is not checked:
+  // the user directory is not readable by a service account.
+  dryRun: async ({ config }) => {
+    const problems: string[] = [];
+    if (config.userId.trim().length === 0) {
+      problems.push("No recipient: userId is empty.");
+    }
+    if ((config.actionLabel && !config.actionUrl) || (!config.actionLabel && config.actionUrl)) {
+      problems.push(
+        "actionLabel and actionUrl must be set together; otherwise the action button is dropped.",
+      );
+    }
+    if (problems.length > 0) return dryRunProblems({ problems });
+    return dryRunPlan({
+      summary: `Would send "${config.title}" (${config.importance ?? "info"}) to user ${config.userId} through their enabled delivery strategies.`,
+      payload: planNotificationSend({ config }),
+      externalId: config.userId,
+      artifact: { userId: config.userId, deliveredCount: 0, results: [] },
+    });
+  },
   execute: async ({ config, logger, rpcClient }) => {
     const notificationClient = rpcClient.forPlugin(NotificationApi);
-    const action =
-      config.actionLabel && config.actionUrl
-        ? { label: config.actionLabel, url: config.actionUrl }
-        : undefined;
     try {
-      const result = await notificationClient.sendTransactional({
-        userId: config.userId,
-        notification: {
-          title: config.title,
-          body: config.body,
-          importance: config.importance,
-          action,
-        },
-      });
+      const result = await notificationClient.sendTransactional(
+        planNotificationSend({ config }),
+      );
       logger.info(
         `Automation sent notification to ${config.userId} (${result.deliveredCount} delivered)`,
       );
@@ -193,8 +265,8 @@ export const notificationSendAction: ActionDefinition<
       return { success: false, error: message };
     }
   },
-};
+});
 
-export const notificationActions: ActionDefinition<unknown, unknown>[] = [
-  notificationSendAction as ActionDefinition<unknown, unknown>,
+export const notificationActions: DefinedAction[] = [
+  notificationSendAction,
 ];

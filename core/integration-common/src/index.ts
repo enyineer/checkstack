@@ -1,49 +1,23 @@
 // Schemas - Zod validators for API contracts
 export {
-  // Delivery status
-  DeliveryStatusSchema,
-  type DeliveryStatus,
-  // Webhook subscriptions
-  WebhookSubscriptionSchema,
-  type WebhookSubscription,
-  CreateSubscriptionInputSchema,
-  type CreateSubscriptionInput,
-  UpdateSubscriptionInputSchema,
-  type UpdateSubscriptionInput,
-  // Delivery logs
-  DeliveryLogSchema,
-  type DeliveryLog,
-  DeliveryLogQueryInputSchema,
-  type DeliveryLogQueryInput,
   // Provider info
   IntegrationProviderInfoSchema,
   type IntegrationProviderInfo,
-  // Event info
-  IntegrationEventInfoSchema,
-  type IntegrationEventInfo,
-  // Result schemas (for API validation)
-  IntegrationDeliveryResultSchema,
   TestConnectionResultSchema,
+  type TestConnectionResult,
   // Connection management
   ProviderConnectionSchema,
   type ProviderConnection,
   ProviderConnectionRedactedSchema,
   type ProviderConnectionRedacted,
   ConnectionSummarySchema,
-  type ConnectionSummary,
+  integrationProviderRegistry,
   CreateConnectionInputSchema,
-  type CreateConnectionInput,
   UpdateConnectionInputSchema,
-  type UpdateConnectionInput,
   GetConnectionOptionsInputSchema,
   type GetConnectionOptionsInput,
   ConnectionOptionSchema,
   type ConnectionOptionOutput,
-  // Payload property hints
-  PayloadPropertySchema,
-  type PayloadProperty,
-  EventPayloadSchemaOutputSchema,
-  type EventPayloadSchemaOutput,
 } from "./schemas";
 
 // NOTE: All backend-only types (IntegrationProvider, IntegrationDeliveryContext, etc.)
@@ -52,15 +26,14 @@ export {
 
 // Access rules
 export * from "./access";
+export * from "./capabilities";
 
 // RPC Contract
 export * from "./rpc-contract";
-
-// Signals
-export * from "./signals";
 
 // Plugin Metadata
 export * from "./plugin-metadata";
 
 // Routes
 export { integrationRoutes } from "./routes";
+export { integrationSettingsPage } from "./settings";

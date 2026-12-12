@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from "react";
+import React, { useState, useCallback, useMemo } from "react";
 import { ExternalLink, Server } from "lucide-react";
 import { Satellite as SatelliteIcon } from "lucide-react";
 import {
@@ -7,12 +7,15 @@ import {
 } from "@checkstack/catalog-common";
 import {
   ExtensionSlot,
+  readyData,
   usePluginClient,
   useApi,
   accessApiRef,
 } from "@checkstack/frontend-api";
 import {
   HealthCheckApi,
+  checkTypeLabel,
+  scheduleLabel,
   healthCheckAccess,
   healthCheckResourceTypes,
   healthcheckRoutes,
@@ -22,6 +25,7 @@ import { AnomalyApi } from "@checkstack/anomaly-common";
 import { resolveRoute } from "@checkstack/common";
 import {
   LoadingSpinner,
+  QueryErrorState,
   usePagination,
   usePaginationSync,
   DateRangeFilter,
@@ -35,7 +39,6 @@ import {
   EMPTY_TABLE_FILTERS,
   type DataTableFilterState,
   StackedTimeline,
-  usePerformance,
   Sheet,
   SheetContent,
   SheetHeader,
@@ -49,7 +52,7 @@ import {
   AccordionContent,
   Spinner,
   cn,
-  pillToneStyles,
+  statusKindStyles,
 } from "@checkstack/ui";
 import { format, formatDistanceToNow } from "date-fns";
 import { Link } from "react-router";
@@ -80,8 +83,8 @@ import {
   bucketAvgLatencyMs,
   bucketHealthyPercent,
   bucketsToStacked,
-  statusToLabel,
-  statusToTone,
+  checkStatusWord,
+  statusToKind,
 } from "./healthcheckDisplay.logic";
 import { Clock } from "lucide-react";
 
@@ -140,7 +143,7 @@ const BannerStat: React.FC<{
     <span
       className={cn(
         "block text-lg font-bold leading-none tracking-tight tabular-nums",
-        warn ? pillToneStyles.warn.text : "text-foreground",
+        warn ? statusKindStyles.degraded.text : "text-foreground",
       )}
     >
       {value}
@@ -148,7 +151,7 @@ const BannerStat: React.FC<{
     <span
       className={cn(
         "mt-0.5 block text-[11px]",
-        warn ? pillToneStyles.warn.text : "text-muted-foreground",
+        warn ? statusKindStyles.degraded.text : "text-muted-foreground",
       )}
     >
       {label}
@@ -176,6 +179,13 @@ export const HealthCheckDrawer: React.FC<HealthCheckDrawerProps> = ({
 
   const healthCheckClient = usePluginClient(HealthCheckApi);
   const satelliteClient = usePluginClient(SatelliteApi);
+  // The type's display name, not its raw strategy id (final UX critique L4).
+  // `readyData`: a type badge only (no badge while unknown).
+  const strategies = readyData(healthCheckClient.getStrategies.useGatedQuery({}));
+  const typeLabel = checkTypeLabel({
+    strategy: strategies?.find((strategy) => strategy.id === item.strategyId),
+    collectorIds: [],
+  });
 
   // Resolve run.environmentId to a human-readable name in the run-history
   // table. Uses ALL environments (not just those still assigned to the system)
@@ -211,9 +221,9 @@ export const HealthCheckDrawer: React.FC<HealthCheckDrawerProps> = ({
   );
 
   // Fetch satellites for source filter
-  const { data: satellitesData } = satelliteClient.listSatellites.useQuery(
-    {},
-    { enabled: canReadSatellites },
+  // `readyData`: the source filter's options only.
+  const satellitesData = readyData(
+    satelliteClient.listSatellites.useGatedQuery({}, { enabled: canReadSatellites }),
   );
   const satellites = satellitesData?.satellites ?? [];
 
@@ -278,6 +288,8 @@ export const HealthCheckDrawer: React.FC<HealthCheckDrawerProps> = ({
     loading: chartLoading,
     isFetching: chartFetching,
     bucketIntervalSeconds,
+    error: chartError,
+    refetch: refetchChart,
   } = useHealthCheckData({
     systemId,
     configurationId: item.configurationId,
@@ -292,7 +304,8 @@ export const HealthCheckDrawer: React.FC<HealthCheckDrawerProps> = ({
   });
 
   const anomalyClient = usePluginClient(AnomalyApi);
-  const { data: baselines = [] } = anomalyClient.getAnomalyBaselines.useQuery(
+  // `readyData`: the Expected band is an overlay; charts render without it.
+  const baselinesRead = anomalyClient.getAnomalyBaselines.useGatedQuery(
     // Server-side env scoping: thread the drawer's `item.environmentId`
     // through so baselines resolve to the clicked env only. `undefined`
     // (single-env rollup row) returns all envs; `null` → env-less slice; a
@@ -300,12 +313,12 @@ export const HealthCheckDrawer: React.FC<HealthCheckDrawerProps> = ({
     { systemId, configurationId: item.configurationId, environmentId: item.environmentId },
     { enabled: !!systemId && !!item.configurationId }
   );
+  const baselines = useMemo(() => readyData(baselinesRead) ?? [], [baselinesRead]);
 
   // Pagination for history table
   const pagination = usePagination({ defaultLimit: 10 });
 
-  const { data: historyData, isLoading: historyLoading } =
-    healthCheckClient.getHistory.useQuery({
+  const historyRead = healthCheckClient.getHistory.useGatedQuery({
     systemId,
     configurationId: item.configurationId,
     limit: pagination.limit,
@@ -320,6 +333,8 @@ export const HealthCheckDrawer: React.FC<HealthCheckDrawerProps> = ({
     sortOrder: "desc",
   });
 
+  const historyData = readyData(historyRead);
+  const historyLoading = historyRead.state === "loading";
   usePaginationSync(pagination, historyData?.total);
 
   // The runs table keeps the previous page rendered during refetches itself
@@ -329,7 +344,6 @@ export const HealthCheckDrawer: React.FC<HealthCheckDrawerProps> = ({
   // Selected run for the nested detail sheet.
   const [detailRunId, setDetailRunId] = useState<string | undefined>();
 
-  const { isLowPower } = usePerformance();
   const chartBuckets = chartContext?.buckets ?? [];
   const healthyPercent = bucketHealthyPercent({ buckets: chartBuckets });
   const avgLatency = bucketAvgLatencyMs({ buckets: chartBuckets });
@@ -353,19 +367,21 @@ export const HealthCheckDrawer: React.FC<HealthCheckDrawerProps> = ({
           <div className="flex items-center justify-between pr-8 gap-4">
             <div className="flex items-center gap-3 min-w-0">
               <SheetTitle className="truncate">{item.name}</SheetTitle>
-              <Badge variant="secondary" className="hidden sm:inline-flex shrink-0">
-                {item.strategyId}
-              </Badge>
+              {typeLabel && (
+                <Badge variant="secondary" className="hidden sm:inline-flex shrink-0">
+                  {typeLabel}
+                </Badge>
+              )}
             </div>
             {canViewDetails && (
               <Link
                 to={resolveRoute(healthcheckRoutes.routes.historyDetail, {
                   systemId,
-                  configurationId: item.configurationId,
+                  configId: item.configurationId,
                 })}
                 className="text-sm text-primary hover:underline flex items-center gap-1 shrink-0"
               >
-                <span className="hidden sm:inline">Open Full Detail</span>
+                <span className="hidden sm:inline">Open full detail</span>
                 <span className="sm:hidden">Details</span>
                 <ExternalLink className="h-3.5 w-3.5" />
               </Link>
@@ -380,14 +396,14 @@ export const HealthCheckDrawer: React.FC<HealthCheckDrawerProps> = ({
           {/* Zone 1 — Hero status banner */}
           <div
             className={cn(
-              chartCardChromeClass({ isLowPower }),
+              chartCardChromeClass(),
               "space-y-3 p-[var(--d-pad)]",
             )}
           >
             <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
               <HealthStatusPill
-                tone={statusToTone({ status: item.state })}
-                label={statusToLabel({ status: item.state })}
+                status={statusToKind({ status: item.state })}
+                label={checkStatusWord({ status: item.state })}
               />
               <div className="flex flex-wrap items-end justify-end gap-x-5 gap-y-2">
                 <BannerStat
@@ -399,8 +415,8 @@ export const HealthCheckDrawer: React.FC<HealthCheckDrawerProps> = ({
                   label="avg latency"
                 />
                 <BannerStat
-                  value={`${item.intervalSeconds}s`}
-                  label="interval"
+                  value={scheduleLabel({ intervalSeconds: item.intervalSeconds })}
+                  label="schedule"
                 />
                 {/* A check that has gone quiet is showing a status nobody is
                     verifying any more, so the age is warned rather than stated
@@ -501,6 +517,12 @@ export const HealthCheckDrawer: React.FC<HealthCheckDrawerProps> = ({
             {/* Charts */}
             {chartLoading ? (
               <LoadingSpinner />
+            ) : chartError ? (
+              <QueryErrorState
+                error={chartError}
+                onRetry={refetchChart}
+                resource="chart data"
+              />
             ) : chartContext && chartContext.buckets.length > 0 ? (
               <div className="space-y-4">
                 {bucketIntervalSeconds && (
@@ -510,7 +532,7 @@ export const HealthCheckDrawer: React.FC<HealthCheckDrawerProps> = ({
                   />
                 )}
                 <ChartCard
-                  title="Status Timeline"
+                  title="Status timeline"
                   heroValue={
                     healthyPercent === null ? "—" : `${healthyPercent}%`
                   }
@@ -524,7 +546,7 @@ export const HealthCheckDrawer: React.FC<HealthCheckDrawerProps> = ({
                   />
                 </ChartCard>
                 <ChartCard
-                  title="Average Execution Duration"
+                  title="Average execution duration"
                   heroValue={avgLatency === null ? "—" : `${avgLatency}ms`}
                   actions={<BaselineChipStack chips={latencyChips} />}
                 >
@@ -547,13 +569,20 @@ export const HealthCheckDrawer: React.FC<HealthCheckDrawerProps> = ({
             )}
           </div>
 
-          {/* Zone 3 — Recent Runs */}
-          {(runs.length > 0 || runsStatusFilter !== undefined) && (
+          {/* Zone 3: recent runs. A failed read is an error, never "No runs". */}
+          {historyRead.state === "error" && (
+            <QueryErrorState
+              error={historyRead.error}
+              onRetry={() => void historyRead.refetch()}
+              resource="runs"
+            />
+          )}
+          {historyRead.state !== "error" && (runs.length > 0 || runsStatusFilter !== undefined) && (
             <div className="space-y-3">
               <div className="flex items-center gap-4">
                 <div className="flex-1 h-px bg-border" />
                 <span className="text-sm text-muted-foreground flex items-center gap-2">
-                  Recent Runs
+                  Recent runs
                   {historyLoading && (
                     <Spinner size="sm" className="h-3 w-3" />
                   )}
@@ -593,7 +622,7 @@ export const HealthCheckDrawer: React.FC<HealthCheckDrawerProps> = ({
                   <Link
                     to={resolveRoute(healthcheckRoutes.routes.historyDetail, {
                       systemId,
-                      configurationId: item.configurationId,
+                      configId: item.configurationId,
                     })}
                     className="text-sm text-primary hover:underline"
                   >
@@ -622,7 +651,7 @@ export const HealthCheckDrawer: React.FC<HealthCheckDrawerProps> = ({
                 <Link
                   to={resolveRoute(healthcheckRoutes.routes.historyRun, {
                     systemId,
-                    configurationId: item.configurationId,
+                    configId: item.configurationId,
                     runId: detailRunId,
                   })}
                   className="flex shrink-0 items-center gap-1 text-sm text-primary hover:underline"

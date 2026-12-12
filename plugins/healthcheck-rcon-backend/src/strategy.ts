@@ -1,6 +1,6 @@
 import RCON from "rcon-srcds";
 import {
-  HealthCheckStrategy,
+  HealthCheckStrategyBase,
   HealthCheckRunForAggregation,
   Versioned,
   VersionedAggregated,
@@ -14,12 +14,15 @@ import {
   mergeMinMax,
   z,
   configString,
-  configSecret,
+  secret,
   configNumber,
   type ConnectedClient,
   type TransportTimings,
   type InferAggregatedResult,
   baseStrategyConfigSchema,
+  MAX_HOSTNAME_CHARS,
+  MAX_CREDENTIAL_CHARS,
+  type StrategyTemplate,
 } from "@checkstack/backend-api";
 import {
   healthResultBoolean,
@@ -28,7 +31,10 @@ import {
   healthResultSchema,
   StrategyCategory,
 } from "@checkstack/healthcheck-common";
-import type { RconTransportClient } from "@checkstack/healthcheck-rcon-common";
+import {
+  rconTransportPlugin,
+  type RconTransportClient,
+} from "@checkstack/healthcheck-rcon-common";
 
 // ============================================================================
 // SCHEMAS
@@ -41,20 +47,23 @@ export const rconConfigSchema = baseStrategyConfigSchema.extend({
   // Templatable connection field: supports `{{ environment.host }}` etc. so one
   // config covers N environments. Presence is enforced POST-RENDER in
   // `createClient`. `password` stays a secret (never templatable).
-  host: configString({ "x-templatable": true, "x-destination": true }).describe(
-    "RCON server hostname. Supports templating, e.g. {{ environment.host }}",
-  ),
+  host: configString({ "x-templatable": true, "x-destination": true })
+    .max(MAX_HOSTNAME_CHARS)
+    .describe(
+      "RCON server hostname. Supports templating, e.g. {{ environment.host }}",
+    ),
   port: configNumber({ "x-destination": true })
     .int()
     .min(1)
     .max(65_535)
     .default(25_575)
     .describe("RCON port (25575 for Minecraft, 27015 for Source)"),
-  password: configSecret({ id: "password" }).describe("RCON password"),
+  password: secret({ id: "password" })
+    .max(MAX_CREDENTIAL_CHARS)
+    .describe("RCON password"),
 });
 
 export type RconConfig = z.infer<typeof rconConfigSchema>;
-export type RconConfigInput = z.input<typeof rconConfigSchema>;
 
 /**
  * Post-render validator for the required `host`. The stored value is a plain
@@ -81,7 +90,7 @@ const rconResultSchema = healthResultSchema({
   }),
   connectionTimeMs: healthResultNumber({
     "x-chart-type": "line",
-    "x-chart-label": "Connection Time",
+    "x-chart-label": "Connection time",
     "x-chart-unit": "ms",
     "x-anomaly-enabled": true,
     "x-anomaly-direction": "lower-is-better",
@@ -104,7 +113,7 @@ type RconResult = z.infer<typeof rconResultSchema>;
 const rconAggregatedFields = {
   avgConnectionTime: aggregatedAverage({
     "x-chart-type": "line",
-    "x-chart-label": "Avg Connection Time",
+    "x-chart-label": "Avg connection time",
     "x-chart-unit": "ms",
     "x-anomaly-enabled": true,
     "x-anomaly-direction": "lower-is-better",
@@ -117,7 +126,7 @@ const rconAggregatedFields = {
   }),
   maxConnectionTime: aggregatedMinMax({
     "x-chart-type": "line",
-    "x-chart-label": "Max Connection Time",
+    "x-chart-label": "Max connection time",
     "x-chart-unit": "ms",
     // The per-bucket maximum is dominated by single slow outliers and is far
     // noisier than the average twin, which we keep enabled. Disable to avoid
@@ -128,7 +137,7 @@ const rconAggregatedFields = {
   }),
   successRate: aggregatedRate({
     "x-chart-type": "gauge",
-    "x-chart-label": "Success Rate",
+    "x-chart-label": "Success rate",
     "x-chart-unit": "%",
     // Availability percent: a sustained drop is a real problem.
     "x-anomaly-enabled": true,
@@ -197,21 +206,33 @@ const defaultRconClient: RconClient = {
 // STRATEGY
 // ============================================================================
 
-export class RconHealthCheckStrategy implements HealthCheckStrategy<
+export class RconHealthCheckStrategy extends HealthCheckStrategyBase<
   RconConfig,
   RconTransportClient,
   RconResult,
   typeof rconAggregatedFields
 > {
   id = "rcon";
-  displayName = "RCON Health Check";
+  transport = rconTransportPlugin;
+  label = "Game server (RCON)";
   description =
-    "Game server connectivity via RCON protocol (Minecraft, CS:GO, etc.)";
+    "Connect to a game server over RCON (Minecraft, CS:GO and others) and run commands";
   category = StrategyCategory.GAMING;
+  /** Starting points shown as type chips in the health-check editor. */
+  templates: ReadonlyArray<StrategyTemplate> = [
+    {
+      id: "rcon",
+      label: "Game server (RCON)",
+      description: "Send an RCON command to a game server.",
+      icon: "Gamepad2",
+      collectors: [{ collectorId: "healthcheck-rcon.command" }],
+    },
+  ];
 
   private rconClient: RconClient;
 
   constructor(rconClient: RconClient = defaultRconClient) {
+    super();
     this.rconClient = rconClient;
   }
 
@@ -258,11 +279,9 @@ export class RconHealthCheckStrategy implements HealthCheckStrategy<
   /**
    * Create a connected RCON transport client.
    */
-  async createClient(
-    config: RconConfigInput,
+  protected async connect(
+    validatedConfig: RconConfig,
   ): Promise<ConnectedClient<RconTransportClient>> {
-    const validatedConfig = this.config.validate(config);
-
     // Post-render guard: `host` is a templatable string, so its presence cannot
     // be checked at store time. The executor has already rendered
     // `{{ environment.* }}`; reject a render that collapsed to empty so the run

@@ -43,7 +43,7 @@ listing tabs) and so policies that should only apply to humans (e.g.
 ## Roles: access-rule bundles
 
 A role is a named set of access rules. Access rules are flat string keys
-plugins register at startup (e.g. `auth.users.manage`, `catalog.systems.read`).
+plugins register at startup (e.g. `auth.users.manage`, `catalog.system.read`).
 The wildcard `"*"` grants everything and is reserved for the built-in
 administrator role.
 
@@ -93,7 +93,7 @@ readable. So a user has access to a resource when either of the following is
 true:
 
 1. The object has no team grants and is not private, and they hold a role that
-   includes the relevant *global* access rule (e.g. `catalog.systems.read` or
+   includes the relevant *global* access rule (e.g. `catalog.system.read` or
    `*`). This is the default-open path most objects take.
 2. They are a member of a team holding a relation that satisfies the action
    (read needs `viewer`/`editor`/`owner`; manage needs `editor`/`owner`).
@@ -149,7 +149,7 @@ section is the architectural map.
 
 - For `ServiceUser` callers - service identity bypasses team and role checks.
 - For pure role checks unrelated to specific resources - those are handled by
-  the `autoAuthMiddleware` declared `access:` array on each procedure; you do
+  the declared `access:` array (enforced by `implementContract`) on each procedure; you do
   not need to call into auth-backend at all.
 
 ## Deferred to v1.1
@@ -164,7 +164,7 @@ The following are intentionally out of scope for v1.0 and tracked separately:
 - **Team-scoped resource-management UI** - today admins manage team grants from
   the Teams tab. A future enhancement will let resource owners (catalog,
   healthcheck, etc.) share their resources with a team directly from the
-  resource detail page, without round-tripping through Auth settings.
+  resource's page, without round-tripping through Settings > Teams and access.
 - **Deletion side-effect handling** - cascade rules when a user leaves the
   system and similar cleanup polish are tracked for v1.1. Current behaviour:
   callers must invoke `deleteObjectRelations` on the auth contract themselves

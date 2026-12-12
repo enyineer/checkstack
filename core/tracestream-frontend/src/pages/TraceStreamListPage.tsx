@@ -1,25 +1,36 @@
+import { countLabel, resolveRoute } from "@checkstack/common";
 import { useState, type ReactNode } from "react";
-import { useApi, usePluginClient, accessApiRef } from "@checkstack/frontend-api";
 import {
-  PageLayout,
+  useApi,
+  usePluginClient,
+  accessApiRef,
+  readyData,
+} from "@checkstack/frontend-api";
+import {
+  SettingsPageLayout,
   EmptyState,
   DataTable,
   Button,
   Skeleton,
   StatusBadge,
-  QueryErrorState,
   formatNumber,
   formatRelativeTime,
   type DataTableColumn,
+  QueryBoundary,
 } from "@checkstack/ui";
-import { Waypoints, Plus, TriangleAlert } from "lucide-react";
+import { Waypoints, Plus } from "lucide-react";
 import {
   TracestreamApi,
   type TraceStream,
   type TraceStreamSummary,
+  tracestreamRoutes,
 } from "@checkstack/tracestream-common";
 import { useNavigate } from "react-router";
+import { useStreamEnvironmentColumn } from "@checkstack/catalog-frontend";
 import { CreateStreamDialog } from "../components/CreateStreamDialog";
+
+/** Stable accessor for the Environment column (a fresh closure would re-memo it). */
+const getStreamEnvironmentId = (stream: TraceStream) => stream.environmentId;
 
 /**
  * Trace streams list. A read surface: the create action is gated on the
@@ -37,19 +48,25 @@ export function TraceStreamListPage() {
   // into whole-plugin refresh on ANY stream's activity signal via
   // `meta: { signalScope: "plugin" }`. Detail-page queries need no opt-in -
   // their input carries the streamId, so they auto-match only their own stream.
-  const { data, isLoading, isError, error, refetch } = client.listStreams.useQuery(
+  const streamsRead = client.listStreams.useGatedQuery(
     {},
     { meta: { signalScope: "plugin" } },
   );
-  const { data: summaryData, isLoading: summariesLoading } =
-    client.listStreamSummaries.useQuery({}, { meta: { signalScope: "plugin" } });
+  const summaries = client.listStreamSummaries.useGatedQuery(
+    {},
+    { meta: { signalScope: "plugin" } },
+  );
   const { allowed: canCreate } = accessApi.useProcedureAccess(
     TracestreamApi.contract.createStream,
   );
 
-  const streams = data?.streams ?? [];
+  const streams = readyData(streamsRead)?.streams ?? [];
+  const environmentColumn = useStreamEnvironmentColumn<TraceStream>({
+    streams,
+    getEnvironmentId: getStreamEnvironmentId,
+  });
   const summaryById = new Map<string, TraceStreamSummary>(
-    (summaryData?.summaries ?? []).map((s) => [s.id, s]),
+    (readyData(summaries)?.summaries ?? []).map((s) => [s.id, s]),
   );
 
   const metricCell = (
@@ -58,8 +75,19 @@ export function TraceStreamListPage() {
   ): ReactNode => {
     const summary = summaryById.get(streamId);
     if (summary) return render(summary);
-    if (summariesLoading)
+    if (summaries.state === "loading")
       return <Skeleton variant="text" className="h-4 w-10" />;
+    // A failed / denied activity read is unknown, never "0".
+    if (summaries.state === "error" || summaries.state === "denied") {
+      return (
+        <span
+          className="text-sm text-muted-foreground"
+          title="Activity could not be loaded"
+        >
+          -
+        </span>
+      );
+    }
     return <span className="text-sm text-muted-foreground">0</span>;
   };
 
@@ -70,7 +98,7 @@ export function TraceStreamListPage() {
     </Button>
   ) : undefined;
 
-  const columns: DataTableColumn<TraceStream>[] = [
+  const baseColumns: DataTableColumn<TraceStream>[] = [
     {
       id: "name",
       header: "Name",
@@ -125,9 +153,8 @@ export function TraceStreamListPage() {
         metricCell(s.id, (summary) =>
           summary.errorTraces24h > 0 ? (
             <StatusBadge
-              tone="warn"
-              icon={TriangleAlert}
-              label={`${formatNumber(summary.errorTraces24h)} errors`}
+              status="degraded"
+              label={countLabel({ count: summary.errorTraces24h, singular: "error" })}
             />
           ) : (
             <span className="text-sm text-muted-foreground">-</span>
@@ -147,29 +174,31 @@ export function TraceStreamListPage() {
     },
   ];
 
+  // Environment sits right after the name; its filter defaults to ALL (not the
+  // top-bar environment) because managers must see every stream here.
+  const columns = baseColumns.toSpliced(1, 0, environmentColumn);
+
   return (
-    <PageLayout
-      title="Trace Streams"
-      subtitle="Ingest OpenTelemetry traces, sample the interesting ones, then search and inspect waterfalls"
-      icon={Waypoints}
+    <SettingsPageLayout
+      title="Telemetry"
+
       actions={streams.length > 0 ? createButton : undefined}
     >
-      {isLoading ? (
-        <div className="space-y-2" aria-busy="true">
+      <QueryBoundary
+        query={streamsRead}
+        resource="streams"
+        loading={<div className="space-y-2" aria-busy="true">
           <Skeleton variant="row" />
           <Skeleton variant="row" />
           <Skeleton variant="row" />
-        </div>
-      ) : isError ? (
-        <QueryErrorState
-          error={error}
-          resource="streams"
-          onRetry={() => void refetch()}
-        />
-      ) : streams.length === 0 ? (
-        <EmptyState
+        </div>}
+        empty={({ scope }) => <EmptyState
           icon={<Waypoints className="h-8 w-8" />}
-          title="See how requests flow through your system"
+          title={
+            scope === "visible"
+              ? "No trace streams you can see"
+              : "See how requests flow through your system"
+          }
           description="Stream distributed traces into Checkstack over OTLP. We tail-sample the interesting traces (errors, slow, and a baseline), keep windowed per-operation aggregates, and let you search traces and inspect their waterfalls."
           steps={[
             "Create a stream to get an ingest endpoint.",
@@ -178,20 +207,25 @@ export function TraceStreamListPage() {
             "Search traces and open a waterfall to inspect spans.",
           ]}
           actions={createButton}
-        />
-      ) : (
-        <DataTable
+        />}
+        isEmpty={() => streams.length === 0}
+      >
+        {() => (<DataTable
           data={streams}
           columns={columns}
           getRowId={(s) => s.id}
           searchable
           searchPlaceholder="Search streams..."
           defaultSort={{ columnId: "name", direction: "asc" }}
-          onRowClick={(s) => navigate(`/tracestream/${s.id}`)}
-        />
-      )}
+          onRowClick={(s) =>
+            navigate(
+              resolveRoute(tracestreamRoutes.routes.detail, { streamId: s.id }),
+            )
+          }
+        />)}
+      </QueryBoundary>
 
       <CreateStreamDialog open={createOpen} onOpenChange={setCreateOpen} />
-    </PageLayout>
+    </SettingsPageLayout>
   );
 }

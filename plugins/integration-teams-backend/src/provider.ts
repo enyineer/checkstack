@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { configString, configSecret, Versioned } from "@checkstack/backend-api";
+import { configString, secret, Versioned } from "@checkstack/backend-api";
 import type {
   ConnectionOption,
   GetConnectionOptionsParams,
@@ -21,7 +21,7 @@ export const TEAMS_PROVIDER_LOCAL_ID = "teams";
  * the editor knows which integration provider backs their dropdowns, and it
  * matches the `qualifiedId` the integration provider registry assigns.
  */
-export const TEAMS_PROVIDER_QUALIFIED_ID = `${pluginMetadata.pluginId}.${TEAMS_PROVIDER_LOCAL_ID}`;
+export const TEAMS_PROVIDER_QUALIFIED_ID = `${pluginMetadata.pluginId}.${TEAMS_PROVIDER_LOCAL_ID}` as const;
 
 // ─── Resolver names ─────────────────────────────────────────────────────
 
@@ -39,11 +39,18 @@ export const TEAMS_RESOLVERS = {
 // ─── Connection schema ──────────────────────────────────────────────────
 
 export const TeamsConnectionSchema = z.object({
-  tenantId: configString({}).describe("Azure AD Tenant ID"),
-  clientId: configString({}).describe("Azure AD Application (Client) ID"),
-  clientSecret: configSecret({ id: "clientSecret" }).describe(
-    "Azure AD Client Secret",
-  ),
+  tenantId: configString({})
+    .min(1)
+    .max(255)
+    .regex(/^[A-Za-z0-9._-]+$/, "Must be a tenant GUID or domain name")
+    .describe("Azure AD tenant ID (GUID or domain)"),
+  clientId: configString({})
+    .min(1)
+    .max(255)
+    .describe("Azure AD application (client) ID"),
+  clientSecret: secret({ id: "clientSecret" })
+    .max(4096)
+    .describe("Azure AD client secret"),
 });
 
 export type TeamsConnectionConfig = z.infer<typeof TeamsConnectionSchema>;
@@ -150,11 +157,11 @@ async function fetchChannels(
 
 export const teamsProvider: IntegrationProvider<TeamsConnectionConfig> = {
   id: TEAMS_PROVIDER_LOCAL_ID,
-  displayName: "Microsoft Teams",
+  label: "Microsoft Teams",
   description: "Send automation messages to Microsoft Teams channels",
   icon: "MessageSquareMore",
 
-  connectionSchema: new Versioned({
+  config: new Versioned({
     version: 1,
     schema: TeamsConnectionSchema,
   }),
@@ -181,14 +188,13 @@ export const teamsProvider: IntegrationProvider<TeamsConnectionConfig> = {
   },
 
   async getConnectionOptions(
-    params: GetConnectionOptionsParams,
+    params: GetConnectionOptionsParams<TeamsConnectionConfig>,
   ): Promise<ConnectionOption[]> {
     const { resolverName, connectionId, context, getConnectionWithCredentials } =
       params;
     const connection = await getConnectionWithCredentials(connectionId);
     if (!connection) return [];
-    const config = connection.config as TeamsConnectionConfig;
-    const tokenResult = await getAppToken(config);
+    const tokenResult = await getAppToken(connection.config);
     if (!tokenResult.success) return [];
 
     if (resolverName === TEAMS_RESOLVERS.TEAM_OPTIONS) {

@@ -11,6 +11,7 @@ import {
 import { generateProposalNonce } from "./token";
 import type { AiToolCallStore } from "./store";
 import type { AiToolCallRow } from "../schema";
+import { stubRpcClient } from "@checkstack/test-utils-backend";
 
 /**
  * In-memory `AiToolCallStore` that faithfully mimics the atomic single-use
@@ -167,11 +168,11 @@ const notAllowed: AuthUser = {
 
 // The demo tool's dryRun/execute ignore the RPC client, so a never-called stub
 // satisfies the user-scoped `rpcClient` arg threaded through propose/apply.
-const rpcClient = {
+const rpcClient = stubRpcClient({
   forPlugin: () => {
     throw new Error("demo tool must not call the RPC client");
   },
-} as unknown as RpcClient;
+});
 
 function setup(tool: RegisteredAiTool, clock = () => new Date()) {
   const registry = createAiToolRegistry();

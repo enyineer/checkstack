@@ -1,17 +1,39 @@
-import { implement, ORPCError } from "@orpc/server";
+import { ORPCError } from "@orpc/server";
 import { z } from "zod";
-import { autoAuthMiddleware, correlationMiddleware, encrypt, type RpcContext } from "@checkstack/backend-api";
-import { gitopsContract, deriveSourceUrl } from "@checkstack/gitops-common";
+import {
+  configValidationError,
+  decrypt,
+  encrypt,
+  implementContract,
+  notFound,
+} from "@checkstack/backend-api";
+import { gitopsContract, parseProviderConfig } from "@checkstack/gitops-common";
 import type { SafeDatabase } from "@checkstack/backend-api";
+import type { Logger } from "@checkstack/backend-api";
 import type { QueueManager } from "@checkstack/queue-api";
-import type {
-  SecretAdminService,
-  SecretResolverService,
-} from "@checkstack/secrets-backend";
+import type { SecretResolverService } from "@checkstack/secrets-backend";
 import type { InternalEntityKindRegistry } from "./kind-registry";
+import { describeProviderTypes, type GitOpsProviderTypeRegistry } from "./provider-types";
+import {
+  publicProviderConfig,
+  resolveProviderConfig,
+  serializeProviderConfig,
+} from "./provider-config";
 import { triggerSyncForProvider, scheduleSyncForProvider, cancelSyncForProvider } from "./sync/sync-worker";
 import * as schema from "./schema";
-import { eq, and, sql } from "drizzle-orm";
+import { recordDeletion } from "./sync/reconciler";
+import { listProvenanceEvents } from "./sync/provenance-events";
+import { validateManifest } from "./manifest/validate-manifest";
+import { eq, and, asc, count, inArray, sql } from "drizzle-orm";
+import type { AccessRule } from "@checkstack/common";
+import { extractErrorMessage } from "@checkstack/common";
+import {
+  filterVisibleEntityIds,
+  isProvenanceRowVisible,
+  provenanceVisibilitySql,
+  resolveProvenanceVisibility,
+} from "./provenance-visibility";
+import { hasObjectId } from "./sync/provenance-event.logic";
 import { v4 as uuidv4 } from "uuid";
 
 /**
@@ -20,40 +42,62 @@ import { v4 as uuidv4 } from "uuid";
  * Auth and access rules are automatically enforced via autoAuthMiddleware
  * based on the contract's meta.userType and meta.access.
  */
-const os = implement(gitopsContract)
-  .$context<RpcContext>()
-  .use(correlationMiddleware)
-  .use(autoAuthMiddleware);
+const os = implementContract(gitopsContract);
 
 export interface GitOpsRouterDeps {
   database: SafeDatabase<typeof schema>;
   queueManager: QueueManager;
   kindRegistry: InternalEntityKindRegistry;
-  /** Central Secrets platform admin service (single source of truth). */
-  secretAdmin: SecretAdminService;
+  /** Registered repository provider types (GitHub, GitLab, ...). */
+  providerTypes: GitOpsProviderTypeRegistry;
   /** Central Secrets platform resolver (service-only). */
   secretResolver: SecretResolverService;
+  /** Logger handed to a provider type's preview run. */
+  logger: Logger;
+  /** A provider was deleted (its "GitOps sync failing" problems go with it). */
+  onProviderDeleted?: (args: { providerId: string }) => Promise<void>;
 }
 
 export const createGitOpsRouter = ({
   database: db,
   queueManager,
   kindRegistry,
-  secretAdmin,
+  providerTypes,
   secretResolver,
+  logger,
+  onProviderDeleted,
 }: GitOpsRouterDeps) => {
   // ─── Provenance ──────────────────────────────────────────────────────
 
+  /** Each registered kind's read rule (registration is complete by now). */
+  const readRules = (): Map<string, AccessRule> => {
+    const rules = new Map<string, AccessRule>();
+    for (const definition of kindRegistry.getKinds()) {
+      if (definition.readAccess) rules.set(definition.kind, definition.readAccess);
+    }
+    return rules;
+  };
+
   type ProviderMeta = {
-    type: "github" | "gitlab";
+    type: string;
     baseUrl: string | null;
+    target: string;
+    config: Record<string, unknown>;
   };
 
   const buildProviderLookup = async (): Promise<Map<string, ProviderMeta>> => {
     const providers = await db.select().from(schema.providers);
     const map = new Map<string, ProviderMeta>();
     for (const p of providers) {
-      map.set(p.id, { type: p.type, baseUrl: p.baseUrl });
+      const type = providerTypes.get(p.type);
+      map.set(p.id, {
+        type: p.type,
+        baseUrl: p.baseUrl,
+        target: p.target,
+        // The type-specific config with secret fields dropped: safe to pass to
+        // a deep-link builder. An uninstalled type contributes no config.
+        config: type ? publicProviderConfig({ type, config: p.config }) : {},
+      });
     }
     return map;
   };
@@ -64,17 +108,23 @@ export const createGitOpsRouter = ({
   ) => {
     const provider = providers.get(row.providerId);
     const sourceUrl = provider
-      ? deriveSourceUrl({
-          providerType: provider.type,
+      ? (providerTypes.get(provider.type)?.sourceUrl?.({
           baseUrl: provider.baseUrl,
+          target: provider.target,
+          config: provider.config,
           repository: row.repository,
           filePath: row.filePath,
-        })
+        }) ?? null)
       : null;
     return { ...row, warnings: row.warnings ?? [], sourceUrl };
   };
 
-  const getProvenance = os.getProvenance.handler(async ({ input }) => {
+  const getProvenance = os.getProvenance.handler(async ({ input, context }) => {
+    const visibility = await resolveProvenanceVisibility({
+      context,
+      readRules: readRules(),
+      kinds: [input.kind],
+    });
     const conditions = [eq(schema.provenance.kind, input.kind)];
 
     if (input.entityName) {
@@ -84,66 +134,171 @@ export const createGitOpsRouter = ({
       conditions.push(eq(schema.provenance.entityId, input.entityId));
     }
 
+    // Provenance is provider-scoped: a name another provider also declares
+    // has a conflict row too. The OWNER row (a real object id) comes first.
     const result = await db
       .select()
       .from(schema.provenance)
-      .where(and(...conditions));
-    const row = result[0];
+      .where(and(...conditions))
+      .orderBy(
+        sql`(${schema.provenance.entityId} LIKE 'pending-%' OR ${schema.provenance.entityId} LIKE 'claimed-%')`,
+        asc(schema.provenance.createdAt),
+      );
+    const row = result.find((candidate) =>
+      isProvenanceRowVisible({ visibility, row: candidate }),
+    );
     if (!row) return null;
     const providers = await buildProviderLookup();
     return decorateProvenance(row, providers);
   });
 
-  const listProvenance = os.listProvenance.handler(async ({ input }) => {
-    const rawRows = await db.select().from(schema.provenance);
-    const providers = await buildProviderLookup();
-    const rows = rawRows.map((row) => decorateProvenance(row, providers));
-    if (!input) return rows;
+  /** Hard cap on the bulk lock lookup, see `listSyncedProvenance`. */
+  const SYNCED_PROVENANCE_CAP = 5000;
 
-    return rows.filter((row) => {
-      if (input.status && row.status !== input.status) return false;
-      if (input.providerId && row.providerId !== input.providerId) return false;
-      return true;
+  const listProvenance = os.listProvenance.handler(async ({ input, context }) => {
+    const { limit, offset, status, providerId, kind } = input;
+    const visibility = await resolveProvenanceVisibility({
+      context,
+      readRules: readRules(),
+      ...(kind ? { kinds: [kind] } : {}),
     });
+    const conditions = [
+      provenanceVisibilitySql({ visibility }),
+      status ? eq(schema.provenance.status, status) : undefined,
+      providerId ? eq(schema.provenance.providerId, providerId) : undefined,
+      kind ? eq(schema.provenance.kind, kind) : undefined,
+    ].filter((c): c is NonNullable<typeof c> => c !== undefined);
+    const where = conditions.length > 0 ? and(...conditions) : undefined;
+
+    const [countRow] = await db
+      .select({ total: count() })
+      .from(schema.provenance)
+      .where(where);
+    const rawRows = await db
+      .select()
+      .from(schema.provenance)
+      .where(where)
+      .orderBy(asc(schema.provenance.createdAt), asc(schema.provenance.id))
+      .limit(limit)
+      .offset(offset);
+    const providers = await buildProviderLookup();
+    return {
+      items: rawRows.map((row) => decorateProvenance(row, providers)),
+      total: countRow?.total ?? 0,
+      limit,
+      offset,
+    };
   });
+
+  const listSyncedProvenance = os.listSyncedProvenance.handler(
+    async ({ input, context }) => {
+      const visibility = await resolveProvenanceVisibility({
+        context,
+        readRules: readRules(),
+        ...(input.kind ? { kinds: [input.kind] } : {}),
+      });
+      const visible = provenanceVisibilitySql({ visibility });
+      const conditions = [eq(schema.provenance.status, "synced")];
+      if (visible) conditions.push(visible);
+      if (input.kind) conditions.push(eq(schema.provenance.kind, input.kind));
+      const rawRows = await db
+        .select()
+        .from(schema.provenance)
+        .where(and(...conditions))
+        .orderBy(asc(schema.provenance.createdAt), asc(schema.provenance.id))
+        .limit(SYNCED_PROVENANCE_CAP + 1);
+      const providers = await buildProviderLookup();
+      const truncated = rawRows.length > SYNCED_PROVENANCE_CAP;
+      return {
+        items: rawRows
+          .slice(0, SYNCED_PROVENANCE_CAP)
+          .map((row) => decorateProvenance(row, providers)),
+        truncated,
+      };
+    },
+  );
 
   // ─── Provider Management ─────────────────────────────────────────────
 
+  const listProviderTypes = os.listProviderTypes.handler(async () =>
+    describeProviderTypes(providerTypes),
+  );
+
   const listProviders = os.listProviders.handler(async () => {
     const rows = await db.select().from(schema.providers);
-    return rows.map((r) => ({
-      id: r.id,
-      type: r.type,
-      target: r.target,
-      pathPattern: r.pathPattern,
-      baseUrl: r.baseUrl,
-      syncInterval: r.syncInterval,
-      deletionPolicy: r.deletionPolicy,
-      lastSyncAt: r.lastSyncAt,
-      lastSyncError: r.lastSyncError,
-      createdAt: r.createdAt,
-    }));
+    return rows.map((r) => {
+      const type = providerTypes.get(r.type);
+      return {
+        id: r.id,
+        type: r.type,
+        target: r.target,
+        pathPattern: r.pathPattern,
+        baseUrl: r.baseUrl,
+        hasAuthToken: r.authToken !== null && r.authToken !== "",
+        syncInterval: r.syncInterval,
+        deletionPolicy: r.deletionPolicy,
+        config: type
+          ? publicProviderConfig({ type, config: r.config })
+          : {},
+        lastSyncAt: r.lastSyncAt,
+        lastSyncError: r.lastSyncError,
+        createdAt: r.createdAt,
+      };
+    });
   });
 
+  /** Validate a config against its provider type's form (every issue at once). */
+  const parseConfig = ({ type, config }: { type: string; config: Record<string, unknown> }) => {
+    const providerType = providerTypes.get(type);
+    if (!providerType) {
+      throw new ORPCError("BAD_REQUEST", {
+        message: `Unknown provider type "${type}". Available: ${providerTypes
+          .list()
+          .map((entry) => entry.id)
+          .join(", ")}.`,
+      });
+    }
+    const parsed = parseProviderConfig({
+      form: providerType.configForm,
+      config,
+      ...(providerType.secretFields === undefined
+        ? {}
+        : { secretFields: providerType.secretFields }),
+    });
+    if (!parsed.ok) {
+      throw configValidationError({ what: `${providerType.label} provider config`, issues: parsed.issues });
+    }
+    return { providerType, ...parsed };
+  };
+
   const createProvider = os.createProvider.handler(async ({ input }) => {
+    const { providerType, value, token, extra, secrets } = parseConfig({
+      type: input.type,
+      config: input.config,
+    });
     const id = uuidv4();
-    const syncInterval = input.syncInterval ?? 300;
     await db.insert(schema.providers).values({
       id,
       type: input.type,
-      target: input.target,
-      pathPattern: input.pathPattern,
-      baseUrl: input.baseUrl ?? null,  
-      authToken: input.authToken ? encrypt(input.authToken) : null,  
-      syncInterval,
-      deletionPolicy: input.deletionPolicy ?? "orphan",
+      target: value.target,
+      pathPattern: value.pathPattern,
+      baseUrl: value.baseUrl ?? null,
+      authToken: token.action === "replace" ? encrypt(token.token) : null,
+      syncInterval: value.syncInterval,
+      deletionPolicy: value.deletionPolicy,
+      config: serializeProviderConfig({
+        type: providerType,
+        extra,
+        secrets,
+        existing: undefined,
+      }),
     });
 
     // Schedule recurring sync for the new provider
     await scheduleSyncForProvider({
       queueManager,
       providerId: id,
-      syncIntervalSeconds: syncInterval,
+      syncIntervalSeconds: value.syncInterval,
     });
 
     return { id };
@@ -155,38 +310,42 @@ export const createGitOpsRouter = ({
       .from(schema.providers)
       .where(eq(schema.providers.id, input.id));
 
-    if (!existing[0]) {
-      throw new ORPCError("NOT_FOUND", {
-        message: `Provider not found: ${input.id}`,
-      });
+    const current = existing[0];
+    if (!current) {
+      throw notFound("Provider", { id: input.id });
     }
 
-    const updates: Record<string, unknown> = { updatedAt: new Date() };
-    if (input.data.target !== undefined) updates.target = input.data.target;
-    if (input.data.pathPattern !== undefined)
-      updates.pathPattern = input.data.pathPattern;
-    if (input.data.baseUrl !== undefined) updates.baseUrl = input.data.baseUrl;
-    if (input.data.authToken !== undefined) {
-      // null = explicitly clear token, string = encrypt and store
-       
-      updates.authToken = input.data.authToken ? encrypt(input.data.authToken) : null;
-    }
-    if (input.data.syncInterval !== undefined)
-      updates.syncInterval = input.data.syncInterval;
-    if (input.data.deletionPolicy !== undefined)
-      updates.deletionPolicy = input.data.deletionPolicy;
-
+    // The whole config is replaced; only the token is kept when omitted.
+    const { providerType, value, token, extra, secrets } = parseConfig({
+      type: current.type,
+      config: input.config,
+    });
     await db
       .update(schema.providers)
-      .set(updates)
+      .set({
+        updatedAt: new Date(),
+        target: value.target,
+        pathPattern: value.pathPattern,
+        baseUrl: value.baseUrl ?? null,
+        syncInterval: value.syncInterval,
+        deletionPolicy: value.deletionPolicy,
+        config: serializeProviderConfig({
+          type: providerType,
+          extra,
+          secrets,
+          existing: current.config,
+        }),
+        ...(token.action === "keep"
+          ? {}
+          : { authToken: token.action === "replace" ? encrypt(token.token) : null }),
+      })
       .where(eq(schema.providers.id, input.id));
 
-    // If syncInterval changed, reschedule the recurring job
-    if (input.data.syncInterval !== undefined) {
+    if (value.syncInterval !== current.syncInterval) {
       await scheduleSyncForProvider({
         queueManager,
         providerId: input.id,
-        syncIntervalSeconds: input.data.syncInterval,
+        syncIntervalSeconds: value.syncInterval,
       });
     }
 
@@ -200,9 +359,7 @@ export const createGitOpsRouter = ({
       .where(eq(schema.providers.id, input.id));
 
     if (!existing[0]) {
-      throw new ORPCError("NOT_FOUND", {
-        message: `Provider not found: ${input.id}`,
-      });
+      throw notFound("Provider", { id: input.id });
     }
 
     // Provenance entries are cascade-deleted via FK constraint
@@ -213,6 +370,7 @@ export const createGitOpsRouter = ({
       queueManager,
       providerId: input.id,
     });
+    await onProviderDeleted?.({ providerId: input.id });
 
     return { success: true };
   });
@@ -225,9 +383,7 @@ export const createGitOpsRouter = ({
       .where(eq(schema.providers.id, input.providerId));
 
     if (!provider[0]) {
-      throw new ORPCError("NOT_FOUND", {
-        message: `Provider not found: ${input.providerId}`,
-      });
+      throw notFound("Provider", { id: input.providerId });
     }
 
     // Dispatch one-off sync job via the queue
@@ -248,9 +404,7 @@ export const createGitOpsRouter = ({
 
       const prov = rows[0];
       if (!prov) {
-        throw new ORPCError("NOT_FOUND", {
-          message: `Provenance entry not found: ${input.provenanceId}`,
-        });
+        throw notFound("Provenance entry", { id: input.provenanceId });
       }
 
       if (prov.status !== "orphaned") {
@@ -265,7 +419,9 @@ export const createGitOpsRouter = ({
         kind: prov.kind,
       });
 
-      if (kindDef?.delete) {
+      // A `pending-` placeholder never created an object: there is nothing for
+      // the kind to delete (and its id is not a valid object id).
+      if (kindDef?.delete && hasObjectId(prov.entityId)) {
         try {
           await kindDef.delete({
             entityName: prov.entityName,
@@ -292,11 +448,37 @@ export const createGitOpsRouter = ({
         }
       }
 
+      await recordDeletion({ db, provenance: prov });
       await db
         .delete(schema.provenance)
         .where(eq(schema.provenance.id, input.provenanceId));
 
       return { success: true };
+    },
+  );
+
+  const listProvenanceEventsHandler = os.listProvenanceEvents.handler(
+    async ({ input, context }) => {
+      const visibility = await resolveProvenanceVisibility({
+        context,
+        readRules: readRules(),
+        kinds: [input.kind],
+      });
+      const entityIds = filterVisibleEntityIds({
+        visibility,
+        kind: input.kind,
+        entityIds: input.entityIds,
+      });
+      if (entityIds.length === 0) return { events: [] };
+      return {
+        events: await listProvenanceEvents({
+          db,
+          kind: input.kind,
+          entityIds,
+          limit: input.limit,
+          before: input.before,
+        }),
+      };
     },
   );
 
@@ -307,9 +489,7 @@ export const createGitOpsRouter = ({
       .where(eq(schema.provenance.id, input.provenanceId));
 
     if (!rows[0]) {
-      throw new ORPCError("NOT_FOUND", {
-        message: `Provenance entry not found: ${input.provenanceId}`,
-      });
+      throw notFound("Provenance entry", { id: input.provenanceId });
     }
 
     await db
@@ -319,96 +499,13 @@ export const createGitOpsRouter = ({
     return { success: true };
   });
 
-  // ─── Secret Management ───────────────────────────────────────────────
-
-  // Secret management is delegated to the central Secrets platform via
-  // secretAdminRef so there is a single source of truth. The gitops table
-  // is no longer the home of secrets (rows were migrated to the platform's
-  // local backend); these handlers proxy to keep the existing gitops UI
-  // working until it is retired.
-  const listSecrets = os.listSecrets.handler(async () => {
-    const metadata = await secretAdmin.list();
-    return metadata.map((m) => ({
-      id: m.id,
-      name: m.name,
-      description: m.description,
-      createdAt: m.createdAt,
-      updatedAt: m.updatedAt,
-    }));
-  });
-
-  const createSecret = os.createSecret.handler(async ({ input }) => {
-    const existing = await secretAdmin.list();
-    if (existing.some((m) => m.name === input.name)) {
-      throw new ORPCError("CONFLICT", {
-        message: `Secret with name "${input.name}" already exists`,
-      });
-    }
-    await secretAdmin.setSecret({
-      name: input.name,
-      value: input.value,
-      description: input.description,
-    });
-    const after = await secretAdmin.list();
-    const meta = after.find((m) => m.name === input.name);
-    return { id: meta?.id ?? input.name, name: input.name };
-  });
-
-  const rotateSecret = os.rotateSecret.handler(async ({ input }) => {
-    const existing = await secretAdmin.list();
-    const meta = existing.find((m) => m.id === input.id);
-    if (!meta) {
-      throw new ORPCError("NOT_FOUND", {
-        message: `Secret not found: ${input.id}`,
-      });
-    }
-
-    await secretAdmin.setSecret({ name: meta.name, value: input.value });
-
-    // Invalidate provenance for all entities referencing this secret
-    // so the next sync cycle re-reconciles them with the updated value.
-    await db
-      .update(schema.provenance)
-      .set({ lastSyncHash: "" })
-      .where(sql`${meta.name} = ANY(${schema.provenance.secretRefs})`);
-
-    return { success: true };
-  });
-
-  const deleteSecret = os.deleteSecret.handler(async ({ input }) => {
-    const existing = await secretAdmin.list();
-    const meta = existing.find((m) => m.id === input.id);
-    if (meta) {
-      await secretAdmin.deleteSecret({ name: meta.name });
-    }
-    return { success: true };
-  });
-
   const resolveSecret = os.resolveSecret.handler(async ({ input }) => {
     try {
       const value = await secretResolver.resolveSecret({ name: input.name });
       return { value };
     } catch {
-      throw new ORPCError("NOT_FOUND", {
-        message: `Secret not found: ${input.name}`,
-      });
+      throw notFound("Secret", { id: input.name });
     }
-  });
-
-  const getSecretUsage = os.getSecretUsage.handler(async ({ input }) => {
-    const rows = await db
-      .select({
-        kind: schema.provenance.kind,
-        entityName: schema.provenance.entityName,
-        repository: schema.provenance.repository,
-        filePath: schema.provenance.filePath,
-      })
-      .from(schema.provenance)
-      .where(
-        sql`${input.secretName} = ANY(${schema.provenance.secretRefs})`,
-      );
-
-    return rows;
   });
 
   // ─── Kind Registry ────────────────────────────────────────────────────
@@ -417,26 +514,212 @@ export const createGitOpsRouter = ({
     return kindRegistry.describeKinds();
   });
 
+  const getKind = os.getKind.handler(async ({ input }) => {
+    const described = kindRegistry.describeKind({
+      kind: input.kind,
+      apiVersion: input.apiVersion,
+    });
+    if (!described) {
+      const known = kindRegistry
+        .getKinds()
+        .map((definition) => definition.kind)
+        .toSorted();
+      throw notFound("Kind", { message: `Unknown kind "${input.kind}". Registered kinds: ${known.join(", ")}.` });
+    }
+    return described;
+  });
+
+  const getKindVariant = os.getKindVariant.handler(async ({ input }) => {
+    const described = kindRegistry.describeKind({ kind: input.kind });
+    const variant = described?.specSchemaDocumentation.find(
+      (candidate) =>
+        candidate.fieldPath === input.fieldPath &&
+        candidate.variantId === input.variantId,
+    );
+    if (!variant) {
+      throw notFound("Kind", { message: `Kind "${input.kind}" has no variant "${input.variantId}" for field "${input.fieldPath}". List them with getKind.` });
+    }
+    return variant;
+  });
+
+  // Read-only: looks at provenance and secret NAMES, writes nothing.
+  const validateManifestHandler = os.validateManifest.handler(
+    async ({ input, context }) => {
+      const visibility = await resolveProvenanceVisibility({
+        context,
+        readRules: readRules(),
+      });
+      const secretCache = new Map<string, boolean>();
+      return validateManifest({
+        content: input.content,
+        kindRegistry,
+        lookupProvenance: async ({ keys }) => {
+          if (keys.length === 0) return [];
+          const names = [...new Set(keys.map((k) => k.name))];
+          const wanted = new Set(keys.map((k) => `${k.kind}::${k.name}`));
+          const rows = await db
+            .select()
+            .from(schema.provenance)
+            .where(inArray(schema.provenance.entityName, names));
+          return rows
+            .filter((row) => wanted.has(`${row.kind}::${row.entityName}`))
+            // Never reveal provenance of an object the caller cannot read.
+            .filter((row) => isProvenanceRowVisible({ visibility, row }))
+            .map((row) => ({
+              kind: row.kind,
+              entityId: row.entityId,
+              entityName: row.entityName,
+              status: row.status,
+              lastSyncHash: row.lastSyncHash,
+              providerId: row.providerId,
+              repository: row.repository,
+              filePath: row.filePath,
+            }));
+        },
+        secretExists: async ({ name }) => {
+          const cached = secretCache.get(name);
+          if (cached !== undefined) return cached;
+          let exists = true;
+          try {
+            await secretResolver.resolveSecret({ name });
+          } catch {
+            exists = false;
+          }
+          secretCache.set(name, exists);
+          return exists;
+        },
+      });
+    },
+  );
+
   // ─── Build Router ────────────────────────────────────────────────────
+
+  /**
+   * A dry run of a provider sync (plan v2): run the provider type's own
+   * `preview` with the same runtime config (and decrypted secrets) a real sync
+   * uses, so an admin sees what a sync would create, update and orphan without
+   * anything being written. The plan is the type's own JSON; a type without a
+   * preview reports `supported: false`.
+   */
+  const previewProviderSync = os.previewProviderSync.handler(async ({ input }) => {
+    const [provider] = await db
+      .select()
+      .from(schema.providers)
+      .where(eq(schema.providers.id, input.providerId));
+    if (!provider) {
+      throw notFound("Provider", { id: input.providerId });
+    }
+    const providerType = providerTypes.get(provider.type);
+    if (!providerType) {
+      return {
+        supported: false,
+        ok: false,
+        plan: null,
+        error: `Provider type "${provider.type}" is not installed.`,
+      };
+    }
+    if (!providerType.preview) {
+      return {
+        supported: false,
+        ok: false,
+        plan: null,
+        error: `${providerType.label} has no preview.`,
+      };
+    }
+
+    let authToken: string | undefined;
+    if (provider.authToken) {
+      try {
+        authToken = decrypt(provider.authToken);
+      } catch {
+        return {
+          supported: true,
+          ok: false,
+          plan: null,
+          error: "The stored access token could not be read. Save it again.",
+        };
+      }
+    }
+    const config = resolveProviderConfig({ type: providerType, config: provider.config });
+    const managed = await db
+      .select({ entityName: schema.provenance.entityName })
+      .from(schema.provenance)
+      .where(eq(schema.provenance.providerId, provider.id));
+
+    try {
+      const plan = await providerType.preview({
+        target: provider.target,
+        pathPattern: provider.pathPattern,
+        ...(authToken === undefined ? {} : { authToken }),
+        ...(provider.baseUrl === null ? {} : { baseUrl: provider.baseUrl }),
+        config,
+        managedEntityNames: managed.map((row) => row.entityName),
+        logger,
+      });
+      return { supported: true, ok: true, plan, error: null };
+    } catch (error) {
+      return {
+        supported: true,
+        ok: false,
+        plan: null,
+        error: extractErrorMessage(error),
+      };
+    }
+  });
+
+  /**
+   * A provider's runtime config with secrets decrypted (service only), for a
+   * provider's own post-sync work (for example the Backstage team sync reading
+   * the catalog). A user-facing preview runs inside GitOps instead.
+   */
+  const getProviderRuntimeConfig = os.getProviderRuntimeConfig.handler(async ({ input }) => {
+    const [provider] = await db
+      .select()
+      .from(schema.providers)
+      .where(eq(schema.providers.id, input.providerId));
+    if (!provider) {
+      throw notFound("Provider", { id: input.providerId });
+    }
+    const providerType = providerTypes.get(provider.type);
+    let authToken: string | null = null;
+    if (provider.authToken) {
+      try {
+        authToken = decrypt(provider.authToken);
+      } catch {
+        authToken = null;
+      }
+    }
+    return {
+      type: provider.type,
+      target: provider.target,
+      pathPattern: provider.pathPattern,
+      baseUrl: provider.baseUrl,
+      config: providerType
+        ? resolveProviderConfig({ type: providerType, config: provider.config })
+        : {},
+      authToken,
+    };
+  });
 
   return os.router({
     getProvenance,
     listProvenance,
+    listSyncedProvenance,
+    listProviderTypes,
     listProviders,
+    previewProviderSync,
+    getProviderRuntimeConfig,
     createProvider,
     updateProvider,
     deleteProvider,
     triggerSync,
     confirmOrphanDeletion,
+    listProvenanceEvents: listProvenanceEventsHandler,
     dismissOrphan,
-    listSecrets,
-    createSecret,
-    rotateSecret,
-    deleteSecret,
     resolveSecret,
-    getSecretUsage,
     listKinds,
+    getKind,
+    getKindVariant,
+    validateManifest: validateManifestHandler,
   });
 };
-
-export type GitOpsRouter = ReturnType<typeof createGitOpsRouter>;

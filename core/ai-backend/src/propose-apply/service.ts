@@ -1,6 +1,7 @@
 import { extractErrorMessage } from "@checkstack/common";
 import type { AuthUser, EventBus, RpcClient } from "@checkstack/backend-api";
-import type { AiFieldDiff } from "@checkstack/ai-common";
+import type { AiFieldDiff, AiPreviewDetail } from "@checkstack/ai-common";
+import { previewDetailsFor } from "./preview-details";
 import type { AiToolResolver } from "../resolver";
 import type { RegisteredAiTool } from "../tool-registry";
 import type { AiToolRegistry } from "../tool-registry";
@@ -44,6 +45,8 @@ export interface ProposeResult {
   payload: unknown;
   /** Optional before -> after diff for an update (shown on the card). */
   diff?: AiFieldDiff[];
+  /** Readable rows of what the proposal does (shown on the card instead of raw JSON). */
+  details: AiPreviewDetail[];
   /** Audit row id (== the rowId inside the token). */
   toolCallId: string;
   /** Hard expiry of the proposal. */
@@ -186,13 +189,13 @@ export function createProposeApplyService({
       rpcClient: RpcClient;
     }): Promise<ProposeResult> {
       const auditPrincipal = auditPrincipalOf(principal);
-      const tool = registry.getTool(toolName);
+      const tool = registry.findTool(toolName);
       if (!tool) {
         throw new ProposeApplyError("not_found", `Unknown tool: ${toolName}`);
       }
       // Authz gate (decision 5) — the same predicate the handler enforces, plus
       // the tool's transport restriction.
-      if (!resolver.isAllowed({ principal, tool, transport })) {
+      if (!(await resolver.isAllowedAsync({ principal, tool, transport }))) {
         throw new ProposeApplyError(
           "forbidden",
           forbiddenMessage({ principal, tool }),
@@ -248,6 +251,11 @@ export function createProposeApplyService({
         summary: preview.summary,
         payload: preview.payload,
         diff: preview.diff,
+        details: await previewDetailsFor({
+          preview,
+          input: tool.input,
+          rpcClient,
+        }),
         toolCallId: row.id,
         expiresAt: row.proposalExpiresAt ?? new Date(),
       };
@@ -338,7 +346,7 @@ export function createProposeApplyService({
         throw new ProposeApplyError("expired", "Proposal token has expired.");
       }
 
-      const tool = registry.getTool(existing.toolName);
+      const tool = registry.findTool(existing.toolName);
       if (!tool) {
         throw new ProposeApplyError(
           "not_found",
@@ -347,7 +355,7 @@ export function createProposeApplyService({
       }
       // Re-check authz at apply time — the principal's rules may have changed
       // since propose (narrowing runs live, §6.3).
-      if (!resolver.isAllowed({ principal, tool })) {
+      if (!(await resolver.isAllowedAsync({ principal, tool }))) {
         throw new ProposeApplyError(
           "forbidden",
           forbiddenMessage({ principal, tool }),

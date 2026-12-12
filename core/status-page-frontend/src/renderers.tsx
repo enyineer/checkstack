@@ -11,14 +11,18 @@ import {
   MarkdownBlock,
   formatPercent,
   StatusPill,
-  pillToneStyles,
+  StatusGlyph,
+  statusKindStyles,
   type MentionResolver,
-  type StatusPillTone,
+  getDisplayIntlZone,
 } from "@checkstack/ui";
+import type { StatusOrNeutral } from "@checkstack/common";
+import { countLabel } from "@checkstack/common";
 import { useSlotExtensions } from "@checkstack/frontend-api";
 import {
   BUILTIN_WIDGET_IDS,
   StatusWidgetRendererSlot,
+  statusWidgetRenderer,
   BannerDtoSchema,
   SystemHealthDtoSchema,
   GroupStatusDtoSchema,
@@ -30,19 +34,30 @@ import {
   LinksDtoSchema,
   ImageDtoSchema,
   type StatusWidgetRendererProps,
+  type BannerDto,
+  type SystemHealthDto,
+  type GroupStatusDto,
+  type UptimeDto,
+  type IncidentsDto,
+  type MaintenanceDto,
+  type TextDto,
+  type HeadingDto,
+  type LinksDto,
+  type ImageDto,
   type PublicStatus,
   type ResolvedBlock,
+  publicStatusToKind,
 } from "@checkstack/status-page-common";
 import {
   mergeWidgetRenderers,
   type WidgetRenderer,
   type WidgetRendererMap,
 } from "./renderer-map";
-import { severityStripeClass, severityTone } from "./utils/severityTone";
+import { severityStatus } from "./utils/severityStatus";
 import {
   maintenanceStatusLabel,
-  maintenanceStatusTone,
-} from "./utils/maintenanceStatusTone";
+  maintenanceStatusKind,
+} from "./utils/maintenanceStatusKind";
 import { formatAt } from "./utils/formatAt";
 import {
   UpdatesTimeline,
@@ -106,8 +121,8 @@ export const STATUS: Record<PublicStatus, StatusMeta> = {
   major_outage: {
     label: "Major outage",
     solid: "bg-status-down",
-    soft: "bg-status-down/10 text-status-down",
-    hero: "bg-status-down/10 text-status-down ring-status-down/20",
+    soft: "bg-status-down/10 text-status-down-text",
+    hero: "bg-status-down/10 text-status-down-text ring-status-down/20",
     Icon: AlertOctagon,
   },
   maintenance: {
@@ -132,21 +147,21 @@ export const STATUS: Record<PublicStatus, StatusMeta> = {
 /**
  * The PUBLIC overall-status pill (operational / degraded / outage). Distinct
  * from the shared `StatusPill`: it is keyed by the public status enum and draws
- * from that enum's own visual tokens, not from the internal tone table.
+ * from that enum's own visual tokens, not from the internal status table.
  */
 const PublicStatusPill: React.FC<{ status: PublicStatus }> = ({ status }) => {
-  const meta = STATUS[status];
+  const kind = publicStatusToKind({ status });
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ${meta.soft}`}
+      className={`inline-flex items-center gap-1.5 text-xs font-medium ${statusKindStyles[kind].text}`}
     >
-      <span className={`size-1.5 rounded-full ${meta.solid}`} />
-      {meta.label}
+      <StatusGlyph status={kind} size={10} />
+      {STATUS[status].label}
     </span>
   );
 };
 
-type RendererProps = StatusWidgetRendererProps;
+type RendererProps<TDto> = StatusWidgetRendererProps<TDto>;
 
 /**
  * Builds a public detail-page href for an incident / maintenance item, or null
@@ -195,7 +210,7 @@ const MaybeLink: React.FC<{
  */
 const BlockLabel: React.FC<{ label?: string }> = ({ label }) =>
   label ? (
-    <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+    <h3 className="mb-2 text-sm font-semibold text-muted-foreground">
       {label}
     </h3>
   ) : null;
@@ -206,10 +221,10 @@ const Section: React.FC<{
   action?: React.ReactNode;
   children: React.ReactNode;
 }> = ({ label, action, children }) => (
-  <section className="overflow-hidden rounded-[var(--d-card-r)] border border-border bg-surface shadow-[0_1px_2px_hsl(var(--foreground)/0.04),0_10px_30px_-14px_hsl(var(--foreground)/0.12)]">
+  <section className="overflow-hidden rounded-lg border border-border bg-surface">
     {(label || action) && (
-      <div className="flex items-center justify-between gap-3 border-b border-border bg-surface-2 px-5 py-3">
-        <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+      <div className="flex items-center justify-between gap-3 border-b border-border bg-surface px-5 py-3">
+        <h3 className="text-sm font-semibold text-muted-foreground">
           {label}
         </h3>
         {action}
@@ -219,22 +234,16 @@ const Section: React.FC<{
   </section>
 );
 
-/** The hero status banner — the most prominent block on the page. */
-const BannerRenderer: React.FC<RendererProps> = ({ data }) => {
-  const parsed = BannerDtoSchema.safeParse(data);
-  if (!parsed.success) return null;
-  const meta = STATUS[parsed.data.status];
+/** The hero status banner: glyph plus word on a plain bordered surface. */
+const BannerRenderer: React.FC<RendererProps<BannerDto>> = ({ data }) => {
+  const kind = publicStatusToKind({ status: data.status });
   return (
-    <div
-      className={`flex items-center gap-4 rounded-2xl px-6 py-5 ring-1 ${meta.hero}`}
-    >
+    <div className="flex items-center gap-4 rounded-lg border border-border bg-surface px-6 py-5">
+      <StatusGlyph status={kind} size={16} />
       <span
-        className={`flex size-11 shrink-0 items-center justify-center rounded-full ${meta.soft}`}
+        className={`text-lg font-semibold sm:text-xl ${statusKindStyles[kind].text}`}
       >
-        <meta.Icon className="size-6" />
-      </span>
-      <span className="text-lg font-semibold sm:text-xl">
-        {parsed.data.title}
+        {data.title}
       </span>
     </div>
   );
@@ -245,15 +254,10 @@ const StatusRow: React.FC<{
   status: PublicStatus;
   uptimePct?: number;
 }> = ({ label, status, uptimePct }) => {
-  const meta = STATUS[status];
   return (
     <div className="-mx-2 flex items-center justify-between gap-3 rounded-md px-2 py-3 transition-colors hover:bg-surface-inset">
       <div className="flex min-w-0 items-center gap-2.5">
-        {/* Status by position + hue before the pill reads its label. */}
-        <span
-          aria-hidden
-          className={`size-2 shrink-0 rounded-full ${meta.solid}`}
-        />
+        <StatusGlyph status={publicStatusToKind({ status })} size={10} />
         <span className="min-w-0 truncate text-sm font-medium text-foreground">
           {label}
         </span>
@@ -276,13 +280,11 @@ const StatusRow: React.FC<{
   );
 };
 
-const SystemHealthRenderer: React.FC<RendererProps> = ({ data, label }) => {
-  const parsed = SystemHealthDtoSchema.safeParse(data);
-  if (!parsed.success) return null;
+const SystemHealthRenderer: React.FC<RendererProps<SystemHealthDto>> = ({ data, label }) => {
   return (
     <Section label={label}>
       <div className="divide-y divide-border/60">
-        {parsed.data.systems.map((s, i) => (
+        {data.systems.map((s, i) => (
           <StatusRow key={i} label={s.label} status={s.status} uptimePct={s.uptimePct} />
         ))}
       </div>
@@ -290,29 +292,22 @@ const SystemHealthRenderer: React.FC<RendererProps> = ({ data, label }) => {
   );
 };
 
-const GroupStatusRenderer: React.FC<RendererProps> = ({ data, label }) => {
-  const parsed = GroupStatusDtoSchema.safeParse(data);
+const GroupStatusRenderer: React.FC<RendererProps<GroupStatusDto>> = ({ data, label }) => {
   // A member is "an issue" (and forces the group open) when it is not
   // operational - a degraded/outage status OR an active maintenance.
   const anyDegraded = useMemo(
-    () =>
-      parsed.success
-        ? parsed.data.systems.some((s) => s.status !== "operational")
-        : false,
-    [parsed],
+    () => data.systems.some((s) => s.status !== "operational"),
+    [data],
   );
   // Collapse only while every member is operational; otherwise stay open. The
   // user can always expand manually via the toggle (accessibility).
-  const startCollapsed = parsed.success
-    ? parsed.data.collapseWhenHealthy && !anyDegraded
-    : false;
+  const startCollapsed = data.collapseWhenHealthy && !anyDegraded;
   const [expanded, setExpanded] = React.useState(!startCollapsed);
-  if (!parsed.success) return null;
-  const collapsible = parsed.data.collapseWhenHealthy && !anyDegraded;
+  const collapsible = data.collapseWhenHealthy && !anyDegraded;
   const showMembers = expanded || !collapsible;
   return (
     <Section
-      label={label ?? parsed.data.label}
+      label={label ?? data.label}
       action={
         <div className="flex items-center gap-2">
           {collapsible && (
@@ -325,19 +320,19 @@ const GroupStatusRenderer: React.FC<RendererProps> = ({ data, label }) => {
               {expanded ? "Hide" : "Show"} systems
             </button>
           )}
-          <PublicStatusPill status={parsed.data.status} />
+          <PublicStatusPill status={data.status} />
         </div>
       }
     >
       {showMembers ? (
         <div className="divide-y divide-border/60">
-          {parsed.data.systems.map((s, i) => (
+          {data.systems.map((s, i) => (
             <StatusRow key={i} label={s.label} status={s.status} />
           ))}
         </div>
       ) : (
         <p className="text-sm text-muted-foreground">
-          All {parsed.data.systems.length} systems operational.
+          All {countLabel({ count: data.systems.length, singular: "system" })} operational.
         </p>
       )}
     </Section>
@@ -345,12 +340,14 @@ const GroupStatusRenderer: React.FC<RendererProps> = ({ data, label }) => {
 };
 
 const shortDate = (iso: string) =>
-  new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  new Date(iso).toLocaleDateString(undefined, {
+    month: "short",
+    day: "numeric",
+    timeZone: getDisplayIntlZone(),
+  });
 
-const UptimeRenderer: React.FC<RendererProps> = ({ data, label }) => {
-  const parsed = UptimeDtoSchema.safeParse(data);
-  if (!parsed.success) return null;
-  const { bars } = parsed.data;
+const UptimeRenderer: React.FC<RendererProps<UptimeDto>> = ({ data, label }) => {
+  const { bars } = data;
   // No buckets => no run history in the window. Show "no data" rather than a
   // misleading "0.00%" (a healthy system with no history is not 0% uptime).
   const hasData = bars.length > 0;
@@ -359,13 +356,13 @@ const UptimeRenderer: React.FC<RendererProps> = ({ data, label }) => {
       ? `${shortDate(bars[0].date)} - ${shortDate(bars.at(-1)?.date ?? bars[0].date)}`
       : "";
   return (
-    <Section label={label ?? parsed.data.label}>
+    <Section label={label ?? data.label}>
       {hasData ? (
         <>
           {/* Hero readout: the single most important figure leads the card. */}
           <div className="mb-4">
             <div className="text-3xl font-bold tabular-nums text-foreground">
-              {formatPercent(parsed.data.uptimePct, {
+              {formatPercent(data.uptimePct, {
                 alreadyPercent: true,
                 fractionDigits: 2,
               })}
@@ -403,20 +400,15 @@ const UptimeRenderer: React.FC<RendererProps> = ({ data, label }) => {
 };
 
 /**
- * Depth card for an ACTIVE incident / maintenance item: layered surface,
- * soft shadow, and a severity-driven left accent stripe so a live event
- * visually announces itself. Mirrors {@link SloObjectiveCard}.
+ * Card for an ACTIVE incident / maintenance item: a flat opaque surface. The
+ * status pill inside (glyph + word) carries the severity or lifecycle; there
+ * is no coloured stripe.
  */
 const ActiveEventCard: React.FC<{
-  stripe: string;
   children: React.ReactNode;
-}> = ({ stripe, children }) => (
-  <article className="relative overflow-hidden rounded-[var(--d-card-r)] border border-border/70 bg-gradient-to-b from-surface-2 to-surface p-[var(--d-pad)] shadow-[0_1px_2px_hsl(var(--foreground)/0.04),0_10px_30px_-14px_hsl(var(--foreground)/0.12)]">
-    <span
-      aria-hidden
-      className={`absolute inset-y-0 left-0 w-1 ${stripe}`}
-    />
-    <div className="pl-2">{children}</div>
+}> = ({ children }) => (
+  <article className="relative overflow-hidden rounded-lg border border-border/70 bg-card p-[var(--d-pad)]">
+    {children}
   </article>
 );
 
@@ -427,14 +419,14 @@ const ActiveEventCard: React.FC<{
 const WidgetUpdatesTimeline: React.FC<{
   updates: PublicUpdate[];
   status: StatusChangePresenter;
-  fallbackTone: StatusPillTone;
-}> = ({ updates, status, fallbackTone }) => {
+  fallbackStatus: StatusOrNeutral;
+}> = ({ updates, status, fallbackStatus }) => {
   const resolveMention = React.useContext(StatusMentionContext);
   return (
     <UpdatesTimeline
       updates={updates}
       status={status}
-      fallbackTone={fallbackTone}
+      fallbackStatus={fallbackStatus}
       className="mt-3"
       {...(resolveMention ? { resolveMention } : {})}
     />
@@ -443,7 +435,7 @@ const WidgetUpdatesTimeline: React.FC<{
 
 /** Section divider label for the "recently resolved / past" subsection. */
 const PastHeader: React.FC<{ children: React.ReactNode }> = ({ children }) => (
-  <p className="border-t border-border pt-4 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+  <p className="border-t border-border pt-4 text-sm font-semibold text-muted-foreground">
     {children}
   </p>
 );
@@ -459,7 +451,7 @@ const PastRow: React.FC<{ title: string; at?: string; href?: string }> = ({
       <CheckCircle2 className="size-4 shrink-0 text-status-ok" />
       <MaybeLink
         href={href}
-        className="truncate text-muted-foreground hover:text-primary hover:underline"
+        className="truncate text-muted-foreground hover:text-link hover:underline"
       >
         <span className="truncate text-muted-foreground">{title}</span>
       </MaybeLink>
@@ -472,12 +464,10 @@ const PastRow: React.FC<{ title: string; at?: string; href?: string }> = ({
   </div>
 );
 
-const IncidentsRenderer: React.FC<RendererProps> = ({ data, label }) => {
-  const parsed = IncidentsDtoSchema.safeParse(data);
+const IncidentsRenderer: React.FC<RendererProps<IncidentsDto>> = ({ data, label }) => {
   const buildHref = React.useContext(StatusDetailLinkContext);
-  if (!parsed.success) return null;
-  const active = parsed.data.incidents.filter((i) => i.status !== "resolved");
-  const past = parsed.data.incidents.filter((i) => i.status === "resolved");
+  const active = data.incidents.filter((i) => i.status !== "resolved");
+  const past = data.incidents.filter((i) => i.status === "resolved");
   const hrefFor = (id: string) =>
     buildHref ? buildHref({ kind: "incident", id }) : undefined;
   return (
@@ -490,27 +480,24 @@ const IncidentsRenderer: React.FC<RendererProps> = ({ data, label }) => {
           </p>
         ) : (
           active.map((inc) => (
-            <ActiveEventCard
-              key={inc.id}
-              stripe={severityStripeClass(inc.severity)}
-            >
+            <ActiveEventCard key={inc.id}>
               <div className="flex flex-wrap items-center gap-2">
                 <MaybeLink
                   href={hrefFor(inc.id)}
-                  className="font-semibold hover:text-primary hover:underline"
+                  className="font-semibold hover:text-link hover:underline"
                 >
                   <h4 className="font-semibold">{inc.title}</h4>
                 </MaybeLink>
                 {/* Severity carries the hue; the lifecycle is neutral - one
-                    coloured dimension per row (see `status-tone.ts`). */}
+                    coloured dimension per row (see `StatusPill`). */}
                 <StatusPill
-                  tone={severityTone(inc.severity)}
+                  status={severityStatus(inc.severity)}
                   size="sm"
                   className="capitalize"
                 >
-                  {inc.severity}
+                  {inc.severityLabel ?? inc.severity}
                 </StatusPill>
-                <StatusPill tone="neutral" size="sm" className="capitalize">
+                <StatusPill status="neutral" size="sm" className="capitalize">
                   {inc.status}
                 </StatusPill>
               </div>
@@ -522,7 +509,7 @@ const IncidentsRenderer: React.FC<RendererProps> = ({ data, label }) => {
               <WidgetUpdatesTimeline
                 updates={inc.updates}
                 status={INCIDENT_STATUS_PRESENTER}
-                fallbackTone={severityTone(inc.severity)}
+                fallbackStatus={severityStatus(inc.severity)}
               />
             </ActiveEventCard>
           ))
@@ -545,26 +532,10 @@ const IncidentsRenderer: React.FC<RendererProps> = ({ data, label }) => {
   );
 };
 
-/**
- * An active maintenance card, striped in its own lifecycle hue. Wraps
- * {@link ActiveEventCard} purely so the stripe cannot drift from the pill
- * beside it - both read from `maintenanceStatusTone`.
- */
-const MaintenanceEventCard: React.FC<{
-  status: string;
-  children: React.ReactNode;
-}> = ({ status, children }) => (
-  <ActiveEventCard stripe={pillToneStyles[maintenanceStatusTone(status)].accent}>
-    {children}
-  </ActiveEventCard>
-);
-
-const MaintenanceRenderer: React.FC<RendererProps> = ({ data, label }) => {
-  const parsed = MaintenanceDtoSchema.safeParse(data);
+const MaintenanceRenderer: React.FC<RendererProps<MaintenanceDto>> = ({ data, label }) => {
   const buildHref = React.useContext(StatusDetailLinkContext);
-  if (!parsed.success) return null;
-  const active = parsed.data.maintenances.filter((m) => m.status !== "completed");
-  const past = parsed.data.maintenances.filter((m) => m.status === "completed");
+  const active = data.maintenances.filter((m) => m.status !== "completed");
+  const past = data.maintenances.filter((m) => m.status === "completed");
   const hrefFor = (id: string) =>
     buildHref ? buildHref({ kind: "maintenance", id }) : undefined;
   return (
@@ -577,20 +548,20 @@ const MaintenanceRenderer: React.FC<RendererProps> = ({ data, label }) => {
           </p>
         ) : (
           active.map((m) => (
-            <MaintenanceEventCard key={m.id} status={m.status}>
+            <ActiveEventCard key={m.id}>
               <div className="flex flex-wrap items-center gap-2">
                 <Wrench
-                  className={`size-4 ${pillToneStyles[maintenanceStatusTone(m.status)].text}`}
+                  className={`size-4 ${statusKindStyles[maintenanceStatusKind(m.status)].text}`}
                 />
                 <MaybeLink
                   href={hrefFor(m.id)}
-                  className="font-semibold hover:text-primary hover:underline"
+                  className="font-semibold hover:text-link hover:underline"
                 >
                   <h4 className="font-semibold">{m.title}</h4>
                 </MaybeLink>
                 {/* Maintenance carries no severity, so its LIFECYCLE gets the
-                    hue - one coloured dimension per row (`status-tone.ts`). */}
-                <StatusPill tone={maintenanceStatusTone(m.status)} size="sm">
+                    hue - one coloured dimension per row (see `StatusPill`). */}
+                <StatusPill status={maintenanceStatusKind(m.status)} size="sm">
                   {maintenanceStatusLabel(m.status)}
                 </StatusPill>
               </div>
@@ -605,9 +576,9 @@ const MaintenanceRenderer: React.FC<RendererProps> = ({ data, label }) => {
               <WidgetUpdatesTimeline
                 updates={m.updates}
                 status={MAINTENANCE_STATUS_PRESENTER}
-                fallbackTone={maintenanceStatusTone(m.status)}
+                fallbackStatus={maintenanceStatusKind(m.status)}
               />
-            </MaintenanceEventCard>
+            </ActiveEventCard>
           ))
         )}
         {past.length > 0 && (
@@ -628,57 +599,54 @@ const MaintenanceRenderer: React.FC<RendererProps> = ({ data, label }) => {
   );
 };
 
-const TextRenderer: React.FC<RendererProps> = ({ data, label }) => {
+const TextRenderer: React.FC<RendererProps<TextDto>> = ({ data, label }) => {
   // A Text block is operator-authored markdown, so it can carry `#` mentions
   // just like an update can - and they resolve under the same page-scoped rule.
   const resolveMention = React.useContext(StatusMentionContext);
-  const parsed = TextDtoSchema.safeParse(data);
-  if (!parsed.success || !parsed.data.markdown.trim()) return null;
+  if (!data.markdown.trim()) return null;
   return (
     <div>
       <BlockLabel label={label} />
       <div className="text-sm leading-relaxed text-muted-foreground">
         <MarkdownBlock {...(resolveMention ? { resolveMention } : {})}>
-          {parsed.data.markdown}
+          {data.markdown}
         </MarkdownBlock>
       </div>
     </div>
   );
 };
 
-const HeadingRenderer: React.FC<RendererProps> = ({ data, label }) => {
-  const parsed = HeadingDtoSchema.safeParse(data);
-  if (!parsed.success || !parsed.data.text) return null;
+const HeadingRenderer: React.FC<RendererProps<HeadingDto>> = ({ data, label }) => {
+  if (!data.text) return null;
   const size =
-    parsed.data.level === 1
+    data.level === 1
       ? "text-2xl"
-      : parsed.data.level === 2
+      : data.level === 2
         ? "text-xl"
         : "text-lg";
   return (
     <div>
       <BlockLabel label={label} />
       <h2 className={`pt-2 font-semibold tracking-tight ${size}`}>
-        {parsed.data.text}
+        {data.text}
       </h2>
     </div>
   );
 };
 
-const LinksRenderer: React.FC<RendererProps> = ({ data, label }) => {
-  const parsed = LinksDtoSchema.safeParse(data);
-  if (!parsed.success || parsed.data.links.length === 0) return null;
+const LinksRenderer: React.FC<RendererProps<LinksDto>> = ({ data, label }) => {
+  if (data.links.length === 0) return null;
   return (
     <div>
       <BlockLabel label={label} />
       <div className="flex flex-wrap gap-x-5 gap-y-2">
-        {parsed.data.links.map((l, i) => (
+        {data.links.map((l, i) => (
           <a
             key={i}
             href={l.url}
             target="_blank"
             rel="noopener noreferrer"
-            className="text-sm font-medium text-primary hover:underline"
+            className="text-sm font-medium text-link hover:underline"
           >
             {l.label}
           </a>
@@ -688,17 +656,15 @@ const LinksRenderer: React.FC<RendererProps> = ({ data, label }) => {
   );
 };
 
-const ImageRenderer: React.FC<RendererProps> = ({ data, label }) => {
-  const parsed = ImageDtoSchema.safeParse(data);
-  if (!parsed.success) return null;
+const ImageRenderer: React.FC<RendererProps<ImageDto>> = ({ data, label }) => {
   return (
     <div>
       <BlockLabel label={label} />
       <img
-        src={parsed.data.url}
-        alt={parsed.data.alt ?? ""}
+        src={data.url}
+        alt={data.alt ?? ""}
         style={
-          parsed.data.maxHeight ? { maxHeight: parsed.data.maxHeight } : undefined
+          data.maxHeight ? { maxHeight: data.maxHeight } : undefined
         }
         className="object-contain"
       />
@@ -706,22 +672,52 @@ const ImageRenderer: React.FC<RendererProps> = ({ data, label }) => {
   );
 };
 
-const DividerRenderer: React.FC<RendererProps> = () => (
+const DividerRenderer: React.FC<RendererProps<unknown>> = () => (
   <hr className="border-border" />
 );
 
 /** The renderers status-page ships itself, keyed by widget-type id. */
 export const BUILTIN_WIDGET_RENDERERS: Record<string, WidgetRenderer> = {
-  [BUILTIN_WIDGET_IDS.banner]: BannerRenderer,
-  [BUILTIN_WIDGET_IDS.systemHealth]: SystemHealthRenderer,
-  [BUILTIN_WIDGET_IDS.groupStatus]: GroupStatusRenderer,
-  [BUILTIN_WIDGET_IDS.uptime]: UptimeRenderer,
-  [BUILTIN_WIDGET_IDS.incidents]: IncidentsRenderer,
-  [BUILTIN_WIDGET_IDS.maintenance]: MaintenanceRenderer,
-  [BUILTIN_WIDGET_IDS.text]: TextRenderer,
-  [BUILTIN_WIDGET_IDS.heading]: HeadingRenderer,
-  [BUILTIN_WIDGET_IDS.links]: LinksRenderer,
-  [BUILTIN_WIDGET_IDS.image]: ImageRenderer,
+  [BUILTIN_WIDGET_IDS.banner]: statusWidgetRenderer({
+    dtoSchema: BannerDtoSchema,
+    component: BannerRenderer,
+  }),
+  [BUILTIN_WIDGET_IDS.systemHealth]: statusWidgetRenderer({
+    dtoSchema: SystemHealthDtoSchema,
+    component: SystemHealthRenderer,
+  }),
+  [BUILTIN_WIDGET_IDS.groupStatus]: statusWidgetRenderer({
+    dtoSchema: GroupStatusDtoSchema,
+    component: GroupStatusRenderer,
+  }),
+  [BUILTIN_WIDGET_IDS.uptime]: statusWidgetRenderer({
+    dtoSchema: UptimeDtoSchema,
+    component: UptimeRenderer,
+  }),
+  [BUILTIN_WIDGET_IDS.incidents]: statusWidgetRenderer({
+    dtoSchema: IncidentsDtoSchema,
+    component: IncidentsRenderer,
+  }),
+  [BUILTIN_WIDGET_IDS.maintenance]: statusWidgetRenderer({
+    dtoSchema: MaintenanceDtoSchema,
+    component: MaintenanceRenderer,
+  }),
+  [BUILTIN_WIDGET_IDS.text]: statusWidgetRenderer({
+    dtoSchema: TextDtoSchema,
+    component: TextRenderer,
+  }),
+  [BUILTIN_WIDGET_IDS.heading]: statusWidgetRenderer({
+    dtoSchema: HeadingDtoSchema,
+    component: HeadingRenderer,
+  }),
+  [BUILTIN_WIDGET_IDS.links]: statusWidgetRenderer({
+    dtoSchema: LinksDtoSchema,
+    component: LinksRenderer,
+  }),
+  [BUILTIN_WIDGET_IDS.image]: statusWidgetRenderer({
+    dtoSchema: ImageDtoSchema,
+    component: ImageRenderer,
+  }),
   [BUILTIN_WIDGET_IDS.divider]: DividerRenderer,
 };
 

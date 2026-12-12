@@ -1,6 +1,8 @@
 import {
   AccessRule,
   ClientDefinition,
+  Gate,
+  GatePrincipal,
   InferClient,
   ProcedureWithMeta,
   ResourceType,
@@ -80,21 +82,23 @@ export interface AccessApi {
     procedure: ProcedureWithMeta,
   ): { loading: boolean; allowed: boolean };
   /**
-   * Route/nav guard gate. Resolves visibility for a route that may declare an
-   * `accessRule` and/or a `manageCapability`: allowed when the global rule is
-   * satisfied OR (when a capability is declared) the user can create/manage the
-   * type or its parent via a team. Unlike composing `useAccess` /
-   * `useCanAccessType` conditionally, this calls a CONSTANT set of hooks
-   * regardless of which fields are present, so it is safe to call from a guard
-   * component that is reused across route changes (React's rules of hooks).
+   * Evaluate a {@link Gate} for the current caller: the ONE verdict behind the
+   * route guard, the sidebar, the settings shell and the command palette. A
+   * gate is data (`{ procedure }`, `{ anyRule }`, `{ signedIn }`, ...), so the
+   * hook calls a CONSTANT set of hooks whatever the gate is: it is safe in a
+   * guard component reused across route changes (rules of hooks).
+   *
+   * Gates only ever add ways in (no negation), so a gate already satisfied by
+   * the facts loaded so far is reported `allowed` without waiting for the rest.
    */
-  useRouteAccess(params: {
-    accessRule?: AccessRule;
-    manageCapability?: {
-      objectType: ResourceType;
-      parentType?: ResourceType;
-    };
-  }): { loading: boolean; allowed: boolean };
+  useGateAccess(gate: Gate): { loading: boolean; allowed: boolean };
+  /**
+   * The caller facts every {@link Gate} is evaluated against (signed in, granted
+   * rules, team membership, team-grant types), loaded once and shared. Use it
+   * to evaluate MANY gates at once (sidebar, palette, settings landing) with
+   * `evaluateGate`; for one gate prefer `useGateAccess`.
+   */
+  useGatePrincipal(): { loading: boolean; principal: GatePrincipal };
   /**
    * Per-resource access gate. Given a list of resource ids, resolves which the
    * current user may act on at `action` level, considering BOTH the global
@@ -121,7 +125,7 @@ export interface AccessApi {
     accessRule: AccessRule;
     objectType: ResourceType;
     resourceIds: string[];
-    action?: "read" | "manage";
+    action?: "read" | "operate" | "manage";
   }): {
     loading: boolean;
     /** True when the user has the global rule (every id is accessible). */
@@ -153,8 +157,8 @@ export interface AccessApi {
    * and, for per-instance modes, the input about to be sent. The hook reads the
    * declared mode and dispatches: `global` → `useAccess`, `idParam` →
    * per-instance grant on the resolved id, `create` → create capability,
-   * `typeScoped` → global-or-any-team-grant, `listKey`/`recordKey`/`bulkManage`
-   * → open (server post-filters). `parentScope` (a for-parent read/write) is
+   * `type-scoped` → global-or-any-team-grant, `listFilter`/`record`/`bulk`
+   * → open (server post-filters). `parent` (a for-parent read/write) is
    * normalized to an `idParam`/`open` gate on the parent type + a reconstructed
    * parent rule. Because the mode is derived, a call site can no longer gate on
    * the wrong thing - the drift class the "global-only team-grant" audit
@@ -176,6 +180,34 @@ export interface AccessApi {
   useProcedureAccess(
     procedure: ProcedureWithMeta,
     input?: unknown,
+  ): {
+    loading: boolean;
+    allowed: boolean;
+    /**
+     * The caller holds the procedure's rule globally (or it has none), so a
+     * filtered list returns everything. `false`: allowed through a team grant
+     * only, so an empty list means "nothing you can see". Omitted = `true`.
+     */
+    viaGlobalRule?: boolean;
+  };
+  /**
+   * "Is this feature relevant to me?": may the user USE the surface a procedure
+   * belongs to on at least ONE object, at the procedure's own level? Derived
+   * from the contract like `useProcedureAccess`, and it always includes the team
+   * path: the global rule, OR a team grant (viewer / responder / editor / owner,
+   * including types that follow a system) on any object of the type, OR - for a
+   * create procedure - the create capability (a team `creator` grant or a role on
+   * a parent). Use it for onboarding and discovery (the welcome tour, "new for
+   * you"), never to authorize a call: for a specific input use
+   * `useProcedureAccess`.
+   *
+   * @example
+   * ```tsx
+   * const { allowed } = accessApi.useUsableAccess(IncidentApi.contract.listIncidents);
+   * ```
+   */
+  useUsableAccess(
+    procedure: ProcedureWithMeta,
   ): { loading: boolean; allowed: boolean };
 }
 

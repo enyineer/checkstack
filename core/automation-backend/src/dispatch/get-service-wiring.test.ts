@@ -1,3 +1,4 @@
+import { defineAction, defineArtifactType, type DefinedActionOf } from "../action-types";
 import { describe, expect, it } from "bun:test";
 import { z } from "zod";
 import { Versioned, createServiceRef } from "@checkstack/backend-api";
@@ -11,7 +12,7 @@ import { connectionStoreRef } from "@checkstack/integration-backend";
 import { AutomationDefinitionSchema } from "@checkstack/automation-common";
 import { createActionRegistry } from "../action-registry";
 import { createArtifactTypeRegistry } from "../artifact-type-registry";
-import type { ActionDefinition, ArtifactTypeDefinition } from "../action-types";
+import type { ArtifactTypeDefinition } from "../action-types";
 import { dispatchTrigger } from "./engine";
 import { makeDispatchDeps, testPlugin } from "./test-fixtures";
 import { createRunSecretRegistry } from "./run-secret-registry";
@@ -74,7 +75,7 @@ function automation(actions: unknown[]): LoadedAutomation {
  * (a) resolution succeeded and (b) the credential is masked in step output.
  */
 function makeProviderAction(opts?: { storeRefId?: string }): {
-  definition: ActionDefinition<{ connectionId: string }, { token: string }>;
+  definition: DefinedActionOf<{ connectionId: string }, { token: string }>;
   artifactType: ArtifactTypeDefinition<{ token: string }>;
   resolved: string[];
 } {
@@ -83,19 +84,20 @@ function makeProviderAction(opts?: { storeRefId?: string }): {
   // Ref typed to the minimal shape the action uses; same id as the real
   // `connectionStoreRef` so the run-secret masking interceptor matches.
   const storeRef = createServiceRef<FakeConnectionStore>(storeRefId);
+  const artifactType = defineArtifactType({
+    id: "issue",
+    label: "Issue (fake provider)",
+    schema: z.object({ token: z.string() }),
+  });
   return {
-    artifactType: {
-      id: "issue",
-      displayName: "Issue (fake provider)",
-      schema: z.object({ token: z.string() }),
-    },
-    definition: {
+    artifactType,
+    definition: defineAction({
       id: "create_issue",
-      displayName: "Create Issue (fake provider)",
-      produces: "issue",
+      label: "Create Issue (fake provider)",
+      produces: artifactType,
       config: new Versioned({
         version: 1,
-        schema: z.object({ connectionId: z.string() }),
+        schema: z.object({ connectionId: z.string().max(200).describe("Connection") }),
       }),
       execute: async ({ config, getService }) => {
         const store = await getService(storeRef);
@@ -106,7 +108,7 @@ function makeProviderAction(opts?: { storeRefId?: string }): {
         resolved.push(token);
         return { success: true, artifact: { token } };
       },
-    },
+    }),
     resolved,
   };
 }
@@ -130,7 +132,7 @@ describe("dispatch getService wiring (cross-plugin resolution)", () => {
     const artifactTypes = createArtifactTypeRegistry();
     const provider = makeProviderAction();
     actions.register(
-      provider.definition as ActionDefinition<unknown, unknown>,
+      provider.definition,
       testPlugin,
     );
     artifactTypes.register(
@@ -180,7 +182,7 @@ describe("dispatch getService wiring (cross-plugin resolution)", () => {
     const artifactTypes = createArtifactTypeRegistry();
     const provider = makeProviderAction();
     actions.register(
-      provider.definition as ActionDefinition<unknown, unknown>,
+      provider.definition,
       testPlugin,
     );
     artifactTypes.register(
@@ -236,7 +238,7 @@ describe("dispatch getService wiring (cross-plugin resolution)", () => {
     const artifactTypes = createArtifactTypeRegistry();
     const provider = makeProviderAction();
     actions.register(
-      provider.definition as ActionDefinition<unknown, unknown>,
+      provider.definition,
       testPlugin,
     );
     artifactTypes.register(

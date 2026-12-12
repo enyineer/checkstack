@@ -1,6 +1,7 @@
 import { describe, it, expect } from "bun:test";
 import { z } from "zod";
 import type { SafeDatabase } from "@checkstack/backend-api";
+import type { CollectorResultContractDto } from "@checkstack/common";
 import {
   HealthCheckStrategyDtoSchema,
   CollectorDtoSchema,
@@ -40,7 +41,7 @@ describe("LogStreamHealthStrategy DTO conformance", () => {
     // chart-meta-aware serializer.
     const dto = {
       id: `logstream.${strategy.id}`,
-      displayName: strategy.displayName,
+      displayName: strategy.label,
       description: strategy.description,
       category: strategy.category,
       setupInstructions: strategy.setupInstructions,
@@ -75,12 +76,13 @@ describe("logstream collector DTO conformance (getCollectors shape)", () => {
   // still exercising every collector's real schemas.
   interface CollectorDtoParts {
     id: string;
-    displayName: string;
+    label: string;
     description: string;
     allowMultiple?: boolean;
     config: { schema: z.ZodType };
     result: { schema: z.ZodType };
     aggregatedResult: { schema: z.ZodType };
+    resultContract: { toDto(): CollectorResultContractDto };
   }
 
   const collectors: CollectorDtoParts[] = [
@@ -93,7 +95,7 @@ describe("logstream collector DTO conformance (getCollectors shape)", () => {
     it(`${collector.id} assembles into a valid CollectorDto`, () => {
       const dto = {
         id: `logstream.${collector.id}`,
-        displayName: collector.displayName,
+        displayName: collector.label,
         description: collector.description,
         configSchema: z.toJSONSchema(collector.config.schema) as Record<
           string,
@@ -107,6 +109,7 @@ describe("logstream collector DTO conformance (getCollectors shape)", () => {
           collector.aggregatedResult.schema,
         ) as Record<string, unknown>,
         allowMultiple: Boolean(collector.allowMultiple),
+        result: collector.resultContract.toDto(),
       };
       expect(() => CollectorDtoSchema.parse(dto)).not.toThrow();
     });

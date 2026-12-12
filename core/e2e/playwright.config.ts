@@ -4,6 +4,7 @@ import {
   ADMIN_STORAGE_STATE,
   MEMBER_STORAGE_STATE,
 } from "./tests/support/auth";
+import { UPDATES_STUB_URL } from "./tests/support/updates-stub";
 
 /**
  * App-wide end-to-end tests (authenticated), BOOT-ONCE model.
@@ -38,8 +39,22 @@ import {
  * Lower-level entrypoints (Postgres + build already provided):
  *  - `bun run test:e2e:file` (`playwright test`) - run a single spec.
  */
+/**
+ * The e2e backend's port: 3100 unless `CHECKSTACK_E2E_PORT` says otherwise, so
+ * a second instance (another worktree, a parallel run) can run the suite next
+ * to one already on 3100. `start-e2e-server.ts` reads the same variable.
+ */
+const E2E_PORT = process.env.CHECKSTACK_E2E_PORT ?? "3100";
+
+/**
+ * Point the update check at the spec's local stub (see
+ * `tests/support/updates-stub.ts`) so no e2e run ever reaches GitHub. Set here,
+ * before the webServer spawns, so the backend inherits it.
+ */
+process.env.CHECKSTACK_UPDATE_CHECK_URL = UPDATES_STUB_URL;
+
 export default createPlaywrightConfig({
-  baseURL: "http://localhost:3100",
+  baseURL: `http://localhost:${E2E_PORT}`,
   testDir: "./tests",
   overrides: {
     /**
@@ -95,7 +110,7 @@ export default createPlaywrightConfig({
         // empty-state phase has finished.
         name: "chromium",
         testIgnore: [
-          /.*\.setup\.ts$/,
+          /\.setup\.ts$/,
           /permissions\.spec\.ts$/,
           /\.empty\.spec\.ts$/,
         ],
@@ -119,7 +134,7 @@ export default createPlaywrightConfig({
     webServer: {
       command: "bun --env-file=.env core/e2e/scripts/start-e2e-server.ts",
       cwd: "../../",
-      url: "http://localhost:3100/.checkstack/ready",
+      url: `http://localhost:${E2E_PORT}/.checkstack/ready`,
       timeout: 180_000,
       reuseExistingServer: false,
     },

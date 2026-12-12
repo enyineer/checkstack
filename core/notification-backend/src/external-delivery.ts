@@ -1,0 +1,669 @@
+import { extractErrorMessage, resolveRoute } from "@checkstack/common";
+import {
+  type Logger,
+  type NotificationDeliveryResult,
+  type NotificationDigest,
+  type NotificationDigestReason,
+  type NotificationPayload,
+  type ErasedNotificationSendContext,
+  type NotificationStrategyRegistry,
+  type RegisteredNotificationStrategy,
+  type RpcClient,
+  type SafeDatabase,
+} from "@checkstack/backend-api";
+import { AuthApi } from "@checkstack/auth-common";
+import { notificationRoutes } from "@checkstack/notification-common";
+import type * as schema from "./schema";
+import type { AcknowledgeActionRegistry } from "./acknowledge-actions";
+import {
+  dispatchWithAttempt,
+  type DispatchAttemptHookSink,
+} from "./delivery-attempts";
+import { decideDelivery, type HeldBy } from "./delivery-schedule";
+import {
+  channelPrefsFor,
+  scheduleForUser,
+  type DigestStore,
+  type HeldItem,
+  type ScheduleStore,
+  type ThreadRoot,
+  type ThreadStore,
+  type UserSchedule,
+} from "./delivery-stores";
+import {
+  INTERACTION_ACTION_TTL_MS,
+  type InteractionStore,
+} from "./interaction-stores";
+import { buildDigestPlainPayload, DIGEST_MAX_ITEMS } from "./rich-digest";
+import { resolveContact } from "./resolve-contact";
+import { resolveStrategyUserConfig } from "./resolve-user-config";
+import type { StrategyService } from "./strategy-service";
+import { HeldNotificationPayloadSchema } from "./held-payload";
+
+/** The RECIPIENT-INDEPENDENT config of one strategy, resolved once per fan-out. */
+export interface PreparedStrategyConfig {
+  strategyConfig: unknown;
+  layoutConfig: unknown;
+}
+
+export interface FanOutThread {
+  /** The notification `collapseKey` the thread is keyed on. */
+  key: string;
+  event: "start" | "update" | "resolve";
+}
+
+export interface FanOutAcknowledge {
+  actionId: string;
+  params: Record<string, unknown>;
+}
+
+/** Everything a fan-out needs per recipient, loaded in a few set-based queries. */
+export interface FanOutContext {
+  schedules: Map<string, UserSchedule>;
+  /** userId -> strategyQualifiedId -> stored thread root. */
+  roots: Map<string, Map<string, ThreadRoot>>;
+  thread?: FanOutThread;
+  /** strategyQualifiedId -> userId -> button handle. */
+  ackHandles: Map<string, Map<string, string>>;
+  ackLabel?: string;
+  /** strategyQualifiedId -> userId -> contact, for personal (identity) channels. */
+  identityContacts: Map<string, Map<string, string>>;
+}
+
+/** Resolves proven personal addresses (the identity service's `contactsFor`). */
+export type IdentityContactResolver = (args: {
+  strategy: RegisteredNotificationStrategy;
+  userIds: string[];
+}) => Promise<Map<string, string>>;
+
+export interface ExternalDeliveryDeps {
+  database: SafeDatabase<typeof schema>;
+  logger: Logger;
+  strategyRegistry: NotificationStrategyRegistry;
+  strategyService: StrategyService;
+  rpcApi: RpcClient;
+  schedule: ScheduleStore;
+  digests: DigestStore;
+  threads: ThreadStore;
+  interactions: InteractionStore;
+  acknowledgeActions: AcknowledgeActionRegistry;
+  getDispatchHookSink: () => DispatchAttemptHookSink | undefined;
+  /** Public base URL (absolute links), when configured. */
+  getBaseUrl: () => string | undefined;
+  /** Personal channel addresses; without it identity channels reach nobody. */
+  identityContacts?: IdentityContactResolver;
+  now?: () => Date;
+}
+
+type RichExtras = Pick<
+  NotificationPayload,
+  "source" | "fields" | "imageUrl" | "timestamp"
+>;
+
+const IMPORTANCE_RANK = { info: 0, warning: 1, critical: 2 } as const;
+
+function maxImportance({
+  items,
+}: {
+  items: Array<{ importance: "info" | "warning" | "critical" }>;
+}): "info" | "warning" | "critical" {
+  let best: "info" | "warning" | "critical" = "info";
+  for (const item of items) {
+    if (IMPORTANCE_RANK[item.importance] > IMPORTANCE_RANK[best]) {
+      best = item.importance;
+    }
+  }
+  return best;
+}
+
+function digestReason({ items }: { items: HeldItem[] }): NotificationDigestReason {
+  const heldBy = new Set<HeldBy>(items.map((i) => i.heldBy));
+  if (heldBy.has("daily")) return "daily";
+  if (heldBy.has("hourly")) return "hourly";
+  return "quiet-hours-ended";
+}
+
+/** Outcome of delivering one (user, channel) digest, for the flush loop. */
+export type DigestDeliveryOutcome =
+  | { outcome: "delivered" }
+  | { outcome: "dropped"; reason: string }
+  | { outcome: "failed"; error: string };
+
+/**
+ * The external-channel delivery orchestration of `notifyFollowers`:
+ * schedule (quiet hours / digest hold), thread replies and interactive buttons,
+ * then the actual `strategy.send`. One instance per backend; all state is in
+ * Postgres through the injected stores, so every pod decides the same way.
+ */
+export function createExternalDelivery(deps: ExternalDeliveryDeps) {
+  const {
+    database,
+    logger,
+    strategyRegistry,
+    strategyService,
+    rpcApi,
+    schedule,
+    digests,
+    threads,
+    interactions,
+    acknowledgeActions,
+    getDispatchHookSink,
+    getBaseUrl,
+    identityContacts,
+  } = deps;
+
+  /**
+   * The contact of one user on one channel: the proven personal identity for
+   * `identity` channels (from the batch-loaded map when there is one),
+   * otherwise the stored contact settings.
+   */
+  const contactFor = async ({
+    strategy,
+    userId,
+    userEmail,
+    userPreference,
+    loaded,
+  }: {
+    strategy: RegisteredNotificationStrategy;
+    userId: string;
+    userEmail: string | undefined;
+    userPreference: Parameters<typeof resolveContact>[0]["userPreference"];
+    loaded?: Map<string, Map<string, string>>;
+  }): Promise<string | undefined> => {
+    if (strategy.contactResolution.type !== "identity") {
+      return resolveContact({ strategy, userEmail, userPreference });
+    }
+    const batch = loaded?.get(strategy.qualifiedId);
+    if (batch) return batch.get(userId);
+    if (!identityContacts) return undefined;
+    const contacts = await identityContacts({ strategy, userIds: [userId] });
+    return contacts.get(userId);
+  };
+  const clock = deps.now ?? (() => new Date());
+
+  /**
+   * Load the per-recipient inputs of one fan-out in set-based queries: every
+   * recipient's schedule (2 queries), the thread roots (1 query when threaded)
+   * and one batched insert of button handles per interactive strategy.
+   */
+  const prepareFanOut = async ({
+    recipients,
+    notificationIds,
+    preparedConfigs,
+    thread,
+    acknowledge,
+  }: {
+    recipients: string[];
+    notificationIds: Map<string, string>;
+    preparedConfigs: Map<string, PreparedStrategyConfig>;
+    thread?: FanOutThread;
+    acknowledge?: FanOutAcknowledge;
+  }): Promise<FanOutContext> => {
+    const context: FanOutContext = {
+      schedules: new Map(),
+      roots: new Map(),
+      thread,
+      ackHandles: new Map(),
+      identityContacts: new Map(),
+    };
+
+    // Personal channels: one query per channel for every recipient's address.
+    if (identityContacts) {
+      for (const strategyQualifiedId of preparedConfigs.keys()) {
+        const strategy = strategyRegistry.getStrategy(strategyQualifiedId);
+        if (strategy?.contactResolution.type !== "identity") continue;
+        try {
+          context.identityContacts.set(
+            strategyQualifiedId,
+            await identityContacts({ strategy, userIds: recipients }),
+          );
+        } catch (error) {
+          // Leave it unloaded: contactFor falls back to a per-user lookup.
+          logger.error(
+            `[external-delivery] Could not load ${strategyQualifiedId} addresses: ${extractErrorMessage(error)}`,
+          );
+        }
+      }
+    }
+    try {
+      context.schedules = await schedule.loadForUsers({ userIds: recipients });
+    } catch (error) {
+      // Without schedules every channel is `instant`: deliver rather than
+      // drop a notification because a preference read failed.
+      logger.error(
+        `[external-delivery] Could not load delivery schedules (delivering instantly): ${extractErrorMessage(error)}`,
+      );
+    }
+
+    if (thread) {
+      try {
+        context.roots = await threads.loadRoots({
+          threadKey: thread.key,
+          userIds: recipients,
+        });
+      } catch (error) {
+        // Threading is an enhancement: without roots every message is a root.
+        logger.error(
+          `[external-delivery] Could not load thread roots for ${thread.key}: ${extractErrorMessage(error)}`,
+        );
+      }
+    }
+
+    if (acknowledge && thread?.event !== "resolve") {
+      const action = acknowledgeActions.get(acknowledge.actionId);
+      const parsed = action?.paramsSchema.safeParse(acknowledge.params);
+      if (!action || !parsed?.success) {
+        logger.warn(
+          `[external-delivery] Ignoring acknowledge button: ${action ? "invalid params" : `unknown action ${acknowledge.actionId}`}`,
+        );
+      } else {
+        context.ackLabel = action.label;
+        const expiresAt = new Date(
+          clock().getTime() + INTERACTION_ACTION_TTL_MS,
+        );
+        for (const [strategyQualifiedId, prepared] of preparedConfigs) {
+          const strategy = strategyRegistry.getStrategy(strategyQualifiedId);
+          if (
+            !strategy?.interactions?.isEnabled({
+              strategyConfig: prepared.strategyConfig,
+            })
+          ) {
+            continue;
+          }
+          try {
+            const handles = await interactions.createActions({
+              actionId: acknowledge.actionId,
+              params: parsed.data as Record<string, unknown>,
+              strategyQualifiedId,
+              recipients: recipients.map((userId) => ({
+                userId,
+                notificationId: notificationIds.get(userId) ?? null,
+              })),
+              expiresAt,
+            });
+            context.ackHandles.set(strategyQualifiedId, handles);
+          } catch (error) {
+            logger.error(
+              `[external-delivery] Could not create acknowledge handles for ${strategyQualifiedId}: ${extractErrorMessage(error)}`,
+            );
+          }
+        }
+      }
+    }
+    return context;
+  };
+
+  /**
+   * Deliver one notification to every enabled external channel of one user.
+   * Per channel it either sends now (threaded and with buttons when
+   * applicable) or holds the notification for a later digest. Never throws:
+   * external delivery must not block the in-app notification.
+   */
+  const sendToUserChannels = async ({
+    userId,
+    notificationId,
+    notification,
+    preparedConfigs,
+    qualifiedAction,
+    qualifiedSubjects,
+    rich,
+    fanOut,
+  }: {
+    userId: string;
+    notificationId: string;
+    notification: {
+      title: string;
+      body?: string;
+      importance: NotificationPayload["importance"];
+      /** The alert type id (e.g. `healthcheck.unhealthy`), when known. */
+      alertType?: string;
+    };
+    preparedConfigs: Map<string, PreparedStrategyConfig>;
+    qualifiedAction: NotificationPayload["action"];
+    qualifiedSubjects: NotificationPayload["subjects"];
+    rich?: RichExtras;
+    fanOut: FanOutContext;
+  }): Promise<void> => {
+    const authClient = rpcApi.forPlugin(AuthApi);
+    const user = await authClient.getUserById({ userId });
+    if (!user) return;
+
+    const userSchedule = scheduleForUser({
+      schedules: fanOut.schedules,
+      userId,
+    });
+
+    for (const strategy of strategyRegistry.getStrategies()) {
+      try {
+        const prepared = preparedConfigs.get(strategy.qualifiedId);
+        if (!prepared) continue;
+        const { strategyConfig, layoutConfig } = prepared;
+
+        const pref = await strategyService.getUserPreference(
+          userId,
+          strategy.qualifiedId,
+        );
+        if (pref && pref.enabled === false) {
+          logger.debug(
+            `[external-delivery] User disabled ${strategy.qualifiedId}, skipping`,
+          );
+          continue;
+        }
+
+        const contact = await contactFor({
+          strategy,
+          userId,
+          userEmail: user.email,
+          userPreference: pref,
+          loaded: fanOut.identityContacts,
+        });
+        if (!contact) {
+          logger.debug(
+            `[external-delivery] No contact for ${strategy.qualifiedId}, skipping`,
+          );
+          continue;
+        }
+
+        const { importance } = notification;
+        const payload: NotificationPayload = {
+          title: notification.title,
+          body: notification.body,
+          importance,
+          action: qualifiedAction,
+          subjects: qualifiedSubjects,
+          ...rich,
+          type: "notification",
+          ...(notification.alertType ? { alertType: notification.alertType } : {}),
+        };
+
+        // Quiet hours / digest: hold the notification instead of sending.
+        const decision = decideDelivery({
+          now: clock(),
+          importance,
+          quiet: userSchedule.quiet,
+          channel: channelPrefsFor({
+            schedule: userSchedule,
+            strategyQualifiedId: strategy.qualifiedId,
+          }),
+        });
+        if (decision.kind === "hold") {
+          await digests.insert({
+            item: {
+              userId,
+              strategyQualifiedId: strategy.qualifiedId,
+              notificationId,
+              payload: { ...payload },
+              importance,
+              heldBy: decision.heldBy,
+              releaseAt: decision.releaseAt,
+            },
+          });
+          logger.debug(
+            `[external-delivery] Held for ${strategy.qualifiedId} (${decision.heldBy}) until ${decision.releaseAt.toISOString()}`,
+          );
+          continue;
+        }
+
+        // Thread: reply to the stored root, or become it.
+        const root = fanOut.roots.get(userId)?.get(strategy.qualifiedId);
+        if (fanOut.thread) {
+          payload.thread = {
+            event: root
+              ? fanOut.thread.event === "start"
+                ? "update"
+                : fanOut.thread.event
+              : "start",
+            key: fanOut.thread.key,
+            ...(root ? { root } : {}),
+          };
+        }
+        // Interactive button.
+        const ackHandle = fanOut.ackHandles
+          .get(strategy.qualifiedId)
+          ?.get(userId);
+        if (ackHandle) {
+          payload.interactive = {
+            acknowledge: {
+              actionId: ackHandle,
+              ...(fanOut.ackLabel ? { label: fanOut.ackLabel } : {}),
+            },
+          };
+        }
+
+        const userConfig = await resolveStrategyUserConfig({
+          userConfigSchema: strategy.userConfig,
+          storedUserConfig: pref?.userConfig,
+        });
+        // Erased context: the registered strategy's `send` parses each config
+        // through the strategy's own schema before its typed `send` runs.
+        const sendContext: ErasedNotificationSendContext = {
+          user: {
+            userId: user.id,
+            email: user.email,
+            displayName: user.name ?? undefined,
+          },
+          contact,
+          notification: payload,
+          strategyConfig,
+          userConfig,
+          layoutConfig,
+          logger,
+        };
+
+        const result = await dispatchWithAttempt({
+          database,
+          logger,
+          strategy,
+          sendContext,
+          notificationId,
+          hookSink: getDispatchHookSink(),
+        });
+        await rememberThreadRoot({
+          threadKey: fanOut.thread?.key,
+          strategyQualifiedId: strategy.qualifiedId,
+          userId,
+          result,
+          hadRoot: root !== undefined,
+        });
+      } catch (error) {
+        // Log and continue: external delivery shouldn't block in-app.
+        logger.error(
+          `[external-delivery] Error sending via ${strategy.qualifiedId}:`,
+          error,
+        );
+      }
+    }
+  };
+
+  /** Persist the root a send established; keep a live thread from being pruned. */
+  const rememberThreadRoot = async ({
+    threadKey,
+    strategyQualifiedId,
+    userId,
+    result,
+    hadRoot,
+  }: {
+    threadKey: string | undefined;
+    strategyQualifiedId: string;
+    userId: string;
+    result: NotificationDeliveryResult;
+    hadRoot: boolean;
+  }): Promise<void> => {
+    if (!threadKey || !result.success) return;
+    try {
+      if (result.threadRoot) {
+        await threads.saveRoot({
+          threadKey,
+          strategyQualifiedId,
+          userId,
+          root: result.threadRoot,
+        });
+      } else if (hadRoot) {
+        await threads.touch({ threadKey, strategyQualifiedId, userId });
+      }
+    } catch (error) {
+      logger.error(
+        `[external-delivery] Could not store thread root for ${strategyQualifiedId}: ${extractErrorMessage(error)}`,
+      );
+    }
+  };
+
+  /**
+   * Deliver ONE digest: every claimed item of a (user, channel), as one message.
+   * Resolves the channel from scratch (settings may have changed while held).
+   */
+  const deliverDigest = async ({
+    userId,
+    strategyQualifiedId,
+    items,
+  }: {
+    userId: string;
+    strategyQualifiedId: string;
+    items: HeldItem[];
+  }): Promise<DigestDeliveryOutcome> => {
+    const strategy = strategyRegistry.getStrategy(strategyQualifiedId);
+    if (!strategy) return { outcome: "dropped", reason: "channel removed" };
+
+    const meta = await strategyService.getStrategyMeta(strategyQualifiedId);
+    if (!meta.enabled) return { outcome: "dropped", reason: "channel disabled" };
+    const strategyConfig =
+      await strategyService.getStrategyConfig({ strategy });
+    if (!strategyConfig) {
+      return { outcome: "dropped", reason: "channel not configured" };
+    }
+    const layoutConfig =
+      await strategyService.getLayoutConfig({ strategy });
+
+    const pref = await strategyService.getUserPreference(
+      userId,
+      strategyQualifiedId,
+    );
+    if (pref && pref.enabled === false) {
+      return { outcome: "dropped", reason: "user disabled the channel" };
+    }
+    const user = await rpcApi.forPlugin(AuthApi).getUserById({ userId });
+    if (!user) return { outcome: "dropped", reason: "user not found" };
+    const contact = await contactFor({
+      strategy,
+      userId,
+      userEmail: user.email,
+      userPreference: pref,
+    });
+    if (!contact) return { outcome: "dropped", reason: "no contact" };
+    const userConfig = await resolveStrategyUserConfig({
+      userConfigSchema: strategy.userConfig,
+      storedUserConfig: pref?.userConfig,
+    });
+
+    const digest = buildDigest({ items, now: clock() });
+    if (digest.items.length === 0) {
+      // Every held row was unreadable (logged in buildDigest): never send an
+      // empty or malformed digest.
+      return { outcome: "dropped", reason: "no readable held notification" };
+    }
+    // Erased context, parsed by the registered strategy's `send`/`sendDigest`.
+    const sendContext: ErasedNotificationSendContext = {
+      user: {
+        userId: user.id,
+        email: user.email,
+        displayName: user.name ?? undefined,
+      },
+      contact,
+      notification: buildDigestPlainPayload({ digest, now: clock() }),
+      strategyConfig,
+      userConfig,
+      layoutConfig,
+      logger,
+    };
+
+    // The attempt row hangs off a notification that still exists (newest first).
+    const notificationId = items
+      .toReversed()
+      .find((item) => item.notificationId)?.notificationId;
+    const result = await dispatchWithAttempt({
+      database,
+      logger,
+      strategy,
+      notificationId: notificationId ?? undefined,
+      hookSink: getDispatchHookSink(),
+      send: () =>
+        strategy.sendDigest
+          ? strategy.sendDigest({
+              user: sendContext.user,
+              contact,
+              digest,
+              strategyConfig,
+              userConfig,
+              layoutConfig,
+              logger,
+            })
+          : strategy.send(sendContext),
+    });
+    return result.success
+      ? { outcome: "delivered" }
+      : { outcome: "failed", error: result.error ?? "Delivery failed" };
+  };
+
+  /**
+   * Parse each held row's jsonb payload. A row an older release wrote that no
+   * longer matches the payload schema is logged and left out, never sent
+   * malformed.
+   */
+  function readableHeldItems({
+    items,
+  }: {
+    items: HeldItem[];
+  }): Array<HeldItem & { notification: NotificationPayload }> {
+    return items.flatMap((item) => {
+      const parsed = HeldNotificationPayloadSchema.safeParse(item.payload);
+      if (parsed.success) return [{ ...item, notification: parsed.data }];
+      logger.warn(
+        `[external-delivery] Skipping unreadable held notification ${item.id} (${item.strategyQualifiedId}): ${parsed.error.issues
+          .map((issue) => `${issue.path.join(".") || "(root)"}: ${issue.message}`)
+          .join("; ")}`,
+      );
+      return [];
+    });
+  }
+
+  function buildDigest({
+    items: heldItems,
+    now,
+  }: {
+    items: HeldItem[];
+    now: Date;
+  }): NotificationDigest {
+    const items = readableHeldItems({ items: heldItems });
+    // Show the most important, then the most recent, in time order.
+    const ranked = items.toSorted(
+      (a, b) =>
+        IMPORTANCE_RANK[b.importance] - IMPORTANCE_RANK[a.importance] ||
+        b.createdAt.getTime() - a.createdAt.getTime(),
+    );
+    const shown = ranked
+      .slice(0, DIGEST_MAX_ITEMS)
+      .toSorted((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
+    const baseUrl = getBaseUrl();
+    const oldest =
+      items.length === 0
+        ? now.getTime()
+        : Math.min(...items.map((i) => i.createdAt.getTime()));
+    return {
+      reason: digestReason({ items }),
+      items: shown.map((item) => item.notification),
+      totalCount: items.length,
+      importance: maxImportance({ items }),
+      windowStart: new Date(oldest).toISOString(),
+      windowEnd: now.toISOString(),
+      ...(baseUrl
+        ? {
+            inboxUrl: `${baseUrl.replace(/\/$/, "")}${resolveRoute(notificationRoutes.routes.home)}`,
+          }
+        : {}),
+    };
+  }
+
+  return { prepareFanOut, sendToUserChannels, deliverDigest, buildDigest };
+}
+
+export type ExternalDelivery = ReturnType<typeof createExternalDelivery>;

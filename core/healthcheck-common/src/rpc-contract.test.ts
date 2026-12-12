@@ -21,23 +21,12 @@ function inputSchemaFor(procName: keyof typeof healthCheckContract): ZodType {
   return orpc.inputSchema;
 }
 
-interface InstanceAccessMeta {
-  idParam?: string;
-  listKey?: string;
-  recordKey?: string;
-  create?: { teamIdParam?: string; idField?: string };
-  parentScope?: {
-    resourceType?: string;
-    action?: string;
-    idParam?: string;
-    recordKey?: string;
-  };
-}
+type InstanceAccess = { by: string } & Record<string, unknown>;
 
 function metaFor(procName: keyof typeof healthCheckContract): {
   userType?: string;
   access?: unknown[];
-  instanceAccess?: InstanceAccessMeta;
+  instanceAccess?: InstanceAccess;
 } {
   const proc = healthCheckContract[procName] as unknown as Record<
     string,
@@ -47,7 +36,7 @@ function metaFor(procName: keyof typeof healthCheckContract): {
     meta?: {
       userType?: string;
       access?: unknown[];
-      instanceAccess?: InstanceAccessMeta;
+      instanceAccess?: InstanceAccess;
     };
   };
   return orpc.meta ?? {};
@@ -83,13 +72,13 @@ describe("history endpoints coerce string date params (REST compatibility)", () 
  * keyed by `resourceType="healthcheck.healthcheck"` (NOT
  * `"healthcheck.configuration"`), `resourceId={configId}`. The keying is derived
  * by the RPC middleware from the configuration access rule's `resource`
- * (`accessPair("healthcheck", ...)` => `qualifyResourceType(pluginId,
+ * (`defineResource(meta, "healthcheck", ...)` => `qualifyResourceType(pluginId,
  * "healthcheck")` => `healthcheck.healthcheck`), and MUST equal
  * `healthCheckResourceTypes.configuration` so the frontend capability gate and
  * the Teams grant-name resolver look up the same rows the middleware writes (see
  * the pinned assertion below). The autoAuthMiddleware reads each proc's
  * `instanceAccess` (a per-proc `meta.instanceAccess` override wins over the
- * access rule's). For per-config enforcement to fire, `idParam`/`listKey`(item.id)
+ * access rule's). For per-config enforcement to fire, `idParam`/`listFilter`(item.id)
  * MUST resolve to the configuration id used in grants. These tests pin both the
  * keying and the resource type so the "mutating a config skips the per-config
  * check" and "frontend gate checks a type the backend never writes" classes of
@@ -115,9 +104,7 @@ describe("healthcheck configuration-scoped procs carry the right instanceAccess"
   });
 
   test("getConfigurations filters its `configurations` list by item id", () => {
-    expect(metaFor("getConfigurations").instanceAccess).toEqual({
-      listKey: "configurations",
-    });
+    expect(metaFor("getConfigurations").instanceAccess).toEqual({ by: "listFilter" });
   });
 
   test("getConfiguration is handler-authorized (empty access, no declarative scoping)", () => {
@@ -144,9 +131,7 @@ describe("healthcheck configuration-scoped procs carry the right instanceAccess"
   });
 
   test("updateConfiguration keys the per-config check on its `id` input field", () => {
-    expect(metaFor("updateConfiguration").instanceAccess).toEqual({
-      idParam: "id",
-    });
+    expect(metaFor("updateConfiguration").instanceAccess).toEqual({ by: "id", param: "id" });
     // Input must carry both `id` and `body`.
     expect(
       inputSchemaFor("updateConfiguration").safeParse({
@@ -166,7 +151,7 @@ describe("healthcheck configuration-scoped procs carry the right instanceAccess"
 
   for (const procName of idObjectScoped) {
     test(`${String(procName)} keys the per-config check on \`id\` and takes \`{ id }\``, () => {
-      expect(metaFor(procName).instanceAccess).toEqual({ idParam: "id" });
+      expect(metaFor(procName).instanceAccess).toEqual({ by: "id", param: "id" });
       const schema = inputSchemaFor(procName);
       expect(schema.safeParse({ id: "cfg-1" }).success).toBe(true);
       // Breaking input reshape: a bare string id no longer validates.
@@ -184,7 +169,9 @@ describe("healthcheck configuration-scoped procs carry the right instanceAccess"
 describe("healthcheck createConfiguration is wired for create-mode team ownership", () => {
   test("carries instanceAccess.create keyed on teamId/id", () => {
     expect(metaFor("createConfiguration").instanceAccess).toEqual({
-      create: { teamIdParam: "teamId", idField: "id" },
+      by: "create",
+      teamIdParam: "teamId",
+      idField: "id",
     });
   });
 
@@ -276,16 +263,16 @@ describe("detailed run history is handler-authorized (manage or system-owner)", 
 describe("getBulkAssignedHealthCheckCounts gating (bulk badge, no N+1)", () => {
   test("read-authenticated, parentScope catalog.system / read / recordKey=counts", () => {
     // Mirrors the per-system getSystemAssociations authorization it replaces:
-    // configuration.read + parentScope on catalog.system read, but as a bulk
-    // record keyed by systemId so recordKey filters each entry by the caller's
+    // configuration.read + parent on catalog.system read, but as a bulk
+    // record keyed by systemId so record filters each entry by the caller's
     // read grant. Must NOT weaken to `public` or drop the parent scope.
     const meta = metaFor("getBulkAssignedHealthCheckCounts");
     expect(meta.userType).toBe("authenticated");
     const ia = meta.instanceAccess;
-    expect(ia?.parentScope).toBeDefined();
-    expect(ia?.parentScope?.resourceType).toBe("catalog.system");
-    expect(ia?.parentScope?.action).toBe("read");
-    expect(ia?.parentScope?.recordKey).toBe("counts");
+    expect(ia).toBeDefined();
+    expect(ia?.type).toBe("catalog.system");
+    expect(ia?.action).toBe("read");
+    expect(ia?.key).toBe("counts");
     // No instance/list scoping fields - it is a record-keyed bulk read.
     expect(ia?.idParam).toBeUndefined();
     expect(ia?.listKey).toBeUndefined();
@@ -298,5 +285,43 @@ describe("getBulkAssignedHealthCheckCounts gating (bulk badge, no N+1)", () => {
         systemIds: ["sys-1", "sys-2"],
       }).success,
     ).toBe(true);
+  });
+});
+
+describe("access levels by data sensitivity", () => {
+  const rulesOf = (procName: keyof typeof healthCheckContract) =>
+    (metaFor(procName).access ?? []) as Array<{ id: string; level: string }>;
+
+  test("pause and resume need the OPERATE rule, not manage", () => {
+    for (const procName of ["pauseConfiguration", "resumeConfiguration"] as const) {
+      expect(rulesOf(procName).map((rule) => rule.id)).toEqual([
+        healthCheckAccess.configuration.operate.id,
+      ]);
+    }
+  });
+
+  test("testing a collector script stays at the manage (edit) level", () => {
+    expect(rulesOf("testCollectorScript").map((rule) => rule.id)).toEqual([
+      healthCheckAccess.configuration.manage.id,
+    ]);
+  });
+
+  test("what a system page shows (assignment, counts) is the status rule", () => {
+    for (const procName of [
+      "getSystemAssociations",
+      "getBulkAssignedHealthCheckCounts",
+    ] as const) {
+      expect(rulesOf(procName).map((rule) => rule.id)).toEqual([
+        healthCheckAccess.status.id,
+      ]);
+      // Signed-in only: satellite ids and notification policy are not guest-safe.
+      expect(metaFor(procName).userType).toBe("authenticated");
+    }
+  });
+
+  test("check configuration payloads stay on the configuration read rule", () => {
+    expect(rulesOf("getSystemConfigurations").map((rule) => rule.id)).toEqual([
+      healthCheckAccess.configuration.read.id,
+    ]);
   });
 });

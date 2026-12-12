@@ -62,7 +62,8 @@ function createProgrammableSelectDb(resultsByCall: unknown[][]) {
     const rows = nextResult();
 
     const limit = mock(() => Promise.resolve(rows));
-    const whereResult = Object.assign(Promise.resolve(rows), { limit });
+    const orderBy = mock(() => Object.assign(Promise.resolve(rows), { limit }));
+    const whereResult = Object.assign(Promise.resolve(rows), { limit, orderBy });
     const where = mock(() => whereResult);
     const fromResult = Object.assign(Promise.resolve(rows), { where });
     const from = mock(() => fromResult);

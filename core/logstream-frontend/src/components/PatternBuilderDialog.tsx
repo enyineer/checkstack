@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { usePluginClient } from "@checkstack/frontend-api";
+import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import {
   Dialog,
   DialogContent,
@@ -11,8 +11,8 @@ import {
   Textarea,
   Label,
   FormError,
+  ResultViewer,
   cn,
-  useToast,
 } from "@checkstack/ui";
 import { extractErrorMessage } from "@checkstack/common";
 import { LogstreamApi } from "@checkstack/logstream-common";
@@ -22,6 +22,7 @@ import {
   WILDCARD,
   canSavePattern,
   chipsToTemplate,
+  patternPreviewEnvelope,
   templateToChips,
   toggleChip,
   type PatternChip,
@@ -73,7 +74,6 @@ export function PatternBuilderDialog({
   onCreated,
 }: PatternBuilderDialogProps) {
   const client = usePluginClient(LogstreamApi);
-  const toast = useToast();
 
   // Chips are the canonical state: they carry each token's original literal even
   // while it is toggled to a wildcard, so toggling back restores it (a template
@@ -112,8 +112,8 @@ export function PatternBuilderDialog({
 
   const createMutation = client.createPattern.useGatedMutation({
     gateInput: { streamId },
+    toast: { ok: "Pattern created" },
     onSuccess: (pattern) => {
-      toast.success("Pattern created");
       onCreated?.(pattern.id);
       onOpenChange(false);
     },
@@ -260,7 +260,7 @@ export function PatternBuilderDialog({
           <div className="flex gap-2">
             <Button
               type="button"
-              variant="outline"
+              variant="secondary"
               onClick={() => onOpenChange(false)}
               disabled={createMutation.isPending}
             >
@@ -306,7 +306,7 @@ function ChipEditor({
                     : "Detected as a value - always a wildcard"
                 }
                 className={cn(
-                  "inline-flex items-center gap-1 rounded border border-primary/40 bg-primary/15 px-2 py-1 font-mono text-xs text-primary transition-colors",
+                  "inline-flex items-center gap-1 rounded border border-border-strong bg-surface-inset px-2 py-1 font-mono text-xs text-primary transition-colors",
                   chip.toggleable
                     ? "cursor-pointer hover:bg-primary/25"
                     : "cursor-default",
@@ -352,10 +352,13 @@ function LivePreview({
   const debounced = useDebouncedValue(template.trim(), PREVIEW_DEBOUNCE_MS);
   const active = enabled && debounced.length > 0;
 
-  const { data, isFetching, isError } = client.testPattern.useQuery(
+  const preview = client.testPattern.useGatedQuery(
     { streamId, template: debounced, sampleLimit: PREVIEW_SAMPLE_LIMIT },
     { enabled: active, placeholderData: (prev) => prev },
   );
+  const data = readyData(preview);
+  // A failed or denied preview says so; it never reads as "0 matches".
+  const isError = preview.state === "error" || preview.state === "denied";
 
   if (!active) {
     return (
@@ -373,28 +376,18 @@ function LivePreview({
         </p>
       ) : (
         <>
-          <p className="text-xs font-medium text-foreground">
-            {isFetching && !data
-              ? "Checking recent lines..."
-              : `Matches ${data?.matchCount ?? 0} of the last ${PREVIEW_SAMPLE_LIMIT} lines`}
-          </p>
-          {data && data.matchCount === 0 && (
-            <p className="text-xs text-warning">
-              Nothing recent matches yet. That is fine for a brand-new pattern -
-              it starts classifying lines as they arrive.
-            </p>
+          {preview.state === "loading" && (
+            <p className="text-xs font-medium text-foreground">Checking recent lines...</p>
           )}
-          {data && data.samples.length > 0 && (
-            <div className="space-y-1">
-              {data.samples.map((sample) => (
-                <pre
-                  key={sample.id}
-                  className="overflow-x-auto whitespace-pre-wrap break-words rounded bg-card p-2 font-mono text-[11px] leading-relaxed text-muted-foreground"
-                >
-                  {sample.body}
-                </pre>
-              ))}
-            </div>
+          {data && (
+            <ResultViewer
+              density="compact"
+              result={patternPreviewEnvelope({
+                matchCount: data.matchCount,
+                sampleLimit: PREVIEW_SAMPLE_LIMIT,
+                samples: data.samples,
+              })}
+            />
           )}
         </>
       )}

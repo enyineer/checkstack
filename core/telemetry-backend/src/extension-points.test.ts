@@ -1,7 +1,8 @@
+import { Versioned } from "@checkstack/backend-api";
 import { describe, expect, it } from "bun:test";
 import { z } from "zod";
 import type { PluginMetadata } from "@checkstack/common";
-import { configString, withConfigMeta } from "@checkstack/backend-api";
+import { secret } from "@checkstack/backend-api";
 import {
   createTelemetrySinkRegistry,
   createTelemetrySourceRegistry,
@@ -16,6 +17,7 @@ const otherMeta: PluginMetadata = { pluginId: "someplugin" };
 function fakeSink(signal: "logs" | "metrics"): TelemetrySinkContribution {
   return {
     signal,
+    streamResourceType: "test.stream",
     assertBindable: () => Promise.resolve(),
     describeStream: () => Promise.resolve(null),
     write: () => Promise.resolve({ accepted: 0, rejected: 0 }),
@@ -43,10 +45,10 @@ describe("createTelemetrySinkRegistry", () => {
 
 const validPull = defineTelemetrySourceType({
   id: "poller",
-  displayName: "Poller",
+  label: "Poller",
   description: "Polls something",
   signals: ["metrics"],
-  configSchema: z.object({ url: z.string() }),
+  config: new Versioned({ version: 1, schema: z.object({ url: z.string().max(500).describe("URL") }) }),
   pull: {
     defaultIntervalSeconds: 60,
     minIntervalSeconds: 10,
@@ -98,10 +100,10 @@ describe("createTelemetrySourceRegistry", () => {
       {
         ...validPull,
         id: "sec-ok",
-        configSchema: z.object({
-          url: z.string(),
-          apiToken: configString({ "x-secret": true }).optional(),
-        }),
+        config: new Versioned({ version: 1, schema: z.object({
+          url: z.string().max(500).describe("URL"),
+          apiToken: secret().max(500).optional().describe("Token"),
+        }) }),
       },
       otherMeta,
     );
@@ -115,9 +117,9 @@ describe("createTelemetrySourceRegistry", () => {
         {
           ...validPull,
           id: "sec-nested",
-          configSchema: z.object({
-            auth: z.object({ token: configString({ "x-secret": true }) }),
-          }),
+          config: new Versioned({ version: 1, schema: z.object({
+            auth: z.object({ token: secret() }),
+          }) }),
         },
         otherMeta,
       ),
@@ -131,10 +133,10 @@ describe("createTelemetrySourceRegistry", () => {
         {
           ...validPull,
           id: "sec-refined",
-          configSchema: z.object({
+          config: new Versioned({ version: 1, schema: z.object({
             // A max-length refinement rejects the (long) marker string.
-            apiToken: withConfigMeta(z.string().max(5), { "x-secret": true }),
-          }),
+            apiToken: secret().max(5),
+          }) }),
         },
         otherMeta,
       ),

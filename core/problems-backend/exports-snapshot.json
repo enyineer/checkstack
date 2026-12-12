@@ -1,0 +1,37 @@
+{
+  "package": "@checkstack/problems-backend",
+  "hasExportsMap": true,
+  "entryPoints": {
+    ".": {
+      "DeferredProblemKindLimits": "interface",
+      "ProblemKindHandle": "interface",
+      "ProblemKindRegistration": "interface",
+      "ProblemLinkEvent": "interface",
+      "ProblemLinkHandle": "interface",
+      "ProblemLinkTypeRegistration": "interface",
+      "ProblemMuteHandle": "interface",
+      "ProblemMuteSource": "interface",
+      "ProblemNotifyContext": "interface",
+      "ProblemReportInput": "interface",
+      "ProblemReportResult": "interface",
+      "ProblemSnapshot": "interface",
+      "ProblemsExtensionPoint": "interface",
+      "default": "const",
+      "deferProblemKind": "function",
+      "problemsExtensionPoint": "const"
+    },
+    "./testing": {
+      "InMemoryProblemMessage": "interface",
+      "LifecycleDecision": "type",
+      "ProblemRecord": "interface",
+      "ProblemsTestExtensionPoint": "type",
+      "applyReport": "function",
+      "applyTimer": "function",
+      "createInMemoryProblems": "function",
+      "createProblemsTestEnv": "function",
+      "problemsMigrationsFolder": "const",
+      "problemsSchema": "namespace"
+    }
+  },
+  "patterns": []
+}

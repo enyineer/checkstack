@@ -4,7 +4,6 @@ node_modules/
 dist/
 *.tsbuildinfo
 .tsbuild/
-packages/frontend/public/vendor/
 runtime_plugins/
 .dev/
 plugins/_test-scaffolds/
@@ -28,3 +27,10 @@ backups/
 .cache/
 
 .screenshots/
+
+# checkstack-dev's embedded database and plugin-pack output (per plugin package)
+.checkstack/
+
+# Local dev tooling, never committed
+.claude/launch.json
+.email-preview/

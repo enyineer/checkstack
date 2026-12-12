@@ -1,0 +1,23 @@
+{
+  "package": "@checkstack/secrets-backend-vault",
+  "hasExportsMap": true,
+  "entryPoints": {
+    ".": {
+      "FetchLike": "type",
+      "VAULT_SECRET_BACKEND_ID": "const",
+      "ValueCache": "interface",
+      "VaultClient": "interface",
+      "VaultClientConfig": "interface",
+      "VaultIndexStore": "interface",
+      "VaultSession": "interface",
+      "createValueCache": "function",
+      "createVaultBackend": "function",
+      "createVaultClient": "function",
+      "createVaultIndexStore": "function",
+      "default": "const",
+      "schema": "namespace",
+      "toSecretMetadata": "function"
+    }
+  },
+  "patterns": []
+}

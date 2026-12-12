@@ -2,7 +2,11 @@ import { describe, expect, it } from "bun:test";
 import { createFilterAccessibleIds } from "./search-access";
 
 const pluginMetadata = { pluginId: "catalog" };
-const rule = { id: "system.read", resource: "system", level: "read" as const };
+const rule = {
+  qualifiedId: "catalog.system.read",
+  resource: "system",
+  level: "read" as const,
+};
 const ids = ["public-1", "private-1", "team-1"];
 
 function fakeAuth({
@@ -128,5 +132,15 @@ describe("createFilterAccessibleIds", () => {
       auth: fakeAuth({ fail: true }).auth,
     });
     expect((await filter({ pluginMetadata, rule, ids })).size).toBe(0);
+  });
+
+  it("signed-in caller: a manage grant satisfies a read rule (hasGlobalAccess)", async () => {
+    const { auth, calls } = fakeAuth({ accessible: () => ["public-1"] });
+    const filter = createFilterAccessibleIds({
+      user: { type: "user", id: "u1", accessRules: ["catalog.system.manage"] },
+      auth,
+    });
+    await filter({ pluginMetadata, rule, ids });
+    expect(calls[0]?.hasGlobalAccess).toBe(true);
   });
 });

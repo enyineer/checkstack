@@ -1,5 +1,18 @@
 name: PR Checks
 
+# Every gate a PR into main must pass, plus the aggregated `Report` (the one
+# required check). Third-party actions are pinned to a full commit SHA with the
+# release tag in a trailing comment; Renovate keeps the pins current.
+#
+# Job graph:
+#   security_deps ─┬─ checks, typecheck, lint, deps, test, storybook,
+#                  │  integration, e2e_build ── e2e (sharded)
+#   security       │  (container scan, Docker-isolated, runs in parallel)
+#   e2e_matrix  ───┘
+#   workflows         (actionlint + zizmor on .github)
+#   changesets        (informational changeset coverage comment)
+#   report            (aggregates everything, comments on the PR)
+
 on:
   pull_request:
     branches:
@@ -11,354 +24,493 @@ concurrency:
 
 permissions:
   contents: read
-  pull-requests: write
+
+defaults:
+  run:
+    # Explicit `bash` turns on `-eo pipefail`, so `cmd | tee file` fails the
+    # step when `cmd` fails while still capturing the output for the report.
+    shell: bash
 
 jobs:
-  typecheck:
-    name: Typecheck
-    # Gated behind the dependency-graph scan: no dependency code executes until
-    # security_deps confirms no fixable CVE in the graph.
-    needs: [security_deps]
-    if: github.head_ref != 'changeset-release/main' || github.actor != 'github-actions[bot]'
+  # Dependency-graph gate. Scans the WHOLE bun.lock (incl. devDependencies)
+  # BEFORE any job runs `bun install`: every installing job `needs:` this, so a
+  # dependency with a fixable CVE never executes in a job that holds a token.
+  # Trivy parses bun.lock directly, so this job runs no dependency code itself.
+  # Policy: an upgrade path (a fixed version exists) FAILS; a finding with no
+  # upstream fix is a warning annotation. The daily security-maintenance
+  # workflow and Renovate lock-file maintenance carry the fix once one ships.
+  security_deps:
+    name: Security (dependency graph)
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout Repository
-        uses: actions/checkout@v6
+      - name: Checkout repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
-          # Full history so the §7.1.1 SDK-surface-drift guard (run in the
-          # codegen check below) can diff the generated surface against
-          # `origin/main`. A shallow checkout leaves `origin/main` unresolvable
-          # and the guard would degrade to a warn-and-skip.
+          persist-credentials: false
+
+      - name: Scan dependency graph
+        uses: ./.github/actions/trivy-scan
+        with:
+          scan-type: fs
+          include-dev-deps: "true"
+          title: Security audit (dependency graph, incl. devDependencies)
+          output: /tmp/security-deps-output
+          fail-on-fixable: "true"
+
+      - name: Upload output
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: security-deps-output
+          path: /tmp/security-deps-output.txt
+
+  # Container-layer gate: OS/apk packages of the production image, the one
+  # thing bun.lock cannot describe (the npm graph is covered by security_deps,
+  # so language packages are excluded to avoid double reporting). Runs in
+  # PARALLEL with security_deps: the build runs inside Docker with no token in
+  # its RUN steps, and the image is a throwaway (loaded, never pushed).
+  security:
+    name: Security
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      # Read the release-produced registry buildcache.
+      packages: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0 # zizmor: ignore[artipacked] lfs-cache pulls with these credentials
+        with:
+          # The image builds the Astro docs, whose images live in Git LFS; the
+          # cached lfs-cache step pulls them instead of the checkout (with the
+          # checkout's credentials, so they stay persisted in this job).
+          lfs: false
+
+      - name: Cache & pull Git LFS
+        uses: ./.github/actions/lfs-cache
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      # Best-effort: a fork PR's token cannot read packages, so it builds cold.
+      - name: Login to GitHub Container Registry
+        continue-on-error: true
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # Reuse the amd64 buildcache release.yml publishes, READ-ONLY (no
+      # cache-to), so PRs never write cache. A miss just builds cold.
+      - name: Build production image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: Dockerfile
+          load: true
+          tags: checkstack-prod:latest
+          cache-from: type=registry,ref=ghcr.io/${{ github.repository_owner }}/checkstack:buildcache-linux-amd64
+
+      - name: Scan container packages
+        uses: ./.github/actions/trivy-scan
+        with:
+          scan-type: image
+          target: checkstack-prod:latest
+          pkg-types: os
+          title: Security audit (container / OS packages)
+          output: /tmp/security-output
+          fail-on-fixable: "true"
+
+      - name: Upload output
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: security-output
+          path: /tmp/security-output.txt
+
+  # Repository guards: generated files are current and the cross-cutting
+  # project rules (IA placement, RLAC gating, dependency direction, AI
+  # exposure, API stability, Storybook coverage) hold. Every guard runs even
+  # when an earlier one fails, so one run reports all of them.
+  checks:
+    name: Repository checks
+    needs: [security_deps]
+    runs-on: ubuntu-latest
+    env:
+      OUT: /tmp/checks-output.txt
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          # Full history: the SDK surface-drift guard and the API stability
+          # check diff against `origin/main`.
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Setup Bun and install dependencies
         uses: ./.github/actions/bun-install
 
-      # The committed `@checkstack/sdk` package is generated from the per-plugin
-      # contracts + the script-context helper builders. This guard fails when:
-      #   1. the committed files drift from a fresh generation (a `*-common`
-      #      contract changed without regenerating — mirrors `references:check`);
-      #   2. a pending changeset names `@checkstack/sdk` (its version is stamped
-      #      from @checkstack/release, never bumped via changeset — plan §7.3);
-      #   3. the published SDK surface changed vs `main` with NO pending
-      #      changeset, which would leave the release version (and thus the
-      #      stamped SDK version) unadvanced so the SDK silently fails to
-      #      republish (plan §7.1.1).
-      # Needs full history so the §7.1.1 surface diff can resolve `origin/main`.
-      - name: Check @checkstack/sdk codegen is up to date
-        run: bun run generate:sdk:check
+      # The committed @checkstack/sdk is generated from the plugin contracts.
+      # Fails when it drifts from a fresh generation, when a changeset names
+      # @checkstack/sdk (its version is stamped from @checkstack/release), or
+      # when the published surface changed with no pending changeset.
+      - name: "@checkstack/sdk codegen is up to date"
+        if: success() || failure()
+        run: bun run generate:sdk:check 2>&1 | tee -a "$OUT"
 
-      # The bundled docs index (`ai.searchDocs` / `ai.getDoc`, plan §3.4) is
-      # generated from docs/src/content/docs/**. This guard fails when a docs
-      # page changed without regenerating the index, so the assistant always
-      # cites docs that match the running build. Run
-      # `bun run generate:docs-index` and commit the change.
-      - name: Check bundled docs index is up to date
-        run: bun run generate:docs-index:check
+      # The extension catalog (every frontend slot and backend extension point)
+      # is generated into docs/.../developer-guide/reference/. Run
+      # `bun run generate:extension-catalog`, then `bun run generate:docs-index`.
+      - name: Extension catalog is up to date
+        if: success() || failure()
+        run: bun run generate:extension-catalog:check 2>&1 | tee -a "$OUT"
 
-      # The About page shows the PLATFORM RELEASE version (the GitHub release /
-      # Docker tag) alongside the core package version. It is baked in at
-      # version time from core/release/package.json because @checkstack/release
-      # is private and therefore absent from node_modules in npm installs. This
-      # guard fails if the two drift. Run `bun run generate:release-version`.
-      - name: Check generated release version is up to date
-        run: bun run generate:release-version:check
+      # The AI docs index (ai.searchDocs / ai.getDoc) is generated from
+      # docs/src/content/docs/**. Run `bun run generate:docs-index`.
+      - name: Bundled docs index is up to date
+        if: success() || failure()
+        run: bun run generate:docs-index:check 2>&1 | tee -a "$OUT"
 
-      # RLAC drift guard: a frontend management route/nav gated on a team-scopable
-      # `manage` rule MUST declare a matching `manageCapability`, or team-scoped
-      # users (team grant, no global rule) silently lose the surface. The set of
-      # team-scopable types is derived from the backend contracts' instanceAccess
-      # (the same keying the RPC middleware uses), so this fails when the frontend
-      # gating drifts from the backend authorization contract. See
-      # .claude/rules/rlac.md.
-      - name: Check manage-capability gating matches the backend contract
-        run: bun run check:manage-capabilities
+      # The embed platform's widget layout JSON Schema is generated from
+      # core/embed-common and pinned by a sha256. Run `bun run generate:embed-schema`.
+      - name: Embed widget layout schema is up to date
+        if: success() || failure()
+        run: bun run generate:embed-schema:check 2>&1 | tee -a "$OUT"
 
-      # AI exposure guard: every `public` / `authenticated` / `user` contract
-      # procedure MUST declare `meta.ai` (a tool description + effect, an
-      # `exclude` reason, or `coveredBy`), so the AI/MCP tool surface cannot
-      # silently miss a user-facing capability.
-      - name: Check every procedure declares its AI exposure
-        run: bun run check:ai-exposure
+      # The About page's platform release version is baked in from
+      # core/release/package.json. Run `bun run generate:release-version`.
+      - name: Generated release version is up to date
+        if: success() || failure()
+        run: bun run generate:release-version:check 2>&1 | tee -a "$OUT"
 
-      # AI tool SURFACE guard: builds the real tool set (contract projections +
-      # every plugin's hand-authored tools and guidance) and fails on unresolved
-      # `{{tool:...}}` placeholders, dangling `coveredBy`, non-provider-safe or
-      # duplicate names, and any input schema that is not a JSON object schema.
-      - name: Check the assembled AI tool surface is consistent
-        run: bun run check:ai-surface
+      # Every published @checkstack/* package ships an exports-snapshot.json
+      # (entry points and exported names) for `checkstack-scripts compat`.
+      # Run `bun run generate:export-snapshots`.
+      - name: Package export snapshots are up to date
+        if: success() || failure()
+        run: bun run generate:export-snapshots:check 2>&1 | tee -a "$OUT"
+
+      # Every backend's schema.ts is in step with its drizzle migrations: running
+      # each package's generator must find nothing to do
+      # (.claude/rules/migrations.md). Fix: `bun run migrate:generate`.
+      - name: Migrations are in step with every schema
+        if: success() || failure()
+        run: bun run check:migrations 2>&1 | tee -a "$OUT"
+
+      # Every capability is valid and every access rule belongs to exactly one
+      # capability (developer-guide/backend/capabilities).
+      - name: Capabilities cover every access rule
+        if: success() || failure()
+        run: bun run check:capabilities 2>&1 | tee -a "$OUT"
+
+      # Every procedure input is bounded (string/array max sizes). Production
+      # boot relies on this guard instead of re-auditing every contract.
+      - name: Procedure inputs are bounded
+        if: success() || failure()
+        run: bun run check:input-bounds 2>&1 | tee -a "$OUT"
+
+      # RLAC drift guard (.claude/rules/rlac.md): a management route gated on a
+      # team-scopable `manage` rule declares a matching `manageCapability`.
+      - name: Manage-capability gating matches the backend contract
+        if: success() || failure()
+        run: bun run check:manage-capabilities 2>&1 | tee -a "$OUT"
+
+      # Every route has a valid place in the IA (.claude/rules/ia-placement.md).
+      - name: IA placement of every route
+        if: success() || failure()
+        run: bun run check:ia 2>&1 | tee -a "$OUT"
+
+      # Every listed route is in a welcome-tour chapter or exempted with a
+      # reason; every chapter anchor exists (docs: developer-guide/frontend/tour-chapters).
+      - name: Welcome tour covers every route
+        if: success() || failure()
+        run: bun run check:tour 2>&1 | tee -a "$OUT"
+
+      # `changeset version` aborts a release on the first malformed changeset.
+      - name: Every changeset parses
+        if: success() || failure()
+        run: bun run check:changesets 2>&1 | tee -a "$OUT"
+
+      # Platform packages never depend on domain packages
+      # (.claude/rules/dependencies.md).
+      - name: Platform packages do not depend on domain packages
+        if: success() || failure()
+        run: bun run check:dependency-direction 2>&1 | tee -a "$OUT"
+
+      # Every user-facing procedure declares `meta.ai` (.claude/rules/ai-parity.md).
+      - name: Every procedure declares its AI exposure
+        if: success() || failure()
+        run: bun run check:ai-exposure 2>&1 | tee -a "$OUT"
+
+      # Every procedure has an API summary (meta.docs / meta.ai.description) so
+      # the API reference, OpenAPI and MCP tools explain every endpoint.
+      - name: Every procedure is documented
+        if: success() || failure()
+        run: bun run check:api-docs 2>&1 | tee -a "$OUT"
+
+      # No breaking change inside a released contract version. `--base` also
+      # compares against the target branch's snapshots, so a PR cannot hide a
+      # removal by editing its own snapshot (.claude/rules/api-stability.md).
+      - name: API stability (no breaking contract changes)
+        if: success() || failure()
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: bun run check:api-stability -- --base "origin/${BASE_REF}" 2>&1 | tee -a "$OUT"
+
+      # The assembled AI tool surface is consistent (placeholders, coveredBy,
+      # provider-safe unique names, object input schemas).
+      - name: The assembled AI tool surface is consistent
+        if: success() || failure()
+        run: bun run check:ai-surface 2>&1 | tee -a "$OUT"
+
+      # Every package the release validates passes plugin-pack (the plugin
+      # doctor), so a finding fails here instead of mid-publish.
+      - name: Every publishable plugin passes plugin-pack validation
+        if: success() || failure()
+        run: bun run check:plugin-pack 2>&1 | tee -a "$OUT"
+
+      # Every exported @checkstack/ui component has a Storybook story.
+      - name: Every @checkstack/ui component has a story
+        if: success() || failure()
+        run: bun run check:story-coverage 2>&1 | tee -a "$OUT"
+
+      # App URL paths named in the docs match a real route.
+      - name: Docs name real app locations
+        if: success() || failure()
+        run: bun run check:docs-ui-paths 2>&1 | tee -a "$OUT"
+
+      - name: Upload output
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: checks-output
+          path: /tmp/checks-output.txt
+          if-no-files-found: ignore
+
+  typecheck:
+    name: Typecheck
+    needs: [security_deps]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+
+      - name: Setup Bun and install dependencies
+        uses: ./.github/actions/bun-install
 
       # `tsgo -b` writes incremental artifacts to per-package `.tsbuild/`
-      # directories. Caching them lets PRs that don't touch source compile
-      # in ~0.3s; cold runs are ~30s on the runner. The cache is ~4 MB
-      # compressed so transfer overhead is sub-second.
-      #
-      # IMPORTANT: list explicit two-segment globs (NOT `**/.tsbuild`).
-      # `**` makes the cache action walk every directory in the repo
-      # (including all of `node_modules`) before filtering — that
-      # enumeration alone took multiple minutes in early runs of this
-      # workflow. Workspace layout is fixed (`core/*` and `plugins/*`),
-      # so glob explicitly.
+      # directories (~4 MB compressed). List explicit two-segment globs, NOT
+      # `**/.tsbuild`: `**` makes the cache action walk all of node_modules.
       - name: Restore tsgo build cache
-        uses: actions/cache@v5
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
         with:
           path: |
             core/*/.tsbuild
             plugins/*/.tsbuild
             plugins/_test-scaffolds/*/.tsbuild
-          # Strict key: only restore caches built against the exact
-          # tsconfig + dependency set. Stale caches do nothing useful here
-          # because tsgo would invalidate most projects on a partial match
-          # anyway.
+          # Strict key: a partial match would be invalidated by tsgo anyway.
           key: tsgo-${{ runner.os }}-${{ hashFiles('**/tsconfig.json', 'core/tsconfig/**', 'package.json', 'bun.lock') }}
 
       - name: Typecheck
-        id: typecheck
-        run: |
-          set +e
-          bun run typecheck 2>&1 | tee /tmp/typecheck-output.txt
-          echo "exit_code=${PIPESTATUS[0]}" >> $GITHUB_OUTPUT
+        run: bun run typecheck 2>&1 | tee /tmp/typecheck-output.txt
 
-      - name: Upload Output
+      - name: Upload output
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: typecheck-output
           path: /tmp/typecheck-output.txt
-
-      - name: Set outcome
-        if: always()
-        run: |
-          if [ "${{ steps.typecheck.outputs.exit_code }}" != "0" ]; then
-            exit 1
-          fi
+          if-no-files-found: ignore
 
   lint:
     name: Lint
     needs: [security_deps]
-    if: github.head_ref != 'changeset-release/main' || github.actor != 'github-actions[bot]'
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout Repository
-        uses: actions/checkout@v6
+      - name: Checkout repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
 
       - name: Setup Bun and install dependencies
         uses: ./.github/actions/bun-install
 
+      # `checkstack/porcelain-visual-rules` is an `error`, so lint itself gates
+      # Porcelain style violations.
       - name: Lint
-        id: lint
-        run: |
-          set +e
-          bun run lint 2>&1 | tee /tmp/lint-output.txt
-          echo "exit_code=${PIPESTATUS[0]}" >> $GITHUB_OUTPUT
+        run: bun run lint 2>&1 | tee /tmp/lint-output.txt
 
-      - name: Upload Output
+      - name: Upload output
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: lint-output
           path: /tmp/lint-output.txt
+          if-no-files-found: ignore
 
-      - name: Set outcome
-        if: always()
-        run: |
-          if [ "${{ steps.lint.outputs.exit_code }}" != "0" ]; then
-            exit 1
-          fi
-
+  # Three dependency gates:
+  #  1. syncpack alignment: one shared range per external dependency
+  #     (`.syncpackrc.json`; `bun run deps:fix` aligns them).
+  #  2. managed-override drift: every security override in package.json is
+  #     documented in security/managed-overrides.json and still at/above its
+  #     safeFloor (scripts/audit-overrides.ts).
+  #  3. lock-file changeset drift, on Renovate lock-file-maintenance PRs only:
+  #     the committed changeset matches a fresh generation, so automerge can
+  #     never ship a lockfile refresh that never triggers a release.
   deps:
     name: Deps
     needs: [security_deps]
-    if: github.head_ref != 'changeset-release/main' || github.actor != 'github-actions[bot]'
     runs-on: ubuntu-latest
+    env:
+      OUT: /tmp/deps-output.txt
     steps:
-      - name: Checkout Repository
-        uses: actions/checkout@v6
+      - name: Checkout repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
 
       - name: Setup Bun and install dependencies
         uses: ./.github/actions/bun-install
 
-      # Guards against the dependency drift cleaned up in issue #245: the same
-      # external dependency declared at divergent ranges across workspace
-      # package.json files (the `react-router-dom` case resolved two majors
-      # into one lockfile). syncpack enforces a single shared range for the
-      # unified set declared in `.syncpackrc.json`. Run `bun run deps:fix`
-      # locally to auto-align, then `bun install`.
-      # Three gates share this job:
-      #  1. syncpack alignment (issue #245) — one shared range per external dep.
-      #  2. managed-override drift — every SECURITY override in package.json
-      #     `overrides`/`resolutions` is documented in
-      #     security/managed-overrides.json and still sits at/above its
-      #     safeFloor. Stops undocumented security pins (which rot silently)
-      #     from sneaking in. See scripts/audit-overrides.ts.
-      #  3. lock-file changeset drift (Renovate lock-file-maintenance PRs only) —
-      #     the committed changeset MUST match a fresh generation. This feeds the
-      #     required `Report` check, so AUTOMERGE can never ship a lockfile
-      #     refresh whose changeset is missing/stale/drifted (which would merge a
-      #     patched lockfile that never triggers a release). HEAD_REF/BASE_REF are
-      #     passed via env, never interpolated into the shell (injection safety).
-      - name: Check Dependency Alignment
-        id: deps
+      - name: Syncpack alignment
+        if: success() || failure()
+        run: bun run deps:check 2>&1 | tee -a "$OUT"
+
+      - name: Managed-override drift
+        if: success() || failure()
+        run: bun run audit:overrides:check 2>&1 | tee -a "$OUT"
+
+      - name: Lock-file changeset drift
+        if: (success() || failure()) && github.head_ref == 'renovate/lock-file-maintenance'
         env:
-          HEAD_REF: ${{ github.head_ref }}
           BASE_REF: ${{ github.base_ref }}
         run: |
-          set +e
-          : > /tmp/deps-output.txt
-          rc=0
-          echo "── syncpack alignment ──" | tee -a /tmp/deps-output.txt
-          bun run deps:check 2>&1 | tee -a /tmp/deps-output.txt
-          [ "${PIPESTATUS[0]}" != "0" ] && rc=1
-          echo "" | tee -a /tmp/deps-output.txt
-          echo "── managed-override drift ──" | tee -a /tmp/deps-output.txt
-          bun run audit:overrides:check 2>&1 | tee -a /tmp/deps-output.txt
-          [ "${PIPESTATUS[0]}" != "0" ] && rc=1
-          if [ "$HEAD_REF" = "renovate/lock-file-maintenance" ]; then
-            echo "" | tee -a /tmp/deps-output.txt
-            echo "── lock-file changeset drift ──" | tee -a /tmp/deps-output.txt
-            git fetch origin "$BASE_REF" --depth=1 -q
-            git show "origin/${BASE_REF}:bun.lock" > /tmp/base-bun.lock
-            # Union base for the drift guard: same pending changeset the generator
-            # reads, so a still-unreleased refresh's entries are expected, not
-            # flagged as drift. Absent on the first refresh after a release.
-            git show "origin/${BASE_REF}:.changeset/renovate-lock-file-maintenance.md" \
-              > /tmp/pending-changeset.md 2>/dev/null || : > /tmp/pending-changeset.md
-            bun run scripts/renovate-changeset.ts \
-              --base /tmp/base-bun.lock --head bun.lock \
-              --pending /tmp/pending-changeset.md --check 2>&1 | tee -a /tmp/deps-output.txt
-            [ "${PIPESTATUS[0]}" != "0" ] && rc=1
-          fi
-          echo "exit_code=$rc" >> $GITHUB_OUTPUT
+          git fetch origin "$BASE_REF" --depth=1 -q
+          git show "origin/${BASE_REF}:bun.lock" > /tmp/base-bun.lock
+          # Same pending changeset the generator unions in, so a still-
+          # unreleased refresh's entries are expected rather than drift.
+          git show "origin/${BASE_REF}:.changeset/renovate-lock-file-maintenance.md" \
+            > /tmp/pending-changeset.md 2>/dev/null || : > /tmp/pending-changeset.md
+          bun run scripts/renovate-changeset.ts \
+            --base /tmp/base-bun.lock --head bun.lock \
+            --pending /tmp/pending-changeset.md --check 2>&1 | tee -a "$OUT"
 
-      - name: Upload Output
+      - name: Upload output
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: deps-output
           path: /tmp/deps-output.txt
-
-      - name: Set outcome
-        if: always()
-        run: |
-          if [ "${{ steps.deps.outputs.exit_code }}" != "0" ]; then
-            exit 1
-          fi
+          if-no-files-found: ignore
 
   test:
     name: Test
     needs: [security_deps]
-    if: github.head_ref != 'changeset-release/main' || github.actor != 'github-actions[bot]'
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout Repository
-        uses: actions/checkout@v6
+      - name: Checkout repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
-          # Full history so the §7.1.1 SDK-surface-drift guard test
-          # (scripts/generate-sdk.test.ts -> resolveSurfaceBaseRef) can resolve
-          # `origin/main`. A shallow checkout leaves it unresolvable and the
-          # test ("resolves a real ref in this repo") fails.
+          # Full history: scripts/generate-sdk.test.ts resolves `origin/main`.
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Setup Bun and install dependencies
         uses: ./.github/actions/bun-install
 
-      - name: Run Tests
-        id: test
-        run: |
-          set +e
-          # Run each workspace package's unit tests in its OWN bun process.
-          # `bun test` loads every matched file's module up front in a single
-          # process, so a process-global `mock.module()` (or global mutation) in
-          # ANY file leaks into ALL others - which made unrelated suites (the
-          # real-HTTP auth tests, the ink/yoga TUI render tests) fail only in the
-          # full run while passing in isolation. Per-package isolation fixes it.
-          # Excluded: the e2e Playwright specs (core/e2e/*.spec.ts, run by
-          # `playwright test`) and the *.it.test.ts integration tests (their own
-          # Integration job, which provisions Postgres/Redis/a registry).
-          : > /tmp/test-output.txt
-          overall=0
-          for d in core/* plugins/* scripts; do
-            [ -d "$d" ] || continue
-            [ "$d" = "core/e2e" ] && continue
-            files=$(git ls-files "$d/*.test.ts" "$d/*.test.tsx" | grep -v '\.it\.test\.')
-            [ -z "$files" ] && continue
-            echo "::group::bun test $d" | tee -a /tmp/test-output.txt
-            bun test $files 2>&1 | tee -a /tmp/test-output.txt
-            rc=${PIPESTATUS[0]}
-            echo "::endgroup::"
-            [ "$rc" != "0" ] && overall=1
-          done
-          echo "exit_code=$overall" >> "$GITHUB_OUTPUT"
+      # Unit tests that read Git LFS files (the static favicon test) must see
+      # the real file, not a pointer. Pull only those objects: the repository
+      # is public, so this needs no token and the checkout keeps
+      # persist-credentials: false.
+      - name: Pull the Git LFS files unit tests read
+        run: git lfs pull --include="core/frontend/public/favicon.svg"
 
-      - name: Upload Output
+      # The same harness as local runs (scripts/run-tests.ts): it isolates the
+      # files that leak process globals and excludes the e2e and integration
+      # lanes, which have their own jobs.
+      - name: Run unit tests
+        run: bun run test 2>&1 | tee /tmp/test-output.txt
+
+      - name: Show failures
+        if: failure()
+        run: |
+          echo "::group::Test failures and errors"
+          grep -E '\(fail\)|(^|[[:space:]])[1-9][0-9]* fail([[:space:]]|$)|[Ee]rror:' /tmp/test-output.txt \
+            | grep -v '(pass)' || echo "No failure details matched; download the test-output artifact."
+          echo "::endgroup::"
+
+      - name: Upload output
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: test-output
           path: /tmp/test-output.txt
+          if-no-files-found: ignore
 
-      - name: Set outcome
+  # Renders every @checkstack/ui story in Chromium, light and dark: a story
+  # that throws fails, and any axe-core (WCAG 2.x A/AA) violation fails (there
+  # is no baseline).
+  storybook:
+    name: Storybook
+    needs: [security_deps]
+    # Pinned: Playwright's --with-deps installer does not support Ubuntu 26.04
+    # yet, and ubuntu-latest has started to land jobs there.
+    runs-on: ubuntu-24.04
+    env:
+      OUT: /tmp/storybook-output.txt
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+
+      - name: Setup Bun and install dependencies
+        uses: ./.github/actions/bun-install
+
+      - name: Install Playwright Chromium
+        run: bun run playwright:install --with-deps
+
+      - name: Build Storybook, render stories and check accessibility
+        run: bun run check:storybook 2>&1 | tee -a "$OUT"
+
+      - name: Upload output
         if: always()
-        run: |
-          if [ "${{ steps.test.outputs.exit_code }}" != "0" ]; then
-            echo "::group::Test failures and errors"
-            awk '
-              {
-                if ($0 ~ /\(pass\)/) {
-                  next
-                }
-                lower = tolower($0)
-                if ($0 ~ /\(fail\)/ ||
-                    $0 ~ /(^|[[:space:]])[1-9][0-9]* fail([[:space:]]|$)/ ||
-                    lower ~ /(^|[[:space:]])(error|assertionerror):/ ||
-                    lower ~ /: error([[:space:]]|$)/ ||
-                    lower ~ /##\[error\]/ ||
-                    $0 ~ /(^|[[:space:]])FAIL([[:space:]]|$)/) {
-                  print
-                  found = 1
-                }
-              }
-              END {
-                if (!found) {
-                  print "No failure details matched; download the test-output artifact."
-                }
-              }
-            ' /tmp/test-output.txt
-            echo "::endgroup::"
-            exit 1
-          fi
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: storybook-output
+          path: /tmp/storybook-output.txt
+          if-no-files-found: ignore
 
-  # Surgical real-services integration lane (plan §14). Kept SEPARATE from
-  # the fast `test` job so the unit lane stays fast: this job spins up real
-  # Postgres + Redis service containers and runs ONLY the `*.it.test.ts`
-  # files, gated behind `CHECKSTACK_IT=1`. The default `bun test` job above
-  # never runs them because each suite is wrapped in
-  # `describe.skipIf(!process.env.CHECKSTACK_IT)`.
+  # Real-services integration lane: Postgres + Redis service containers and
+  # ONLY the `*.it.test.ts` files, gated behind `CHECKSTACK_IT=1` (each suite
+  # is `describe.skipIf(!process.env.CHECKSTACK_IT)`, so the unit job never
+  # runs them).
   integration:
     name: Integration
     needs: [security_deps]
-    if: github.head_ref != 'changeset-release/main' || github.actor != 'github-actions[bot]'
-    runs-on: ubuntu-latest
+    # Pinned: Playwright's --with-deps installer does not support Ubuntu 26.04
+    # yet, and ubuntu-latest has started to land jobs there.
+    runs-on: ubuntu-24.04
     services:
       postgres:
-        image: postgres:16-alpine
+        image: postgres:16-alpine@sha256:a0aa83bb6b608d6d3471e79745b6be0fd25f09d1ae6a2ad87bb4b0074816ffbf
         env:
           POSTGRES_USER: checkstack
           POSTGRES_PASSWORD: checkstack
           POSTGRES_DB: checkstack
         ports:
           - 5432:5432
-        # Wait until Postgres accepts connections before steps run.
         options: >-
           --health-cmd "pg_isready -U checkstack"
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
       redis:
-        image: redis:7-alpine
+        image: redis:7-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
         ports:
           - 6379:6379
-        # Wait until Redis answers PING before steps run.
         options: >-
           --health-cmd "redis-cli ping"
           --health-interval 10s
@@ -368,111 +520,217 @@ jobs:
       CHECKSTACK_IT: "1"
       CHECKSTACK_IT_PG_URL: postgres://checkstack:checkstack@localhost:5432/checkstack
       CHECKSTACK_IT_REDIS_URL: redis://localhost:6379
-      # The external-plugin-lifecycle e2e test (#251) publishes the current
-      # tree to this throwaway local registry and resolves/installs from it.
+      # The external-plugin-lifecycle test publishes the current tree to this
+      # throwaway local registry and installs from it.
       CHECKSTACK_SCAFFOLD_REGISTRY: http://localhost:4873
+      # renovate: datasource=npm depName=verdaccio
+      VERDACCIO_VERSION: 7.1.3
     steps:
-      - name: Checkout Repository
-        uses: actions/checkout@v6
-
-      - name: Setup Node
-        uses: actions/setup-node@v5
+      - name: Checkout repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
-          node-version: 22
+          persist-credentials: false
 
       - name: Setup Bun and install dependencies
         uses: ./.github/actions/bun-install
 
-      # The external-plugin lifecycle test (#251 Phase 3) needs the CURRENT
-      # tree's @checkstack/* packages served as PUBLISHED tarballs from a
-      # local registry. We run Verdaccio as a step-spawned background process
-      # (not a service container, since it needs a generated config) and
-      # publish via `bun publish --registry` — which resolves workspace:* to
-      # concrete versions, unlike `npm publish`. Publish lives in its own step
-      # so a publish failure is attributed clearly, separate from the test.
+      # Network e2e lane: resolve a real package from the public npm registry,
+      # reconcile it and import it from a script (temp dirs only). Runs BEFORE
+      # the local registry below repoints bun at Verdaccio. Every file gated on
+      # CHECKSTACK_E2E_NETWORK must be listed here
+      # (scripts/gated-tests-run-in-ci.test.ts).
+      - name: Run network e2e tests
+        env:
+          CHECKSTACK_E2E_NETWORK: "1"
+        run: |
+          bun test \
+            core/script-packages-backend/src/e2e-install-reconcile.test.ts \
+            plugins/integration-script-backend/src/run-script-packages-e2e.test.ts \
+            2>&1 | tee -a /tmp/integration-output.txt
+
+      # The external-plugin lifecycle test needs the CURRENT tree's
+      # @checkstack/* packages served as PUBLISHED tarballs. Verdaccio runs as a
+      # background process (it needs a generated config, so not a service
+      # container) and `bun publish` resolves workspace:* to real versions.
+      # Verdaccio 7 rejects unknown tokens on every request, so a throwaway user
+      # is created after boot and its (masked) token is used everywhere,
+      # including by the tests (CHECKSTACK_SCAFFOLD_REGISTRY_TOKEN).
       - name: Boot local registry and publish workspace packages
         run: |
-          set -e
           REG=http://localhost:4873
           mkdir -p /tmp/verdaccio-storage
           cat > /tmp/verdaccio.yaml <<'YAML'
           storage: "/tmp/verdaccio-storage"
+          auth:
+            htpasswd:
+              file: "/tmp/verdaccio-storage/htpasswd"
           uplinks:
             npmjs:
               url: https://registry.npmjs.org/
           packages:
             '@checkstack/*':
               access: $all
-              publish: $anonymous
-              unpublish: $anonymous
+              publish: $authenticated
+              unpublish: $authenticated
             'create-checkstack-plugin':
               access: $all
-              publish: $anonymous
-              unpublish: $anonymous
+              publish: $authenticated
+              unpublish: $authenticated
             '**':
               access: $all
-              publish: $anonymous
+              publish: $authenticated
               proxy: npmjs
+          max_body_size: 500mb
           log: { type: stdout, format: pretty, level: warn }
           listen: 0.0.0.0:4873
           YAML
-          npx --yes verdaccio --config /tmp/verdaccio.yaml > /tmp/verdaccio.log 2>&1 &
+          # --ignore-scripts: never run install scripts of public packages.
+          npm_config_ignore_scripts=true npx --yes --ignore-scripts "verdaccio@${VERDACCIO_VERSION}" --config /tmp/verdaccio.yaml > /tmp/verdaccio.log 2>&1 &
           echo "VERDACCIO_PID=$!" >> "$GITHUB_ENV"
           up=
-          for i in $(seq 1 60); do
+          for _ in $(seq 1 60); do
             if curl -sf "$REG/-/ping" >/dev/null 2>&1; then echo "registry up"; up=1; break; fi
             sleep 1
           done
           [ -n "$up" ] || { echo "Verdaccio did not start"; cat /tmp/verdaccio.log 2>/dev/null || true; exit 1; }
-          # `bun publish` reads the registry + auth token together from
-          # bunfig.toml's [install.registry]. Crucially we must NOT pass the
-          # `--registry` flag on publish: it overrides .npmrc/bunfig/env
-          # *including the token*, which is why publish previously failed with
-          # "missing authentication". The frozen install already ran above, so
-          # repointing the registry now is safe (the integration test below also
-          # wants the local registry, which proxies npmjs for everything else).
+          TOKEN=$(curl -sf -X PUT -H 'content-type: application/json' \
+            -d '{"name":"checkstack-it","password":"checkstack-it-local-registry"}' \
+            "$REG/-/user/org.couchdb.user:checkstack-it" | jq -r '.token')
+          [ -n "$TOKEN" ] && [ "$TOKEN" != "null" ] || { echo "Could not create the registry user"; exit 1; }
+          echo "::add-mask::$TOKEN"
+          echo "CHECKSTACK_SCAFFOLD_REGISTRY_TOKEN=$TOKEN" >> "$GITHUB_ENV"
+          # `bun publish` reads registry + token together from bunfig.toml's
+          # [install.registry]. Never pass `--registry` on publish: it overrides
+          # bunfig/.npmrc INCLUDING the token ("missing authentication"). The
+          # frozen install already ran, so repointing the registry is safe.
           cat >> bunfig.toml <<BUNFIG
 
           [install.registry]
           url = "$REG/"
-          token = "fake-checkstack-it-token"
+          token = "$TOKEN"
           BUNFIG
           echo "BUN_CONFIG_REGISTRY=$REG" >> "$GITHUB_ENV"
           # npm-based steps (scaffolded-plugin install) read ~/.npmrc.
           cat > "$HOME/.npmrc" <<NPMRC
           registry=$REG/
           @checkstack:registry=$REG/
-          //localhost:4873/:_authToken=fake-checkstack-it-token
+          //localhost:4873/:_authToken=$TOKEN
           always-auth=false
           NPMRC
           echo "NPM_CONFIG_USERCONFIG=$HOME/.npmrc" >> "$GITHUB_ENV"
-          # Publish every non-private core/* + plugins/* package. bun publish
-          # resolves workspace:* to concrete versions at pack time.
           for dir in core/* plugins/*; do
-            base=$(basename "$dir")
-            case "$base" in _*) continue;; esac
+            case "$(basename "$dir")" in _*) continue;; esac
             [ -f "$dir/package.json" ] || continue
             if node -e "process.exit(require('./$dir/package.json').private?1:0)"; then
-              # No --registry flag: it overrides bunfig/.npmrc INCLUDING the auth
-              # token. Registry + token come from bunfig's [install.registry].
               ( cd "$dir" && bun publish --access public ) || { echo "publish failed: $dir"; exit 1; }
             fi
           done
 
-      # The external-plugin-lifecycle integration test drives a real browser to
-      # assert @checkstack/ui's Monaco CodeEditor renders in the standalone dev
-      # server, so Chromium must be available. `playwright:install` pins the
-      # browser download to the bun.lock-resolved Playwright version and includes
-      # the headless shell — see scripts/install-playwright.ts for the why.
+      # The lifecycle test drives a real browser to assert the Monaco
+      # CodeEditor renders in the standalone dev server.
       - name: Install Playwright Chromium
         run: bun run playwright:install --with-deps
 
-      - name: Run Integration Tests
-        id: integration
+      - name: Run integration tests
+        run: bun test it.test 2>&1 | tee -a /tmp/integration-output.txt
+
+      # The lanes below are *.it.test.ts suites behind a second env var; the
+      # step above runs them skipped. Each must run in some CI step
+      # (scripts/gated-tests-run-in-ci.test.ts), and each runs even when an
+      # earlier lane failed, so one run reports all of them.
+
+      # Ingest load guards: event-loop and DB-pool responsiveness under
+      # sustained multi-thousand-rows/s ingest (bounds sized for CI runners).
+      - name: Run ingest load guards
+        if: ${{ !cancelled() }}
+        env:
+          CHECKSTACK_LOAD_TESTS: "1"
+        run: bun test load-guard.it.test 2>&1 | tee -a /tmp/integration-output.txt
+
+      # Real two-process satellite -> core telemetry: boots the backend and a
+      # satellite agent against a throwaway database on the service Postgres.
+      # Deterministic, NON-SECRET values: the backend only needs some key.
+      - name: Run satellite telemetry e2e
+        if: ${{ !cancelled() }}
+        env:
+          CHECKSTACK_SATELLITE_E2E: "1"
+          DATABASE_URL: postgres://checkstack:checkstack@localhost:5432/checkstack
+          ENCRYPTION_MASTER_KEY: "0000000000000000000000000000000000000000000000000000000000000000"
+          BETTER_AUTH_SECRET: checkstack-it-ci-deterministic-secret
+        run: bun test core/e2e/satellite-telemetry.e2e.it.test.ts 2>&1 | tee -a /tmp/integration-output.txt
+
+      # MCP wire conformance: boots the backend on a throwaway database, seeds
+      # a narrowed OAuth token and drives initialize / tools/list / tools/call.
+      - name: Run MCP conformance tests
+        if: ${{ !cancelled() }}
+        env:
+          CHECKSTACK_IT_MCP: "1"
+          DATABASE_URL: postgres://checkstack:checkstack@localhost:5432/checkstack
+          ENCRYPTION_MASTER_KEY: "0000000000000000000000000000000000000000000000000000000000000000"
+          BETTER_AUTH_SECRET: checkstack-it-ci-deterministic-secret
+        run: bun test core/ai-backend/src/mcp/mcp-conformance.it.test.ts 2>&1 | tee -a /tmp/integration-output.txt
+
+      # Full external-plugin install: scaffold, pack, install through the
+      # Plugin Manager UI of a real instance (built SPA + backend booted with
+      # the repo `.env`) and check it loads. Uses the local registry above.
+      - name: Build the frontend for the plugin install e2e
+        if: ${{ !cancelled() }}
+        run: bun run --filter @checkstack/frontend build
+
+      - name: Run external plugin install e2e
+        if: ${{ !cancelled() }}
+        env:
+          CHECKSTACK_E2E_INSTALL: "1"
         run: |
-          set +e
-          bun test it.test 2>&1 | tee /tmp/integration-output.txt
-          echo "exit_code=${PIPESTATUS[0]}" >> $GITHUB_OUTPUT
+          cat > .env <<'ENV'
+          DATABASE_URL=postgres://checkstack:checkstack@localhost:5432/checkstack
+          BASE_URL=http://localhost:3199
+          ENCRYPTION_MASTER_KEY=0000000000000000000000000000000000000000000000000000000000000000
+          BETTER_AUTH_SECRET=checkstack-it-ci-deterministic-secret
+          LOG_LEVEL=info
+          ENV
+          bun test --timeout 1800000 core/create-checkstack-plugin/src/external-plugin-install.e2e.it.test.ts \
+            2>&1 | tee -a /tmp/integration-output.txt
+
+      # Script sandbox lane: real bwrap fork-bomb containment and rootless
+      # slirp4netns egress. Ubuntu 24.04 blocks unprivileged user namespaces
+      # through AppArmor; lift that for this throwaway runner. With the lane on,
+      # a host that still lacks a primitive FAILS the suites, never skips them.
+      # Last, so a containment regression cannot take other lanes down with it.
+      - name: Install script sandbox primitives
+        if: ${{ !cancelled() }}
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends bubblewrap slirp4netns nftables util-linux
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          # Preflight: name each missing primitive, so a red sandbox step
+          # says WHAT the runner lacks instead of only a capability diff.
+          missing=0
+          for tool in bwrap slirp4netns nft prlimit unshare; do
+            if command -v "$tool" >/dev/null; then
+              echo "sandbox preflight: $tool -> $(command -v "$tool")"
+            else
+              echo "::error title=Script sandbox preflight::$tool is not on PATH"
+              missing=1
+            fi
+          done
+          if unshare --user --map-root-user --net true; then
+            echo "sandbox preflight: unprivileged user + net namespace OK"
+          else
+            echo "::error title=Script sandbox preflight::cannot create an unprivileged user + net namespace (check kernel.apparmor_restrict_unprivileged_userns / user.max_user_namespaces)"
+            missing=1
+          fi
+          exit "$missing"
+
+      - name: Run script sandbox tests
+        if: ${{ !cancelled() }}
+        env:
+          CHECKSTACK_IT_SANDBOX: "1"
+        run: |
+          bun test \
+            core/backend-api/src/script-sandbox/rootless-egress.it.test.ts \
+            core/backend-api/src/script-sandbox/forkbomb.it.test.ts \
+            2>&1 | tee -a /tmp/integration-output.txt
 
       - name: Stop local registry
         if: always()
@@ -480,85 +738,70 @@ jobs:
           if [ -n "${VERDACCIO_PID:-}" ]; then kill "$VERDACCIO_PID" 2>/dev/null || true; fi
           cat /tmp/verdaccio.log 2>/dev/null || true
 
-      - name: Upload Output
+      - name: Upload output
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: integration-output
           path: /tmp/integration-output.txt
+          if-no-files-found: ignore
 
-      - name: Set outcome
-        if: always()
-        run: |
-          if [ "${{ steps.integration.outputs.exit_code }}" != "0" ]; then
-            exit 1
-          fi
-
-  # Derive the E2E shard matrix from the ACTUAL spec files so nothing is
-  # hand-maintained. Counts core/e2e/tests/*.spec.ts and picks a shard COUNT
-  # (~SPECS_PER_SHARD files each, capped so we never fan out to an unreasonable
-  # number of runners); Playwright's native `--shard=i/N` then splits the test
-  # list across exactly that many shards. Adding or removing a spec file needs
-  # NO workflow edit - the matrix follows the file count. Runs unconditionally
-  # (no branch `if`) so `needs.e2e_matrix.outputs.shards` is always valid JSON
-  # for the matrix expression, even when the e2e job itself is skipped.
+  # Derive the E2E shard count from the actual spec files (~11 per shard,
+  # at most 5 runners), so adding or removing a spec needs no workflow edit.
   e2e_matrix:
-    name: E2E Matrix
+    name: E2E matrix
     runs-on: ubuntu-latest
     outputs:
       shards: ${{ steps.compute.outputs.shards }}
     steps:
-      - name: Checkout Repository
-        uses: actions/checkout@v6
+      - name: Checkout repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+          sparse-checkout: core/e2e/tests
+
       - name: Compute shard list from spec-file count
         id: compute
         run: |
           count=$(find core/e2e/tests -maxdepth 1 -name '*.spec.ts' | wc -l | tr -d ' ')
-          per=11   # target spec files per shard
-          max=5    # cap concurrent runners (CI-minute / fan-out budget)
+          per=11
+          max=5
           shards=$(( (count + per - 1) / per ))
           [ "$shards" -lt 1 ] && shards=1
           [ "$shards" -gt "$max" ] && shards=$max
-          # 1-based JSON array (GitHub matrix + selectShard convention): [1,2,...].
-          # `paste -sd,` joins with no trailing comma (portable; avoids the BSD
-          # `seq -s` trailing-separator quirk that would break fromJSON).
           echo "shards=[$(seq 1 "$shards" | paste -sd, -)]" >> "$GITHUB_OUTPUT"
           echo "::notice::E2E sharding: $count spec file(s) -> $shards shard(s)"
 
-  # Build the frontend + docs ONCE and share them with every shard, instead of
-  # rebuilding in each leg (the build dominates an e2e leg's time). Uploads the
-  # two dist dirs the e2e backend serves: core/frontend/dist (read via
-  # CHECKSTACK_FRONTEND_DIST) and docs/dist (the CHECKSTACK_DOCS_DIST default).
-  # Needs git-LFS for the docs images (NoImageMetadata otherwise). Same branch
-  # guard as the e2e job, so a release branch skips the build too.
+  # Build the frontend, the public MF remotes and the docs ONCE and share them
+  # with every shard (the build dominates a leg's time).
   e2e_build:
-    name: E2E Build
+    name: E2E build
     needs: [security_deps]
-    if: github.head_ref != 'changeset-release/main' || github.actor != 'github-actions[bot]'
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout Repository
-        uses: actions/checkout@v6
+      - name: Checkout repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0 # zizmor: ignore[artipacked] lfs-cache pulls with these credentials
         with:
-          # LFS images (needed by the docs build) are pulled by the cached
-          # step below instead of during checkout - avoids re-downloading the
-          # whole LFS store every run.
+          # LFS images (docs build) come from the cached lfs-cache step, which
+          # uses the checkout's credentials.
           lfs: false
+
       - name: Cache & pull Git LFS
         uses: ./.github/actions/lfs-cache
+
       - name: Setup Bun and install dependencies
         uses: ./.github/actions/bun-install
-      - name: Build frontend + public remotes + docs
+
+      - name: Build frontend, public remotes and docs
         run: |
           bun run --filter @checkstack/frontend build
-          # Core frontend plugins that ship a public MF remote (announcement),
-          # so the e2e backend can serve them under /assets/plugins/<name>/ to
-          # the lean public status-page bundle. Without this the public bundle's
-          # loadRemote 404s and the announcement block renders nothing.
+          # Public MF remotes (announcement) served to the lean public
+          # status-page bundle under /assets/plugins/<name>/.
           bun run build:public-remotes
           bun run --filter @checkstack/docs build
-      - name: Upload build (frontend + public remotes + docs dist)
-        uses: actions/upload-artifact@v7
+
+      - name: Upload build
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: e2e-build
           path: |
@@ -568,54 +811,35 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
-  # Authenticated UI safety net (plan §1). Boots the REAL backend (better-auth,
-  # not dev-auth) against an isolated, migration-fresh `checkstack_e2e` database
-  # and drives the built SPA + docs through Playwright. Postgres is provisioned
-  # by the test runner itself (Testcontainers), the same way local runs get it -
-  # no GitHub Actions service container.
-  #
-  # BLOCKING: the suite is stable and fully green, so a red e2e run fails the
-  # aggregated PR-checks report (the `e2e` job is in the `report` job's `needs`).
-  #
-  # The harness reads its config from a repo-root `.env` (for the auth secrets).
-  # CI has no committed `.env`, so we materialise one with DETERMINISTIC,
-  # NON-SECRET values. `DATABASE_URL` is intentionally NOT set here:
-  # `with-e2e-postgres.ts` starts an ephemeral `postgres:16-alpine` and injects
-  # it, and Bun's `--env-file` never overrides an env var already in the
-  # environment, so that container URL flows down to `start-e2e-server.ts` and
-  # `run-all.ts` unchanged.
+  # Authenticated UI suite: the REAL backend (better-auth) against an
+  # ephemeral, migration-fresh Postgres (Testcontainers), driven by
+  # Playwright. Each shard boots one backend and runs its slice
+  # (`--shard=i/N`); `fail-fast: false` keeps the full picture.
   e2e:
     name: E2E
-    # security_deps is transitively required via e2e_build, but named
-    # explicitly so the gate survives a future change to e2e_build's needs.
     needs: [e2e_matrix, e2e_build, security_deps]
-    if: github.head_ref != 'changeset-release/main' || github.actor != 'github-actions[bot]'
-    runs-on: ubuntu-latest
-    # Shard the suite across independent runners. Each leg gets its OWN ephemeral
-    # Postgres (Testcontainers) and boots ONE backend, then runs its slice of the
-    # tests in parallel (Playwright `--shard=i/N` splits the test list). The shard
-    # COUNT is DERIVED from the actual spec-file count by the e2e_matrix job -
-    # nothing here is hand-maintained. `fail-fast: false` so one shard's failure
-    # doesn't cancel the others (we want the full picture). `strategy.job-total`
-    # is the shard count, passed to `--shard` so it never drifts from the matrix.
+    # Pinned: Playwright's --with-deps installer does not support Ubuntu 26.04
+    # yet, and ubuntu-latest has started to land jobs there.
+    runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
         shard: ${{ fromJSON(needs.e2e_matrix.outputs.shards) }}
+    env:
+      SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
+      OUT: /tmp/e2e-output-${{ matrix.shard }}.txt
     steps:
-      - name: Checkout Repository
-        uses: actions/checkout@v6
-        # No git-LFS here: this job no longer builds the docs - it downloads the
-        # prebuilt frontend + docs dist from e2e_build (the LFS-tracked images
-        # are already baked into docs/dist), so each shard also skips the smudge.
+      - name: Checkout repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
 
       - name: Setup Bun and install dependencies
         uses: ./.github/actions/bun-install
 
-      # Materialise the harness env. Values are deterministic CI defaults (never
-      # real secrets): the auth stack only needs SOME stable secret/key to boot.
-      # `DATABASE_URL` is intentionally omitted - `with-e2e-postgres.ts` starts
-      # an ephemeral Postgres and injects it (see the job comment above).
+      # Deterministic, NON-SECRET values: the auth stack only needs some stable
+      # key to boot. DATABASE_URL is omitted on purpose: with-e2e-postgres.ts
+      # starts the ephemeral Postgres and injects it.
       - name: Write CI .env for the e2e harness
         run: |
           cat > .env <<'ENV'
@@ -625,668 +849,167 @@ jobs:
           LOG_LEVEL=info
           ENV
 
-      # `playwright:install` pins the browser download to the bun.lock-resolved
-      # Playwright version and includes the headless shell + OS deps.
       - name: Install Playwright Chromium
         run: bun run playwright:install --with-deps
 
-      # Reuse the single shared build from e2e_build instead of rebuilding per
-      # shard. Restores to the repo-root-relative paths the e2e backend reads
-      # (core/frontend/dist via CHECKSTACK_FRONTEND_DIST, docs/dist default).
-      - name: Download shared build (frontend + docs)
-        uses: actions/download-artifact@v8
+      - name: Download shared build
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: e2e-build
           path: .
 
-      # `with-e2e-postgres.ts` starts an ephemeral Postgres (Testcontainers) and
-      # runs Playwright ONCE: the backend boots a single time against the
-      # freshly-reset e2e DB, then the data-isolated specs run in parallel.
-      # `--shard=i/N` is Playwright's native sharding - it splits the test list
-      # across runners, so each shard boots once and runs its slice. This is the
-      # exact command `bun run test:e2e` runs locally - CI and local are unified.
+      # The exact command `bun run test:e2e` runs locally.
       - name: Run E2E suite
-        id: e2e
-        run: |
-          set +e
-          bun --env-file=../../.env scripts/with-e2e-postgres.ts \
-            --shard="${{ matrix.shard }}/${{ strategy.job-total }}" \
-            2>&1 | tee "/tmp/e2e-output-${{ matrix.shard }}.txt"
-          echo "exit_code=${PIPESTATUS[0]}" >> "$GITHUB_OUTPUT"
         working-directory: core/e2e
+        run: bun --env-file=../../.env scripts/with-e2e-postgres.ts --shard="$SHARD" 2>&1 | tee "$OUT"
 
-      # Traces (on-first-retry) + screenshots (on-failure) land in
-      # core/e2e/test-results. Upload them so a failure is debuggable from the
-      # PR without re-running locally.
-      # Per-shard artifact names: parallel matrix legs cannot upload the same
-      # artifact name (v4+ rejects duplicates), so suffix each with the shard.
       - name: Upload Playwright traces
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: e2e-traces-${{ matrix.shard }}
           path: core/e2e/test-results
           if-no-files-found: ignore
 
-      - name: Upload Output
+      - name: Upload output
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: e2e-output-${{ matrix.shard }}
-          path: /tmp/e2e-output-${{ matrix.shard }}.txt
+          path: ${{ env.OUT }}
+          if-no-files-found: ignore
 
-      - name: Set outcome
-        if: always()
+  # Lints the workflows themselves: actionlint (syntax, expressions,
+  # shellcheck) and zizmor (security: pinned actions, token scopes, template
+  # injection, ...; config in .github/zizmor.yml). Both run from images pinned
+  # by digest and execute no repository code.
+  workflows:
+    name: Workflow lint
+    runs-on: ubuntu-latest
+    env:
+      OUT: /tmp/workflows-output.txt
+      # renovate: datasource=docker depName=rhysd/actionlint
+      ACTIONLINT_IMAGE: rhysd/actionlint:1.7.12@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667
+      # renovate: datasource=docker depName=ghcr.io/zizmorcore/zizmor
+      ZIZMOR_IMAGE: ghcr.io/zizmorcore/zizmor:1.33.1@sha256:ecd3ffe6158de1322e05a044ed43749bee12b1dccb7e1a7859bc6ac4b2a1c516
+    steps:
+      # The PR's merge commit plus its first parent (the base), so the diff
+      # below is exactly what this PR changes.
+      - name: Checkout repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+          sparse-checkout: .github
+          fetch-depth: 2
+
+      - name: actionlint
+        if: success() || failure()
+        run: docker run --rm -v "$PWD:/repo" -w /repo "$ACTIONLINT_IMAGE" -color 2>&1 | tee -a "$OUT"
+
+      # A PR that changes .github gets zizmor's online audits too: a pin to an
+      # impostor commit (a SHA that only exists in a fork) or to an action
+      # with a known advisory must fail the PR that introduces it. They query
+      # the GitHub API per pinned action, so a PR that leaves .github alone
+      # runs offline and does not spend the repository's shared hourly API
+      # budget; the daily security-maintenance run re-audits unchanged pins.
+      - name: Detect workflow changes
+        id: scope
         run: |
-          if [ "${{ steps.e2e.outputs.exit_code }}" != "0" ]; then
-            exit 1
+          if git diff --quiet HEAD^1 HEAD -- .github; then
+            echo "online=false" >> "$GITHUB_OUTPUT"
+            echo "zizmor: .github unchanged, offline audits only" | tee -a "$OUT"
+          else
+            echo "online=true" >> "$GITHUB_OUTPUT"
+            echo "zizmor: .github changed, online audits included" | tee -a "$OUT"
           fi
 
-  # Dependency-graph gate. Scans the WHOLE bun.lock (incl. devDependencies) for
-  # vulnerabilities BEFORE any INSTALLING job runs. Every job that runs `bun
-  # install` on the runner `needs:` this, so a dev-dependency with a fixable CVE
-  # can never execute in a context that holds GITHUB_TOKEN / ghcr credentials -
-  # the supply-chain surface a runtime image scan cannot see (dev deps are
-  # stripped from the image). The `security` (container) job runs in PARALLEL,
-  # not gated: its build is Docker-isolated and produces a throwaway artifact.
-  # Deliberately does NO `bun install` and NO build: Trivy parses bun.lock
-  # directly, so this job itself runs zero dependency code.
-  security_deps:
-    name: Security (dependency graph)
-    if: github.head_ref != 'changeset-release/main' || github.actor != 'github-actions[bot]'
+      - name: zizmor
+        if: success() || failure()
+        env:
+          ONLINE: ${{ steps.scope.outputs.online }}
+          GH_TOKEN: ${{ steps.scope.outputs.online == 'true' && github.token || '' }}
+        run: |
+          mode=(--offline)
+          if [ "$ONLINE" = "true" ]; then mode=(); fi
+          docker run --rm -e GH_TOKEN -v "$PWD:/repo" -w /repo "$ZIZMOR_IMAGE" \
+            "${mode[@]}" --min-severity low --format plain .github 2>&1 | tee -a "$OUT"
+
+      - name: Upload output
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: workflows-output
+          path: /tmp/workflows-output.txt
+          if-no-files-found: ignore
+
+  # Informational: every public package with a code change must be named in a
+  # changeset. Reads the PR from a full git checkout (no dependency code runs;
+  # reading it through the REST API spent 700+ calls of the repository's hourly
+  # budget per run) and keeps one comment in sync. Not part of the report gate.
+  changesets:
+    name: Changeset coverage
     runs-on: ubuntu-latest
     permissions:
       contents: read
+      pull-requests: write
     steps:
-      - name: Checkout Repository
-        uses: actions/checkout@v6
-
-      - name: Trivy filesystem scan (full graph incl. devDependencies)
-        uses: aquasecurity/trivy-action@v0.36.0
-        env:
-          # The full dependency graph from bun.lock, INCLUDING devDependencies
-          # (vite, eslint, vitest, playwright, ...). `bun install --production`
-          # strips these from the image, so the image scan in `security` never
-          # sees them - but they DO execute in typecheck/lint/test/e2e. No
-          # dedicated trivy-action input exists; Trivy reads the flag from this
-          # env var (verified: toggles 906 -> 2020 packages on this lockfile).
-          TRIVY_INCLUDE_DEV_DEPS: "true"
+      - name: Checkout pull request with history
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
-          scan-type: fs
-          scan-ref: .
-          format: json
-          exit-code: "0"
-          severity: CRITICAL,HIGH,MEDIUM
-          output: /tmp/trivy-fs.json
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
 
-      # Same policy as the image gate below: an upgrade path (a FixedVersion
-      # exists) FAILS; a finding with no upstream fix yet is surfaced as a
-      # ::warning:: annotation but does NOT gate. The daily security-maintenance
-      # workflow + Renovate lock-file maintenance carry the fix once one ships.
-      - name: Evaluate findings (gate on an upgrade path, warn otherwise)
-        id: security_deps
-        run: |
-          set -euo pipefail
-          [ -s /tmp/trivy-fs.json ] || echo '{"Results":[]}' > /tmp/trivy-fs.json
-
-          jq '
-            [ .Results[]?.Vulnerabilities[]?
-              | { id:.VulnerabilityID, pkg:.PkgName, installed:.InstalledVersion,
-                  fixed:(.FixedVersion // ""), sev:.Severity } ]
-            | unique_by(.id + "|" + .pkg + "|" + .installed)
-          ' /tmp/trivy-fs.json > /tmp/vulns.json
-
-          jq -r '[.[] | select(.fixed != "")]
-            | sort_by(.sev) | reverse[]
-            | "  [\(.sev)] \(.pkg) \(.installed) -> fixed in \(.fixed)  (\(.id))"' \
-            /tmp/vulns.json > /tmp/fixable.txt || true
-          jq -r '[.[] | select(.fixed == "")]
-            | sort_by(.sev) | reverse[]
-            | "  [\(.sev)] \(.pkg) \(.installed)  (\(.id)) — no upstream fix yet"' \
-            /tmp/vulns.json > /tmp/unfixed.txt || true
-
-          fixable_count=$(jq '[.[] | select(.fixed != "")] | length' /tmp/vulns.json)
-          unfixed_count=$(jq '[.[] | select(.fixed == "")] | length' /tmp/vulns.json)
-
-          {
-            echo "🔎 Security Audit (dependency graph, incl. devDependencies)"
-            echo ""
-            echo "❌ Fixable vulnerabilities ($fixable_count) — an upgrade path exists, so these fail the build:"
-            [ "$fixable_count" -gt 0 ] && cat /tmp/fixable.txt || echo "  (none)"
-            echo ""
-            echo "⚠️  Known unfixed vulnerabilities ($unfixed_count) — surfaced, not gated:"
-            [ "$unfixed_count" -gt 0 ] && cat /tmp/unfixed.txt || echo "  (none)"
-          } > /tmp/security-deps-output.txt
-
-          while IFS= read -r line; do
-            [ -n "$line" ] && echo "::warning title=Unfixed vulnerability (dependency graph)::${line# }"
-          done < /tmp/unfixed.txt
-
-          cat /tmp/security-deps-output.txt
-          if [ "$fixable_count" -gt 0 ]; then
-            echo "exit_code=1" >> "$GITHUB_OUTPUT"
-          else
-            echo "exit_code=0" >> "$GITHUB_OUTPUT"
-          fi
-
-      - name: Upload Output
-        if: always()
-        uses: actions/upload-artifact@v7
+      - name: Check changeset coverage
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
-          name: security-deps-output
-          path: /tmp/security-deps-output.txt
-
-      - name: Set outcome
-        if: always()
-        run: |
-          if [ "${{ steps.security_deps.outputs.exit_code }}" != "0" ]; then
-            exit 1
-          fi
-
-  security:
-    name: Security
-    # Runs in PARALLEL with security_deps (no `needs:`). This job scans only the
-    # CONTAINER layer (OS/apk packages), which is independent of the npm graph
-    # security_deps gates - so there is nothing to wait for. Its image build
-    # executes build tooling inside Docker isolation with no GITHUB_TOKEN in the
-    # RUN steps, and the image is a throwaway PR artifact (load-only, never
-    # pushed), so it is not the token-bearing supply-chain surface the installing
-    # jobs are; those stay gated behind security_deps.
-    if: github.head_ref != 'changeset-release/main' || github.actor != 'github-actions[bot]'
-    runs-on: ubuntu-latest
-    # `packages: read` lets the build pull the release-produced registry
-    # buildcache below. `contents: read` is the workflow default, restated
-    # because naming a job-level permissions block drops anything not listed.
-    permissions:
-      contents: read
-      packages: read
-    steps:
-      - name: Checkout Repository
-        uses: actions/checkout@v6
-        with:
-          # The production image builds the Astro docs whose logo/images are in
-          # git-LFS (128-byte pointers -> NoImageMetadata otherwise). They're
-          # pulled by the cached lfs-cache step below so we don't re-download the
-          # whole LFS store on every PR. (deploy-docs.yml + release.yml use the
-          # same step.)
-          lfs: false
-
-      - name: Cache & pull Git LFS
-        uses: ./.github/actions/lfs-cache
-
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v4
-
-      # Best-effort login so the registry cache below is readable. Marked
-      # continue-on-error so a fork PR (whose GITHUB_TOKEN can't read packages)
-      # still builds — it just misses the cache and builds cold.
-      - name: Login to GitHub Container Registry
-        continue-on-error: true
-        uses: docker/login-action@v4
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      # Reuse the amd64 buildcache that release.yml publishes for the same
-      # Dockerfile — READ-ONLY (no cache-to), so PRs never write cache and the
-      # 10 GB Actions Cache budget is untouched. `load: true` puts the image in
-      # the local docker daemon so Trivy can scan it by tag. A cache miss (e.g.
-      # before the first release writes the tag) just builds cold; it never fails.
-      - name: Build Production Image
-        uses: docker/build-push-action@v7
-        with:
-          context: .
-          file: Dockerfile
-          load: true
-          tags: checkstack-prod:latest
-          cache-from: type=registry,ref=ghcr.io/${{ github.repository_owner }}/checkstack:buildcache-linux-amd64
-
-      # Image scan, restricted to the CONTAINER layer: OS/apk packages (alpine,
-      # openssl, bubblewrap, ...) and the base image. This is the ONLY thing the
-      # image scan uniquely covers - `bun.lock` does not describe OS packages.
-      # The npm graph (production AND dev) is a strict superset scanned earlier
-      # by `security_deps`, so scanning language packages here too would only
-      # double-report; TRIVY_PKG_TYPES=os drops them. exit-code 0: the gating
-      # decision is made in the evaluate step below.
-      - name: Trivy image scan (OS/container packages, JSON)
-        uses: aquasecurity/trivy-action@v0.36.0
-        env:
-          TRIVY_PKG_TYPES: os
-        with:
-          scan-type: image
-          image-ref: checkstack-prod:latest
-          format: json
-          exit-code: "0"
-          severity: CRITICAL,HIGH,MEDIUM
-          output: /tmp/trivy-image.json
-
-      # Gate policy:
-      #  - FIXABLE findings (a fixed version exists) FAIL the job — they are
-      #    actionable, so they must be remediated.
-      #  - UNFIXED findings (no upstream fix yet, e.g. the alpine openssl
-      #    CRITICAL) are surfaced as ::warning:: annotations but DO NOT fail.
-      #    The daily security-maintenance workflow re-checks these and auto-opens
-      #    a remediation PR the moment a fix ships.
-      - name: Evaluate findings (fail on fixable, warn on unfixed)
-        id: security
-        run: |
-          set -euo pipefail
-          [ -s /tmp/trivy-image.json ] || echo '{"Results":[]}' > /tmp/trivy-image.json
-
-          jq '
-            [ .Results[]?.Vulnerabilities[]?
-              | { id:.VulnerabilityID, pkg:.PkgName, installed:.InstalledVersion,
-                  fixed:(.FixedVersion // ""), sev:.Severity } ]
-            | unique_by(.id + "|" + .pkg + "|" + .installed)
-          ' /tmp/trivy-image.json > /tmp/vulns.json
-
-          jq -r '[.[] | select(.fixed != "")]
-            | sort_by(.sev) | reverse[]
-            | "  [\(.sev)] \(.pkg) \(.installed) -> fixed in \(.fixed)  (\(.id))"' \
-            /tmp/vulns.json > /tmp/fixable.txt || true
-          jq -r '[.[] | select(.fixed == "")]
-            | sort_by(.sev) | reverse[]
-            | "  [\(.sev)] \(.pkg) \(.installed)  (\(.id)) — no upstream fix yet"' \
-            /tmp/vulns.json > /tmp/unfixed.txt || true
-
-          fixable_count=$(jq '[.[] | select(.fixed != "")] | length' /tmp/vulns.json)
-          unfixed_count=$(jq '[.[] | select(.fixed == "")] | length' /tmp/vulns.json)
-
-          {
-            echo "🔎 Security Audit (container / OS packages)"
-            echo ""
-            echo "❌ Fixable vulnerabilities ($fixable_count) — these fail the build:"
-            [ "$fixable_count" -gt 0 ] && cat /tmp/fixable.txt || echo "  (none)"
-            echo ""
-            echo "⚠️  Known unfixed vulnerabilities ($unfixed_count) — surfaced, not gated:"
-            [ "$unfixed_count" -gt 0 ] && cat /tmp/unfixed.txt || echo "  (none)"
-          } > /tmp/security-output.txt
-
-          # Surface each unfixed finding as a GitHub warning annotation.
-          while IFS= read -r line; do
-            [ -n "$line" ] && echo "::warning title=Unfixed vulnerability::${line# }"
-          done < /tmp/unfixed.txt
-
-          cat /tmp/security-output.txt
-          if [ "$fixable_count" -gt 0 ]; then
-            echo "exit_code=1" >> "$GITHUB_OUTPUT"
-          else
-            echo "exit_code=0" >> "$GITHUB_OUTPUT"
-          fi
-
-      - name: Upload Output
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: security-output
-          path: /tmp/security-output.txt
-
-      - name: Set outcome
-        if: always()
-        run: |
-          if [ "${{ steps.security.outputs.exit_code }}" != "0" ]; then
-            exit 1
-          fi
+          script: |
+            const { default: run } = await import(`${process.env.GITHUB_WORKSPACE}/.github/scripts/changeset-coverage.mjs`);
+            await run({ github, context, core });
 
   report:
     name: Report
-    needs: [typecheck, lint, deps, test, integration, security_deps, security, e2e, e2e_matrix, e2e_build]
-    if: "!cancelled()"
+    needs:
+      - security_deps
+      - security
+      - workflows
+      - checks
+      - typecheck
+      - lint
+      - deps
+      - test
+      - storybook
+      - integration
+      - e2e_matrix
+      - e2e_build
+      - e2e
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
     steps:
-      - name: Download Typecheck Output
-        if: always()
-        uses: actions/download-artifact@v8
+      - name: Checkout CI scripts
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
-          name: typecheck-output
-          path: /tmp/artifacts/typecheck
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+
+      # One sub-directory per artifact (no merge), so each job's output stays
+      # separate; e2e shards land in e2e-output-<n>/.
+      - name: Download job outputs
         continue-on-error: true
-
-      - name: Download Lint Output
-        if: always()
-        uses: actions/download-artifact@v8
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: lint-output
-          path: /tmp/artifacts/lint
-        continue-on-error: true
-
-      - name: Download Deps Output
-        if: always()
-        uses: actions/download-artifact@v8
-        with:
-          name: deps-output
-          path: /tmp/artifacts/deps
-        continue-on-error: true
-
-      - name: Download Test Output
-        if: always()
-        uses: actions/download-artifact@v8
-        with:
-          name: test-output
-          path: /tmp/artifacts/test
-        continue-on-error: true
-
-      - name: Download Integration Output
-        if: always()
-        uses: actions/download-artifact@v8
-        with:
-          name: integration-output
-          path: /tmp/artifacts/integration
-        continue-on-error: true
-
-      - name: Download Security (dependency graph) Output
-        if: always()
-        uses: actions/download-artifact@v8
-        with:
-          name: security-deps-output
-          path: /tmp/artifacts/security-deps
-        continue-on-error: true
-
-      - name: Download Security Output
-        if: always()
-        uses: actions/download-artifact@v8
-        with:
-          name: security-output
-          path: /tmp/artifacts/security
-        continue-on-error: true
-
-      # E2E is sharded: collect every shard's output. Each artifact holds a
-      # distinctly-named file (e2e-output-<n>.txt), so merge-multiple lands them
-      # side by side; readOutput concatenates all .txt in the dir.
-      - name: Download E2E Output
-        if: always()
-        uses: actions/download-artifact@v8
-        with:
-          pattern: e2e-output-*
-          path: /tmp/artifacts/e2e
-          merge-multiple: true
-        continue-on-error: true
-
-      - name: Count previous failure comments
-        id: count-failures
-        uses: actions/github-script@v9
-        with:
-          script: |
-            const comments = await github.paginate(
-              github.rest.issues.listComments,
-              {
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                issue_number: context.issue.number,
-              }
-            );
-
-            const failureCount = comments.filter(
-              (c) => c.body?.includes('<!-- pr-checks-report: fail -->')
-            ).length;
-
-            core.setOutput('failure_count', failureCount);
-            core.info(`Found ${failureCount} previous failure comment(s)`);
+          pattern: "*-output*"
+          path: /tmp/artifacts
 
       - name: Build and post report
-        id: report
-        uses: actions/github-script@v9
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+          ARTIFACTS: /tmp/artifacts
         with:
           script: |
-            const fs = require('fs');
-            const path = require('path');
-
-            // Determine results from job outcomes
-            const typecheckResult = '${{ needs.typecheck.result }}';
-            const lintResult = '${{ needs.lint.result }}';
-            const depsResult = '${{ needs.deps.result }}';
-            const testResult = '${{ needs.test.result }}';
-            const integrationResult = '${{ needs.integration.result }}';
-            const securityDepsResult = '${{ needs.security_deps.result }}';
-            const securityResult = '${{ needs.security.result }}';
-            const e2eResult = '${{ needs.e2e.result }}';
-            // E2E prerequisites: if either fails, `e2e` is SKIPPED (unsatisfied
-            // needs), which would otherwise read as a false green below.
-            const e2eMatrixResult = '${{ needs.e2e_matrix.result }}';
-            const e2eBuildResult = '${{ needs.e2e_build.result }}';
-            const typecheckPassed = typecheckResult === 'success' || typecheckResult === 'skipped';
-            const lintPassed = lintResult === 'success' || lintResult === 'skipped';
-            const depsPassed = depsResult === 'success' || depsResult === 'skipped';
-            const testPassed = testResult === 'success' || testResult === 'skipped';
-            const integrationPassed = integrationResult === 'success' || integrationResult === 'skipped';
-            // security_deps gates every installing job. When it FAILS, those
-            // jobs are SKIPPED - which reads as `passed` above - so this result
-            // MUST be checked on its own or a dep-graph CVE would false-green.
-            const securityDepsPassed = securityDepsResult === 'success' || securityDepsResult === 'skipped';
-            const securityPassed = securityResult === 'success' || securityResult === 'skipped';
-            const e2ePassed = e2eResult === 'success' || e2eResult === 'skipped';
-            const e2eMatrixPassed = e2eMatrixResult === 'success' || e2eMatrixResult === 'skipped';
-            const e2eBuildPassed = e2eBuildResult === 'success' || e2eBuildResult === 'skipped';
-            const allPassed = typecheckPassed && lintPassed && depsPassed && testPassed && integrationPassed && securityDepsPassed && securityPassed && e2ePassed && e2eMatrixPassed && e2eBuildPassed;
-
-            // Read output files
-            function readOutput(name) {
-              const dir = path.join('/tmp/artifacts', name);
-              try {
-                // Read every .txt in the job's artifact dir and concatenate.
-                // Single-job dirs hold one `<name>-output.txt`; the sharded E2E
-                // dir holds one `e2e-output-<n>.txt` per shard.
-                const files = fs
-                  .readdirSync(dir)
-                  .filter((f) => f.endsWith('.txt'))
-                  .sort();
-                if (files.length === 0) return 'Output not available.';
-                const content = files
-                  .map((f) => fs.readFileSync(path.join(dir, f), 'utf8'))
-                  .join('\n');
-                const lines = content.split('\n');
-                // Keep last 100 lines to avoid massive comments
-                if (lines.length > 100) {
-                  return `... (truncated ${lines.length - 100} lines)\n` + lines.slice(-100).join('\n');
-                }
-                return content;
-              } catch {
-                return 'Output not available.';
-              }
-            }
-
-            const previousFailures = parseInt('${{ steps.count-failures.outputs.failure_count }}', 10) || 0;
-            const escalate = previousFailures >= 3;
-
-            core.setOutput('all_passed', allPassed.toString());
-
-            let body = '';
-
-            if (allPassed) {
-              // --- SUCCESS ---
-              body = [
-                '<!-- pr-checks-report: pass -->',
-                '## ✅ All PR Checks Passed',
-                '',
-                '| Check | Status |',
-                '|-------|--------|',
-                '| Typecheck | ✅ Passed |',
-                '| Lint | ✅ Passed |',
-                '| Deps | ✅ Passed |',
-                '| Test | ✅ Passed |',
-                '| Integration | ✅ Passed |',
-                '| Security (deps) | ✅ Passed |',
-                '| Security (container) | ✅ Passed |',
-                '| E2E | ✅ Passed |',
-                '',
-                '',
-                '@enyineer All quality checks have passed. This PR is ready for your review.',
-              ].join('\n');
-            } else {
-              // --- FAILURE ---
-              const escalationNote = escalate
-                ? '> ⚠️ **Escalation**: Automated fixes have not resolved the issues after 3 attempts. Manual intervention is required.\n'
-                : '';
-
-              const icon = (passed) => passed ? '✅ Passed' : '❌ Failed';
-
-              const sections = [];
-
-              if (!typecheckPassed) {
-                const output = readOutput('typecheck');
-                sections.push([
-                  '<details>',
-                  '<summary>❌ Typecheck Errors</summary>',
-                  '',
-                  '```',
-                  output,
-                  '```',
-                  '',
-                  '**How to fix:** Run `bun run typecheck` locally to reproduce these errors. Inspect the reported files and line numbers, then fix all type errors. Do not use `any` as an explicit type or `@ts-ignore` to suppress errors. Ensure all function signatures, return types, and variable types are correct.',
-                  '',
-                  '</details>',
-                ].join('\n'));
-              }
-
-              if (!lintPassed) {
-                const output = readOutput('lint');
-                sections.push([
-                  '<details>',
-                  '<summary>❌ Lint Errors</summary>',
-                  '',
-                  '```',
-                  output,
-                  '```',
-                  '',
-                  '**How to fix:** Run `bun run lint` locally to reproduce these errors. Fix all ESLint violations shown above. Never add `eslint-disable` comments to suppress errors — fix the root cause instead. Follow the project\'s coding standards.',
-                  '',
-                  '</details>',
-                ].join('\n'));
-              }
-
-              if (!depsPassed) {
-                const output = readOutput('deps');
-                sections.push([
-                  '<details>',
-                  '<summary>❌ Dependency Alignment Errors</summary>',
-                  '',
-                  '```',
-                  output,
-                  '```',
-                  '',
-                  '**How to fix:** The same external dependency is declared at divergent ranges across workspace `package.json` files. Run `bun run deps:fix` to auto-align them to the shared range (then `bun install` and commit), or run `bun run deps:check` locally to see the mismatches. The enforced set lives in `.syncpackrc.json`.',
-                  '',
-                  '</details>',
-                ].join('\n'));
-              }
-
-              if (!testPassed) {
-                const output = readOutput('test');
-                sections.push([
-                  '<details>',
-                  '<summary>❌ Test Failures</summary>',
-                  '',
-                  '```',
-                  output,
-                  '```',
-                  '',
-                  '**How to fix:** Run `bun test` locally to reproduce these failures. Read the failing test assertions carefully and fix the implementation code so the tests pass. Do not modify test expectations unless the test itself is clearly wrong. If a test is testing new functionality you introduced, make sure your implementation satisfies the test\'s contract.',
-                  '',
-                  '</details>',
-                ].join('\n'));
-              }
-
-              if (!integrationPassed) {
-                const output = readOutput('integration');
-                sections.push([
-                  '<details>',
-                  '<summary>❌ Integration Test Failures</summary>',
-                  '',
-                  '```',
-                  output,
-                  '```',
-                  '',
-                  '**How to fix:** These are the real-services integration tests (`*.it.test.ts`). To reproduce locally, start the dev services with `docker compose -f docker-compose-dev.yml up -d postgres redis`, then run `CHECKSTACK_IT=1 bun test it.test`. Read the failing assertions and fix the implementation so the tests pass against real Postgres/Redis. Do not weaken or skip the tests.',
-                  '',
-                  '</details>',
-                ].join('\n'));
-              }
-
-              if (!securityDepsPassed) {
-                const output = readOutput('security-deps');
-                sections.push([
-                  '<details>',
-                  '<summary>❌ Security Audit Failures (dependency graph)</summary>',
-                  '',
-                  '```',
-                  output,
-                  '```',
-                  '',
-                  '**How to fix:** This gate scans the whole dependency graph (incl. devDependencies) and fails only on findings with an **upgrade path** (a fixed version exists); unfixed findings are warnings, not gated. Run `bun run audit:security` locally to reproduce. Bump the affected direct dependency, or for a transitive package add a documented entry to `security/managed-overrides.json` plus matching `overrides`/`resolutions` in `package.json` (then `bun install`). Re-run `bun run audit:overrides:check` to confirm the override is consistent.',
-                  '',
-                  '</details>',
-                ].join('\n'));
-              }
-
-              if (!securityPassed) {
-                const output = readOutput('security');
-                sections.push([
-                  '<details>',
-                  '<summary>❌ Security Audit Failures (container / OS)</summary>',
-                  '',
-                  '```',
-                  output,
-                  '```',
-                  '',
-                  '**How to fix:** Only **fixable** findings (a patched version exists) fail the build; unfixed findings are surfaced as warnings, not gated. Run `bun run audit:image` to reproduce the production-image scan locally. These are OS/container packages (alpine, openssl, ...) - bump the base image or the `apk add` set in the `Dockerfile`. npm dependency findings are handled by the Security (deps) gate above, not here.',
-                  '',
-                  '</details>',
-                ].join('\n'));
-              }
-
-              if (!e2ePassed) {
-                const output = readOutput('e2e');
-                sections.push([
-                  '<details>',
-                  '<summary>❌ E2E Failures</summary>',
-                  '',
-                  '```',
-                  output,
-                  '```',
-                  '',
-                  '**How to fix:** These are the Playwright end-to-end tests. Reproduce locally with `bun run --filter @checkstack/e2e test:e2e` (it provisions an ephemeral Postgres via Testcontainers, so Docker must be running). Read the failing assertions and uploaded traces, then fix the implementation or the selectors so the flows pass. Do not weaken or skip the tests.',
-                  '',
-                  '</details>',
-                ].join('\n'));
-              }
-
-              // Build the trailing line based on escalation
-              const trailingLine = escalate
-                ? '@enyineer The above code quality issues were found in this PR. Automated fixes have not resolved them after 3 attempts. Manual intervention is required.'
-                : '@enyineer The above code quality issues were found in this PR. Please fix them before merging.';
-
-              body = [
-                '<!-- pr-checks-report: fail -->',
-                `## ❌ PR Checks Failed`,
-                '',
-                escalationNote,
-                '| Check | Status |',
-                '|-------|--------|',
-                `| Typecheck | ${icon(typecheckPassed)} |`,
-                `| Lint | ${icon(lintPassed)} |`,
-                `| Deps | ${icon(depsPassed)} |`,
-                `| Test | ${icon(testPassed)} |`,
-                `| Integration | ${icon(integrationPassed)} |`,
-                `| Security (deps) | ${icon(securityDepsPassed)} |`,
-                `| Security (container) | ${icon(securityPassed)} |`,
-                `| E2E | ${icon(e2ePassed)} |`,
-                '',
-                ...sections,
-                '',
-                trailingLine,
-              ].join('\n');
-
-            }
-
-            await github.rest.issues.createComment({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              issue_number: context.issue.number,
-              body,
-            });
-
-            // Fail the report job if any check failed
-            if (!allPassed) {
-              core.setFailed('One or more PR checks failed. See the comment above for details.');
-            }
+            const { default: run } = await import(`${process.env.GITHUB_WORKSPACE}/.github/scripts/pr-checks-report.mjs`);
+            await run({ github, context, core });

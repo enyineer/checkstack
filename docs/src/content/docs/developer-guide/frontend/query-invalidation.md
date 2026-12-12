@@ -33,6 +33,10 @@ for any active observer.
 > mutation. They're redundant and they obscure which calls are actually
 > load-bearing.
 
+Toasts follow the same rule: set `toast: { ok?, fail }` on the mutation
+instead of calling `toast.success` / `toastError` by hand (see
+[Plugin UX hooks](/checkstack/developer-guide/frontend/plugin-ux-hooks/)).
+
 If you spot legacy `refetch()` calls inside same-plugin mutation
 `onSuccess` handlers, treat them as cleanup candidates - they were
 written before automatic invalidation existed.
@@ -46,7 +50,7 @@ invalidate B yourself:
 ```ts
 const queryClient = useQueryClient();
 
-const subscribe = notificationClient.subscribe.useMutation({
+const setFollow = notificationClient.setFollow.useMutation({
   onSuccess: () => {
     void queryClient.invalidateQueries({ queryKey: [["healthcheck"]] });
   },
@@ -80,26 +84,35 @@ Result: the form is seeded from pre-mutation data. Symptom: deleted
 items reappear, edits look reverted, etc. A hard refresh "fixes" it by
 dropping the cache entirely.
 
-**Rule:** for any query whose result drives a one-shot local-state
-init, disable cross-mount caching:
+**Rule:** do not hand-wire this. `useEditorForm` from `@checkstack/ui`
+hands your loader query `{ gcTime: 0 }`, seeds the form once per record
+and tracks dirty state:
 
 ```ts
-const { data: existingConfig } =
-  healthCheckClient.getConfiguration.useQuery(
-    { id: configId ?? "" },
-    {
-      enabled: isEditMode,
-      // Editor seeds form state once via useInitOnceForKey; serving a
-      // stale cached value on remount would race the one-shot init.
-      gcTime: 0,
-    },
-  );
+const editor = useEditorForm({
+  useLoader: (options) =>
+    healthCheckClient.getConfiguration.useGatedQuery(
+      { id: configId ?? "" },
+      // `options` is `{ gcTime: 0 }`: the cached entry is dropped as soon
+      // as the editor unmounts, so a remount never serves a stale value.
+      { ...options, enabled: isEditMode },
+    ),
+  key: (config) => config.id,
+  toForm: (config) => ({ name: config.name }),
+  initial: { name: "" },
+});
 ```
 
 `gcTime: 0` drops the cached entry as soon as the query has no
 observers (i.e. on unmount), so the next mount has no stale value to
-serve - the loader shows its loading state and `useInitOnceForKey`
-fires once with fresh data.
+serve - the loader shows its loading state and the form is seeded once
+with fresh data. The loader returns a `GatedRead`: only `ready` data seeds
+the form, and a failed or denied read sets `editor.isError` (a denied one
+also `editor.isDenied`), so an editor never opens on its defaults as if
+nothing were stored. Only reach for a hand-wired
+`useGatedQuery(..., { gcTime: 0 })` + `useInitOnceForKey` when an editor does
+not fit the hook (see
+[Plugin UX hooks](/checkstack/developer-guide/frontend/plugin-ux-hooks/)).
 
 > [!CAUTION]
 > Don't reach for `refetchOnMount: "always"`. It still serves the
@@ -182,7 +195,7 @@ it must opt into whole-plugin refresh with the ready-made `signalScopeMeta`:
 import { signalScopeMeta } from "@checkstack/signal-common";
 
 // Refreshes on ANY stream's activity - it shows per-row activity for all.
-const { data } = client.listStreamSummaries.useQuery({}, { meta: signalScopeMeta });
+const summaries = client.listStreamSummaries.useGatedQuery({}, { meta: signalScopeMeta });
 ```
 
 > [!IMPORTANT]
@@ -194,8 +207,8 @@ const { data } = client.listStreamSummaries.useQuery({}, { meta: signalScopeMeta
 
 ### Coalescing is per resource
 
-Invalidations are still coalesced through a 300ms trailing debounce, but the
-coalesce bucket is now keyed on `pluginId` + `resourceId`. A burst for stream A
+Invalidations are coalesced through a 300ms trailing debounce, and the
+coalesce bucket is keyed on `pluginId` + `resourceId`. A burst for stream A
 and a burst for stream B stay in independent buckets - they neither collapse
 into each other nor degrade into a blanket invalidation.
 
@@ -205,3 +218,21 @@ The cross-plugin `foreignSignals` opt-in (Pillar 2's realtime analogue) is
 always blanket: a foreign subscriber opts into a plugin's reactivity wholesale
 and its own queries are not keyed on the originating plugin's resource ids.
 Resource scoping applies only to the signal's OWNING plugin.
+
+## One request per read on a page load
+
+A plugin client's `useGatedQuery` sends each read once per page load. Its query function does not take TanStack's abort signal, so a read that is in flight when its component remounts (the app remounts once when the auth plugin replaces the access placeholder, and StrictMode mounts twice in development) finishes into the cache instead of being cancelled and sent again. For a read that is not one procedure call (several calls merged, a client-side join), use `useGatedCustomQuery` from `@checkstack/frontend-api` with a key under your plugin id rather than an effect, which runs again on every remount. `reads` is the contract procedure the query function calls, so the read stays gated:
+
+```ts
+const client = usePluginClient(AuthApi);
+const names = useGatedCustomQuery({
+  reads: client.pickResources.procedure,
+  gateInput: { resourceType, action: "read" },
+  queryKey: [["auth"], "resourceNames", resourceType, ids],
+  enabled: ids.length > 0,
+  queryFn: () =>
+    client.pickResources.call({ resourceType, action: "read", limit: 1, selectedIds: ids }),
+});
+```
+
+`core/e2e/tests/request-count.spec.ts` loads the main pages with the signal socket held closed and fails when any request is sent twice.

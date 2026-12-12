@@ -1,30 +1,19 @@
 /**
- * Notification target types — the platform abstraction that lets emitting
- * plugins declare *what kind of resource* their subscriptions are about
- * without dealing with notification-group lifecycle themselves.
+ * Notification target types: the kinds of resource people can FOLLOW
+ * (a catalog system, a catalog group, an incident, a satellite, ...).
  *
- * A target type ("system", "group", future kinds…) is owned by exactly
- * one plugin. The owner:
- *   1. Defines + exports the target object via `defineNotificationTarget`.
- *   2. Tells notification-backend about every resource of this type that
- *      exists (`upsertNotificationResource` on creation/rename,
- *      `removeNotificationResource` on deletion).
- *   3. Renders an extension slot on the resource's detail page so emitting
- *      plugins can drop their subscription rows in.
+ * A target type is owned by exactly one plugin. The owner:
+ *   1. Defines + exports the target object via `defineNotificationTarget`,
+ *      declaring its type-level parent (an incident's parent is a system).
+ *   2. Registers it on `notificationFollowExtensionPoint` (backend).
+ *   3. Optionally tells notification-backend about its resources
+ *      (`upsertNotificationResource` / `removeNotificationResource`) so follow
+ *      lists show their names, and about durable parent edges
+ *      (`setNotificationResourceParents`, e.g. system -> group). Short-lived
+ *      resources (incidents) can instead pass their parents with each
+ *      notification and each Follow button.
  *
- * notification-backend does the rest:
- *   - Materializes one notification group per (registered spec × known
- *     resource), keyed `<emitterPluginId>.<spec.localId>.<resourceKey>`.
- *   - Provisions/cleans up these groups automatically as resources and
- *     specs come and go.
- *   - At dispatch time, resolves spec + resourceKey(s) into the actual
- *     group ids (primary + inherited via the target's `parents` chain),
- *     unions subscribers, and delivers.
- *
- * Emitting plugins (anomaly, incident, maintenance, healthcheck, …) stop
- * carrying their own per-system / per-group lifecycle — they reference
- * a target object and supply display metadata. Convention-driven, typed,
- * and centralized.
+ * See `follows.ts` for alert types and the follow decision.
  */
 
 interface PluginMetadataLike {
@@ -48,42 +37,18 @@ export interface NotificationTargetParents {
 }
 
 /**
- * Backwards-compatibility hook. If users were already subscribed to a
- * legacy notification group (e.g. catalog's pre-pattern
- * `catalog.system.<id>` group), the target type declares the template.
- * notification-backend substitutes `{resourceKey}` and seeds new spec
- * groups from the legacy group's subscribers — exactly once per
- * (spec × resource) pair, tracked in `subscription_migrations`.
- *
- * Encoded as a string so the backend can run it without a callback to
- * the target owner.
- */
-export interface NotificationTargetLegacyMigration {
-  /** e.g. `"catalog.system.{resourceKey}"`. */
-  legacyGroupIdTemplate: string;
-}
-
-/**
- * The on-disk representation of a known resource. Plugins owning a
- * target type push these to notification-backend; the backend persists
- * them so the audit/settings UI can render display labels and dispatch
- * can iterate resources without round-tripping the owner.
- */
-export interface NotificationTargetResourceRecord {
-  /** Stable id within the target type. */
-  resourceKey: string;
-  /** Human-friendly label shown in subscription UIs. */
-  displayLabel: string;
-}
-
-/**
  * The full shape of a notification target. Plugins consume this via
  * named imports and reference it from their subscription specs — never
  * by string id.
  */
-export interface NotificationTarget<TResource> {
-  /** `<ownerPluginId>.<localId>` — namespacing prevents collisions. */
-  readonly targetTypeId: string;
+export interface NotificationTarget<TResource, TId extends string = string> {
+  /**
+   * `<ownerPluginId>.<localId>` — namespacing prevents collisions. Typed by
+   * its local id, so two targets are distinct types even with the same
+   * resource shape (an alert type's `about()` rejects a target it is not
+   * about at compile time).
+   */
+  readonly targetTypeId: TId;
   readonly ownerPlugin: string;
   readonly localId: string;
   readonly resourceKind: string;
@@ -96,50 +61,60 @@ export interface NotificationTarget<TResource> {
   labelOf(resource: TResource): string;
   /** Optional parent target. Edges populated via setNotificationResourceParents. */
   readonly parents?: NotificationTargetParents;
-  /** Optional legacy-migration declaration. Read once at startup. */
-  readonly legacy?: NotificationTargetLegacyMigration;
+  /**
+   * The page that shows one resource, so the Following list can link to it:
+   * `linkOf: (systemId) => resolveRoute(catalogRoutes.routes.systemDetail, { systemId })`.
+   * Use the key only as a path segment or query value.
+   */
+  readonly linkOf?: (resourceKey: string) => string;
 }
 
 /**
  * Plugin-bound input to `defineNotificationTarget`. The plugin author
  * supplies a *local* id; the factory namespaces it with the plugin's
- * id, mirroring `createSubscriptionFactory` and the existing
+ * id, mirroring `createAlertTypeFactory` and the existing
  * `createCollapseKeyBuilder` pattern.
  */
-export interface NotificationTargetInput<TResource> {
+export interface NotificationTargetInput<TResource, TLocal extends string = string> {
   pluginMetadata: PluginMetadataLike;
-  localId: string;
+  localId: TLocal;
   resourceKind: string;
   keyOf: NotificationTarget<TResource>["keyOf"];
   labelOf: NotificationTarget<TResource>["labelOf"];
   parents?: NotificationTargetParents;
-  legacy?: NotificationTargetLegacyMigration;
+  linkOf?: (resourceKey: string) => string;
 }
 
-export function defineNotificationTarget<TResource>(
-  input: NotificationTargetInput<TResource>,
-): NotificationTarget<TResource> {
+/**
+ * Infers the resource shape from `keyOf`'s parameter and keeps the local id
+ * as a literal, so annotate `keyOf` (`keyOf: (s: SystemResource) => s.id`)
+ * instead of passing type arguments.
+ */
+export function defineNotificationTarget<TResource, const TLocal extends string>(
+  input: NotificationTargetInput<TResource, TLocal>,
+): NotificationTarget<TResource, `${string}.${TLocal}`> {
   if (input.localId.includes(".")) {
     throw new Error(
       `Notification target localId must not contain '.', got ${JSON.stringify(input.localId)}`,
     );
   }
+  const targetTypeId: `${string}.${TLocal}` = `${input.pluginMetadata.pluginId}.${input.localId}`;
   return {
-    targetTypeId: `${input.pluginMetadata.pluginId}.${input.localId}`,
+    targetTypeId,
     ownerPlugin: input.pluginMetadata.pluginId,
     localId: input.localId,
     resourceKind: input.resourceKind,
     keyOf: input.keyOf,
     labelOf: input.labelOf,
     parents: input.parents,
-    legacy: input.legacy,
+    linkOf: input.linkOf,
   };
 }
 
 /**
  * Wire-format used when a target owner registers its target type with
  * notification-backend on startup. Excludes the live functions
- * (`keyOf` / `labelOf` / `parents.resolve` / `legacy.legacyGroupIdFor`)
+ * (`keyOf` / `labelOf` / `parents.resolve`)
  * because those run in the owner's process — backend only stores
  * metadata.
  */
@@ -148,7 +123,30 @@ export interface RegisteredNotificationTargetRecord {
   ownerPlugin: string;
   resourceKind: string;
   parentTargetTypeId?: string;
-  legacyGroupIdTemplate?: string;
+  /** `linkOf` as a path with `{resourceKey}` where the key goes. */
+  linkTemplate?: string;
+}
+
+/** Stands in for the key while `linkOf` is turned into a template. */
+const LINK_KEY_SENTINEL = "__checkstack_resource_key__";
+
+/** Turn a target's `linkOf` into a stored template (`/systems/{resourceKey}`). */
+export function linkTemplateOf(
+  linkOf: ((resourceKey: string) => string) | undefined,
+): string | undefined {
+  if (!linkOf) return undefined;
+  return linkOf(LINK_KEY_SENTINEL).replaceAll(LINK_KEY_SENTINEL, "{resourceKey}");
+}
+
+/** Fill a stored link template with one resource's key. */
+export function fillLinkTemplate({
+  template,
+  resourceKey,
+}: {
+  template: string;
+  resourceKey: string;
+}): string {
+  return template.replaceAll("{resourceKey}", encodeURIComponent(resourceKey));
 }
 
 export function targetToRegistration<TResource>(
@@ -159,6 +157,6 @@ export function targetToRegistration<TResource>(
     ownerPlugin: target.ownerPlugin,
     resourceKind: target.resourceKind,
     parentTargetTypeId: target.parents?.targetTypeId,
-    legacyGroupIdTemplate: target.legacy?.legacyGroupIdTemplate,
+    linkTemplate: linkTemplateOf(target.linkOf),
   };
 }

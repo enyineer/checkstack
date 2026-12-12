@@ -1,7 +1,8 @@
 {
   "extends": "@checkstack/tsconfig/frontend.json",
   "include": [
-    "src"
+    "src",
+    "stories"
   ],
   "references": [
     {
@@ -12,6 +13,15 @@
     },
     {
       "path": "../gitops-common"
+    },
+    {
+      "path": "../problems-common"
+    },
+    {
+      "path": "../problems-frontend"
+    },
+    {
+      "path": "../test-utils-frontend"
     },
     {
       "path": "../tips-frontend"

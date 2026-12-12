@@ -1,51 +1,36 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { Link, useNavigate } from "react-router";
-import {
-  usePluginClient,
-  ExtensionSlot,
-  useSlotExtensions,
-  useApi,
-  accessApiRef,
-} from "@checkstack/frontend-api";
+import React, { useMemo, useState } from "react";
+import { useNavigate } from "react-router";
+import { readyData, usePluginClient } from "@checkstack/frontend-api";
+import { useAccessRules } from "@checkstack/auth-frontend";
+import { TriageApi } from "@checkstack/triage-common";
 import {
   useCatalogEntryActions,
   catalogManageHref,
 } from "@checkstack/catalog-frontend";
-import {
-  CatalogApi,
-  catalogAccess,
-  catalogRoutes,
-  SystemSignalsSlot,
-  type SystemSignalsMap,
-  type SystemSignalTone,
-} from "@checkstack/catalog-common";
-import { resolveRoute } from "@checkstack/common";
+import { type SystemSignalTone } from "@checkstack/catalog-common";
 import {
   SectionHeader,
   EmptyState,
   ErrorState,
   Button,
   Skeleton,
-  cn,
   usePerformance,
 } from "@checkstack/ui";
 import {
   LayoutGrid,
   Server,
   Activity,
-  ArrowRight,
-  Pencil,
   ShieldCheck,
 } from "lucide-react";
 import { FleetHealthHeader } from "./FleetHealthHeader";
 import { ProblemSystemCard } from "./ProblemSystemCard";
 import { DashboardAllClear } from "./DashboardAllClear";
 import {
-  buildProblemSystems,
   countByTone,
-  mergeSignalsBySystem,
-  type SignalsBySource,
-} from "../logic/systemSignals";
+  fleetSize,
+  problemsFromGroups,
+} from "../logic/triageProblems";
+import { coverageNote, isCompleteCoverage } from "../logic/coverage";
 
 /** Headline for the problem list when an active severity filter has no matches. */
 const filterEmptyTitle = (tone: SystemSignalTone): string => {
@@ -68,87 +53,35 @@ const filterEmptyTitle = (tone: SystemSignalTone): string => {
 /**
  * Dashboard section: the fleet-health overview and problem-system list.
  *
- * Registered as a DashboardSlot extension with priority 10. Owns the signal
- * aggregation boundary: renders the headless {@link SystemSignalsSlot} so
- * every plugin can report per-system signals, then merges them to drive the
- * overview. Self-contained: fetches its own entities query (react-query
- * dedupes with other dashboard sections) and access checks.
+ * Registered as a DashboardSlot extension with priority 10. One read:
+ * `triage.getIssues` returns the per-system problems already aggregated,
+ * access-gated and ordered by the server (the same answer as Home), so the
+ * browser fans out to no plugin and re-aggregates nothing.
  */
 export const DashboardSystemHealthSection: React.FC = () => {
   const { isLowPower } = usePerformance();
-  const catalogClient = usePluginClient(CatalogApi);
+  const triageClient = usePluginClient(TriageApi);
   const navigate = useNavigate();
-  const accessApi = useApi(accessApiRef);
+  const { accessRules } = useAccessRules();
   // Team-aware: a team that manages (or may create) systems sees the catalog
   // edit entry points too, not only holders of the global manage rule.
-  const { showManage, showCreate } = useCatalogEntryActions();
-  const { allowed: canViewCatalog } = accessApi.useAccess(
-    catalogAccess.system.read,
-  );
+  const { showCreate } = useCatalogEntryActions();
 
   const [activeTone, setActiveTone] = useState<SystemSignalTone | null>(null);
 
-  const entitiesQuery = catalogClient.getEntities.useQuery(
-    {},
+  // Gate-fused: no call for a caller who may not see issues; the section
+  // then renders nothing. A failed read shows the error, never "all clear".
+  const issuesQuery = triageClient.getIssues.useGatedQuery(
+    { scope: "all" },
     { staleTime: 30_000 },
   );
-  const {
-    data: entitiesData,
-    isLoading: entitiesLoading,
-    isError: entitiesError,
-  } = entitiesQuery;
-
-  const systems = useMemo(() => entitiesData?.systems ?? [], [entitiesData]);
-  const systemIds = useMemo(() => systems.map((s) => s.id), [systems]);
-  const systemMap = useMemo(
-    () => new Map(systems.map((s) => [s.id, s])),
-    [systems],
-  );
-
-  const [signalsBySource, setSignalsBySource] = useState<SignalsBySource>({});
-
-  const handleSignals = useCallback(
-    (sourceId: string, signals: SystemSignalsMap) => {
-      setSignalsBySource((prev) =>
-        prev[sourceId] === signals ? prev : { ...prev, [sourceId]: signals },
-      );
-    },
-    [],
-  );
-
-  // Signal sources report asynchronously; before any has loaded, zero signals
-  // reads as "all systems healthy". Hold the overview on its loading skeleton
-  // until every mounted source has REPORTED and none is loading.
-  // `expectedSignalSources` is the count of registered fillers; `reportedSources`
-  // fills as each filler reports (covering already-cached sources that settle
-  // without ever reporting `true`); `loadingSources` drains as each settles.
-  const signalFillers = useSlotExtensions(SystemSignalsSlot);
-  const expectedSignalSources = signalFillers.length;
-  const [loadingSources, setLoadingSources] = useState<Set<string>>(new Set());
-  const [reportedSources, setReportedSources] = useState<Set<string>>(
-    new Set(),
-  );
-  const [signalGraceElapsed, setSignalGraceElapsed] = useState(false);
-
-  const handleLoadingChange = useCallback(
-    (sourceId: string, loading: boolean) => {
-      setReportedSources((prev) =>
-        prev.has(sourceId) ? prev : new Set(prev).add(sourceId),
-      );
-      setLoadingSources((prev) => {
-        if (loading === prev.has(sourceId)) return prev;
-        const next = new Set(prev);
-        if (loading) next.add(sourceId);
-        else next.delete(sourceId);
-        return next;
-      });
-    },
-    [],
-  );
+  // Only feeds memoized derivations; every render branch below is reached
+  // through `issuesQuery.state === "ready"` first.
+  const data = readyData(issuesQuery);
 
   const problems = useMemo(
-    () => buildProblemSystems(mergeSignalsBySystem(signalsBySource)),
-    [signalsBySource],
+    () => problemsFromGroups({ groups: data?.groups ?? [] }),
+    [data],
   );
   const counts = useMemo(() => countByTone(problems), [problems]);
 
@@ -160,34 +93,21 @@ export const DashboardSystemHealthSection: React.FC = () => {
     [problems, activeTone],
   );
 
-  const systemsCount = systems.length;
+  // `null`: the server cannot tell how many systems are healthy (a source
+  // failed or is hidden), so no fleet size is claimed.
+  const knownSystemsCount = fleetSize({
+    problems: problems.length,
+    healthyCount: data?.healthy.count ?? null,
+  });
+  const systemsCount = knownSystemsCount ?? problems.length;
   const healthyCount = Math.max(systemsCount - problems.length, 0);
-  const catalogHref = resolveRoute(catalogRoutes.routes.home);
 
-  // The overview stays on its loading skeleton until the signal sources settle.
-  // Requires systems to exist (nothing to load otherwise) and at least one
-  // source registered. Settled = every mounted source has reported AND none is
-  // loading; the grace period bounds the wait so a non-reporting source cannot
-  // hang it.
-  const signalsSettling =
-    systemsCount > 0 &&
-    expectedSignalSources > 0 &&
-    !signalGraceElapsed &&
-    (reportedSources.size < expectedSignalSources || loadingSources.size > 0);
-
-  // Bound the signal-loading wait: once systems are known, a source that never
-  // reports settled (e.g. a misbehaving third-party filler) cannot hold the
-  // overview on its skeleton indefinitely.
-  useEffect(() => {
-    if (entitiesLoading || systemsCount === 0) return;
-    const timer = setTimeout(() => setSignalGraceElapsed(true), 10_000);
-    return () => clearTimeout(timer);
-  }, [entitiesLoading, systemsCount]);
+  // A visitor who may not see triage issues (e.g. an anonymous visitor) gets
+  // no section at all rather than a "System health" header over nothing.
+  if (issuesQuery.state === "denied") return null;
 
   const renderOverview = () => {
-    if (entitiesLoading || signalsSettling) {
-      // Held until the signal sources settle too, so an empty problem list can't
-      // briefly render as "all systems healthy" before anything has loaded.
+    if (issuesQuery.state === "loading" || issuesQuery.state === "idle") {
       return (
         <div className="space-y-[var(--d-gap)]">
           <Skeleton variant="chart" />
@@ -200,17 +120,23 @@ export const DashboardSystemHealthSection: React.FC = () => {
       );
     }
 
-    if (entitiesError) {
+    if (issuesQuery.state === "error") {
       return (
         <ErrorState
-          title="Couldn't load systems"
+          title="Couldn't load system health"
           description="The system health overview is temporarily unavailable. Retry in a moment."
-          onRetry={() => entitiesQuery.refetch()}
+          onRetry={() => void issuesQuery.refetch()}
         />
       );
     }
 
-    if (systemsCount === 0) {
+    const issues = issuesQuery.data;
+    const complete = isCompleteCoverage({ data: issues });
+    const note = coverageNote({ data: issues });
+
+    // "Nothing here yet" only when the server KNOWS the caller's fleet is
+    // empty, every source answered and the caller sees every system.
+    if (knownSystemsCount === 0 && complete && issuesQuery.scope === "all") {
       return (
         <EmptyState
           icon={<Server className="w-12 h-12" />}
@@ -219,7 +145,7 @@ export const DashboardSystemHealthSection: React.FC = () => {
           steps={[
             "Open the Catalog and add the systems you want to monitor.",
             "Group related systems together (e.g. one group per team).",
-            "Attach health checks so the dashboard surfaces issues the moment they appear.",
+            "Attach health checks so the dashboard surfaces problems the moment they appear.",
           ]}
           actions={
             showCreate ? (
@@ -235,8 +161,23 @@ export const DashboardSystemHealthSection: React.FC = () => {
       );
     }
 
+    // A filtered result with nothing in it: nothing the caller can see, never
+    // a claim about the whole fleet.
+    if (knownSystemsCount === 0 && issuesQuery.scope === "visible") {
+      return (
+        <EmptyState
+          icon={<Server className="w-12 h-12" />}
+          title="No systems you can see"
+          description="Your teams have no systems with health data yet. Systems shared with your teams show up here."
+        />
+      );
+    }
+
     return (
       <div className="space-y-[var(--d-gap)]">
+        {problems.length > 0 && note && (
+          <p className="text-sm text-muted-foreground">{note}</p>
+        )}
         <FleetHealthHeader
           systemsCount={systemsCount}
           problemsCount={problems.length}
@@ -248,7 +189,10 @@ export const DashboardSystemHealthSection: React.FC = () => {
         />
         {problems.length === 0 ? (
           <DashboardAllClear
-            systemsCount={systemsCount}
+            systemsCount={knownSystemsCount}
+            complete={complete}
+            scope={issuesQuery.scope}
+            coverageNote={note}
             isLowPower={isLowPower}
           />
         ) : activeTone && visibleProblems.length === 0 ? (
@@ -257,25 +201,21 @@ export const DashboardSystemHealthSection: React.FC = () => {
             title={filterEmptyTitle(activeTone)}
             description="Nothing matches this filter right now. Clear it to see everything that needs attention."
             actions={
-              <Button variant="outline" onClick={() => setActiveTone(null)}>
+              <Button variant="secondary" onClick={() => setActiveTone(null)}>
                 Show all
               </Button>
             }
           />
         ) : (
           <div className="grid gap-[var(--d-gap)] @2xl:grid-cols-2">
-            {visibleProblems.map((problem) => {
-              const system = systemMap.get(problem.systemId);
-              if (!system) return null;
-              return (
-                <ProblemSystemCard
-                  key={problem.systemId}
-                  system={system}
-                  problem={problem}
-                  isLowPower={isLowPower}
-                />
-              );
-            })}
+            {visibleProblems.map((problem) => (
+              <ProblemSystemCard
+                key={problem.systemId}
+                problem={problem}
+                grantedRules={accessRules}
+                isLowPower={isLowPower}
+              />
+            ))}
           </div>
         )}
       </div>
@@ -283,55 +223,12 @@ export const DashboardSystemHealthSection: React.FC = () => {
   };
 
   return (
-    <>
-      {/*
-        Headless, render-once aggregation boundary. Every plugin fills
-        SystemSignalsSlot with its bulk per-system state; this section merges
-        the reports to drive the overview. The dashboard is agnostic to which
-        plugins contribute - third-party plugins participate the same way.
-      */}
-      <ExtensionSlot
-        slot={SystemSignalsSlot}
-        context={{
-          systemIds,
-          onSignals: handleSignals,
-          onLoadingChange: handleLoadingChange,
-        }}
+    <section className="@container">
+      <SectionHeader
+        title="System health"
+        icon={<Activity className="h-5 w-5" />}
       />
-
-      <section className="@container">
-        <SectionHeader
-          title="System health"
-          icon={<Activity className="h-5 w-5" />}
-          actions={
-            systemsCount > 0 && (canViewCatalog || showManage) ? (
-              <div className="flex shrink-0 flex-wrap items-center gap-2">
-                {canViewCatalog && (
-                  <Link
-                    to={catalogHref}
-                    className={cn(
-                      "inline-flex shrink-0 items-center gap-1 text-sm font-medium text-primary hover:underline",
-                      !isLowPower && "transition-colors",
-                    )}
-                  >
-                    View catalog
-                    <ArrowRight className="h-4 w-4" />
-                  </Link>
-                )}
-                {showManage && (
-                  <Button asChild size="sm" variant="outline">
-                    <Link to={catalogManageHref()}>
-                      <Pencil className="h-4 w-4 mr-2" />
-                      Manage catalog
-                    </Link>
-                  </Button>
-                )}
-              </div>
-            ) : undefined
-          }
-        />
-        {renderOverview()}
-      </section>
-    </>
+      {renderOverview()}
+    </section>
   );
 };

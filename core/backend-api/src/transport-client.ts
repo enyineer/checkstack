@@ -1,2 +1,7 @@
 // Re-export TransportClient from common for convenience
-export type { TransportClient } from "@checkstack/common";
+export type {
+  TransportClient,
+  TransportPluginRef,
+  TransportClientType,
+} from "@checkstack/common";
+export { defineTransportPlugin } from "@checkstack/common";

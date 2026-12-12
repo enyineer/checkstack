@@ -1,0 +1,84 @@
+name: Deploy usage ingest
+
+# Deploys the Cloudflare Worker + D1 behind usage.checkstack.dev (opt-in
+# anonymous usage reporting). Runs only for a stable release: release.yml calls
+# it after changesets published the packages. Release candidates
+# (release-candidate.yml) never deploy it. A manual dispatch redeploys the
+# current Worker when needed. One-time setup (D1 database, custom domain, API
+# token): core/usage-ingest/README.md.
+
+on:
+  # The two Cloudflare secrets may be environment secrets of `usage-ingest`
+  # (preferred: only this job can read them) or repository secrets passed in
+  # by release.yml. An environment secret wins over a passed one, so neither is
+  # required here.
+  workflow_call:
+    secrets:
+      CLOUDFLARE_API_TOKEN:
+        required: false
+      CLOUDFLARE_ACCOUNT_ID:
+        required: false
+  workflow_dispatch:
+
+# One deployment at a time; a newer push waits instead of cancelling a deploy
+# (or a migration) that is already running.
+concurrency:
+  group: usage-ingest
+  cancel-in-progress: false
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  deploy:
+    name: Test, migrate and deploy
+    runs-on: ubuntu-latest
+    # A protected environment: add required reviewers or a branch rule in the
+    # repository settings to gate production deploys.
+    environment: usage-ingest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+          lfs: false
+
+      # The job deploys with a secret, so Bun's package store is not cached: a
+      # cache entry written by a PR run must never reach this job.
+      - name: Setup Node, Bun and install dependencies
+        uses: ./.github/actions/bun-install
+        with:
+          cache: "false"
+
+      # Scoped to the package directory: it has no integration or e2e specs, and
+      # a deploy must not depend on the rest of the monorepo's suite.
+      - name: Run ingest tests
+        run: bun test --timeout 30000 core/usage-ingest/
+
+      - name: Apply D1 migrations
+        working-directory: core/usage-ingest
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: bunx wrangler d1 migrations apply checkstack-usage --remote
+
+      - name: Deploy Worker
+        working-directory: core/usage-ingest
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: bunx wrangler deploy
+
+      # Rate-limiting rules in front of the Worker, from
+      # core/usage-ingest/edge/rate-limits.ts. Only rules whose description
+      # starts with "[usage-ingest] " are changed; the token needs
+      # Zone / WAF / Edit on checkstack.dev for this step.
+      - name: Apply rate-limit rules
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: bun core/usage-ingest/edge/apply-rate-limits.ts

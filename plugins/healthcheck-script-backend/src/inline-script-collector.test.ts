@@ -43,7 +43,7 @@ describe("InlineScriptCollector", () => {
   describe("metadata", () => {
     it("has correct basic metadata", () => {
       expect(collector.id).toBe("inline-script");
-      expect(collector.displayName).toBe("Inline Script");
+      expect(collector.label).toBe("Inline script");
       expect(collector.description).toContain("TypeScript");
     });
 
@@ -388,9 +388,7 @@ describe("InlineScriptCollector", () => {
       });
 
       expect(result.result.success).toBe(true);
-      expect(result.result.message).toBe(
-        "production:https://prod.example.com",
-      );
+      expect(result.result.message).toBe("production:https://prod.example.com");
     });
 
     it("leaves `context.environment` undefined when the run has no environment", async () => {

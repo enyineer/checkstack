@@ -1,5 +1,5 @@
 import { defineTelemetrySourceType } from "@checkstack/telemetry-backend";
-import { configString } from "@checkstack/backend-api";
+import { secret, Versioned } from "@checkstack/backend-api";
 import {
   K8S_EVENTS_TYPE_ID,
   k8sEventsConfigSchema,
@@ -25,7 +25,7 @@ export const K8S_EVENTS_MIN_INTERVAL_SECONDS = 15;
  */
 export const k8sEventsSourceType = defineTelemetrySourceType<K8sEventsConfig>({
   id: K8S_EVENTS_TYPE_ID,
-  displayName: "Kubernetes events",
+  label: "Kubernetes events",
   description:
     "Poll a Kubernetes cluster's events.k8s.io/v1 events and stream them as logs.",
   icon: "Boxes",
@@ -33,10 +33,13 @@ export const k8sEventsSourceType = defineTelemetrySourceType<K8sEventsConfig>({
   // The REGISTERED schema re-annotates the pure common schema's secret field
   // with x-secret metadata (encrypt at rest, mask on read, JIT on satellites).
   // Runtime validation is identical to the pure schema the pull driver uses.
-  configSchema: k8sEventsConfigSchema.extend({
-    bearerToken: configString({ "x-secret": true }).describe(
-      "Service-account bearer token (sent as Authorization: Bearer <token>)",
-    ),
+  config: new Versioned({
+    version: 1,
+    schema: k8sEventsConfigSchema.extend({
+      bearerToken: secret().max(4096).describe(
+        "Service-account bearer token (sent as Authorization: Bearer <token>)",
+      ),
+    }),
   }),
   supportsSatellite: true,
   pull: {

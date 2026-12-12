@@ -1,16 +1,17 @@
-import React, { useState } from "react";
+import React from "react";
 import { Plus, Trash2 } from "lucide-react";
 import {
   Button,
+  FormRow,
   Input,
-  Label,
+  NumberInput,
+  SegmentedControl,
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
   Toggle,
-  cn,
 } from "@checkstack/ui";
 import { REDUCERS, type Reducer } from "@checkstack/dashboards-common";
 import { UNIT_OPTIONS } from "../lib/format";
@@ -21,35 +22,6 @@ import {
   type ThresholdColor,
   type Thresholds,
 } from "../lib/thresholds";
-
-/** A labelled row in an options editor. */
-export const Field: React.FC<{
-  label: string;
-  hint?: string;
-  children: React.ReactNode;
-  inline?: boolean;
-}> = ({ label, hint, children, inline }) => (
-  <div className={cn(inline ? "flex items-center justify-between gap-3" : "space-y-1.5")}>
-    <div>
-      <Label className="text-xs font-medium">{label}</Label>
-      {hint && <p className="text-[11px] text-muted-foreground">{hint}</p>}
-    </div>
-    {children}
-  </div>
-);
-
-/** Collapsible group of fields, Grafana-style. */
-export const OptionGroup: React.FC<{ title: string; children: React.ReactNode }> = ({
-  title,
-  children,
-}) => (
-  <section className="space-y-3 border-b border-border pb-4 last:border-b-0">
-    <h4 className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-      {title}
-    </h4>
-    {children}
-  </section>
-);
 
 export function SelectField<T extends string>({
   label,
@@ -65,7 +37,7 @@ export function SelectField<T extends string>({
   hint?: string;
 }) {
   return (
-    <Field label={label} hint={hint}>
+    <FormRow label={label} hint={hint} size="sm">
       <Select
         value={value}
         onValueChange={(v) => {
@@ -73,7 +45,7 @@ export function SelectField<T extends string>({
           if (match) onChange(match.id);
         }}
       >
-        <SelectTrigger className="h-8 text-sm">
+        <SelectTrigger className="h-8 text-sm" aria-label={label}>
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
@@ -84,7 +56,7 @@ export function SelectField<T extends string>({
           ))}
         </SelectContent>
       </Select>
-    </Field>
+    </FormRow>
   );
 }
 
@@ -101,25 +73,16 @@ export function SegmentedField<T extends string>({
   onChange: (value: T) => void;
 }) {
   return (
-    <Field label={label}>
-      <div className="inline-flex w-full rounded-md border border-border bg-surface-inset p-0.5">
-        {options.map((o) => (
-          <button
-            key={o.id}
-            type="button"
-            onClick={() => onChange(o.id)}
-            className={cn(
-              "flex-1 rounded px-2 py-1 text-xs font-medium transition-colors",
-              o.id === value
-                ? "bg-card text-foreground shadow-sm"
-                : "text-muted-foreground hover:text-foreground",
-            )}
-          >
-            {o.label}
-          </button>
-        ))}
-      </div>
-    </Field>
+    <FormRow label={label} size="sm">
+      <SegmentedControl
+        size="sm"
+        className="flex w-full [&>button]:flex-1"
+        ariaLabel={label}
+        value={value}
+        options={options.map((o) => ({ value: o.id, label: o.label }))}
+        onValueChange={onChange}
+      />
+    </FormRow>
   );
 }
 
@@ -128,15 +91,12 @@ export const ToggleField: React.FC<{
   checked: boolean;
   onChange: (checked: boolean) => void;
 }> = ({ label, checked, onChange }) => (
-  <Field label={label} inline>
+  <FormRow label={label} inline size="sm">
     <Toggle checked={checked} onCheckedChange={onChange} aria-label={label} />
-  </Field>
+  </FormRow>
 );
 
-/**
- * Number input that commits on blur/enter and allows an empty value
- * (`undefined`) when `optional`.
- */
+/** A labelled number option; blank clears it when `optional`. */
 export const NumberField: React.FC<{
   label: string;
   value: number | undefined;
@@ -145,47 +105,22 @@ export const NumberField: React.FC<{
   placeholder?: string;
   min?: number;
   max?: number;
-  step?: number;
-}> = ({ label, value, onChange, optional, placeholder, min, max, step }) => {
-  const [draft, setDraft] = useState(value === undefined ? "" : String(value));
-  // Follow external value changes (render-phase guard, no effect): only a
-  // genuinely new value replaces what the user is typing.
-  const [seenValue, setSeenValue] = useState(value);
-  if (seenValue !== value) {
-    setSeenValue(value);
-    setDraft(value === undefined ? "" : String(value));
-  }
-  const commit = () => {
-    if (draft.trim() === "") {
-      if (optional) onChange();
-      else setDraft(value === undefined ? "" : String(value));
-      return;
-    }
-    const n = Number(draft);
-    if (!Number.isFinite(n)) {
-      setDraft(value === undefined ? "" : String(value));
-      return;
-    }
-    const clamped = Math.min(max ?? n, Math.max(min ?? n, n));
-    onChange(clamped);
-  };
-  return (
-    <Field label={label}>
-      <Input
-        className="h-8 text-sm"
-        inputMode="decimal"
-        value={draft}
-        placeholder={placeholder ?? (optional ? "auto" : undefined)}
-        step={step}
-        onChange={(e) => setDraft(e.target.value)}
-        onBlur={commit}
-        onKeyDown={(e) => {
-          if (e.key === "Enter") commit();
-        }}
-      />
-    </Field>
-  );
-};
+  integer?: boolean;
+}> = ({ label, value, onChange, optional, placeholder, min, max, integer }) => (
+  <FormRow label={label} size="sm">
+    <NumberInput
+      size="sm"
+      aria-label={label}
+      value={value}
+      onChange={onChange}
+      optional={optional}
+      placeholder={placeholder ?? (optional ? "auto" : undefined)}
+      min={min}
+      max={max}
+      integer={integer}
+    />
+  </FormRow>
+);
 
 export const UnitField: React.FC<{
   value: string;
@@ -233,7 +168,7 @@ const COLOR_OPTIONS = ThresholdColorSchema.options.map((c) => ({
 
 const ColorDot: React.FC<{ color: ThresholdColor }> = ({ color }) => (
   <span
-    className="inline-block h-3 w-3 shrink-0 rounded-full ring-1 ring-border"
+    className="inline-block h-3 w-3 shrink-0 rounded-sm ring-1 ring-border"
     style={{ background: THRESHOLD_CSS[color] }}
   />
 );
@@ -297,13 +232,13 @@ export const ThresholdsField: React.FC<{
                     })
                   }
                 />
-                <Input
-                  className="h-8 flex-1 text-sm"
-                  type="number"
+                <NumberInput
+                  size="sm"
+                  className="flex-1"
+                  aria-label="Threshold value"
                   value={step.value}
-                  onChange={(e) => {
-                    const n = Number(e.target.value);
-                    if (!Number.isFinite(n)) return;
+                  onChange={(n) => {
+                    if (n === undefined) return;
                     onChange({
                       ...value,
                       steps: value.steps.map((s, i) => (i === index ? { ...s, value: n } : s)),
@@ -328,7 +263,7 @@ export const ThresholdsField: React.FC<{
             <span className="flex-1 text-xs text-muted-foreground">Base (below all steps)</span>
           </div>
           <Button
-            variant="outline"
+            variant="secondary"
             size="sm"
             className="w-full"
             disabled={value.steps.length >= 10}

@@ -1,20 +1,38 @@
-import { createRoutes } from "@checkstack/common";
+import {
+  createRoutes,
+  IaNodes,
+  mergeRoutes,
+  settingsRouteMap,
+} from "@checkstack/common";
+import {
+  notificationRoutingSettingsPage,
+  notificationsSettingsPage,
+} from "./settings";
 
 /**
- * Route definitions for the notification plugin.
+ * Route definitions for the notification plugin. The inbox lives at
+ * `/notifications`; notification preferences and routing are Settings pages
+ * whose routes are derived from their settings descriptors.
  */
-export const notificationRoutes = createRoutes("notification", {
-  home: "/",
-  settings: "/settings",
-  /**
-   * Per-user subscription management, moved off the settings page into its own
-   * surface + nav entry. Same authenticated-only visibility as settings.
-   */
-  subscriptions: "/subscriptions",
-  /**
-   * Admin-only visibility surface for per-channel delivery attempts.
-   * Visibility, not a dashboard — see Phase 8 of the v1 polishing
-   * plan and `docs/.../backend/notification-delivery.md`.
-   */
-  deliveryAttempts: "/delivery-attempts",
-});
+export const notificationRoutes = mergeRoutes(
+  createRoutes(
+    "notification",
+    {
+      home: {
+        path: "/",
+        ia: {
+          parent: IaNodes.settingsPersonal,
+          label: "Notifications inbox",
+          listed: false,
+          keywords: ["inbox", "unread"],
+        },
+        legacy: ["/notification"],
+      },
+    },
+    { mount: "/notifications" },
+  ),
+  mergeRoutes(
+    settingsRouteMap(notificationsSettingsPage),
+    settingsRouteMap(notificationRoutingSettingsPage),
+  ),
+);

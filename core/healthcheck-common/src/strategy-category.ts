@@ -97,7 +97,7 @@ export const STRATEGY_CATEGORY_META: Record<StrategyCategory, CategoryMeta> = {
   [StrategyCategory.EMAIL]: { label: "Email", sortOrder: 7 },
   [StrategyCategory.CLOUD]: { label: "Cloud", sortOrder: 8 },
   [StrategyCategory.INTEGRATION]: { label: "Integrations", sortOrder: 9 },
-  [StrategyCategory.AI]: { label: "AI & Machine Learning", sortOrder: 10 },
+  [StrategyCategory.AI]: { label: "AI & machine learning", sortOrder: 10 },
   [StrategyCategory.SECURITY]: { label: "Security", sortOrder: 11 },
   [StrategyCategory.IOT]: { label: "IoT", sortOrder: 12 },
   [StrategyCategory.GAMING]: { label: "Gaming", sortOrder: 13 },

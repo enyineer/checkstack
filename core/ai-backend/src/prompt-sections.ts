@@ -15,10 +15,7 @@
  * are resolved with {@link renderPromptText}, so the model always sees the
  * provider-safe name it can actually call.
  */
-import {
-  extractAiToolPlaceholders,
-  replaceAiToolPlaceholders,
-} from "@checkstack/common";
+import { replaceAiToolPlaceholders } from "@checkstack/common";
 import { UNTRUSTED_DATA_INSTRUCTION } from "./untrusted-data";
 import { toProviderToolName } from "./tool-name";
 
@@ -30,6 +27,12 @@ export interface PromptSection {
   title: string;
   /** Prose; may contain `{{tool:...}}` placeholders. */
   body: string;
+  /**
+   * A short form of {@link body} for surfaces with a tight size budget (the
+   * MCP `initialize.instructions`, which clients truncate). The full `body`
+   * is then served on demand by the `platform.working-rules` guide.
+   */
+  compactBody?: string;
   /**
    * Tool names (dotted or provider-safe). When set, the section is included
    * only when at least one of them is available to the principal. The prose of
@@ -58,11 +61,6 @@ export function renderPromptText({
     text,
     replace: ({ name }) => resolveName?.(name) ?? toProviderToolName(name),
   });
-}
-
-/** The tool names a prompt text refers to through placeholders. */
-export function promptToolReferences({ text }: { text: string }): string[] {
-  return extractAiToolPlaceholders({ text });
 }
 
 /**
@@ -94,11 +92,15 @@ export function isPromptSectionAvailable({
 export function renderPromptSection({
   section,
   resolveName,
+  compact = false,
 }: {
   section: PromptSection;
   resolveName?: (name: string) => string | undefined;
+  /** Render the section's `compactBody` when it has one. */
+  compact?: boolean;
 }): string {
-  return `## ${section.title}\n${renderPromptText({ text: section.body, resolveName })}`;
+  const body = compact ? (section.compactBody ?? section.body) : section.body;
+  return `## ${section.title}\n${renderPromptText({ text: body, resolveName })}`;
 }
 
 // ---------------------------------------------------------------------------
@@ -124,14 +126,13 @@ export const ACCESS_SCOPE_INSTRUCTION =
  */
 export const INVESTIGATION_INSTRUCTION =
   "When asked whether something is wrong, or what is down, failing or " +
-  "breaching, start with {{tool:system.issues}}. It returns every current " +
-  "problem across all systems in one call, which keeps you from reporting the " +
-  "first thing you happen to find and missing the rest. If it is unavailable, " +
-  "check health status, SLOs, anomalies and open incidents separately and " +
-  "give one consolidated summary (find the tools with {{tool:ai.findTools}}); " +
-  "an empty result from one source says nothing about the others. For a past " +
-  "or time-bounded question, current-status tools cannot help because they " +
-  "only report the present, so use a history tool with a time window.";
+  "breaching, start with {{tool:system.issues}}: it returns every current " +
+  "problem across all systems in one call, so you do not stop at the first " +
+  "thing you find. If it is unavailable, check health status, SLOs, anomalies " +
+  "and open incidents separately (find the tools with {{tool:ai.findTools}}) " +
+  "and give one summary; an empty result from one source says nothing about " +
+  "the others. For a past or time-bounded question, use a history tool with a " +
+  "time window, since current-status tools only report the present.";
 
 /**
  * Ids and enum values. Invented ones either fail or, worse, act on the wrong
@@ -150,15 +151,13 @@ export const IDS_INSTRUCTION =
  * failure this guards against.
  */
 export const DISCOVERY_INSTRUCTION =
-  "Only a small set of core tools is loaded at the start. The platform has " +
-  "many more for reading and changing nearly everything an operator can do in " +
-  "the UI. When you need one you do not have, call {{tool:ai.findTools}} with a " +
-  "few keywords describing the action; the tools it returns can then be used " +
-  "for the rest of the conversation. Search before you tell the operator " +
-  "something is impossible, because a tool missing from your current list " +
-  "usually means it has not been loaded yet, not that it does not exist. If " +
-  "the search finds nothing relevant, the capability does not exist or the " +
-  "operator lacks the permission for it, and you should say which.";
+  "Only a few core tools are loaded at the start; the platform has many more, " +
+  "covering nearly everything an operator can do in the UI. When you need one " +
+  "you do not have, call {{tool:ai.findTools}} with a few keywords; the tools " +
+  "it returns stay usable for the rest of the conversation. Search before you " +
+  "tell the operator something is impossible: a missing tool is usually just " +
+  "not loaded yet. If the search finds nothing relevant, the capability does " +
+  "not exist or the operator lacks the permission for it; say which.";
 
 /** Ground concepts in the docs and do not fabricate. Shared by chat and headless. */
 export const DOCS_GROUNDING_INSTRUCTION =
@@ -221,15 +220,29 @@ export const GENERIC_PROMPT_SECTIONS: readonly PromptSection[] = [
     id: "discovery",
     title: "Finding tools",
     body: DISCOVERY_INSTRUCTION,
+    compactBody:
+      "Only core tools are loaded. Call {{tool:ai.findTools}} with a few " +
+      "keywords to find any other tool before saying something is impossible.",
     tools: ["ai.findTools"],
   },
   {
     id: "investigation",
     title: "Investigating issues",
     body: INVESTIGATION_INSTRUCTION,
+    compactBody:
+      "To find out what is wrong, start with {{tool:system.issues}}: it covers " +
+      "every system in one call. For a past period use a history tool with a " +
+      "time window.",
     tools: ["system.issues", "ai.findTools"],
   },
-  { id: "ids", title: "Ids and values", body: IDS_INSTRUCTION },
+  {
+    id: "ids",
+    title: "Ids and values",
+    body: IDS_INSTRUCTION,
+    compactBody:
+      "Tools take resource UUIDs: look a named resource up first, and pass ids " +
+      "and enum values exactly as tools return them.",
+  },
 ];
 
 /**
@@ -240,13 +253,15 @@ export const GENERIC_PROMPT_SECTIONS: readonly PromptSection[] = [
 export function buildGenericPromptSections({
   availableNames,
   resolveName,
+  compact = false,
 }: {
   availableNames?: ReadonlySet<string>;
   resolveName?: (name: string) => string | undefined;
+  compact?: boolean;
 }): string[] {
   return GENERIC_PROMPT_SECTIONS.filter((section) =>
     isPromptSectionAvailable({ section, availableNames, resolveName }),
-  ).map((section) => renderPromptSection({ section, resolveName }));
+  ).map((section) => renderPromptSection({ section, resolveName, compact }));
 }
 
 // ---------------------------------------------------------------------------

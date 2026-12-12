@@ -1,0 +1,22 @@
+{
+  "package": "@checkstack/command-backend",
+  "hasExportsMap": false,
+  "entryPoints": {
+    ".": {
+      "BackendSearchProvider": "interface",
+      "CommandDefinition": "interface",
+      "FilterAccessibleIds": "type",
+      "RegisterSearchProviderOptions": "interface",
+      "SearchContext": "interface",
+      "SearchProviderExtensionPoint": "interface",
+      "collectGateResourceTypes": "function",
+      "createFilterAccessibleIds": "function",
+      "default": "const",
+      "findVisibleSettings": "function",
+      "getResolvedSettingsPages": "function",
+      "searchProviderExtensionPoint": "const",
+      "settingsSearchResults": "function"
+    }
+  },
+  "patterns": []
+}

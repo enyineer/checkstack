@@ -21,7 +21,7 @@ Checkstack is a self-hosted, source-available monitoring platform. It runs healt
 > [!WARNING]
 > Checkstack is in **beta**. Breaking changes can happen but are rare, and some plugins are still alpha. Please report issues in the [issue tracker](https://github.com/enyineer/checkstack/issues).
 
-![Dashboard](assets/screenshots/dashboard.png)
+![Home: what needs attention now](assets/screenshots/home-triage.png)
 
 ## Highlights
 

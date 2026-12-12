@@ -9,6 +9,8 @@ import { Sparkline, cn, type SparklineTone } from "@checkstack/ui";
 import { formatValue } from "../lib/format";
 import {
   THRESHOLD_CSS,
+  THRESHOLD_ON_FILL_CSS,
+  THRESHOLD_TEXT_CSS,
   pickThresholdColor,
   type ThresholdColor,
 } from "../lib/thresholds";
@@ -72,8 +74,10 @@ export const StatViz: React.FC<VisualizationProps> = ({
           value,
           thresholds: options.thresholds,
         });
-        const color = tone ? THRESHOLD_CSS[tone] : "hsl(var(--primary))";
+        // Background mode: a solid threshold fill with its matching on-fill
+        // text colour. Value mode: the AA-safe text variant of the colour.
         const background = options.colorMode === "background" && tone;
+        const onFill = tone ? THRESHOLD_ON_FILL_CSS[tone] : undefined;
         const showGraph =
           options.graphMode === "area" && s.points.length > 1 && cellH > 70;
         // The trend gets its own strip under the value, never drawn across it.
@@ -86,32 +90,33 @@ export const StatViz: React.FC<VisualizationProps> = ({
         return (
           <div
             key={s.id}
-            className={cn(
-              "flex min-h-0 flex-col overflow-hidden rounded-md",
-              background && "text-white",
-            )}
-            style={background ? { background: color } : undefined}
+            className="flex min-h-0 flex-col overflow-hidden rounded-md"
+            style={
+              background
+                ? { background: THRESHOLD_CSS[background], color: onFill }
+                : undefined
+            }
           >
             <div className="flex min-h-0 flex-1 flex-col items-center justify-center">
               {shown.length > 1 && (
                 <span
                   className={cn(
                     "z-10 max-w-full truncate px-2 text-xs",
-                    background ? "text-white/85" : "text-muted-foreground",
+                    background ? "opacity-90" : "text-muted-foreground",
                   )}
                 >
                   {s.name}
                 </span>
               )}
               <span
-                className="z-10 font-semibold leading-none tabular-nums tracking-tight"
+                className="z-10 font-mono font-semibold leading-none numeric tracking-tight"
                 style={{
                   fontSize,
                   color:
                     options.colorMode === "value" && tone
-                      ? color
+                      ? THRESHOLD_TEXT_CSS[tone]
                       : background
-                        ? "white"
+                        ? onFill
                         : undefined,
                 }}
               >
@@ -123,7 +128,7 @@ export const StatViz: React.FC<VisualizationProps> = ({
                 className={cn(
                   "pointer-events-none shrink-0",
                   background
-                    ? "opacity-90 [&_polyline]:stroke-white"
+                    ? "opacity-90 [&_polyline]:stroke-current"
                     : "opacity-70",
                 )}
               >

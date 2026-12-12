@@ -26,7 +26,7 @@ function renderTimeline(updates: PublicUpdate[]) {
     <UpdatesTimeline
       updates={updates}
       status={INCIDENT_STATUS_PRESENTER}
-      fallbackTone="down"
+      fallbackStatus="down"
     />
   );
   return { ...result, q: within(result.container) };
@@ -105,7 +105,7 @@ describe("UpdatesTimeline status label", () => {
 describe("UpdatesTimeline rail dot", () => {
   /** The dot classes down the rail, oldest last (input order is newest first). */
   const dotClasses = (container: Element) =>
-    Array.from(container.querySelectorAll("li > span.rounded-full")).map(
+    Array.from(container.querySelectorAll("li > span[data-rail-dot]")).map(
       (dot) => dot.className
     );
 
@@ -115,8 +115,8 @@ describe("UpdatesTimeline rail dot", () => {
       { message: "Found it.", statusChange: "identified", at: AT },
     ]);
 
-    expect(dotClasses(container)[0]).toContain("bg-status-info"); // monitoring
-    expect(dotClasses(container)[1]).toContain("bg-status-warn"); // identified
+    expect(dotClasses(container)[0]).toContain("bg-muted-foreground"); // monitoring
+    expect(dotClasses(container)[1]).toContain("bg-status-degraded"); // identified
   });
 
   it("carries the last status forward to a changeless update", () => {
@@ -127,7 +127,7 @@ describe("UpdatesTimeline rail dot", () => {
       { message: "Found it.", statusChange: "identified", at: AT },
     ]);
 
-    expect(dotClasses(container)[0]).toContain("bg-status-warn");
+    expect(dotClasses(container)[0]).toContain("bg-status-degraded");
     expect(dotClasses(container)[0]).not.toContain("bg-border");
   });
 
@@ -139,13 +139,13 @@ describe("UpdatesTimeline rail dot", () => {
       { message: "Investigating impact.", at: AT },
     ]);
 
-    expect(dotClasses(container)[0]).toContain("bg-status-ok");
-    expect(dotClasses(container)[1]).not.toContain("bg-status-ok");
+    expect(dotClasses(container)[0]).toContain("bg-status-up");
+    expect(dotClasses(container)[1]).not.toContain("bg-status-up");
   });
 
-  it("falls back to the event's own tone when no status is known yet", () => {
+  it("falls back to the event's own status when no status is known yet", () => {
     // The widget caps its update count, so the window can start part-way
-    // through a history. `fallbackTone="down"` stands in for the incident's
+    // through a history. `fallbackStatus="down"` stands in for the incident's
     // severity here.
     const { container } = renderTimeline([{ message: "Update.", at: AT }]);
 
@@ -161,7 +161,7 @@ describe("UpdatesTimeline mentions", () => {
       <UpdatesTimeline
         updates={[{ message: MENTION, at: AT }]}
         status={INCIDENT_STATUS_PRESENTER}
-        fallbackTone="down"
+        fallbackStatus="down"
         resolveMention={() => "/view/acme/maintenance/abc-123"}
       />
     );

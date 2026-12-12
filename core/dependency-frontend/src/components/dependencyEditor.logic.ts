@@ -1,0 +1,83 @@
+import {
+  duplicateScopeCellIndexes,
+  type ImpactType,
+} from "@checkstack/dependency-common";
+
+/**
+ * A scope cell: which slice of the target this edge watches, at what severity.
+ * `null` on either axis means "any" (any check / any environment).
+ */
+export interface ScopeCell {
+  healthCheckId: string | null;
+  environmentId: string | null;
+  overrideImpactType: ImpactType;
+}
+
+/** Sentinel option value for "any" in a scope row (Select items need a value). */
+export const ANY_SCOPE = "__any__";
+
+/** The Select value of one scope axis. */
+export function scopeAxisValue({ id }: { id: string | null }): string {
+  return id ?? ANY_SCOPE;
+}
+
+/** The stored id of one scope axis picked in a Select. */
+export function scopeAxisId({ value }: { value: string }): string | null {
+  return value === ANY_SCOPE ? null : value;
+}
+
+/**
+ * Inline errors per scope row: two rows on the same (check, environment)
+ * slice contradict each other (which severity wins?), so the later one is
+ * flagged. Keyed by row index; an empty map means the rows are valid.
+ */
+export function scopeCellErrors({
+  cells,
+}: {
+  cells: readonly ScopeCell[];
+}): ReadonlyMap<number, string> {
+  // The same rule the contract (and so the AI dry run) enforces.
+  return new Map(
+    duplicateScopeCellIndexes(cells).map((index) => [
+      index,
+      "Another row already watches this check and environment. Remove one or change it.",
+    ]),
+  );
+}
+
+/** Inline errors of the "add dependency" form, revealed on Create. */
+export function newDependencyErrors({
+  targetSystemId,
+  cells,
+}: {
+  targetSystemId: string | undefined;
+  cells: readonly ScopeCell[];
+}): { target?: string; scope?: string } {
+  return {
+    ...(targetSystemId
+      ? {}
+      : { target: "Pick the system this one depends on." }),
+    ...(scopeCellErrors({ cells }).size > 0
+      ? { scope: "Fix the duplicate scope rows." }
+      : {}),
+  };
+}
+
+/**
+ * The create error to show for the current draft. A rejection (a cycle, a
+ * duplicate edge) is about the upstream it was submitted with, so it is shown
+ * only while that upstream is still picked: choosing another system clears a
+ * stale "circular dependency" panel instead of blaming the new choice.
+ */
+export function createErrorForDraft<E>({
+  error,
+  submittedTargetId,
+  currentTargetId,
+}: {
+  error: E | null | undefined;
+  submittedTargetId: string | undefined;
+  currentTargetId: string | undefined;
+}): E | undefined {
+  if (!error) return undefined;
+  return submittedTargetId === currentTargetId ? error : undefined;
+}

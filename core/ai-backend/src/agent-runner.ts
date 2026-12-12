@@ -235,9 +235,10 @@ export function createAgentRunner({
     // to confirm). Contract-projected and hand-authored tools run through the
     // SAME executor with `rpcClient` (bound to the principal), so handler-side
     // authz still holds.
-    const offered = resolver
-      .resolveTools(principal, { transport: "automation" })
-      .filter((t) => t.effect !== "destructive");
+    const allowedTools = await resolver.resolveToolsAsync(principal, {
+      transport: "automation",
+    });
+    const offered = allowedTools.filter((t) => t.effect !== "destructive");
 
     const toolCalls: AgentTaskToolCall[] = [];
     // Per-run cap on memory writes: the unattended agent auto-applies mutates

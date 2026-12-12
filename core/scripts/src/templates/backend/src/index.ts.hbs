@@ -3,17 +3,17 @@ import {
   coreServices,
 } from "@checkstack/backend-api";
 import {
-  {{pluginNameCamel}}AccessRules,
+  {{pluginNameCamel}}Resource,
   pluginMetadata,
   {{pluginNameCamel}}Contract,
-} from "{{scoped pluginBaseName}}-common";
+} from "{{commonImport}}";
 import * as schema from "./schema";
 import { create{{pluginNamePascal}}Router } from "./router";
 
 export default createBackendPlugin({
   metadata: pluginMetadata,
   register(env) {
-    env.registerAccessRules({{pluginNameCamel}}AccessRules);
+    env.registerResource({{pluginNameCamel}}Resource);
 
     env.registerInit({
       schema,

@@ -1,7 +1,8 @@
 import { Link, useSearchParams } from "react-router";
-import { AlertCircle, Home, LogIn } from "lucide-react";
-import { authRoutes } from "@checkstack/auth-common";
+import { AlertCircle, Home, Info, LogIn } from "lucide-react";
+import { AuthApi, authRoutes } from "@checkstack/auth-common";
 import { resolveRoute } from "@checkstack/common";
+import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import {
   Button,
   Card,
@@ -16,75 +17,83 @@ import {
   AlertTitle,
   AlertDescription,
 } from "@checkstack/ui";
-
-/**
- * Map technical error messages to user-friendly ones
- */
-const getErrorMessage = (error: string | undefined): string => {
-  if (!error) {
-    return "An unexpected error occurred during authentication.";
-  }
-
-  // Registration disabled error
-  if (error.includes("Registration is currently disabled")) {
-    return "Registration is currently disabled. Please contact an administrator if you need access.";
-  }
-
-  // User denied authorization
-  if (error.includes("access_denied") || error.includes("user_denied")) {
-    return "Authorization was cancelled. Please try again if you wish to sign in.";
-  }
-
-  // Generic OAuth errors
-  if (error.includes("UNKNOWN") || error.includes("unknown")) {
-    return "An unexpected error occurred. Please try again or contact support if the problem persists.";
-  }
-
-  // Return the error as-is if it seems user-friendly
-  return error;
-};
+import {
+  CONNECT_HINT_TEXT,
+  authErrorChrome,
+  describeAuthError,
+} from "./sign-in-methods.logic";
+import { LinkByCodePanel } from "./LinkByCodePanel";
+import {
+  linkWaitingPage,
+  pendingLinkPollInterval,
+} from "./link-by-code.logic";
 
 export const AuthErrorPage = () => {
   const [searchParams] = useSearchParams();
   const errorParam = searchParams.get("error");
 
-  // better-auth encodes error messages using underscores for spaces
-  // Decode by replacing underscores with spaces
-  const decodedError = errorParam?.replaceAll("_", " ") ?? undefined;
+  const errorView = describeAuthError({ error: errorParam ?? undefined });
 
-  const errorMessage = getErrorMessage(decodedError);
+  // The pending sign-in of this browser (link-flow cookie). Polled while it
+  // waits, so a denial ("This wasn't me") replaces the waiting state.
+  const authClient = usePluginClient(AuthApi);
+  const pendingRead = authClient.getPendingLinkByCode.useGatedQuery(undefined, {
+    enabled: errorView.linkPending,
+    gcTime: 0,
+    refetchInterval: (query) =>
+      pendingLinkPollInterval({ pending: query.state.data }),
+  });
+  // No pending sign-in to offer (failed or not yet read) shows no link panel:
+  // the page still explains the error and offers "Try again".
+  const pending = readyData(pendingRead);
+  const pendingLoading = pendingRead.state === "loading";
+  const { view, chrome } = linkWaitingPage({
+    view: errorView,
+    chrome: authErrorChrome({ view: errorView }),
+    pending,
+  });
 
   return (
     <div className="min-h-[80vh] flex items-center justify-center">
       <Card className="w-full max-w-md">
         <CardHeader className="flex flex-col space-y-1 items-center">
-          <CardTitle>Authentication Error</CardTitle>
-          <CardDescription>
-            We encountered a problem during sign-in
-          </CardDescription>
+          <CardTitle as="h1">{chrome.heading}</CardTitle>
+          <CardDescription>{chrome.description}</CardDescription>
         </CardHeader>
         <CardContent>
-          <Alert variant="error">
+          <Alert variant={chrome.alertVariant}>
             <AlertIcon>
-              <AlertCircle className="h-4 w-4" />
+              {chrome.alertVariant === "info" ? (
+                <Info className="h-4 w-4" />
+              ) : (
+                <AlertCircle className="h-4 w-4" />
+              )}
             </AlertIcon>
             <AlertContent>
-              <AlertTitle>Sign-in Failed</AlertTitle>
-              <AlertDescription>{errorMessage}</AlertDescription>
+              <AlertTitle>{view.title}</AlertTitle>
+              <AlertDescription>{view.message}</AlertDescription>
             </AlertContent>
           </Alert>
+          {view.linkPending && !pendingLoading && (
+            <LinkByCodePanel pending={pending} />
+          )}
+          {view.suggestConnect && (
+            <p className="mt-4 text-sm text-muted-foreground">
+              {CONNECT_HINT_TEXT}
+            </p>
+          )}
         </CardContent>
         <CardFooter className="flex gap-2 justify-center">
           <Link to={resolveRoute(authRoutes.routes.login)}>
             <Button variant="primary">
               <LogIn className="mr-2 h-4 w-4" />
-              Try Again
+              {view.suggestConnect ? "Sign in" : "Try again"}
             </Button>
           </Link>
           <Link to="/">
-            <Button variant="outline">
+            <Button variant="secondary">
               <Home className="mr-2 h-4 w-4" />
-              Go Home
+              Go home
             </Button>
           </Link>
         </CardFooter>

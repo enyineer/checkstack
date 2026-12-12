@@ -1,17 +1,23 @@
 import React from "react";
+import { useAutomationCrumbLabel } from "./automation-crumb";
+import {
+  RUN_STATUS_FACET_ID,
+  RUN_STATUS_OPTIONS,
+  RunTriggerCell,
+} from "./run-cells";
 import { describeRunSubject } from "./run-labels";
 import { useRunNames } from "./use-run-names";
 import { Link, useParams, useNavigate } from "react-router";
 import { History, ChevronLeft, ArrowUpRight } from "lucide-react";
 import {
   usePluginClient,
+  readyData,
   accessApiRef,
   useApi,
   wrapInSuspense,
 } from "@checkstack/frontend-api";
 import {
   AutomationApi,
-  automationAccess,
   automationRoutes,
   RunStatusSchema,
 } from "@checkstack/automation-common";
@@ -27,31 +33,16 @@ import {
   useDataTableFilters,
   parsedFacetValue,
   type DataTableColumn,
-  type DataTableFacetOption,
   RowActions,
   RowAction,
   LoadingSpinner,
-  QueryErrorState,
   EmptyState,
+  QueryBoundary,
 } from "@checkstack/ui";
 import { resolveRoute } from "@checkstack/common";
 import { formatDistanceToNow } from "date-fns";
 import { RunStatusPill } from "./run-status-pill";
-import { formatDuration } from "./run-duration";
-
-/**
- * Run outcome, as pills: the whole point of this page is scanning for the runs
- * that went wrong, so every outcome stays one click away rather than behind a
- * dropdown. Options mirror `RunStatusSchema`, which is what the query filters on.
- */
-const RUN_STATUS_FACET_ID = "status";
-const RUN_STATUS_OPTIONS: readonly DataTableFacetOption[] = [
-  { value: "running", label: "Running" },
-  { value: "success", label: "Success" },
-  { value: "failed", label: "Failed" },
-  { value: "cancelled", label: "Cancelled" },
-  { value: "waiting", label: "Waiting" },
-];
+import { runElapsed } from "./run-duration";
 
 /**
  * Run history for a single automation. Status filter pinned to the top;
@@ -65,8 +56,11 @@ const RunsPageContent: React.FC = () => {
   const client = usePluginClient(AutomationApi);
   const names = useRunNames();
   const accessApi = useApi(accessApiRef);
-  const { allowed, loading: accessLoading } = accessApi.useAccess(
-    automationAccess.read,
+  // The same gate as the route (`listRuns` on THIS automation): a team grant on
+  // the automation opens it, not only the global read rule.
+  const { allowed, loading: accessLoading } = accessApi.useProcedureAccess(
+    AutomationApi.contract.listRuns,
+    { automationId: automationId ?? "" },
   );
   // The Status column owns the control; the selection ALSO narrows the runs
   // query, which is what reduces the fetch. URL-backed, so a link to "the failed
@@ -78,15 +72,19 @@ const RunsPageContent: React.FC = () => {
     schema: RunStatusSchema,
   });
 
-  const automationQuery = client.getAutomation.useQuery(
-    { id: automationId ?? "" },
-    // Drop the cache entry as soon as this page unmounts: the editor seeds its
-    // form from this same `getAutomation` cache key once, and a lingering entry
-    // here would let it seed pre-edit (stale) data. See AutomationEditPage.
-    { enabled: Boolean(automationId), gcTime: 0 },
+  // Title and crumb only (never the runs' empty state): an unreadable
+  // automation keeps the generic title.
+  const automation = readyData(
+    client.getAutomation.useGatedQuery(
+      { id: automationId ?? "" },
+      // Drop the cache entry as soon as this page unmounts: the editor seeds its
+      // form from this same `getAutomation` cache key once, and a lingering entry
+      // here would let it seed pre-edit (stale) data. See AutomationEditPage.
+      { enabled: Boolean(automationId), gcTime: 0 },
+    ),
   );
-
-  const runsQuery = client.listRuns.useQuery(
+  useAutomationCrumbLabel({ name: automation?.name });
+  const runsQuery = client.listRuns.useGatedQuery(
     {
       automationId: automationId ?? "",
       limit: 50,
@@ -95,7 +93,6 @@ const RunsPageContent: React.FC = () => {
     { enabled: Boolean(automationId) },
   );
 
-  const runs = runsQuery.data?.items ?? [];
 
   const columns: DataTableColumn<AutomationRun>[] = [
     {
@@ -136,14 +133,15 @@ const RunsPageContent: React.FC = () => {
           : undefined,
       cell: (run) => (
         <span className="text-xs text-muted-foreground">
-          {formatDuration(run.startedAt, run.finishedAt)}
+          {runElapsed({ startedAt: run.startedAt, finishedAt: run.finishedAt })}
         </span>
       ),
     },
     {
       id: "actions",
       header: "",
-      headClassName: "w-24 text-right",
+      width: "6rem",
+      headClassName: "text-right",
       cellClassName: "text-right",
       cell: (run) =>
         automationId ? (
@@ -168,12 +166,11 @@ const RunsPageContent: React.FC = () => {
   return (
     <PageLayout
       title={
-        automationQuery.data
-          ? `${automationQuery.data.name} - runs`
+        automation
+          ? `${automation.name} - runs`
           : "Run history"
       }
       subtitle="Past executions of this automation"
-      icon={History}
       loading={accessLoading}
       allowed={allowed}
       actions={
@@ -181,7 +178,7 @@ const RunsPageContent: React.FC = () => {
           <Link
             to={resolveRoute(automationRoutes.routes.edit, { automationId })}
           >
-            <Button variant="outline" size="sm">
+            <Button variant="secondary" size="sm">
               <ChevronLeft className="mr-1 h-4 w-4" />
               Back to automation
             </Button>
@@ -194,18 +191,20 @@ const RunsPageContent: React.FC = () => {
           <CardTitle className="text-base">Runs</CardTitle>
         </CardHeader>
         <CardContent className="p-0">
-          {runsQuery.isLoading ? (
-            <div className="p-6">
-              <LoadingSpinner />
-            </div>
-          ) : runsQuery.isError ? (
-            <QueryErrorState
-              error={runsQuery.error}
-              onRetry={() => runsQuery.refetch()}
-            />
-          ) : (
+          <QueryBoundary
+            query={runsQuery}
+            resource="runs"
+            loading={
+              <div className="p-6">
+                <LoadingSpinner />
+              </div>
+            }
+            // No automation id: the query is disabled, so there is nothing to show.
+            idle={<></>}
+          >
+            {(data) => (
             <DataTable
-              data={runs}
+              data={data.items}
               columns={columns}
               getRowId={(run) => run.id}
               // The Status column declares its own filter, so the pills sit in
@@ -235,7 +234,7 @@ const RunsPageContent: React.FC = () => {
                   title="No runs match this filter"
                   description="No run of this automation has that outcome."
                   actions={
-                    <Button variant="outline" onClick={filters.clear}>
+                    <Button variant="secondary" onClick={filters.clear}>
                       Clear filter
                     </Button>
                   }
@@ -275,13 +274,14 @@ const RunsPageContent: React.FC = () => {
                       })}
                     </div>
                     <div>
-                      Duration: {formatDuration(run.startedAt, run.finishedAt)}
+                      Duration: {runElapsed({ startedAt: run.startedAt, finishedAt: run.finishedAt })}
                     </div>
                   </div>
                 </div>
               )}
             />
-          )}
+            )}
+          </QueryBoundary>
         </CardContent>
       </Card>
     </PageLayout>
@@ -289,28 +289,3 @@ const RunsPageContent: React.FC = () => {
 };
 
 export const RunsPage = wrapInSuspense(RunsPageContent);
-
-/**
- * What a run was about, readably: the trigger's display name, and the
- * subject derived from its payload ("OPS-1 · closed", a system or incident).
- */
-const RunTriggerCell: React.FC<{
-  run: {
-    triggerEventId: string;
-    triggerPayload: Record<string, unknown>;
-    contextKey: string | null;
-  };
-  triggerName: (eventId: string) => string;
-}> = ({ run, triggerName }) => {
-  const subject = describeRunSubject({ payload: run.triggerPayload, contextKey: run.contextKey });
-  return (
-    <div className="flex min-w-0 flex-col">
-      <span className="truncate text-xs">
-        {run.triggerEventId ? triggerName(run.triggerEventId) : "Manual run"}
-      </span>
-      {subject && (
-        <span className="truncate text-xs text-muted-foreground">{subject}</span>
-      )}
-    </div>
-  );
-};

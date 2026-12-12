@@ -11,8 +11,9 @@
  * lock down the artifact mapping.
  */
 import { describe, expect, it, mock } from "bun:test";
+import { toJsonSchema } from "@checkstack/backend-api";
 import type { Logger, RpcClient } from "@checkstack/backend-api";
-import { createMockLogger } from "@checkstack/test-utils-backend";
+import { createMockLogger, createMockRpcClient, stubRpcClient } from "@checkstack/test-utils-backend";
 
 import {
   notificationSendAction,
@@ -32,7 +33,7 @@ const ctxBase = {
   getService: async <T,>(): Promise<T> => {
     throw new Error("not used");
   },
-  rpcClient: { forPlugin: () => ({}) } as unknown as RpcClient,
+  rpcClient: createMockRpcClient(),
 };
 
 // ─── Triggers ──────────────────────────────────────────────────────────
@@ -109,10 +110,10 @@ function makeRpcClient(behaviour:
     if (!behaviour.ok) throw behaviour.error;
     return behaviour.result;
   });
-  return {
+  return stubRpcClient({
     forPlugin: () => ({ sendTransactional: sendMock }),
     sendMock,
-  } as unknown as RpcClient & { sendMock: ReturnType<typeof mock> };
+  });
 }
 
 describe("notification.send", () => {
@@ -265,5 +266,92 @@ describe("notification.send", () => {
     expect(result.success).toBe(false);
     if (result.success) return;
     expect(result.error).toMatch(/rpc unreachable/);
+  });
+});
+
+describe("notification.send dry run", () => {
+  const throwingClient = () => {
+    const sendTransactional = mock(async () => {
+      throw new Error("must not send");
+    });
+    return {
+      sendTransactional,
+      rpcClient: stubRpcClient({
+        forPlugin: () => ({ sendTransactional }),
+      }),
+    };
+  };
+
+  it("shows the exact send input and sends nothing", async () => {
+    const { sendTransactional, rpcClient } = throwingClient();
+    const result = await notificationSendAction.dryRun!({
+      ...ctxBase,
+      rpcClient,
+      consumedArtifacts: {},
+      config: {
+        userId: "u-1",
+        title: "Disk full",
+        body: "db-1",
+        importance: "critical",
+        actionLabel: "Open",
+        actionUrl: "https://x/y",
+      },
+    });
+    expect(result.success).toBe(true);
+    expect(result.dryRun?.payload).toEqual({
+      userId: "u-1",
+      notification: {
+        title: "Disk full",
+        body: "db-1",
+        importance: "critical",
+        action: { label: "Open", url: "https://x/y" },
+      },
+    });
+    expect(sendTransactional).not.toHaveBeenCalled();
+  });
+
+  it("reports an empty recipient and a half-set action button", async () => {
+    const result = await notificationSendAction.dryRun!({
+      ...ctxBase,
+      consumedArtifacts: {},
+      config: { userId: " ", title: "t", body: "b", actionLabel: "Open" },
+    });
+    expect(result.success).toBe(false);
+    expect(result.error).toContain("No recipient");
+    expect(result.error).toContain("actionLabel and actionUrl");
+  });
+});
+
+
+/**
+ * The fields of an action's served config JSON Schema that carry no `x-help`
+ * with a summary. The form and AI agents both read the served schema.
+ */
+function fieldsWithoutHelp({
+  schema,
+  fields,
+}: {
+  schema: unknown;
+  fields: string[];
+}): string[] {
+  const json = toJsonSchema(schema as never) as {
+    properties: Record<string, Record<string, unknown>>;
+  };
+  return fields.filter((field) => {
+    const help = json.properties[field]?.["x-help"] as
+      | { summary?: unknown }
+      | undefined;
+    return typeof help?.summary !== "string" || help.summary.length === 0;
+  });
+}
+
+describe("notification actions config field help", () => {
+  it("serves x-help in the config JSON Schema for fields that need explaining", () => {
+    const cases = [
+      { schema: notificationSendAction.config.schema, fields: ["userId", "body", "importance", "actionLabel", "actionUrl"] },
+    ];
+    for (const { schema, fields } of cases) {
+      expect(fieldsWithoutHelp({ schema, fields })).toEqual([]);
+    }
   });
 });

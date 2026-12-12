@@ -31,28 +31,29 @@ Copy the token. You will paste it into Checkstack in step 4.
 
 ## 3. Open the GitOps page in Checkstack
 
-Sign in as a user with the `gitops.providers.manage` access rule (included in the administrator role). From the user menu, open **GitOps**.
+Sign in as a user with the `gitops.providers.manage` access rule (included in the administrator role). Open **Settings > Organization > GitOps** (`/settings/gitops`).
 
-The page has three tabs:
+The page has two tabs:
 
 - **Providers** - Git repositories Checkstack syncs from.
-- **Secrets** - opaque values referenced by `${{ secrets.NAME }}` in your YAML.
-- **Sync Status** - per-entity reconcile log and any errors.
+- **Sync status** - per-entity reconcile log and any errors.
+
+The opaque values referenced by `${{ secrets.NAME }}` in your YAML live on **Settings > Organization > Secrets**.
 
 Stay on the **Providers** tab.
 
 ## 4. Register the provider
 
-1. Click **Add Provider**.
+1. Click **Add provider**.
 2. Fill in the dialog:
-   - **Provider Type** - `GitHub` or `GitLab`.
+   - **Provider type** - `GitHub` or `GitLab`. The fields below come from the type you pick.
    - **Target** - either `org` (for an org-wide scan) or `owner/repo` (for a single repository). For the walkthrough, use `owner/repo`, for example `acme/checkstack-gitops`.
-   - **Path Pattern** - leave the default `.checkstack/**/*.yaml`.
-   - **Base URL** - leave empty for github.com or gitlab.com; set it to your enterprise instance's API URL otherwise.
-   - **Auth Token** - paste the token you minted in step 2.
-   - **Sync Interval** - how often the reconciler polls for changes. `300` (5 minutes) is a sensible default.
-   - **Deletion Policy** - `orphan` keeps the entity in Checkstack if its YAML file is deleted (safe default). `auto` deletes it.
-3. Click **Save**.
+   - **Path pattern** - leave the default `.checkstack/**/*.yaml`.
+   - **Access token** - paste the token you minted in step 2. When you edit the provider later, leave it empty to keep the stored token, type a new one to replace it, or clear it.
+   - **Sync every** - how often the reconciler polls for changes, between 1 minute and 24 hours. 5 minutes is a sensible default.
+   - **When a file disappears** - **Keep the object for review** (safe default) leaves the entity in Checkstack if its YAML file is deleted; **Delete the object** deletes it.
+   - **API base URL** (under **More options**) - leave empty for github.com or gitlab.com; set it to your enterprise instance's API URL otherwise.
+3. Click **Add provider**.
 
 Checkstack immediately attempts a first sync. The provider row updates with a green "synced" indicator if the auth and pattern check out, or a red error indicator with the failure reason otherwise.
 
@@ -61,7 +62,7 @@ Checkstack immediately attempts a first sync. The provider row updates with a gr
 In your local clone, create `.checkstack/payments-api.yaml`:
 
 ```yaml
-apiVersion: checkstack.io/v1alpha1
+apiVersion: checkstack.io/v1
 kind: System
 metadata:
   name: payments-api
@@ -76,7 +77,7 @@ spec: {}
 
 The descriptor envelope follows the Kubernetes-inspired shape every kind shares:
 
-- `apiVersion: checkstack.io/v1alpha1` - required, must match a registered kind.
+- `apiVersion: checkstack.io/v1` - required, must match a registered kind.
 - `kind: System` - the entity kind.
 - `metadata.name` - lowercase, hyphenated, URL-safe. This is the stable identifier.
 - `metadata.title` - optional, the human-readable display name.
@@ -94,7 +95,7 @@ git push origin main
 
 ## 7. Watch the reconcile log
 
-Back in Checkstack, open the **Sync Status** tab on the GitOps page. Wait for the next sync cycle (up to the sync interval you configured in step 4) - or click **Sync now** on the provider row to force one.
+Back in Checkstack, open the **Sync status** tab on the GitOps page. Wait for the next sync cycle (up to the sync interval you configured in step 4) - or use the **Trigger sync** action on the provider row to force one.
 
 After the sync, the log shows a new entry for `payments-api`:
 
@@ -103,7 +104,7 @@ After the sync, the log shows a new entry for `payments-api`:
 - **Provenance** - the file path and commit SHA the entity was reconciled from.
 - **Status** - `applied` if the reconcile succeeded.
 
-Open the **Catalog** page. The `Payments API` system appears in the list, with a small GitOps badge next to its name indicating it is managed declaratively.
+Open **Systems** (`/systems`). The `Payments API` system appears in the list, with a small GitOps badge next to its name indicating it is managed declaratively.
 
 ## 8. Try an update
 
@@ -122,13 +123,13 @@ Commit and push. After the next sync, the system's description is updated. The c
 
 For sensitive values (database passwords, satellite tokens that you mint locally, integration credentials), use the `${{ secrets.NAME }}` template:
 
-1. Open the **Secrets** tab on the GitOps page and click **Add Secret**.
+1. Open **Settings > Organization > Secrets** and click **Add secret**.
 2. Fill in:
    - **Name** - for example `payment-db-password`.
    - **Value** - the actual secret. Stored encrypted at rest.
 3. Reference it in your YAML:
    ```yaml
-   apiVersion: checkstack.io/v1alpha1
+   apiVersion: checkstack.io/v1
    kind: Healthcheck
    metadata:
      name: payment-db-check
@@ -149,7 +150,7 @@ Secrets are only resolved in fields the registering plugin marks as secret in it
 
 To remove a GitOps-managed entity:
 
-- **With deletion policy `auto`** - delete the YAML file from the repo. The next sync removes the entity.
+- **With deletion policy `auto`** - delete the YAML file from the repo. The next sync removes the entity. Like a delete in the UI, it also removes the team access granted on it.
 - **With deletion policy `orphan`** (the default) - delete the YAML file. The entity stays in Checkstack but loses its GitOps badge; you can edit or delete it through the UI from then on.
 
 ## See also

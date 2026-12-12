@@ -346,7 +346,7 @@ export function buildNetworkLayer({
     return {
       kind: "degrade",
       reason:
-        "network allowlist requires plumbing real egress into the namespace, by EITHER the privileged macvlan path (nsjail + CAP_NET_ADMIN + a usable host interface + CHECKSTACK_SANDBOX_MACVLAN_IP/_NM/_GW addressing) OR the rootless path (bwrap + an unprivileged user+net namespace + slirp4netns on PATH); this host can deliver neither, and a routeless namespace would blackhole the allowed destinations; egress unrestricted",
+        "network allowlist requires plumbing real egress into the namespace, by EITHER the privileged macvlan path (nsjail + CAP_NET_ADMIN + a usable host interface + CHECKSTACK_SANDBOX_MACVLAN_IP/_NM/_GW addressing) OR the rootless path (bwrap + an unprivileged user+net namespace + slirp4netns and nft on PATH + /dev/net/tun); this host can deliver neither, and a routeless namespace would blackhole the allowed destinations; egress unrestricted",
     };
   }
 

@@ -13,11 +13,12 @@ import { createIncidentCache, type IncidentCache } from "./cache";
 // Loader signatures derived from the cache's own surface, so the fakes match
 // the real `IncidentService` return types without re-declaring those shapes.
 type IncidentLoader = Parameters<IncidentCache["wrapIncident"]>[1];
-type ListLoader = Parameters<IncidentCache["wrapList"]>[1];
 type SystemLoader = Parameters<IncidentCache["wrapSystem"]>[1];
 
 const sampleIncident: IncidentDetail = {
   id: "i1",
+  number: 1,
+  reference: "INC-1",
   title: "DB down",
   status: "investigating",
   severity: "major",
@@ -32,6 +33,8 @@ const sampleIncident: IncidentDetail = {
 
 const sampleWithSystems: IncidentWithSystems = {
   id: sampleIncident.id,
+  number: 1,
+  reference: "INC-1",
   title: sampleIncident.title,
   status: sampleIncident.status,
   severity: sampleIncident.severity,
@@ -45,7 +48,6 @@ const sampleWithSystems: IncidentWithSystems = {
 // Loaders return non-undefined values so the read-through cache actually
 // stores them (the scope treats `undefined` as a miss).
 const incidentLoaderReturning: IncidentLoader = async () => sampleIncident;
-const listLoaderReturning: ListLoader = async () => [sampleWithSystems];
 const systemLoaderReturning: SystemLoader = async () => [sampleWithSystems];
 
 function createMemoryProvider(): {
@@ -80,6 +82,8 @@ function createManager(provider: CacheProvider): CacheManager {
   return {
     getProvider: () => provider,
     getActivePlugin: () => "incident",
+    getPlugins: () => [],
+    getPlugin: () => undefined,
     getActiveConfig: () => ({}),
     setActiveBackend: async () => {},
     shutdown: async () => {},
@@ -115,65 +119,25 @@ describe("incident cache — read-through wrapping", () => {
     // Second read is served from cache: the loader ran only once.
     expect(loader).toHaveBeenCalledTimes(1);
   });
-
-  test("wrapList keys by filter shape — different filters do not share a slot", async () => {
-    const { cache } = makeCache();
-    const loaderA = mock(listLoaderReturning);
-    const loaderB = mock(listLoaderReturning);
-
-    const resA = await cache.wrapList({ status: "open" }, loaderA);
-    const resB = await cache.wrapList({ status: "resolved" }, loaderB);
-
-    expect(resA).toEqual([sampleWithSystems]);
-    expect(resB).toEqual([sampleWithSystems]);
-    expect(loaderA).toHaveBeenCalledTimes(1);
-    expect(loaderB).toHaveBeenCalledTimes(1);
-  });
-
-  test("wrapList collapses key-order-different but equal filter shapes to one slot", async () => {
-    const { cache } = makeCache();
-    const loader = mock(listLoaderReturning);
-
-    await cache.wrapList({ a: 1, b: 2 }, loader);
-    // Same logical filter, keys in a different order -> same cache key.
-    const second = await cache.wrapList({ b: 2, a: 1 }, loader);
-
-    expect(second).toEqual([sampleWithSystems]);
-    expect(loader).toHaveBeenCalledTimes(1);
-  });
-
-  test("wrapList treats undefined filters and {} as the same slot", async () => {
-    const { cache } = makeCache();
-    const loader = mock(listLoaderReturning);
-
-    await cache.wrapList(undefined, loader);
-    await cache.wrapList({}, loader);
-
-    expect(loader).toHaveBeenCalledTimes(1);
-  });
 });
 
 describe("incident cache — invalidation fan-out", () => {
-  test("invalidateForMutation drops the incident, its systems, and all list shapes", async () => {
+  test("invalidateForMutation drops the incident and its systems", async () => {
     const { cache } = makeCache();
     const incidentLoader = mock(incidentLoaderReturning);
     const systemLoader = mock(systemLoaderReturning);
-    const listLoader = mock(listLoaderReturning);
 
     await cache.wrapIncident("i1", incidentLoader);
     await cache.wrapSystem("s1", systemLoader);
-    await cache.wrapList({ status: "open" }, listLoader);
 
     await cache.invalidateForMutation({ incidentId: "i1", systemIds: ["s1"] });
 
-    // All three must re-load on next read.
+    // Both must re-load on next read.
     await cache.wrapIncident("i1", incidentLoader);
     await cache.wrapSystem("s1", systemLoader);
-    await cache.wrapList({ status: "open" }, listLoader);
 
     expect(incidentLoader).toHaveBeenCalledTimes(2);
     expect(systemLoader).toHaveBeenCalledTimes(2);
-    expect(listLoader).toHaveBeenCalledTimes(2);
   });
 
   test("invalidateForMutation does NOT touch an unrelated incident's cache", async () => {
@@ -207,24 +171,20 @@ describe("incident cache — invalidation fan-out", () => {
     expect(s2).toHaveBeenCalledTimes(2);
   });
 
-  test("invalidateSystem drops one system's cache plus all lists, leaving incidents alone", async () => {
+  test("invalidateSystem drops one system's cache, leaving incidents alone", async () => {
     const { cache } = makeCache();
     const systemLoader = mock(systemLoaderReturning);
-    const listLoader = mock(listLoaderReturning);
     const incidentLoader = mock(incidentLoaderReturning);
 
     await cache.wrapSystem("s1", systemLoader);
-    await cache.wrapList({}, listLoader);
     await cache.wrapIncident("i1", incidentLoader);
 
     await cache.invalidateSystem("s1");
 
     await cache.wrapSystem("s1", systemLoader);
-    await cache.wrapList({}, listLoader);
     await cache.wrapIncident("i1", incidentLoader);
 
     expect(systemLoader).toHaveBeenCalledTimes(2);
-    expect(listLoader).toHaveBeenCalledTimes(2);
     // The incident entry survives a system-only invalidation.
     expect(incidentLoader).toHaveBeenCalledTimes(1);
   });

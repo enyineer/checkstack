@@ -3,32 +3,6 @@ import { reduceSeries, type TimeSeries } from "@checkstack/dashboards-common";
 export type ChartRow = { t: number } & Record<string, number | null>;
 
 /**
- * Pivot series into chart rows keyed by timestamp: one row per distinct `t`
- * (sorted), one column per series id. A series without a point at `t` gets
- * `null` so gaps stay visible instead of being interpolated through zero.
- */
-export function toChartRows({ series }: { series: TimeSeries[] }): ChartRow[] {
-  const byTime = new Map<number, ChartRow>();
-  for (const s of series) {
-    for (const p of s.points) {
-      let row = byTime.get(p.t);
-      if (!row) {
-        row = { t: p.t };
-        byTime.set(p.t, row);
-      }
-      row[s.id] = p.v;
-    }
-  }
-  const rows = [...byTime.values()].toSorted((a, b) => a.t - b.t);
-  for (const row of rows) {
-    for (const s of series) {
-      if (!(s.id in row)) row[s.id] = null;
-    }
-  }
-  return rows;
-}
-
-/**
  * Make series ids unique across frames (two queries may both emit `latency`),
  * keeping the first id unchanged.
  */
@@ -43,24 +17,6 @@ export function uniqueSeriesIds({
     seen.set(s.id, count + 1);
     return count === 0 ? s : { ...s, id: `${s.id}#${count}` };
   });
-}
-
-/** Min/max over all non-null values (undefined when there are none). */
-export function valueExtent({
-  series,
-}: {
-  series: TimeSeries[];
-}): { min: number; max: number } | undefined {
-  let min = Number.POSITIVE_INFINITY;
-  let max = Number.NEGATIVE_INFINITY;
-  for (const s of series) {
-    for (const p of s.points) {
-      if (p.v === null || !Number.isFinite(p.v)) continue;
-      if (p.v < min) min = p.v;
-      if (p.v > max) max = p.v;
-    }
-  }
-  return Number.isFinite(min) ? { min, max } : undefined;
 }
 
 const MINUTE = 60_000;
@@ -191,4 +147,26 @@ export function legendSummary({
     ]);
   }
   return { columns: ["Mean", "Max", "Last"], values };
+}
+
+/** A point in the shared chart kit's shape (`x` ms epoch, `y` value or null). */
+export interface PlotPoint {
+  x: number;
+  y: number | null;
+}
+
+/** A series' raw points in the chart kit's shape. */
+export function toPlotPoints({ series }: { series: TimeSeries }): PlotPoint[] {
+  return series.points.map((p) => ({ x: p.t, y: p.v }));
+}
+
+/** The bucketed value column of one series, in the chart kit's shape. */
+export function rowsToPlotPoints({
+  rows,
+  id,
+}: {
+  rows: ChartRow[];
+  id: string;
+}): PlotPoint[] {
+  return rows.map((row) => ({ x: row.t, y: row[id] ?? null }));
 }

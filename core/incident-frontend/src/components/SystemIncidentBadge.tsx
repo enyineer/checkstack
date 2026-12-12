@@ -1,10 +1,16 @@
 import React from "react";
-import { usePluginClient, type SlotContext } from "@checkstack/frontend-api";
-import { SystemStateBadgesSlot } from "@checkstack/catalog-common";
+import {
+  readyData,
+  usePluginClient,
+  type SlotContext,
+} from "@checkstack/frontend-api";
+import {
+  SystemStateBadgesSlot,
+  systemBadgeOrderClass,
+} from "@checkstack/catalog-common";
 import { IncidentApi } from "../api";
 import { type IncidentWithSystems } from "@checkstack/incident-common";
 import { StatusBadge } from "@checkstack/ui";
-import { AlertTriangle } from "lucide-react";
 import { useSystemBadgeDataOptional } from "@checkstack/dashboard-frontend";
 
 type Props = SlotContext<typeof SystemStateBadgesSlot>;
@@ -47,10 +53,12 @@ export const SystemIncidentBadge: React.FC<Props> = ({ system }) => {
     : undefined;
 
   // Query for incidents if not using provider
-  const { data: incidents } = incidentClient.getIncidentsForSystem.useQuery(
+  const read = incidentClient.getIncidentsForSystem.useGatedQuery(
     { systemId: system?.id ?? "" },
     { enabled: !badgeData && !!system?.id }
   );
+  // A badge only signals a present incident; no badge for a failed read.
+  const incidents = readyData(read);
 
   const localIncident = incidents
     ? getMostSevereIncident(incidents)
@@ -61,17 +69,36 @@ export const SystemIncidentBadge: React.FC<Props> = ({ system }) => {
 
   if (!activeIncident) return;
 
+  // Critical reads as down, major as degraded; a minor incident is the lowest
+  // impact and carries no status colour (neutral word only).
   if (activeIncident.severity === "critical") {
     return (
-      <StatusBadge tone="error" icon={AlertTriangle} label="Critical incident" />
+      <StatusBadge
+        status="down"
+        size="sm"
+        label="Critical incident"
+        className={systemBadgeOrderClass({ status: "down" })}
+      />
     );
   }
 
   if (activeIncident.severity === "major") {
     return (
-      <StatusBadge tone="warn" icon={AlertTriangle} label="Major incident" />
+      <StatusBadge
+        status="degraded"
+        size="sm"
+        label="Major incident"
+        className={systemBadgeOrderClass({ status: "degraded" })}
+      />
     );
   }
 
-  return <StatusBadge tone="info" icon={AlertTriangle} label="Incident" />;
+  return (
+    <StatusBadge
+      status="neutral"
+      size="sm"
+      label="Informational incident"
+      className={systemBadgeOrderClass({ status: "neutral" })}
+    />
+  );
 };

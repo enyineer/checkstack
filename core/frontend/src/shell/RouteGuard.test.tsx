@@ -1,0 +1,71 @@
+import "@checkstack/test-utils-frontend/setup";
+import { afterEach, describe, expect, it, spyOn } from "bun:test";
+import React, { useState } from "react";
+import { act, cleanup, render } from "@testing-library/react";
+import {
+  ApiProvider,
+  ApiRegistryBuilder,
+  PlaceholderApiBoundary,
+  accessApiRef,
+  placeholderApi,
+  type AccessApi,
+} from "@checkstack/frontend-api";
+import { RouteGuard } from "./RouteGuard";
+
+afterEach(() => cleanup());
+
+/** The host's hook-free stub (registered before the auth plugin loads). */
+const stub = placeholderApi({
+  useGateAccess: () => ({ loading: false, allowed: true }),
+} as Partial<AccessApi> as AccessApi);
+
+/** The real AccessApi calls hooks; this one calls two. */
+const real = {
+  useGateAccess: () => {
+    const [allowed] = useState(true);
+    React.useMemo(() => allowed, [allowed]);
+    return { loading: false, allowed };
+  },
+} as Partial<AccessApi> as AccessApi;
+
+const denied = {
+  useGateAccess: () => ({ loading: false, allowed: false }),
+} as Partial<AccessApi> as AccessApi;
+
+function Harness({ api }: { api: AccessApi }) {
+  const registry = new ApiRegistryBuilder().register(accessApiRef, api).build();
+  return (
+    <ApiProvider registry={registry}>
+      <PlaceholderApiBoundary>
+        <RouteGuard gate={{ signedIn: true }}>
+          <p>page</p>
+        </RouteGuard>
+      </PlaceholderApiBoundary>
+    </ApiProvider>
+  );
+}
+
+describe("RouteGuard", () => {
+  it("survives the AccessApi swap from the stub to the real one on a deep link", () => {
+    // Regression (UX critic M20): opening /settings/announcements directly
+    // logged "change in the order of Hooks called by RouteGuard".
+    const errors = spyOn(console, "error");
+    const view = render(<Harness api={stub} />);
+    act(() => {
+      view.rerender(<Harness api={real} />);
+    });
+    const hookErrors = errors.mock.calls.filter((call) =>
+      String(call[0]).includes("order of Hooks") || String(call[0]).includes("more hooks"),
+    );
+    errors.mockRestore();
+    expect(hookErrors).toEqual([]);
+    expect(view.getByText("page")).toBeTruthy();
+  });
+
+  it("titles a refused page with its one h1", () => {
+    // Regression: a team-only user opening /systems/map directly got an
+    // Access denied card and a page with no h1 at all.
+    const view = render(<Harness api={denied} />);
+    expect(view.getByRole("heading", { level: 1, name: "Access denied" })).toBeTruthy();
+  });
+});

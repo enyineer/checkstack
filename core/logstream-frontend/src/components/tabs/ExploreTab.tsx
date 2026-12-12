@@ -1,5 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
-import { useApi, usePluginClient, accessApiRef } from "@checkstack/frontend-api";
+import {
+  accessApiRef,
+  readyData,
+  useApi,
+  usePluginClient,
+} from "@checkstack/frontend-api";
 import {
   Input,
   Button,
@@ -12,9 +17,9 @@ import {
   VirtualList,
   Skeleton,
   EmptyState,
-  QueryErrorState,
   cn,
   type DateRange,
+  QueryBoundary,
 } from "@checkstack/ui";
 import {
   LogstreamApi,
@@ -50,8 +55,19 @@ export interface ExploreTabProps {
 }
 
 /**
+ * The stream's patterns for the pattern filter and the row labels. Options
+ * and labels only: an unread list offers no patterns, it never renders an
+ * empty state.
+ */
+function useStreamPatterns({ streamId }: { streamId: string }) {
+  const client = usePluginClient(LogstreamApi);
+  const patterns = client.listPatterns.useGatedQuery({ streamId, limit: 500 });
+  return readyData(patterns);
+}
+
+/**
  * Explore tab: a filterable, keyset-paginated log viewer. The newest page is a
- * live `useQuery` (auto-invalidated by same-plugin signals, keep-previous so a
+ * live gated read (auto-invalidated by same-plugin signals, keep-previous so a
  * refresh never yanks scroll); older pages are fetched imperatively and merged
  * with de-duplication.
  */
@@ -125,21 +141,12 @@ export function ExploreTab({
     limit: PAGE_LIMIT,
   });
 
-  const {
-    data: firstPage,
-    isLoading,
-    isError,
-    error,
-    isFetching,
-    refetch,
-  } = client.searchEvents.useQuery(searchInput, {
+  const search = client.searchEvents.useGatedQuery(searchInput, {
     placeholderData: (prev) => prev,
   });
+  const firstPage = readyData(search);
 
-  const { data: patterns } = client.listPatterns.useQuery({
-    streamId,
-    limit: 500,
-  });
+  const patterns = useStreamPatterns({ streamId });
   const patternTemplates = useMemo(
     () => new Map((patterns ?? []).map((p) => [p.id, p.template])),
     [patterns],
@@ -331,30 +338,26 @@ export function ExploreTab({
       )}
 
       {/* Results */}
-      {isLoading ? (
-        <div className="space-y-2" aria-busy="true">
+      <QueryBoundary
+        query={search}
+        resource="logs"
+        loading={<div className="space-y-2" aria-busy="true">
           <Skeleton variant="row" />
           <Skeleton variant="row" />
           <Skeleton variant="row" />
-        </div>
-      ) : isError ? (
-        <QueryErrorState
-          error={error}
-          resource="logs"
-          onRetry={() => void refetch()}
-        />
-      ) : events.length === 0 ? (
-        <EmptyState
+        </div>}
+        empty={<EmptyState
           icon={<Search className="h-8 w-8" />}
           title="No matching logs"
           description="No log lines match these filters in the selected range. Loosen a filter or widen the time range."
-        />
-      ) : (
-        <>
+        />}
+        isEmpty={() => events.length === 0}
+      >
+        {() => (<>
           <div
             className={cn(
               "overflow-hidden rounded-lg border bg-card",
-              isFetching && "opacity-70",
+              search.isFetching && "opacity-70",
             )}
           >
             <VirtualList
@@ -387,7 +390,7 @@ export function ExploreTab({
           <div className="flex justify-center">
             {hasMore ? (
               <Button
-                variant="outline"
+                variant="secondary"
                 onClick={() => void loadOlder()}
                 disabled={loadingOlder}
               >
@@ -399,8 +402,8 @@ export function ExploreTab({
               </span>
             )}
           </div>
-        </>
-      )}
+        </>)}
+      </QueryBoundary>
 
       <PatternBuilderDialog
         streamId={streamId}

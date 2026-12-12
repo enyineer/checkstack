@@ -1,36 +1,22 @@
 import React from "react";
-import { cn, pillToneStyles, StatusPill } from "@checkstack/ui";
+import { cn, StatusPill } from "@checkstack/ui";
+import type { StatusOrNeutral } from "@checkstack/common";
 import type { RunStatus } from "@checkstack/automation-common";
 
 /**
- * Colorblind-safe status tone for a run. Only the terminal health outcomes map
- * to the status triad; in-flight and neutral lifecycle states (`pending`,
- * `running`, `cancelled`, `skipped`) read as `unknown` so color is never the
- * sole carrier of a "good vs bad" signal.
+ * Colorblind-safe status for a run. Only the terminal health outcomes map to
+ * up/down; in-flight and neutral lifecycle states (`pending`, `running`,
+ * `cancelled`, `skipped`) read as `nodata` so color is never the sole carrier
+ * of a "good vs bad" signal.
  */
-export type RunStatusTone = "ok" | "warn" | "down" | "unknown";
-
-export const RUN_STATUS_TONE: Record<RunStatus, RunStatusTone> = {
-  pending: "unknown",
-  running: "unknown",
-  waiting: "warn",
-  success: "ok",
+export const RUN_STATUS_KIND: Record<RunStatus, StatusOrNeutral> = {
+  pending: "nodata",
+  running: "nodata",
+  waiting: "degraded",
+  success: "up",
   failed: "down",
-  cancelled: "unknown",
-  skipped: "unknown",
-};
-
-/**
- * Per-tone pill + dot + left-accent classes, taken from the shared
- * `pillToneStyles` table rather than a private copy. The `accent` class drives
- * the left status stripe on cards and timeline rows so the stripe always
- * matches the pill.
- */
-export const RUN_TONE_STYLES: Pick<typeof pillToneStyles, RunStatusTone> = {
-  ok: pillToneStyles.ok,
-  warn: pillToneStyles.warn,
-  down: pillToneStyles.down,
-  unknown: pillToneStyles.unknown,
+  cancelled: "nodata",
+  skipped: "nodata",
 };
 
 /**
@@ -43,7 +29,7 @@ export const RunStatusPill: React.FC<{
   className?: string;
 }> = ({ status, className }) => (
   <StatusPill
-    tone={RUN_STATUS_TONE[status]}
+    status={RUN_STATUS_KIND[status]}
     className={cn("capitalize", className)}
   >
     {status}

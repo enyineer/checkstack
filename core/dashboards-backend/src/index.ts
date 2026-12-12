@@ -1,3 +1,5 @@
+import { usageMetricsExtensionPoint } from "@checkstack/usage-reporting-backend";
+import { count as usageCount } from "drizzle-orm";
 import * as schema from "./schema";
 import {
   coreServices,
@@ -6,92 +8,246 @@ import {
 } from "@checkstack/backend-api";
 import { entityExtensionPoint } from "@checkstack/automation-backend";
 import { CATALOG_SYSTEM_ENTITY_KIND } from "@checkstack/catalog-backend";
-import { registerSearchProvider } from "@checkstack/command-backend";
-import { resolveRoute } from "@checkstack/common";
+import { searchProviderExtensionPoint } from "@checkstack/command-backend";
+import { AuthApi } from "@checkstack/auth-common";
+import { extractErrorMessage, resolveRoute } from "@checkstack/common";
+import { createCachedScope } from "@checkstack/cache-utils";
 import {
+  catalogSystemResource,
+  filterCatalogIdsForCaller,
+} from "@checkstack/catalog-common";
+import {
+  createSystemAccessResolver,
+  filterAccessibleIds,
+  triageWallViewExtensionPoint,
+  type TriageWallViewProvider,
+} from "@checkstack/triage-backend";
+import {
+  DASHBOARD_WALL_VIEW,
   dashboardsAccess,
-  dashboardsAccessRules,
+  dashboardsResource,
+  dashboardsCapabilities,
   dashboardsContract,
-  dashboardsResourceTypes,
   dashboardsRoutes,
   pluginMetadata,
-  type DataSourceQuery,
 } from "@checkstack/dashboards-common";
-import type { z } from "zod";
 import { aiGuidanceExtensionPoint, aiToolExtensionPoint } from "@checkstack/ai-backend";
 import { DashboardService } from "./service";
 import {
-  CORE_HOME_WIDGETS,
+  CORE_DASHBOARD_WIDGETS,
   createBuildingBlocksRegistry,
-  dashboardBuildingBlocksExtensionPoint,
+  dashboardBlockExtensionPoint,
+  eraseDataSourceBlock,
 } from "./building-blocks";
 import { createGetBuildingBlocksTool } from "./ai/building-blocks-tool";
 import { createDashboardsProposeTool } from "./ai/propose-tool";
 import { createInspectDashboardTool } from "./ai/inspect-tool";
 import { appBaseUrl } from "./ai/view-links";
 import { buildDashboardsGuidance } from "./ai/guidance";
+import { widgetExtensionPoint } from "@checkstack/embed-backend";
+import { registerDashboardsEmbedWidgets } from "./embed-widget";
 import { createRouter } from "./router";
+import { filterDashboardsForCaller } from "./read-access";
+import {
+  createSnapshotReaderRegistry,
+  createWidgetSnapshotReaderRegistry,
+} from "./snapshots";
+import {
+  CORE_WIDGET_WALL_NOTES,
+  SYSTEM_HEALTH_WIDGET_ID,
+  systemHealthWidgetReader,
+} from "./core-widget-readers";
+import { createDashboardWallView } from "./wall-view";
+import { tourChapterExtensionPoint } from "@checkstack/tips-backend";
+import { dashboardsTourContribution } from "@checkstack/dashboards-common";
 
 export default createBackendPlugin({
   metadata: pluginMetadata,
   register(env) {
-    env.registerAccessRules(dashboardsAccessRules);
-    const { onEntityChanged } = env.getExtensionPoint(entityExtensionPoint);
-
+    // Team access inheritance: a dashboard follows its system. Read needs a
+    // role on the system; editing it needs the Editor role on the system; a
+    // dashboard of a private system is hidden from global readers who have
+    // no team role. A global dashboard (no system) uses direct grants only.
+    const dashboardRegistration = env.registerResource(dashboardsResource, {
+      inherits: { parent: catalogSystemResource, kind: "configuration" },
+    });
+    env.registerCapabilities(Object.values(dashboardsCapabilities));
     // Data sources and widgets, contributed by their owning plugins, so AI
     // agents can discover them and drafted dashboards are validated.
     const buildingBlocks = createBuildingBlocksRegistry();
-    for (const widget of CORE_HOME_WIDGETS) buildingBlocks.registerWidget(widget);
-    env.registerExtensionPoint(dashboardBuildingBlocksExtensionPoint, {
-      registerDataSource: (spec) =>
-        buildingBlocks.registerDataSource({
-          ...spec,
-          // Erase the query type: the registry validates any stored query.
-          querySchema: spec.querySchema as z.ZodType<DataSourceQuery>,
-          requiredFields: [...spec.requiredFields],
-        }),
-      registerWidget: (spec) => buildingBlocks.registerWidget(spec),
+    for (const widget of CORE_DASHBOARD_WIDGETS) buildingBlocks.registerWidget(widget);
+    // Server-side snapshot readers, contributed WITH the block they serve, so a
+    // wall link to a dashboard can serve their panels. The core system-health
+    // widget is read here; plugins that own a block contribute theirs.
+    const snapshotReaders = createSnapshotReaderRegistry();
+    const widgetReaders = createWidgetSnapshotReaderRegistry();
+    widgetReaders.register({
+      widgetId: SYSTEM_HEALTH_WIDGET_ID,
+      reader: systemHealthWidgetReader,
     });
-
-    const aiToolExt = env.getExtensionPoint(aiToolExtensionPoint);
-    aiToolExt.registerTool(
-      createGetBuildingBlocksTool({ registry: buildingBlocks }),
-      pluginMetadata,
-    );
-    aiToolExt.registerTool(
-      createDashboardsProposeTool({ registry: buildingBlocks }),
-      pluginMetadata,
-    );
-    aiToolExt.registerTool(
-      createInspectDashboardTool({ baseUrl: () => appBaseUrl() }),
-      pluginMetadata,
-    );
-    const aiGuidanceExt = env.getExtensionPoint(aiGuidanceExtensionPoint);
-    for (const section of buildDashboardsGuidance()) {
-      aiGuidanceExt.contribute(section, pluginMetadata);
-    }
+    env.registerExtensionPoint(dashboardBlockExtensionPoint, () => ({
+      register: (block) => {
+        if ("dataSourceId" in block) {
+          const { spec, reader } = eraseDataSourceBlock(block);
+          buildingBlocks.registerDataSource(spec);
+          if (reader) {
+            snapshotReaders.register({ dataSourceId: spec.dataSourceId, reader });
+          }
+          return;
+        }
+        const { snapshot, ...spec } = block;
+        buildingBlocks.registerWidget(spec);
+        if (snapshot) {
+          widgetReaders.register({ widgetId: spec.widgetId, reader: snapshot });
+        }
+      },
+    }));
 
     env.registerInit({
+      clients: { auth: AuthApi },
       schema,
       deps: {
         logger: coreServices.logger,
         rpc: coreServices.rpc,
-        resourceResolverRegistry: coreServices.resourceResolverRegistry,
+        auth: coreServices.auth,
+        rpcClient: coreServices.rpcClient,
+        cacheManager: coreServices.cacheManager,
       },
-      init: async ({ logger, database, rpc, resourceResolverRegistry }) => {
+      init: async ({
+        logger,
+        database,
+        rpc,
+        auth,
+        rpcClient,
+        cacheManager,
+      }) => {
+        // Welcome-tour chapters (shown in the UI and listed by the assistant).
+        env.getExtensionPoint(tourChapterExtensionPoint).register(dashboardsTourContribution);
+        // Opt-in anonymous usage reporting: contribute bucketed sizes (see
+        // usage-reporting-backend). Inert unless an admin opted in.
+        const usageMetrics = env.getExtensionPoint(usageMetricsExtensionPoint);
+
+        const aiToolExt = env.getExtensionPoint(aiToolExtensionPoint);
+        aiToolExt.register(
+          createGetBuildingBlocksTool({
+            registry: buildingBlocks,
+            getCapabilities: () => env.pluginManager.getAllCapabilities(),
+          }),
+        );
+        aiToolExt.register(
+          createDashboardsProposeTool({ registry: buildingBlocks }),
+        );
+        aiToolExt.register(
+          createInspectDashboardTool({ baseUrl: () => appBaseUrl() }),
+        );
+        const aiGuidanceExt = env.getExtensionPoint(aiGuidanceExtensionPoint);
+        for (const section of buildDashboardsGuidance()) {
+          aiGuidanceExt.register(section);
+        }
+
+        usageMetrics.register({ kind: "size",
+            key: "dashboards",
+            collect: async () => {
+              const [row] = await database
+                .select({ n: usageCount() })
+                .from(schema.dashboards);
+              return Number(row?.n ?? 0);
+            },
+          },
+        );
+        const announceLinksChanged = () =>
+dashboardRegistration.linksChanged();
         const service = new DashboardService(
           database as SafeDatabase<typeof schema>,
+          { onLinksChanged: announceLinksChanged },
         );
-        rpc.registerRouter(createRouter({ service }), dashboardsContract);
+        rpc.registerRouter(
+          createRouter({
+            service,
+            getDataSource: (id) => buildingBlocks.getDataSource(id),
+            getCapabilities: () => env.pluginManager.getAllCapabilities(),
+          }),
+          dashboardsContract,
+        );
+        registerDashboardsEmbedWidgets(env.getExtensionPoint(widgetExtensionPoint));
+
+        const snapshotCache = createCachedScope({
+          cacheManager,
+          pluginId: pluginMetadata.pluginId,
+          onError: (op, error) =>
+            logger.warn(`cache ${op} failed: ${String(error)}`),
+        });
+        const accessResolver = createSystemAccessResolver(rpcClient);
+        const wallView: TriageWallViewProvider = createDashboardWallView({
+          getDashboard: ({ id }) => service.get({ id }),
+          canViewDashboard: async ({ principal, dashboard }) => {
+            const visible = await filterDashboardsForCaller({
+              user: principal,
+              auth,
+              rows: [dashboard],
+            });
+            return visible.length > 0;
+          },
+          readableSystemIds: ({ principal, ids }) =>
+            filterCatalogIdsForCaller({
+              user: principal,
+              auth,
+              kind: "system",
+              ids,
+            }),
+          accessChecksAlive: async () => {
+            await auth.getAnonymousAccessRules();
+            return true;
+          },
+          dataSourceSpec: (id) => buildingBlocks.getDataSource(id),
+          snapshotReader: (id) => snapshotReaders.get(id),
+          widgetSnapshotReader: (id) => widgetReaders.get(id),
+          widgetUnsupportedMessage: (id) => CORE_WIDGET_WALL_NOTES[id],
+          gate: async ({ principal, accessRule, resourceType, ids }) => {
+            const accessible = await filterAccessibleIds({
+              principal,
+              accessRule,
+              resourceType,
+              ids,
+              resolver: accessResolver,
+            });
+            return accessible.ids;
+          },
+          cache: {
+            read: ({ key, ttlMs, load }) =>
+              snapshotCache.wrap(key, load, { ttlMs }),
+          },
+          rpcClient,
+          onReaderError: ({ dataSourceId, error }) =>
+            logger.warn(
+              `wall snapshot reader ${dataSourceId} failed: ${String(error)}`,
+            ),
+        });
+        // The `dashboard` view of triage's wall links, bound to this
+        // plugin's services.
+        env
+          .getExtensionPoint(triageWallViewExtensionPoint)
+          .register({
+            view: DASHBOARD_WALL_VIEW,
+            authorizeCreate: (args) => wallView.authorizeCreate(args),
+            read: (args) => wallView.read(args),
+          });
 
         // Lets the Teams admin UI render/search dashboard grants by title.
-        resourceResolverRegistry.register(dashboardsResourceTypes.dashboard, {
-          resolveNames: async (ids) => service.resolveNames({ ids }),
-          search: async (query, limit) => service.search({ query, limit }),
+        dashboardRegistration.provide({
+          resolver: {
+            resolveNames: async (ids) => service.resolveNames({ ids }),
+            search: async (query, limit) => service.search({ query, limit }),
+          },
+          links: {
+            parentsOf: ({ childIds }) =>
+              service.listSystemIdsByDashboard(childIds),
+            childrenOf: ({ parentIds }) =>
+              service.listDashboardIdsBySystems(parentIds),
+          },
         });
 
-        registerSearchProvider({
-          pluginMetadata,
+        env.getExtensionPoint(searchProviderExtensionPoint).register({
           commands: [
             {
               id: "dashboards",
@@ -106,10 +262,45 @@ export default createBackendPlugin({
 
         logger.debug("✅ Dashboards backend initialized.");
       },
-      afterPluginsReady: async ({ database, logger }) => {
+      afterPluginsReady: async ({ clients,
+        database,
+        logger,
+      }) => {
+        const { onEntityChanged } = env.getExtensionPoint(entityExtensionPoint);
+
         const service = new DashboardService(
           database as SafeDatabase<typeof schema>,
+          {
+            onLinksChanged: () => dashboardRegistration.linksChanged(),
+          },
         );
+        // The 1.0 role conversion replaced the uncustomized "users" role by
+        // Viewer: dashboards that listed it follow. Idempotent on every boot; a
+        // failed read is retried on the next boot, never fatal.
+        try {
+          const replaced = await clients.auth.getReplacedRoles();
+          for (const { fromRoleId, toRoleId } of replaced) {
+            const rewritten = await service.replaceVisibleRole({
+              fromRoleId,
+              toRoleId,
+            });
+            if (rewritten > 0) {
+              logger.info(
+                `Pointed ${rewritten} dashboard(s) from role "${fromRoleId}" to "${toRoleId}".`,
+              );
+            }
+          }
+        } catch (error) {
+          logger.warn(
+            `Could not read replaced roles: ${extractErrorMessage(error)}`,
+          );
+        }
+        // A deleted user's Home pins go with them, so a recycled user id never
+        // inherits another user's pins.
+        env.onUserDeleted(async ({ userId }) => {
+          await service.deleteHomePinsForUser({ userId });
+          logger.debug(`Removed Home pins of deleted user ${userId}`);
+        });
         // A deleted system takes its dashboards with it. `work-queue` delivery
         // runs the cleanup exactly once per cluster, not once per pod.
         onEntityChanged({
@@ -134,6 +325,18 @@ export default createBackendPlugin({
 });
 
 export {
-  dashboardBuildingBlocksExtensionPoint,
-  type DashboardBuildingBlocksExtensionPoint,
+  dashboardBlockExtensionPoint,
+  type DashboardBlockExtensionPoint,
+  type DashboardDataSourceBlock,
+  type DashboardWidgetBlock,
 } from "./building-blocks";
+export {
+  type DashboardWidgetSnapshotReadArgs,
+  type DashboardWidgetSnapshotReader,
+  type DashboardWidgetSnapshotResult,
+} from "./snapshots";
+export {
+  type DashboardSnapshotReadArgs,
+  type DashboardSnapshotReader,
+  type DashboardSnapshotResult,
+} from "./snapshots";

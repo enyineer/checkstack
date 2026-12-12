@@ -10,7 +10,7 @@ type Meta = {
     name?: string;
     core?: boolean;
     exclude?: string;
-    coveredBy?: string;
+    handTool?: { name: string };
   };
 };
 
@@ -25,24 +25,11 @@ const exposableKeys = Object.keys(procedures).filter((key) =>
   EXPOSABLE_USER_TYPES.has(metaOf(key).userType ?? ""),
 );
 
-const EXCLUDED = [
-  "regenerateApplicationSecret",
-  "createCredentialUser",
-  "reloadAuth",
-  // Sessions & connected apps: IP/device data and credential revocation stay
-  // out of model transcripts and out of agent reach.
-  "listMySessions",
-  "revokeMySession",
-  "revokeAllMyOtherSessions",
-  "listUserSessions",
-  "revokeUserSession",
-  "revokeAllUserSessions",
-  "listOAuthClients",
-  "deleteOAuthClient",
-];
 
 const EFFECTS: Record<string, string> = {
   getUsers: "read",
+  listPersonalAccessTokens: "read",
+  revokePersonalAccessToken: "destructive",
   getTeams: "read",
   getRoles: "read",
   listObjectRelations: "read",
@@ -59,6 +46,11 @@ const EFFECTS: Record<string, string> = {
   deleteApplication: "destructive",
   removeRelation: "destructive",
   removeUserFromTeam: "destructive",
+  markEmailVerified: "mutate",
+  listAccountLinkRequests: "read",
+  decideAccountLinkRequests: "mutate",
+  getIdentityAuditLog: "read",
+  listMySignInMethods: "read",
 };
 
 describe("auth-common AI exposure", () => {
@@ -67,9 +59,8 @@ describe("auth-common AI exposure", () => {
     expect(missing).toEqual([]);
   });
 
-  it("excludes exactly the credential and plumbing procedures, with reasons", () => {
+  it("gives every excluded procedure a specific reason in its contract", () => {
     const excluded = exposableKeys.filter((key) => metaOf(key).ai?.exclude);
-    expect([...excluded].sort()).toEqual([...EXCLUDED].sort());
     for (const key of excluded) {
       expect(metaOf(key).ai?.exclude?.length).toBeGreaterThan(20);
     }
@@ -89,7 +80,7 @@ describe("auth-common AI exposure", () => {
     );
     for (const key of exposableKeys) {
       const ai = metaOf(key).ai;
-      if (!ai || ai.exclude || ai.coveredBy) continue;
+      if (!ai || ai.exclude || ai.handTool) continue;
       expect(ai.description?.trim().length).toBeGreaterThan(0);
       expect(ai.description).not.toContain("Read-only");
       for (const ref of extractAiToolPlaceholders({

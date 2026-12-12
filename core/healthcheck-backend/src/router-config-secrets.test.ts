@@ -1,11 +1,8 @@
 import { describe, it, expect, mock } from "bun:test";
 import { z } from "zod";
 import { call } from "@orpc/server";
-import {
-  createMockRpcContext,
-  configSecret,
-  Versioned,
-} from "@checkstack/backend-api";
+import { secret, Versioned } from "@checkstack/backend-api";
+import { createMockRpcContext } from "@checkstack/test-utils-backend";
 import { internalSecretName } from "@checkstack/secrets-common";
 import type {
   InternalSecretsService,
@@ -36,7 +33,7 @@ const mockUser = {
 // A strategy config with one plain field and one x-secret field.
 const strategySchema = z.object({
   url: z.string(),
-  password: configSecret({ id: "password" }).optional(),
+  password: secret({ id: "password" }).optional(),
 });
 
 function fakeInternalSecrets(): InternalSecretsService & {
@@ -101,10 +98,9 @@ function buildRouter(captured: CapturedInsert[]) {
     database: createCapturingDb(captured) as never,
     registry: { getStrategy: mock(() => strategy) } as never,
     collectorRegistry: { getCollector: mock(() => undefined) } as never,
-    gitOpsClient: { getProvenance: mock(() => Promise.resolve(null)) } as never,
     getEmitHook: () => undefined,
     cache: passthroughCache,
-    configService: { get: mock(async () => undefined), set: mock(async () => {}) } as never,
+    settings: { get: mock(async () => undefined), set: mock(async () => {}) } as never,
     catalogClient: { getSystem: mock(async () => null) } as never,
     maintenanceClient: {
       hasActiveMaintenance: mock(async () => ({ active: false })),

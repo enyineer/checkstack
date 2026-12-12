@@ -1,3 +1,4 @@
+import { containsPattern } from "@checkstack/backend-api";
 /**
  * API SEAM. This is a COMPILING STUB filled by the API-router wave (task #22):
  * the oRPC router for stream CRUD, source tokens, trace search, `getTrace`
@@ -14,14 +15,18 @@ import type {
   RpcService,
   RpcClient,
   EventBus,
-  ResourceResolverRegistry,
+  ResourceRegistration,
 } from "@checkstack/backend-api";
-import type { TelemetrySourceLifecycle } from "@checkstack/telemetry-backend";
+import {
+  createEnvironmentValidator,
+  type TelemetrySourceLifecycle,
+} from "@checkstack/telemetry-backend";
+import { CatalogApi, catalogEnvironmentExists } from "@checkstack/catalog-common";
 import type { SignalService } from "@checkstack/signal-common";
 import { ilike, inArray } from "drizzle-orm";
 import {
   tracestreamContract,
-  tracestreamResourceTypes,
+
 } from "@checkstack/tracestream-common";
 import type * as schema from "../schema";
 import { traceStreams } from "../schema";
@@ -41,11 +46,14 @@ export interface RegisterApiDeps {
    */
   sourceLifecycle: TelemetrySourceLifecycle;
   signalService: SignalService;
-  resourceResolverRegistry: ResourceResolverRegistry;
+  /** The stream resource registration (`env.registerResource`); `provide` runs here. */
+  registration: ResourceRegistration;
   eventBus: EventBus;
   logger: Logger;
   /** Internal base URL for caller-scoped re-entry (same convention as siblings). */
   internalUrl: string;
+  /** Called after a stream was deleted (removes its problems). */
+  onStreamDeleted?: (args: { streamId: string }) => Promise<void>;
 }
 
 /**
@@ -66,15 +74,33 @@ export function registerApi({
   rpcClient,
   sourceLifecycle,
   logger,
-  resourceResolverRegistry,
+  registration,
   internalUrl,
-}: RegisterApiDeps): void {
-  const service = createTracestreamService({
+  onStreamDeleted,
+}: RegisterApiDeps): {
+  /** Drop every link to a deleted catalog system (and announce it). */
+  removeSystemLinks(args: { systemId: string }): Promise<number>;
+} {
+  const onLinksChanged = () => registration.linksChanged();
+  const baseService = createTracestreamService({
     storage,
     logger,
     rpcClient,
     sourceLifecycle,
+    validateEnvironment: createEnvironmentValidator({
+      environmentExists: catalogEnvironmentExists({
+        client: rpcClient?.forPlugin(CatalogApi),
+      }),
+    }),
+    onLinksChanged,
   });
+  const service: typeof baseService = {
+    ...baseService,
+    deleteStream: async (input) => {
+      await baseService.deleteStream(input);
+      await onStreamDeleted?.({ streamId: input.id });
+    },
+  };
 
   // Per-request gate for `setSystemLinks`: re-enters catalog AS the caller to
   // reject any linked system the caller cannot read (see system-links-auth.ts).
@@ -86,24 +112,42 @@ export function registerApi({
   );
 
   // Resolve/search stream names for the Teams admin UI (team grants are stored
-  // as opaque `tracestream.stream:<id>` rows). Registered under the SAME
-  // qualified type the access rule keys grants on (rlac.md checklist #4).
-  resourceResolverRegistry.register(tracestreamResourceTypes.stream, {
-    resolveNames: async (ids) => {
-      if (ids.length === 0) return new Map();
-      const rows = await db
-        .select({ id: traceStreams.id, name: traceStreams.name })
-        .from(traceStreams)
-        .where(inArray(traceStreams.id, ids));
-      return new Map(rows.map((r) => [r.id, r.name]));
+  // as opaque `tracestream.stream:<id>` rows) and expose the stream -> system
+  // links for team access inheritance.
+  registration.provide({
+    resolver: {
+      resolveNames: async (ids) => {
+        if (ids.length === 0) return new Map();
+        const rows = await db
+          .select({ id: traceStreams.id, name: traceStreams.name })
+          .from(traceStreams)
+          .where(inArray(traceStreams.id, ids));
+        return new Map(rows.map((r) => [r.id, r.name]));
+      },
+      search: async (query, limit) => {
+        const rows = await db
+          .select({ id: traceStreams.id, name: traceStreams.name })
+          .from(traceStreams)
+          .where(ilike(traceStreams.name, containsPattern(query)))
+          .limit(limit);
+        return rows;
+      },
     },
-    search: async (query, limit) => {
-      const rows = await db
-        .select({ id: traceStreams.id, name: traceStreams.name })
-        .from(traceStreams)
-        .where(ilike(traceStreams.name, `%${query}%`))
-        .limit(limit);
-      return rows;
+    links: {
+      parentsOf: ({ childIds }) =>
+        storage.systemLinks.listSystemIdsByStreams({ streamIds: childIds }),
+      childrenOf: ({ parentIds }) =>
+        storage.systemLinks.listStreamIdsBySystems({ systemIds: parentIds }),
     },
   });
+
+  return {
+    removeSystemLinks: async ({ systemId }) => {
+      const removed = await storage.systemLinks.removeLinksForSystem({
+        systemId,
+      });
+      if (removed > 0) await onLinksChanged();
+      return removed;
+    },
+  };
 }

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { VaultAuthMethod } from "@checkstack/secrets-common";
+import type { VaultAuthMethod } from "./vault-config-form";
 
 /**
  * Minimal, fully-typed HTTP client for HashiCorp Vault. Covers exactly what

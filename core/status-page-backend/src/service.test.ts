@@ -1,3 +1,4 @@
+import { Versioned } from "@checkstack/backend-api";
 import { describe, test, expect } from "bun:test";
 import { z } from "zod";
 import type { Logger, RpcClient, SafeDatabase } from "@checkstack/backend-api";
@@ -9,6 +10,7 @@ import type {
 import type { StatusPageRow } from "./schema";
 import * as schema from "./schema";
 import { BUILTIN_WIDGET_IDS } from "@checkstack/status-page-common";
+import { field, foreignResourceType } from "@checkstack/common";
 
 /** Minimal chainable fake of the drizzle query used by resolvePublished. */
 function fakeDb(row: StatusPageRow | undefined): SafeDatabase<typeof schema> {
@@ -40,11 +42,11 @@ function widget(
     id: over.id,
     qualifiedId: over.qualifiedId ?? `test.${over.id}`,
     ownerPluginId: "test",
-    displayName: over.id,
+    label: over.id,
     description: "",
     category: "Test",
     binding: "none",
-    configSchema: z.unknown(),
+    config: new Versioned({ version: 1, schema: z.unknown() }),
     dtoSchema: over.dtoSchema ?? z.object({ value: z.string() }),
     boundResources: over.boundResources ?? (() => []),
     resolvePublic:
@@ -901,5 +903,99 @@ describe("resolvePublicMentions — the public page gates its own references", (
         isAuthenticated: false,
       }),
     ).toEqual([]);
+  });
+});
+
+describe("listWidgetTypes", () => {
+  test("serves each widget's config schema, its defaults and whether it previews from config", () => {
+    const configSchema = z.object({
+      systemId: z.string().optional(),
+      days: z.number().int().default(90),
+    });
+    const svc = service({
+      widgets: [
+        {
+          ...widget({ id: "uptime" }),
+          config: new Versioned({ version: 1, schema: configSchema }),
+        },
+        { ...widget({ id: "text" }), previewFromConfig: true },
+      ],
+    });
+    const [uptime, text] = svc.listWidgetTypes();
+    expect(uptime?.defaultConfig).toEqual({ days: 90 });
+    expect(uptime?.previewFromConfig).toBe(false);
+    expect(Object.keys(uptime?.configSchema.properties as object)).toEqual([
+      "systemId",
+      "days",
+    ]);
+    expect(text?.previewFromConfig).toBe(true);
+  });
+
+  test("serves a complete example and the resource-id fields agents must fill", () => {
+    const configSchema = z.object({
+      systemId: field.resource({
+        type: foreignResourceType({ qualified: "catalog.system" }),
+        action: "manage",
+        label: "System",
+      }),
+      days: z.number().int().default(90),
+    });
+    const svc = service({
+      widgets: [
+        {
+          ...widget({ id: "uptime" }),
+          config: new Versioned({ version: 1, schema: configSchema }),
+        },
+        { ...widget({ id: "text" }), example: { markdown: "Hello" } },
+      ],
+    });
+    const [uptime, text] = svc.listWidgetTypes();
+    expect(uptime?.exampleConfig).toEqual({ systemId: "<catalog.system id>", days: 90 });
+    expect(uptime?.resourceFields).toEqual([
+      { path: "systemId", resourceType: "catalog.system", multiple: false },
+    ]);
+    expect(text?.exampleConfig).toEqual({ markdown: "Hello" });
+    expect(text?.resourceFields).toEqual([]);
+  });
+});
+
+describe("resolveDraftPreview (UX critic M8: preview with real data)", () => {
+  test("resolves the DRAFT layout, unpublished or not", async () => {
+    const svc = service({
+      row: row({
+        publishedLayout: null,
+        draftLayout: [{ id: "d1", type: "test.ok", config: {} }],
+      }),
+      widgets: [widget({ id: "ok" })],
+    });
+    const preview = await svc.resolveDraftPreview({ id: "p1" });
+    expect(preview?.blocks).toEqual([
+      { id: "d1", type: "test.ok", data: { value: "ok" } },
+    ]);
+  });
+
+  test("a failing widget degrades to data null, an unknown one is skipped", async () => {
+    const svc = service({
+      row: row({
+        draftLayout: [
+          { id: "bad", type: "test.bad", config: {} },
+          { id: "gone", type: "test.gone", config: {} },
+        ],
+      }),
+      widgets: [
+        widget({
+          id: "bad",
+          resolvePublic: async () => {
+            throw new Error("boom");
+          },
+        }),
+      ],
+    });
+    const preview = await svc.resolveDraftPreview({ id: "p1" });
+    expect(preview?.blocks).toEqual([{ id: "bad", type: "test.bad", data: null }]);
+  });
+
+  test("returns null for a missing page", async () => {
+    expect(await service({}).resolveDraftPreview({ id: "nope" })).toBeNull();
   });
 });

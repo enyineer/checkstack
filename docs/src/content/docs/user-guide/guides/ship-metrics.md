@@ -3,7 +3,7 @@ title: Ship metrics to a stream
 description: Send OTLP metrics, add a Prometheus scrape source, or push JSON datapoints into a Checkstack metric stream.
 ---
 
-This walkthrough gets metrics flowing into a [metric stream](/checkstack/user-guide/concepts/metric-streams/). Create the stream first (Metric Streams in the sidebar, under Telemetry), then pick the source that fits each producer - a stream can use all of them at once.
+This walkthrough gets metrics flowing into a [metric stream](/checkstack/user-guide/concepts/metric-streams/). Create the stream first (**Settings > Organization > Telemetry > Metric streams**, `/settings/telemetry/metric-streams`), then pick the source that fits each producer - a stream can use all of them at once.
 
 ## Push with a source token
 
@@ -41,7 +41,7 @@ For anything that already exposes a Prometheus endpoint, add a **Prometheus scra
 > [!NOTE]
 > Scrape URLs are fetched by the Checkstack backend, so an operator who can manage a stream chooses where it connects. Requests to cloud metadata and link-local addresses are always refused; reaching internal exporters on private networks is allowed by design, so grant stream-manage accordingly.
 
-Prometheus scrape is one of the platform's [telemetry sources](/checkstack/user-guide/concepts/metric-streams/#where-metrics-come-from) - the same source editor hosts other pull and push sources (for example a Kubernetes events source that feeds a log stream). Manage every source instance across all streams from the global **Sources** page under Reliability.
+Prometheus scrape is one of the platform's [telemetry sources](/checkstack/user-guide/concepts/metric-streams/#where-metrics-come-from) - the same source editor hosts other pull and push sources (for example a Kubernetes events source that feeds a log stream). Manage every source instance across all streams from the **Sources** tab of **Settings > Organization > Telemetry** (`/settings/telemetry`).
 
 ## Scrape or forward metrics through a satellite
 
@@ -102,4 +102,4 @@ satellite disconnect surface as **Dropped in transit** on the stream's overview.
 
 ## Verify and use
 
-Within a minute of the first datapoints, the stream's **Metrics** tab lists the discovered names, types, and series. From there, create a Metric Stream health check - the metric and label pickers autocomplete from what actually arrived. If nothing shows up, check the token (401s), the per-request limits (413/429), or the scrape source's last run error.
+Within a minute of the first datapoints, the stream's **Metrics** tab lists the discovered names, types, and series. From there, create a **Metric stream** health check - the metric and label pickers autocomplete from what actually arrived. If nothing shows up, check the token (401s), the per-request limits (413/429), or the scrape source's last run error.

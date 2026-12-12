@@ -2,11 +2,11 @@ import { z } from "zod";
 import {
   Versioned,
   configString,
-  configSecret,
+  secret,
   configNumber,
   configBoolean,
 } from "@checkstack/backend-api";
-import { extractErrorMessage } from "@checkstack/common";
+import { extractErrorMessage, field } from "@checkstack/common";
 import type {
   IntegrationProvider,
   TestConnectionResult,
@@ -57,29 +57,39 @@ function normalizeSpendCap(value: unknown): unknown {
 export const OpenAiCompatibleConnectionSchema = z.object({
   baseUrl: configString({})
     .url()
+    .max(2048)
     .default(OPENAI_COMPATIBLE_DEFAULT_BASE_URL)
     .describe("OpenAI-compatible base URL (e.g. https://api.openai.com/v1)"),
-  apiKey: configSecret({ id: "apiKey" }).describe("API key"),
+  apiKey: secret({ id: "apiKey" }).max(4096).describe("API key"),
   defaultModel: configString({})
     .min(1)
+    .max(200)
     .describe("Default model id (e.g. gpt-4o-mini)"),
   availableModels: z
-    .array(z.string().min(1))
+    .array(z.string().min(1).max(200).describe("Model id"))
+    .max(500)
     .optional()
     .describe("Optional allowlist of selectable model ids"),
   contextWindowTokens: configNumber({})
     .int()
-    .positive()
+    .min(1)
+    .max(100_000_000)
     .optional()
     .describe(
       "Model context window in tokens (e.g. 128000). When set, the chat compacts old turns before they overflow it. Blank uses a conservative default.",
     ),
-  modelFamily: z
-    .enum(AI_MODEL_FAMILIES)
-    .optional()
-    .describe(
-      "Declared model family behind this gateway (anthropic / openai / generic). A seam for future family-specific steering; the transport is the same chat-completions API for every value. Native Anthropic features (thinking, prompt caching) need a gateway that forwards them. Blank = generic.",
-    ),
+  modelFamily: field
+    .enum(AI_MODEL_FAMILIES, {
+      label: "Model family",
+      description:
+        "Declared model family behind this gateway. A seam for future family-specific steering; the transport is the same chat-completions API for every value. Native Anthropic features (thinking, prompt caching) need a gateway that forwards them. Blank = generic.",
+      labels: {
+        anthropic: { label: "Anthropic", description: "Claude models behind the gateway" },
+        openai: { label: "OpenAI", description: "GPT and o-series models" },
+        generic: { label: "Generic", description: "Any other OpenAI-compatible model" },
+      },
+    })
+    .optional(),
   disableTopicalClassifier: configBoolean({})
     .optional()
     .describe(
@@ -92,16 +102,20 @@ export const OpenAiCompatibleConnectionSchema = z.object({
         .object({
           tokenBudget: configNumber({})
             .int()
-            .positive()
+            .min(1)
+            .max(1_000_000_000_000)
             .describe(
               "Max total tokens (input + output) per user per window before chat is refused",
             ),
-          windowMinutes: configNumber({})
-            .int()
-            .positive()
-            .describe(
-              "Rolling window length in minutes the token budget resets over",
-            ),
+          windowMinutes: field.duration({
+            label: "Window",
+            description: "Rolling window the token budget resets over (stored in minutes)",
+            storedAs: "min",
+            integer: true,
+            presets: ["1h", "1d", "7d", "30d"],
+            min: "1min",
+            max: "365d",
+          }),
         })
         .optional(),
     )
@@ -129,11 +143,11 @@ export function createOpenAiCompatibleProvider({
 } = {}): IntegrationProvider<OpenAiCompatibleConnection> {
   return {
     id: OPENAI_COMPATIBLE_PROVIDER_LOCAL_ID,
-    displayName: "OpenAI-compatible",
+    label: "OpenAI-compatible",
     description:
       "LLM provider for the AI platform (OpenAI, Azure, OpenRouter, Ollama, vLLM, LM Studio).",
     icon: "Sparkles",
-    connectionSchema: new Versioned({
+    config: new Versioned({
       version: 1,
       schema: OpenAiCompatibleConnectionSchema,
     }),

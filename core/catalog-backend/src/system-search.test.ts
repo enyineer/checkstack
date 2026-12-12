@@ -38,11 +38,11 @@ describe("searchCatalogSystems", () => {
       systems,
       query: "",
       filterAccessibleIds: async ({ pluginMetadata, rule, ids }) => {
-        seen = { pluginId: pluginMetadata.pluginId, ruleId: rule.id };
+        seen = { pluginId: pluginMetadata.pluginId, ruleId: rule.qualifiedId };
         return new Set(ids);
       },
     });
-    expect(seen).toEqual({ pluginId: "catalog", ruleId: "system.read" });
+    expect(seen).toEqual({ pluginId: "catalog", ruleId: "catalog.system.read" });
   });
 
   it("keeps matching and mapping for readable systems", async () => {

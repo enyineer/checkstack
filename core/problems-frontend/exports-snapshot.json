@@ -1,0 +1,15 @@
+{
+  "package": "@checkstack/problems-frontend",
+  "hasExportsMap": false,
+  "entryPoints": {
+    ".": {
+      "EvidenceFact": "interface",
+      "EvidenceFacts": "function",
+      "EvidenceFactsProps": "interface",
+      "ProblemsList": "function",
+      "ProblemsListProps": "interface",
+      "default": "const"
+    }
+  },
+  "patterns": []
+}

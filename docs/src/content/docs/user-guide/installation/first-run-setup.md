@@ -69,7 +69,7 @@ For a deeper troubleshooting guide, see [Installation troubleshooting](/checksta
 
 ## After you log in
 
-Once you are signed in as the first admin, the dashboard is empty. That is expected; nothing in Checkstack is seeded by default. There are no demo systems, no example checks, no fake data.
+Once you are signed in as the first admin, you land on [Home](/checkstack/user-guide/concepts/home/) (`/`), which is empty. That is expected; nothing in Checkstack is seeded by default. There are no demo systems, no example checks, no fake data.
 
 Walk through the following short list before your first real health check.
 
@@ -83,14 +83,14 @@ Out of the box, the credential auth plugin is the only login method. If your org
 
 ### 2. Create your first system
 
-Systems are the catalog units that everything else attaches to. From the main nav:
+Systems are the catalog units that everything else attaches to. In the sidebar:
 
-1. Go to **Catalog -> Systems**.
-2. Click **Add system**.
+1. Open **Systems** (`/systems`).
+2. Click **Add system** (on an empty install, **Add your first system**).
 3. Give it a name (for example, `Payments API`) and an optional description.
-4. Save.
+4. Click **Add system**.
 
-The system appears in the catalog. You can add contacts and hotlinks now or later.
+The system appears in the Systems table. You can add contacts and links now or later on the system page's **Settings** tab.
 
 For the conceptual background, see [Systems and groups](/checkstack/user-guide/concepts/systems-and-groups/).
 
@@ -98,17 +98,17 @@ For the conceptual background, see [Systems and groups](/checkstack/user-guide/c
 
 This is the moment Checkstack starts doing what it is built for. Walk through [Set up your first health check](/checkstack/user-guide/guides/first-health-check/) for a step-by-step guide. The short version:
 
-1. Go to **Health checks -> Configurations -> Add configuration**.
+1. Go to **Monitors > Health checks** (`/health-checks`) and click **New health check**.
 2. Pick a strategy (start with HTTP, Ping, or TCP for the simplest cases).
 3. Enter the config (URL, host, port, ...).
 4. Set the interval (60 seconds is a good default).
 5. Save, then attach the check to the system you just created.
 
-Within one interval you should see the first run on the system detail page. Latency charts populate as more runs accumulate.
+Within one interval you should see the first run on the system page's **Checks** tab (`/systems/<id>/checks`). Latency charts populate as more runs accumulate.
 
 ### 4. Invite the rest of the team
 
-Add other users from **Infrastructure -> Auth -> Users**. Or, if you configured SSO, let them log in through that path and assign them roles via the SSO group mapping covered in [Authentication strategies](/checkstack/user-guide/reference/authentication-strategies/).
+Add other users from **Settings > Organization > Teams and access > Users** (`/settings/access/users`). Or, if you configured SSO, let them log in through that path and assign them roles via the SSO group mapping covered in [Authentication strategies](/checkstack/user-guide/reference/authentication-strategies/).
 
 > [!TIP]
 > Hold off on creating teams until you have at least one or two real systems in the catalog. Team grants make more sense when there is something to grant access to.
@@ -117,8 +117,8 @@ Add other users from **Infrastructure -> Auth -> Users**. Or, if you configured 
 
 In-app notifications work immediately. For external delivery (Slack, email, ...), you have two paths:
 
-- **Per-user notification strategies** for personal alerts. Each user configures their own strategy in their notification settings. See [Notifications](/checkstack/user-guide/concepts/notifications/).
-- **Integration subscriptions** for org-wide channels (a single Slack #ops-alerts channel for the whole team). See [Integrations](/checkstack/user-guide/concepts/integrations/).
+- **Per-user notification strategies** for personal alerts. Each user links their own channel in their notification settings and uses the **Follow** button on the systems, groups and incidents they care about. See [Notifications](/checkstack/user-guide/concepts/notifications/).
+- **Automations with integration actions** for org-wide channels (a single Slack #ops-alerts channel for the whole team). See [Integrations](/checkstack/user-guide/concepts/integrations/).
 
 A common setup uses both: integrations for the team Slack room, per-user for individual on-call DMs.
 
@@ -128,7 +128,7 @@ Before pointing real production systems at Checkstack:
 
 - **Back up the database.** Even on day one. Postgres dumps plus your `.env` (or the equivalent Kubernetes Secret backup) are the minimum.
 - **Pin your image tag.** Never `:latest`. See [Upgrading](/checkstack/user-guide/installation/upgrading/).
-- **Lock down access.** The default `users` role can read most things. If that is too permissive, edit it now before more accounts exist.
+- **Lock down access.** New accounts get the Viewer role, which can see most things. If that is too permissive, create a custom role with a narrower base preset and assign it before more accounts exist.
 - **Verify TLS.** If `BASE_URL` is `https://...`, confirm the certificate is valid and the proxy forwards the WebSocket upgrade headers.
 
 ## Where to go next
@@ -136,4 +136,4 @@ Before pointing real production systems at Checkstack:
 - **Hands-on.** [Set up your first health check](/checkstack/user-guide/guides/first-health-check/).
 - **Plain-language tour.** [Overview](/checkstack/user-guide/concepts/overview/) and the rest of the [Concepts](/checkstack/user-guide/concepts/) section.
 - **Reference.** [Configuration reference](/checkstack/user-guide/reference/) for every supported environment variable.
-- **Going to production.** [Upgrading](/checkstack/user-guide/installation/upgrading/) for the BETA versioning policy and safe upgrade flow.
+- **Going to production.** [Upgrading](/checkstack/user-guide/installation/upgrading/) for the versioning policy and safe upgrade flow.

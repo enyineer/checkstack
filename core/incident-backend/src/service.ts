@@ -1,5 +1,10 @@
-import { eq, and, inArray, ne, isNotNull, ilike, desc } from "drizzle-orm";
-import { withScopedTransaction } from "@checkstack/backend-api";
+import { eq, and, or, inArray, ne, isNotNull, ilike, asc, desc, count } from "drizzle-orm";
+import { incidentsOpenedCounter } from "./usage-counter";
+import {
+  readScopeSql,
+  withScopedTransaction,
+  containsPattern,
+} from "@checkstack/backend-api";
 import type {
   AdvisoryLockService,
   SafeDatabase,
@@ -12,6 +17,11 @@ import {
   incidentUpdates,
   incidentLinks,
 } from "./schema";
+import {
+  formatIncidentReference,
+  incidentNumberFromSearch,
+} from "@checkstack/incident-common";
+import type { ReadScope } from "@checkstack/common";
 import type {
   IncidentWithSystems,
   IncidentDetail,
@@ -65,9 +75,40 @@ async function deriveStatusFromTimeline(
   return latest?.statusChange ?? undefined;
 }
 
-/** Escape `%`, `_` and `\\` so a user-typed term matches literally in ILIKE. */
-function escapeLikePattern({ value }: { value: string }): string {
-  return value.replaceAll(/[\\%_]/g, (c) => `\\${c}`);
+/** Filters of the incident list. */
+export interface IncidentListFilters {
+  status?: IncidentStatus;
+  systemId?: string;
+  includeResolved?: boolean;
+  /** Case-insensitive substring match on the title (SQL ILIKE). */
+  query?: string;
+}
+
+/** Status and title predicates for the incident list filters. */
+function buildIncidentListFilter({
+  filters,
+}: {
+  filters?: IncidentListFilters;
+}) {
+  const statusFilter = filters?.status
+    ? eq(incidents.status, filters.status)
+    : filters?.includeResolved
+      ? undefined
+      : ne(incidents.status, "resolved");
+  const queryTerm = filters?.query?.trim();
+  // A reference ("INC-208") or bare number ("208") also matches the
+  // incident number, so people can find an incident by what they say.
+  const searchNumber = queryTerm
+    ? incidentNumberFromSearch(queryTerm)
+    : undefined;
+  const titleMatch = queryTerm
+    ? ilike(incidents.title, containsPattern(queryTerm))
+    : undefined;
+  const titleFilter =
+    searchNumber === undefined
+      ? titleMatch
+      : or(titleMatch, eq(incidents.number, searchNumber));
+  return { statusFilter, titleFilter };
 }
 
 export class IncidentService {
@@ -79,26 +120,17 @@ export class IncidentService {
   /**
    * List incidents with optional filters
    */
-  async listIncidents(filters?: {
-    status?: IncidentStatus;
-    systemId?: string;
-    includeResolved?: boolean;
-    /** Case-insensitive substring match on the title (SQL ILIKE). */
-    query?: string;
-    /** Max rows, newest first. Unset keeps the unbounded legacy behavior. */
+  async listIncidents(filters?: IncidentListFilters & {
+    /** Only these incident ids (used to load the rows of one page). */
+    ids?: string[];
+    /** Max rows, newest first. Unset is unbounded (internal callers only; the RPC always pages). */
     limit?: number;
     /** Rows to skip (only with `limit`; ordering is `createdAt desc, id desc`). */
     offset?: number;
   }): Promise<IncidentWithSystems[]> {
-    const statusFilter = filters?.status
-      ? eq(incidents.status, filters.status)
-      : filters?.includeResolved
-        ? undefined
-        : ne(incidents.status, "resolved");
-    const queryTerm = filters?.query?.trim();
-    const titleFilter = queryTerm
-      ? ilike(incidents.title, `%${escapeLikePattern({ value: queryTerm })}%`)
-      : undefined;
+    const { statusFilter, titleFilter } = buildIncidentListFilter({ filters });
+    const idsFilter = filters?.ids ? inArray(incidents.id, filters.ids) : undefined;
+    if (filters?.ids && filters.ids.length === 0) return [];
     const limit = filters?.limit;
     const offset = filters?.offset;
 
@@ -118,7 +150,12 @@ export class IncidentService {
         const ids = systemIncidentIds.map((r) => r.incidentId);
         if (ids.length === 0) return [];
 
-        const where = and(inArray(incidents.id, ids), statusFilter, titleFilter);
+        const where = and(
+          inArray(incidents.id, ids),
+          idsFilter,
+          statusFilter,
+          titleFilter,
+        );
         incidentRows =
           limit === undefined
             ? await tx.select().from(incidents).where(where)
@@ -130,7 +167,7 @@ export class IncidentService {
                 .limit(limit)
                 .offset(offset ?? 0);
       } else {
-        const where = and(statusFilter, titleFilter);
+        const where = and(idsFilter, statusFilter, titleFilter);
         incidentRows =
           limit === undefined
             ? await tx.select().from(incidents).where(where)
@@ -152,9 +189,70 @@ export class IncidentService {
 
       return incidentRows.map((i) => ({
         ...i,
+        reference: formatIncidentReference({ number: i.number }),
         description: i.description ?? undefined,
         systemIds: systemsByIncident.get(i.id) ?? [],
       }));
+    });
+  }
+
+  /**
+   * One page of the incidents the caller may read, newest first, with an exact
+   * `total`. The caller's read scope is part of the query, so the page and the
+   * count are filtered BEFORE limit/offset (no short pages, no leaking total).
+   */
+  async listIncidentPage({
+    filters,
+    scope,
+    limit,
+    offset,
+  }: {
+    filters?: IncidentListFilters;
+    scope: ReadScope;
+    limit: number;
+    offset: number;
+  }): Promise<{ items: IncidentWithSystems[]; total: number }> {
+    const { statusFilter, titleFilter } = buildIncidentListFilter({ filters });
+    return withScopedTransaction(this.db, async (tx) => {
+      const where = and(
+        readScopeSql({ scope, column: incidents.id }),
+        filters?.systemId
+          ? inArray(
+              incidents.id,
+              tx
+                .select({ id: incidentSystems.incidentId })
+                .from(incidentSystems)
+                .where(eq(incidentSystems.systemId, filters.systemId)),
+            )
+          : undefined,
+        statusFilter,
+        titleFilter,
+      );
+      const [{ total } = { total: 0 }] = await tx
+        .select({ total: count() })
+        .from(incidents)
+        .where(where);
+      if (total === 0) return { items: [], total: 0 };
+      const rows = await tx
+        .select()
+        .from(incidents)
+        .where(where)
+        .orderBy(desc(incidents.createdAt), desc(incidents.id))
+        .limit(limit)
+        .offset(offset);
+      const systemsByIncident = await this.getSystemsByIncident(
+        tx,
+        rows.map((i) => i.id),
+      );
+      return {
+        total,
+        items: rows.map((i) => ({
+          ...i,
+          reference: formatIncidentReference({ number: i.number }),
+          description: i.description ?? undefined,
+          systemIds: systemsByIncident.get(i.id) ?? [],
+        })),
+      };
     });
   }
 
@@ -189,16 +287,90 @@ export class IncidentService {
   }
 
   /**
+   * The systems each of these incidents is attached to (one set-based query),
+   * for the private-system visibility filter. Incidents with no systems are
+   * absent from the map.
+   */
+  async listSystemIdsByIncident(
+    incidentIds: string[],
+  ): Promise<Map<string, string[]>> {
+    return this.getSystemsByIncident(this.db, incidentIds);
+  }
+
+  /**
+   * The incidents attached to each of these systems (one set-based query): the
+   * `childrenOf` half of the team-access inheritance edge. Systems with no
+   * incident are absent from the map.
+   */
+  async listIncidentIdsBySystems(
+    systemIds: string[],
+  ): Promise<Map<string, string[]>> {
+    const bySystem = new Map<string, string[]>();
+    if (systemIds.length === 0) return bySystem;
+    const rows = await withScopedTransaction(this.db, (tx) =>
+      tx
+        .select({
+          systemId: incidentSystems.systemId,
+          incidentId: incidentSystems.incidentId,
+        })
+        .from(incidentSystems)
+        .where(inArray(incidentSystems.systemId, [...new Set(systemIds)])),
+    );
+    for (const r of rows) {
+      const list = bySystem.get(r.systemId);
+      if (list) list.push(r.incidentId);
+      else bySystem.set(r.systemId, [r.incidentId]);
+    }
+    return bySystem;
+  }
+
+  /**
    * Which of these incident ids EXIST?
    *
    * The read-permission half of the answer is applied by the contract's
-   * `listKey` post-filter, so this only has to establish existence - a
+   * read scope, so this only has to establish existence - a
    * reference to a deleted incident must not become a link either.
    *
    * Selects the id column alone: the caller (viewability-aware mention
    * rendering) needs nothing else, and fetching titles here would put the
    * titles of not-yet-filtered incidents into memory for no reason.
    */
+  /**
+   * Ids of the OPEN (not resolved) incidents attached to any of these systems,
+   * in one set-based query. Powers the automation outcome condition "System
+   * has an open incident".
+   */
+  async listOpenIncidentIdsForSystems(
+    systemIds: ReadonlyArray<string>,
+  ): Promise<string[]> {
+    if (systemIds.length === 0) return [];
+    const rows = await withScopedTransaction(this.db, (tx) =>
+      tx
+        .selectDistinct({ id: incidents.id })
+        .from(incidents)
+        .innerJoin(incidentSystems, eq(incidentSystems.incidentId, incidents.id))
+        .where(
+          and(
+            inArray(incidentSystems.systemId, [...new Set(systemIds)]),
+            ne(incidents.status, "resolved"),
+          ),
+        ),
+    );
+    return rows.map((row) => row.id);
+  }
+
+  /** When the incident was created (undefined when it does not exist). */
+  async getIncidentCreatedAt(id: string): Promise<Date | undefined> {
+    const [row] = await withScopedTransaction(this.db, (tx) =>
+      tx
+        .select({ createdAt: incidents.createdAt })
+        .from(incidents)
+        .where(eq(incidents.id, id))
+        .limit(1),
+    );
+    return row?.createdAt;
+  }
+
   async findExistingIncidentIds(ids: string[]): Promise<string[]> {
     if (ids.length === 0) return [];
 
@@ -210,6 +382,21 @@ export class IncidentService {
     );
 
     return rows.map((row) => row.id);
+  }
+
+  /**
+   * The incident id an `INC-<n>` number names (undefined when none). Lets
+   * `incident.get` accept a reference in place of the uuid.
+   */
+  async findIncidentIdByNumber(number: number): Promise<string | undefined> {
+    const [row] = await withScopedTransaction(this.db, (tx) =>
+      tx
+        .select({ id: incidents.id })
+        .from(incidents)
+        .where(eq(incidents.number, number))
+        .limit(1),
+    );
+    return row?.id;
   }
 
   /**
@@ -243,6 +430,7 @@ export class IncidentService {
 
       return {
         ...incident,
+        reference: formatIncidentReference({ number: incident.number }),
         description: incident.description ?? undefined,
         systemIds: systems.map((s) => s.systemId),
         updates: updates.map((u) => ({
@@ -379,6 +567,7 @@ export class IncidentService {
 
       return rows.map((i) => ({
         ...i,
+        reference: formatIncidentReference({ number: i.number }),
         description: i.description ?? undefined,
         systemIds: systemsByIncident.get(i.id) ?? [],
       }));
@@ -418,6 +607,7 @@ export class IncidentService {
         const systemIds = systemsByIncident.get(i.id) ?? [];
         const incident: IncidentWithSystems = {
           ...i,
+          reference: formatIncidentReference({ number: i.number }),
           description: i.description ?? undefined,
           systemIds,
         };
@@ -522,6 +712,7 @@ export class IncidentService {
       }
     });
 
+    incidentsOpenedCounter.current?.increment();
     return (await this.getIncident(id))!;
   }
 
@@ -947,6 +1138,19 @@ export class IncidentService {
    * An incident is considered "active" if its status is NOT "resolved".
    */
   async hasActiveIncidentWithSuppression(systemId: string): Promise<boolean> {
+    return (await this.findSuppressingIncident(systemId)) !== null;
+  }
+
+  /**
+   * The active (not resolved) incident with notification suppression that
+   * covers `systemId`, oldest first, or null. This is the incident mute source
+   * of the problems platform: problems that open while it answers are silent
+   * for their whole life, and it is asked again when the incident changes.
+   * Reads the shared tables, so every pod gives the same answer.
+   */
+  async findSuppressingIncident(
+    systemId: string,
+  ): Promise<{ id: string; number: number; title: string } | null> {
     // Get incident IDs for this system
     const systemIncidents = await this.db
       .select({ incidentId: incidentSystems.incidentId })
@@ -954,11 +1158,11 @@ export class IncidentService {
       .where(eq(incidentSystems.systemId, systemId));
 
     const ids = systemIncidents.map((r) => r.incidentId);
-    if (ids.length === 0) return false;
+    if (ids.length === 0) return null;
 
-    // Check if any of these incidents are active (not resolved) with suppressNotifications enabled
+    // Active (not resolved) incidents of this system with suppressNotifications enabled
     const [match] = await this.db
-      .select({ id: incidents.id })
+      .select({ id: incidents.id, number: incidents.number, title: incidents.title })
       .from(incidents)
       .where(
         and(
@@ -967,9 +1171,52 @@ export class IncidentService {
           eq(incidents.suppressNotifications, true),
         ),
       )
+      .orderBy(asc(incidents.createdAt), asc(incidents.id))
       .limit(1);
 
-    return !!match;
+    return match ?? null;
+  }
+
+  /**
+   * Append an INTERNAL update for a linked problem's lifecycle event. Never
+   * notifies followers and never changes the status. `sourceKey` (the problem
+   * outbox's idempotency key) makes a redelivered event a no-op. Returns the
+   * incident's systems when an update was added (for cache invalidation), or
+   * null when the incident is gone or the event was already recorded.
+   */
+  async addProblemEventUpdate({
+    incidentId,
+    message,
+    sourceKey,
+  }: {
+    incidentId: string;
+    message: string;
+    sourceKey: string;
+  }): Promise<{ systemIds: string[] } | null> {
+    return this.db.transaction(async (tx) => {
+      const [incident] = await tx
+        .select({ id: incidents.id })
+        .from(incidents)
+        .where(eq(incidents.id, incidentId));
+      if (!incident) return null;
+      const inserted = await tx
+        .insert(incidentUpdates)
+        .values({
+          id: generateId(),
+          incidentId,
+          message,
+          visibility: "internal",
+          sourceKey,
+        })
+        .onConflictDoNothing()
+        .returning({ id: incidentUpdates.id });
+      if (inserted.length === 0) return null;
+      const systems = await tx
+        .select({ systemId: incidentSystems.systemId })
+        .from(incidentSystems)
+        .where(eq(incidentSystems.incidentId, incidentId));
+      return { systemIds: systems.map((row) => row.systemId) };
+    });
   }
 
   /**

@@ -1,6 +1,7 @@
 import { describe, it, expect } from "bun:test";
 import { call } from "@orpc/server";
-import { createMockRpcContext, type SafeDatabase } from "@checkstack/backend-api";
+import { type SafeDatabase } from "@checkstack/backend-api";
+import { createMockRpcContext } from "@checkstack/test-utils-backend";
 import { createIntegrationRouter } from "./router";
 import type { IntegrationProviderRegistry } from "./provider-registry";
 import type { ConnectionStore } from "./connection-store";
@@ -28,7 +29,7 @@ function fakeProviderRegistry(): IntegrationProviderRegistry {
             id: "provider",
             qualifiedId: "demo.provider",
             ownerPluginId: "demo",
-            displayName: "Demo",
+            label: "Demo",
             // Echoes the resolved token in its error — the leak vector.
             testConnection: async () => {
               throw new Error(
@@ -84,7 +85,7 @@ describe("M4 — testConnection masks provider errors that echo credentials", ()
     const router = buildRouter();
     const result = await call(
       router.testConnection,
-      { connectionId: "conn-1" },
+      { id: "conn-1" },
       { context: createMockRpcContext() },
     );
 

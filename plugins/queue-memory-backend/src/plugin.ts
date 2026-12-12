@@ -1,18 +1,23 @@
 import { QueuePlugin, Queue } from "@checkstack/queue-api";
 import type { Logger } from "@checkstack/backend-api";
 import { z } from "zod";
+import { Versioned } from "@checkstack/backend-api";
+import { field } from "@checkstack/common";
 import { InMemoryQueue } from "./memory-queue";
 
 const configSchema = z.object({
   concurrency: z
     .number()
+    .int()
     .min(1)
     .max(100)
     .default(10)
     .describe("Maximum number of concurrent jobs to process"),
   maxQueueSize: z
     .number()
+    .int()
     .min(1)
+    .max(10_000_000)
     .default(10_000)
     .describe("Maximum number of jobs that can be queued"),
   /**
@@ -32,24 +37,26 @@ const configSchema = z.object({
    * This ensures jobs are processed even if setTimeout fails (e.g., after system sleep).
    * Set to 0 to disable.
    */
-  heartbeatIntervalMs: z
-    .number()
-    .min(0)
-    .default(5000)
-    .describe(
-      "Heartbeat interval in ms to check for ready jobs (default: 5000). Set to 0 to disable.",
-    ),
+  heartbeatIntervalMs: field
+    .duration({
+      label: "Heartbeat interval",
+      description:
+        "How often to check for ready jobs (stored in milliseconds, default 5 seconds). Set to 0 to disable.",
+      storedAs: "ms",
+      presets: ["1s", "5s", "30s", "1m"],
+      max: "1h",
+    })
+    .default(5000),
 });
 
 export type InMemoryQueueConfig = z.infer<typeof configSchema>;
 
 export class InMemoryQueuePlugin implements QueuePlugin<InMemoryQueueConfig> {
   id = "memory";
-  displayName = "In-Memory Queue";
+  label = "In-memory queue";
   description =
     "Simple in-memory queue for development and single-instance deployments";
-  configVersion = 1; // Initial version
-  configSchema = configSchema;
+  config = new Versioned({ version: 1, schema: configSchema });
 
   createQueue<T>(
     name: string,

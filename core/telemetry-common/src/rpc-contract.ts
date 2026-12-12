@@ -1,7 +1,11 @@
-import { createClientDefinition, proc } from "@checkstack/common";
+import {
+  createClientDefinition,
+  proc,
+  ResourceIdSchema,
+} from "@checkstack/common";
 import { z } from "zod";
 import { projectCreatedSourceForModel } from "./ai-projections";
-import { telemetryAccess } from "./access";
+import { telemetryAccess, telemetryResourceTypes } from "./access";
 import { pluginMetadata } from "./plugin-metadata";
 import {
   TelemetrySourceSchema,
@@ -14,6 +18,8 @@ import {
   TestExistingSourceSchema,
   TestSourceConfigResultSchema,
   BindableStreamSchema,
+  OwningTeamIdSchema,  SourceIdSchema,
+  SourceTypeIdSchema,
 } from "./schemas";
 import { TelemetrySignalSchema } from "./signal-model";
 
@@ -35,7 +41,7 @@ export const telemetryContract = {
 
   /**
    * List the contributed source types (the "Add source" catalog), optionally
-   * filtered to types that can emit a signal. `typeScoped` so a team-scoped
+   * filtered to types that can emit a signal. `type-scoped` so a team-scoped
    * source manager (a grant on ANY source, or create-capability) can open the
    * catalog without the global rule - the rlac.md fix over `global: true` for
    * an editor helper reached by team-scoped managers.
@@ -46,10 +52,9 @@ export const telemetryContract = {
       description:
         "List the available telemetry source types (pull, webhook, push, derive and listener types) with the config fields each needs, optionally filtered by signal (logs, metrics, traces). Use this to choose a sourceTypeId and learn its config before {{tool:telemetry.createSource}}.",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [telemetryAccess.read],
-    instanceAccess: { typeScoped: {} },
+    instanceAccess: { by: "type" },
   })
     .input(z.object({ signal: TelemetrySignalSchema.optional() }).optional())
     .output(z.object({ sourceTypes: z.array(SourceTypeDescriptorSchema) })),
@@ -72,12 +77,11 @@ export const telemetryContract = {
         "Create a telemetry source that ingests data into one or more streams. Give a sourceTypeId from {{tool:telemetry.listSourceTypes}}, its config and bindings to stream ids from {{tool:telemetry.listBindableStreams}}. Any webhook secret or push token generated is redacted from the result; the operator can rotate and reveal it in the UI.",
       projectResult: projectCreatedSourceForModel,
     },
-    operationType: "mutation",
     userType: "authenticated",
     access: [telemetryAccess.manage],
-    instanceAccess: { create: { teamIdParam: "teamId", idField: "id" } },
+    instanceAccess: { by: "create", teamIdParam: "teamId", idField: "id" },
   })
-    .input(CreateTelemetrySourceSchema.extend({ teamId: z.string().optional() }))
+    .input(CreateTelemetrySourceSchema.extend({ teamId: OwningTeamIdSchema }))
     .output(
       TelemetrySourceSchema.extend({
         webhook: WebhookInfoSchema.optional(),
@@ -92,13 +96,12 @@ export const telemetryContract = {
       description:
         "Update a telemetry source's name, config, bindings, interval or enabled flag by id. Omitted secret config keys keep their stored value. Find source ids with {{tool:telemetry.listSources}}.",
     },
-    operationType: "mutation",
     userType: "authenticated",
     access: [telemetryAccess.manage],
-    instanceAccess: { idParam: "id" },
+    instanceAccess: { by: "id", param: "id" },
   })
     .route({ method: "PATCH" })
-    .input(z.object({ id: z.string(), body: UpdateTelemetrySourceSchema }))
+    .input(z.object({ id: SourceIdSchema, body: UpdateTelemetrySourceSchema }))
     .output(TelemetrySourceSchema),
 
   deleteSource: proc({
@@ -107,13 +110,13 @@ export const telemetryContract = {
       description:
         "Delete a telemetry source by id and stop its ingestion. Already ingested data stays in its streams. Find source ids with {{tool:telemetry.listSources}}.",
     },
-    operationType: "mutation",
     userType: "authenticated",
     access: [telemetryAccess.manage],
-    instanceAccess: { idParam: "id" },
+    instanceAccess: { by: "id", param: "id" },
+    deletes: { resourceType: telemetryResourceTypes.source, idParam: "id" },
   })
     .route({ method: "DELETE" })
-    .input(z.object({ id: z.string() }))
+    .input(z.object({ id: SourceIdSchema }))
     .output(z.void()),
 
   /** Read a single source, authorized against the caller's grant on its id. */
@@ -123,12 +126,11 @@ export const telemetryContract = {
       description:
         "Get one telemetry source by id with its config (secret values are never returned, only which secret fields are stored), bindings and status. Find source ids with {{tool:telemetry.listSources}}.",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [telemetryAccess.read],
-    instanceAccess: { idParam: "id" },
+    instanceAccess: { by: "id", param: "id" },
   })
-    .input(z.object({ id: z.string() }))
+    .input(z.object({ id: SourceIdSchema }))
     .output(TelemetrySourceSchema),
 
   /**
@@ -142,17 +144,20 @@ export const telemetryContract = {
       description:
         "List the telemetry sources you can read, optionally filtered by streamId, signal or sourceTypeId. Use this to see what feeds a stream or to find a source id.",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [telemetryAccess.read],
-    instanceAccess: { listKey: "sources" },
+    instanceAccess: { by: "listFilter" },
   })
     .input(
       z
         .object({
-          streamId: z.string().optional(),
-          signal: TelemetrySignalSchema.optional(),
-          sourceTypeId: z.string().optional(),
+          streamId: ResourceIdSchema.optional().describe(
+            "Only sources bound to this stream id.",
+          ),
+          signal: TelemetrySignalSchema.optional().describe(
+            "Only sources that emit this signal.",
+          ),
+          sourceTypeId: SourceTypeIdSchema.optional(),
         })
         .optional(),
     )
@@ -162,7 +167,7 @@ export const telemetryContract = {
    * List the streams the caller may BIND for a signal (the binding editor's
    * per-signal picker). The owning sink resolves and FILTERS the list to
    * streams the caller may manage - the platform never learns what a stream
-   * is. `typeScoped` at manage level: an editor helper reached by team-scoped
+   * is. `type-scoped` at manage level: an editor helper reached by team-scoped
    * source managers before an instance exists.
    */
   listBindableStreams: proc({
@@ -171,10 +176,9 @@ export const telemetryContract = {
       description:
         "List the streams a source can be bound to for one signal (logs, metrics or traces), as id and name. Use the ids as bindings in {{tool:telemetry.createSource}}.",
     },
-    operationType: "query",
     userType: "authenticated",
     access: [telemetryAccess.manage],
-    instanceAccess: { typeScoped: {} },
+    instanceAccess: { by: "type" },
   })
     .input(z.object({ signal: TelemetrySignalSchema }))
     .output(z.object({ streams: z.array(BindableStreamSchema) })),
@@ -188,16 +192,30 @@ export const telemetryContract = {
    * stops verifying immediately; the new one is shown ONCE.
    */
   rotateWebhookSecret: proc({
+    docs: {
+      summary: "Mint a new webhook signing secret for a telemetry source",
+      sideEffects: [
+        "Replaces the source's signing secret; senders using the old secret are rejected.",
+      ],
+      notes: [
+        "The new secret is returned once in plaintext and cannot be read again.",
+        "Needs the global credential manage rule; team grants do not apply.",
+      ],
+      idempotent: false,
+    },
     ai: {
       exclude:
         "Returns a newly minted webhook signing secret in plaintext. Credential material must not enter a model context or transcript; rotate it in the UI.",
     },
     operationType: "mutation",
     userType: "authenticated",
-    access: [telemetryAccess.manage],
-    instanceAccess: { idParam: "id" },
+    // Admin: the new credential grants ingest access. Global on purpose (the
+    // rule's own `source-credential` type has no team grants), so a team that
+    // owns a source cannot mint a token for it.
+    access: [telemetryAccess.credential.manage],
+    instanceAccess: { by: "global" },
   })
-    .input(z.object({ id: z.string() }))
+    .input(z.object({ id: SourceIdSchema }))
     .output(WebhookInfoSchema),
 
   /**
@@ -206,16 +224,30 @@ export const telemetryContract = {
    * shown ONCE.
    */
   rotatePushToken: proc({
+    docs: {
+      summary: "Mint a new bearer push token for a telemetry source",
+      sideEffects: [
+        "Replaces the source's push token; senders using the old token are rejected.",
+      ],
+      notes: [
+        "The new token is returned once in plaintext and cannot be read again.",
+        "Needs the global credential manage rule; team grants do not apply.",
+      ],
+      idempotent: false,
+    },
     ai: {
       exclude:
         "Returns a newly minted bearer push token in plaintext. Credential material must not enter a model context or transcript; rotate it in the UI.",
     },
     operationType: "mutation",
     userType: "authenticated",
-    access: [telemetryAccess.manage],
-    instanceAccess: { idParam: "id" },
+    // Admin: the new credential grants ingest access. Global on purpose (the
+    // rule's own `source-credential` type has no team grants), so a team that
+    // owns a source cannot mint a token for it.
+    access: [telemetryAccess.credential.manage],
+    instanceAccess: { by: "global" },
   })
-    .input(z.object({ id: z.string() }))
+    .input(z.object({ id: SourceIdSchema }))
     .output(PushInfoSchema),
 
   // ==========================================================================
@@ -224,11 +256,11 @@ export const telemetryContract = {
 
   /**
    * Dry-run a fresh (inline) config without persisting anything (the editor's
-   * "Test connection", no stored secrets to reuse). `typeScoped` at manage
+   * "Test connection", no stored secrets to reuse). `type-scoped` at operate
    * level: reached from the editor BEFORE an instance exists, so there is no id
-   * to scope on, but the caller must be a source manager (global rule, any
-   * grant, or create-capability). Reusing an existing source's stored secrets is
-   * the separate `testExistingSource` (a real id → `idParam` mode).
+   * to scope on; the caller needs the global operate rule or a manage-level or
+   * create-capability team grant on sources. Reusing an existing source's
+   * stored secrets is the separate `testExistingSource` (a real id → `idParam` mode).
    */
   testSourceConfig: proc({
     ai: {
@@ -238,8 +270,11 @@ export const telemetryContract = {
     },
     operationType: "mutation",
     userType: "authenticated",
-    access: [telemetryAccess.manage],
-    instanceAccess: { typeScoped: {} },
+    access: [telemetryAccess.operate],
+    // An `operate` rule is satisfied by a team Responder-or-higher role, so this
+    // stays open to global operators and to teams that can operate, manage or
+    // create sources.
+    instanceAccess: { by: "type" },
   })
     .input(TestSourceConfigInlineSchema)
     .output(TestSourceConfigResultSchema),
@@ -247,9 +282,9 @@ export const telemetryContract = {
   /**
    * Dry-run an EXISTING source's config, filling omitted secret keys from its
    * stored values. `sourceId` is required and authorized by the `idParam`
-   * instanceAccess mode (MANAGE on that source) - the middleware enforces it, so
+   * instanceAccess mode (operate on that source, which a team grant gives at manage level) - the middleware enforces it, so
    * the handler is a thin pass-through (no hand-rolled per-source check). This
-   * split replaced the old "typeScoped + in-handler manage on sourceId" shape so
+   * split replaced the old "type-scoped + in-handler manage on sourceId" shape so
    * the authorization is contract-declared and self-documenting.
    */
   testExistingSource: proc({
@@ -260,15 +295,12 @@ export const telemetryContract = {
     },
     operationType: "mutation",
     userType: "authenticated",
-    access: [telemetryAccess.manage],
-    instanceAccess: { idParam: "sourceId" },
+    access: [telemetryAccess.operate],
+    instanceAccess: { by: "id", param: "sourceId" },
   })
     .input(TestExistingSourceSchema)
     .output(TestSourceConfigResultSchema),
 };
-
-// Export contract type
-export type TelemetryContract = typeof telemetryContract;
 
 // Client definition for type-safe usePluginClient / rpcClient.forPlugin usage.
 export const TelemetryApi = createClientDefinition(

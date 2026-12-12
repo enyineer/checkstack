@@ -1,8 +1,18 @@
 import { z } from "zod";
 import { eq } from "drizzle-orm";
 import { ORPCError } from "@orpc/server";
-import { extractErrorMessage } from "@checkstack/common";
-import type { SafeDatabase, RpcClient, Logger } from "@checkstack/backend-api";
+import {
+  extractErrorMessage,
+  filterIdsByReadScope,
+  resolveText,
+  toInputJsonSchema,
+  type ReadScope,
+} from "@checkstack/common";
+import {
+  readScopeSql,
+  type SafeDatabase,
+  type RpcClient,
+  type Logger, notFound } from "@checkstack/backend-api";
 import {
   StatusPageVisibilitySchema,
   StatusPageThemeSchema,
@@ -13,6 +23,7 @@ import {
   type StatusPageTheme,
   type StatusPageVisibility,
   type PublishedStatusPage,
+  type StatusPagePreview,
   type ResolvedBlock,
   type WidgetTypeDescriptor,
   deriveOverallStatus,
@@ -22,6 +33,10 @@ import {
   MaintenanceDtoItemSchema,
   type IncidentDtoItem,
   type MaintenanceDtoItem,
+  type StatusPageSystemReferences,
+  widgetConfigDefaults,
+  deriveWidgetExampleConfig,
+  widgetResourceFields,
 } from "@checkstack/status-page-common";
 import * as schema from "./schema";
 import { statusPages, type StatusPageRow } from "./schema";
@@ -36,6 +51,19 @@ import type {
   WidgetTypeRegistry,
 } from "./widget-registry";
 import { resolveSubscribableSystems } from "./scoped-systems";
+import {
+  validateLayoutConfigs,
+  type LayoutBlockInput,
+  type LayoutIssue,
+} from "./layout-validation";
+import {
+  buildSystemReferenceIndex,
+  changedSystemIds,
+  selectSystemReferences,
+  systemIdsOfPage,
+  type SystemReferenceCache,
+  type SystemReferencePage,
+} from "./system-references";
 
 type Db = SafeDatabase<typeof schema>;
 
@@ -123,13 +151,37 @@ export interface StatusPageServiceDeps {
   txtResolver: TxtResolver;
   /** The platform's own host (from BASE_URL); custom domains may not use it. */
   primaryHost: string | null;
+  /**
+   * Shared-cache index behind `listSystemReferences`. Every page write
+   * invalidates it. Optional so unit tests can omit it (then uncached).
+   */
+  systemRefsCache?: SystemReferenceCache;
+  /**
+   * Called after a page write with the systems the page showed before or shows
+   * now (the system hub refreshes exactly those). A failure is logged and never
+   * fails the write. Needs `systemRefsCache`.
+   */
+  onSystemReferencesChanged?: (args: {
+    pageId: string;
+    systemIds: string[];
+  }) => Promise<void>;
+  /**
+   * Announces that the page -> systems links (derived from widget configs)
+   * may have changed, so the team-access inheritance edge drops what it cached.
+   * Called after every page write. A failure is logged, never fails the write.
+   */
+  onLinksChanged?: () => Promise<void>;
 }
 
 export class StatusPageService {
   constructor(private readonly deps: StatusPageServiceDeps) {}
 
-  async list(): Promise<StatusPageSummary[]> {
-    const rows = await this.deps.db.select().from(statusPages);
+  /** The status pages inside the caller's read scope (filtered in the query). */
+  async list({ scope }: { scope: ReadScope }): Promise<StatusPageSummary[]> {
+    const rows = await this.deps.db
+      .select()
+      .from(statusPages)
+      .where(readScopeSql({ scope, column: statusPages.id }));
     return rows.map((row) => rowToSummary(row));
   }
 
@@ -148,17 +200,32 @@ export class StatusPageService {
       .from(statusPages)
       .where(eq(statusPages.id, id))
       .limit(1);
-    if (!row) throw new ORPCError("NOT_FOUND", { message: "Status page not found." });
+    if (!row) throw notFound("Status page", { message: "Status page not found." });
     return row;
   }
 
-  private async assertSlugFree(slug: string, exceptId?: string): Promise<void> {
+  /**
+   * Whether another page (any page but `exceptId`) already uses `slug`. The
+   * create/update conflict check and the AI dry run share it, so a draft is
+   * rejected for exactly the slugs a write would reject.
+   */
+  async isSlugTaken({
+    slug,
+    exceptId,
+  }: {
+    slug: string;
+    exceptId?: string;
+  }): Promise<boolean> {
     const [row] = await this.deps.db
       .select({ id: statusPages.id })
       .from(statusPages)
       .where(eq(statusPages.slug, slug))
       .limit(1);
-    if (row && row.id !== exceptId) {
+    return !!row && row.id !== exceptId;
+  }
+
+  private async assertSlugFree(slug: string, exceptId?: string): Promise<void> {
+    if (await this.isSlugTaken({ slug, exceptId })) {
       throw new ORPCError("CONFLICT", {
         message: `The slug "${slug}" is already in use.`,
       });
@@ -184,6 +251,7 @@ export class StatusPageService {
             : null,
       })
       .returning();
+    await this.invalidateSystemReferences(row.id);
     return rowToPage(row);
   }
 
@@ -231,6 +299,7 @@ export class StatusPageService {
       .set(set)
       .where(eq(statusPages.id, input.id))
       .returning();
+    await this.invalidateSystemReferences(input.id);
     return rowToPage(row);
   }
 
@@ -278,6 +347,7 @@ export class StatusPageService {
       .set({ publishedLayout: row.draftLayout, publishedAt: now, updatedAt: now })
       .where(eq(statusPages.id, input.id))
       .returning();
+    await this.invalidateSystemReferences(input.id);
     return { page: rowToPage(updated), exposed: bound };
   }
 
@@ -288,6 +358,7 @@ export class StatusPageService {
       .set({ publishedLayout: null, publishedAt: null, updatedAt: new Date() })
       .where(eq(statusPages.id, id))
       .returning();
+    await this.invalidateSystemReferences(id);
     return rowToPage(row);
   }
 
@@ -442,17 +513,177 @@ export class StatusPageService {
       .delete(statusPages)
       .where(eq(statusPages.id, id))
       .returning({ id: statusPages.id });
+    await this.invalidateSystemReferences(id);
     return deleted.length > 0;
   }
 
+  /** Build the page -> component -> systems index (uncached). */
+  private async loadSystemReferenceIndex(): Promise<SystemReferencePage[]> {
+    const rows = await this.deps.db
+      .select({
+        id: statusPages.id,
+        title: statusPages.title,
+        slug: statusPages.slug,
+        draftLayout: statusPages.draftLayout,
+        publishedLayout: statusPages.publishedLayout,
+        publishedEnvironmentIds: statusPages.publishedEnvironmentIds,
+      })
+      .from(statusPages);
+    const envByPage = new Map(
+      rows.map((row) => [row.id, row.publishedEnvironmentIds]),
+    );
+    return buildSystemReferenceIndex({
+      rows,
+      registry: this.deps.registry,
+      contextFor: (row) =>
+        this.loadPublishedForResolve({
+          publishedEnvironmentIds: envByPage.get(row.id) ?? null,
+        }).ctx,
+      logger: this.deps.logger,
+    });
+  }
+
+  /** Drop the cached system-references index after any page write. */
+  private async invalidateSystemReferences(pageId: string): Promise<void> {
+    try {
+      await this.invalidateSystemReferenceIndex(pageId);
+    } finally {
+      await this.announceLinksChanged();
+    }
+  }
+
+  private async announceLinksChanged(): Promise<void> {
+    try {
+      await this.deps.onLinksChanged?.();
+    } catch (error) {
+      this.deps.logger.warn(
+        `status-page: could not announce link change: ${extractErrorMessage(error)}`,
+      );
+    }
+  }
+
+  private async invalidateSystemReferenceIndex(pageId: string): Promise<void> {
+    const { systemRefsCache, onSystemReferencesChanged } = this.deps;
+    if (!systemRefsCache) return;
+    if (!onSystemReferencesChanged) {
+      await systemRefsCache.invalidate();
+      return;
+    }
+    try {
+      // The cached index still holds the page's OLD systems until it is
+      // invalidated; the reload afterwards holds the NEW ones.
+      const before = await systemRefsCache.wrapIndex(() =>
+        this.loadSystemReferenceIndex(),
+      );
+      await systemRefsCache.invalidate();
+      const after = await systemRefsCache.wrapIndex(() =>
+        this.loadSystemReferenceIndex(),
+      );
+      const systemIds = changedSystemIds({ before, after, pageId });
+      if (systemIds.length > 0) {
+        await onSystemReferencesChanged({ pageId, systemIds });
+      }
+    } catch (error) {
+      this.deps.logger.warn(
+        `status-page: could not announce system reference change for ${pageId}: ${extractErrorMessage(error)}`,
+      );
+      await systemRefsCache.invalidate();
+    }
+  }
+
+  /**
+   * Status pages that show `systemId` (published layout for a published
+   * page, draft otherwise), with the label each component shows it under.
+   * Per-page read access is the caller's read `scope` (the shared index is
+   * small and cached, so the narrowing runs over it in memory).
+   */
+  async listSystemReferences({
+    systemId,
+    scope,
+  }: {
+    systemId: string;
+    scope: ReadScope;
+  }): Promise<StatusPageSystemReferences> {
+    const index = this.deps.systemRefsCache
+      ? await this.deps.systemRefsCache.wrapIndex(() =>
+          this.loadSystemReferenceIndex(),
+        )
+      : await this.loadSystemReferenceIndex();
+    const readable = new Set(
+      filterIdsByReadScope({ scope, ids: index.map((page) => page.id) }),
+    );
+    return selectSystemReferences({
+      index: index.filter((page) => readable.has(page.id)),
+      systemId,
+    });
+  }
+
+  private async loadIndex(): Promise<SystemReferencePage[]> {
+    return this.deps.systemRefsCache
+      ? this.deps.systemRefsCache.wrapIndex(() =>
+          this.loadSystemReferenceIndex(),
+        )
+      : this.loadSystemReferenceIndex();
+  }
+
+  /**
+   * The systems each page shows (ONE read of the shared-cache index): the
+   * `parentsOf` half of the team-access inheritance edge. A page that shows no
+   * system is absent, so it keeps direct grants only.
+   */
+  async listSystemIdsByPages(input: {
+    pageIds: string[];
+  }): Promise<Map<string, string[]>> {
+    const wanted = new Set(input.pageIds);
+    const result = new Map<string, string[]>();
+    for (const page of await this.loadIndex()) {
+      if (!wanted.has(page.id)) continue;
+      result.set(page.id, systemIdsOfPage({ index: [page], pageId: page.id }));
+    }
+    return result;
+  }
+
+  /** The pages that show each system: the `childrenOf` half of the edge. */
+  async listPageIdsBySystems(input: {
+    systemIds: string[];
+  }): Promise<Map<string, string[]>> {
+    const wanted = new Set(input.systemIds);
+    const result = new Map<string, string[]>();
+    for (const page of await this.loadIndex()) {
+      for (const systemId of systemIdsOfPage({ index: [page], pageId: page.id })) {
+        if (!wanted.has(systemId)) continue;
+        const list = result.get(systemId);
+        if (list) list.push(page.id);
+        else result.set(systemId, [page.id]);
+      }
+    }
+    return result;
+  }
+
+  /** Every problem of a layout's block configs (empty when it is valid). */
+  validateLayout(layout: readonly LayoutBlockInput[]): LayoutIssue[] {
+    return validateLayoutConfigs({ layout, registry: this.deps.registry });
+  }
+
   listWidgetTypes(): WidgetTypeDescriptor[] {
-    return this.deps.registry.list().map((w) => ({
-      id: w.qualifiedId,
-      displayName: w.displayName,
-      description: w.description,
-      category: w.category,
-      binding: w.binding,
-    }));
+    return this.deps.registry.list().map((w) => {
+      const configSchema = toInputJsonSchema(w.config.schema);
+      return {
+        id: w.qualifiedId,
+        displayName: resolveText(w.label),
+        description: resolveText(w.description),
+        category: w.category,
+        binding: w.binding,
+        configSchema,
+        defaultConfig: widgetConfigDefaults(w.config.schema),
+        exampleConfig: deriveWidgetExampleConfig({
+          configSchema,
+          example: w.example,
+        }),
+        resourceFields: widgetResourceFields(configSchema),
+        previewFromConfig: w.previewFromConfig ?? false,
+      };
+    });
   }
 
   /**
@@ -479,7 +710,7 @@ export class StatusPageService {
       if (!widget.assertBindingsReadable) {
         throw new ORPCError("FORBIDDEN", {
           message:
-            `The "${widget.displayName}" widget binds resources but provides ` +
+            `The "${resolveText(widget.label)}" widget binds resources but provides ` +
             "no access check, so it cannot be published.",
         });
       }
@@ -513,7 +744,7 @@ export class StatusPageService {
    * visibility excludes the caller.
    */
   private loadPublishedForResolve(
-    row: StatusPageRow,
+    row: Pick<StatusPageRow, "publishedEnvironmentIds">,
   ): { ctx: WidgetResolveContext } {
     // Per-resolve memo so a page with many widgets shares expensive reads (e.g.
     // the full catalog) instead of re-fetching per widget on every public hit.
@@ -550,6 +781,74 @@ export class StatusPageService {
     return row;
   }
 
+  /**
+   * Resolve each block through its widget's `resolvePublic` and re-validate it
+   * against the widget's DTO schema. A resolver error degrades that block to
+   * `data: null`, never the page. Shared by the public page and the builder
+   * preview so both show exactly the same data.
+   */
+  private async resolveBlocks(input: {
+    layout: StatusPageLayout;
+    ctx: WidgetResolveContext;
+    slug: string;
+    onRemote?: (widgetTypeId: string, packageName: string) => void;
+  }): Promise<ResolvedBlock[]> {
+    const blocks: ResolvedBlock[] = [];
+    for (const block of input.layout) {
+      const widget = this.deps.registry.get(block.type);
+      if (!widget) continue;
+      if (widget.rendererRemote) {
+        input.onRemote?.(block.type, widget.rendererRemote);
+      }
+      let data: unknown = null;
+      try {
+        const raw = await widget.resolvePublic({
+          config: block.config,
+          ctx: input.ctx,
+        });
+        data = widget.dtoSchema.parse(raw);
+      } catch (error) {
+        this.deps.logger.warn("Status page widget failed to resolve", {
+          slug: input.slug,
+          blockType: block.type,
+          error: extractErrorMessage(error),
+        });
+        data = null;
+      }
+      blocks.push({
+        id: block.id,
+        type: block.type,
+        ...(block.label === undefined ? {} : { label: block.label }),
+        data,
+      });
+    }
+    return blocks;
+  }
+
+  /**
+   * The saved draft resolved with real data for the builder preview (UX critic
+   * M8: the preview showed "(live on published page)" boxes). Uses the same
+   * resolver and environment scope as the published page; null when the page
+   * does not exist. Access is the page read rule (checked by the contract).
+   */
+  async resolveDraftPreview(input: {
+    id: string;
+  }): Promise<StatusPagePreview | null> {
+    const [row] = await this.deps.db
+      .select()
+      .from(statusPages)
+      .where(eq(statusPages.id, input.id))
+      .limit(1);
+    if (!row) return null;
+    const { ctx } = this.loadPublishedForResolve(row);
+    const blocks = await this.resolveBlocks({
+      layout: row.draftLayout,
+      ctx,
+      slug: row.slug,
+    });
+    return { blocks, generatedAt: new Date().toISOString() };
+  }
+
   async resolvePublished(input: {
     slug: string;
     isAuthenticated: boolean;
@@ -563,35 +862,12 @@ export class StatusPageService {
     // bundled). Deduped by widget type so the public bundle loads each once.
     const remoteByType = new Map<string, string>();
 
-    const blocks: ResolvedBlock[] = [];
-    for (const block of row.publishedLayout) {
-      const widget = this.deps.registry.get(block.type);
-      if (!widget) continue;
-      if (widget.rendererRemote) {
-        remoteByType.set(block.type, widget.rendererRemote);
-      }
-      let data: unknown = null;
-      try {
-        const raw = await widget.resolvePublic({
-          config: block.config,
-          ctx,
-        });
-        data = widget.dtoSchema.parse(raw);
-      } catch (error) {
-        this.deps.logger.warn("Status page widget failed to resolve", {
-          slug: row.slug,
-          blockType: block.type,
-          error: extractErrorMessage(error),
-        });
-        data = null;
-      }
-      blocks.push({
-        id: block.id,
-        type: block.type,
-        ...(block.label === undefined ? {} : { label: block.label }),
-        data,
-      });
-    }
+    const blocks = await this.resolveBlocks({
+      layout: row.publishedLayout,
+      ctx,
+      slug: row.slug,
+      onRemote: (type, packageName) => remoteByType.set(type, packageName),
+    });
 
     // The systems the subscribe form can offer a per-system scope for, resolved
     // from the SAME live scope source the fan-out uses (so the picker can never

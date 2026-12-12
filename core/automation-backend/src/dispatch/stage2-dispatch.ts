@@ -18,7 +18,8 @@
  * Mirrors the delay / dwell consumer wiring. `consumerGroup:
  * "automation-dispatch-run"`, `maxRetries: 3`.
  */
-import type { Logger } from "@checkstack/backend-api";
+import type { Logger, WorkerDefinition } from "@checkstack/backend-api";
+import { dispatchRunWorker } from "../jobs";
 import {
   DispatchJobSchema,
   type DispatchJob,
@@ -27,8 +28,12 @@ import {
 
 import type { AutomationStore } from "../automation-store";
 import type { ChangeDeriverRegistry } from "../entity/change-derivers";
+import type { EntityTriggerPayloadResult } from "../entity/entity-triggers";
 import { checkWaitUntil } from "./engine";
-import { startRunsForAutomationEvent } from "./trigger-subscriber";
+import {
+  resumeTriggerWait,
+  startRunsForAutomationEvent,
+} from "./trigger-subscriber";
 import type { DispatchDeps, LoadedAutomation } from "./types";
 
 /** Durable Stage-2 queue name (reactive automation engine §13.1). */
@@ -46,10 +51,6 @@ export interface DispatchQueueConsumerArgs {
    */
   changeDerivers: ChangeDeriverRegistry;
   logger: Logger;
-}
-
-export interface DispatchQueueConsumer {
-  stop: () => Promise<void>;
 }
 
 /**
@@ -77,17 +78,43 @@ function genericChangedPayload(
 /**
  * The entity-change payload becomes the trigger payload for a fresh run.
  *
- * Prefers the per-kind domain payload mapper (`registerChangeDeriver({
- * toPayload })`) so the runtime `trigger.payload` matches each migrated
- * trigger's declared `payloadSchema` — preserving the legacy domain keys
- * operators read (`incidentId`, `systemId`, `previousStatus`, …). Falls back
- * to the generic change shape for kinds without a mapper.
+ * Prefers the trigger's own payload builder (`defineEntityTrigger`'s typed
+ * `toPayload`, validated against its `payloadSchema`), then the kind's domain
+ * payload (outcome triggers), so the runtime `trigger.payload` matches what the
+ * trigger declares (`incidentId`, `systemId`, `previousStatus`, …). Falls back
+ * to the generic change shape for kinds without either. A change whose payload
+ * fails validation yields `{ ok: false, reason }`: the caller logs and skips
+ * the firing instead of starting a run on an undeclared payload.
  */
-function changedToPayload(
-  changeDerivers: ChangeDeriverRegistry,
-  changed: EntityChanged,
-): Record<string, unknown> {
-  return changeDerivers.payload(changed) ?? genericChangedPayload(changed);
+export function changedToPayload({
+  changeDerivers,
+  changed,
+  triggerId,
+}: {
+  changeDerivers: ChangeDeriverRegistry;
+  changed: EntityChanged;
+  /** Qualified id of the trigger being fired. */
+  triggerId: string;
+}): EntityTriggerPayloadResult {
+  return (
+    changeDerivers.payload({ changed, triggerId }) ?? {
+      ok: true,
+      payload: genericChangedPayload(changed),
+    }
+  );
+}
+
+/** The log line for a change whose trigger payload could not be built. */
+export function payloadDriftMessage({
+  triggerId,
+  changed,
+  reason,
+}: {
+  triggerId: string;
+  changed: EntityChanged;
+  reason: string;
+}): string {
+  return `Skipping trigger ${triggerId} for ${changed.kind} ${changed.id}: ${reason}`;
 }
 
 async function loadAutomation(
@@ -127,19 +154,64 @@ export async function handleDispatchJob(args: {
     }
     // Only enabled automations dispatch (disabled = paused).
     if (automation.status !== "enabled") return;
+    const built = changedToPayload({
+      changeDerivers,
+      changed: job.changed,
+      triggerId: job.triggerId,
+    });
+    if (!built.ok) {
+      deps.logger.warn(
+        payloadDriftMessage({
+          triggerId: job.triggerId,
+          changed: job.changed,
+          reason: built.reason,
+        }),
+      );
+      return;
+    }
     await startRunsForAutomationEvent({
       deps,
       automation,
       eventId: job.triggerId,
-      triggerPayload: changedToPayload(changeDerivers, job.changed),
+      triggerPayload: built.payload,
       actor: job.changed.actor,
       contextKey: job.changed.id,
+      // Outcome triggers gate on the change itself (prev / next).
+      outcomeSource: { kind: "change", changed: job.changed },
     });
     return;
   }
 
-  // reason === "wake": resume a suspended wait_until.
+  // reason === "wake": resume a suspended wait_until, or a wait_for_trigger
+  // on an entity-driven trigger event (Stage 1 routes both).
   const lock = await deps.runStore.loadWaitLock(job.waitLockId);
+  if (lock?.kind === "trigger") {
+    const built = changedToPayload({
+      changeDerivers,
+      changed: job.changed,
+      triggerId: lock.eventId,
+    });
+    if (!built.ok) {
+      deps.logger.warn(
+        payloadDriftMessage({
+          triggerId: lock.eventId,
+          changed: job.changed,
+          reason: built.reason,
+        }),
+      );
+      return;
+    }
+    await resumeTriggerWait({
+      deps,
+      automationStore,
+      lock,
+      qualifiedEventId: lock.eventId,
+      triggerPayload: built.payload,
+      actor: job.changed.actor,
+      contextKey: lock.contextKey,
+    });
+    return;
+  }
   if (!lock || lock.kind !== "until") {
     deps.logger.debug(
       `stage2: wait lock ${job.waitLockId} gone (resumed / cancelled); dropping wake job`,
@@ -174,35 +246,21 @@ export async function handleDispatchJob(args: {
   });
 }
 
-export async function startDispatchQueueConsumer(
+export function createDispatchQueueWorker(
   args: DispatchQueueConsumerArgs,
-): Promise<DispatchQueueConsumer> {
-  const queue = args.deps.queueManager.getQueue<DispatchJob>(
-    DISPATCH_QUEUE_NAME,
-  );
-
-  await queue.consume(
-    async (rawJob) => {
-      const parsed = DispatchJobSchema.safeParse(rawJob.data);
-      if (!parsed.success) {
-        args.logger.warn(
-          `stage2: dropping malformed automation-dispatch job: ${parsed.error.message}`,
-        );
-        return;
-      }
+): WorkerDefinition<DispatchJob> {
+  return {
+    ...dispatchRunWorker,
+    // The framework parses every job with this before the handler runs; a
+    // malformed job is logged and moved to failed without retry.
+    payload: DispatchJobSchema,
+    handler: async (job) => {
       await handleDispatchJob({
         deps: args.deps,
         automationStore: args.automationStore,
         changeDerivers: args.changeDerivers,
-        job: parsed.data,
+        job,
       });
-    },
-    { consumerGroup: "automation-dispatch-run", maxRetries: 3 },
-  );
-
-  return {
-    stop: async () => {
-      await queue.stop();
     },
   };
 }

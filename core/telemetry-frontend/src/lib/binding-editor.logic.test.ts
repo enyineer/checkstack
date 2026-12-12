@@ -7,7 +7,6 @@ import {
   bindingsToArray,
   buildStreamOptions,
   fromStreamValue,
-  hasAtLeastOneBinding,
   initialBindingSelection,
   NOT_ROUTED_VALUE,
   signalLabel,
@@ -126,23 +125,6 @@ describe("bindingsToArray", () => {
       { signal: "logs", streamId: "l" },
       { signal: "metrics", streamId: "m" },
     ]);
-  });
-});
-
-describe("hasAtLeastOneBinding", () => {
-  it("is false when nothing is routed and true once one signal binds", () => {
-    expect(
-      hasAtLeastOneBinding({
-        descriptor: multiSignal,
-        selection: { logs: null, metrics: null },
-      }),
-    ).toBe(false);
-    expect(
-      hasAtLeastOneBinding({
-        descriptor: multiSignal,
-        selection: { logs: null, metrics: "m" },
-      }),
-    ).toBe(true);
   });
 });
 

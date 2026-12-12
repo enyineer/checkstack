@@ -1,8 +1,10 @@
 import { describe, it, expect, mock } from "bun:test";
 import { createHealthCheckRouter } from "./router";
-import { createMockRpcContext, Versioned } from "@checkstack/backend-api";
+import { Versioned } from "@checkstack/backend-api";
+import { createMockRpcContext } from "@checkstack/test-utils-backend";
 import { call } from "@orpc/server";
 import { z } from "zod";
+import { defineCollectorResult } from "@checkstack/common";
 import { createStubHealthCheckCache } from "./cache-test-stub";
 
 const passthroughCache = createStubHealthCheckCache();
@@ -53,10 +55,6 @@ describe("HealthCheck Router", () => {
     getCollectorsForPlugin: mock(() => []),
   };
 
-  const mockGitOpsClient = {
-    getProvenance: mock<any>(() => Promise.resolve(null)),
-  };
-
   const mockConfigService = {
     get: mock(async () => undefined),
     set: mock(async () => {}),
@@ -82,10 +80,9 @@ describe("HealthCheck Router", () => {
     database: mockDb as never,
     registry: mockRegistry,
     collectorRegistry: mockCollectorRegistry as never,
-    gitOpsClient: mockGitOpsClient as never,
     getEmitHook: () => undefined,
     cache: passthroughCache,
-    configService: mockConfigService as never,
+    settings: mockConfigService as never,
     catalogClient: mockCatalogClient as never,
     maintenanceClient: mockMaintenanceClient as never,
     logger: mockLogger as never,
@@ -99,7 +96,7 @@ describe("HealthCheck Router", () => {
           {
             strategy: {
               id: "http",
-              displayName: "HTTP",
+              label: "HTTP",
               description: "Check HTTP",
               category: "networking",
               config: {
@@ -151,13 +148,17 @@ describe("HealthCheck Router", () => {
       qualifiedId: "collector-hardware.cpu",
       collector: {
         id: "cpu",
-        displayName: "CPU Metrics",
+        label: "CPU metrics",
         description: "Collect CPU stats",
         supportedPlugins: [{ pluginId: "healthcheck-ssh" }],
         allowMultiple: false,
         config: { version: 1, schema: z.object({}) },
         result: { version: 1, schema: z.object({}) },
         aggregatedResult: { version: 1, schema: z.object({}) },
+        resultContract: defineCollectorResult({
+          schema: z.object({ usage: z.number() }),
+          assertable: { usage: { label: "CPU usage", kind: "percent", unit: "%" } },
+        }),
       },
       ownerPlugin: { pluginId: "collector-hardware" },
     };
@@ -183,7 +184,7 @@ describe("HealthCheck Router", () => {
     );
     expect(result).toHaveLength(1);
     expect(result[0].id).toBe("collector-hardware.cpu");
-    expect(result[0].displayName).toBe("CPU Metrics");
+    expect(result[0].displayName).toBe("CPU metrics");
     expect(result[0].allowMultiple).toBe(false);
   });
 
@@ -214,7 +215,7 @@ describe("HealthCheck Router", () => {
     const registeredStrategy = {
       strategy: {
         id: "http",
-        displayName: "HTTP",
+        label: "HTTP",
         config: new Versioned({ version: 1, schema: strategyConfigSchema }),
         aggregatedResult: { schema: z.object({}) },
       },
@@ -224,7 +225,7 @@ describe("HealthCheck Router", () => {
     const registeredCollector = {
       qualifiedId: "collector-file.file",
       collector: {
-        displayName: "File",
+        label: "File",
         config: new Versioned({ version: 1, schema: collectorConfigSchema }),
         result: { schema: z.object({}) },
         supportedPlugins: [{ pluginId: "healthcheck-http" }],
@@ -322,63 +323,59 @@ describe("HealthCheck Router", () => {
       expect(result.errors[0].path).toEqual(["collectors", 0, "collectorId"]);
     });
   });
+});
 
-  describe("GitOps Provenance Enforcement", () => {
-    it("allows deleteConfiguration when GitOps lock is not present", async () => {
-      mockGitOpsClient.getProvenance.mockResolvedValueOnce(null);
-      const context = createMockRpcContext({ user: mockUser });
-      
-      try {
-        await call(router.deleteConfiguration, { id: "config-1" }, { context });
-      } catch (e: any) {
-        // If it throws anything other than FORBIDDEN, it passed the lock check
-        expect(e.code).not.toBe("FORBIDDEN");
-      }
-      
-      expect(mockGitOpsClient.getProvenance).toHaveBeenCalledWith({
-        kind: "Healthcheck",
-        entityId: "config-1"
-      });
-    });
+describe("getBulkSystemHealthStatus environment scope", () => {
+  const user = {
+    type: "user" as const,
+    id: "test-user",
+    accessRules: ["*"],
+    roles: ["admin"],
+  };
+  const noop = mock(() => {});
+  const response = (status: "healthy" | "unhealthy") => ({
+    status,
+    evaluatedAt: new Date(),
+    checkStatuses: [],
+  });
 
-    it("throws FORBIDDEN when deleting a GitOps locked configuration", async () => {
-      mockGitOpsClient.getProvenance.mockResolvedValueOnce({ 
-        id: "prov-1", kind: "Healthcheck", entityId: "config-1", 
-        providerId: "prov", entityName: "c1", status: "synced", 
-        lastSyncedAt: new Date(), createdAt: new Date(), updatedAt: new Date(),
-        repository: "", filePath: "", fileSha: ""
-      });
-      const context = createMockRpcContext({ user: mockUser });
-      
-      let error;
-      try {
-        await call(router.deleteConfiguration, { id: "config-1" }, { context });
-      } catch (e) {
-        error = e;
-      }
-      expect(error).toBeDefined();
-      expect((error as any).code).toBe("FORBIDDEN");
-      expect((error as any).message).toContain("managed by GitOps");
+  function routerWith(readBulk: ReturnType<typeof mock>) {
+    return createHealthCheckRouter({
+      database: {} as never,
+      registry: {} as never,
+      collectorRegistry: {} as never,
+      getEmitHook: () => undefined,
+      cache: createStubHealthCheckCache({ readBulk: readBulk as never }),
+      settings: {} as never,
+      catalogClient: {} as never,
+      maintenanceClient: {} as never,
+      logger: { debug: noop, info: noop, warn: noop, error: noop } as never,
     });
-    
-    it("throws FORBIDDEN when associating a system that is GitOps locked", async () => {
-      mockGitOpsClient.getProvenance.mockResolvedValueOnce({ 
-        id: "prov-1", kind: "System", entityId: "sys-1", 
-        providerId: "prov", entityName: "s1", status: "synced", 
-        lastSyncedAt: new Date(), createdAt: new Date(), updatedAt: new Date(),
-        repository: "", filePath: "", fileSha: ""
-      });
-      const context = createMockRpcContext({ user: mockUser });
-      
-      let error;
-      try {
-        await call(router.associateSystem, { systemId: "sys-1", body: { configurationId: "12345678-1234-4234-8234-123456789012", enabled: true, satelliteIds: [], includeLocal: false } }, { context });
-      } catch (e: any) {
-        error = e;
-        if (e.code !== "FORBIDDEN") console.log(e.issues || e.message);
-      }
-      expect(error).toBeDefined();
-      expect((error as any).code).toBe("FORBIDDEN");
-    });
+  }
+
+  it("reads the requested environment's slice, not the rollup", async () => {
+    const readBulk = mock(
+      async (_ids: string[], environmentId?: string | null) => ({
+        s1: response(environmentId === "prod" ? "unhealthy" : "healthy"),
+      }),
+    );
+    const router = routerWith(readBulk);
+    const context = createMockRpcContext({ user });
+
+    const scoped = await call(
+      router.getBulkSystemHealthStatus,
+      { systemIds: ["s1"], environmentId: "prod" },
+      { context },
+    );
+    expect(readBulk).toHaveBeenLastCalledWith(["s1"], "prod");
+    expect(scoped.statuses.s1?.status).toBe("unhealthy");
+
+    const rollup = await call(
+      router.getBulkSystemHealthStatus,
+      { systemIds: ["s1"] },
+      { context },
+    );
+    expect(readBulk).toHaveBeenLastCalledWith(["s1"], undefined);
+    expect(rollup.statuses.s1?.status).toBe("healthy");
   });
 });

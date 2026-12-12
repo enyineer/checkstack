@@ -299,4 +299,61 @@ describe("Gotify Notification Strategy", () => {
       expect(method).toBe("POST");
     });
   });
+
+  describe("rich rendering", () => {
+    it("sends the structured text, a click action and the image through the guarded egress", async () => {
+      let sent: Record<string, unknown> | undefined;
+      const strategy = createGotifyStrategy({
+        egress: {
+          lookupFn: async () => [{ address: "93.184.216.34", family: 4 }],
+          fetchImpl: (async (_url: RequestInfo | URL, init?: RequestInit) => {
+            sent = JSON.parse(init?.body as string) as Record<string, unknown>;
+            return new Response(JSON.stringify({ id: 9 }), { status: 200 });
+          }) as unknown as typeof fetch,
+        },
+      });
+      const context = makeContext("https://gotify.example.com");
+      const result = await strategy.send({
+        ...context,
+        notification: {
+          title: "Incident opened: Checkout",
+          body: "Checkout is **down**.",
+          importance: "critical",
+          action: { label: "View incident", url: "https://app.test/incidents/1" },
+          subjects: [
+            {
+              kind: "catalog.system",
+              id: "s1",
+              name: "Checkout API",
+              url: "https://app.test/systems/s1",
+              status: "unhealthy",
+            },
+          ],
+          fields: [{ name: "Status", value: "Investigating" }],
+          source: "Incidents",
+          timestamp: "2026-05-01T09:48:00.000Z",
+          imageUrl: "https://app.test/chart.png",
+          type: "notification",
+        },
+      });
+      expect(result).toEqual({ success: true, externalId: "9" });
+      expect(sent).toEqual({
+        title: "Incident opened: Checkout",
+        message: [
+          "Checkout is down.",
+          "Status: Investigating",
+          "Affected:\n🔴 Checkout API (https://app.test/systems/s1)",
+          "View incident: https://app.test/incidents/1",
+          "Critical · Incidents · 2026-05-01 09:48 UTC",
+        ].join("\n\n"),
+        priority: 10,
+        extras: {
+          "client::notification": {
+            click: { url: "https://app.test/incidents/1" },
+            bigImageUrl: "https://app.test/chart.png",
+          },
+        },
+      });
+    });
+  });
 });

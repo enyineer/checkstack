@@ -1,3 +1,4 @@
+import { defineCollectorResult } from "@checkstack/common";
 import {
   Versioned,
   z,
@@ -11,14 +12,19 @@ import {
   aggregatedAverage,
   aggregatedRate,
   type InferAggregatedResult,
+  MAX_COMMAND_CHARS,
+  quoteInstanceValue,
+  firstScriptLine,
 } from "@checkstack/backend-api";
 import {
   healthResultNumber,
   healthResultBoolean,
-  healthResultSchema,
-} from "@checkstack/healthcheck-common";
-import { pluginMetadata } from "./plugin-metadata";
-import type { MysqlTransportClient } from "./transport-client";
+  healthResultString,
+  healthResultSchema, sqlResultGridViewer, serializeSqlRows } from "@checkstack/healthcheck-common";
+import {
+  mysqlTransportPlugin,
+  type MysqlTransportClient,
+} from "./transport-client";
 
 // ============================================================================
 // CONFIGURATION SCHEMA
@@ -31,6 +37,7 @@ const queryConfigSchema = z.object({
   // `execute` because an empty render must not run as a successful query.
   query: configString({ "x-templatable": true })
     .min(1)
+    .max(MAX_COMMAND_CHARS)
     .default("SELECT 1")
     .describe(
       "SQL query to execute. Supports templating, e.g. {{ environment.query }}",
@@ -54,7 +61,7 @@ const renderedQuerySchema = z.string().trim().min(1);
 const queryResultSchema = healthResultSchema({
   rowCount: healthResultNumber({
     "x-chart-type": "counter",
-    "x-chart-label": "Row Count",
+    "x-chart-label": "Row count",
     // Row count of an arbitrary user-supplied query legitimately varies a lot
     // run to run with no stable baseline and no good/bad direction. Baselining
     // it produces alert fatigue, so it is off by default and remains chartable.
@@ -63,7 +70,7 @@ const queryResultSchema = healthResultSchema({
   }),
   executionTimeMs: healthResultNumber({
     "x-chart-type": "line",
-    "x-chart-label": "Execution Time",
+    "x-chart-label": "Execution time",
     "x-chart-unit": "ms",
     "x-anomaly-enabled": true,
     "x-anomaly-direction": "lower-is-better",
@@ -83,6 +90,14 @@ const queryResultSchema = healthResultSchema({
     "x-anomaly-direction": "dominance",
     "x-chart-good-direction": "up",
   }),
+  /**
+   * The first rows the query returned (JSON text, at most 50 rows).
+   * Ephemeral: captured with the run for the result grid, never stored.
+   */
+  rows: healthResultString({
+    "x-chart-label": "Rows",
+    "x-ephemeral": true,
+  }).optional(),
 });
 
 export type QueryResult = z.infer<typeof queryResultSchema>;
@@ -91,7 +106,7 @@ export type QueryResult = z.infer<typeof queryResultSchema>;
 const queryAggregatedFields = {
   avgExecutionTimeMs: aggregatedAverage({
     "x-chart-type": "line",
-    "x-chart-label": "Avg Execution Time",
+    "x-chart-label": "Avg execution time",
     "x-chart-unit": "ms",
     "x-anomaly-enabled": true,
     "x-anomaly-direction": "lower-is-better",
@@ -103,7 +118,7 @@ const queryAggregatedFields = {
   }),
   successRate: aggregatedRate({
     "x-chart-type": "gauge",
-    "x-chart-label": "Success Rate",
+    "x-chart-label": "Success rate",
     "x-chart-unit": "%",
     "x-anomaly-enabled": true,
     "x-anomaly-direction": "higher-is-better",
@@ -122,6 +137,22 @@ export type QueryAggregatedResult = InferAggregatedResult<
 // QUERY COLLECTOR
 // ============================================================================
 
+/** What this result means to a user: assertable fields, default rules. */
+export const queryResultContract = defineCollectorResult({
+  schema: queryResultSchema,
+  assertable: {
+    rowCount: { label: "Row count", kind: "number" },
+    executionTimeMs: { label: "Execution time", kind: "duration", unit: "ms" },
+    success: { label: "Success", kind: "boolean" },
+    rows: {
+      label: "Returned rows",
+      kind: "json",
+      description: "The first 50 rows as JSON; use a JSONPath like $[0].status",
+    },
+  },
+  viewer: sqlResultGridViewer,
+});
+
 /**
  * Built-in MySQL query collector.
  * Executes SQL queries and checks results.
@@ -130,18 +161,30 @@ export class QueryCollector implements CollectorStrategy<
   MysqlTransportClient,
   QueryConfig,
   QueryResult,
-  QueryAggregatedResult
+  typeof queryAggregatedFields
 > {
   id = "query";
-  displayName = "SQL Query";
+  label = "SQL query";
   description = "Execute a SQL query and check the result";
 
-  supportedPlugins = [pluginMetadata];
+  supportedPlugins = [mysqlTransportPlugin];
 
   allowMultiple = true;
 
+  /** This instance's name in a run (see `CollectorStrategy.describeInstance`). */
+  describeInstance({
+    config,
+  }: {
+    config: QueryConfig | undefined;
+    result: QueryResult | undefined;
+  }): string | undefined {
+    const quoted = quoteInstanceValue({ value: firstScriptLine({ script: config?.query }) });
+    return quoted ? `Query ${quoted}` : undefined;
+  }
+
   config = new Versioned({ version: 1, schema: queryConfigSchema });
   result = new Versioned({ version: 1, schema: queryResultSchema });
+  resultContract = queryResultContract;
   aggregatedResult = new VersionedAggregated({
     version: 1,
     fields: queryAggregatedFields,
@@ -182,6 +225,9 @@ export class QueryCollector implements CollectorStrategy<
         rowCount: response.rowCount,
         executionTimeMs,
         success: !response.error,
+        ...(response.rows && response.rows.length > 0
+          ? { rows: serializeSqlRows({ rows: response.rows }) }
+          : {}),
       },
       error: response.error,
     };

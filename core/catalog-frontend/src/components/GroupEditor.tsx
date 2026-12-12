@@ -9,17 +9,20 @@ import {
   DialogHeader,
   DialogTitle,
   DialogFooter,
-  useToast,
-  toastError,
+  FormError,
   useSeedFormOnOpen,
 } from "@checkstack/ui";
 import {
   TeamOwnershipPicker,
   TeamAccessEditor,
-  teamCreateErrorMessage,
 } from "@checkstack/auth-frontend";
 import { useApi, accessApiRef } from "@checkstack/frontend-api";
 import { catalogAccess, catalogResourceTypes } from "@checkstack/catalog-common";
+import {
+  catalogSaveError,
+  deriveCatalogEditorErrors,
+  hasCatalogEditorErrors,
+} from "./catalog-editor.logic";
 
 interface GroupEditorProps {
   open: boolean;
@@ -38,7 +41,8 @@ export const GroupEditor: React.FC<GroupEditorProps> = ({
   const [ownerTeamId, setOwnerTeamId] = useState<string | null>(null);
   const [ownerTeamError, setOwnerTeamError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
-  const toast = useToast();
+  const [submitAttempted, setSubmitAttempted] = useState(false);
+  const [saveError, setSaveError] = useState<string | undefined>();
 
   // Global manage holders may create a team-less (global) group; team-scoped
   // creators must pick an owning team (the picker marks it required for them).
@@ -51,14 +55,23 @@ export const GroupEditor: React.FC<GroupEditorProps> = ({
   // each render and realtime invalidations refetch while open, so a
   // `useEffect([open, initialData])` would re-seed on refetch and wipe edits.
   useSeedFormOnOpen(open, () => {
+    setSubmitAttempted(false);
+    setSaveError(undefined);
     setName(initialData?.name || "");
     setOwnerTeamId(null);
     setOwnerTeamError(null);
   });
 
+  // One error model: inline messages under the fields after the first submit,
+  // and the save failure inline above the buttons (never a toast-only error).
+  const errors = deriveCatalogEditorErrors({ name });
+  const nameError = submitAttempted ? errors.name : undefined;
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim()) return;
+    setSubmitAttempted(true);
+    setSaveError(undefined);
+    if (hasCatalogEditorErrors(errors)) return;
 
     setLoading(true);
     setOwnerTeamError(null);
@@ -69,15 +82,11 @@ export const GroupEditor: React.FC<GroupEditorProps> = ({
       });
       onClose();
     } catch (error) {
-      const inline = teamCreateErrorMessage(error);
-      if (inline) {
-        setOwnerTeamError(inline);
-      } else {
-        toastError(toast, "Failed to save group", error);
-      }
-    } finally {
-      setLoading(false);
+      const failure = catalogSaveError({ error, fallback: "Failed to save group." });
+      if ("team" in failure) setOwnerTeamError(failure.team);
+      else setSaveError(failure.form);
     }
+    setLoading(false);
   };
 
   return (
@@ -86,7 +95,7 @@ export const GroupEditor: React.FC<GroupEditorProps> = ({
         <form onSubmit={handleSubmit}>
           <DialogHeader>
             <DialogTitle>
-              {initialData ? "Edit Group" : "Create Group"}
+              {initialData ? "Edit group" : "Add group"}
             </DialogTitle>
             <DialogDescription className="sr-only">
               {initialData
@@ -97,14 +106,18 @@ export const GroupEditor: React.FC<GroupEditorProps> = ({
 
           <div className="space-y-4 py-4">
             <div className="space-y-2">
-              <Label htmlFor="group-name">Name</Label>
+              <Label htmlFor="group-name" required>
+                Name
+              </Label>
               <Input
                 id="group-name"
-                placeholder="e.g. Payment Flow"
+                placeholder="e.g. Payment flow"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                required
+                aria-invalid={nameError ? true : undefined}
+                aria-describedby={nameError ? "group-name-error" : undefined}
               />
+              <FormError id="group-name-error">{nameError}</FormError>
             </div>
 
             {/* Owning team picker - only when creating a new group. */}
@@ -137,16 +150,17 @@ export const GroupEditor: React.FC<GroupEditorProps> = ({
             )}
           </div>
 
+          <FormError>{saveError}</FormError>
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={onClose}>
+            <Button type="button" variant="secondary" onClick={onClose}>
               Cancel
             </Button>
-            <Button type="submit" disabled={loading || !name.trim()}>
+            <Button type="submit" disabled={loading}>
               {loading
                 ? "Saving..."
                 : initialData
-                ? "Save Changes"
-                : "Create Group"}
+                ? "Save changes"
+                : "Add group"}
             </Button>
           </DialogFooter>
         </form>

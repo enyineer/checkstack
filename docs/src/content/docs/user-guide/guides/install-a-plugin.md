@@ -1,20 +1,22 @@
 ---
 title: "Install a plugin"
-description: "Install a Checkstack plugin from npm, a GitHub release, or a tarball upload using the Plugin Manager UI."
+description: "Install a Checkstack plugin from npm, a GitHub release, or a tarball upload from the Plugins page."
 ---
 
-Checkstack ships a runtime Plugin Manager that installs plugins from npm, GitHub releases, or direct tarball upload. This page walks you through using it. For the packaging mechanics behind each source (what plugin authors have to do), see [Plugin distribution and packing](/checkstack/developer-guide/architecture/plugin-distribution/).
+Checkstack ships a runtime plugin manager (**Settings > Platform > Plugins**) that installs plugins from npm, GitHub releases, or direct tarball upload. This page walks you through using it. For the packaging mechanics behind each source (what plugin authors have to do), see [Plugin distribution and packing](/checkstack/developer-guide/architecture/plugin-distribution/).
 
-## Install via the Plugin Manager UI
+## Install from the Plugins page
 
-1. Open the user menu -> **Plugin Manager**.
+1. Open **Settings > Platform > Plugins** (`/settings/plugins`).
 2. Click **Install plugin**.
 3. Pick a tab:
    - **NPM** - paste the package name and (optionally) version + custom registry.
-   - **Tarball Upload** - drag-and-drop a `.tgz`.
-   - **GitHub Release** - owner / repo / tag, plus optional GitHub Enterprise fields.
+   - **Tarball upload** - drag-and-drop a `.tgz`.
+   - **GitHub release** - owner / repo / tag, plus optional GitHub Enterprise fields.
+
+   A fourth tab, **Catalog**, is marked "coming soon" and is not selectable yet.
 4. Click **Preview install**. The platform fetches metadata and runs the compatibility check. The confirmation modal shows what will be installed, security warnings, and any blockers.
-5. Type the plugin name to confirm. Install proceeds; the page refreshes to the Installed Plugins list when complete.
+5. Type the plugin name to confirm, then click **Install**. When the install completes you return to the **Installed plugins** list.
 
 ## Typical install failures
 
@@ -27,7 +29,7 @@ Failures surface inline in the modal (not the dreaded "Internal Server Error"). 
 
 ## Audit trail
 
-The audit log of every install and uninstall (including in-flight failures across multi-instance deployments) is at **Plugin Manager -> Events**.
+The audit log of every install and uninstall (including in-flight failures across multi-instance deployments) is at **Settings > Platform > Plugins**, under **Events** (`/settings/plugins/events`).
 
 ## See also
 

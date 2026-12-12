@@ -13,6 +13,11 @@ export interface TemplateData {
   pluginBaseName: string;
   pluginNamePascal: string;
   pluginNameCamel: string;
+  /**
+   * The display name in sentence case ("Widget", "My widget"). The plugin's
+   * `title` in `definePluginMetadata` and the label of its listed page.
+   */
+  pluginTitle: string;
   pluginDescription: string;
   pluginId: string;
   pluginType: string;
@@ -25,7 +30,31 @@ export interface TemplateData {
    * which the {@link scopedPackageName} helper handles.
    */
   packageScope: string;
+  /**
+   * Full (scoped) package names of the siblings a backend plugin bundles
+   * into its distributable (`checkstack.bundle`). Only siblings that exist
+   * or are created in the same run are listed, so a lone backend never
+   * claims a frontend it does not ship.
+   */
+  bundledPackages: string[];
+  /**
+   * How the plugin is laid out on disk. `packages` is the three-package form
+   * (one package per part, the parts import each other by package name);
+   * `single` is one package whose parts live in `src/common`, `src/backend`
+   * and `src/frontend` and import each other relatively.
+   */
+  layout: PluginLayout;
+  /** `layout === "single"`, for Handlebars conditionals (`{{#if singlePackage}}`). */
+  singlePackage: boolean;
+  /**
+   * The `checkstack.engines` the generated packages declare (`^1.0.0`),
+   * derived from the host version at scaffold time. Empty only for the
+   * standalone root files, which carry no plugin manifest.
+   */
+  hostEngines: string;
 }
+
+export type PluginLayout = "packages" | "single";
 
 /**
  * Build a published package name from a scope + bare name. With a scope:
@@ -67,6 +96,31 @@ export function registerHelpers() {
   Handlebars.registerHelper("year", () => {
     return new Date().getFullYear();
   });
+
+  // `{{{json value}}}` -> compact JSON, for arrays/objects inside JSON templates.
+  Handlebars.registerHelper("json", (value: unknown) =>
+    JSON.stringify(value),
+  );
+
+  // `{{commonImport}}` -> how a backend/frontend file imports its plugin's
+  // common part: the `<scope>/widget-common` package in the three-package form,
+  // a relative path into `src/common` in a single package. `up=N` is the number
+  // of extra directories between the file and its part root (`components/`).
+  Handlebars.registerHelper(
+    "commonImport",
+    function (
+      this: Pick<TemplateData, "layout" | "packageScope" | "pluginBaseName">,
+      options: { hash: { up?: number } },
+    ) {
+      if (this.layout === "single") {
+        return `${"../".repeat(1 + (options.hash.up ?? 0))}common`;
+      }
+      return scopedPackageName({
+        packageScope: this.packageScope ?? "checkstack",
+        name: `${this.pluginBaseName}-common`,
+      });
+    },
+  );
 
   // `{{scoped "widget-common"}}` -> `@<packageScope>/widget-common`, or
   // just `widget-common` when packageScope is empty. The scope is read from
@@ -163,17 +217,32 @@ export function prepareTemplateData({
   pluginType,
   description,
   packageScope = "checkstack",
+  bundledTypes = [],
+  layout = "packages",
+  hostEngines = "",
 }: {
+  /** The `checkstack.engines` range to emit (see {@link TemplateData.hostEngines}). */
+  hostEngines?: string;
   baseName: string;
   pluginType: string;
   description: string;
+  /** `single` renders the one-package layout (default `packages`). */
+  layout?: PluginLayout;
+  /**
+   * Sibling package types (`common`, `frontend`) bundled with this package
+   * in its distributable. Only meaningful for the `backend` type.
+   */
+  bundledTypes?: readonly string[];
   /**
    * npm scope (without `@`) for the generated packages. Defaults to
    * `checkstack` (the monorepo scope); pass `""` for an unscoped trio.
    */
   packageScope?: string;
 }): TemplateData {
-  const pluginName = `${baseName}-${pluginType}`;
+  // A single package is named after the plugin itself (`@acme/widget`), not
+  // after one of its parts.
+  const pluginName =
+    layout === "single" ? baseName : `${baseName}-${pluginType}`;
   const pluginNamePascal = baseName
     .split("-")
     .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
@@ -182,15 +251,27 @@ export function prepareTemplateData({
   const pluginNameCamel =
     pluginNamePascal.charAt(0).toLowerCase() + pluginNamePascal.slice(1);
 
+  const pluginTitle = baseName
+    .split("-")
+    .map((word, index) => (index === 0 ? word.charAt(0).toUpperCase() + word.slice(1) : word))
+    .join(" ");
+
   return {
     pluginName,
     pluginBaseName: baseName,
     pluginNamePascal,
     pluginNameCamel,
+    pluginTitle,
     pluginDescription: description,
     pluginId: pluginName,
     pluginType,
+    layout,
+    singlePackage: layout === "single",
+    hostEngines,
     currentYear: new Date().getFullYear(),
     packageScope,
+    bundledPackages: bundledTypes.map((type) =>
+      scopedPackageName({ packageScope, name: `${baseName}-${type}` }),
+    ),
   };
 }

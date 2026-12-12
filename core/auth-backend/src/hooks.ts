@@ -1,16 +1,25 @@
-import { createHook } from "@checkstack/backend-api";
+import { defineHook } from "@checkstack/backend-api";
+import { z } from "zod";
 
 /**
  * Auth hooks for cross-plugin communication
  */
 export const authHooks = {
   /**
-   * Emitted when a user is deleted.
-   * Plugins can subscribe (work-queue mode) to clean up related data.
+   * Audit event: a personal access token was created or revoked. Carries ids
+   * and the display prefix only, never the token or its hash.
    */
-  userDeleted: createHook<{
-    userId: string;
-  }>("auth.user.deleted"),
+  personalAccessTokenChanged: defineHook({
+    id: "auth.personal-access-token.changed",
+    payload: z.object({
+      action: z.enum(["created", "revoked"]),
+      tokenId: z.string(),
+      userId: z.string(),
+      name: z.string(),
+      prefix: z.string(),
+      expiresAt: z.string(),
+    }),
+  }),
 
   /**
    * Emitted (broadcast) after an admin changed shared auth settings
@@ -18,8 +27,11 @@ export const authHooks = {
    * re-reads the settings and rebuilds its in-process better-auth instance, so
    * all pods converge. Internal to auth-backend.
    */
-  authConfigChanged: createHook<{
-    /** Process-local id of the emitting instance (it skips its own event). */
-    originInstanceId: string;
-  }>("auth.config.reload-requested"),
+  authConfigChanged: defineHook({
+    id: "auth.config.reload-requested",
+    payload: z.object({
+      /** Process-local id of the emitting instance (it skips its own event). */
+      originInstanceId: z.string(),
+    }),
+  }),
 } as const;

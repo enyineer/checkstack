@@ -6,10 +6,19 @@
   ],
   "references": [
     {
+      "path": "../../plugins/backstage-common"
+    },
+    {
+      "path": "../ai-common"
+    },
+    {
       "path": "../announcement-common"
     },
     {
       "path": "../anomaly-common"
+    },
+    {
+      "path": "../api-docs-common"
     },
     {
       "path": "../auth-common"
@@ -30,7 +39,13 @@
       "path": "../common"
     },
     {
+      "path": "../dashboards-common"
+    },
+    {
       "path": "../dependency-common"
+    },
+    {
+      "path": "../embed-common"
     },
     {
       "path": "../gitops-common"
@@ -45,13 +60,28 @@
       "path": "../integration-common"
     },
     {
+      "path": "../logstream-common"
+    },
+    {
       "path": "../maintenance-common"
+    },
+    {
+      "path": "../metricstream-common"
+    },
+    {
+      "path": "../navigation-common"
     },
     {
       "path": "../notification-common"
     },
     {
+      "path": "../outbound-proxy-common"
+    },
+    {
       "path": "../pluginmanager-common"
+    },
+    {
+      "path": "../problems-common"
     },
     {
       "path": "../queue-common"
@@ -69,10 +99,28 @@
       "path": "../slo-common"
     },
     {
+      "path": "../status-page-common"
+    },
+    {
+      "path": "../telemetry-common"
+    },
+    {
       "path": "../theme-common"
     },
     {
       "path": "../tips-common"
+    },
+    {
+      "path": "../tracestream-common"
+    },
+    {
+      "path": "../triage-common"
+    },
+    {
+      "path": "../updates-common"
+    },
+    {
+      "path": "../usage-reporting-common"
     }
   ]
 }

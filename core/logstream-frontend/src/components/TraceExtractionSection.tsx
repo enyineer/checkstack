@@ -1,18 +1,11 @@
-import { useRef, useState } from "react";
+import { useRef } from "react";
 import { usePluginClient } from "@checkstack/frontend-api";
 import {
-  Card,
-  CardHeader,
-  CardTitle,
-  CardDescription,
-  CardContent,
-  CardFooter,
   Input,
   Label,
   Button,
-  useToast,
-  toastError,
-  useInitOnceForKey,
+  useEditorForm,
+  SettingsSection,
 } from "@checkstack/ui";
 import {
   LogstreamApi,
@@ -80,7 +73,8 @@ function FieldRuleEditor({
       <div className="space-y-2">
         <p className="text-xs text-muted-foreground">
           Attribute paths, tried in order. The first string value found wins
-          (dot notation into the line attributes, e.g. <code>{meta.pathExample}</code>).
+          (dot notation into the line attributes, e.g.{" "}
+          <code>{meta.pathExample}</code>).
         </p>
         <div className="space-y-2">
           {form.attributePaths.map((row) => (
@@ -116,9 +110,11 @@ function FieldRuleEditor({
         </div>
         <Button
           type="button"
-          variant="outline"
+          variant="secondary"
           size="sm"
-          disabled={disabled || form.attributePaths.length >= MAX_TRACE_EXTRACTION_PATHS}
+          disabled={
+            disabled || form.attributePaths.length >= MAX_TRACE_EXTRACTION_PATHS
+          }
           onClick={() =>
             setPaths([...form.attributePaths, { id: mintId(), path: "" }])
           }
@@ -164,23 +160,20 @@ export function TraceExtractionSection({
   canManage,
 }: TraceExtractionSectionProps) {
   const client = usePluginClient(LogstreamApi);
-  const toast = useToast();
-  const [form, setForm] = useState<TraceExtractionFormState>(() =>
-    traceExtractionToForm(stream.config.traceExtraction),
-  );
+  // Seeded once per stream id: a background refetch never clobbers edits.
+  const { form, setForm } = useEditorForm<LogStream, TraceExtractionFormState>({
+    data: stream,
+    key: (s) => s.id,
+    toForm: (s) => traceExtractionToForm(s.config.traceExtraction),
+    initial: traceExtractionToForm(stream.config.traceExtraction),
+  });
   // Fresh ids for rows added after the initial seed (which uses index ids).
   const nextId = useRef(0);
   const mintId = () => `path-new-${nextId.current++}`;
 
-  useInitOnceForKey(stream, stream.id, (s) =>
-    setForm(traceExtractionToForm(s.config.traceExtraction)),
-  );
-
   const updateMutation = client.updateStream.useGatedMutation({
+    toast: { ok: "Trace extraction rules saved", fail: "Failed to save trace extraction rules" },
     gateInput: { id: stream.id },
-    onSuccess: () => toast.success("Trace extraction rules saved"),
-    onError: (error) =>
-      toastError(toast, "Failed to save trace extraction rules", error),
   });
 
   const disabled = !canManage || updateMutation.isPending;
@@ -195,17 +188,19 @@ export function TraceExtractionSection({
   };
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Trace correlation</CardTitle>
-        <CardDescription>
+    <SettingsSection
+      id="trace-correlation"
+      title="Trace correlation"
+      description={
+        <>
           Pull trace and span ids out of sources that don&apos;t send them
-          natively (plain-text logs, syslog, custom JSON). Rules apply only when a
-          line has no id yet - OTLP ids always win. Extracted ids are normalized
-          (dashes stripped, lowercased) before they are stored.
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-4">
+          natively (plain-text logs, syslog, custom JSON). Rules apply only when
+          a line has no id yet - OTLP ids always win. Extracted ids are
+          normalized (dashes stripped, lowercased) before they are stored.
+        </>
+      }
+    >
+      <div className="space-y-4">
         {TRACE_EXTRACTION_FIELDS.map((field) => (
           <FieldRuleEditor
             key={field}
@@ -216,14 +211,14 @@ export function TraceExtractionSection({
             onChange={(next) => setForm((f) => ({ ...f, [field]: next }))}
           />
         ))}
-      </CardContent>
+      </div>
       {canManage && (
-        <CardFooter className="justify-end">
+        <div className="mt-4 flex justify-end">
           <Button type="button" onClick={handleSave} disabled={disabled}>
             {updateMutation.isPending ? "Saving..." : "Save trace extraction"}
           </Button>
-        </CardFooter>
+        </div>
       )}
-    </Card>
+    </SettingsSection>
   );
 }

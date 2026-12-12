@@ -14,10 +14,13 @@
       "path": "../frontend-api"
     },
     {
-      "path": "../satellite-common"
+      "path": "../problems-common"
     },
     {
-      "path": "../signal-common"
+      "path": "../problems-frontend"
+    },
+    {
+      "path": "../satellite-common"
     },
     {
       "path": "../telemetry-common"

@@ -1,13 +1,14 @@
 import { describe, expect, test } from "bun:test";
 import {
   buildSecretOverrides,
+  collapsedRunLabel,
+  collapsedRunTone,
   distinctSecretNames,
-  formatReturnValue,
-  hasNoOutput,
   isFailedResult,
   rejectionResult,
   validateSampleContextJson,
   type ScriptTestPanelResult,
+  scriptTestEnvelope,
 } from "./ScriptTestPanel.logic";
 
 const base: ScriptTestPanelResult = {
@@ -16,6 +17,47 @@ const base: ScriptTestPanelResult = {
   durationMs: 10,
   timedOut: false,
 };
+
+describe("scriptTestEnvelope", () => {
+  test("a clean run passes with return value and streams as sections", () => {
+    const envelope = scriptTestEnvelope({
+      result: { ok: true },
+      stdout: "hi",
+      stderr: "",
+      exitCode: 0,
+      durationMs: 12,
+      timedOut: false,
+    });
+    expect(envelope.verdict).toBe("passed");
+    expect(envelope.summary).toBe("Script ran in 12 ms, exit 0");
+    expect(envelope.sections.map((section) => section.id)).toEqual(["return", "stdout"]);
+  });
+
+  test("an error or a timeout fails with a plain summary", () => {
+    expect(
+      scriptTestEnvelope({ stdout: "", stderr: "boom", durationMs: 3, timedOut: false, error: "ReferenceError: x" }),
+    ).toMatchObject({ verdict: "failed", summary: "ReferenceError: x" });
+    expect(
+      scriptTestEnvelope({ stdout: "", stderr: "", durationMs: 5000, timedOut: true }).summary,
+    ).toBe("Script timed out after 5000 ms");
+  });
+});
+
+describe("collapsedRunLabel / collapsedRunTone", () => {
+  test("labels each verdict for the collapsed header", () => {
+    const envelope = scriptTestEnvelope({ ...base });
+    expect(collapsedRunLabel(envelope)).toBe("Passed");
+    expect(collapsedRunTone(envelope)).toBe("secondary");
+    expect(collapsedRunLabel({ ...envelope, verdict: "failed" })).toBe("Failed");
+    expect(collapsedRunLabel({ ...envelope, verdict: "degraded" })).toBe("Degraded");
+    expect(collapsedRunLabel({ ...envelope, verdict: "transportFailure" })).toBe(
+      "Did not complete",
+    );
+    expect(collapsedRunLabel({ ...envelope, verdict: "error" })).toBe("Did not complete");
+    expect(collapsedRunTone({ ...envelope, verdict: "failed" })).toBe("destructive");
+    expect(collapsedRunTone({ ...envelope, verdict: "degraded" })).toBe("destructive");
+  });
+});
 
 describe("isFailedResult", () => {
   test("a clean result is not a failure", () => {
@@ -26,35 +68,6 @@ describe("isFailedResult", () => {
   });
   test("a timed-out result is a failure", () => {
     expect(isFailedResult({ ...base, timedOut: true })).toBe(true);
-  });
-});
-
-describe("formatReturnValue", () => {
-  test("pretty-prints an object", () => {
-    expect(formatReturnValue({ a: 1 })).toBe('{\n  "a": 1\n}');
-  });
-  test("renders undefined explicitly", () => {
-    expect(formatReturnValue(undefined)).toBe("undefined");
-  });
-  test("falls back to String() for non-serialisable values", () => {
-    const circular: Record<string, unknown> = {};
-    circular.self = circular;
-    expect(formatReturnValue(circular)).toBe("[object Object]");
-  });
-});
-
-describe("hasNoOutput", () => {
-  test("true when nothing was produced", () => {
-    expect(hasNoOutput(base)).toBe(true);
-  });
-  test("false when there is a return value", () => {
-    expect(hasNoOutput({ ...base, result: null })).toBe(false);
-  });
-  test("false when there is stdout", () => {
-    expect(hasNoOutput({ ...base, stdout: "hi" })).toBe(false);
-  });
-  test("false when there is an error", () => {
-    expect(hasNoOutput({ ...base, error: "x" })).toBe(false);
   });
 });
 

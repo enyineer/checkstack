@@ -3,6 +3,7 @@ import {
   type AuthUser,
   type RpcClient,
 } from "@checkstack/backend-api";
+import { aiToolCallsCounter } from "./usage-counter";
 import type { AiTransport } from "@checkstack/ai-common";
 import type { AiToolResolver } from "./resolver";
 import type { RegisteredAiTool } from "./tool-registry";
@@ -126,7 +127,7 @@ export async function executeTool({
       `Tool "${tool.name}" is not available over ${transport}.`,
     );
   }
-  if (!resolver.isAllowed({ principal, tool, transport })) {
+  if (!(await resolver.isAllowedAsync({ principal, tool, transport }))) {
     throw new ToolExecutionError("forbidden", `Forbidden: ${tool.name}`);
   }
 
@@ -142,6 +143,9 @@ export async function executeTool({
     validInput = validated.data;
   }
 
+  // Opt-in usage reporting: the tool NAME only (a closed vocabulary), never
+  // the arguments or the result.
+  aiToolCallsCounter.current?.increment({ label: tool.name });
   const output = await tool.execute({
     input: validInput,
     principal,

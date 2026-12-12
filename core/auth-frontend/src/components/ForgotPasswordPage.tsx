@@ -44,11 +44,11 @@ export const ForgotPasswordPage = () => {
       <div className="min-h-[80vh] flex items-center justify-center">
         <Card className="w-full max-w-md">
           <CardHeader className="space-y-1 text-center">
-            <div className="mx-auto w-12 h-12 rounded-full bg-primary/10 flex items-center justify-center mb-2">
+            <div className="mx-auto w-12 h-12 rounded-lg bg-surface-inset flex items-center justify-center mb-2">
               <CheckCircle className="h-6 w-6 text-primary" />
             </div>
-            <CardTitle className="text-2xl font-bold">
-              Check Your Email
+            <CardTitle as="h1" className="text-2xl font-bold">
+              Check your email
             </CardTitle>
             <CardDescription>
               If an account exists for <strong>{email}</strong>, you will
@@ -63,18 +63,18 @@ export const ForgotPasswordPage = () => {
           </CardContent>
           <CardFooter className="flex flex-col gap-4">
             <Button
-              variant="outline"
+              variant="secondary"
               className="w-full"
               onClick={() => setSubmitted(false)}
             >
-              Try Another Email
+              Try another email
             </Button>
             <Link
               to={resolveRoute(authRoutes.routes.login)}
               className="text-sm text-primary hover:underline flex items-center justify-center gap-1"
             >
               <ArrowLeft className="h-4 w-4" />
-              Back to Login
+              Back to sign in
             </Link>
           </CardFooter>
         </Card>
@@ -86,7 +86,7 @@ export const ForgotPasswordPage = () => {
     <div className="min-h-[80vh] flex items-center justify-center">
       <Card className="w-full max-w-md">
         <CardHeader className="space-y-1">
-          <CardTitle className="text-2xl font-bold">Forgot Password</CardTitle>
+          <CardTitle as="h1" className="text-2xl font-bold">Forgot password</CardTitle>
           <CardDescription>
             Enter your email address and we'll send you a link to reset your
             password.
@@ -113,14 +113,14 @@ export const ForgotPasswordPage = () => {
           </CardContent>
           <CardFooter className="flex flex-col gap-4">
             <Button type="submit" className="w-full" disabled={loading}>
-              {loading ? "Sending..." : "Send Reset Link"}
+              {loading ? "Sending..." : "Send reset link"}
             </Button>
             <Link
               to={resolveRoute(authRoutes.routes.login)}
               className="text-sm text-primary hover:underline flex items-center justify-center gap-1"
             >
               <ArrowLeft className="h-4 w-4" />
-              Back to Login
+              Back to sign in
             </Link>
           </CardFooter>
         </form>

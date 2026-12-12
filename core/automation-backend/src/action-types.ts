@@ -15,21 +15,96 @@ import type {
   ServiceRef,
   Versioned,
 } from "@checkstack/backend-api";
-import type { Actor, LucideIconName } from "@checkstack/common";
+import {
+  artifactTypeId,
+  type AccessRule,
+  type Actor,
+  type ArtifactTypeId,
+  type EntityKind,
+  type RegistryDefinition,
+} from "@checkstack/common";
+import type {
+  TriggerOutcomeInfo,
+  TriggerPickerGroup,
+  TriggerSubjectProvision,
+} from "@checkstack/automation-common";
+import type { EntityType } from "./entity/entity-type";
 
 // ─── Artifact types ────────────────────────────────────────────────────────
 
+/** The field names of `T` whose value is a string (an entity id). */
+export type StringFieldOf<T> = {
+  [K in keyof T]-?: T[K] extends string ? K : never;
+}[keyof T] &
+  string;
+
 /**
- * Reference to an artifact type.
- *
- * In a {@link ActionDefinition} (`produces` / `consumes`) this is the
- * **local** artifact-type id (e.g. `"issue"`) — the action registry
- * prefixes it with the owning plugin's id at registration, exactly as it
- * qualifies the action's own `id`, yielding the fully-qualified id (e.g.
- * `"integration-jira.issue"`). On a {@link RegisteredAction}, `produces`
- * is already qualified.
+ * How an artifact type closes on its own, tied to the owning plugin's
+ * reactive entity: the artifact's `idField` holds the entity id, and the
+ * artifact closes when `isClosed` says the entity's state (null: the entity
+ * is gone) is final. Typed from the artifact schema (`idField` must be one of
+ * its string fields) and the entity type (`isClosed` receives its state).
  */
-export type ArtifactTypeRef = string;
+export interface ArtifactClosesWhen<
+  T,
+  TState extends Record<string, unknown>,
+> {
+  /** The entity type (from `defineEntityType`) whose changes close the artifact. */
+  entity: EntityType<TState>;
+  /** The artifact data field holding that entity's id. */
+  idField: StringFieldOf<T>;
+  /** One sentence for the editor and agents, e.g. "when the incident is resolved". */
+  description: string;
+  /** Whether this entity state means the artifact is done. `null`: the entity was deleted. */
+  isClosed(state: TState | null): boolean;
+}
+
+/**
+ * The erased lifecycle a registered artifact type carries (what the engine
+ * and the entity-change closer read). Built only by {@link defineArtifactType}
+ * from a typed {@link ArtifactClosesWhen}; `isClosed` validates the raw state
+ * against the entity's schema before the typed predicate sees it.
+ */
+export interface ArtifactLifecycle {
+  readonly entityKind: EntityKind;
+  readonly idField: string;
+  readonly description: string;
+  /** Raw entity state (e.g. from a change event or a `read`); `null` = gone. */
+  isClosed(state: Record<string, unknown> | null): boolean;
+}
+
+/**
+ * The lifecycle-entity marker stored with an artifact of a lifecycle type:
+ * `<entity kind>:<entity id>`. A set-based close on an entity change is one
+ * indexed `UPDATE ... WHERE lifecycle_entity = $marker`.
+ */
+export function lifecycleEntityMarker({
+  entityKind,
+  entityId,
+}: {
+  entityKind: string;
+  entityId: string;
+}): string {
+  return `${entityKind}:${entityId}`;
+}
+
+/**
+ * The lifecycle marker of one artifact's data, or null when its type has no
+ * lifecycle or the id field is not a non-empty string.
+ */
+export function lifecycleEntityOf({
+  lifecycle,
+  data,
+}: {
+  lifecycle: ArtifactLifecycle | undefined;
+  data: Record<string, unknown>;
+}): string | null {
+  if (!lifecycle) return null;
+  const id = data[lifecycle.idField];
+  return typeof id === "string" && id.length > 0
+    ? lifecycleEntityMarker({ entityKind: lifecycle.entityKind, entityId: id })
+    : null;
+}
 
 /**
  * Definition of an artifact type. Plugins register these so their actions
@@ -43,12 +118,92 @@ export type ArtifactTypeRef = string;
  */
 export interface ArtifactTypeDefinition<T = unknown> {
   /** Local id; namespaced on registration to `{pluginId}.{id}`. */
-  id: string;
-  /** Display name for UI listings. */
-  displayName: string;
+  id: ArtifactTypeId;
+  /** Name for UI listings. */
+  label: string;
   description?: string;
   /** Zod schema for the artifact's `data` payload. */
   schema: z.ZodType<T>;
+  /**
+   * How an artifact of this type closes on its own (erased; declare it
+   * typed through {@link defineArtifactType}'s `closesWhen`). Absent: the
+   * artifact closes only through a `close_artifact` step.
+   */
+  lifecycle?: ArtifactLifecycle;
+}
+
+/**
+ * Define an artifact type. The returned object is what an action's `produces`
+ * / `consumes` reference and what the plugin registers, so the id string is
+ * written exactly once, here.
+ *
+ * `closesWhen` ties the artifact to the owning plugin's entity: e.g. the
+ * incident artifact closes when that incident resolves. `idField` is checked
+ * against the artifact schema and `isClosed` is typed from the entity state.
+ */
+export function defineArtifactType<
+  T,
+  TState extends Record<string, unknown> = Record<string, never>,
+>({
+  id,
+  label,
+  description,
+  schema,
+  closesWhen,
+}: {
+  id: string;
+  label: string;
+  description?: string;
+  schema: z.ZodType<T>;
+  closesWhen?: ArtifactClosesWhen<NoInfer<T>, TState>;
+}): ArtifactTypeDefinition<T> {
+  return {
+    id: artifactTypeId(id),
+    label,
+    description,
+    schema,
+    ...(closesWhen ? { lifecycle: eraseClosesWhen(closesWhen) } : {}),
+  };
+}
+
+function eraseClosesWhen<T, TState extends Record<string, unknown>>(
+  closesWhen: ArtifactClosesWhen<T, TState>,
+): ArtifactLifecycle {
+  const { entity, idField, description } = closesWhen;
+  return {
+    entityKind: entity.kind,
+    idField,
+    description,
+    isClosed: (state) => {
+      if (state === null) return closesWhen.isClosed(null);
+      // The state crossed the event bus or came from a plugin read: parse it
+      // against the entity's schema, never cast. A state the schema rejects
+      // keeps the artifact open (fail-safe: nothing closes on bad data).
+      const parsed = entity.state.safeParse(state);
+      return parsed.success ? closesWhen.isClosed(parsed.data) : false;
+    },
+  };
+}
+
+/**
+ * Read an upstream artifact an action declared in `consumes`, typed from the
+ * artifact type's own schema. The stored value is validated against that
+ * schema (it was written by another step and read back from storage), so a
+ * value that does not match is treated as "not found" rather than trusted.
+ */
+export function readConsumedArtifact<T>({
+  consumedArtifacts,
+  type,
+}: {
+  consumedArtifacts: Record<string, unknown>;
+  type: ArtifactTypeDefinition<T>;
+}): T | undefined {
+  const raw = consumedArtifacts[type.id];
+  if (raw === undefined || raw === null) return undefined;
+  // A plain zod schema (artifact types are not versioned).
+  const { schema } = type;
+  const parsed = schema.safeParse(raw);
+  return parsed.success ? parsed.data : undefined;
 }
 
 export interface RegisteredArtifactType<T = unknown>
@@ -79,8 +234,11 @@ export type TriggerSetupFn<TPayload, TConfig> = (params: {
     automationId: string;
     triggerId: string;
   };
-  /** Fire the trigger. Dispatch engine will route the payload. */
-  fire: (payload: TPayload) => Promise<void>;
+  /**
+   * Fire the trigger. Dispatch engine will route the payload. (Declared as a
+   * method so a typed setup stays assignable to the registry's erased form.)
+   */
+  fire(payload: TPayload): Promise<void>;
   logger: Logger;
 }) => Promise<TriggerTeardown>;
 
@@ -104,17 +262,21 @@ export type TriggerTeardown = () => Promise<void>;
  * Exactly one of `hook` / `setup` should be set. Setting neither means
  * the trigger can only be fired through `manualRun`.
  */
-export interface TriggerDefinition<
-  TPayload = unknown,
-  TConfig = void,
-> {
+export interface TriggerDefinition<TPayload = unknown, TConfig = void>
+  extends Omit<RegistryDefinition<TConfig>, "config"> {
   /** Local id; namespaced on registration to `{pluginId}.{id}`. */
   id: string;
-  displayName: string;
-  description?: string;
   /** UI grouping. Defaults to "Uncategorized". */
   category?: string;
-  icon?: LucideIconName;
+  /**
+   * Where the editor's trigger picker lists this trigger (surfaced as
+   * `TriggerInfo.pickerGroup`): `"outcomes"` for a moment users care about
+   * (e.g. "Problem opened"), listed next to the purpose-specific outcomes;
+   * `"events"` (the default) under the advanced, generic events. Outcome
+   * triggers are always listed with the outcomes, whatever this says. UI hint
+   * only, no runtime behaviour.
+   */
+  pickerGroup?: TriggerPickerGroup;
 
   /** Zod schema for the trigger's payload. */
   payloadSchema: z.ZodType<TPayload>;
@@ -138,7 +300,7 @@ export interface TriggerDefinition<
    * Used to scope artifact lookups and to match `wait_for_trigger` waits
    * to the right incoming event.
    */
-  contextKey?: (payload: TPayload) => string | undefined;
+  contextKey?(payload: TPayload): string | undefined;
 
   /**
    * Human label for the dimension `contextKey` extracts (e.g. `"system"` for
@@ -151,18 +313,36 @@ export interface TriggerDefinition<
   contextKeyLabel?: string;
 
   /**
+   * Override how many systems a run started by this trigger is about (the
+   * run's subject, "This run's system"). Normally DERIVED from the payload
+   * schema: every field marked `entityRef("catalog.system")` (single or
+   * array) feeds the subject, so a trigger provides a subject simply by
+   * marking its system field. Set this only when the derived cardinality is
+   * wrong, e.g. an outcome whose anchor is an array that always holds one
+   * system. Never set it to claim a subject the payload does not carry.
+   */
+  providesSubject?: "one" | "many";
+
+  /**
    * Fully-qualified integration provider id (e.g. `integration-jira.jira`)
    * whose connection store + option resolvers back this trigger's config
    * dropdowns (`x-options-resolver` fields such as a connection or project
    * picker). Mirrors {@link ActionDefinition.connectionProviderId}. Omit for
    * triggers without connection-scoped config.
    */
-  connectionProviderId?: string;
+  connectionProviderId?: QualifiedProviderId;
 
-  /** Hook-backed flavour. */
-  hook?: Hook<TPayload>;
+  /**
+   * Hook-backed flavour. The payload type is taken from `payloadSchema` (the
+   * documented contract), so the hook's emitted payload must be assignable to
+   * it: a hook that emits a different shape than the trigger documents does
+   * not compile.
+   */
+  hook?: Hook<NoInfer<TPayload>>;
   /** Setup-backed flavour. */
-  setup?: TriggerSetupFn<TPayload, TConfig>;
+  setup?(
+    params: Parameters<TriggerSetupFn<TPayload, TConfig>>[0],
+  ): Promise<TriggerTeardown>;
 
   /**
    * Optional structured config gate for hook-backed triggers. When set,
@@ -175,7 +355,7 @@ export interface TriggerDefinition<
    * on typed config (`field` / `above` / `below`) rather than a
    * hand-written filter expression. Pure + synchronous — no I/O.
    */
-  evaluateConfig?: (payload: TPayload, config: TConfig) => boolean;
+  evaluateConfig?(payload: TPayload, config: TConfig): boolean;
 
   /**
    * Optional per-automation payload projection for hook-backed triggers.
@@ -187,8 +367,58 @@ export interface TriggerDefinition<
    * filter. The result must still satisfy `payloadSchema` (declare the added
    * fields there so the editor offers them). Pure + synchronous - no I/O.
    */
-  projectPayload?: (payload: TPayload, config: TConfig) => TPayload;
+  projectPayload?(payload: TPayload, config: TConfig): TPayload;
+
+  /**
+   * Set when the trigger is a compiled OUTCOME (see
+   * `outcomes/outcome-compiler.ts`): the dispatch gate then decides firing
+   * from the trigger's `target` / `behavior` instead of `evaluateConfig`.
+   * Not set by plugins directly; register an outcome instead.
+   */
+  outcome?: TriggerOutcomeDescriptor;
 }
+
+/**
+ * Marks a trigger definition that went through {@link defineTrigger}. The
+ * trigger registry and extension point only accept a definition carrying it,
+ * so every trigger is type-checked with its full payload and config generics
+ * before it is erased for storage.
+ */
+export const DEFINED_TRIGGER: unique symbol = Symbol("automation.definedTrigger");
+
+/** A trigger definition checked by {@link defineTrigger}, generics kept. */
+export type DefinedTriggerOf<TPayload, TConfig> = TriggerDefinition<
+  TPayload,
+  TConfig
+> & { readonly [DEFINED_TRIGGER]: true };
+
+/**
+ * The erased form the trigger registry stores. A `DefinedTriggerOf<P, C>` is
+ * assignable to it (the callbacks are declared as methods); nothing else is.
+ */
+export type DefinedTrigger = DefinedTriggerOf<unknown, unknown>;
+
+/**
+ * Define an automation trigger. THE way to declare one: the payload type is
+ * inferred from `payloadSchema` (and the `hook`, `contextKey`, `setup`,
+ * `evaluateConfig` and `projectPayload` callbacks are checked against it), the
+ * config type from `config`. The result is what `automationTriggerExtensionPoint`
+ * and the trigger registry accept.
+ */
+export function defineTrigger<TPayload, TConfig = void>(
+  definition: TriggerDefinition<TPayload, TConfig>,
+): DefinedTriggerOf<TPayload, TConfig> {
+  return { ...definition, [DEFINED_TRIGGER]: true };
+}
+
+/**
+ * The `TriggerInfo.outcome` wire shape plus what save-time validation needs
+ * to know about the outcome without the registry.
+ */
+export type TriggerOutcomeDescriptor = TriggerOutcomeInfo & {
+  /** True when the outcome supports `first` / `all` (state + `instancesFor`). */
+  supportsAggregate: boolean;
+};
 
 export interface RegisteredTrigger<TPayload = unknown, TConfig = unknown>
   extends TriggerDefinition<TPayload, TConfig> {
@@ -196,9 +426,26 @@ export interface RegisteredTrigger<TPayload = unknown, TConfig = unknown>
   ownerPluginId: string;
   payloadJsonSchema: Record<string, unknown>;
   configJsonSchema?: Record<string, unknown>;
+  /**
+   * Whether runs of this trigger have a subject: derived from the payload
+   * schema's `entityRef("catalog.system")` fields, or the definition's
+   * override. See `resolveRunSubject`.
+   */
+  subjectProvision: TriggerSubjectProvision;
 }
 
 // ─── Actions ───────────────────────────────────────────────────────────────
+
+/** What a dry run reports instead of performing the action. */
+export interface DryRunReport {
+  /** One or two sentences: what would happen if the step ran for real. */
+  summary: string;
+  /**
+   * The exact request, payload or entity diff that would be sent or written
+   * (secrets redacted). Omit for steps with nothing structured to show.
+   */
+  payload?: unknown;
+}
 
 /**
  * Result returned by an action's `execute` callback.
@@ -212,8 +459,22 @@ export interface RegisteredTrigger<TPayload = unknown, TConfig = unknown>
  */
 export interface ActionResult<TArtifact = unknown> {
   success: boolean;
+  /**
+   * Only set by an action's `dryRun`: a readable summary of what `execute`
+   * would do plus the exact payload/request/diff it would send. Surfaced by the
+   * editor's "Test this step" panel and the assistant. Build it with
+   * `dryRunPlan` / `dryRunProblems` from `dry-run.ts`.
+   */
+  dryRun?: DryRunReport;
   /** Produced artifact data; validated against the action's `produces` type. */
   artifact?: TArtifact;
+  /**
+   * Explicit key for the produced artifact (what it is about), when the
+   * default is wrong. Default: the run's system when the run is about
+   * exactly one, else the run's context key, else none. `find_artifact` and
+   * `listArtifacts` filter by it.
+   */
+  artifactKey?: string;
   /** External system identifier — exposed in run-step logs for audit. */
   externalId?: string;
   error?: string;
@@ -334,32 +595,38 @@ export interface ActionExecutionContext<TConfig = unknown> {
  * @template TConfig — per-action-invocation configuration.
  * @template TArtifact — shape of artifact this action produces, if any.
  */
-export interface ActionDefinition<
-  TConfig = unknown,
-  TArtifact = unknown,
-> {
+/**
+ * A fully-qualified integration provider id, `<pluginId>.<providerId>` (e.g.
+ * `integration-jira.jira`). Build it from the provider plugin's own metadata
+ * with `as const`, never a hand-written literal.
+ */
+export type QualifiedProviderId = `${string}.${string}`;
+
+export interface ActionDefinition<TConfig = unknown, TArtifact = unknown>
+  extends RegistryDefinition<TConfig> {
   /** Local id; namespaced on registration to `{pluginId}.{id}`. */
   id: string;
-  displayName: string;
-  description?: string;
   /** UI grouping. Defaults to "Uncategorized". */
   category?: string;
-  icon?: LucideIconName;
 
   /** Per-invocation configuration schema. Versioned for safe migration. */
   config: Versioned<TConfig>;
 
   /**
-   * Local id of the artifact type this action produces, if any (e.g.
-   * `"issue"`). The registry qualifies it with the owning plugin id.
+   * The artifact type this action produces, if any: the artifact type
+   * DEFINITION (from {@link defineArtifactType}), never a hand-typed id. Its
+   * schema's type IS the type of `artifact` that `execute` / `dryRun` return
+   * ({@link defineAction} infers `TArtifact` from it), so an action returning a
+   * different shape does not compile. The registry qualifies its id with the
+   * owning plugin id.
    */
-  produces?: ArtifactTypeRef;
+  produces?: ArtifactTypeDefinition<TArtifact>;
   /**
-   * Local ids of the artifact types this action consumes — resolved from
-   * upstream scope within the owning plugin's namespace. `consumedArtifacts`
-   * is keyed by these same local ids.
+   * The artifact types this action consumes - resolved from upstream scope
+   * within the owning plugin's namespace. `consumedArtifacts` is keyed by
+   * their local ids; read one typed with {@link readConsumedArtifact}.
    */
-  consumes?: ArtifactTypeRef[];
+  consumes?: ReadonlyArray<ArtifactTypeDefinition<unknown>>;
 
   /**
    * Connection-backed actions (e.g. Jira) set this to the fully-qualified
@@ -371,7 +638,7 @@ export interface ActionDefinition<
    * rather than a hardcoded string so it can't drift if the plugin is
    * renamed.
    */
-  connectionProviderId?: string;
+  connectionProviderId?: QualifiedProviderId;
 
   /**
    * Access rules (fully-qualified ids) the automation's `runAs` SERVICE ACCOUNT
@@ -386,19 +653,76 @@ export interface ActionDefinition<
    * The check mirrors the global-rule predicate the RPC middleware uses: a rule
    * is satisfied by an exact match or the `"*"` admin wildcard.
    */
-  requiredAccessRules?: string[];
+  requiredAccessRules?: readonly AccessRule[];
+
+  /**
+   * Optional side-effect-free simulation of `execute`, used by the editor's
+   * "test this step" and the assistant. Declaring it is what makes an action
+   * `supportsDryRun`: it receives the same rendered context as `execute` but
+   * MUST NOT change anything outside the platform (no external calls that
+   * write, no notifications). Return what `execute` would have returned
+   * (success, artifact) plus an explanatory `error` on failure. Actions with
+   * side effects and no dry run can only be previewed (rendered inputs) or
+   * executed after an explicit confirmation.
+   */
+  dryRun?(
+    context: ActionExecutionContext<TConfig>,
+  ): Promise<ActionResult<NoInfer<TArtifact>>>;
 
   /**
    * Run the action.
    */
-  execute: (
+  execute(
     context: ActionExecutionContext<TConfig>,
-  ) => Promise<ActionResult<TArtifact>>;
+  ): Promise<ActionResult<NoInfer<TArtifact>>>;
+}
+
+/**
+ * Marks an action definition that went through {@link defineAction}. The
+ * action registry and extension point only accept a definition carrying it,
+ * so every action is type-checked with its full config and artifact generics
+ * before it is erased for storage.
+ */
+export const DEFINED_ACTION: unique symbol = Symbol("automation.definedAction");
+
+/** An action definition checked by {@link defineAction}, generics kept. */
+export type DefinedActionOf<TConfig, TArtifact> = ActionDefinition<
+  TConfig,
+  TArtifact
+> & { readonly [DEFINED_ACTION]: true };
+
+/**
+ * The erased form the action registry stores. A `DefinedActionOf<C, A>` is
+ * assignable to it (the callbacks are declared as methods); nothing else is.
+ */
+export type DefinedAction = DefinedActionOf<unknown, unknown>;
+
+/**
+ * Define an automation action. THE way to declare one: the config type is
+ * inferred from `config`, the artifact type from `produces` (an action without
+ * `produces` may not return an `artifact`), and `execute` / `dryRun` are
+ * checked against both. The result is what `automationActionExtensionPoint`
+ * and the action registry accept, so no definition is ever cast to an erased
+ * `ActionDefinition<unknown, unknown>`.
+ */
+export function defineAction<TConfig, TArtifact = never>(
+  definition: ActionDefinition<TConfig, TArtifact>,
+): DefinedActionOf<TConfig, TArtifact> {
+  return { ...definition, [DEFINED_ACTION]: true };
 }
 
 export interface RegisteredAction<TConfig = unknown, TArtifact = unknown>
-  extends ActionDefinition<TConfig, TArtifact> {
+  extends Omit<
+    ActionDefinition<TConfig, TArtifact>,
+    "requiredAccessRules" | "produces" | "consumes"
+  > {
   qualifiedId: string;
+  /** Qualified id (`<plugin>.<local>`) of the artifact type produced. */
+  produces?: string;
+  /** Local ids of the artifact types consumed (qualified by `ownerPluginId`). */
+  consumes?: string[];
+  /** The qualified ids (`<plugin>.<resource>.<level>`) of the declared rules. */
+  requiredAccessRules?: string[];
   ownerPluginId: string;
   /** JSON Schema view of the config schema. */
   configJsonSchema: Record<string, unknown>;

@@ -21,28 +21,25 @@ export const CacheConfigurationDtoSchema = z.object({
   config: z.record(z.string(), z.unknown()),
 });
 
-export type CacheConfigurationDto = z.infer<typeof CacheConfigurationDtoSchema>;
-
 /**
  * Schema for updating cache configuration
  */
 export const UpdateCacheConfigurationSchema = z.object({
-  pluginId: z.string().describe("ID of the cache plugin to use"),
+  pluginId: z
+    .string()
+    .min(1)
+    .max(200)
+    .describe("ID of the cache plugin to use, from cache.getPlugins."),
   config: z
     .record(z.string(), z.unknown())
-    .describe("Plugin-specific configuration"),
+    .describe("Plugin-specific configuration, shaped by the plugin's config schema."),
 });
-
-export type UpdateCacheConfiguration = z.infer<
-  typeof UpdateCacheConfigurationSchema
->;
 
 /**
  * Scope of a cache stats response: `"instance"` if the figures reflect just
  * the local process, `"cluster"` if they're shared across the deployment.
  */
 export const CacheStatsScopeSchema = z.enum(["instance", "cluster"]);
-export type CacheStatsScope = z.infer<typeof CacheStatsScopeSchema>;
 
 /**
  * Runtime stats DTO for the Infrastructure UI.
@@ -72,14 +69,25 @@ export const CacheEntrySummaryDtoSchema = z.object({
 export type CacheEntrySummaryDto = z.infer<typeof CacheEntrySummaryDtoSchema>;
 
 export const ListCacheEntriesInputSchema = z.object({
-  offset: z.number().int().nonnegative().default(0),
-  limit: z.number().int().min(1).max(200),
-  sortBy: z.enum(["biggest", "newest"]),
+  offset: z
+    .number()
+    .int()
+    .nonnegative()
+    .max(1_000_000)
+    .default(0)
+    .describe("Number of entries to skip."),
+  limit: z
+    .number()
+    .int()
+    .min(1)
+    .max(200)
+    .default(50)
+    .describe("Maximum number of entries to return."),
+  sortBy: z
+    .enum(["biggest", "newest"])
+    .default("biggest")
+    .describe("Order entries by byte size or by creation time."),
 });
-
-export type ListCacheEntriesInput = z.infer<
-  typeof ListCacheEntriesInputSchema
->;
 
 /**
  * Response DTO for `listEntries`. `supported` is `false` when the active
@@ -95,7 +103,3 @@ export const ListCacheEntriesResultSchema = z.object({
   total: z.number().int().nonnegative().nullable(),
   hasMore: z.boolean(),
 });
-
-export type ListCacheEntriesResult = z.infer<
-  typeof ListCacheEntriesResultSchema
->;

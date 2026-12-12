@@ -7,27 +7,57 @@
  * the operator pasting the issue key — this is the "close-Jira-on-
  * incident-resolve" showcase flow.
  */
+import {
+  defineAction,
+  defineArtifactType,
+  readConsumedArtifact,
+  type DefinedAction,
+} from "@checkstack/automation-backend";
 import { z } from "zod";
 import {
   configString,
   Versioned,
+  withConfigMeta,
   type Logger,
+  type PlainConfigMeta,
 } from "@checkstack/backend-api";
-import type {
-  ActionDefinition,
-  ArtifactTypeDefinition,
+import {
+  dryRunPlan,
+  dryRunProblems,
+  redactHeaders,
 } from "@checkstack/automation-backend";
 import {
   connectionStoreRef,
   type ConnectionStore,
 } from "@checkstack/integration-backend";
-import { extractErrorMessage, qualifyAccessRuleId } from "@checkstack/common";
-import { jiraAccess, pluginMetadata } from "@checkstack/integration-jira-common";
+import { extractErrorMessage, field } from "@checkstack/common";
+import {
+  JIRA_STATUS_CATEGORIES,
+  JIRA_STATUS_CATEGORY_LABELS,
+} from "./lifecycle/issue-snapshot";
+import {
+  jiraAccess } from "@checkstack/integration-jira-common";
 
-import { createJiraClientFromConfig } from "./jira-client";
+import {
+  buildSearchJql,
+  createJiraClientFromConfig,
+  DEFAULT_SEARCH_MAX_RESULTS,
+} from "./jira-client";
+import {
+  buildCommentRequest,
+  buildCreateIssueRequest,
+  buildSearchRequest,
+  buildTransitionRequest,
+  type JiraRequestPlan,
+} from "./jira-requests";
+import type { JiraAuthMode } from "./provider";
 import { buildAdditionalFields } from "./additional-fields";
-import type { JiraConnectionConfig } from "./provider";
-import { JIRA_RESOLVERS, JIRA_PROVIDER_QUALIFIED_ID } from "./provider";
+import {
+  JIRA_RESOLVERS,
+  JIRA_PROVIDER_QUALIFIED_ID,
+  JiraConnectionConfigSchema,
+  jiraProvider,
+} from "./provider";
 
 // ─── jira.issue artifact type ──────────────────────────────────────────
 
@@ -39,14 +69,12 @@ const jiraIssueDataSchema = z.object({
   status: z.string().optional().describe("Status name at creation time"),
 });
 
-export const jiraIssueArtifactType: ArtifactTypeDefinition<
-  z.infer<typeof jiraIssueDataSchema>
-> = {
+export const jiraIssueArtifactType = defineArtifactType({
   id: "issue",
-  displayName: "Jira Issue",
+  label: "Jira issue",
   description: "A Jira ticket created by an upstream action",
   schema: jiraIssueDataSchema,
-};
+});
 
 // ─── jira.issue_search artifact type ───────────────────────────────────
 
@@ -76,22 +104,35 @@ const jiraIssueSearchDataSchema = z.object({
  * an expression — reference the field directly, no `{{ }}`) so an automation
  * does not file a duplicate ticket.
  */
-export const jiraIssueSearchArtifactType: ArtifactTypeDefinition<
-  z.infer<typeof jiraIssueSearchDataSchema>
-> = {
+export const jiraIssueSearchArtifactType = defineArtifactType({
   id: "issue_search",
-  displayName: "Jira Issue Search",
+  label: "Jira issue search",
   description: "Result of a read-only Jira issue lookup",
   schema: jiraIssueSearchDataSchema,
-};
+});
 
 // ─── Action configs ────────────────────────────────────────────────────
 
+type FieldHelp = NonNullable<PlainConfigMeta["x-help"]>;
+
+const JIRA_CONNECTION_HELP: FieldHelp = {
+  summary: "The saved Jira login this step uses.",
+  details:
+    "Connections are set up once under Settings, so the API token never lives in the automation. The other pickers load their lists through this connection.",
+  docsPath: "/user-guide/concepts/integrations/",
+};
+
+const JIRA_ISSUE_KEY_HELP: FieldHelp = {
+  summary: "The issue to change. Usually left empty.",
+  details:
+    "Empty means the issue this automation created earlier for the same subject (usually the system), even in an earlier run. Set a key or a template only when the issue comes from somewhere else.",
+  example: "{{ artifacts.find_issue.issue_search.firstIssueKey }}",
+};
+
 /**
  * Per-row schema for the additional-field mappings the operator can
- * attach to a `jira.create_issue` action. Mirrors the legacy
- * `DynamicJiraFieldMappingSchema` from the subscription editor — the
- * editor still pops the field-options dropdown driven by
+ * attach to a `jira.create_issue` action. The
+ * editor pops the field-options dropdown driven by
  * `JIRA_RESOLVERS.FIELD_OPTIONS` (which depends on `projectKey` +
  * `issueTypeId`).
  *
@@ -103,42 +144,86 @@ const jiraFieldMappingSchema = z.object({
     "x-options-resolver": JIRA_RESOLVERS.FIELD_OPTIONS,
     "x-depends-on": ["connectionId", "projectKey", "issueTypeId"],
     "x-searchable": true,
-  }).describe("Jira field"),
-  value: configString({ "x-editor-types": ["raw"] }).describe("Field value"),
+  })
+    .min(1)
+    .max(255)
+    .describe("Jira field"),
+  value: configString({
+    "x-editor-types": ["raw"],
+    "x-help": {
+      summary: "The value for this Jira field, as text. {{ }} templates are allowed.",
+      details:
+        "Before the issue is created it is converted to the field's type: a number for number fields, an option by name or id for select fields, and a JSON array or one value for list fields such as labels.",
+      example: '["checkstack", "sys-{{ trigger.payload.systemId }}"]',
+    },
+  })
+    .max(32_768)
+    .describe("Field value"),
 });
 
-const jiraCreateIssueConfigSchema = z.object({
+export const jiraCreateIssueConfigSchema = z.object({
   connectionId: configString({
     "x-options-resolver": JIRA_RESOLVERS.CONNECTION_OPTIONS,
-  }).describe("Jira connection"),
+    "x-help": JIRA_CONNECTION_HELP,
+  })
+    .min(1)
+    .max(128)
+    .describe("Jira connection"),
   projectKey: configString({
     "x-options-resolver": JIRA_RESOLVERS.PROJECT_OPTIONS,
     "x-depends-on": ["connectionId"],
-  }).describe("Project key"),
+  })
+    .min(1)
+    .max(255)
+    .describe("Project key"),
   issueTypeId: configString({
     "x-options-resolver": JIRA_RESOLVERS.ISSUE_TYPE_OPTIONS,
     "x-depends-on": ["connectionId", "projectKey"],
-  }).describe("Issue type"),
-  summary: configString({ "x-editor-types": ["raw"] })
+  })
     .min(1)
+    .max(128)
+    .describe("Issue type"),
+  summary: configString({
+    "x-editor-types": ["raw"],
+    "x-help": {
+      summary: "The issue title, at most 255 characters after templates are filled in.",
+      example: "[{{ trigger.payload.severity }}] {{ trigger.payload.title }}",
+    },
+  })
+    .min(1)
+    .max(255)
     .describe("Issue summary"),
-  description: configString({ "x-editor-types": ["raw"] })
+  description: configString({
+    "x-editor-types": ["raw"],
+    "x-help": {
+      summary: "The issue body, as plain text.",
+      details:
+        "Include what a responder needs without opening Checkstack, such as the system, the time and a link. {{ }} templates are allowed.",
+      example: "{{ trigger.payload.systemName }} failed its checks at {{ trigger.payload.timestamp }}.",
+    },
+  })
+    .max(32_767)
     .optional()
     .describe("Issue description"),
   priorityId: configString({
     "x-options-resolver": JIRA_RESOLVERS.PRIORITY_OPTIONS,
     "x-depends-on": ["connectionId"],
   })
+    .max(128)
     .optional()
     .describe("Priority"),
   /**
-   * Optional additional field mappings — replaces the legacy
-   * `fieldMappings` from `JiraSubscriptionConfigSchema`. The operator
+   * Optional additional field mappings. The operator
    * picks a Jira field from the cascading dropdown and provides a
    * template value (rendered before this action runs).
    */
-  fieldMappings: z
-    .array(jiraFieldMappingSchema)
+  fieldMappings: withConfigMeta(z.array(jiraFieldMappingSchema).max(100), {
+    "x-help": {
+      summary: "Set more Jira fields, such as labels, components or custom fields.",
+      details:
+        "The field list depends on the project and issue type, so choose those first. Adding a stable label such as checkstack-sys-<systemId> makes the issue easy to find again with a search step.",
+    },
+  })
     .optional()
     .describe("Additional Jira field mappings"),
 });
@@ -146,19 +231,44 @@ const jiraCreateIssueConfigSchema = z.object({
 const jiraTransitionIssueConfigSchema = z.object({
   connectionId: configString({
     "x-options-resolver": JIRA_RESOLVERS.CONNECTION_OPTIONS,
-  }).describe("Jira connection"),
+    "x-help": JIRA_CONNECTION_HELP,
+  })
+    .min(1)
+    .max(128)
+    .describe("Jira connection"),
   /**
    * Explicit issue key. When omitted, the dispatch engine resolves it
    * from the upstream `jira.issue` artifact in the current run scope.
    */
-  issueKey: configString({ "x-editor-types": ["raw"] })
+  issueKey: configString({
+    "x-editor-types": ["raw"],
+    "x-help": JIRA_ISSUE_KEY_HELP,
+  })
+    .max(255)
     .optional()
     .describe("Jira issue key (defaults to upstream jira.issue)"),
   transitionId: configString({
     "x-options-resolver": JIRA_RESOLVERS.TRANSITION_OPTIONS,
     "x-depends-on": ["connectionId", "issueKey"],
-  }).describe("Transition to apply"),
-  comment: configString({ "x-editor-types": ["raw"] })
+    "x-help": {
+      summary: "The workflow step to apply, such as Start progress or Done.",
+      details:
+        "Jira only offers the transitions allowed from the issue's current status. The list loads for a fixed issue key; with a template or an empty key, enter the transition id instead.",
+      example: "31",
+    },
+  })
+    .min(1)
+    .max(128)
+    .describe("Transition to apply"),
+  comment: configString({
+    "x-editor-types": ["raw"],
+    "x-help": {
+      summary: "A comment added to the issue together with the transition.",
+      details: "Use it to say why the status changed. {{ }} templates are allowed.",
+      example: "Closed automatically: {{ trigger.payload.systemName }} is healthy again.",
+    },
+  })
+    .max(32_767)
     .optional()
     .describe("Optional comment posted with the transition"),
 });
@@ -166,12 +276,27 @@ const jiraTransitionIssueConfigSchema = z.object({
 const jiraAddCommentConfigSchema = z.object({
   connectionId: configString({
     "x-options-resolver": JIRA_RESOLVERS.CONNECTION_OPTIONS,
-  }).describe("Jira connection"),
-  issueKey: configString({ "x-editor-types": ["raw"] })
+    "x-help": JIRA_CONNECTION_HELP,
+  })
+    .min(1)
+    .max(128)
+    .describe("Jira connection"),
+  issueKey: configString({
+    "x-editor-types": ["raw"],
+    "x-help": JIRA_ISSUE_KEY_HELP,
+  })
+    .max(255)
     .optional()
     .describe("Jira issue key (defaults to upstream jira.issue)"),
-  body: configString({ "x-editor-types": ["raw"] })
+  body: configString({
+    "x-editor-types": ["raw"],
+    "x-help": {
+      summary: "The comment text. {{ }} templates are allowed.",
+      example: "Still failing: {{ trigger.payload.healthyChecks }} of {{ trigger.payload.totalChecks }} checks healthy.",
+    },
+  })
     .min(1)
+    .max(32_767)
     .describe("Comment body"),
 });
 
@@ -180,49 +305,89 @@ const jiraAddCommentConfigSchema = z.object({
  * a structured query (project / status / summary contains) and/or a raw
  * JQL string; the action ANDs them and queries Jira's search endpoint.
  */
-const jiraSearchIssuesConfigSchema = z
+export const jiraSearchIssuesConfigSchema = z
   .object({
     connectionId: configString({
       "x-options-resolver": JIRA_RESOLVERS.CONNECTION_OPTIONS,
-    }).describe("Jira connection"),
+      "x-help": JIRA_CONNECTION_HELP,
+    })
+      .min(1)
+      .max(128)
+      .describe("Jira connection"),
     projectKey: configString({
       "x-options-resolver": JIRA_RESOLVERS.PROJECT_OPTIONS,
       "x-depends-on": ["connectionId"],
     })
+      .max(255)
       .optional()
       .describe("Restrict to a project"),
-    status: configString({ "x-editor-types": ["raw"] })
+    status: configString({
+      "x-editor-types": ["raw"],
+      "x-help": {
+        summary: "Only issues in this exact status.",
+        details:
+          "Status names differ between projects and workflows. To find any unfinished issue, use the status category instead.",
+        example: "In Progress",
+      },
+    })
+      .max(255)
       .optional()
       .describe('Match an exact status name (e.g. "Open")'),
-    statusCategory: z
-      .enum(["new", "indeterminate", "done"])
+    statusCategory: field
+      .enum(JIRA_STATUS_CATEGORIES, {
+        labels: JIRA_STATUS_CATEGORY_LABELS,
+        help: {
+          summary: "Only issues in one of Jira's three status groups.",
+          details:
+            "Works across every workflow, unlike a status name. To find open tickets, search new and indeterminate separately or use JQL such as statusCategory != Done.",
+          example: "indeterminate",
+        },
+      })
       .optional()
       .describe(
         "Match a status category: new = To Do, indeterminate = In Progress, done = Done",
       ),
-    labels: configString({ "x-editor-types": ["raw"] })
+    labels: configString({
+      "x-editor-types": ["raw"],
+      "x-help": {
+        summary: "Only issues that carry every one of these labels.",
+        details:
+          "The reliable way to find the ticket for one system: add the same label when you create the issue. A label whose template renders empty stops the search instead of widening it.",
+        example: "checkstack-sys-{{ trigger.payload.systemId }}",
+      },
+    })
+      .max(1024)
       .optional()
       .describe(
         "Match issues carrying ALL of these labels. Space- or comma-separated; the most reliable way to find the ticket for a specific system (tag it with a stable label on create, e.g. checkstack-sys-<systemId>).",
       ),
     summaryContains: configString({ "x-editor-types": ["raw"] })
+      .max(1024)
       .optional()
       .describe(
         "Match issues whose summary contains this text. Jira's text match is fuzzy/word-stemmed, so this OVER-matches unrelated tickets — prefer `labels` to correlate to a specific entity.",
       ),
-    jql: configString({ "x-editor-types": ["raw"] })
+    jql: configString({
+      "x-editor-types": ["raw"],
+      "x-help": {
+        summary: "A Jira query for anything the fields above cannot express.",
+        details:
+          "It is combined with the other filters using AND. Quote values that contain spaces or come from a template.",
+        example: 'project = OPS AND statusCategory != Done AND labels = "checkstack"',
+      },
+    })
+      .max(8192)
       .optional()
       .describe("Raw JQL, ANDed with the structured filters above"),
   })
   .superRefine((data, ctx) => {
-    const hasStructured =
-      [
-        data.projectKey,
-        data.status,
-        data.statusCategory,
-        data.labels,
-        data.summaryContains,
-      ].some((v) => typeof v === "string" && v.trim().length > 0);
+    const hasStructured = [
+      data.projectKey,
+      data.status,
+      data.statusCategory,
+      data.labels,
+      data.summaryContains,
+    ].some((v) => typeof v === "string" && v.trim().length > 0);
     const hasJql = typeof data.jql === "string" && data.jql.trim().length > 0;
     if (!hasStructured && !hasJql) {
       ctx.addIssue({
@@ -238,23 +403,18 @@ const jiraSearchIssuesConfigSchema = z
 
 /**
  * Resolve a Jira issue key from explicit config or fall back to the
- * most recent upstream `jira.issue` artifact in the run scope.
+ * most recent upstream `jira.issue` artifact in the run scope (validated
+ * against the artifact type's schema; a malformed one counts as absent).
  */
 function resolveIssueKey(
   configKey: string | undefined,
-  consumed: Record<string, unknown>,
+  consumedArtifacts: Record<string, unknown>,
 ): string | undefined {
   if (configKey && configKey.trim().length > 0) return configKey;
-  const jiraIssue = consumed["issue"];
-  if (
-    jiraIssue &&
-    typeof jiraIssue === "object" &&
-    "issueKey" in jiraIssue &&
-    typeof (jiraIssue as { issueKey: unknown }).issueKey === "string"
-  ) {
-    return (jiraIssue as { issueKey: string }).issueKey;
-  }
-  return;
+  return readConsumedArtifact({
+    consumedArtifacts,
+    type: jiraIssueArtifactType,
+  })?.issueKey;
 }
 
 async function loadJiraClient(
@@ -262,19 +422,116 @@ async function loadJiraClient(
   connectionStore: ConnectionStore,
   logger: Logger,
 ) {
-  const connection = await connectionStore.getConnectionWithCredentials(
+  const connection = await connectionStore.getConnectionForProvider({
+    provider: jiraProvider,
     connectionId,
-  );
+  });
   if (!connection) {
     return { error: `Jira connection not found: ${connectionId}` as const };
   }
-  const config = connection.config as JiraConnectionConfig;
+  const { config } = connection;
   return { client: createJiraClientFromConfig(config, logger), config };
 }
 
+/**
+ * Names of the search filters that were configured but rendered to an empty
+ * string. A broadened search could match unrelated issues, so both `execute`
+ * and `dryRun` refuse it.
+ */
+function findEmptySearchFilter(
+  config: z.infer<typeof jiraSearchIssuesConfigSchema>,
+): string | undefined {
+  const entry = (
+    [
+      ["projectKey", config.projectKey],
+      ["status", config.status],
+      ["statusCategory", config.statusCategory],
+      ["labels", config.labels],
+      ["summaryContains", config.summaryContains],
+      ["jql", config.jql],
+    ] as const
+  ).find(([, value]) => typeof value === "string" && value.trim().length === 0);
+  return entry?.[0];
+}
+
+function emptySearchFilterMessage(name: string): string {
+  return `Search filter "${name}" rendered to an empty value. Refusing to run a broadened search that could match unrelated issues. Check the template (e.g. the referenced trigger field may be missing).`;
+}
+
+/**
+ * The non-secret fields of a REDACTED Jira connection the dry run reads,
+ * derived from the connection schema (secrets are stripped from the preview).
+ */
+const JiraConnectionPreviewSchema = z.object({
+  baseUrl: JiraConnectionConfigSchema.shape.baseUrl.optional(),
+  authMode: JiraConnectionConfigSchema.shape.authMode,
+});
+
+/**
+ * Dry-run connection check. Reads the REDACTED connection (no credential
+ * resolution, no network): it must exist, belong to the Jira provider and carry
+ * a base URL. Returns the non-secret bits the request builders need.
+ */
+async function loadDryRunConnection({
+  connectionId,
+  connectionStore,
+}: {
+  connectionId: string;
+  connectionStore: ConnectionStore;
+}): Promise<
+  | { name: string; baseUrl: string; authMode: JiraAuthMode }
+  | { problem: string }
+> {
+  const connection = await connectionStore.getConnection(connectionId);
+  if (!connection) {
+    return { problem: `Jira connection not found: ${connectionId}` };
+  }
+  if (connection.providerId !== JIRA_PROVIDER_QUALIFIED_ID) {
+    return {
+      problem: `Connection "${connection.name}" is not a Jira connection (provider ${connection.providerId}).`,
+    };
+  }
+  const preview = JiraConnectionPreviewSchema.safeParse(
+    connection.configPreview,
+  );
+  if (!preview.success || !preview.data.baseUrl) {
+    return {
+      problem: `Jira connection "${connection.name}" has no base URL configured.`,
+    };
+  }
+  return {
+    name: connection.name,
+    baseUrl: preview.data.baseUrl,
+    authMode: preview.data.authMode,
+  };
+}
+
+/** The request as a dry run shows it: credentials never leave the store. */
+function describeJiraRequest({
+  plan,
+}: {
+  plan: JiraRequestPlan;
+}): Record<string, unknown> {
+  return {
+    method: plan.method,
+    url: plan.url,
+    headers: redactHeaders({
+      headers: {
+        Authorization: "<connection credentials>",
+        "Content-Type": "application/json",
+        Accept: "application/json",
+      },
+    }),
+    body: plan.body,
+  };
+}
+
+const MISSING_ISSUE_KEY =
+  "No issueKey provided and no upstream jira.issue artifact in scope";
+
 // ─── Actions ───────────────────────────────────────────────────────────
 
-export function createJiraActions(): ActionDefinition<unknown, unknown>[] {
+export function createJiraActions(): DefinedAction[] {
   // Each action resolves the connection store lazily inside `execute`
   // via `getService(connectionStoreRef)`. Doing it at execute time
   // (rather than baking it in at registration time) lets this plugin's
@@ -282,22 +539,54 @@ export function createJiraActions(): ActionDefinition<unknown, unknown>[] {
   // integration-backend registers that service inside its own `init()`,
   // so the topological sort can't statically order this plugin's init
   // after that.
-  const createIssueAction: ActionDefinition<
-    z.infer<typeof jiraCreateIssueConfigSchema>,
-    z.infer<typeof jiraIssueDataSchema>
-  > = {
+  const createIssueAction = defineAction({
     id: "create_issue",
-    displayName: "Create Jira Issue",
+    label: "Create Jira issue",
     description: "Create a new issue in a Jira project",
     category: "Jira",
     icon: "Ticket",
     connectionProviderId: JIRA_PROVIDER_QUALIFIED_ID,
-    requiredAccessRules: [qualifyAccessRuleId(pluginMetadata, jiraAccess.createIssue)],
+    requiredAccessRules: [
+      jiraAccess.createIssue
+    ],
     config: new Versioned({
       version: 1,
       schema: jiraCreateIssueConfigSchema,
     }),
-    produces: "issue",
+    produces: jiraIssueArtifactType,
+    // No network: the live-field coercion of fieldMappings needs Jira, so the
+    // mappings are listed raw and checked when the step runs for real.
+    dryRun: async ({ config, getService }) => {
+      const connectionStore = await getService(connectionStoreRef);
+      const connection = await loadDryRunConnection({
+        connectionId: config.connectionId,
+        connectionStore,
+      });
+      if ("problem" in connection) {
+        return dryRunProblems({ problems: [connection.problem] });
+      }
+      const plan = buildCreateIssueRequest({
+        authMode: connection.authMode,
+        baseUrl: connection.baseUrl,
+        projectKey: config.projectKey,
+        issueTypeId: config.issueTypeId,
+        summary: config.summary,
+        description: config.description,
+        priorityId: config.priorityId,
+      });
+      const mappings = config.fieldMappings ?? [];
+      return dryRunPlan({
+        summary:
+          `Would create a Jira issue "${config.summary}" in project ${config.projectKey} via connection "${connection.name}". Nothing was sent.` +
+          (mappings.length > 0
+            ? ` ${mappings.length} additional field mapping(s) are validated against Jira's live fields only when the step runs for real.`
+            : ""),
+        payload: {
+          ...describeJiraRequest({ plan }),
+          unresolvedFieldMappings: mappings,
+        },
+      });
+    },
     execute: async ({ config, logger, getService }) => {
       const connectionStore = await getService(connectionStoreRef);
       const loaded = await loadJiraClient(
@@ -322,7 +611,10 @@ export function createJiraActions(): ActionDefinition<unknown, unknown>[] {
             config.projectKey,
             config.issueTypeId,
           );
-          const coerced = buildAdditionalFields({ mappings, fields: fieldMeta });
+          const coerced = buildAdditionalFields({
+            mappings,
+            fields: fieldMeta,
+          });
           if (coerced.errors.length > 0) {
             return {
               success: false,
@@ -372,32 +664,57 @@ export function createJiraActions(): ActionDefinition<unknown, unknown>[] {
         };
       }
     },
-  };
+  });
 
-  const transitionIssueAction: ActionDefinition<
-    z.infer<typeof jiraTransitionIssueConfigSchema>,
-    z.infer<typeof jiraIssueDataSchema>
-  > = {
+  const transitionIssueAction = defineAction({
     id: "transition_issue",
-    displayName: "Transition Jira Issue",
+    label: "Transition Jira issue",
     description: "Apply a workflow transition to an existing Jira issue",
     category: "Jira",
     icon: "ArrowRightLeft",
     connectionProviderId: JIRA_PROVIDER_QUALIFIED_ID,
-    requiredAccessRules: [qualifyAccessRuleId(pluginMetadata, jiraAccess.transitionIssue)],
+    requiredAccessRules: [
+      jiraAccess.transitionIssue
+    ],
     config: new Versioned({
       version: 1,
       schema: jiraTransitionIssueConfigSchema,
     }),
-    consumes: ["issue"],
-    produces: "issue",
+    consumes: [jiraIssueArtifactType],
+    produces: jiraIssueArtifactType,
+    // No network: whether the transition is available on the issue is only
+    // known to Jira, so that check happens when the step runs for real.
+    dryRun: async ({ config, consumedArtifacts, getService }) => {
+      const problems: string[] = [];
+      const issueKey = resolveIssueKey(config.issueKey, consumedArtifacts);
+      if (!issueKey) problems.push(MISSING_ISSUE_KEY);
+      const connectionStore = await getService(connectionStoreRef);
+      const connection = await loadDryRunConnection({
+        connectionId: config.connectionId,
+        connectionStore,
+      });
+      if ("problem" in connection) problems.push(connection.problem);
+      if (problems.length > 0 || !issueKey || "problem" in connection) {
+        return dryRunProblems({ problems });
+      }
+      const plan = buildTransitionRequest({
+        authMode: connection.authMode,
+        baseUrl: connection.baseUrl,
+        issueKey,
+        transitionId: config.transitionId,
+        comment: config.comment,
+      });
+      return dryRunPlan({
+        summary: `Would apply transition ${config.transitionId} to ${issueKey} via connection "${connection.name}". Nothing was sent; whether the transition is available is checked when the step runs for real.`,
+        payload: describeJiraRequest({ plan }),
+      });
+    },
     execute: async ({ config, consumedArtifacts, logger, getService }) => {
       const issueKey = resolveIssueKey(config.issueKey, consumedArtifacts);
       if (!issueKey) {
         return {
           success: false,
-          error:
-            "No issueKey provided and no upstream jira.issue artifact in scope",
+          error: MISSING_ISSUE_KEY,
         };
       }
       const connectionStore = await getService(connectionStoreRef);
@@ -442,31 +759,53 @@ export function createJiraActions(): ActionDefinition<unknown, unknown>[] {
         };
       }
     },
-  };
+  });
 
-  const addCommentAction: ActionDefinition<
-    z.infer<typeof jiraAddCommentConfigSchema>,
-    { commentId: string; issueKey: string }
-  > = {
+  const addCommentAction = defineAction({
     id: "add_comment",
-    displayName: "Add Jira Comment",
+    label: "Add Jira comment",
     description: "Post a comment on an existing Jira issue",
     category: "Jira",
     icon: "MessageSquare",
     connectionProviderId: JIRA_PROVIDER_QUALIFIED_ID,
-    requiredAccessRules: [qualifyAccessRuleId(pluginMetadata, jiraAccess.addComment)],
+    requiredAccessRules: [
+      jiraAccess.addComment
+    ],
     config: new Versioned({
       version: 1,
       schema: jiraAddCommentConfigSchema,
     }),
-    consumes: ["issue"],
+    consumes: [jiraIssueArtifactType],
+    dryRun: async ({ config, consumedArtifacts, getService }) => {
+      const problems: string[] = [];
+      const issueKey = resolveIssueKey(config.issueKey, consumedArtifacts);
+      if (!issueKey) problems.push(MISSING_ISSUE_KEY);
+      const connectionStore = await getService(connectionStoreRef);
+      const connection = await loadDryRunConnection({
+        connectionId: config.connectionId,
+        connectionStore,
+      });
+      if ("problem" in connection) problems.push(connection.problem);
+      if (problems.length > 0 || !issueKey || "problem" in connection) {
+        return dryRunProblems({ problems });
+      }
+      const plan = buildCommentRequest({
+        authMode: connection.authMode,
+        baseUrl: connection.baseUrl,
+        issueKey,
+        body: config.body,
+      });
+      return dryRunPlan({
+        summary: `Would post a comment on ${issueKey} via connection "${connection.name}". Nothing was sent.`,
+        payload: describeJiraRequest({ plan }),
+      });
+    },
     execute: async ({ config, consumedArtifacts, logger, getService }) => {
       const issueKey = resolveIssueKey(config.issueKey, consumedArtifacts);
       if (!issueKey) {
         return {
           success: false,
-          error:
-            "No issueKey provided and no upstream jira.issue artifact in scope",
+          error: MISSING_ISSUE_KEY,
         };
       }
       const connectionStore = await getService(connectionStoreRef);
@@ -482,11 +821,9 @@ export function createJiraActions(): ActionDefinition<unknown, unknown>[] {
       try {
         const result = await client.addComment(issueKey, config.body);
         logger.info(`Posted Jira comment ${result.id} on ${issueKey}`);
-        return {
-          success: true,
-          externalId: result.id,
-          artifact: { commentId: result.id, issueKey },
-        };
+        // No `produces`: the comment id travels as `externalId` (the engine
+        // discards an artifact from an action that declares none).
+        return { success: true, externalId: result.id };
       } catch (error) {
         const message = extractErrorMessage(error, "Unknown error");
         return {
@@ -495,25 +832,58 @@ export function createJiraActions(): ActionDefinition<unknown, unknown>[] {
         };
       }
     },
-  };
+  });
 
-  const searchIssuesAction: ActionDefinition<
-    z.infer<typeof jiraSearchIssuesConfigSchema>,
-    z.infer<typeof jiraIssueSearchDataSchema>
-  > = {
+  const searchIssuesAction = defineAction({
     id: "search_issues",
-    displayName: "Search Jira Issues",
+    label: "Search Jira issues",
     description:
       "Read-only lookup for matching Jira issues (e.g. check for an existing open ticket before creating one)",
     category: "Jira",
     icon: "Search",
     connectionProviderId: JIRA_PROVIDER_QUALIFIED_ID,
-    requiredAccessRules: [qualifyAccessRuleId(pluginMetadata, jiraAccess.searchIssues)],
+    requiredAccessRules: [
+      jiraAccess.searchIssues
+    ],
     config: new Versioned({
       version: 1,
       schema: jiraSearchIssuesConfigSchema,
     }),
-    produces: "issue_search",
+    produces: jiraIssueSearchArtifactType,
+    // Searching is read-only but still a call to Jira, which a dry run never
+    // makes: it shows the JQL and request instead of the matches.
+    dryRun: async ({ config, getService }) => {
+      const problems: string[] = [];
+      const emptyFilter = findEmptySearchFilter(config);
+      if (emptyFilter) problems.push(emptySearchFilterMessage(emptyFilter));
+      const connectionStore = await getService(connectionStoreRef);
+      const connection = await loadDryRunConnection({
+        connectionId: config.connectionId,
+        connectionStore,
+      });
+      if ("problem" in connection) problems.push(connection.problem);
+      if (problems.length > 0 || "problem" in connection) {
+        return dryRunProblems({ problems });
+      }
+      const jql = buildSearchJql({
+        jql: config.jql,
+        projectKey: config.projectKey,
+        status: config.status,
+        statusCategory: config.statusCategory,
+        labels: config.labels,
+        summaryContains: config.summaryContains,
+      });
+      const plan = buildSearchRequest({
+        authMode: connection.authMode,
+        baseUrl: connection.baseUrl,
+        jql,
+        maxResults: DEFAULT_SEARCH_MAX_RESULTS,
+      });
+      return dryRunPlan({
+        summary: `Would search Jira with JQL: ${jql}. Nothing was sent, so no matches are shown.`,
+        payload: { jql, ...describeJiraRequest({ plan }) },
+      });
+    },
     execute: async ({ config, logger, getService }) => {
       const connectionStore = await getService(connectionStoreRef);
       const loaded = await loadJiraClient(
@@ -530,23 +900,9 @@ export function createJiraActions(): ActionDefinition<unknown, unknown>[] {
       // when `systemName` is absent) would otherwise be silently dropped,
       // collapsing the search to "every ticket in the project" and acting on an
       // arbitrary unrelated issue. Fail loudly instead of broadening the search.
-      const emptyFilter = (
-        [
-          ["projectKey", config.projectKey],
-          ["status", config.status],
-          ["statusCategory", config.statusCategory],
-          ["labels", config.labels],
-          ["summaryContains", config.summaryContains],
-          ["jql", config.jql],
-        ] as const
-      ).find(
-        ([, value]) => typeof value === "string" && value.trim().length === 0,
-      );
+      const emptyFilter = findEmptySearchFilter(config);
       if (emptyFilter) {
-        return {
-          success: false,
-          error: `Search filter "${emptyFilter[0]}" rendered to an empty value. Refusing to run a broadened search that could match unrelated issues. Check the template (e.g. the referenced trigger field may be missing).`,
-        };
+        return { success: false, error: emptySearchFilterMessage(emptyFilter) };
       }
       try {
         const result = await client.searchIssues({
@@ -588,13 +944,12 @@ export function createJiraActions(): ActionDefinition<unknown, unknown>[] {
         };
       }
     },
-  };
+  });
 
   return [
-    createIssueAction as ActionDefinition<unknown, unknown>,
-    transitionIssueAction as ActionDefinition<unknown, unknown>,
-    addCommentAction as ActionDefinition<unknown, unknown>,
-    searchIssuesAction as ActionDefinition<unknown, unknown>,
+    createIssueAction,
+    transitionIssueAction,
+    addCommentAction,
+    searchIssuesAction,
   ];
 }
-

@@ -2,7 +2,7 @@ import React, { useId, useMemo, useState } from "react";
 import { useNavigate } from "react-router";
 import { FileJson, LayoutTemplate } from "lucide-react";
 import { accessApiRef, useApi, usePluginClient } from "@checkstack/frontend-api";
-import { resolveRoute } from "@checkstack/common";
+import { countLabel, resolveRoute } from "@checkstack/common";
 import { SelectField } from "./option-fields";
 import {
   catalogAccess,
@@ -12,6 +12,7 @@ import {
 import {
   DashboardVisibilitySchema,
   DashboardsApi,
+  type Panel,
   dashboardsAccess,
   dashboardsRoutes,
   type DashboardVisibility,
@@ -39,9 +40,6 @@ import {
   SelectValue,
   Textarea,
   cn,
-  toastError,
-  toastSuccess,
-  useToast,
 } from "@checkstack/ui";
 import { useDataSources } from "../hooks/registries";
 import { DASHBOARD_TEMPLATES, instantiateTemplate } from "../lib/templates";
@@ -60,6 +58,13 @@ interface CreateDashboardDialogProps {
   systems: System[];
   /** Pre-select (and lock) the system, e.g. from a system page. */
   fixedSystemId?: string;
+  /**
+   * Create the dashboard WITH these panels instead of a template / import
+   * (e.g. "Save to dashboard" on the ad-hoc query page). Hides "Start from".
+   */
+  seedPanels?: Panel[];
+  /** Pre-select (not lock) the system. */
+  initialSystemId?: string;
 }
 
 export const CreateDashboardDialog: React.FC<CreateDashboardDialogProps> = ({
@@ -67,10 +72,11 @@ export const CreateDashboardDialog: React.FC<CreateDashboardDialogProps> = ({
   onOpenChange,
   systems,
   fixedSystemId,
+  seedPanels,
+  initialSystemId,
 }) => {
   const client = usePluginClient(DashboardsApi);
   const accessApi = useApi(accessApiRef);
-  const toast = useToast();
   const navigate = useNavigate();
   const ids = useId();
   const dataSources = useDataSources();
@@ -85,7 +91,9 @@ export const CreateDashboardDialog: React.FC<CreateDashboardDialogProps> = ({
     keepIds: fixedSystemId ? [fixedSystemId] : undefined,
   });
 
-  const [systemId, setSystemId] = useState(fixedSystemId ?? "");
+  const [systemId, setSystemId] = useState(
+    fixedSystemId ?? initialSystemId ?? "",
+  );
   const isGlobal = systemId === GLOBAL_DASHBOARD;
   const [visibility, setVisibility] = useState<DashboardVisibility>("authenticated");
   const [title, setTitle] = useState("");
@@ -101,7 +109,7 @@ export const CreateDashboardDialog: React.FC<CreateDashboardDialogProps> = ({
   const effectiveTitle = title.trim() || (importResult?.ok ? importResult.value.title : "");
 
   const reset = () => {
-    setSystemId(fixedSystemId ?? "");
+    setSystemId(fixedSystemId ?? initialSystemId ?? "");
     setVisibility("authenticated");
     setTitle("");
     setTeamId(null);
@@ -111,8 +119,8 @@ export const CreateDashboardDialog: React.FC<CreateDashboardDialogProps> = ({
   };
 
   const createMutation = client.createDashboard.useMutation({
+    toast: { ok: (dashboard) => `Created "${dashboard.title}"`, fail: "Failed to create dashboard" },
     onSuccess: (dashboard) => {
-      toastSuccess(toast, `Created "${dashboard.title}"`);
       onOpenChange(false);
       reset();
       navigate(
@@ -125,19 +133,30 @@ export const CreateDashboardDialog: React.FC<CreateDashboardDialogProps> = ({
         setTeamError(inline);
         return;
       }
-      toastError(toast, "Failed to create dashboard", error);
     },
   });
 
   const canSubmit =
     systemId !== "" &&
     effectiveTitle !== "" &&
-    (source.kind === "template" || importResult?.ok === true) &&
+    (seedPanels !== undefined ||
+      source.kind === "template" ||
+      importResult?.ok === true) &&
     !createMutation.isPending;
 
   const submit = () => {
     if (!canSubmit) return;
     const installed = new Set(dataSources.keys());
+    if (seedPanels) {
+      createMutation.mutate({
+        systemId: isGlobal ? undefined : systemId,
+        visibility,
+        title: effectiveTitle,
+        panels: seedPanels,
+        teamId: teamId ?? undefined,
+      });
+      return;
+    }
     if (source.kind === "import" && importResult?.ok) {
       const doc = importResult.value;
       createMutation.mutate({
@@ -238,7 +257,9 @@ export const CreateDashboardDialog: React.FC<CreateDashboardDialogProps> = ({
               setTeamId(id);
               setTeamError(null);
             }}
-            allowGlobal={allowGlobal}
+            // A dashboard for a system follows the creator's team role on that
+            // system, so naming an owning team is optional then.
+            allowGlobal={allowGlobal || (!!systemId && !isGlobal)}
             error={teamError}
             parentResourceType={catalogResourceTypes.system}
             parentResourceIds={systemId && !isGlobal ? [systemId] : []}
@@ -255,6 +276,7 @@ export const CreateDashboardDialog: React.FC<CreateDashboardDialogProps> = ({
             onChange={(next) => setVisibility(DashboardVisibilitySchema.parse(next))}
           />
 
+          {!seedPanels && (
           <div className="grid gap-2">
             <Label>Start from</Label>
             <div className="grid gap-2 sm:grid-cols-3">
@@ -301,7 +323,9 @@ export const CreateDashboardDialog: React.FC<CreateDashboardDialogProps> = ({
             </div>
           </div>
 
-          {source.kind === "import" && (
+          )}
+
+          {!seedPanels && source.kind === "import" && (
             <div className="grid gap-2">
               <Textarea
                 rows={8}
@@ -315,7 +339,7 @@ export const CreateDashboardDialog: React.FC<CreateDashboardDialogProps> = ({
               )}
               {importResult?.ok && (
                 <p className="text-xs text-muted-foreground">
-                  {importResult.value.panels.length} panels ready to import.
+                  {countLabel({ count: importResult.value.panels.length, singular: "panel" })} ready to import.
                 </p>
               )}
             </div>

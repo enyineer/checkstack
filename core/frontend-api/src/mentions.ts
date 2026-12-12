@@ -106,18 +106,8 @@ function registry(): Map<string, MentionProvider> {
   return created;
 }
 
-/**
- * Register a provider for one record type.
- *
- * Last registration wins, so a plugin reloaded at runtime replaces its own
- * provider rather than accumulating duplicates.
- */
-export function registerMentionProvider(provider: MentionProvider): void {
-  registry().set(provider.type, provider);
-}
-
 /** Every registered provider, ordered by display name for a stable UI. */
-export function listMentionProviders(): MentionProvider[] {
+function listMentionProviders(): MentionProvider[] {
   return [...registry().values()].toSorted((a, b) =>
     a.displayName.localeCompare(b.displayName),
   );

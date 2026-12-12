@@ -1,34 +1,17 @@
 import { describe, expect, it } from "bun:test";
-import { systemHealthCollapseKey } from "./notifications";
+import { healthProblemCollapseKey } from "./notifications";
 
 /**
- * The collapse-key builder is variadic: per-env notifications append the
- * `environmentId` to scope the collapse identity, so two failing environments
- * of one system generate two independent cards instead of merging into one.
- * The bare `systemHealthCollapseKey(systemId)` form is used by the rollup
- * transition, preserving the pre-existing single-card identity.
+ * Every message of one health-check problem (opened, escalated, flapping,
+ * recovered) shares one collapse key, so it merges into one card and one
+ * external-channel thread.
  */
-describe("systemHealthCollapseKey", () => {
-  it("scopes a bare rollup to `<plugin>.system-health.<systemId>`", () => {
-    expect(systemHealthCollapseKey("sys-1")).toBe("healthcheck.system-health.sys-1");
+describe("healthProblemCollapseKey", () => {
+  it("scopes a problem to `<plugin>.check-problem.<problemId>`", () => {
+    expect(healthProblemCollapseKey("p-1")).toBe("healthcheck.check-problem.p-1");
   });
 
-  it("appends the environmentId to disambiguate per-env cards", () => {
-    expect(systemHealthCollapseKey("sys-1", "prod")).toBe(
-      "healthcheck.system-health.sys-1.prod",
-    );
-    expect(systemHealthCollapseKey("sys-1", "staging")).toBe(
-      "healthcheck.system-health.sys-1.staging",
-    );
-  });
-
-  it("produces distinct keys per env (two envs of one system => two cards)", () => {
-    const prodKey = systemHealthCollapseKey("sys-1", "prod");
-    const stagingKey = systemHealthCollapseKey("sys-1", "staging");
-    const rollupKey = systemHealthCollapseKey("sys-1");
-    expect(prodKey).not.toBe(stagingKey);
-    // The rollup key is a strict prefix of the per-env keys so a system-scoped
-    // group cannot accidentally swallow an env-scoped card.
-    expect(prodKey.startsWith(rollupKey + ".")).toBe(true);
+  it("produces distinct keys per problem", () => {
+    expect(healthProblemCollapseKey("p-1")).not.toBe(healthProblemCollapseKey("p-2"));
   });
 });

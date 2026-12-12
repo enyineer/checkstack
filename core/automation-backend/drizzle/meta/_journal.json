@@ -85,6 +85,62 @@
       "when": 1780527890760,
       "tag": "0011_chilly_stryfe",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1796684845728,
+      "tag": "0012_black_madrox",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1796738572033,
+      "tag": "0013_curly_ultragirl",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1796937046114,
+      "tag": "0014_legal_darwin",
+      "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1796940620576,
+      "tag": "0015_closed_william_stryker",
+      "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1796940928995,
+      "tag": "0016_worried_gideon",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1796941361903,
+      "tag": "0017_cleared_windows_artifact_type",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1796944603703,
+      "tag": "0018_bored_black_queen",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1796992785245,
+      "tag": "0019_rewrite_trigger_event_id_alias",
+      "breakpoints": true
     }
   ]
 }

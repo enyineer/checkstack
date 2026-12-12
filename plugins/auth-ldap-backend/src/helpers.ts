@@ -66,4 +66,9 @@ export const TOO_MANY_ATTEMPTS_MESSAGE =
 export const ldapLoginBodySchema = z.object({
   username: z.string().min(1).max(512),
   password: z.string().min(1).max(4096),
+  /**
+   * Link intent from "Connect" (Settings > Profile > Sign-in methods): link
+   * this directory account to the signed-in user instead of signing in.
+   */
+  linkIntent: z.string().min(1).max(200).optional(),
 });

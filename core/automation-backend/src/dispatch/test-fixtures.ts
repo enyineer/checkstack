@@ -4,11 +4,12 @@
  * Provides minimal implementations of `RunStore`, `ArtifactStore`, and
  * registries so engine tests can run without a real database or queue.
  */
+import { defineAction, defineArtifactType, type DefinedActionOf } from "../action-types";
 import { z } from "zod";
 import { Versioned } from "@checkstack/backend-api";
 import type { RpcClient } from "@checkstack/backend-api";
 import { createDefaultFilterRegistry } from "@checkstack/template-engine";
-import type { ActionDefinition } from "../action-types";
+
 import { createActionRegistry, type ActionRegistry } from "../action-registry";
 import {
   createArtifactTypeRegistry,
@@ -91,12 +92,17 @@ export function createInMemoryRunStore(opts?: {
         triggerEventId: input.triggerEventId,
         triggerPayload: input.triggerPayload,
         contextKey: input.contextKey,
+        subject: input.subject ?? { systems: [] },
         status: "running",
         errorMessage: null,
         startedAt: new Date(),
         finishedAt: null,
       });
       return id;
+    },
+    async updateRunSubject(runId, subject) {
+      const r = runs.get(runId);
+      if (r) r.subject = subject;
     },
     async updateRunStatus(runId, status, errorMessage) {
       const r = runs.get(runId);
@@ -300,46 +306,26 @@ export function createInMemoryArtifactStore(): {
         artifactType: input.artifactType,
         data: input.data,
         contextKey: input.contextKey,
+        key: input.key,
+        lifecycleEntity: input.lifecycleEntity,
         closedAt: null,
         createdAt: new Date(),
       };
       artifacts.push(artifact);
       return artifact;
     },
-    async find(input) {
-      const all = await this.findAll(input);
-      return all[0];
-    },
-    async findAll(input) {
-      return artifacts
-        .filter((a) => a.automationId === input.automationId)
-        .filter(
-          (a) =>
-            input.contextKey === undefined ||
-            input.contextKey === null ||
-            a.contextKey === input.contextKey,
-        )
-        .filter(
-          (a) => !input.artifactType || a.artifactType === input.artifactType,
-        )
-        .filter((a) => !input.actionId || a.actionId === input.actionId)
-        .filter((a) => !(input.onlyOpen ?? true) || a.closedAt === null)
-        .toSorted((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
-    },
     async findLatestByTypes(input) {
-      const onlyOpen = input.onlyOpen ?? true;
       const wanted = new Set(input.artifactTypes);
       const byType = new Map<string, PersistedArtifact>();
       const rows = artifacts
         .filter((a) => a.automationId === input.automationId)
         .filter((a) => wanted.has(a.artifactType))
-        .filter(
-          (a) =>
-            input.contextKey === undefined ||
-            input.contextKey === null ||
-            a.contextKey === input.contextKey,
+        .filter((a) =>
+          "contextKey" in input
+            ? a.contextKey === input.contextKey
+            : a.runId === input.runId,
         )
-        .filter((a) => !onlyOpen || a.closedAt === null)
+        .filter((a) => a.closedAt === null)
         .toSorted((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
       for (const row of rows) {
         if (!byType.has(row.artifactType)) byType.set(row.artifactType, row);
@@ -347,13 +333,12 @@ export function createInMemoryArtifactStore(): {
       return byType;
     },
     async findLatestPerAction(input) {
-      const onlyOpen = input.onlyOpen ?? true;
       const byAction = new Map<string, PersistedArtifact>();
       const rows = artifacts
         .filter((a) => a.automationId === input.automationId)
         .filter((a) => a.contextKey === input.contextKey)
         .filter((a) => a.actionId !== null)
-        .filter((a) => !onlyOpen || a.closedAt === null)
+        .filter((a) => a.closedAt === null)
         // Newest first; ties (same millisecond) resolved by insertion order.
         .map((a, index) => ({ a, index }))
         .toSorted(
@@ -365,9 +350,90 @@ export function createInMemoryArtifactStore(): {
       }
       return [...byAction.values()];
     },
-    async markClosed(artifactId) {
-      const a = artifacts.find((x) => x.id === artifactId);
-      if (a) a.closedAt = new Date();
+    async findLatest(input) {
+      const inState = (a: PersistedArtifact) =>
+        input.state === "any" ||
+        (input.state === "open" ? a.closedAt === null : a.closedAt !== null);
+      const inSource = (a: PersistedArtifact) => {
+        if (input.source.kind === "automation") {
+          return a.automationId === input.source.automationId;
+        }
+        const { scope } = input.source;
+        return scope.kind === "all"
+          ? !scope.except.includes(a.automationId)
+          : scope.ids.includes(a.automationId);
+      };
+      return artifacts
+        .map((a, index) => ({ a, index }))
+        .filter(({ a }) => a.artifactType === input.artifactType)
+        .filter(({ a }) => inSource(a) && inState(a))
+        .filter(
+          ({ a }) => input.keys === undefined || (a.key !== null && input.keys.includes(a.key)),
+        )
+        .toSorted(
+          (x, y) =>
+            y.a.createdAt.getTime() - x.a.createdAt.getTime() || y.index - x.index,
+        )[0]?.a;
+    },
+    async getById(artifactId) {
+      return artifacts.find((a) => a.id === artifactId);
+    },
+    async close({ artifactId, automationId }) {
+      const a = artifacts.find(
+        (x) => x.id === artifactId && x.automationId === automationId,
+      );
+      if (!a || a.closedAt !== null) return false;
+      a.closedAt = new Date();
+      return true;
+    },
+    async closeByLifecycleEntity({ markers, artifactTypes }) {
+      let closed = 0;
+      for (const a of artifacts) {
+        if (
+          a.closedAt === null &&
+          a.lifecycleEntity !== null &&
+          markers.includes(a.lifecycleEntity) &&
+          artifactTypes.includes(a.artifactType)
+        ) {
+          a.closedAt = new Date();
+          closed += 1;
+        }
+      }
+      return closed;
+    },
+    async backfillLifecycleEntity({ artifactType, entityKind, idField }) {
+      const out: Array<{ id: string; entityId: string }> = [];
+      for (const a of artifacts) {
+        const entityId = a.data[idField];
+        if (
+          a.artifactType === artifactType &&
+          a.lifecycleEntity === null &&
+          a.closedAt === null &&
+          typeof entityId === "string" &&
+          entityId.length > 0
+        ) {
+          a.lifecycleEntity = `${entityKind}:${entityId}`;
+          out.push({ id: a.id, entityId });
+        }
+      }
+      return out;
+    },
+    async openLifecycleEntityIds({ artifactType, entityKind }) {
+      const prefix = `${entityKind}:`;
+      const ids = new Set<string>();
+      for (const a of artifacts) {
+        if (
+          a.artifactType === artifactType &&
+          a.closedAt === null &&
+          a.lifecycleEntity?.startsWith(prefix)
+        ) {
+          ids.add(a.lifecycleEntity.slice(prefix.length));
+        }
+      }
+      return [...ids];
+    },
+    async list() {
+      throw new Error("list is not supported by the in-memory artifact store");
     },
   };
 
@@ -711,7 +777,7 @@ export function makeDispatchDeps(opts?: {
   artifactTypes?: ArtifactTypeRegistry;
   triggers?: TriggerRegistry;
   /** Optional health-check client for sensing-layer enrichment tests. */
-  healthCheckClient?: DispatchDeps["healthCheckClient"];
+  healthStateProvider?: DispatchDeps["healthStateProvider"];
   /**
    * Optional kind-agnostic entity resolver for reactive `wait_until` wake
    * re-eval tests (resolves `state.<kind>.<id>` for non-health entity kinds).
@@ -762,7 +828,7 @@ export function makeDispatchDeps(opts?: {
     registries: {
       triggers: opts?.triggers ?? createTriggerRegistry(),
       actions: opts?.actions ?? createActionRegistry(),
-      artifactTypes: opts?.artifactTypes ?? createArtifactTypeRegistry(),
+      artifactTypes: opts?.artifactTypes ?? defaultTestArtifactTypes(),
     },
     runStore: runs.store,
     artifactStore: artifacts.store,
@@ -770,13 +836,13 @@ export function makeDispatchDeps(opts?: {
     dwellStore: dwells.store,
     windowStore: windows.store,
     queueManager: queue.manager,
-    healthCheckClient: opts?.healthCheckClient,
+    healthStateProvider: opts?.healthStateProvider,
     entityResolverFor: opts?.entityResolverFor,
     getService: async () => {
       throw new Error("getService not stubbed for this test");
     },
     rpcClientForApplication: async () =>
-      ({ forPlugin: () => ({}) as never }) as unknown as RpcClient,
+      ({ forPlugin: () => ({}) as never }) satisfies RpcClient,
   };
   if (opts?.withConcurrencyLock) {
     // A faithful keyed async mutex: a second caller for the same key awaits
@@ -803,6 +869,17 @@ export function makeDispatchDeps(opts?: {
 
 // ─── Shared fixtures ────────────────────────────────────────────────────
 
+/**
+ * The artifact-type registry tests get by default: the recording action's
+ * `test.recorded` type is registered, so a producing test action passes the
+ * engine's produced-artifact validation (an unregistered type fails the step).
+ */
+function defaultTestArtifactTypes(): ArtifactTypeRegistry {
+  const registry = createArtifactTypeRegistry();
+  registry.register(recordedArtifactType, testPlugin);
+  return registry;
+}
+
 export const testPlugin = { pluginId: "test" } as const;
 
 /**
@@ -814,8 +891,15 @@ export const testPlugin = { pluginId: "test" } as const;
  * MUST be given an `id` in the automation so the artifact is referenceable
  * as `artifacts.<id>.recorded.*`.
  */
+/** The artifact type the recording action produces (`test.recorded`). */
+export const recordedArtifactType = defineArtifactType({
+  id: "recorded",
+  label: "Recorded",
+  schema: z.object({ recorded: z.string() }),
+});
+
 export function makeRecordingAction(opts?: { produces?: boolean }): {
-  definition: ActionDefinition<{ value: string }, { recorded: string }>;
+  definition: DefinedActionOf<{ value: string }, { recorded: string }>;
   calls: Array<{ value: string; consumedArtifacts: Record<string, unknown> }>;
 } {
   const calls: Array<{
@@ -824,16 +908,16 @@ export function makeRecordingAction(opts?: { produces?: boolean }): {
   }> = [];
   const produces = opts?.produces ?? false;
   return {
-    definition: {
+    definition: defineAction({
       id: "record",
-      displayName: "Record",
+      label: "Record",
       config: new Versioned({
         version: 1,
-        schema: z.object({ value: z.string() }),
+        schema: z.object({ value: z.string().max(1000).describe("Value") }),
       }),
       // Local artifact id — the registry qualifies it to `test.recorded`
       // (pluginId `test`).
-      ...(produces ? { produces: "recorded" } : {}),
+      produces: produces ? recordedArtifactType : undefined,
       execute: async (ctx) => {
         calls.push({
           value: ctx.config.value,
@@ -844,7 +928,7 @@ export function makeRecordingAction(opts?: { produces?: boolean }): {
           artifact: { recorded: ctx.config.value },
         };
       },
-    },
+    }),
     calls,
   };
 }
@@ -852,17 +936,17 @@ export function makeRecordingAction(opts?: { produces?: boolean }): {
 /**
  * A failing action — always returns success: false.
  */
-export function makeFailingAction(): ActionDefinition<{ reason: string }> {
-  return {
+export function makeFailingAction(): DefinedActionOf<{ reason: string }, never> {
+  return defineAction({
     id: "fail",
-    displayName: "Fail",
+    label: "Fail",
     config: new Versioned({
       version: 1,
-      schema: z.object({ reason: z.string() }),
+      schema: z.object({ reason: z.string().max(1000).describe("Reason") }),
     }),
     execute: async (ctx) => ({
       success: false,
       error: ctx.config.reason,
     }),
-  };
+  });
 }

@@ -4,6 +4,21 @@
   "license": "Elastic-2.0",
   "type": "module",
   "main": "./src/index.ts",
+  "exports": {
+    ".": {
+      "import": "./src/index.ts",
+      "types": "./src/index.ts"
+    },
+    "./recording-proxy": {
+      "import": "./src/recording-proxy.ts",
+      "types": "./src/recording-proxy.ts"
+    },
+    "./dev-state": {
+      "import": "./src/dev-state.ts",
+      "types": "./src/dev-state.ts"
+    },
+    "./package.json": "./package.json"
+  },
   "scripts": {
     "typecheck": "tsgo -b",
     "lint": "bun run lint:code",
@@ -22,6 +37,8 @@
     "@orpc/openapi": "^1.14.4",
     "@orpc/server": "1.15.0",
     "@orpc/zod": "^1.14.4",
+    "@types/sanitize-html": "^2.16.1",
+    "@types/tdigest": "^0.1.5",
     "drizzle-orm": "^0.45.0",
     "hono": "^4.13.16",
     "marked": "^17.0.1",
@@ -34,8 +51,6 @@
     "@checkstack/tsconfig": "workspace:*",
     "@types/bun": "latest",
     "@types/pg": "^8.20.0",
-    "@types/sanitize-html": "^2.16.1",
-    "@types/tdigest": "^0.1.5",
     "pg": "^8.21.0"
   },
   "peerDependencies": {

@@ -16,8 +16,8 @@ import { createSlot } from "@checkstack/frontend-api";
  * @example
  * // In another plugin's frontend
  * extensions: [
- *   createSlotExtension(TraceCorrelationsSlot, {
- *     id: "my-plugin.trace-correlations",
+ *   ext.slot(TraceCorrelationsSlot, {
+ *     id: "trace-correlations",
  *     component: ({ traceId, startTs, endTs }) => (
  *       <MyCorrelatedRecords traceId={traceId} from={startTs} to={endTs} />
  *     ),

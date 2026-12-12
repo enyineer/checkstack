@@ -1,0 +1,20 @@
+/*
+ * Porcelain typefaces, self-hosted (SIL Open Font License 1.1): no
+ * third-party request, works air-gapped, no CSP change. Each weight file
+ * declares the latin and latin-ext subsets with `unicode-range` and
+ * `font-display: swap`, so the browser only downloads what a page uses.
+ *
+ * - Atkinson Hyperlegible Next: UI text (400 / 500 / 700; Atkinson has no
+ *   600, the preset maps `font-semibold` to 700).
+ * - Atkinson Hyperlegible Mono: identifiers, numbers, times and code,
+ *   Monaco included.
+ *
+ * The host preloads only the 400 and 700 latin faces (see the frontend
+ * `fontPreloadPlugin`).
+ */
+@import "@fontsource/atkinson-hyperlegible-next/400.css";
+@import "@fontsource/atkinson-hyperlegible-next/500.css";
+@import "@fontsource/atkinson-hyperlegible-next/700.css";
+@import "@fontsource/atkinson-hyperlegible-mono/400.css";
+@import "@fontsource/atkinson-hyperlegible-mono/500.css";
+@import "@fontsource/atkinson-hyperlegible-mono/700.css";

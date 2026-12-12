@@ -1,12 +1,12 @@
-import { StatusBadge, CopyableValue, Button, cn, formatDateTime } from "@checkstack/ui";
+import { StatusBadge, CopyableValue, Button, ResultValue, cn, formatDateTime } from "@checkstack/ui";
 import { ChevronRight, Tag, Wand2 } from "lucide-react";
 import { ExtensionSlot } from "@checkstack/frontend-api";
-import { LogEventDetailSlot, type LogEvent } from "@checkstack/logstream-common";
 import {
-  severityBandIcon,
-  severityBandLabel,
-  severityBandToTone,
-} from "../lib/severity-tone";
+  logSeverityToKind,
+  LogEventDetailSlot,
+  type LogEvent,
+} from "@checkstack/logstream-common";
+import { severityBandLabel } from "../lib/severity-tone";
 import { PatternTemplate } from "./PatternTemplate";
 
 export interface LogEventRowProps {
@@ -58,8 +58,7 @@ export function LogEventRow({
           aria-hidden
         />
         <StatusBadge
-          tone={severityBandToTone(event.band)}
-          icon={severityBandIcon(event.band)}
+          status={logSeverityToKind({ band: event.band })}
           label={severityBandLabel(event.band)}
           className="mt-px"
         />
@@ -89,7 +88,7 @@ export function LogEventRow({
 
           {canCreatePattern && onCreatePattern && (
             <Button
-              variant="outline"
+              variant="secondary"
               size="sm"
               onClick={(e) => {
                 e.stopPropagation();
@@ -117,7 +116,7 @@ export function LogEventRow({
                 <button
                   type="button"
                   onClick={() => onFilterPattern(event.patternId!)}
-                  className="inline-flex items-center gap-1 rounded-full border bg-card px-2 py-0.5 text-xs text-primary transition-colors hover:bg-surface-inset"
+                  className="inline-flex items-center gap-1 rounded-md border border-border bg-card px-2 py-0.5 text-xs text-link transition-colors hover:bg-hover"
                 >
                   <Tag className="size-3" aria-hidden />
                   Filter to pattern
@@ -152,9 +151,7 @@ export function LogEventRow({
               <span className="text-xs font-medium text-muted-foreground">
                 Attributes
               </span>
-              <pre className="max-h-64 overflow-auto rounded-md bg-surface-inset p-2 font-mono text-xs text-foreground">
-                {JSON.stringify(event.attributes, null, 2)}
-              </pre>
+              <ResultValue value={event.attributes} label="Attributes" hideLabel />
             </div>
           )}
 

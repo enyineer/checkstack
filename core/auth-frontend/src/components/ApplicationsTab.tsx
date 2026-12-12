@@ -16,18 +16,21 @@ import {
   LoadingSpinner,
   Alert,
   AlertDescription,
-  ConfirmationModal,
+  useConfirm,
   Dialog,
   DialogContent,
   DialogDescription,
   DialogHeader,
   DialogTitle,
   DialogFooter,
+  FormError,
   useToast,
-  toastError,
+  formatDate,
+  QueryErrorState,
 } from "@checkstack/ui";
+import { extractErrorMessage } from "@checkstack/common";
 import { Plus, Trash2, RotateCcw, Copy } from "lucide-react";
-import { usePluginClient } from "@checkstack/frontend-api";
+import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import { AuthApi } from "@checkstack/auth-common";
 import type { Role } from "../api";
 
@@ -53,9 +56,7 @@ export const ApplicationsTab: React.FC<ApplicationsTabProps> = ({
   const authClient = usePluginClient(AuthApi);
   const toast = useToast();
 
-  const [applicationToDelete, setApplicationToDelete] = useState<string>();
-  const [applicationToRegenerateSecret, setApplicationToRegenerateSecret] =
-    useState<{ id: string; name: string }>();
+  const confirm = useConfirm();
   const [newSecretDialog, setNewSecretDialog] = useState<{
     open: boolean;
     secret: string;
@@ -64,21 +65,21 @@ export const ApplicationsTab: React.FC<ApplicationsTabProps> = ({
   const [createAppDialogOpen, setCreateAppDialogOpen] = useState(false);
   const [newAppName, setNewAppName] = useState("");
   const [newAppDescription, setNewAppDescription] = useState("");
+  // Inline errors of the create dialog (never toast-only).
+  const [createAttempted, setCreateAttempted] = useState(false);
 
   // Query: Applications list
-  const {
-    data: applications = [],
-    isLoading: loading,
-    refetch: refetchApplications,
-  } = authClient.getApplications.useQuery(
+  const applicationsRead = authClient.getApplications.useGatedQuery(
     {},
     { enabled: canManageApplications },
   );
+  const applications = readyData(applicationsRead) ?? [];
 
   // Mutations
   const createApplicationMutation = authClient.createApplication.useMutation({
     onSuccess: (result) => {
       setCreateAppDialogOpen(false);
+      setCreateAttempted(false);
       setNewAppName("");
       setNewAppDescription("");
       setNewSecretDialog({
@@ -86,54 +87,35 @@ export const ApplicationsTab: React.FC<ApplicationsTabProps> = ({
         secret: result.secret,
         applicationName: result.application.name,
       });
-      void refetchApplications();
-    },
-    onError: (error) => {
-      toastError(toast, "Failed to create application", error);
     },
   });
 
   const updateApplicationMutation = authClient.updateApplication.useMutation({
-    onSuccess: () => {
-      void refetchApplications();
-    },
-    onError: (error) => {
-      toastError(toast, "Failed to update application", error);
-    },
+    toast: { fail: "Failed to update application" },
   });
 
   const deleteApplicationMutation = authClient.deleteApplication.useMutation({
-    onSuccess: () => {
-      toast.success("Application deleted successfully");
-      setApplicationToDelete(undefined);
-      void refetchApplications();
-    },
-    onError: (error) => {
-      toastError(toast, "Failed to delete application", error);
-    },
+    toast: { ok: "Application deleted successfully", fail: "Failed to delete application" },
   });
 
   const regenerateSecretMutation =
     authClient.regenerateApplicationSecret.useMutation({
-      onSuccess: (result) => {
-        setNewSecretDialog({
-          open: true,
-          secret: result.secret,
-          applicationName: applicationToRegenerateSecret?.name ?? "",
-        });
-        setApplicationToRegenerateSecret(undefined);
-      },
-      onError: (error) => {
-        toastError(toast, "Failed to regenerate secret", error);
-      },
+      toast: { fail: "Failed to regenerate secret" },
     });
+
+  const appNameError =
+    createAttempted && !newAppName.trim() ? "Enter a name." : undefined;
+  const createError = createApplicationMutation.error
+    ? extractErrorMessage(
+        createApplicationMutation.error,
+        "Could not create the application.",
+      )
+    : undefined;
 
   const handleCreateApplication = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newAppName.trim()) {
-      toast.error("Application name is required");
-      return;
-    }
+    setCreateAttempted(true);
+    if (!newAppName.trim()) return;
     createApplicationMutation.mutate({
       name: newAppName.trim(),
       description: newAppDescription.trim() || undefined,
@@ -155,14 +137,35 @@ export const ApplicationsTab: React.FC<ApplicationsTabProps> = ({
     });
   };
 
-  const handleDeleteApplication = () => {
-    if (!applicationToDelete) return;
-    deleteApplicationMutation.mutate(applicationToDelete);
+  const handleDeleteApplication = async (id: string) => {
+    const confirmed = await confirm({
+      title: "Delete application",
+      description:
+        "Are you sure you want to delete this application? Its API key will stop working immediately.",
+    });
+    if (confirmed) deleteApplicationMutation.mutate({ id });
   };
 
-  const handleRegenerateSecret = () => {
-    if (!applicationToRegenerateSecret) return;
-    regenerateSecretMutation.mutate(applicationToRegenerateSecret.id);
+  const handleRegenerateSecret = async (application: {
+    id: string;
+    name: string;
+  }) => {
+    const confirmed = await confirm({
+      title: "Regenerate application secret",
+      description: `Are you sure you want to regenerate the secret for "${application.name}"? The current secret will stop working immediately and all calling applications will break until updated.`,
+    });
+    if (!confirmed) return;
+    regenerateSecretMutation.mutate(
+      { id: application.id },
+      {
+        onSuccess: (result) =>
+          setNewSecretDialog({
+            open: true,
+            secret: result.secret,
+            applicationName: application.name,
+          }),
+      },
+    );
   };
 
   const appList = applications as Application[];
@@ -189,7 +192,7 @@ export const ApplicationsTab: React.FC<ApplicationsTabProps> = ({
     },
     {
       id: "lastUsed",
-      header: "Last Used",
+      header: "Last used",
       sortValue: (app) =>
         app.lastUsedAt ? new Date(app.lastUsedAt).getTime() : null,
       cell: (app) => <ApplicationLastUsed lastUsedAt={app.lastUsedAt} />,
@@ -202,8 +205,8 @@ export const ApplicationsTab: React.FC<ApplicationsTabProps> = ({
       cell: (app) => (
         <ApplicationActions
           app={app}
-          onRegenerate={setApplicationToRegenerateSecret}
-          onDelete={setApplicationToDelete}
+          onRegenerate={(app) => void handleRegenerateSecret(app)}
+          onDelete={(id) => void handleDeleteApplication(id)}
         />
       ),
     },
@@ -214,11 +217,11 @@ export const ApplicationsTab: React.FC<ApplicationsTabProps> = ({
       <Card>
         <CardHeader>
           <CardHeaderRow>
-            <CardTitle>External Applications</CardTitle>
+            <CardTitle>External applications</CardTitle>
             {canManageApplications && (
               <Button onClick={() => setCreateAppDialogOpen(true)} size="sm">
                 <Plus className="h-4 w-4 mr-2" />
-                Create Application
+                New application
               </Button>
             )}
           </CardHeaderRow>
@@ -232,11 +235,17 @@ export const ApplicationsTab: React.FC<ApplicationsTabProps> = ({
             </AlertDescription>
           </Alert>
 
-          {loading ? (
+          {applicationsRead.state === "loading" ? (
             <div className="flex justify-center py-4">
               <LoadingSpinner />
             </div>
-          ) : (
+          ) : applicationsRead.state === "error" ? (
+            <QueryErrorState
+              error={applicationsRead.error}
+              onRetry={() => void applicationsRead.refetch()}
+              resource="applications"
+            />
+          ) : applicationsRead.state === "ready" ? (
             <DataTable
               data={appList}
               columns={columns}
@@ -270,14 +279,14 @@ export const ApplicationsTab: React.FC<ApplicationsTabProps> = ({
                   <div className="mt-3">
                     <ApplicationActions
                       app={app}
-                      onRegenerate={setApplicationToRegenerateSecret}
-                      onDelete={setApplicationToDelete}
+                      onRegenerate={(app) => void handleRegenerateSecret(app)}
+                      onDelete={(id) => void handleDeleteApplication(id)}
                     />
                   </div>
                 </Card>
               )}
             />
-          )}
+          ) : undefined}
 
           {!canManageApplications && (
             <p className="text-xs text-muted-foreground mt-4">
@@ -286,26 +295,6 @@ export const ApplicationsTab: React.FC<ApplicationsTabProps> = ({
           )}
         </CardContent>
       </Card>
-
-      {/* Delete Application Confirmation */}
-      <ConfirmationModal
-        isOpen={!!applicationToDelete}
-        onClose={() => setApplicationToDelete(undefined)}
-        onConfirm={handleDeleteApplication}
-        title="Delete Application"
-        message="Are you sure you want to delete this application? Its API key will stop working immediately."
-      />
-
-      {/* Regenerate Secret Confirmation */}
-      <ConfirmationModal
-        isOpen={!!applicationToRegenerateSecret}
-        onClose={() => setApplicationToRegenerateSecret(undefined)}
-        onConfirm={handleRegenerateSecret}
-        title="Regenerate Application Secret"
-        message={`Are you sure you want to regenerate the secret for "${
-          applicationToRegenerateSecret?.name ?? ""
-        }"? The current secret will stop working immediately and all calling applications will break until updated.`}
-      />
 
       {/* New Secret Display Dialog */}
       <Dialog
@@ -323,7 +312,7 @@ export const ApplicationsTab: React.FC<ApplicationsTabProps> = ({
         <DialogContent>
           <DialogHeader>
             <DialogTitle>
-              Application Secret: {newSecretDialog.applicationName}
+              Application secret: {newSecretDialog.applicationName}
             </DialogTitle>
             <DialogDescription className="sr-only">
               Copy your application secret - it will only be shown once
@@ -340,7 +329,7 @@ export const ApplicationsTab: React.FC<ApplicationsTabProps> = ({
                 {newSecretDialog.secret}
               </code>
               <Button
-                variant="outline"
+                variant="secondary"
                 size="sm"
                 onClick={() => {
                   void navigator.clipboard.writeText(newSecretDialog.secret);
@@ -367,7 +356,7 @@ export const ApplicationsTab: React.FC<ApplicationsTabProps> = ({
         </DialogContent>
       </Dialog>
 
-      {/* Create Application Dialog */}
+      {/* Create application dialog */}
       <Dialog
         open={createAppDialogOpen}
         onOpenChange={(open) => {
@@ -381,7 +370,7 @@ export const ApplicationsTab: React.FC<ApplicationsTabProps> = ({
         <DialogContent>
           <form onSubmit={handleCreateApplication}>
             <DialogHeader>
-              <DialogTitle>Create Application</DialogTitle>
+              <DialogTitle>New application</DialogTitle>
               <DialogDescription className="sr-only">
                 Create a new external application with API key access
               </DialogDescription>
@@ -396,10 +385,16 @@ export const ApplicationsTab: React.FC<ApplicationsTabProps> = ({
                   type="text"
                   value={newAppName}
                   onChange={(e) => setNewAppName(e.target.value)}
-                  placeholder="My Application"
-                  required
+                  placeholder="My application"
+                  aria-invalid={appNameError ? true : undefined}
+                  aria-describedby={
+                    appNameError ? "create-application-name-error" : undefined
+                  }
                   autoFocus
                 />
+                <FormError id="create-application-name-error">
+                  {appNameError}
+                </FormError>
               </div>
               <div className="space-y-2">
                 <Label htmlFor="create-application-description">
@@ -419,6 +414,7 @@ export const ApplicationsTab: React.FC<ApplicationsTabProps> = ({
                   default. You can manage roles after creation.
                 </AlertDescription>
               </Alert>
+              <FormError>{createError}</FormError>
             </div>
             <DialogFooter>
               <Button
@@ -434,9 +430,7 @@ export const ApplicationsTab: React.FC<ApplicationsTabProps> = ({
               </Button>
               <Button
                 type="submit"
-                disabled={
-                  !newAppName.trim() || createApplicationMutation.isPending
-                }
+                disabled={createApplicationMutation.isPending}
               >
                 {createApplicationMutation.isPending ? "Creating..." : "Create"}
               </Button>
@@ -467,7 +461,7 @@ const ApplicationLastUsed: React.FC<{
 }> = ({ lastUsedAt }) =>
   lastUsedAt ? (
     <span className="text-sm whitespace-nowrap">
-      {new Date(lastUsedAt).toLocaleDateString()}
+      {formatDate(lastUsedAt)}
     </span>
   ) : (
     <span className="text-xs text-muted-foreground">Never</span>
@@ -510,7 +504,7 @@ const ApplicationActions: React.FC<{
     <RowAction
       icon={RotateCcw}
       label={`Regenerate secret for ${app.name}`}
-      title="Regenerate Secret"
+      title="Regenerate secret"
       onClick={() => onRegenerate({ id: app.id, name: app.name })}
     />
     <RowAction

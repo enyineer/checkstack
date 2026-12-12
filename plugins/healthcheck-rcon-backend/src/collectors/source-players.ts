@@ -1,3 +1,4 @@
+import { defineCollectorResult } from "@checkstack/common";
 import {
   Versioned,
   z,
@@ -15,8 +16,10 @@ import {
   healthResultNumber,
   healthResultString,
 } from "@checkstack/healthcheck-common";
-import { pluginMetadata } from "../plugin-metadata";
-import type { RconTransportClient } from "@checkstack/healthcheck-rcon-common";
+import {
+  rconTransportPlugin,
+  type RconTransportClient,
+} from "@checkstack/healthcheck-rcon-common";
 
 // ============================================================================
 // CONFIGURATION SCHEMA
@@ -33,7 +36,7 @@ export type SourcePlayersConfig = z.infer<typeof sourcePlayersConfigSchema>;
 const sourcePlayersResultSchema = z.object({
   playerCount: healthResultNumber({
     "x-chart-type": "line",
-    "x-chart-label": "Player Count",
+    "x-chart-label": "Player count",
     // Player population swings widely run to run (empty off peak, full at
     // peak) with no stable baseline and no good or bad direction. Charting it
     // is useful, but baseline anomaly detection here is pure alert fatigue.
@@ -55,7 +58,7 @@ export type SourcePlayersResult = z.infer<typeof sourcePlayersResultSchema>;
 const sourcePlayersAggregatedFields = {
   avgPlayerCount: aggregatedAverage({
     "x-chart-type": "line",
-    "x-chart-label": "Avg Player Count",
+    "x-chart-label": "Avg player count",
     // Same volatile population signal as the per-run player count. No stable
     // baseline, no good or bad direction: chart only, do not alert.
     "x-anomaly-enabled": false,
@@ -63,7 +66,7 @@ const sourcePlayersAggregatedFields = {
   }),
   maxPlayerCount: aggregatedMinMax({
     "x-chart-type": "line",
-    "x-chart-label": "Max Player Count",
+    "x-chart-label": "Max player count",
     "x-anomaly-enabled": false,
     "x-chart-priority": 30,
   }),
@@ -78,6 +81,14 @@ export type SourcePlayersAggregatedResult = InferAggregatedResult<
 // SOURCE PLAYERS COLLECTOR
 // ============================================================================
 
+/** What this result means to a user: assertable fields, default rules. */
+export const sourcePlayersResultContract = defineCollectorResult({
+  schema: sourcePlayersResultSchema,
+  assertable: {
+    playerCount: { label: "Player count", kind: "number" },
+  },
+});
+
 /**
  * Source engine player list collector.
  * Runs the "status" command and extracts player names from the player table.
@@ -90,18 +101,19 @@ export class SourcePlayersCollector implements CollectorStrategy<
   RconTransportClient,
   SourcePlayersConfig,
   SourcePlayersResult,
-  SourcePlayersAggregatedResult
+  typeof sourcePlayersAggregatedFields
 > {
   id = "source-players";
-  displayName = "Source Player List";
+  label = "Source player list";
   description =
     "Get player list from Source engine games (CS:GO, CS2, etc.) via RCON status";
 
-  supportedPlugins = [pluginMetadata];
+  supportedPlugins = [rconTransportPlugin];
   allowMultiple = false;
 
   config = new Versioned({ version: 1, schema: sourcePlayersConfigSchema });
   result = new Versioned({ version: 1, schema: sourcePlayersResultSchema });
+  resultContract = sourcePlayersResultContract;
   aggregatedResult = new VersionedAggregated({
     version: 1,
     fields: sourcePlayersAggregatedFields,

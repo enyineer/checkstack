@@ -1,30 +1,29 @@
 import React from "react";
-import { RowActions, RowAction, cn, formatRelativeTime } from "@checkstack/ui";
-import type { SatelliteWithStatus } from "@checkstack/satellite-common";
+import { RowActions, RowAction, formatRelativeTime } from "@checkstack/ui";
+import {
+  satelliteTarget,
+  type SatelliteWithStatus,
+} from "@checkstack/satellite-common";
+import { FollowButton } from "@checkstack/notification-frontend";
 import { KeyRound, MapPin, Pencil, Trash2 } from "lucide-react";
 import { GitOpsSourceBadge } from "@checkstack/gitops-frontend";
 import type { ProvenanceLock } from "@checkstack/gitops-frontend";
 import { SatelliteStatusBadge } from "./SatelliteStatusBadge";
 import { CapabilityBadges } from "./CapabilityBadges";
 
-/** Left accent stripe colour by status: position + hue, not colour alone. */
-const ACCENT_BY_STATUS: Record<SatelliteWithStatus["status"], string> = {
-  online: "bg-status-ok",
-  offline: "bg-status-down",
-};
-
 export interface SatelliteMobileCardProps {
   satellite: SatelliteWithStatus;
   lock: ProvenanceLock;
-  onEdit: (satellite: SatelliteWithStatus) => void;
-  onRotate: (satellite: SatelliteWithStatus) => void;
-  onDelete: (satellite: SatelliteWithStatus) => void;
+  /** Omit all three for a read-only viewer: the action row is not rendered. */
+  onEdit?: (satellite: SatelliteWithStatus) => void;
+  onRotate?: (satellite: SatelliteWithStatus) => void;
+  onDelete?: (satellite: SatelliteWithStatus) => void;
 }
 
 /**
- * Mobile roster card on the premium bar: a depth gradient + layered shadow, a
- * status-encoding left accent stripe, a name-led hierarchy with the id demoted
- * to mono, and labeled micro-stats (region, version, last seen). The ghost
+ * Mobile roster card (Porcelain: a flat card): a name-led hierarchy with the
+ * id demoted to mono, the status as a glyph + word, and labeled micro-stats
+ * (region, version, last seen). The ghost
  * action row keeps its titles, aria-labels, handlers, and GitOps lock disabling
  * verbatim.
  */
@@ -38,16 +37,8 @@ export const SatelliteMobileCard: React.FC<SatelliteMobileCardProps> = ({
   const lastSeen = formatRelativeTime(satellite.lastHeartbeatAt);
 
   return (
-    <div className="relative flex flex-col overflow-hidden rounded-[var(--d-card-r)] border border-border/70 bg-gradient-to-b from-surface-2 to-surface p-[var(--d-pad)] shadow-[0_1px_2px_hsl(var(--foreground)/0.04),0_10px_30px_-14px_hsl(var(--foreground)/0.12)] transition-all active:translate-y-px">
-      <span
-        className={cn(
-          "absolute inset-y-0 left-0 w-1",
-          ACCENT_BY_STATUS[satellite.status],
-        )}
-        aria-hidden
-      />
-
-      <div className="flex items-start justify-between gap-2 pl-2">
+    <div className="flex flex-col rounded-lg border border-border bg-card p-[var(--d-pad)]">
+      <div className="flex items-start justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2">
           {lock.isLocked && lock.provenance && (
             <GitOpsSourceBadge provenance={lock.provenance} />
@@ -61,10 +52,18 @@ export const SatelliteMobileCard: React.FC<SatelliteMobileCardProps> = ({
             </p>
           </div>
         </div>
-        <SatelliteStatusBadge status={satellite.status} />
+        <div className="flex shrink-0 items-center gap-1">
+          <SatelliteStatusBadge status={satellite.status} />
+          <FollowButton
+            target={satelliteTarget}
+            resourceKey={satellite.id}
+            label={satellite.name}
+            compact
+          />
+        </div>
       </div>
 
-      <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 pl-2 text-xs text-muted-foreground">
+      <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
         <span className="flex items-center gap-1">
           <MapPin className="h-3 w-3" />
           {satellite.region}
@@ -78,12 +77,13 @@ export const SatelliteMobileCard: React.FC<SatelliteMobileCardProps> = ({
       {satellite.capabilities.length > 0 && (
         <CapabilityBadges
           capabilities={satellite.capabilities}
-          className="mt-3 pl-2"
+          className="mt-3"
           showEmpty={false}
         />
       )}
 
-      <RowActions className="mt-3 pl-2">
+      {onEdit && onRotate && onDelete && (
+      <RowActions className="mt-3">
         <RowAction
           icon={Pencil}
           label={`Edit ${satellite.name}`}
@@ -93,8 +93,8 @@ export const SatelliteMobileCard: React.FC<SatelliteMobileCardProps> = ({
         />
         <RowAction
           icon={KeyRound}
-          label={`Reset token for ${satellite.name}`}
-          title="Reset token"
+          label={`Rotate token for ${satellite.name}`}
+          title="Rotate token"
           onClick={() => onRotate(satellite)}
         />
         <RowAction
@@ -106,6 +106,7 @@ export const SatelliteMobileCard: React.FC<SatelliteMobileCardProps> = ({
           onClick={() => onDelete(satellite)}
         />
       </RowActions>
+      )}
     </div>
   );
 };

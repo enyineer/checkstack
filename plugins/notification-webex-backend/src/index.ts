@@ -1,17 +1,16 @@
 import { z } from "zod";
 import {
   createBackendPlugin,
-  configString,
   Versioned,
   type NotificationStrategy,
   type NotificationSendContext,
   type NotificationDeliveryResult,
+  secret,
 } from "@checkstack/backend-api";
 import {
   notificationStrategyExtensionPoint,
-  IMPORTANCE_EMOJI,
-  renderSubjectsAsMarkdown,
 } from "@checkstack/notification-backend";
+import { buildWebexMarkdown } from "./message";
 import { pluginMetadata } from "./plugin-metadata";
 import { extractErrorMessage } from "@checkstack/common";
 
@@ -24,9 +23,9 @@ import { extractErrorMessage } from "@checkstack/common";
  * Bot tokens are long-lived (100+ years) so no refresh is needed.
  */
 const webexConfigSchemaV1 = z.object({
-  botToken: configString({ "x-secret": true }).describe(
-    "Webex Bot Access Token from developer.webex.com",
-  ),
+  botToken: secret()
+    .max(4096)
+    .describe("Webex bot access token from developer.webex.com"),
 });
 
 type WebexConfig = z.infer<typeof webexConfigSchemaV1>;
@@ -35,7 +34,7 @@ type WebexConfig = z.infer<typeof webexConfigSchemaV1>;
  * User configuration for Webex - users provide their Person ID for direct messages.
  */
 const webexUserConfigSchema = z.object({
-  personId: z.string().min(1).describe("Your Webex Person ID"),
+  personId: z.string().min(1).max(512).describe("Your Webex person ID"),
 });
 
 type WebexUserConfig = z.infer<typeof webexUserConfigSchema>;
@@ -91,7 +90,7 @@ const WEBEX_API_BASE = "https://webexapis.com/v1";
  */
 const webexStrategy: NotificationStrategy<WebexConfig, WebexUserConfig> = {
   id: "webex",
-  displayName: "Webex",
+  label: "Webex",
   description: "Send notifications via Webex direct messages",
   icon: "MessageSquare",
 
@@ -131,26 +130,7 @@ const webexStrategy: NotificationStrategy<WebexConfig, WebexUserConfig> = {
     }
 
     try {
-      // Build message with markdown formatting
-      let markdown = `${IMPORTANCE_EMOJI[notification.importance]} **${
-        notification.title
-      }**`;
-
-      if (notification.body) {
-        markdown += `\n\n${notification.body}`;
-      }
-
-      const subjectsMarkdown = renderSubjectsAsMarkdown({
-        subjects: notification.subjects ?? [],
-        bullet: "-",
-      });
-      if (subjectsMarkdown) {
-        markdown += `\n\n${subjectsMarkdown}`;
-      }
-
-      if (notification.action?.url) {
-        markdown += `\n\n[${notification.action.label}](${notification.action.url})`;
-      }
+      const markdown = buildWebexMarkdown({ notification });
 
       // Send message via Webex API
       const response = await fetch(`${WEBEX_API_BASE}/messages`, {
@@ -201,12 +181,19 @@ export default createBackendPlugin({
   metadata: pluginMetadata,
 
   register(env) {
-    // Get the notification strategy extension point
-    const extensionPoint = env.getExtensionPoint(
-      notificationStrategyExtensionPoint,
-    );
+    env.registerInit({
+      deps: {},
+      init: async () => {
+        // Get the notification strategy extension point
+        const extensionPoint = env.getExtensionPoint(
+          notificationStrategyExtensionPoint,
+        );
 
-    // Register the Webex strategy with our plugin metadata
-    extensionPoint.addStrategy(webexStrategy, pluginMetadata);
+        // Register the Webex strategy with our plugin metadata
+        extensionPoint.register(webexStrategy);
+      },
+    });
   },
 });
+
+export { webexConfigSchemaV1, webexUserConfigSchema };

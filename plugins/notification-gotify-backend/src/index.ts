@@ -6,7 +6,7 @@ import {
   type NotificationStrategy,
   type NotificationSendContext,
   type NotificationDeliveryResult,
-  markdownToPlainText,
+  secret,
 } from "@checkstack/backend-api";
 import {
   notificationStrategyExtensionPoint,
@@ -14,7 +14,9 @@ import {
   createWebhookFetch,
   validateWebhookUrl,
   type WebhookEgressOptions,
-  renderSubjectsAsPlainText,
+  buildPlainTextMessage,
+  toRichNotification,
+  truncateText,
 } from "@checkstack/notification-backend";
 import { pluginMetadata } from "./plugin-metadata";
 
@@ -29,6 +31,7 @@ import { pluginMetadata } from "./plugin-metadata";
 const gotifyConfigSchemaV1 = z.object({
   serverUrl: configString({})
     .url()
+    .max(2048)
     .describe("Gotify server URL (e.g., https://gotify.example.com)"),
 });
 
@@ -38,9 +41,9 @@ type GotifyConfig = z.infer<typeof gotifyConfigSchemaV1>;
  * User configuration for Gotify - users provide their app token.
  */
 const gotifyUserConfigSchema = z.object({
-  appToken: configString({ "x-secret": true }).describe(
-    "Gotify Application Token",
-  ),
+  appToken: secret()
+    .max(512)
+    .describe("Gotify application token"),
 });
 
 type GotifyUserConfig = z.infer<typeof gotifyUserConfigSchema>;
@@ -107,7 +110,7 @@ function createGotifyStrategy({
 } = {}): NotificationStrategy<GotifyConfig, GotifyUserConfig> {
   return {
     id: "gotify",
-    displayName: "Gotify",
+    label: "Gotify",
     description: "Send notifications via Gotify self-hosted server",
     icon: "Bell",
 
@@ -146,24 +149,22 @@ function createGotifyStrategy({
         };
       }
 
-      // Build message body. Gotify treats `message` as plain text; subjects
-      // append as a bulleted list with parenthesized URLs.
-      let message = notification.body
-        ? markdownToPlainText(notification.body)
-        : notification.title;
-      const subjectsText = renderSubjectsAsPlainText({
-        subjects: notification.subjects ?? [],
+      // Gotify treats `message` as plain text, so use the shared plain-text
+      // rendering: body, facts, affected list (with URLs), and a
+      // severity / source / time line. The link is carried by the click action
+      // below, but is also kept in the text for clients that ignore extras.
+      const rich = toRichNotification({ notification });
+      const message = truncateText({
+        text: buildPlainTextMessage({ notification }),
+        max: GOTIFY_MAX_MESSAGE_LENGTH,
       });
-      if (subjectsText) {
-        message += `\n\n${subjectsText}`;
-      }
 
-      // Add action URL to extras if present
       const extras: Record<string, unknown> = {};
-      if (notification.action?.url) {
-        extras["client::notification"] = {
-          click: { url: notification.action.url },
-        };
+      const clientNotification: Record<string, unknown> = {};
+      if (rich.link) clientNotification.click = { url: rich.link.url };
+      if (rich.imageUrl) clientNotification.bigImageUrl = rich.imageUrl;
+      if (Object.keys(clientNotification).length > 0) {
+        extras["client::notification"] = clientNotification;
       }
 
       // Build request URL with token
@@ -186,7 +187,7 @@ function createGotifyStrategy({
       const result = await postJson({
         url,
         body: {
-          title: notification.title,
+          title: truncateText({ text: notification.title, max: GOTIFY_MAX_TITLE_LENGTH }),
           message,
           priority: mapImportanceToPriority(notification.importance),
           extras: Object.keys(extras).length > 0 ? extras : undefined,
@@ -209,6 +210,10 @@ function createGotifyStrategy({
   };
 }
 
+/** Gotify itself has no hard cap; bound the text so a huge body cannot bloat the push. */
+const GOTIFY_MAX_MESSAGE_LENGTH = 4000;
+const GOTIFY_MAX_TITLE_LENGTH = 250;
+
 const gotifyStrategy = createGotifyStrategy();
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -219,13 +224,18 @@ export default createBackendPlugin({
   metadata: pluginMetadata,
 
   register(env) {
-    // Get the notification strategy extension point
-    const extensionPoint = env.getExtensionPoint(
-      notificationStrategyExtensionPoint,
-    );
+    env.registerInit({
+      deps: {},
+      init: async () => {
+        // Get the notification strategy extension point
+        const extensionPoint = env.getExtensionPoint(
+          notificationStrategyExtensionPoint,
+        );
 
-    // Register the Gotify strategy with our plugin metadata
-    extensionPoint.addStrategy(gotifyStrategy, pluginMetadata);
+        // Register the Gotify strategy with our plugin metadata
+        extensionPoint.register(gotifyStrategy);
+      },
+    });
   },
 });
 

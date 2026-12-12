@@ -8,6 +8,8 @@ import {
   wrapInSuspense,
   ExtensionSlot,
   useMentionResolution,
+  useBreadcrumbLabel,
+  readyData,
 } from "@checkstack/frontend-api";
 import { resolveRoute } from "@checkstack/common";
 import { IncidentApi } from "../api";
@@ -17,8 +19,17 @@ import {
   incidentResourceTypes,
   IncidentDetailsSlot,
   IncidentVisibilityEnum,
+  incidentTarget,
 } from "@checkstack/incident-common";
-import { CatalogApi, safeLinkHref } from "@checkstack/catalog-common";
+import {
+  CatalogApi,
+  catalogResourceTypes,
+  catalogRoutes,
+  catalogSystemTarget,
+  SystemTabIds,
+  readFromSystemParam,
+  safeLinkHref,
+} from "@checkstack/catalog-common";
 import {
   Card,
   CardContent,
@@ -26,32 +37,32 @@ import {
   Badge,
   LoadingSpinner,
   BackLink,
-  useToast,
   PageLayout,
-  toastError,
-  cn,
   MarkdownBlock,
   ReferencedItems,
   LinksEditor,
+  resolveSystemLabel,
+  VisibilityBadge,
+  QueryErrorState,
 } from "@checkstack/ui";
-import { TeamAccessEditor } from "@checkstack/auth-frontend";
+import { MissingAccessNotice, TeamAccessEditor } from "@checkstack/auth-frontend";
+import { FollowButton } from "@checkstack/notification-frontend";
+import { followRef } from "@checkstack/notification-common";
 import { INCIDENT_VISIBILITY_OPTIONS } from "../utils/visibilityOptions";
 import {
-  AlertTriangle,
   Calendar,
   CheckCircle2,
   Server,
   ExternalLink,
   HeartPulse,
 } from "lucide-react";
-import { VisibilityBadge } from "../utils/visibilityBadge";
 import { format, formatDistanceToNow } from "date-fns";
 import { IncidentUpdatesSection } from "../components/IncidentUpdatesSection";
+import { IncidentLinkedProblems } from "../components/IncidentLinkedProblems";
 import {
   getIncidentStatusBadge,
   getIncidentSeverityBadge,
   getIncidentHealthOverrideBadge,
-  getIncidentSeverityAccentClass,
 } from "../utils/badges";
 
 const IncidentDetailPageContent: React.FC = () => {
@@ -62,33 +73,41 @@ const IncidentDetailPageContent: React.FC = () => {
   const catalogClient = usePluginClient(CatalogApi);
   const accessApi = useApi(accessApiRef);
   const queryClient = useQueryClient();
-  const toast = useToast();
 
-  // Fetch incident with useQuery
-  const {
-    data: incident,
-    isLoading: incidentLoading,
-    refetch: refetchIncident,
-  } = incidentClient.getIncident.useQuery(
+  const incidentRead = incidentClient.getIncident.useGatedQuery(
     { id: incidentId ?? "" },
     { enabled: !!incidentId },
   );
+  const incident = readyData(incidentRead) ?? undefined;
+  const refetchIncident = incidentRead.refetch;
+  useBreadcrumbLabel({
+    routeId: incidentRoutes.routes.detail.id,
+    label: incident?.title,
+  });
 
   // Per-resource action gate: ORs the global rule with a team grant on THIS
   // incident. Empty ids until the incident loads; global managers get access
   // to everything automatically.
   const { canAccess } = accessApi.useResourceAccess({
+    accessRule: incidentAccess.incident.operate,
+    objectType: incidentResourceTypes.incident,
+    resourceIds: incident ? [incident.id] : [],
+  });
+  const { canAccess: canManageIncident } = accessApi.useResourceAccess({
     accessRule: incidentAccess.incident.manage,
     objectType: incidentResourceTypes.incident,
     resourceIds: incident ? [incident.id] : [],
   });
 
-  // Fetch systems with useQuery
-  const { data: systemsData, isLoading: systemsLoading } =
-    catalogClient.getSystems.useQuery({});
-
-  const systems = systemsData?.systems ?? [];
-  const loading = incidentLoading || systemsLoading;
+  // Only labels the affected systems (a failed or denied read falls back to
+  // the raw id), never an empty state.
+  // false-all-clear-safe: this read only turns system ids into names (a
+  // failed or denied read falls back to the raw id); no empty state on the
+  // page is computed from it.
+  const systemsRead = catalogClient.listSystems.useGatedQuery({});
+  const systems = readyData(systemsRead)?.systems ?? [];
+  const loading =
+    incidentRead.state === "loading" || systemsRead.state === "loading";
 
   // Every authored document on this page, so mention viewability is resolved
   // in ONE batched request before anything renders. Also feeds
@@ -116,43 +135,24 @@ const IncidentDetailPageContent: React.FC = () => {
   };
 
   const resolveMutation = incidentClient.resolveIncident.useMutation({
+    toast: { ok: "Incident resolved", fail: "Failed to resolve" },
     onSuccess: () => {
       invalidateSystemHealth();
-      toast.success("Incident resolved");
-      void refetchIncident();
-    },
-    onError: (error) => {
-      toastError(toast, "Failed to resolve", error);
     },
   });
 
   // Hotlink mutations - self-persisting on this detail page (moved off the edit
   // dialog). Each refetches the incident so the links list reflects the change.
   const addLinkMutation = incidentClient.addLink.useMutation({
-    onSuccess: () => {
-      void refetchIncident();
-    },
-    onError: (error) => {
-      toastError(toast, "Failed to add link", error);
-    },
+    toast: { fail: "Failed to add link" },
   });
 
   const updateLinkMutation = incidentClient.updateLink.useMutation({
-    onSuccess: () => {
-      void refetchIncident();
-    },
-    onError: (error) => {
-      toastError(toast, "Failed to update link", error);
-    },
+    toast: { fail: "Failed to update link" },
   });
 
   const removeLinkMutation = incidentClient.removeLink.useMutation({
-    onSuccess: () => {
-      void refetchIncident();
-    },
-    onError: (error) => {
-      toastError(toast, "Failed to remove link", error);
-    },
+    toast: { fail: "Failed to remove link" },
   });
 
   // Called by the shared updates section after an add / edit / delete. A status
@@ -169,7 +169,7 @@ const IncidentDetailPageContent: React.FC = () => {
   };
 
   const getSystemName = (systemId: string): string => {
-    return systems.find((s) => s.id === systemId)?.name ?? systemId;
+    return resolveSystemLabel({ systems, systemId });
   };
 
   if (loading) {
@@ -180,12 +180,34 @@ const IncidentDetailPageContent: React.FC = () => {
     );
   }
 
+  if (incidentRead.state === "error") {
+    return (
+      <div className="p-12">
+        <QueryErrorState
+          error={incidentRead.error}
+          resource="the incident"
+          onRetry={() => void incidentRead.refetch()}
+        />
+      </div>
+    );
+  }
+
+  if (incidentRead.state === "denied") {
+    return (
+      <div className="p-12 text-center">
+        <p className="text-muted-foreground">
+          You do not have access to this incident.
+        </p>
+      </div>
+    );
+  }
+
   if (!incident) {
     return (
       <div className="p-12 text-center">
         <p className="text-muted-foreground">Incident not found</p>
         <BackLink
-          onClick={() => navigate(resolveRoute(incidentRoutes.routes.config, {}))}
+          onClick={() => navigate(resolveRoute(incidentRoutes.routes.overview, {}))}
           className="mt-4"
         >
           Back to Incidents
@@ -194,51 +216,70 @@ const IncidentDetailPageContent: React.FC = () => {
     );
   }
 
+  // `canManage` = may respond (operate): resolve, post updates, links.
   const canManage = canAccess(incident.id);
+  // Editing the incident itself, deleting it and its team access need Manage.
+  const canAdminister = canManageIncident(incident.id);
   const canResolve = canManage && incident.status !== "resolved";
   // Use 'from' query param for back navigation, fallback to first affected system
-  const sourceSystemId = searchParams.get("from") ?? incident.systemIds[0];
+  const sourceSystemId = readFromSystemParam({ params: searchParams }) ?? incident.systemIds[0];
 
   return (
     <PageLayout
       title={incident.title}
       subtitle="Incident details and status history"
-      icon={AlertTriangle}
       loading={false}
       allowed={true}
       actions={
-        sourceSystemId ? (
-          <BackLink
-            onClick={() =>
-              navigate(
-                resolveRoute(incidentRoutes.routes.systemHistory, {
-                  systemId: sourceSystemId,
-                }),
-              )
-            }
-          >
-            Back to History
-          </BackLink>
-        ) : undefined
+        <div className="flex flex-wrap items-center gap-2">
+          <FollowButton
+            target={incidentTarget}
+            resourceKey={incident.id}
+            label={incident.title}
+            parents={incident.systemIds.map((id) =>
+              followRef(catalogSystemTarget, id),
+            )}
+          />
+          {sourceSystemId && (
+            <BackLink
+              onClick={() =>
+                navigate(
+                  resolveRoute(catalogRoutes.routes.systemTab, {
+                    systemId: sourceSystemId,
+                    tab: SystemTabIds.incidents,
+                  }),
+                )
+              }
+            >
+              Back to system
+            </BackLink>
+          )}
+        </div>
       }
     >
       <div className="space-y-6">
-        {/* Incident summary panel: severity-led hero with a duration figure,
-            multi-encoded status (hue + pill + left accent stripe), and a quiet
-            metadata zone beneath. Static depth - this is a detail page. */}
-        <div className="relative overflow-hidden rounded-[var(--d-card-r)] border border-border/70 bg-gradient-to-b from-surface-2 to-surface p-[var(--d-pad)] shadow-[0_1px_2px_hsl(var(--foreground)/0.04),0_10px_30px_-14px_hsl(var(--foreground)/0.12)]">
-          {/* Severity accent stripe: signal by hue + position, not color alone. */}
-          <span
-            className={cn(
-              "absolute inset-y-0 left-0 w-1",
-              getIncidentSeverityAccentClass(incident.severity),
-            )}
-            aria-hidden
+        {/* A viewer who cannot respond or edit gets the reason and who to ask,
+            not a page with controls silently missing. */}
+        {(!canManage || !canAdminister) && (
+          <MissingAccessNotice
+            subject="this incident"
+            action={canManage ? "edit" : "operate"}
+            resourceType={incidentResourceTypes.incident}
+            resourceId={incident.id}
+            inheritedFrom={{
+              parentType: catalogResourceTypes.system,
+              parentIds: incident.systemIds,
+              kind: "operational",
+            }}
           />
-
-          <div className="pl-2">
-            <h3 className="mb-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-              Incident Details
+        )}
+        {/* Incident summary panel: severity-led hero with a duration figure,
+            status carried by the severity glyph and word, and a quiet
+            metadata zone beneath. Static depth - this is a detail page. */}
+        <div className="relative overflow-hidden rounded-lg border border-border/70 bg-card p-[var(--d-pad)]">
+          <div>
+            <h3 className="mb-3 text-xs font-semibold text-muted-foreground">
+              Incident details
             </h3>
             <div className="flex flex-wrap items-start justify-between gap-4">
               {/* Duration hero */}
@@ -256,7 +297,7 @@ const IncidentDetailPageContent: React.FC = () => {
               </div>
               {canResolve && (
                 <Button
-                  variant="outline"
+                  variant="secondary"
                   size="sm"
                   onClick={handleResolve}
                   disabled={resolveMutation.isPending}
@@ -303,7 +344,7 @@ const IncidentDetailPageContent: React.FC = () => {
                 renderLink={(reference) => (
                   <Link
                     to={reference.url}
-                    className="inline-flex items-center rounded-full border border-border/70 bg-surface-inset px-2.5 py-0.5 text-xs font-medium text-foreground hover:border-primary/40"
+                    className="inline-flex items-center rounded-sm border border-border/70 bg-surface-inset px-2.5 py-0.5 text-xs font-medium text-foreground hover:border-primary/40"
                   >
                     {reference.label}
                   </Link>
@@ -322,7 +363,7 @@ const IncidentDetailPageContent: React.FC = () => {
 
               <div className="border-t border-border/60 pt-4">
                 <h4 className="text-xs font-medium text-muted-foreground mb-2">
-                  Affected Systems
+                  Affected systems
                 </h4>
                 <div className="flex flex-wrap gap-2">
                   {incident.systemIds.map((systemId) => (
@@ -393,6 +434,9 @@ const IncidentDetailPageContent: React.FC = () => {
           </CardContent>
         </Card>
 
+        {/* Problems behind the incident (internal; readers of the problems only). */}
+        <IncidentLinkedProblems incidentId={incident.id} />
+
         {/* Hotlinks editor - self-persisting, managers only. Moved off the edit
             dialog so the living data lives on the detail page. */}
         {canManage && (
@@ -446,7 +490,7 @@ const IncidentDetailPageContent: React.FC = () => {
 
         {/* Team access editor - self-persisting, managers only. Renders its own
             card (nothing when the incident is not team-scopable). */}
-        {canManage && (
+        {canAdminister && (
           <TeamAccessEditor
             resourceType="incident.incident"
             resourceId={incident.id}

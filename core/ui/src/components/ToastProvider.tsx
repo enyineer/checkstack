@@ -1,4 +1,5 @@
 import React, { useContext, useState, useCallback } from "react";
+import { MutationFeedbackContext } from "@checkstack/frontend-api";
 import { Toast } from "./Toast";
 import { createRegisteredContext } from "../utils/registered-context";
 
@@ -86,7 +87,7 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({
       variant?: ToastVariant;
       duration?: number;
     }) => {
-      const id = `toast-${Date.now()}-${Math.random()}`;
+      const id = `toast-${crypto.randomUUID()}`;
       const newToast: ToastItem = { id, message, variant, duration };
       setToasts((prev) => [...prev, newToast]);
     },
@@ -132,11 +133,17 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({
     [show, success, error, warning, info]
   );
 
+  // The oRPC mutation wrapper (`useMutation({ toast })`) lives in
+  // frontend-api and cannot import this UI kit, so it reads this slice instead.
+  const feedback = React.useMemo(() => ({ success, error }), [success, error]);
+
   const { visible, overflowCount } = selectVisibleToasts({ toasts });
 
   return (
     <ToastContext.Provider value={value}>
-      {children}
+      <MutationFeedbackContext.Provider value={feedback}>
+        {children}
+      </MutationFeedbackContext.Provider>
       <div
         className="fixed inset-x-4 bottom-4 z-[500] flex flex-col gap-2 pointer-events-none sm:inset-x-auto sm:bottom-auto sm:top-4 sm:right-4 sm:max-w-md"
         aria-live="polite"
@@ -144,7 +151,7 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({
       >
         {overflowCount > 0 && (
           <div className="pointer-events-none self-stretch sm:self-end">
-            <span className="inline-block rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium text-muted-foreground shadow-sm">
+            <span className="inline-block rounded border border-border bg-muted px-2.5 py-0.5 text-xs font-medium text-muted-foreground">
               +{overflowCount} more
             </span>
           </div>

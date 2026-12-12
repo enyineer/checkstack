@@ -1,25 +1,34 @@
-import { implement, ORPCError } from "@orpc/server";
+import type { HeartbeatReader } from "./heartbeat";
+import { ORPCError } from "@orpc/server";
 import {
-  autoAuthMiddleware,
-  correlationMiddleware,
   toJsonSchema,
+  readScopeOf,
   type RpcContext,
   type HealthCheckRegistry,
   type SafeDatabase,
   type CollectorRegistry,
-  type ConfigService,
+  type SettingsService,
+  implementContract,
+  notFound,
 } from "@checkstack/backend-api";
+import { healthCheckContract } from "@checkstack/healthcheck-common";
 import {
-  healthCheckContract,
-  HEALTHCHECK_CONFIG_CHANGED,
+  describeDraftIssue,
+  draftForTest,
+  type CollectorConfigEntry,
+  type StrategyCategory,
 } from "@checkstack/healthcheck-common";
-import type { StrategyCategory } from "@checkstack/healthcheck-common";
 import { type SignalService } from "@checkstack/signal-common";
+import { describeActor } from "./config-change-log";
+import {
+  createHealthCheckMutations,
+  type MutationActor,
+} from "./config-mutations";
 import {
   resolveResolutionRootFromStore,
   resolveScriptPackagesDir,
 } from "@checkstack/script-packages-backend";
-import { HealthCheckService } from "./service";
+import { createHealthCheckWriteService, type HealthCheckService } from "./service";
 import type { HealthCheckSecretsDeps } from "./config-secrets";
 import {
   canReadRunScope,
@@ -28,32 +37,51 @@ import {
   listTeamManageableConfigurationIds,
   resolveHistoryScope,
 } from "./history-access";
+import { withConfigurationNames } from "./run-names";
+import { withRunExplanations } from "./run-explanation";
+import { keepReadableConfigurations } from "./system-read-filter";
 import {
   canReadConfigurationScope,
-  hasConfigurationReadGrant,
-  hasGlobalConfigurationRead,
+  canManageConfigurationByTeam,
+  canReadConfiguration,
   listReadableSystemIds,
   resolveAssignmentRowScope,
   resolveAssociateConfigurationAccess,
 } from "./assignment-access";
-import { collectConfigurationIssues } from "./validate-configuration";
+import {
+  collectConfigurationIssues,
+} from "./validate-configuration";
 import { assertConfigSecretReferencesAllowed } from "./secret-reference-access";
 import { assertDestinationSecretsAllowed } from "./destination-secret-access";
 import {
-  resolveStatusRunFilterForCaller,
+  decideStatusRunScope,
+  resolveStatusRunFacts,
+  statusRunScopeAllows,
   type StatusRunFilter,
-} from "./status-run-access";
+} from "./status-run-scope";
 import { runCollectorScriptTest } from "./collector-script-test";
-import { healthCheckHooks } from "./hooks";
+import {
+  rateLimitKeyOf,
+  runTestNow,
+  TestNowRequestError,
+  type TestNowDeps,
+  type TestNowRateLimiter,
+} from "./test-now";
+import { resolveTestNowAccess } from "./test-now-access";
+import { readAuthorizedRun } from "./run-read-access";
+import { resolveEffectiveEnvironments } from "./effective-environments";
 import * as schema from "./schema";
 import { toJsonSchemaWithChartMeta } from "./schema-utils";
-import { extractErrorMessage, type InferClient } from "@checkstack/common";
-import { GitOpsApi } from "@checkstack/gitops-common";
+import {
+  extractErrorMessage,
+  resolveOptionalText,
+  resolveText,
+  type InferClient,
+} from "@checkstack/common";
 import { CatalogApi } from "@checkstack/catalog-common";
 import { MaintenanceApi } from "@checkstack/maintenance-common";
-import type { Logger } from "@checkstack/backend-api";
+import type { EmitHookFn, Logger } from "@checkstack/backend-api";
 import type { HealthCheckCache } from "./cache";
-import type { HealthRunReaction } from "./queue-executor";
 import {
   applySystemHealthOverrides,
   type SystemHealthOverrideReader,
@@ -66,14 +94,22 @@ import type { SystemHealthStatusResponse } from "@checkstack/healthcheck-common"
  * Auth and access rules are automatically enforced via autoAuthMiddleware
  * based on the contract's meta.userType and meta.access.
  */
+
+/** The change-log actor of an API write. */
+const apiActor = (user: RpcContext["user"]): MutationActor => ({
+  source: "api",
+  name: describeActor({ user, source: "api" }),
+});
+
 export const createHealthCheckRouter = (opts: {
   database: SafeDatabase<typeof schema>;
+  /** Bulk heartbeat reads (shared-cache backed). Optional so tests can omit it. */
+  heartbeatReader?: HeartbeatReader;
   registry: HealthCheckRegistry;
   collectorRegistry: CollectorRegistry;
-  gitOpsClient: InferClient<typeof GitOpsApi>;
-  getEmitHook: () => ((hook: { id: string }, payload: Record<string, unknown>) => Promise<void>) | undefined;
+  getEmitHook: () => EmitHookFn | undefined;
   cache: HealthCheckCache;
-  configService: ConfigService;
+  settings: SettingsService;
   catalogClient: InferClient<typeof CatalogApi>;
   maintenanceClient: InferClient<typeof MaintenanceApi>;
   logger: Logger;
@@ -113,16 +149,20 @@ export const createHealthCheckRouter = (opts: {
    */
   incidentHealthOverrideReader?: SystemHealthOverrideReader;
   /**
-   * Drives the SHARED core post-run path for an ingested satellite result -
-   * the reactive `health` entity write, cache reconcile, realtime signal,
-   * automation hooks, transition record, and subscriber notification - so a
-   * satellite-detected change reacts exactly like a local run. The host binds
-   * the service dependencies once (via a `persistRunAndReact` closure) and
-   * passes this narrowed reactor, so the local and satellite callers cannot
-   * pass different deps and drift. Optional so tests may omit it, in which case
-   * ingest falls back to an insert-only persist.
+   * "Test now": the run dependencies (satellite routing, secrets) and the
+   * per-user rate limiter on the shared cache. Optional for tests; without it
+   * `testNow` answers that testing is unavailable.
    */
-  reactToSatelliteRun?: (run: HealthRunReaction) => Promise<void>;
+  /**
+   * Test seam: a pre-built service in place of the one constructed from
+   * `database`. The GitOps parity test drives the router and the GitOps kinds
+   * against the SAME in-memory service; production never passes it.
+   */
+  service?: HealthCheckService;
+  testNow?: {
+    deps: Omit<TestNowDeps, "registry" | "collectorRegistry" | "logger">;
+    rateLimiter: TestNowRateLimiter;
+  };
 }) => {
   const {
     database,
@@ -130,24 +170,44 @@ export const createHealthCheckRouter = (opts: {
     collectorRegistry,
     getEmitHook,
     cache,
-    configService,
+    settings,
     catalogClient,
     maintenanceClient,
     logger,
     signalService,
     recomputeSystemRollupHealth,
     incidentHealthOverrideReader,
-    reactToSatelliteRun,
   } = opts;
   // Create service instance once - shared across all handlers
-  const service = new HealthCheckService(
+  const service =
+    opts.service ??
+    createHealthCheckWriteService({
+      database,
+      registry,
+      collectorRegistry,
+      settings,
+      catalogClient,
+      secrets: opts.configSecrets,
+    });
+
+  /**
+   * The ONE write path shared with the GitOps kinds (see config-mutations.ts):
+   * every config / assignment write below goes through it, so the side
+   * effects (change log, cache, jobs, rollup recompute, hooks, broadcast)
+   * cannot diverge between the API and GitOps.
+   */
+  const mutations = createHealthCheckMutations({
+    service,
     database,
     registry,
     collectorRegistry,
-    configService,
     catalogClient,
-    opts.configSecrets,
-  );
+    cache,
+    getEmitHook,
+    signalService,
+    recomputeSystemRollupHealth,
+    logger,
+  });
 
   /**
    * Fold active incident health overrides into a batch of checks-only system
@@ -187,116 +247,15 @@ export const createHealthCheckRouter = (opts: {
   };
 
   // Create contract implementer with context type AND auto auth middleware
-  const os = implement(healthCheckContract)
-    .$context<RpcContext>()
-    .use(correlationMiddleware)
-    .use(autoAuthMiddleware);
+  const os = implementContract(healthCheckContract);
 
-  const enforceNotGitOpsLocked = async (kind: string, entityId: string) => {
-    const provenance = await opts.gitOpsClient.getProvenance({
-      kind,
-      entityId,
-    });
-    if (provenance) {
-      throw new ORPCError("FORBIDDEN", {
-        message: `${kind} is managed by GitOps and cannot be modified manually.`,
-      });
-    }
-  };
 
   /**
-   * Fire the `healthcheck.config.changed` signal so every client's
-   * `[[healthcheck]]` cache refreshes after a config/assignment write (the
-   * executor's run/status signals only fire once a check actually runs).
-   * Best-effort: a signal failure must never fail the mutation.
-   */
-  const broadcastConfigChanged = async (payload: {
-    entity: "configuration" | "assignment";
-    action: "created" | "updated" | "deleted";
-    configurationId?: string;
-    systemId?: string;
-  }) => {
-    try {
-      await signalService?.broadcast(HEALTHCHECK_CONFIG_CHANGED, payload);
-    } catch (error) {
-      logger.warn(
-        `Failed to broadcast healthcheck.config.changed signal: ${extractErrorMessage(error, "unknown")}`,
-      );
-    }
-  };
-
-  /**
-   * Post-assignment side effects shared by `associateSystem` and
-   * `createAndAssign`: invalidate the system cache, schedule the first run when
-   * the assignment is enabled, and emit the `assignmentChanged` hook. Kept in
-   * one place so both entry points stay in lock-step and an enabled assignment
-   * always starts running immediately.
-   */
-  const scheduleAndNotifyAssignment = async (args: {
-    systemId: string;
-    configurationId: string;
-    enabled: boolean;
-    queueManager: RpcContext["queueManager"];
-  }) => {
-    await cache.invalidateSystem(args.systemId);
-
-    // If enabling the health check, reconcile this system's per-env recurring
-    // jobs immediately so it starts probing right away. A system-scoped
-    // reconcile only adds/updates (no orphan cleanup), so it needs no lock.
-    if (args.enabled) {
-      const { reconcileHealthCheckJobs } = await import("./schedule-reconciler");
-      await reconcileHealthCheckJobs({
-        db: database,
-        queueManager: args.queueManager,
-        catalogClient,
-        logger,
-        systemId: args.systemId,
-      });
-    }
-
-    // Recompute the rollup `health` entity for this system NOW. Changing an
-    // assignment's environment set can make a previously-effective env slice
-    // orphaned (env disabled/removed from `environmentIds`): that slice stops
-    // producing runs, so NO per-env health-change event will ever fire for it,
-    // and the event-driven rollup consumer would never recompute the disabled
-    // env's last (unhealthy) status away. `getSystemHealthStatus` now excludes
-    // non-effective slices, so this recompute promptly drops the stale slice
-    // from the persisted entity - closing any SLO downtime it was holding open
-    // and clearing the badge - instead of waiting for its runs to age out of
-    // the window. Best-effort: a recompute failure is logged inside the helper
-    // and never breaks the mutation (the live RPC reads are already correct).
-    if (recomputeSystemRollupHealth) {
-      try {
-        await recomputeSystemRollupHealth(args.systemId);
-      } catch (error) {
-        logger.warn(
-          `Failed to recompute rollup health after assignment change for system ${args.systemId}: ${extractErrorMessage(error, "unknown")}`,
-        );
-      }
-    }
-
-    // Notify subscribers (e.g., satellite-backend) that assignments changed.
-    const emitHook = getEmitHook();
-    if (emitHook) {
-      await emitHook(healthCheckHooks.assignmentChanged, {
-        systemId: args.systemId,
-        configurationId: args.configurationId,
-      });
-    }
-
-    // Refresh every client's Health Checks / assignment views.
-    await broadcastConfigChanged({
-      entity: "assignment",
-      action: "updated",
-      configurationId: args.configurationId,
-      systemId: args.systemId,
-    });
-  };
-
-  /**
-   * Visibility filter for the public status run reads: the candidate ids are
-   * the requested system/configuration, or every one when the read is
-   * cross-cutting.
+   * Authorization + row scope of the cross-cutting status run reads
+   * (`getHistory`, `getRunStats`), ENFORCED HERE (status-run-scope.ts): a
+   * denial is FORBIDDEN, otherwise the OR-ed row clauses the service applies
+   * in SQL (undefined = unrestricted). The candidate ids are the requested
+   * system/configuration, or every one when the read is cross-cutting.
    */
   const resolveStatusRunScope = async ({
     context,
@@ -306,27 +265,50 @@ export const createHealthCheckRouter = (opts: {
     context: RpcContext;
     systemId: string | undefined;
     configurationId: string | undefined;
-  }): Promise<StatusRunFilter> => {
-    if (context.user?.type === "service") return {};
+  }): Promise<StatusRunFilter[] | undefined> => {
+    if (context.user?.type === "service") return undefined;
     const [candidateSystemIds, candidateConfigurationIds] = await Promise.all([
       systemId ? [systemId] : service.getRunSystemIds(),
       configurationId ? [configurationId] : service.getConfigurationIds(),
     ]);
-    return resolveStatusRunFilterForCaller({
-      auth: context.auth,
-      user: context.user,
-      candidateSystemIds,
-      candidateConfigurationIds,
-    });
+    const scope = decideStatusRunScope(
+      await resolveStatusRunFacts({
+        auth: context.auth,
+        user: context.user,
+        requestedSystemId: systemId,
+        candidateSystemIds,
+        candidateConfigurationIds,
+      }),
+    );
+    if (scope.kind === "deny") {
+      throw new ORPCError("FORBIDDEN", {
+        message:
+          "Health check status requires the health check status rule or a team grant on the system or the check",
+      });
+    }
+    return scope.kind === "unrestricted" ? undefined : scope.clauses;
   };
 
   return os.router({
     getStrategies: os.getStrategies.handler(async ({ context }) => {
       return context.healthCheckRegistry.getStrategiesWithMeta().map((r) => ({
         id: r.qualifiedId, // Return fully qualified ID
-        displayName: r.strategy.displayName,
-        description: r.strategy.description,
+        displayName: resolveText(r.strategy.label),
+        description: resolveOptionalText(r.strategy.description),
+        icon: r.strategy.icon,
         category: (r.strategy.category ?? "other") as StrategyCategory,
+        templates: r.strategy.templates?.map((template) => ({
+          id: template.id,
+          label: resolveText(template.label),
+          description: resolveOptionalText(template.description),
+          icon: template.icon,
+          featured: template.featured,
+          config: template.config,
+          collectors: template.collectors.map((collector) => ({
+            collectorId: collector.collectorId,
+            config: collector.config,
+          })),
+        })),
         setupInstructions: r.strategy.setupInstructions,
         configSchema: toJsonSchema(r.strategy.config.schema),
         resultSchema: r.strategy.result
@@ -363,14 +345,15 @@ export const createHealthCheckRouter = (opts: {
 
       return registeredCollectors.map(({ qualifiedId, collector }) => ({
         id: qualifiedId,
-        displayName: collector.displayName,
-        description: collector.description,
+        displayName: resolveText(collector.label),
+        description: resolveOptionalText(collector.description),
         configSchema: toJsonSchema(collector.config.schema),
         resultSchema: toJsonSchemaWithChartMeta(collector.result.schema),
         aggregatedResultSchema: collector.aggregatedResult
           ? toJsonSchemaWithChartMeta(collector.aggregatedResult.schema)
           : undefined,
         allowMultiple: collector.allowMultiple ?? false,
+        result: collector.resultContract.toDto(),
       }));
     }),
 
@@ -390,8 +373,12 @@ export const createHealthCheckRouter = (opts: {
     // UI/AI reads are ALWAYS redacted: `x-secret` fields (values, references,
     // internal markers alike) are stripped server-side. The editor renders a
     // blank secret input and blank-on-save means "keep existing".
-    getConfigurations: os.getConfigurations.handler(async () => {
-      return { configurations: await service.getConfigurationsRedacted() };
+    getConfigurations: os.getConfigurations.handler(async ({ context }) => {
+      return {
+        configurations: await service.getConfigurationsRedacted({
+          scope: readScopeOf({ context }),
+        }),
+      };
     }),
 
     getConfiguration: os.getConfiguration.handler(
@@ -418,21 +405,15 @@ export const createHealthCheckRouter = (opts: {
     createConfiguration: os.createConfiguration.handler(
       async ({ input, context }) => {
         // Newly referenced `${{ secrets.* }}` require global manage or
-        // `secrets.secret.use.manage` (see secret-reference-access.ts).
+        // `secrets.secret-reference.operate` (see secret-reference-access.ts).
         assertConfigSecretReferencesAllowed({
           user: context.user,
           previous: undefined,
           next: input,
         });
-        const created = await service.createConfiguration(input);
-        // A new configuration could be associated with any system later; the
-        // safe move is to drop every per-system status cache so the next read
-        // recomputes from fresh DB state.
-        await cache.invalidateAllSystems();
-        await broadcastConfigChanged({
-          entity: "configuration",
-          action: "created",
-          configurationId: created.id,
+        const created = await mutations.createConfiguration({
+          input,
+          actor: apiActor(context.user),
         });
         // The response goes back to the editor: keep it redacted like reads.
         return service.redactConfiguration(created);
@@ -475,7 +456,6 @@ export const createHealthCheckRouter = (opts: {
 
     updateConfiguration: os.updateConfiguration.handler(
       async ({ input, context }) => {
-        await enforceNotGitOpsLocked("Healthcheck", input.id);
         // Only references NEWLY added versus the stored version are checked, so
         // existing configurations keep saving untouched.
         const stored = await service.getConfiguration(input.id);
@@ -503,97 +483,63 @@ export const createHealthCheckRouter = (opts: {
                 .schema,
           });
         }
-        const config = await service.updateConfiguration(input.id, input.body);
-        if (!config) {
-          throw new ORPCError("NOT_FOUND", {
-            message: "Configuration not found",
-          });
-        }
-        // Configuration update affects every system that has it associated.
-        await cache.invalidateAllSystems();
-        await broadcastConfigChanged({
-          entity: "configuration",
-          action: "updated",
-          configurationId: config.id,
+        const result = await mutations.updateConfiguration({
+          id: input.id,
+          body: input.body,
+          stored,
+          actor: apiActor(context.user),
+          queueManager: context.queueManager,
+          secretDiffIncoming: {
+            config: input.body.config,
+            collectors: input.body.collectors,
+          },
         });
+        if (!result) {
+          throw notFound("Configuration");
+        }
         // The response goes back to the editor: keep it redacted like reads.
-        return service.redactConfiguration(config);
+        return service.redactConfiguration(result.configuration);
       },
     ),
 
-    deleteConfiguration: os.deleteConfiguration.handler(async ({ input }) => {
-      await enforceNotGitOpsLocked("Healthcheck", input.id);
-      await service.deleteConfiguration(input.id);
-      await cache.invalidateAllSystems();
-      await broadcastConfigChanged({
-        entity: "configuration",
-        action: "deleted",
-        configurationId: input.id,
+    deleteConfiguration: os.deleteConfiguration.handler(
+      async ({ input, context }) => {
+        await mutations.deleteConfiguration({
+          id: input.id,
+          actor: apiActor(context.user),
+        });
+      },
+    ),
+
+    pauseConfiguration: os.pauseConfiguration.handler(async ({ input, context }) => {
+      // Recomputes the rollup of every system the check is assigned to, so a
+      // degraded -> healthy edge closes the SLO downtime it held open.
+      await mutations.pauseConfiguration({
+        id: input.id,
+        actor: apiActor(context.user),
       });
     }),
 
-    pauseConfiguration: os.pauseConfiguration.handler(async ({ input }) => {
-      await enforceNotGitOpsLocked("Healthcheck", input.id);
-      await service.pauseConfiguration(input.id);
-      await cache.invalidateAllSystems();
-      await broadcastConfigChanged({
-        entity: "configuration",
-        action: "updated",
-        configurationId: input.id,
+    resumeConfiguration: os.resumeConfiguration.handler(async ({ input, context }) => {
+      // Intentionally NO rollup recompute on resume (see config-mutations.ts).
+      await mutations.resumeConfiguration({
+        id: input.id,
+        actor: apiActor(context.user),
       });
-
-      // Recompute the rollup `health` entity for every system this config
-      // is assigned to (enabled assignments only). Because
-      // `getSystemHealthStatus` now excludes paused configs, the recomputed
-      // rollup may transition degraded → healthy, which emits the
-      // `HEALTH_ENTITY_KIND` "recovered" edge the SLO engine consumes to
-      // close any open downtime event attributed to this check. If the
-      // system stays degraded (other failing checks), no edge fires and
-      // the open event correctly persists. Best-effort: a recompute
-      // failure is logged inside the helper and never breaks the RPC.
-      if (recomputeSystemRollupHealth) {
-        try {
-          const systemIds =
-            await service.getSystemIdsForConfiguration(input.id);
-          await Promise.all(
-            systemIds.map((systemId) =>
-              recomputeSystemRollupHealth(systemId),
-            ),
-          );
-        } catch (error) {
-          logger.warn(
-            `Failed to recompute rollup health after pausing config ${input.id}: ${extractErrorMessage(error, "unknown")}`,
-          );
-        }
-      }
-    }),
-
-    resumeConfiguration: os.resumeConfiguration.handler(async ({ input }) => {
-      await enforceNotGitOpsLocked("Healthcheck", input.id);
-      await service.resumeConfiguration(input.id);
-      await cache.invalidateAllSystems();
-      await broadcastConfigChanged({
-        entity: "configuration",
-        action: "updated",
-        configurationId: input.id,
-      });
-      // Intentionally NO rollup recompute on resume. The check's last
-      // in-window run may have been failing, but we don't know whether the
-      // underlying condition is still present — only a fresh run can tell.
-      // Recomputing now would open a new SLO downtime event based on stale
-      // data and then potentially close it on the next successful run,
-      // fabricating a brief false-positive downtime. Instead, let the
-      // recurring job's next tick drive any degraded transition: if the
-      // check still fails, the new unhealthy run recomputes the rollup and
-      // the SLO engine opens a fresh downtime event (the previous event was
-      // closed on pause, so the idempotent guard in `handleSystemDown`
-      // doesn't suppress it). If the check now passes, no event opens.
     }),
 
     getSystemConfigurations: os.getSystemConfigurations.handler(
-      async ({ input }) => {
+      async ({ input, context }) => {
         // Redacted like every other UI config read - x-secret fields stripped.
-        return service.getSystemConfigurationsRedacted(input.systemId);
+        // The parent gate authorized the SYSTEM; a team-private check on it
+        // stays hidden from callers who cannot read it.
+        return keepReadableConfigurations({
+          user: context.user,
+          auth: context.auth,
+          configurations: await service.getSystemConfigurationsRedacted(
+            input.systemId,
+          ),
+        });
       },
     ),
 
@@ -606,42 +552,52 @@ export const createHealthCheckRouter = (opts: {
     getConfigurationAssignments: os.getConfigurationAssignments.handler(
       async ({ input, context }) => {
         // Handler-side authorization (the contract's `access` is deliberately
-        // empty - see the contract doc): global configuration read or a team
-        // grant on the CONFIGURATION sees every row; otherwise rows are
-        // filtered to the systems the caller may read; neither is forbidden.
-        // Fail-closed via assignment-access.ts.
+        // empty - see the contract doc): global configuration read, or a team
+        // role that manages the configuration, sees every row; otherwise rows
+        // are filtered to the systems the caller may read; neither is
+        // forbidden. Fail-closed via assignment-access.ts.
         const user = context.user;
-        const rows = await service.getConfigurationAssignments(input.configId);
+        const rows = await service.getConfigurationAssignments(input.configurationId);
 
         let visibleRows = rows;
-        if (!hasGlobalConfigurationRead(user)) {
+        const isService = user?.type === "service";
+        if (!isService) {
           if (!user || (user.type !== "user" && user.type !== "application")) {
             throw new ORPCError("FORBIDDEN", {
               message:
-                "Assignment details require health check read access (globally, or via a team grant on the configuration or an assigned system)",
+                "Assignment details require health check read access (globally, or via a team role on the configuration or an assigned system)",
             });
           }
-          const hasConfigGrant = await hasConfigurationReadGrant({
+          // The platform verdicts include team inheritance and private-system
+          // propagation, so a Viewer on ONE assigned system reads the
+          // configuration but is scoped to the rows they may read.
+          const canRead = await canReadConfiguration({
             auth: context.auth,
             user,
-            configurationId: input.configId,
+            configurationId: input.configurationId,
           });
-          const readableSystemIds = hasConfigGrant
-            ? []
-            : await listReadableSystemIds({
+          const canManage = canRead
+            ? await canManageConfigurationByTeam({
                 auth: context.auth,
                 user,
-                allSystemIds: rows.map((row) => row.systemId),
-              });
+                configurationId: input.configurationId,
+              })
+            : false;
+          const readableSystemIds = await listReadableSystemIds({
+            auth: context.auth,
+            user,
+            allSystemIds: rows.map((row) => row.systemId),
+          });
           const scope = resolveAssignmentRowScope({
             user,
-            hasConfigurationGrant: hasConfigGrant,
+            canRead,
+            canManage,
             readableSystemIds,
           });
           if (scope.kind === "forbidden") {
             throw new ORPCError("FORBIDDEN", {
               message:
-                "Assignment details require health check read access (globally, or via a team grant on the configuration or an assigned system)",
+                "Assignment details require health check read access (globally, or via a team role on the configuration or an assigned system)",
             });
           }
           if (scope.kind === "scoped") {
@@ -654,7 +610,7 @@ export const createHealthCheckRouter = (opts: {
 
         // Resolve system display names in ONE trusted S2S call (names live in
         // the catalog plugin); fall back to the id if a system vanished.
-        const { systems } = await catalogClient.getSystems();
+        const { systems } = await catalogClient.listSystems();
         const nameById = new Map(systems.map((s) => [s.id, s.name]));
         return visibleRows.map((row) => ({
           ...row,
@@ -666,7 +622,7 @@ export const createHealthCheckRouter = (opts: {
     getBulkAssignedHealthCheckCounts:
       os.getBulkAssignedHealthCheckCounts.handler(async ({ input }) => {
         // ONE grouped query for the whole visible system list (replaces the
-        // per-row getSystemAssociations N+1). recordKey gating on the contract
+        // per-row getSystemAssociations N+1). record gating on the contract
         // drops counts for systems the caller may not read.
         const counts = await service.getBulkAssignedHealthCheckCounts(
           input.systemIds,
@@ -681,7 +637,7 @@ export const createHealthCheckRouter = (opts: {
         // exactly the environment slices the executor accepts.
         const environmentIds = await service.resolveEnqueueEnvironmentIds({
           systemId: input.systemId,
-          configurationId: input.configId,
+          configurationId: input.configurationId,
           catalogClient,
           logger,
         });
@@ -690,18 +646,21 @@ export const createHealthCheckRouter = (opts: {
     ),
 
     associateSystem: os.associateSystem.handler(async ({ input, context }) => {
-      await enforceNotGitOpsLocked("System", input.systemId);
       // Handler-side authorization on the ATTACHED configuration (the
-      // contract's parentScope only covers the system). See
+      // contract's parent only covers the system). See
       // `resolveAssociateConfigurationAccess` in assignment-access.ts.
       const user = context.user;
       const configurationId = input.body.configurationId;
       const assignedSystemIds =
         await service.getAssignedSystemIds(configurationId);
       const alreadyAssociated = assignedSystemIds.includes(input.systemId);
-      let hasConfigurationGrant = false;
-      if (!alreadyAssociated && user && !hasGlobalConfigurationRead(user)) {
-        hasConfigurationGrant = await hasConfigurationReadGrant({
+      let canRead = false;
+      if (
+        !alreadyAssociated &&
+        user &&
+        (user.type === "user" || user.type === "application")
+      ) {
+        canRead = await canReadConfiguration({
           auth: context.auth,
           user,
           configurationId,
@@ -711,35 +670,35 @@ export const createHealthCheckRouter = (opts: {
         !resolveAssociateConfigurationAccess({
           user,
           alreadyAssociated,
-          hasConfigurationGrant,
+          canRead,
         })
       ) {
         throw new ORPCError("FORBIDDEN", {
           message:
-            "Assigning this health check requires read access to the configuration (globally, or via a team grant on it)",
+            "Assigning this health check requires read access to the configuration (globally, or via a team role on it or on a system it is assigned to)",
         });
       }
-      await service.associateSystem({
-        systemId: input.systemId,
-        configurationId: input.body.configurationId,
-        enabled: input.body.enabled,
-        stateThresholds: input.body.stateThresholds,
-        satelliteIds: input.body.satelliteIds,
-        satelliteEnvironmentIds: input.body.satelliteEnvironmentIds,
-        environmentIds: input.body.environmentIds,
-        includeLocal: input.body.includeLocal,
-        notificationPolicy: input.body.notificationPolicy,
-      });
-      await scheduleAndNotifyAssignment({
-        systemId: input.systemId,
-        configurationId: input.body.configurationId,
-        enabled: input.body.enabled,
+      await mutations.associateSystem({
+        assignment: {
+          systemId: input.systemId,
+          configurationId: input.body.configurationId,
+          enabled: input.body.enabled,
+          stateThresholds: input.body.stateThresholds,
+          satelliteIds: input.body.satelliteIds,
+          satelliteEnvironmentIds: input.body.satelliteEnvironmentIds,
+          environmentIds: input.body.environmentIds,
+          includeLocal: input.body.includeLocal,
+          notificationPolicy: input.body.notificationPolicy,
+          recoverySeconds: input.body.recoverySeconds,
+          inherit: input.body.inherit,
+        },
+        actor: apiActor(user),
         queueManager: context.queueManager,
+        alreadyAssociated,
       });
     }),
 
     createAndAssign: os.createAndAssign.handler(async ({ input, context }) => {
-      await enforceNotGitOpsLocked("System", input.systemId);
       assertConfigSecretReferencesAllowed({
         user: context.user,
         previous: undefined,
@@ -747,21 +706,21 @@ export const createHealthCheckRouter = (opts: {
       });
       // Atomic create + assign in one transaction so the common 1-1 case can
       // never leave a dormant, unassigned check.
-      const configuration = await service.createAndAssign({
-        configuration: input.configuration,
-        systemId: input.systemId,
-        enabled: input.enabled,
-        stateThresholds: input.stateThresholds,
-        satelliteIds: input.satelliteIds,
-        satelliteEnvironmentIds: input.satelliteEnvironmentIds,
-        environmentIds: input.environmentIds,
-        includeLocal: input.includeLocal,
-        notificationPolicy: input.notificationPolicy,
-      });
-      await scheduleAndNotifyAssignment({
-        systemId: input.systemId,
-        configurationId: configuration.id,
-        enabled: input.enabled,
+      const configuration = await mutations.createAndAssign({
+        input: {
+          configuration: input.configuration,
+          systemId: input.systemId,
+          enabled: input.enabled,
+          stateThresholds: input.stateThresholds,
+          satelliteIds: input.satelliteIds,
+          satelliteEnvironmentIds: input.satelliteEnvironmentIds,
+          environmentIds: input.environmentIds,
+          includeLocal: input.includeLocal,
+          notificationPolicy: input.notificationPolicy,
+          recoverySeconds: input.recoverySeconds,
+          inherit: input.inherit,
+        },
+        actor: apiActor(context.user),
         queueManager: context.queueManager,
       });
       // The response goes back to the caller (wizard / AI tool): redact it
@@ -769,37 +728,14 @@ export const createHealthCheckRouter = (opts: {
       return service.redactConfiguration(configuration);
     }),
 
-    disassociateSystem: os.disassociateSystem.handler(async ({ input }) => {
-      await enforceNotGitOpsLocked("System", input.systemId);
-      await service.disassociateSystem(input.systemId, input.configId);
-      await cache.invalidateSystem(input.systemId);
-
-      // Notify subscribers that assignments changed
-      const emitHook = getEmitHook();
-      if (emitHook) {
-        await emitHook(healthCheckHooks.assignmentChanged, {
-          systemId: input.systemId,
-          configurationId: input.configId,
-        });
-      }
-
-      await broadcastConfigChanged({
-        entity: "assignment",
-        action: "deleted",
-        configurationId: input.configId,
+    disassociateSystem: os.disassociateSystem.handler(async ({ input, context }) => {
+      await mutations.disassociateSystem({
         systemId: input.systemId,
+        configurationId: input.configurationId,
+        actor: apiActor(context.user),
+        queueManager: context.queueManager,
       });
     }),
-
-    getPlatformNotificationDefaults:
-      os.getPlatformNotificationDefaults.handler(async () => {
-        return service.getPlatformNotificationDefaults();
-      }),
-
-    setPlatformNotificationDefaults:
-      os.setPlatformNotificationDefaults.handler(async ({ input }) => {
-        await service.setPlatformNotificationDefaults(input);
-      }),
 
     getRetentionConfig: os.getRetentionConfig.handler(async ({ input }) => {
       return service.getRetentionConfig(input.systemId, input.configurationId);
@@ -807,7 +743,6 @@ export const createHealthCheckRouter = (opts: {
 
     updateRetentionConfig: os.updateRetentionConfig.handler(
       async ({ input }) => {
-        await enforceNotGitOpsLocked("System", input.systemId);
         await service.updateRetentionConfig(
           input.systemId,
           input.configurationId,
@@ -817,8 +752,7 @@ export const createHealthCheckRouter = (opts: {
     ),
 
     getHistory: os.getHistory.handler(async ({ input, context }) => {
-      // Public status read, but runs of TEAM-PRIVATE systems/configurations
-      // the caller cannot see are filtered out (status-run-access.ts).
+      // Authorized and row-scoped in the handler (status-run-scope.ts).
       const scope = await resolveStatusRunScope({
         context,
         systemId: input.systemId,
@@ -839,6 +773,12 @@ export const createHealthCheckRouter = (opts: {
     getBulkRunStats: os.getBulkRunStats.handler(async ({ input }) => {
       return { stats: await service.getBulkRunStats(input) };
     }),
+
+    getSystemCheckHeartbeats: os.getSystemCheckHeartbeats.handler(
+      async ({ input }) => {
+        return { checks: await service.getSystemCheckHeartbeats(input) };
+      },
+    ),
 
     getDetailedHistory: os.getDetailedHistory.handler(
       async ({ input, context }) => {
@@ -883,36 +823,261 @@ export const createHealthCheckRouter = (opts: {
               "Run history requires health check manage access (globally, or via a team grant on a configuration or system)",
           });
         }
-        if (scope.kind === "all") {
-          return service.getDetailedHistory(input);
-        }
-        return service.getDetailedHistory({
-          ...input,
-          teamScope: {
-            configurationIds: scope.configurationIds,
-            systemIds: scope.systemIds,
-          },
-        });
+        const page = await service.getDetailedHistory(
+          scope.kind === "all"
+            ? input
+            : {
+                ...input,
+                teamScope: {
+                  configurationIds: scope.configurationIds,
+                  systemIds: scope.systemIds,
+                },
+              },
+        );
+        // Name each run's check, so the run list never shows a raw id, and
+        // explain each run (item names, rules in field labels) for the list
+        // rows, the rule filter and the AI run tools.
+        const configurationIds = page.runs.map((run) => run.configurationId);
+        const [names, collectorsByConfiguration] = await Promise.all([
+          service.getConfigurationNames({ ids: configurationIds }),
+          service.getConfigurationCollectors({ ids: configurationIds }),
+        ]);
+        return {
+          ...page,
+          runs: await withRunExplanations({
+            runs: withConfigurationNames({ runs: page.runs, names }),
+            collectorsByConfiguration,
+            collectorRegistry: context.collectorRegistry,
+          }),
+        };
       },
     ),
 
-    getRunById: os.getRunById.handler(async ({ input, context }) => {
-      // Authorized against the FETCHED run's own configuration/system (the
-      // anchor cannot be spoofed via input). An unauthorized caller gets the
-      // same `undefined` as a missing run, so run ids don't leak existence.
-      const run = await service.getRunById({ runId: input.runId });
-      if (!run) return;
-      const allowed = await canReadRunScope({
+    getRunById: os.getRunById.handler(async ({ input, context }) =>
+      // Authorized against the FETCHED run's own configuration/system; an
+      // unauthorized caller gets the same `undefined` as a missing run.
+      readAuthorizedRun({
+        runId: input.runId,
+        getRun: (runId) => service.getRunById({ runId }),
+        canRead: (scope) =>
+          canReadRunScope({ auth: context.auth, user: context.user, ...scope }),
+        read: async (run) => {
+          // Explained against the check's current collectors (item names,
+          // rules in field labels), the same words as the list and AI tools.
+          const collectorsByConfiguration =
+            await service.getConfigurationCollectors({ ids: [run.configurationId] });
+          const [explained] = await withRunExplanations({
+            runs: [run],
+            collectorsByConfiguration,
+            collectorRegistry: context.collectorRegistry,
+          });
+          return explained;
+        },
+      }),
+    ),
+
+    testNow: os.testNow.handler(async ({ input, context }) => {
+      if (!opts.testNow) {
+        throw new ORPCError("SERVICE_UNAVAILABLE", {
+          message: "Testing a check is not available on this instance.",
+        });
+      }
+      // Handler-enforced beyond the type gate: an edit's stored secrets and a
+      // system's metadata both reach the run (see test-now-access.ts).
+      const access = await resolveTestNowAccess({
         auth: context.auth,
         user: context.user,
-        configurationId: run.configurationId,
-        systemId: run.systemId,
+        existingConfigurationId: input.existingConfigurationId,
+        systemId: input.systemId,
       });
-      if (!allowed) return;
-      return run;
+      if (!access.allowed) {
+        throw new ORPCError("FORBIDDEN", { message: access.message });
+      }
+
+      // A test runs a real probe: limit it per caller across every pod.
+      const rate = await opts.testNow.rateLimiter.take({
+        key: rateLimitKeyOf(context.user),
+      });
+      if (!rate.allowed) {
+        const seconds = Math.ceil(rate.retryAfterMs / 1000);
+        throw new ORPCError("TOO_MANY_REQUESTS", {
+          message: `Too many test runs. Try again in ${seconds}s.`,
+          data: { retryAfterMs: rate.retryAfterMs },
+        });
+      }
+
+      const stored = input.existingConfigurationId
+        ? await service.getConfiguration(input.existingConfigurationId)
+        : undefined;
+      if (input.existingConfigurationId && !stored) {
+        throw notFound("Configuration");
+      }
+      // The same secret guards as saving: a NEW `${{ secrets.* }}` reference
+      // needs secret access, and a kept stored secret may not travel to a
+      // changed destination.
+      assertConfigSecretReferencesAllowed({
+        user: context.user,
+        previous: stored,
+        next: { config: input.config, collectors: input.collectors },
+      });
+      if (stored) {
+        assertDestinationSecretsAllowed({
+          user: context.user,
+          strategySchema: registry.getStrategy(input.strategyId)?.config.schema,
+          storedConfig: stored.config,
+          incomingConfig: input.config,
+          storedCollectors: stored.collectors,
+          incomingCollectors: input.collectors,
+          getCollectorSchema: (collectorId) =>
+            collectorRegistry.getCollector(collectorId)?.collector.config
+              .schema,
+        });
+      }
+      const restored = input.existingConfigurationId
+        ? await service.restoreSecretsForValidation({
+            existingConfigurationId: input.existingConfigurationId,
+            strategyId: input.strategyId,
+            config: input.config,
+            collectors: input.collectors,
+          })
+        : { config: input.config, collectors: input.collectors };
+
+      // A test skips the rules the user has not finished yet (an "Add group"
+      // rule waiting for a picked value) instead of refusing the whole draft
+      // (UX re-check N4). Saving still requires them.
+      const collectorLabel = (entry: CollectorConfigEntry) => {
+        const label = context.collectorRegistry.getCollector(entry.collectorId)?.collector.label;
+        return label === undefined ? entry.collectorId : resolveText(label);
+      };
+      const testable = draftForTest({
+        collectors: restored.collectors ?? [],
+        collectorLabel,
+      });
+      const merged = { config: restored.config, collectors: testable.collectors };
+
+      // Validate the rest of the draft like a save would, and report every
+      // issue in words.
+      const issues = await collectConfigurationIssues({
+        input: {
+          name: stored?.name ?? "Draft check",
+          strategyId: input.strategyId,
+          intervalSeconds: stored?.intervalSeconds ?? 60,
+          config: merged.config,
+          collectors: merged.collectors,
+        },
+        registry: context.healthCheckRegistry,
+        collectorRegistry: context.collectorRegistry,
+      });
+      if (issues.length > 0) {
+        throw new ORPCError("BAD_REQUEST", {
+          message: `Fix the check before testing: ${issues
+            .map((issue) =>
+              describeDraftIssue({ issue, collectors: merged.collectors, collectorLabel }),
+            )
+            .join("; ")}`,
+          data: { issues },
+        });
+      }
+
+      // Run context: the system's name + metadata and the environment's
+      // fields, exactly what a scheduled run of this system would see.
+      if (input.environmentId && !input.systemId) {
+        throw new ORPCError("BAD_REQUEST", {
+          message: "Pick a system to test an environment.",
+        });
+      }
+      let system:
+        | { id: string; name: string; metadata: Record<string, unknown> }
+        | undefined;
+      if (input.systemId) {
+        const found = await catalogClient.getSystem({
+          systemId: input.systemId,
+        });
+        if (!found) throw notFound("System");
+        system = {
+          id: found.id,
+          name: found.name,
+          metadata: found.metadata ?? {},
+        };
+      }
+      let environment;
+      if (input.systemId && input.environmentId) {
+        const membership = await catalogClient.resolveSystemEnvironments({
+          systemId: input.systemId,
+        });
+        [environment] = resolveEffectiveEnvironments({
+          environmentIds: [input.environmentId],
+          membership,
+        });
+        if (!environment) {
+          throw new ORPCError("BAD_REQUEST", {
+            message: "That environment is not one of the system's environments.",
+          });
+        }
+      }
+
+      try {
+        return await runTestNow({
+          draft: {
+            strategyId: input.strategyId,
+            config: merged.config,
+            collectors: merged.collectors ?? [],
+            existingConfigurationId: input.existingConfigurationId,
+            configurationName: stored?.name,
+            system,
+            environment,
+            satelliteId: input.satelliteId,
+          },
+          deps: {
+            ...opts.testNow.deps,
+            registry: context.healthCheckRegistry,
+            collectorRegistry: context.collectorRegistry,
+            logger,
+          },
+        });
+      } catch (error) {
+        if (error instanceof TestNowRequestError) {
+          throw new ORPCError("BAD_REQUEST", { message: error.message });
+        }
+        throw error;
+      }
     }),
 
-    getAggregatedHistory: os.getAggregatedHistory.handler(async ({ input }) => {
+    getRunCaptures: os.getRunCaptures.handler(async ({ input, context }) =>
+      // Same handler-enforced rule as getRunById (run-read-access.ts).
+      readAuthorizedRun({
+        runId: input.runId,
+        getRun: (runId) => service.getRunById({ runId }),
+        canRead: (scope) =>
+          canReadRunScope({ auth: context.auth, user: context.user, ...scope }),
+        read: (run) => service.getRunCaptures({ runId: run.id }),
+      }),
+    ),
+
+    getAggregatedHistory: os.getAggregatedHistory.handler(async ({ input, context }) => {
+      // The middleware authorized the system; the ONE status-run row rule
+      // (status-run-scope.ts, as for getHistory) decides the slice, so a
+      // team-private configuration additionally needs a grant.
+      const scope = decideStatusRunScope(
+        await resolveStatusRunFacts({
+          auth: context.auth,
+          user: context.user,
+          requestedSystemId: input.systemId,
+          candidateSystemIds: [input.systemId],
+          candidateConfigurationIds: [input.configurationId],
+        }),
+      );
+      if (
+        !statusRunScopeAllows({
+          scope,
+          systemId: input.systemId,
+          configurationId: input.configurationId,
+        })
+      ) {
+        throw new ORPCError("FORBIDDEN", {
+          message: "Access denied to this health check's history",
+        });
+      }
       return service.getAggregatedHistory(input, {
         includeAggregatedResult: false,
       });
@@ -957,8 +1122,19 @@ export const createHealthCheckRouter = (opts: {
         // Per-entity caching: each system's status is cached individually
         // and invalidated by id on mutations, so dashboards with overlapping
         // (but non-identical) system sets share cache entries.
-        const statuses = await cache.readBulk(input.systemIds);
+        const statuses = await cache.readBulk(
+          input.systemIds,
+          input.environmentId,
+        );
         return { statuses: await foldIncidentOverrides(statuses) };
+      },
+    ),
+
+    getBulkSystemHeartbeat: os.getBulkSystemHeartbeat.handler(
+      async ({ input }) => {
+        const reader = opts.heartbeatReader;
+        if (!reader) return { heartbeats: {} };
+        return { heartbeats: await reader.read(input) };
       },
     ),
 
@@ -1023,67 +1199,6 @@ export const createHealthCheckRouter = (opts: {
     // SERVICE INTERFACE (S2S — satellite-backend)
     // ========================================================================
 
-    getAssignmentsForSatellite: os.getAssignmentsForSatellite.handler(
-      async ({ input }) => {
-        return service.getAssignmentsForSatellite(input.satelliteId);
-      },
-    ),
-
-    ingestSatelliteResult: os.ingestSatelliteResult.handler(
-      async ({ input }) => {
-        // Process the satellite's raw result (evaluate assertions, strip
-        // ephemeral fields, resolve the check name) WITHOUT persisting...
-        const { status, resultRecord, configName } =
-          await service.processSatelliteResult({
-            configId: input.configId,
-            status: input.status,
-            result: input.result,
-          });
-
-        if (reactToSatelliteRun) {
-          // ...then persist + REACT through the SAME core post-run path a local
-          // run uses (reactive entity, cache reconcile, signals, automation
-          // hooks, transition, notification). Previously ingest only inserted
-          // the row, so a satellite-detected outage fired no notifications or
-          // automations - routing it here is what keeps the two from drifting.
-          const system = await catalogClient
-            .getSystem({ systemId: input.systemId })
-            .catch(() => null);
-          await reactToSatelliteRun({
-            systemId: input.systemId,
-            systemName: system?.name ?? input.systemId,
-            configId: input.configId,
-            configName,
-            environmentId: input.environmentId ?? null,
-            // The env NAME is intentionally omitted (no extra catalog
-            // round-trip): the notifier falls back to the system name.
-            status,
-            latencyMs: input.latencyMs,
-            result: resultRecord,
-            sourceId: input.sourceId,
-            sourceLabel: input.sourceLabel,
-            runTimestamp: new Date(input.executedAt),
-          });
-        } else {
-          // No reactor wired (older host / test harness): fall back to a bare
-          // persist + cache refresh so the run is still recorded. The real host
-          // always wires the reactor above.
-          await service.insertSatelliteRun({
-            configId: input.configId,
-            systemId: input.systemId,
-            environmentId: input.environmentId ?? null,
-            status,
-            latencyMs: input.latencyMs,
-            result: resultRecord,
-            sourceId: input.sourceId,
-            sourceLabel: input.sourceLabel,
-            executedAt: input.executedAt,
-          });
-          await cache.invalidateSystem(input.systemId);
-        }
-      },
-    ),
-
     getRunsForAnalysis: os.getRunsForAnalysis.handler(
       async ({ input }) => {
         return service.getRunsForAnalysis(input);
@@ -1091,5 +1206,3 @@ export const createHealthCheckRouter = (opts: {
     ),
   });
 };
-
-export type HealthCheckRouter = ReturnType<typeof createHealthCheckRouter>;

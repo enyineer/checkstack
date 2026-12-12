@@ -1,3 +1,4 @@
+import { formatDuration } from "@checkstack/common";
 import { Alert } from "@checkstack/ui";
 
 interface AggregatedDataBannerProps {
@@ -7,19 +8,9 @@ interface AggregatedDataBannerProps {
   checkIntervalSeconds?: number;
 }
 
-/**
- * Format seconds into a human-readable duration string.
- */
-function formatDuration(seconds: number): string {
-  if (seconds < 60) {
-    return `~${seconds}s`;
-  }
-  if (seconds < 3600) {
-    const mins = Math.round(seconds / 60);
-    return `~${mins}min`;
-  }
-  const hours = Math.round(seconds / 3600);
-  return `~${hours}h`;
+/** An approximate bucket length in the shared compact style ("~5m"). */
+function approximateBucket(seconds: number): string {
+  return `~${formatDuration({ ms: seconds * 1000, style: "compact", maxParts: 1 })}`;
 }
 
 /**
@@ -61,7 +52,7 @@ export function AggregatedDataBanner({
   return (
     <Alert variant="info">
       {TIER_LABELS[tier]} • Data aggregated into{" "}
-      {formatDuration(bucketIntervalSeconds)} intervals
+      {approximateBucket(bucketIntervalSeconds)} intervals
     </Alert>
   );
 }

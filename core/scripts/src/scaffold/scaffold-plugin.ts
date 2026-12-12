@@ -6,8 +6,11 @@ import {
   copyTemplate,
   prepareTemplateData,
   registerHelpers,
+  type PluginLayout,
+  scopedPackageName,
   type TemplateData,
 } from "../utils/template";
+import { resolveHostEngines } from "./host-engines";
 import {
   rewriteWorkspaceVersions,
   type VersionResolver,
@@ -39,7 +42,16 @@ const SCAFFOLD_DIR = path.dirname(fileURLToPath(import.meta.url));
 export const TEMPLATES_DIR = path.resolve(SCAFFOLD_DIR, "..", "templates");
 
 export type ScaffoldMode =
-  | { kind: "monorepo"; rootDir: string; location: "core" | "plugins" }
+  | {
+      kind: "monorepo";
+      rootDir: string;
+      /**
+       * Directory (relative to `rootDir`) the package is written into:
+       * `core` or `plugins` for real packages; tests use a throwaway
+       * folder such as `plugins/_test-scaffolds`.
+       */
+      location: string;
+    }
   | { kind: "standalone"; targetDir: string };
 
 /** IO seam so tests can inject fakes for fs/spawn/logging. */
@@ -65,6 +77,11 @@ export interface ScaffoldPluginOptions {
   description: string;
   pluginType: string;
   /**
+   * Sibling package types (`common`, `frontend`) the backend lists in
+   * `checkstack.bundle`. Ignored by the other package types.
+   */
+  bundledTypes?: readonly string[];
+  /**
    * npm scope (without `@`) for the generated package. Defaults to
    * `checkstack` (the monorepo scope, so the in-monorepo `create` path is
    * unchanged); pass `""` for an unscoped standalone package.
@@ -76,6 +93,12 @@ export interface ScaffoldPluginOptions {
    * keep their `workspace:*` ranges so the workspace resolves them).
    */
   resolveVersion?: VersionResolver;
+  /**
+   * The `checkstack.engines` range to emit. Resolved from the host version
+   * when omitted (see {@link resolveHostEngines}); a caller that scaffolds
+   * several packages resolves it once and passes it down.
+   */
+  hostEngines?: string;
   /** Override the IO seam (tests). Defaults to the real filesystem. */
   io?: Partial<ScaffoldIo>;
 }
@@ -183,19 +206,34 @@ export async function scaffoldPlugin({
   baseName,
   description,
   pluginType,
+  bundledTypes,
   packageScope = "checkstack",
   resolveVersion,
+  hostEngines,
   io,
 }: ScaffoldPluginOptions): Promise<ScaffoldPluginResult> {
   registerHelpers();
 
   const resolvedIo: ScaffoldIo = { ...defaultIo(), ...io };
+  if (mode.kind === "standalone" && !resolveVersion) {
+    throw new Error(
+      "scaffoldPlugin in standalone mode requires a `resolveVersion` " +
+        "resolver to rewrite workspace ranges to concrete versions.",
+    );
+  }
 
   const templateData = prepareTemplateData({
     baseName,
     pluginType,
     description,
     packageScope,
+    bundledTypes: pluginType === "backend" ? bundledTypes : [],
+    hostEngines:
+      hostEngines ??
+      (await resolveHostEngines({
+        rootDir: mode.kind === "monorepo" ? mode.rootDir : undefined,
+        resolveVersion,
+      })),
   });
 
   const templateDir = path.join(TEMPLATES_DIR, pluginType);
@@ -225,6 +263,259 @@ export async function scaffoldPlugin({
   }
 
   return { targetDir, createdFiles, templateData };
+}
+
+/** Package types a scaffold can emit, in dependency order. */
+export const PACKAGE_TYPES = [
+  "common",
+  "backend",
+  "frontend",
+  "node",
+  "react",
+] as const;
+
+export type PackageType = (typeof PACKAGE_TYPES)[number];
+
+/** The layouts a full plugin can be scaffolded in. */
+export const PLUGIN_LAYOUTS = ["single", "packages"] as const;
+
+/** Directory holding the single-package plugin's own files (package.json, vite config, README). */
+export const SINGLE_PACKAGE_TEMPLATE_DIR = path.join(TEMPLATES_DIR, "plugin");
+
+/** The `full` plugin kind: contract + backend + frontend. */
+export const FULL_PLUGIN_TYPES = ["common", "backend", "frontend"] as const;
+
+export interface ScaffoldPluginSetOptions {
+  mode: ScaffoldMode;
+  baseName: string;
+  description: string;
+  /** Package types to emit; rendered in dependency order whatever the input order. */
+  types: readonly PackageType[];
+  packageScope?: string;
+  resolveVersion?: VersionResolver;
+  io?: Partial<ScaffoldIo>;
+}
+
+export interface ScaffoldPluginSetResult {
+  results: ScaffoldPluginResult[];
+  createdFiles: string[];
+  /** Published package names, e.g. `@checkstack/widget-backend`. */
+  packageNames: string[];
+}
+
+/**
+ * Render a set of package types for one plugin. The single composition path
+ * shared by the monorepo `create` command and the standalone
+ * `create-checkstack-plugin` workspace scaffolder.
+ *
+ * The backend's `checkstack.bundle` lists only the siblings that are part of
+ * this set or already exist next to it in the monorepo, so it never claims a
+ * package that was not created.
+ */
+export async function scaffoldPluginSet({
+  mode,
+  baseName,
+  description,
+  types,
+  packageScope = "checkstack",
+  resolveVersion,
+  io,
+}: ScaffoldPluginSetOptions): Promise<ScaffoldPluginSetResult> {
+  const ordered = PACKAGE_TYPES.filter((type) => types.includes(type));
+  const hostEngines = await resolveHostEngines({
+    rootDir: mode.kind === "monorepo" ? mode.rootDir : undefined,
+    resolveVersion,
+  });
+  const bundledTypes = (["common", "frontend"] as const).filter(
+    (sibling) =>
+      ordered.includes(sibling) ||
+      (mode.kind === "monorepo" && siblingExists({ mode, baseName, sibling })),
+  );
+
+  const results: ScaffoldPluginResult[] = [];
+  for (const pluginType of ordered) {
+    results.push(
+      await scaffoldPlugin({
+        mode,
+        baseName,
+        description,
+        pluginType,
+        bundledTypes,
+        packageScope,
+        resolveVersion,
+        hostEngines,
+        io,
+      }),
+    );
+  }
+  return {
+    results,
+    createdFiles: results.flatMap((result) => result.createdFiles),
+    packageNames: results.map((result) =>
+      scopedPackageName({
+        packageScope,
+        name: result.templateData.pluginName,
+      }),
+    ),
+  };
+}
+
+export interface ScaffoldSinglePackageOptions {
+  mode: ScaffoldMode;
+  baseName: string;
+  description: string;
+  packageScope?: string;
+  resolveVersion?: VersionResolver;
+  io?: Partial<ScaffoldIo>;
+}
+
+/**
+ * Render a whole plugin as ONE package (`checkstack.type: "plugin"`): the
+ * package's own files from `templates/plugin`, plus the `common`, `backend` and
+ * `frontend` templates' sources placed under `src/<part>` (the backend's
+ * migrations under `drizzle/`). Reusing the three part templates keeps the
+ * starter code single-sourced; only the imports between the parts differ (the
+ * `{{commonImport}}` helper).
+ */
+export async function scaffoldSinglePackage({
+  mode,
+  baseName,
+  description,
+  packageScope = "checkstack",
+  resolveVersion,
+  io,
+}: ScaffoldSinglePackageOptions): Promise<ScaffoldPluginResult> {
+  registerHelpers();
+  const resolvedIo: ScaffoldIo = { ...defaultIo(), ...io };
+  if (mode.kind === "standalone" && !resolveVersion) {
+    throw new Error(
+      "scaffoldSinglePackage in standalone mode requires a `resolveVersion` " +
+        "resolver to rewrite workspace ranges to concrete versions.",
+    );
+  }
+
+  const templateData = prepareTemplateData({
+    baseName,
+    pluginType: "plugin",
+    description,
+    packageScope,
+    layout: "single",
+    hostEngines: await resolveHostEngines({
+      rootDir: mode.kind === "monorepo" ? mode.rootDir : undefined,
+      resolveVersion,
+    }),
+  });
+  const targetDir = resolveTargetDir({
+    mode,
+    pluginName: templateData.pluginName,
+  });
+
+  const render = ({
+    templateDir,
+    into,
+  }: {
+    templateDir: string;
+    into: string;
+  }): string[] =>
+    resolvedIo.copyTemplate({
+      templateDir,
+      targetDir: path.join(targetDir, into),
+      data: templateData,
+    });
+
+  const createdFiles = [
+    ...render({ templateDir: SINGLE_PACKAGE_TEMPLATE_DIR, into: "" }),
+    ...render({
+      templateDir: path.join(TEMPLATES_DIR, "common", "src"),
+      into: "src/common",
+    }),
+    ...render({
+      templateDir: path.join(TEMPLATES_DIR, "backend", "src"),
+      into: "src/backend",
+    }),
+    ...render({
+      templateDir: path.join(TEMPLATES_DIR, "backend", "drizzle"),
+      into: "drizzle",
+    }),
+    ...render({
+      templateDir: path.join(TEMPLATES_DIR, "frontend", "src"),
+      into: "src/frontend",
+    }),
+  ];
+
+  if (mode.kind === "standalone") {
+    if (!resolveVersion) {
+      throw new Error(
+        "scaffoldSinglePackage in standalone mode requires a `resolveVersion` " +
+          "resolver to rewrite workspace ranges to concrete versions.",
+      );
+    }
+    await rewriteRenderedPackageJson({
+      targetDir,
+      resolveVersion,
+      io: resolvedIo,
+    });
+  }
+
+  return { targetDir, createdFiles, templateData };
+}
+
+function siblingExists({
+  mode,
+  baseName,
+  sibling,
+}: {
+  mode: Extract<ScaffoldMode, { kind: "monorepo" }>;
+  baseName: string;
+  sibling: string;
+}): boolean {
+  return ["core", "plugins", mode.location].some((dir) =>
+    fs.existsSync(path.join(mode.rootDir, dir, `${baseName}-${sibling}`)),
+  );
+}
+
+/** The text of the initial changeset for a freshly scaffolded plugin. */
+export function renderInitialChangeset({
+  baseName,
+  description,
+  packageNames,
+}: {
+  baseName: string;
+  description: string;
+  packageNames: readonly string[];
+}): string {
+  const frontmatter = packageNames.map((name) => `"${name}": minor`).join("\n");
+  const title = baseName
+    .split("-")
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+    .join("");
+  return `---\n${frontmatter}\n---\n\nInitial release of the ${title} plugin.\n\n${description}\n`;
+}
+
+/**
+ * Write ONE root changeset announcing the packages a monorepo scaffold
+ * created. Changesets reads only the repo root `.changeset/`, so per-package
+ * changeset files would never be picked up.
+ */
+export function writeMonorepoChangeset({
+  rootDir,
+  baseName,
+  description,
+  packageNames,
+}: {
+  rootDir: string;
+  baseName: string;
+  description: string;
+  packageNames: readonly string[];
+}): string {
+  const dir = path.join(rootDir, ".changeset");
+  fs.mkdirSync(dir, { recursive: true });
+  const file = path.join(dir, `${baseName}-initial.md`);
+  fs.writeFileSync(
+    file,
+    renderInitialChangeset({ baseName, description, packageNames }),
+  );
+  return file;
 }
 
 /**
@@ -260,12 +551,15 @@ export function scaffoldStandaloneRoot({
   baseName,
   description,
   packageScope = "checkstack",
+  layout = "packages",
   io,
 }: {
   rootDir: string;
   baseName: string;
   description: string;
   packageScope?: string;
+  /** `single` wires the root around one `packages/<name>` package. */
+  layout?: PluginLayout;
   io?: Partial<ScaffoldIo>;
 }): ScaffoldStandaloneRootResult {
   registerHelpers();
@@ -279,6 +573,7 @@ export function scaffoldStandaloneRoot({
     pluginType: "plugin",
     description,
     packageScope,
+    layout,
   });
 
   const createdFiles = resolvedIo.copyTemplate({

@@ -28,12 +28,12 @@ The flip side of a target is the downtime it allows. A 99.9% target over 30 days
 
 ## Status
 
-At any moment an objective is in one of these states, which surface as a signal on the [dashboard](/checkstack/user-guide/concepts/catalog-and-dashboards/):
+At any moment an objective is in one of these states, which surface as a signal on [Home](/checkstack/user-guide/concepts/home/):
 
 | Status | Meaning |
 |--------|---------|
-| **Healthy** | On track. Availability is above target and budget consumption is nominal. |
-| **At risk** | Healthy now, but the remaining error budget is low (20% or less). Approaching a breach. |
+| **On track** | Availability is above target and budget consumption is nominal. |
+| **At risk** | On track now, but the remaining error budget is low (20% or less). Approaching a breach. |
 | **Degraded** | The system is currently down, and that downtime is counting against this objective. |
 | **Breaching** | Measured availability has fallen below the target. |
 
@@ -44,7 +44,7 @@ A system is often down only because something it depends on is down. Counting th
 - **Strict** (default): count all downtime, whoever caused it. Use this for a user-facing promise where the cause does not matter.
 - **Self-only**: exclude downtime caused by an unhealthy upstream [dependency](/checkstack/user-guide/concepts/systems-and-groups/). The outage is still recorded and attributed, but it does not consume this system's budget.
 
-You can also exclude specific upstream systems explicitly. The objective's detail page shows the attribution breakdown, so you can see exactly which minutes were charged to the system itself versus an upstream.
+You can also exclude specific upstream systems explicitly. The objective's page shows the attribution breakdown, so you can see exactly which minutes were charged to the system itself versus an upstream.
 
 > [!NOTE]
 > Attribution is decided as outages happen, and can split mid-outage: if an upstream goes down partway through a self-caused outage, the remaining minutes are re-attributed to the upstream.
@@ -72,19 +72,26 @@ you can tell them apart in the downtime history.
 
 ## Notifications and history
 
-- A breaching or recovering objective broadcasts a signal that surfaces on the dashboard and feeds the assistant's "what is wrong?" view.
-- A periodic **digest** summarises objectives across all systems (how many are breaching, at risk, and healthy, plus the best and worst performers) through your configured [notification](/checkstack/user-guide/concepts/notifications/) channels.
-- Each objective's detail page keeps a trend chart from daily snapshots, a downtime timeline, the attribution breakdown, and streaks, so you can see reliability over time, not just right now.
+- A breaching or recovering objective broadcasts a signal that surfaces on [Home](/checkstack/user-guide/concepts/home/) and feeds the assistant's "what is wrong?" view.
+- An objective whose error budget is used up opens an "SLO breached" [problem](/checkstack/user-guide/concepts/problems/) on its system. The problem page shows the measured availability, the target, the window and the error budget left when it was evaluated. Followers of the system get one message when it breaches and one when the budget has been positive again for an hour (the **SLO breached** alert type).
+- A weekly **digest** (Mondays, 09:00 UTC) summarises objectives across all systems: how many are breaching, at risk and healthy, plus the best and worst performers. To receive it, open **SLOs** and click **Follow** in the page header to follow the **SLO digest**. It arrives on your [notification](/checkstack/user-guide/concepts/notifications/) channels and follows your quiet hours and digest schedule. Only users who can read every SLO (the global SLO read rule) receive it, because the digest names systems across all objectives. Automations can also react to it through the `slo.weekly.digest` trigger.
+- Each objective's page keeps a trend chart from daily snapshots, a downtime timeline, the attribution breakdown, and streaks, so you can see reliability over time, not just right now.
 
 ## Managing SLOs
 
 | Where to go | What you do there |
 |-------------|-------------------|
-| **Monitoring -> SLOs** | See every objective at a glance with its error-budget bar and burn rate. |
-| **Monitoring -> SLOs -> Manage SLOs** | Create, edit, and delete objectives. The link appears only when you hold the SLO manage permission (or manage a system via a team). |
-| **An objective's detail page** | Drill into one objective: trend, downtime timeline, attribution, streaks. |
+| **Monitors > SLOs** (`/slos`) | One table of every objective: status, system, target, error budget left and burn rate, worst first. **New SLO** and the row actions (edit, delete) appear when you hold the SLO manage permission or manage the system through a team. Add `?system=<id>` to the URL to list one system's objectives. |
+| **An objective's page** (`/slos/<id>`) | Drill into one objective: trend, downtime timeline, attribution, streaks. |
+| **System page, SLOs tab** (`/systems/<id>/slos`) | The system's objectives and their error budgets. **Add SLO** in the system's header menu creates one for the system. |
+
+The **Monitors** landing page shows how many SLOs are breaching. The old management URL, `/slos/config`, redirects to `/slos`.
 
 SLOs can also be declared in Git as a `SLO` entity kind, so you can manage them alongside the rest of your platform configuration. See the [GitOps entity kinds reference](/checkstack/user-guide/reference/gitops-kinds/).
+
+## Who can see and change an SLO
+
+An SLO follows the system it measures, so you do not grant access per objective. A team with any role on the system sees the system's SLOs. Creating, editing or deleting one needs the Editor role on the system (or the global SLO manage permission). Choosing an owning team when you create an SLO is optional. If the system is **Private**, its SLOs are hidden from everyone without a team role on it, whatever their global permissions. See [Teams and access](/checkstack/user-guide/concepts/teams-and-access/#attached-things-follow-the-system).
 
 ## Where to go next
 

@@ -6,7 +6,14 @@ import {
   integer,
   index,
   uniqueIndex,
+  boolean,
+  primaryKey,
 } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
+import type {
+  AutomationDefinition,
+  RunSubject,
+} from "@checkstack/automation-common";
 
 /**
  * Automations — top-level entity. The `definition` column holds the full
@@ -29,10 +36,12 @@ export const automations = pgTable(
     group: text("group"),
     /** "enabled" | "disabled" */
     status: text("status").notNull().default("enabled"),
-    /** Validated AutomationDefinition (zod-checked on write). */
-    definition: jsonb("definition")
-      .notNull()
-      .$type<Record<string, unknown>>(),
+    /**
+     * An AutomationDefinition: zod-checked on write, and re-parsed on read
+     * (`AutomationDefinitionSchema`) because stored JSON may predate a schema
+     * change.
+     */
+    definition: jsonb("definition").notNull().$type<AutomationDefinition>(),
     /**
      * Id of the application (service account) this automation runs as. Every
      * data-access call an action makes authenticates as this bounded identity.
@@ -48,8 +57,20 @@ export const automations = pgTable(
     managedBy: text("managed_by"),
     createdAt: timestamp("created_at").defaultNow().notNull(),
     updatedAt: timestamp("updated_at").defaultNow().notNull(),
+    /**
+     * True when the definition mentions a secret reference (`${{ secrets.NAME }}`
+     * or a `secretEnv` mapping). Generated, so it can never drift from the
+     * definition. The secret-usage contributor reads only these rows (a partial
+     * index) instead of scanning every automation.
+     */
+    referencesSecrets: boolean("references_secrets").generatedAlwaysAs(
+      sql`(("definition")::text LIKE '%secrets.%' OR ("definition")::text LIKE '%secretEnv%')`,
+    ),
   },
   (t) => ({
+    referencesSecretsIdx: index("automations_references_secrets_idx")
+      .on(t.id)
+      .where(sql`${t.referencesSecrets}`),
     statusIdx: index("automations_status_idx").on(t.status),
     managedByIdx: index("automations_managed_by_idx").on(t.managedBy),
     groupIdx: index("automations_group_idx").on(t.group),
@@ -79,6 +100,13 @@ export const automationRuns = pgTable(
       .$type<Record<string, unknown>>(),
     /** Durable key linking the run to a domain entity. Nullable. */
     contextKey: text("context_key"),
+    /**
+     * The run's subject: the systems the run is about ("This run's system"),
+     * resolved at run start from the outcome trigger's anchor or the
+     * trigger's system, widened later from an artifact's entity refs. Null for
+     * runs created before subjects existed.
+     */
+    subject: jsonb("subject").$type<RunSubject>(),
     /** "pending" | "running" | "waiting" | "success" | "failed" | "cancelled" | "skipped" */
     status: text("status").notNull().default("pending"),
     errorMessage: text("error_message"),
@@ -95,6 +123,14 @@ export const automationRuns = pgTable(
       t.automationId,
       t.contextKey,
     ),
+    // Runs for one system (the system hub's Automations tab and recent
+    // changes): `context_key` is the system id for system triggers.
+    contextStartedIdx: index("automation_runs_context_started_idx").on(
+      t.contextKey,
+      t.startedAt.desc(),
+    ),
+    /** Run retention: finished runs older than the cutoff (`retention.ts`). */
+    finishedIdx: index("automation_runs_finished_idx").on(t.finishedAt),
   }),
 );
 
@@ -160,11 +196,26 @@ export const automationArtifacts = pgTable(
     actionId: text("action_id"),
     /** Fully qualified artifact type (e.g. "jira.issue"). */
     artifactType: text("artifact_type").notNull(),
-    /** Free-form artifact data — validated against the type's schema on write. */
+    /** Artifact data, validated against the type's zod schema before insert. */
     data: jsonb("data").notNull().$type<Record<string, unknown>>(),
     /** Durable lookup key (typically `incidentId`). */
     contextKey: text("context_key"),
-    /** Set when a downstream close action marks the artifact resolved. */
+    /**
+     * Stable identity: what the artifact is about. The run's system when the
+     * run was about exactly one, else its context key, unless the producing
+     * action set one. `find_artifact` / `listArtifacts` filter on it.
+     */
+    key: text("key"),
+    /**
+     * `<entity kind>:<entity id>` for an artifact whose type declares a
+     * lifecycle (`closesWhen`): the entity change that ends it closes every
+     * open artifact with this marker in one indexed update. Null otherwise.
+     */
+    lifecycleEntity: text("lifecycle_entity"),
+    /**
+     * Set when the artifact closes: by its type's lifecycle (the entity it
+     * tracks reached a final state) or by a `close_artifact` step.
+     */
     closedAt: timestamp("closed_at"),
     createdAt: timestamp("created_at").defaultNow().notNull(),
   },
@@ -186,6 +237,47 @@ export const automationArtifacts = pgTable(
     openIdx: index("automation_artifacts_open_idx").on(
       t.automationId,
       t.closedAt,
+    ),
+    /**
+     * `find_artifact` within one automation ("the newest open Jira issue for
+     * system X") and `listArtifacts` filtered by automation + type + key.
+     */
+    automationTypeKeyIdx: index(
+      "automation_artifacts_automation_type_key_idx",
+    ).on(t.automationId, t.artifactType, t.key, t.createdAt),
+    /** `find_artifact` across automations (`any_automation`) by type + key. */
+    typeKeyIdx: index("automation_artifacts_type_key_idx").on(
+      t.artifactType,
+      t.key,
+      t.createdAt,
+    ),
+    /** `listArtifacts` of one automation, newest first. */
+    automationCreatedIdx: index(
+      "automation_artifacts_automation_created_idx",
+    ).on(t.automationId, t.createdAt),
+    /**
+     * The lifecycle close: every OPEN artifact tracking one entity. Partial,
+     * so closed rows never bloat it.
+     */
+    lifecycleOpenIdx: index("automation_artifacts_lifecycle_open_idx")
+      .on(t.lifecycleEntity)
+      .where(sql`${t.closedAt} IS NULL`),
+    /**
+     * A run's artifacts (run detail) and the cascade when run retention
+     * deletes a run.
+     */
+    runIdx: index("automation_artifacts_run_idx").on(t.runId),
+    /** The cascade when a run's steps are deleted. */
+    stepIdx: index("automation_artifacts_step_idx").on(t.stepId),
+    /**
+     * Newest artifact per (automation, context key, action): earlier-run
+     * seeding (`findLatestPerAction`) and the run-retention keep rule.
+     */
+    contextActionIdx: index("automation_artifacts_context_action_idx").on(
+      t.automationId,
+      t.contextKey,
+      t.actionId,
+      t.createdAt,
     ),
   }),
 );
@@ -546,5 +638,45 @@ export const automationWakeIndex = pgTable(
       t.waitLockId,
       t.ref,
     ),
+  }),
+);
+
+/**
+ * Latches for outcome triggers with `behavior: first | all`.
+ *
+ * An aggregate outcome trigger fires when the condition over its target
+ * becomes met ("the first member holds" / "every member holds"), not on every
+ * member change. The latch row records that it already fired for the current
+ * "met" period: the gate fires iff the aggregate is met AND its
+ * `INSERT ... ON CONFLICT DO NOTHING` inserted the row; once the aggregate is
+ * no longer met the row is deleted, which re-arms the trigger. The evaluation
+ * and the settle run under `pg_advisory_xact_lock(automation, trigger)`, so two
+ * concurrent member changes fire exactly once.
+ *
+ * `fingerprint` hashes the trigger's event, target, behavior and config. A
+ * latch whose fingerprint no longer matches the stored definition (the
+ * trigger was edited, e.g. through GitOps) is stale and treated as absent.
+ * The FK cascade removes latches with their automation; the latch-cleanup
+ * store decorator removes them on update / disable, and the stalled sweeper
+ * is the backstop for writes that bypass the store.
+ *
+ * State-and-scale: durable Postgres, read and written only under the advisory
+ * lock, so every pod sees the same latch.
+ */
+export const automationTargetLatches = pgTable(
+  "automation_target_latches",
+  {
+    automationId: text("automation_id")
+      .notNull()
+      .references(() => automations.id, { onDelete: "cascade" }),
+    /** Operator-assigned or derived trigger id the latch belongs to. */
+    triggerId: text("trigger_id").notNull(),
+    /** Hash of the trigger's event, target, behavior and config. */
+    fingerprint: text("fingerprint").notNull(),
+    /** When the aggregate became met and the trigger fired. */
+    latchedAt: timestamp("latched_at").defaultNow().notNull(),
+  },
+  (t) => ({
+    pk: primaryKey({ columns: [t.automationId, t.triggerId] }),
   }),
 );

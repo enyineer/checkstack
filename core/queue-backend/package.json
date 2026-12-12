@@ -16,17 +16,21 @@
     "lint:code": "eslint . --max-warnings 0"
   },
   "dependencies": {
+    "@checkstack/auth-common": "workspace:*",
     "@checkstack/backend-api": "workspace:*",
-    "@checkstack/queue-api": "workspace:*",
-    "@checkstack/queue-common": "workspace:*",
-    "@hono/zod-validator": "^0.4.1",
-    "hono": "^4.13.16",
-    "zod": "^4.0.0",
+    "@checkstack/command-backend": "workspace:*",
     "@checkstack/common": "workspace:*",
-    "@orpc/server": "1.15.0"
+    "@checkstack/notification-backend": "workspace:*",
+    "@checkstack/notification-common": "workspace:*",
+    "@checkstack/problems-backend": "workspace:*",
+    "@checkstack/problems-common": "workspace:*",
+    "@checkstack/queue-common": "workspace:*",
+    "@orpc/server": "1.15.0",
+    "zod": "^4.0.0"
   },
   "devDependencies": {
     "@checkstack/scripts": "workspace:*",
+    "@checkstack/test-utils-backend": "workspace:*",
     "@checkstack/tsconfig": "workspace:*",
     "typescript": "^5.7.2"
   }

@@ -2,7 +2,7 @@ import {
   createBackendPlugin,
   type AuthStrategy,
 } from "@checkstack/backend-api";
-import { betterAuthExtensionPoint } from "@checkstack/auth-backend";
+import { authStrategyExtensionPoint } from "@checkstack/auth-backend";
 import { z } from "zod";
 import { pluginMetadata } from "./plugin-metadata";
 
@@ -11,7 +11,7 @@ const credentialConfigV1 = z.object({});
 
 const credentialStrategy: AuthStrategy<z.infer<typeof credentialConfigV1>> = {
   id: "credential",
-  displayName: "Email & Password",
+  displayName: "Email & password",
   description: "Traditional email and password authentication",
   icon: "KeyRound",
   configVersion: 1,
@@ -23,7 +23,12 @@ const credentialStrategy: AuthStrategy<z.infer<typeof credentialConfigV1>> = {
 export default createBackendPlugin({
   metadata: pluginMetadata,
   register(env) {
-    const extensionPoint = env.getExtensionPoint(betterAuthExtensionPoint);
-    extensionPoint.addStrategy(credentialStrategy);
+    env.registerInit({
+      deps: {},
+      init: async () => {
+        const extensionPoint = env.getExtensionPoint(authStrategyExtensionPoint);
+        extensionPoint.register(credentialStrategy);
+      },
+    });
   },
 });

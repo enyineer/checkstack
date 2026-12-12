@@ -9,52 +9,101 @@ import { {{pluginNameCamel}}Access } from "./access";
 import { pluginMetadata } from "./plugin-metadata";
 
 export const {{pluginNameCamel}}Contract = {
-  // List all items - requires authenticated user with read access
-  getItems: proc({
-    operationType: "query",
+  // Every procedure with userType "user" (or "public" / "authenticated") MUST
+  // declare `docs` (the human API documentation) and `ai` (so AI agents - the
+  // built-in assistant and MCP clients - can discover it). Both are required by
+  // TYPE: the code does not compile without them. `effect` is "read", "mutate"
+  // or "destructive"; the description uses the words a user would search for.
+  // See `.claude/rules/ai-parity.md`.
+  //
+  // Every procedure whose access rule comes from `defineResource` MUST also pick
+  // an `instanceAccess` mode (compile-time): this template opts out with
+  // `{ by: "global" }` (the global rule alone decides). To TEAM-SCOPE the
+  // resource, swap in one mode per procedure; the frontend route's
+  // `{ procedure }` gate then lets team-scoped managers in automatically - see
+  // the comment above createItem and `.claude/rules/rlac.md`.
+
+  // List items (paginated) - requires authenticated user with read access
+  listItems: proc({
     userType: "user",
     access: [{{pluginNameCamel}}Access.read],
-  }).output(z.array({{pluginNamePascal}}ItemSchema)),
+    // Team-scoped alternative: `{ by: "listFilter" }`, then read the caller's
+    // scope in the handler with `readScopeOf({ context })` and filter the query
+    // with `readScopeSql` so pages and totals count only readable rows.
+    instanceAccess: { by: "global" },
+    docs: { summary: "List {{pluginBaseName}} items, newest first." },
+    ai: {
+      effect: "read",
+      description:
+        "List {{pluginBaseName}} items, newest first. Use limit/offset to page through them.",
+    },
+  })
+    .input(
+      z.object({
+        limit: z.number().int().min(1).max(200).default(50).describe("Maximum number of items to return."),
+        offset: z.number().int().min(0).default(0).describe("Number of items to skip."),
+      }),
+    )
+    .output(z.array({{pluginNamePascal}}ItemSchema)),
 
   // Get single item
   getItem: proc({
-    operationType: "query",
     userType: "user",
     access: [{{pluginNameCamel}}Access.read],
+    instanceAccess: { by: "global" },
+    docs: { summary: "Get one {{pluginBaseName}} item by id." },
+    ai: {
+      effect: "read",
+      description:
+        "Get one {{pluginBaseName}} item by id. Find the id with \{{tool:{{pluginBaseName}}.listItems}}.",
+    },
   })
-    .input(z.object({ id: z.string() }))
+    .input(z.object({ id: z.string().min(1).max(64).describe("The item id.") }))
     .output({{pluginNamePascal}}ItemSchema),
 
-  // These write procs are GLOBAL-only by default (no instanceAccess), so only a
-  // holder of the global `manage` rule can call them. To TEAM-SCOPE this
-  // resource (let a team manage specific items via a grant), add exactly one
-  // instanceAccess mode per proc and export a matching `manageCapability` on the
-  // frontend route - the noun must match `{{pluginNameCamel}}ResourceTypes.item`:
-  //   createItem: instanceAccess: { create: { teamIdParam: "teamId", idField: "id" } }
-  //   updateItem/deleteItem: instanceAccess: { idParam: "id" }
-  //   ("for a parent" instead: instanceAccess: { parentScope: {
-  //     resourceType: "catalog.system", action: "manage", idParam: "systemId" } })
+  // These write procs are GLOBAL-only (`by: "global"`), so only a holder of the
+  // global `manage` rule can call them. To TEAM-SCOPE this resource (let a team
+  // manage specific items via a grant), swap in one mode per proc. Gate the
+  // frontend route on the procedure that writes (`gate: { procedure:
+  // {{pluginNameCamel}}Contract.createItem }`), so the gate derives the team
+  // capability from the mode and cannot drift:
+  //   createItem: instanceAccess: { by: "create", teamIdParam: "teamId", idField: "id" }
+  //   updateItem/deleteItem: instanceAccess: { by: "id", param: "id" }
+  //   getItem: instanceAccess: { by: "id", param: "id" }
+  //   ("for a parent" instead: instanceAccess: { by: "parent",
+  //     type: catalogResourceTypes.system, action: "manage", idParam: "systemId" })
   // Then filter the frontend pickers to manageable items. See
   // `.claude/rules/rlac.md` and `bun run check:manage-capabilities`.
 
   // Create item
   createItem: proc({
-    operationType: "mutation",
     userType: "user",
     access: [{{pluginNameCamel}}Access.manage],
+    instanceAccess: { by: "global" },
+    docs: { summary: "Create a {{pluginBaseName}} item." },
+    ai: {
+      effect: "mutate",
+      description: "Create a {{pluginBaseName}} item with a name and an optional description.",
+    },
   })
     .input(Create{{pluginNamePascal}}ItemSchema)
     .output({{pluginNamePascal}}ItemSchema),
 
   // Update item
   updateItem: proc({
-    operationType: "mutation",
     userType: "user",
     access: [{{pluginNameCamel}}Access.manage],
+    instanceAccess: { by: "global" },
+    docs: { summary: "Update a {{pluginBaseName}} item." },
+    ai: {
+      effect: "mutate",
+      description:
+        "Rename or re-describe a {{pluginBaseName}} item. Find the id with \{{tool:{{pluginBaseName}}.listItems}}.",
+    },
   })
     .input(
       z.object({
-        id: z.string(),
+        id: z.string().min(1).max(64).describe("The item id."),
         data: Update{{pluginNamePascal}}ItemSchema,
       })
     )
@@ -62,11 +111,17 @@ export const {{pluginNameCamel}}Contract = {
 
   // Delete item
   deleteItem: proc({
-    operationType: "mutation",
     userType: "user",
     access: [{{pluginNameCamel}}Access.manage],
+    instanceAccess: { by: "global" },
+    docs: { summary: "Delete a {{pluginBaseName}} item." },
+    ai: {
+      effect: "destructive",
+      description:
+        "Permanently delete a {{pluginBaseName}} item. Find the id with \{{tool:{{pluginBaseName}}.listItems}}.",
+    },
   })
-    .input(z.object({ id: z.string() }))
+    .input(z.object({ id: z.string().min(1).max(64).describe("The item id.") }))
     .output(z.void()),
 };
 
@@ -75,7 +130,8 @@ export type {{pluginNamePascal}}Contract = typeof {{pluginNameCamel}}Contract;
 
 // Export client definition for type-safe usePluginClient usage
 // Frontend: const client = usePluginClient({{pluginNamePascal}}Api);
-// Backend:  const client = rpcClient.forPlugin({{pluginNamePascal}}Api);
+// Backend:  registerInit({ clients: { {{pluginNameCamel}}: {{pluginNamePascal}}Api }, ... })
+//           then `init: async ({ clients: { {{pluginNameCamel}} } }) => ...`
 export const {{pluginNamePascal}}Api = createClientDefinition(
   {{pluginNameCamel}}Contract,
   pluginMetadata

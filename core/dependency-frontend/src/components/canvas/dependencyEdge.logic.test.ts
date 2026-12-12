@@ -2,7 +2,8 @@ import { describe, expect, test } from "bun:test";
 import type { ImpactType } from "@checkstack/dependency-common";
 import {
   edgeImpactStyle,
-  impactHexColors,
+  impactLegendSwatch,
+  impactStrokeColors,
   impactStrokeOpacities,
   impactStrokeWidths,
   selectedEdgeStroke,
@@ -10,13 +11,19 @@ import {
 
 const impactTypes: ImpactType[] = ["informational", "degraded", "critical"];
 
-describe("impactHexColors", () => {
-  test("matches the Impact legend swatch base colors", () => {
-    // These MUST stay in lock-step with the legend in DependencyMapPage.tsx
-    // (bg-sky-400 / bg-amber-400 / bg-red-400).
-    expect(impactHexColors.informational).toBe("#38bdf8");
-    expect(impactHexColors.degraded).toBe("#fbbf24");
-    expect(impactHexColors.critical).toBe("#f87171");
+describe("impactStrokeColors", () => {
+  test("uses Porcelain tokens, never hex or palette colours", () => {
+    expect(impactStrokeColors.informational).toBe("hsl(var(--muted-foreground))");
+    expect(impactStrokeColors.degraded).toBe("hsl(var(--status-degraded))");
+    expect(impactStrokeColors.critical).toBe("hsl(var(--status-down))");
+  });
+
+  test("matches the legend swatch token and opacity", () => {
+    for (const impactType of impactTypes) {
+      const token = impactStrokeColors[impactType].replace(/^hsl\(var\(--(.*)\)\)$/, "$1");
+      const opacity = Math.round(impactStrokeOpacities[impactType] * 100);
+      expect(impactLegendSwatch[impactType]).toBe(`bg-${token}/${opacity}`);
+    }
   });
 });
 
@@ -24,7 +31,7 @@ describe("edgeImpactStyle (unselected)", () => {
   test("returns the exact impact hex per type", () => {
     for (const impactType of impactTypes) {
       expect(edgeImpactStyle({ impactType, selected: false }).stroke).toBe(
-        impactHexColors[impactType],
+        impactStrokeColors[impactType],
       );
     }
   });
@@ -81,7 +88,8 @@ describe("edgeImpactStyle (unselected)", () => {
 });
 
 describe("edgeImpactStyle (selected)", () => {
-  test("uses the primary color regardless of impact", () => {
+  test("uses the selection (link) colour regardless of impact", () => {
+    expect(selectedEdgeStroke).toBe("hsl(var(--link))");
     for (const impactType of impactTypes) {
       expect(edgeImpactStyle({ impactType, selected: true }).stroke).toBe(
         selectedEdgeStroke,

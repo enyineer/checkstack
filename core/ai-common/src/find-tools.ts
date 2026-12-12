@@ -22,7 +22,6 @@ export const FoundToolSchema = z.object({
   description: z.string(),
   effect: AiToolEffectSchema,
 });
-export type FoundTool = z.infer<typeof FoundToolSchema>;
 
 export const FindToolsOutputSchema = z.object({
   tools: z.array(FoundToolSchema),

@@ -1,4 +1,4 @@
-import type { ScopedQueryRunner } from "@checkstack/backend-api";
+import { readScopeSql, type ScopedQueryRunner } from "@checkstack/backend-api";
 import {
   and,
   asc,
@@ -244,6 +244,103 @@ export function createTraceSummaryStore({ runner }: { runner: Runner }): TraceSu
       return { traces: page.map((row) => mapRow(row)), nextCursor };
     },
 
+    async searchSummariesInStreams(input) {
+      if (input.streamIds.length === 0) return { traces: [], nextCursor: null };
+      // `stream_id = ANY(...)` + `start_ts` bounds ride
+      // `trace_summaries_stream_start_idx` (stream_id, start_ts desc).
+      const conditions = [
+        inArray(traceSummaries.streamId, input.streamIds),
+        gte(traceSummaries.startTs, input.from),
+        lt(traceSummaries.startTs, input.to),
+      ];
+      if (input.serviceName) {
+        conditions.push(eq(traceSummaries.rootServiceName, input.serviceName));
+      }
+      if (input.spanName) {
+        conditions.push(eq(traceSummaries.rootSpanName, input.spanName));
+      }
+      if (input.status === "error") {
+        conditions.push(eq(traceSummaries.hasError, true));
+      } else if (input.status === "ok") {
+        conditions.push(eq(traceSummaries.hasError, false));
+      }
+      if (input.minDurationMs !== undefined) {
+        conditions.push(gte(traceSummaries.durationMs, input.minDurationMs));
+      }
+      if (input.traceId) {
+        conditions.push(eq(traceSummaries.traceId, input.traceId));
+      }
+      if (input.cursor) {
+        // Keyset on (startTs, traceId, streamId) desc: a trace id may appear
+        // in two streams, so the stream id completes the total order.
+        const { startTs, traceId, streamId } = input.cursor;
+        conditions.push(
+          or(
+            lt(traceSummaries.startTs, startTs),
+            and(
+              eq(traceSummaries.startTs, startTs),
+              or(
+                lt(traceSummaries.traceId, traceId),
+                and(
+                  eq(traceSummaries.traceId, traceId),
+                  lt(traceSummaries.streamId, streamId),
+                ),
+              ),
+            ),
+          )!,
+        );
+      }
+      const rows = await runner
+        .select()
+        .from(traceSummaries)
+        .where(and(...conditions))
+        .orderBy(
+          desc(traceSummaries.startTs),
+          desc(traceSummaries.traceId),
+          desc(traceSummaries.streamId),
+        )
+        .limit(input.limit + 1);
+      const page = rows.slice(0, input.limit);
+      const last = page.at(-1);
+      return {
+        traces: page.map((row) => ({ ...mapRow(row), streamId: row.streamId })),
+        nextCursor:
+          rows.length > input.limit && last
+            ? {
+                startTs: last.startTs,
+                traceId: last.traceId,
+                streamId: last.streamId,
+              }
+            : null,
+      };
+    },
+
+    async countSummariesInStreams({ streamIds, from, to }) {
+      if (streamIds.length === 0) return [];
+      const rows = await runner
+        .select({
+          streamId: traceSummaries.streamId,
+          total: sql<string>`count(*)`,
+          errors: sql<string>`count(*) filter (where ${traceSummaries.hasError})`,
+        })
+        .from(traceSummaries)
+        .where(
+          and(
+            inArray(traceSummaries.streamId, streamIds),
+            gte(traceSummaries.startTs, from),
+            lt(traceSummaries.startTs, to),
+          ),
+        )
+        .groupBy(traceSummaries.streamId);
+      return rows
+        .map((row) => ({
+          streamId: row.streamId,
+          total: Number(row.total),
+          errors: Number(row.errors),
+        }))
+        .toSorted((a, b) => a.streamId.localeCompare(b.streamId));
+    },
+
     async getSummary({ streamId, traceId }) {
       const [row] = await runner
         .select()
@@ -258,11 +355,18 @@ export function createTraceSummaryStore({ runner }: { runner: Runner }): TraceSu
       return row ? mapRow(row) : null;
     },
 
-    async findByTraceId({ traceId }) {
+    async findByTraceId({ traceId, scope }) {
       const rows = await runner
         .select()
         .from(traceSummaries)
-        .where(eq(traceSummaries.traceId, traceId));
+        .where(
+          and(
+            eq(traceSummaries.traceId, traceId),
+            scope
+              ? readScopeSql({ scope, column: traceSummaries.streamId })
+              : undefined,
+          ),
+        );
       return rows.map((row) => ({ streamId: row.streamId, summary: mapRow(row) }));
     },
 
