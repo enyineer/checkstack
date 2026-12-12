@@ -6,16 +6,18 @@ import type { CheckstackClient } from "@checkstack/sdk";
  * required".
  *
  * Every endpoint is CLEARLY FAKE and can never be contacted: hostnames use the
- * reserved `.example` / `.invalid` TLDs (RFC 2606), which never resolve. The
- * screenshot instance runs no live checks, so nothing is sent in the first
- * place; the reserved names make sure a stray delivery goes nowhere.
+ * reserved `.invalid` TLD (RFC 6761), which never resolves. The screenshot
+ * instance runs no live checks, so nothing is sent in the first place; the
+ * reserved names make sure a stray delivery goes nowhere. `.invalid` (not
+ * `.example`) because some resolvers still forward `.example` queries, so a
+ * delivery attempt could leave the machine.
  */
 export const FAKE_ENDPOINTS = {
   smtpHost: "smtp.acme.invalid",
-  fromAddress: "alerts@acme.example",
-  slackWebhook: "https://hooks.slack.example/services/ACME/ONCALL/demo",
-  discordWebhook: "https://discord.example/api/webhooks/acme/platform-alerts",
-  webhook: "https://alerts.acme.example/checkstack/notify",
+  fromAddress: "alerts@acme.invalid",
+  slackWebhook: "https://hooks.slack.invalid/services/ACME/ONCALL/demo",
+  discordWebhook: "https://discord.invalid/api/webhooks/acme/platform-alerts",
+  webhook: "https://alerts.acme.invalid/checkstack/notify",
 } as const;
 
 const STRATEGY = {
