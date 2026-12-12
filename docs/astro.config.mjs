@@ -134,6 +134,7 @@ export default defineConfig({
             { label: "Welcome", link: "/developer-guide/" },
             { label: "Getting started", items: [{ autogenerate: { directory: "developer-guide/getting-started" } }] },
             { label: "Architecture",    items: [{ autogenerate: { directory: "developer-guide/architecture" } }] },
+            { label: "Integrations", collapsed: true, items: [{ autogenerate: { directory: "developer-guide/integrations" } }] },
             { label: "AI platform", collapsed: true, items: [{ autogenerate: { directory: "developer-guide/ai" } }] },
             { label: "Backend",  collapsed: true, items: [{ autogenerate: { directory: "developer-guide/backend" } }] },
             { label: "Frontend", collapsed: true, items: [{ autogenerate: { directory: "developer-guide/frontend" } }] },

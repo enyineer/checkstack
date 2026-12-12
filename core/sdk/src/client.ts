@@ -16,6 +16,7 @@ import { CatalogApi } from "@checkstack/catalog-common";
 import { CommandApi } from "@checkstack/command-common";
 import { DashboardsApi } from "@checkstack/dashboards-common";
 import { DependencyApi } from "@checkstack/dependency-common";
+import { EmbedApi } from "@checkstack/embed-common";
 import { GitOpsApi } from "@checkstack/gitops-common";
 import { HealthCheckApi } from "@checkstack/healthcheck-common";
 import { IncidentApi } from "@checkstack/incident-common";
@@ -1195,6 +1196,20 @@ export interface CheckstackClient {
      * Side effects: Stores the change and fires the dependency updated trigger. Broadcasts realtime dependency and warning signals.
      */
     updateDependency: InferClient<typeof DependencyApi>["updateDependency"];
+  };
+  embed: Omit<InferClient<typeof EmbedApi>, "listWidgets" | "resolveEntityLinks" | "resolveWidgetData"> & {
+    /**
+     * List the widgets a host surface shows for an entity..
+     */
+    listWidgets: InferClient<typeof EmbedApi>["listWidgets"];
+    /**
+     * Resolve the Checkstack systems a set of host entities is linked to..
+     */
+    resolveEntityLinks: InferClient<typeof EmbedApi>["resolveEntityLinks"];
+    /**
+     * Resolve one widget's data for the signed-in viewer..
+     */
+    resolveWidgetData: InferClient<typeof EmbedApi>["resolveWidgetData"];
   };
   gitops: Omit<InferClient<typeof GitOpsApi>, "confirmOrphanDeletion" | "createProvider" | "deleteProvider" | "dismissOrphan" | "getKind" | "getKindVariant" | "getProvenance" | "listKinds" | "listProvenance" | "listProvenanceEvents" | "listProviderTypes" | "listProviders" | "listSyncedProvenance" | "resolveSecret" | "triggerSync" | "updateProvider" | "validateManifest"> & {
     /**
@@ -3071,6 +3086,7 @@ const checkstackPlugins = {
   command: CommandApi,
   dashboards: DashboardsApi,
   dependency: DependencyApi,
+  embed: EmbedApi,
   gitops: GitOpsApi,
   healthcheck: HealthCheckApi,
   incident: IncidentApi,

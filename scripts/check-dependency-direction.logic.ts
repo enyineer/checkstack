@@ -31,6 +31,10 @@ export const PLATFORM_PLUGINS: readonly string[] = [
   "telemetry",
   "usage-reporting",
   "problems",
+  // The generic embed widget platform: it owns the versioned widget vocabulary
+  // and the read procedures any host (Backstage, a dashboard, an external
+  // embed) resolves against. Domain plugins contribute widgets to it.
+  "embed",
   // Shell and infrastructure plugins: they host what other plugins contribute
   // (settings pages, navigation, tips, signals, the theme, queues, caches, API
   // docs, the plugin manager, the About page) and name no domain.

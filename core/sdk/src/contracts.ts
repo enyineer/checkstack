@@ -18,6 +18,7 @@ export { CatalogApi } from "@checkstack/catalog-common";
 export { CommandApi } from "@checkstack/command-common";
 export { DashboardsApi } from "@checkstack/dashboards-common";
 export { DependencyApi } from "@checkstack/dependency-common";
+export { EmbedApi } from "@checkstack/embed-common";
 export { GitOpsApi } from "@checkstack/gitops-common";
 export { HealthCheckApi } from "@checkstack/healthcheck-common";
 export { IncidentApi } from "@checkstack/incident-common";

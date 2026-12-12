@@ -142,6 +142,12 @@
       "path": "./core/e2e"
     },
     {
+      "path": "./core/embed-backend"
+    },
+    {
+      "path": "./core/embed-common"
+    },
+    {
       "path": "./core/eslint-plugin"
     },
     {
@@ -431,6 +437,9 @@
     },
     {
       "path": "./plugins/auth-saml-backend"
+    },
+    {
+      "path": "./plugins/backstage-common"
     },
     {
       "path": "./plugins/cache-memory-backend"

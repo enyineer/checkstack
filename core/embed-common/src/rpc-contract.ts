@@ -1,0 +1,146 @@
+import { createClientDefinition, proc } from "@checkstack/common";
+import { z } from "zod";
+
+import { embedAccess } from "./access";
+import { WIDGET_DATA_LIMITS } from "./limits";
+import { pluginMetadata } from "./plugin-metadata";
+import { widgetDataEnvelopeSchema } from "./widget-dto";
+import {
+  widgetDescriptorSchema,
+  widgetEnvironmentSchema,
+  widgetSurfaceSchema,
+} from "./widget-declaration";
+
+/**
+ * The frozen embed read contract (P1-freeze).
+ *
+ * Three procedures, all resolved AS the viewer:
+ *
+ * - `listWidgets` - the widgets a surface shows for an entity (layout as data);
+ * - `resolveWidgetData` - one widget's bounded DTO for the viewer;
+ * - `resolveEntityLinks` - the Checkstack systems a host entity is linked to,
+ *   with provenance (annotation / imported / suggestion).
+ *
+ * The per-system gating is handler-enforced against each viewer's catalog
+ * access (a host entity ref is not a Checkstack system id, so no declarative
+ * `instanceAccess` mode can name the resolved system); see
+ * `widget-access.ts` and the interface docs.
+ */
+
+/** A host entity reference, e.g. a Backstage ref (`component:default/payments-api`). */
+const entityRefSchema = z
+  .string()
+  .min(1)
+  .max(WIDGET_DATA_LIMITS.maxPathLength)
+  .describe("Host entity reference, e.g. a Backstage ref `component:default/payments-api`.");
+
+/** How a component-to-system link was established. */
+export const ENTITY_LINK_PROVENANCE = ["annotation", "imported", "suggestion"] as const;
+export const entityLinkProvenanceSchema = z.enum(ENTITY_LINK_PROVENANCE);
+export type EntityLinkProvenance = z.infer<typeof entityLinkProvenanceSchema>;
+
+/** One resolved component-to-system link, with provenance. */
+export const entityLinkSchema = z.object({
+  entityRef: entityRefSchema,
+  systemId: z.string().min(1).max(WIDGET_DATA_LIMITS.maxIdLength),
+  systemName: z.string().min(1).max(WIDGET_DATA_LIMITS.maxLabelLength),
+  provenance: entityLinkProvenanceSchema,
+  verified: z
+    .boolean()
+    .describe("True when a Checkstack system manager confirmed the link; suggestions are never applied."),
+  environment: widgetEnvironmentSchema,
+});
+export type EntityLink = z.infer<typeof entityLinkSchema>;
+
+export const embedContract = {
+  /** List the widgets a surface shows for an entity, newest layout version. */
+  listWidgets: proc({
+    userType: "public",
+    access: [embedAccess.read],
+    // A no-instance surface gate: any holder of the global rule or a team grant
+    // of the embed widget type may list widgets. Which systems each widget then
+    // surfaces is filtered per viewer in the handler.
+    instanceAccess: { by: "type" },
+    docs: {
+      summary: "List the widgets a host surface shows for an entity.",
+    },
+    ai: {
+      effect: "read",
+      description:
+        "List the widgets a host surface (entity section, entity card, home) shows for an entity, each with its layout and the environment it resolves against. Then read one widget's data with the resolveWidgetData procedure.",
+    },
+  })
+    .input(
+      z.object({
+        surface: widgetSurfaceSchema,
+        entityRef: entityRefSchema.optional(),
+        environment: widgetEnvironmentSchema,
+      }),
+    )
+    .output(z.array(widgetDescriptorSchema).max(WIDGET_DATA_LIMITS.maxArrayItems)),
+
+  /** Resolve one widget's bounded DTO for the viewer. */
+  resolveWidgetData: proc({
+    userType: "authenticated",
+    // Handler-enforced: the entity ref is resolved to catalog systems inside the
+    // handler, then filtered against the viewer's readable systems
+    // (`decideWidgetDataAccess`). No declarative mode can name the system.
+    access: [],
+    accessNote: {
+      summary:
+        "Resolved AS the viewer: the host entity ref is resolved to the Checkstack systems it links to, and the widget's data is returned only for the systems the viewer may read (the intersection, with the rest counted as hidden). A viewer who may read none of them is denied, never shown an empty widget. Pinned per principal kind by `decideWidgetDataAccess` + `widget-access.test.ts`.",
+    },
+    docs: {
+      summary: "Resolve one widget's data for the signed-in viewer.",
+    },
+    ai: {
+      effect: "read",
+      description:
+        "Resolve one widget's data for the signed-in viewer: the bounded payload plus a freshness timestamp and an openUrl deep link. Data is filtered to the systems the viewer may read. Get the widget id from the surface's widget list.",
+    },
+  })
+    .input(
+      z.object({
+        widgetId: z
+          .string()
+          .min(1)
+          .max(WIDGET_DATA_LIMITS.maxIdLength)
+          .describe("Widget id, from the surface's widget list."),
+        entityRef: entityRefSchema,
+        environment: widgetEnvironmentSchema,
+      }),
+    )
+    .output(widgetDataEnvelopeSchema),
+
+  /** Resolve the Checkstack systems a set of host entities is linked to. */
+  resolveEntityLinks: proc({
+    userType: "public",
+    access: [embedAccess.read],
+    // A list over the caller's readable systems: the handler resolves the
+    // caller's read scope first, so suggestions are scoped BEFORE the cap and a
+    // caller only ever sees systems they can read (v5: "suggestions only show
+    // systems you can read").
+    instanceAccess: { by: "listFilter" },
+    docs: {
+      summary: "Resolve the Checkstack systems a set of host entities is linked to.",
+    },
+    ai: {
+      effect: "read",
+      description:
+        "Resolve the Checkstack systems one or more host entities are linked to, each with its provenance (linked by annotation, imported, or a suggestion). Suggestions are never applied automatically and are scoped to what the caller may read.",
+    },
+  })
+    .input(
+      z.object({
+        entityRefs: z
+          .array(entityRefSchema)
+          .min(1)
+          .max(WIDGET_DATA_LIMITS.maxArrayItems),
+        environment: widgetEnvironmentSchema,
+      }),
+    )
+    .output(z.array(entityLinkSchema).max(WIDGET_DATA_LIMITS.maxArrayItems)),
+};
+
+/** Client definition for type-safe `usePluginClient` / `forPlugin` usage. */
+export const EmbedApi = createClientDefinition(embedContract, pluginMetadata);

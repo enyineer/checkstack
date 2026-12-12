@@ -33,6 +33,8 @@
     "generate:export-snapshots:check": "bun run scripts/generate-export-snapshots.ts --check",
     "generate:release-version": "bun run scripts/generate-release-version.ts",
     "generate:release-version:check": "bun run scripts/generate-release-version.ts --check",
+    "generate:embed-schema": "bun run scripts/generate-embed-schema.ts",
+    "generate:embed-schema:check": "bun run scripts/generate-embed-schema.ts --check",
     "check:manage-capabilities": "bun run scripts/check-manage-capabilities.ts",
     "check:capabilities": "bun run scripts/check-capabilities.ts",
     "check:ia": "bun run scripts/check-ia-placement.ts",

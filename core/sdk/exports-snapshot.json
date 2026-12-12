@@ -17,6 +17,7 @@
       "CreateCheckstackClientOptions": "interface",
       "DashboardsApi": "const",
       "DependencyApi": "const",
+      "EmbedApi": "const",
       "GitOpsApi": "const",
       "HealthCheckApi": "const",
       "HealthCheckScriptContext": "interface",

@@ -10,7 +10,7 @@ Dependencies in the monorepo flow one way only: from the specific to the general
 | Layer | Examples | May depend on |
 | --- | --- | --- |
 | Foundation | `common`, `backend-api`, `frontend-api`, `ui` | Foundation |
-| Platform | `auth`, `automation`, `ai`, `integration`, `command`, `status-page`, `triage`, `satellite`, `notification`, `gitops`, `secrets`, `script-packages`, `telemetry`, `usage-reporting`, `problems`, and the shell and infrastructure plugins `about`, `api-docs`, `cache`, `navigation`, `pluginmanager`, `queue`, `settings`, `signal`, `theme`, `tips`, `test-utils` | Platform, foundation |
+| Platform | `auth`, `automation`, `ai`, `integration`, `command`, `status-page`, `triage`, `satellite`, `notification`, `gitops`, `secrets`, `script-packages`, `telemetry`, `usage-reporting`, `problems`, `embed`, and the shell and infrastructure plugins `about`, `api-docs`, `cache`, `navigation`, `pluginmanager`, `queue`, `settings`, `signal`, `theme`, `tips`, `test-utils` | Platform, foundation |
 | Domain | `catalog`, `healthcheck`, `incident`, `maintenance`, `slo`, `anomaly`, `dependency`, `logstream`, `metricstream`, `tracestream`, `announcement`, `dashboards`, `dashboard`, `k8s-events`, and every package under `plugins/` | Domain, platform, foundation |
 
 `dashboards` is a domain feature: per-system dashboards, system pickers and the system hub tab bind it to catalog. The widget extension points it owns are filled by peer domain plugins, which is a same-layer dependency.

@@ -169,6 +169,10 @@ See [Frontend plugins](/checkstack/developer-guide/frontend/plugins/) and [Backe
 
 - `dashboards.block` (`@checkstack/dashboards-backend`): Register a dashboard building block (a data source or widget) so AI agents can discover it and drafted dashboards are validated.
 
+### [embed](/checkstack/developer-guide/reference/extension-catalog/embed/)
+
+- `embed.widget` (`@checkstack/embed-backend`): Extension point so any plugin can contribute a widget to the embed platform.
+
 ### [gitops](/checkstack/developer-guide/reference/extension-catalog/gitops/)
 
 - `gitops.entityKind` (`@checkstack/gitops-backend`): Extension point for the Entity Kind Registry.

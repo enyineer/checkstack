@@ -42,6 +42,9 @@
       "path": "../dependency-common"
     },
     {
+      "path": "../embed-common"
+    },
+    {
       "path": "../gitops-common"
     },
     {

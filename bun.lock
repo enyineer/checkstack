@@ -1125,6 +1125,35 @@
         "zod": "^4.2.1",
       },
     },
+    "core/embed-backend": {
+      "name": "@checkstack/embed-backend",
+      "version": "0.0.1",
+      "dependencies": {
+        "@checkstack/backend-api": "workspace:*",
+        "@checkstack/common": "workspace:*",
+        "@checkstack/embed-common": "workspace:*",
+      },
+      "devDependencies": {
+        "@checkstack/scripts": "workspace:*",
+        "@checkstack/tsconfig": "workspace:*",
+        "@types/bun": "^1.4.4",
+        "typescript": "^5.7.2",
+      },
+    },
+    "core/embed-common": {
+      "name": "@checkstack/embed-common",
+      "version": "0.0.1",
+      "dependencies": {
+        "@checkstack/common": "workspace:*",
+        "zod": "^4.2.1",
+      },
+      "devDependencies": {
+        "@checkstack/scripts": "workspace:*",
+        "@checkstack/tsconfig": "workspace:*",
+        "@types/bun": "^1.4.4",
+        "typescript": "^5.7.2",
+      },
+    },
     "core/eslint-plugin": {
       "name": "@checkstack/eslint-plugin",
       "version": "0.0.0",
@@ -2488,6 +2517,7 @@
         "@checkstack/common": "workspace:*",
         "@checkstack/dashboards-common": "workspace:*",
         "@checkstack/dependency-common": "workspace:*",
+        "@checkstack/embed-common": "workspace:*",
         "@checkstack/gitops-common": "workspace:*",
         "@checkstack/healthcheck-common": "workspace:*",
         "@checkstack/incident-common": "workspace:*",
@@ -3544,6 +3574,21 @@
         "typescript": "^5.7.2",
       },
     },
+    "plugins/backstage-common": {
+      "name": "@checkstack/backstage-common",
+      "version": "0.0.1",
+      "dependencies": {
+        "@checkstack/auth-common": "workspace:*",
+        "@checkstack/common": "workspace:*",
+        "zod": "^4.2.1",
+      },
+      "devDependencies": {
+        "@checkstack/scripts": "workspace:*",
+        "@checkstack/tsconfig": "workspace:*",
+        "@types/bun": "^1.4.4",
+        "typescript": "^5.7.2",
+      },
+    },
     "plugins/cache-memory-backend": {
       "name": "@checkstack/cache-memory-backend",
       "version": "0.3.45",
@@ -4533,6 +4578,8 @@
 
     "@checkstack/backend-api": ["@checkstack/backend-api@workspace:core/backend-api"],
 
+    "@checkstack/backstage-common": ["@checkstack/backstage-common@workspace:plugins/backstage-common"],
+
     "@checkstack/cache-api": ["@checkstack/cache-api@workspace:core/cache-api"],
 
     "@checkstack/cache-backend": ["@checkstack/cache-backend@workspace:core/cache-backend"],
@@ -4588,6 +4635,10 @@
     "@checkstack/drizzle-helper": ["@checkstack/drizzle-helper@workspace:core/drizzle-helper"],
 
     "@checkstack/e2e": ["@checkstack/e2e@workspace:core/e2e"],
+
+    "@checkstack/embed-backend": ["@checkstack/embed-backend@workspace:core/embed-backend"],
+
+    "@checkstack/embed-common": ["@checkstack/embed-common@workspace:core/embed-common"],
 
     "@checkstack/eslint-plugin": ["@checkstack/eslint-plugin@workspace:core/eslint-plugin"],
 

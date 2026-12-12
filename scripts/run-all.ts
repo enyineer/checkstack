@@ -17,6 +17,7 @@ const GROUPS = {
     "generate:api-snapshots",
     "generate:export-snapshots",
     "generate:extension-catalog",
+    "generate:embed-schema",
     "typecheck:references:generate",
   ],
   check: [
@@ -25,6 +26,7 @@ const GROUPS = {
     "check:migrations",
     "generate:docs-index:check",
     "generate:release-version:check",
+    "generate:embed-schema:check",
     "generate:export-snapshots:check",
     "generate:extension-catalog:check",
     "deps:check",
