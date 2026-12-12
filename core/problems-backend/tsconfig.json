@@ -20,6 +20,9 @@
       "path": "../drizzle-helper"
     },
     {
+      "path": "../embed-backend"
+    },
+    {
       "path": "../problems-common"
     },
     {

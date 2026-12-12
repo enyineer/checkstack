@@ -1,6 +1,122 @@
 {
   "pluginId": "embed",
   "procedures": {
+    "getSurfaces": {
+      "input": null,
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "entityCard": {
+            "additionalProperties": false,
+            "properties": {
+              "disabledWidgetIds": {
+                "items": {
+                  "maxLength": 128,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "enabled": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "enabled",
+              "disabledWidgetIds"
+            ],
+            "type": "object"
+          },
+          "entitySection": {
+            "additionalProperties": false,
+            "properties": {
+              "disabledWidgetIds": {
+                "items": {
+                  "maxLength": 128,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "enabled": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "enabled",
+              "disabledWidgetIds"
+            ],
+            "type": "object"
+          },
+          "home": {
+            "additionalProperties": false,
+            "properties": {
+              "disabledWidgetIds": {
+                "items": {
+                  "maxLength": 128,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "enabled": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "enabled",
+              "disabledWidgetIds"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "entitySection",
+          "entityCard",
+          "home"
+        ],
+        "type": "object"
+      }
+    },
+    "listWidgetTypes": {
+      "input": null,
+      "operationType": "query",
+      "output": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "maxLength": 128,
+              "minLength": 1,
+              "type": "string"
+            },
+            "ownerPluginId": {
+              "maxLength": 64,
+              "minLength": 1,
+              "type": "string"
+            },
+            "surface": {
+              "enum": [
+                "entity-section",
+                "entity-card",
+                "home"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "surface",
+            "title",
+            "ownerPluginId"
+          ],
+          "type": "object"
+        },
+        "maxItems": 100,
+        "type": "array"
+      }
+    },
     "listWidgets": {
       "input": {
         "properties": {
@@ -2089,6 +2205,139 @@
           "freshAt",
           "openUrl",
           "truncated"
+        ],
+        "type": "object"
+      }
+    },
+    "setSurfaces": {
+      "input": {
+        "properties": {
+          "entityCard": {
+            "properties": {
+              "disabledWidgetIds": {
+                "items": {
+                  "maxLength": 128,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "maxItems": 500,
+                "type": "array"
+              },
+              "enabled": {
+                "type": "boolean"
+              }
+            },
+            "type": "object"
+          },
+          "entitySection": {
+            "properties": {
+              "disabledWidgetIds": {
+                "items": {
+                  "maxLength": 128,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "maxItems": 500,
+                "type": "array"
+              },
+              "enabled": {
+                "type": "boolean"
+              }
+            },
+            "type": "object"
+          },
+          "home": {
+            "properties": {
+              "disabledWidgetIds": {
+                "items": {
+                  "maxLength": 128,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "maxItems": 500,
+                "type": "array"
+              },
+              "enabled": {
+                "type": "boolean"
+              }
+            },
+            "type": "object"
+          }
+        },
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "entityCard": {
+            "additionalProperties": false,
+            "properties": {
+              "disabledWidgetIds": {
+                "items": {
+                  "maxLength": 128,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "enabled": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "enabled",
+              "disabledWidgetIds"
+            ],
+            "type": "object"
+          },
+          "entitySection": {
+            "additionalProperties": false,
+            "properties": {
+              "disabledWidgetIds": {
+                "items": {
+                  "maxLength": 128,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "enabled": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "enabled",
+              "disabledWidgetIds"
+            ],
+            "type": "object"
+          },
+          "home": {
+            "additionalProperties": false,
+            "properties": {
+              "disabledWidgetIds": {
+                "items": {
+                  "maxLength": 128,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "enabled": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "enabled",
+              "disabledWidgetIds"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "entitySection",
+          "entityCard",
+          "home"
         ],
         "type": "object"
       }

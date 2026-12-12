@@ -13,15 +13,19 @@
     }
   },
   "dependencies": {
+    "@checkstack/ai-backend": "workspace:*",
     "@checkstack/backend-api": "workspace:*",
+    "@checkstack/command-backend": "workspace:*",
     "@checkstack/common": "workspace:*",
-    "@checkstack/embed-common": "workspace:*"
+    "@checkstack/embed-common": "workspace:*",
+    "@orpc/server": "^1.13.4"
   },
   "devDependencies": {
     "@checkstack/tsconfig": "workspace:*",
     "@checkstack/scripts": "workspace:*",
     "@types/bun": "^1.4.4",
-    "typescript": "^5.7.2"
+    "typescript": "^5.7.2",
+    "zod": "^4.2.1"
   },
   "scripts": {
     "typecheck": "tsgo -b",

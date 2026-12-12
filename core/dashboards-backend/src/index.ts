@@ -44,6 +44,8 @@ import { createDashboardsProposeTool } from "./ai/propose-tool";
 import { createInspectDashboardTool } from "./ai/inspect-tool";
 import { appBaseUrl } from "./ai/view-links";
 import { buildDashboardsGuidance } from "./ai/guidance";
+import { widgetExtensionPoint } from "@checkstack/embed-backend";
+import { registerDashboardsEmbedWidgets } from "./embed-widget";
 import { createRouter } from "./router";
 import { filterDashboardsForCaller } from "./read-access";
 import {
@@ -167,6 +169,7 @@ dashboardRegistration.linksChanged();
           }),
           dashboardsContract,
         );
+        registerDashboardsEmbedWidgets(env.getExtensionPoint(widgetExtensionPoint));
 
         const snapshotCache = createCachedScope({
           cacheManager,

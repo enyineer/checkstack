@@ -5,7 +5,9 @@
  *
  * The host (Backstage) copies the schema bytes and pins them by the committed
  * sha256, so the two repos agree on ONE contract (critique m8). The schema is
- * served at a stable versioned endpoint (`WIDGET_LAYOUT_SCHEMA_PATH`).
+ * served at a stable versioned endpoint (`WIDGET_LAYOUT_SCHEMA_PATH`) from the
+ * SAME render function (`renderWidgetLayoutJsonSchema`), so the file and the
+ * URL never drift.
  *
  * Emits (committed):
  *   core/embed-common/generated/widget-layout.v<N>.schema.json
@@ -20,10 +22,9 @@
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { z } from "zod";
 import {
   WIDGET_LAYOUT_VERSION,
-  widgetLayoutSchema,
+  renderWidgetLayoutJsonSchema,
 } from "../core/embed-common/src/index.ts";
 
 const ROOT = process.cwd();
@@ -36,26 +37,9 @@ export const EMBED_WIDGET_LAYOUT_HASH_FILE = `${EMBED_WIDGET_LAYOUT_SCHEMA_FILE}
 
 const CHECK_ONLY = process.argv.includes("--check");
 
-/** Recursively sort object keys, so the emitted bytes are deterministic. */
-function sortKeys(node: unknown): unknown {
-  if (Array.isArray(node)) return node.map((child) => sortKeys(child));
-  if (typeof node !== "object" || node === null) return node;
-  const record = node as Record<string, unknown>;
-  return Object.fromEntries(
-    Object.keys(record)
-      .toSorted()
-      .map((key) => [key, sortKeys(record[key])]),
-  );
-}
-
 /** Render the widget layout JSON Schema, deterministically, as pretty JSON. */
 export function renderEmbedWidgetLayoutSchema(): string {
-  const json = z.toJSONSchema(widgetLayoutSchema, {
-    io: "input",
-    unrepresentable: "any",
-    target: "draft-2020-12",
-  });
-  return `${JSON.stringify(sortKeys(json), null, 2)}\n`;
+  return renderWidgetLayoutJsonSchema();
 }
 
 /** The sha256 of the rendered schema bytes (the pinned cross-repo hash). */

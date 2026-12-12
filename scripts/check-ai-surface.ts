@@ -82,6 +82,8 @@ import { pluginMetadata as statusPageMetadata } from "../core/status-page-common
 import { createWidgetTypeRegistry } from "../core/status-page-backend/src/widget-registry.ts";
 import { createStatusPageProposeTool } from "../core/status-page-backend/src/ai/propose-tool.ts";
 import { buildStatusPageGuidance } from "../core/status-page-backend/src/ai/guidance.ts";
+import { pluginMetadata as embedMetadata } from "../core/embed-common/src/plugin-metadata.ts";
+import { buildEmbedGuidance } from "../core/embed-backend/src/ai/guidance.ts";
 import { pluginMetadata as telemetryMetadata } from "../core/telemetry-common/src/plugin-metadata.ts";
 import { buildTelemetryGuidance } from "../core/telemetry-backend/src/ai-guidance.ts";
 import { pluginMetadata as tracestreamMetadata } from "../core/tracestream-common/src/plugin-metadata.ts";
@@ -208,6 +210,7 @@ const HAND_AUTHORED_SOURCES = new Set([
   "status-page-backend",
   "telemetry-backend",
   "tracestream-backend",
+  "embed-backend",
 ]);
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -392,6 +395,7 @@ function registerHandAuthored({
     [buildApiDocsGuidance(), apiDocsMetadata],
     [buildTourGuidance(), tipsMetadata],
     [buildStatusPageGuidance(), statusPageMetadata],
+    [buildEmbedGuidance(), embedMetadata],
     [buildTelemetryGuidance(), telemetryMetadata],
     [buildTracestreamGuidance(), tracestreamMetadata],
   ] as const) {

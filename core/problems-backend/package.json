@@ -30,6 +30,7 @@
     "@checkstack/auth-common": "workspace:*",
     "@checkstack/backend-api": "workspace:*",
     "@checkstack/common": "workspace:*",
+    "@checkstack/embed-backend": "workspace:*",
     "@checkstack/problems-common": "workspace:*",
     "@checkstack/tips-backend": "workspace:*",
     "@orpc/server": "1.15.0",

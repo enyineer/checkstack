@@ -1197,7 +1197,15 @@ export interface CheckstackClient {
      */
     updateDependency: InferClient<typeof DependencyApi>["updateDependency"];
   };
-  embed: Omit<InferClient<typeof EmbedApi>, "listWidgets" | "resolveEntityLinks" | "resolveWidgetData"> & {
+  embed: Omit<InferClient<typeof EmbedApi>, "getSurfaces" | "listWidgetTypes" | "listWidgets" | "resolveEntityLinks" | "resolveWidgetData" | "setSurfaces"> & {
+    /**
+     * Get which host surfaces show embed widgets and which widgets are off on each.
+     */
+    getSurfaces: InferClient<typeof EmbedApi>["getSurfaces"];
+    /**
+     * List every embed widget registered on this instance..
+     */
+    listWidgetTypes: InferClient<typeof EmbedApi>["listWidgetTypes"];
     /**
      * List the widgets a host surface shows for an entity..
      */
@@ -1210,6 +1218,11 @@ export interface CheckstackClient {
      * Resolve one widget's data for the signed-in viewer..
      */
     resolveWidgetData: InferClient<typeof EmbedApi>["resolveWidgetData"];
+    /**
+     * Turn embed widgets on or off per surface, or switch individual widgets off.
+     * Side effects: Writes data.
+     */
+    setSurfaces: InferClient<typeof EmbedApi>["setSurfaces"];
   };
   gitops: Omit<InferClient<typeof GitOpsApi>, "confirmOrphanDeletion" | "createProvider" | "deleteProvider" | "dismissOrphan" | "getKind" | "getKindVariant" | "getProvenance" | "listKinds" | "listProvenance" | "listProvenanceEvents" | "listProviderTypes" | "listProviders" | "listSyncedProvenance" | "resolveSecret" | "triggerSync" | "updateProvider" | "validateManifest"> & {
     /**

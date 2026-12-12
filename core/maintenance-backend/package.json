@@ -26,6 +26,7 @@
     "@checkstack/common": "workspace:*",
     "@checkstack/dashboards-backend": "workspace:*",
     "@checkstack/dashboards-common": "workspace:*",
+    "@checkstack/embed-backend": "workspace:*",
     "@checkstack/maintenance-common": "workspace:*",
     "@checkstack/notification-backend": "workspace:*",
     "@checkstack/notification-common": "workspace:*",

@@ -1,0 +1,60 @@
+import { createExtensionPoint, type RpcClient } from "@checkstack/backend-api";
+import type { EntityLink } from "@checkstack/embed-common";
+
+/**
+ * The entity-link provider extension point.
+ *
+ * `embed.resolveEntityLinks` (frozen contract) is served by the embed platform,
+ * but resolving a HOST entity ref (e.g. a Backstage ref `component:default/x`)
+ * to Checkstack systems is HOST-specific glue that must not live in the
+ * platform package (`.claude/rules/dependencies.md`). The platform therefore
+ * owns this point and the procedures; the host plugin (Backstage) contributes a
+ * provider. The provider is handed a USER-scoped RPC client (it forwards the
+ * caller's auth) so it can read the catalog AS the caller, and it must scope
+ * every returned link to what the caller may read (v5: "suggestions only show
+ * systems you can read").
+ */
+export interface EntityLinkResolveArgs {
+  /** The host entity refs to resolve, from `resolveEntityLinks`. */
+  entityRefs: readonly string[];
+  /** The catalog environment to resolve against. */
+  environment: string;
+  /** A user-scoped RPC client: reads as the caller, so its catalog reads are gated. */
+  userClient: RpcClient;
+  /** A trusted service RPC client, for reads that are not per-viewer. */
+  rpcClient: RpcClient;
+}
+
+/**
+ * The provider's answer. `links` are scoped to what the caller may read (this
+ * is exactly what `embed.resolveEntityLinks` returns). `boundSystemIds` and
+ * `readableSystemIds` feed the handler-enforced `decideWidgetDataAccess` in
+ * `resolveWidgetData`, so the platform never imports the catalog to tell
+ * "not-linked" from "no-readable-system".
+ */
+export interface EntityLinkResolution {
+  /** The links the caller may see, with provenance. */
+  links: EntityLink[];
+  /** Every catalog system id the entity refs link to, before readability filtering. */
+  boundSystemIds: string[];
+  /** The subset of `boundSystemIds` the caller may read. */
+  readableSystemIds: string[];
+}
+
+/** One provider of host-entity-to-system links (annotations, imports, suggestions). */
+export interface EntityLinkProvider {
+  /** A stable provider id (e.g. "backstage"), for diagnostics. */
+  id: string;
+  /** Resolve the links for the given host entity refs, scoped to the caller. */
+  resolve(args: EntityLinkResolveArgs): Promise<EntityLinkResolution>;
+}
+
+/** The handle a host plugin receives from {@link entityLinkProviderExtensionPoint}. */
+export interface EntityLinkProviderExtensionPoint {
+  /** Contribute an entity-link provider. */
+  register(provider: EntityLinkProvider): void;
+}
+
+/** Extension point so a host plugin can resolve its entity refs to systems. */
+export const entityLinkProviderExtensionPoint =
+  createExtensionPoint<EntityLinkProviderExtensionPoint>("embed.entityLink");

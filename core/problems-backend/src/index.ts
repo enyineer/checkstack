@@ -1,6 +1,8 @@
 import { createBackendPlugin, coreServices, type SafeDatabase } from "@checkstack/backend-api";
 import { extractErrorMessage } from "@checkstack/common";
 import { aiGuidanceExtensionPoint } from "@checkstack/ai-backend";
+import { widgetExtensionPoint } from "@checkstack/embed-backend";
+import { registerProblemsEmbedWidgets } from "./embed-widget";
 import { AuthApi } from "@checkstack/auth-common";
 import {
   pluginMetadata,
@@ -160,6 +162,11 @@ export default createBackendPlugin({
         });
 
         rpc.registerRouter(createProblemsRouter({ service }), problemsContract);
+
+        // Embed widgets owned by problems (open problems on an entity section
+        // and on the home page). Buffered behind the point until embed-backend
+        // registers it.
+        registerProblemsEmbedWidgets(env.getExtensionPoint(widgetExtensionPoint));
 
         env.registerJob({
           ...sweepJob,

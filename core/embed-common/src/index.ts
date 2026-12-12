@@ -139,3 +139,14 @@ export {
   type EntityLink,
   type EntityLinkProvenance,
 } from "./rpc-contract";
+export {
+  EMBED_WIDGET_SURFACE_DEFAULTS,
+  embedSurfaceToggleSchema,
+  embedWidgetSurfaceSettings,
+  embedWidgetSurfaceSettingsSchema,
+  type EmbedSurfaceToggle,
+  type EmbedWidgetSurfaceSettings,
+} from "./widget-surface-settings";
+export { embedSettingsPage } from "./settings";
+export { embedRoutes } from "./routes";
+export { renderWidgetLayoutJsonSchema } from "./generated-schema";

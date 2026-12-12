@@ -5,6 +5,7 @@ import { embedAccess } from "./access";
 import { WIDGET_DATA_LIMITS } from "./limits";
 import { pluginMetadata } from "./plugin-metadata";
 import { widgetDataEnvelopeSchema } from "./widget-dto";
+import { embedWidgetSurfaceSettings } from "./widget-surface-settings";
 import {
   widgetDescriptorSchema,
   widgetEnvironmentSchema,
@@ -140,6 +141,41 @@ export const embedContract = {
       }),
     )
     .output(z.array(entityLinkSchema).max(WIDGET_DATA_LIMITS.maxArrayItems)),
+
+  // ── Admin: the per-surface widget toggles (plan v2, decision 6) ──────────────
+  //
+  // ADDITIVE to the frozen interface: the three READ procedures above and the
+  // widget layout schema are unchanged; these Checkstack-internal admin
+  // procedures are what the Embeds settings page calls. `get`/`set` are the
+  // procedures `embedWidgetSurfaceSettings` emits (access: embed.widget.manage).
+
+  ...embedWidgetSurfaceSettings.procedures,
+
+  /** List every widget registered on this instance, for the surface toggles. */
+  listWidgetTypes: proc({
+    userType: "user",
+    access: [embedAccess.manage],
+    // A no-instance catalog endpoint a team-scoped widget manager may reach.
+    instanceAccess: { by: "type" },
+    docs: {
+      summary: "List every embed widget registered on this instance.",
+    },
+    ai: {
+      effect: "read",
+      description: "List every embed widget registered on this instance.",
+    },
+  }).output(
+    z
+      .array(
+        z.object({
+          id: z.string().min(1).max(WIDGET_DATA_LIMITS.maxIdLength),
+          surface: widgetSurfaceSchema,
+          title: z.string().min(1).max(WIDGET_DATA_LIMITS.maxLabelLength),
+          ownerPluginId: z.string().min(1).max(64),
+        }),
+      )
+      .max(WIDGET_DATA_LIMITS.maxArrayItems),
+  ),
 };
 
 /** Client definition for type-safe `usePluginClient` / `forPlugin` usage. */

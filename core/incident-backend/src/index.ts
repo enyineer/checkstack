@@ -33,6 +33,8 @@ import {
 } from "@checkstack/backend-api";
 import { statusWidgetTypeExtensionPoint } from "@checkstack/status-page-backend";
 import { registerIncidentStatusWidgets } from "./status-page-widget";
+import { widgetExtensionPoint } from "@checkstack/embed-backend";
+import { registerIncidentEmbedWidgets } from "./embed-widget";
 import {
   automationActionExtensionPoint,
   automationArtifactTypeExtensionPoint,
@@ -133,6 +135,7 @@ export default createBackendPlugin({
         registerIncidentStatusWidgets(
           env.getExtensionPoint(statusWidgetTypeExtensionPoint),
         );
+        registerIncidentEmbedWidgets(env.getExtensionPoint(widgetExtensionPoint));
 
         // The incident triggers (`incident.created` / `.updated` / `.resolved`)
         // are declared on the `incident` entity below (they fire on its

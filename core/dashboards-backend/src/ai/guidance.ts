@@ -74,7 +74,7 @@ export function buildDashboardsGuidance(): AiGuidanceSection[] {
   return [
     {
       id: "building-dashboards",
-      title: "Building dashboards",
+      title: "Dashboards",
       body: DASHBOARD_BUILDING_INSTRUCTION,
       tools: DASHBOARD_BUILDING_TOOLS,
     },
