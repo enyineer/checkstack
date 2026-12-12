@@ -90,7 +90,7 @@ Teams delivers cards through Graph chats, which cannot thread or carry action bu
 | Slack shows "operation_timeout" or an error on click | The request URL is wrong or not reachable from Slack, or the signing secret does not match |
 | Button does nothing in Discord | The webhook is not application-owned, or the public key is wrong |
 | "This button has expired" | Buttons work for seven days after the message was sent |
-| "You are not allowed to do that" | Your Checkstack user lacks the Acknowledge issues permission for those systems |
+| "You are not allowed to do that" | Your Checkstack user lacks the Acknowledge problems permission for those systems |
 | "This click was already processed" | The same click was delivered twice; nothing was repeated |
 
 ## Related

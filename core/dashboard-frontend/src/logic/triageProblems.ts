@@ -2,7 +2,7 @@ import type { IconName, StatusKind } from "@checkstack/common";
 import type { SystemSignalTone } from "@checkstack/catalog-common";
 import {
   countTones,
-  severityToTone,
+  groupTone,
   type TriageToneCounts,
   type TriageGroup,
   type TriageIssue,
@@ -50,7 +50,7 @@ export interface ProblemSystem {
   systemHref: string | null;
   /** All issues of the system, worst-first (the order triage returns). */
   signals: ProblemSignal[];
-  /** The most severe tone present (drives the badge and the header counts). */
+  /** The bucket tone of the system's status (drives the badge and the header counts). */
   worstTone: SystemSignalTone;
   signalCount: number;
   /** Earliest `since` across the system's issues. */
@@ -90,7 +90,7 @@ export function problemsFromGroups({
       systemName: group.systemName,
       systemHref: group.systemHref,
       signals: group.issues.map((issue) => signalFromIssue({ issue })),
-      worstTone: severityToTone({ severity: group.worstSeverity }),
+      worstTone: groupTone({ group }),
       signalCount: group.issues.length,
     };
     if (group.since) problem.oldestSince = group.since;

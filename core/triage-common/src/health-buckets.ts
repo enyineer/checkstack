@@ -1,6 +1,7 @@
 import { worstStatus, type StatusKind, type StatusOrNeutral } from "@checkstack/common";
 import type { TriageGroup, TriageTone } from "./schemas";
 import { severityToTone } from "./severity";
+import { resolveSystemStatus } from "./system-status";
 
 /**
  * The health buckets a list of problem systems is summarised in: Critical,
@@ -39,13 +40,46 @@ export interface TriageToneCounts {
   info: number;
 }
 
-/** The bucket tone of one group: its worst severity (`critical` and `error` are both `error`). */
+/**
+ * The bucket tone of a resolved status kind: `down` is Critical, `degraded`
+ * and `nodata` are Degraded, and the planned or absent states (`maintenance`,
+ * `paused`, `up`) are Watch. This keeps a system in the bucket its row badge
+ * shows, so a system with a major incident counts as Degraded (its status),
+ * never Critical (its severity).
+ */
+const TONE_BY_STATUS: Readonly<Record<StatusKind, TriageTone>> = {
+  down: "error",
+  degraded: "warn",
+  nodata: "warn",
+  maintenance: "info",
+  paused: "info",
+  up: "info",
+};
+
+/** The bucket tone of a resolved status kind. See {@link TONE_BY_STATUS}. */
+export function statusTone({ status }: { status: StatusKind }): TriageTone {
+  return TONE_BY_STATUS[status];
+}
+
+/**
+ * The bucket tone of one group: the SAME system status every other surface
+ * shows, resolved with {@link resolveSystemStatus} from the group's issue
+ * verdict, mapped onto the Critical / Degraded / Watch buckets. A group whose
+ * issues are all neutral carries no status, so it falls back to the neutral
+ * tone of its worst severity.
+ *
+ * Home's summary strip, the dashboard's System health widget and the tone
+ * filter all read this, so a system counts in the bucket its row badge shows:
+ * a system with a major incident is Degraded (its status), never Critical (its
+ * severity).
+ */
 export function groupTone({
   group,
 }: {
-  group: Pick<TriageGroup, "worstSeverity">;
+  group: Pick<TriageGroup, "status" | "worstSeverity">;
 }): TriageTone {
-  return severityToTone({ severity: group.worstSeverity });
+  if (!group.status) return severityToTone({ severity: group.worstSeverity });
+  return statusTone({ status: resolveSystemStatus({ issueStatus: group.status }) });
 }
 
 /** Count tones (one entry per problem system). */
@@ -59,11 +93,11 @@ export function countTones({
   return counts;
 }
 
-/** Count the groups of a `triage.getIssues` answer by their worst tone. */
+/** Count the groups of a `triage.getIssues` answer by their status tone. */
 export function countGroupsByTone({
   groups,
 }: {
-  groups: ReadonlyArray<Pick<TriageGroup, "worstSeverity">>;
+  groups: ReadonlyArray<Pick<TriageGroup, "status" | "worstSeverity">>;
 }): TriageToneCounts {
   return countTones({ tones: groups.map((group) => groupTone({ group })) });
 }

@@ -59,7 +59,10 @@ test.describe("Home problem wording", () => {
     page,
     request,
   }) => {
-    // A system with an open incident: an immediate problem on Home.
+    // A system with an open MAJOR incident: an immediate problem on Home whose
+    // STATUS is degraded (a major incident is degraded, not down), so the row
+    // badge, the summary strip and the dashboard all read "Degraded", never
+    // "Critical" (the one-status regression).
     const system = await orpc(request, "catalog", "createSystem", {
       name: `Home wording ${NS}`,
     });
@@ -87,10 +90,14 @@ test.describe("Home problem wording", () => {
       page.getByRole("heading", { name: "Open problems", level: 2 }),
     ).toBeVisible({ timeout: NAV_TIMEOUT });
 
-    // The seeded system is listed as a problem.
+    // The seeded system is listed as a problem, and its row reads its STATUS
+    // ("Degraded"), not its severity ("Critical").
     await expect(
       page.getByText(String(system.name), { exact: true }).first(),
     ).toBeVisible({ timeout: NAV_TIMEOUT });
+    await expect(page.getByText("Degraded", { exact: true }).first()).toBeVisible({
+      timeout: NAV_TIMEOUT,
+    });
 
     // No part of Home calls these things "Issues".
     await expect(page.locator("body")).not.toContainText("Issues");
@@ -102,12 +109,12 @@ test.describe("Home problem wording", () => {
     });
   });
 
-  test("the dashboard System health widget captions its count as problems", async ({
+  test("the dashboard System health widget reads a major incident as degraded", async ({
     page,
     request,
   }) => {
-    // The incident from the first test is the critical problem the widget
-    // counts; place the widget on a fresh global dashboard and open it.
+    // The major incident from the first test is the problem the widget shows;
+    // place the widget on a fresh global dashboard and open it.
     const dashboard = await orpc(request, "dashboards", "createDashboard", {
       title: `Home wording dashboard ${NS}`,
       panels: [systemHealthWidgetPanel()],
@@ -115,8 +122,12 @@ test.describe("Home problem wording", () => {
 
     await page.goto(`/dashboards/${String(dashboard.id)}`);
     await expect(
-      page.getByText("Critical problems active"),
+      page.getByRole("heading", { name: "System health" }),
     ).toBeVisible({ timeout: NAV_TIMEOUT });
+    // The system's card carries its STATUS badge ("Degraded"), never "Critical".
+    await expect(page.getByText("Degraded", { exact: true }).first()).toBeVisible({
+      timeout: NAV_TIMEOUT,
+    });
     await expect(page.locator("body")).not.toContainText("Critical issues active");
 
     await page.screenshot({

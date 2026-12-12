@@ -17,7 +17,7 @@ export const triageAccess = {
    * yourself. Held globally, or satisfied per system by a team grant (see the
    * contract's `parentRecord` / `parent` modes).
    */
-  issues: defineAccessRule(pluginMetadata, { resource: "issues", level: "read", description: "View triage issues and your tasks" }),
+  issues: defineAccessRule(pluginMetadata, { resource: "issues", level: "read", description: "View triage problems and your tasks" }),
   /**
    * Acknowledge a system's current problems (shared, UI-only). An OPERATE rule:
    * acting on an existing problem without changing configuration. Replaces the

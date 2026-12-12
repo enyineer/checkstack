@@ -2962,11 +2962,11 @@ export interface CheckstackClient {
      */
     getHomePreferences: InferClient<typeof TriageApi>["getHomePreferences"];
     /**
-     * Count current issues for the navigation badge (public).
+     * Count current problems for the navigation badge (public).
      */
     getIssueCount: InferClient<typeof TriageApi>["getIssueCount"];
     /**
-     * Return all current system issues - failing health checks (one per check), breaching or at-risk SLOs, active anomalies, open incidents, active maintenances, dependency problems, log/metric/trace….
+     * Return all current system problems - failing health checks (one per check), breaching or at-risk SLOs, active anomalies, open incidents, active maintenances, dependency problems, log/metric/trace….
      */
     getIssues: InferClient<typeof TriageApi>["getIssues"];
     /**

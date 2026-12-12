@@ -59,7 +59,7 @@ export function issueChips({
 
 /** The rows a tone filter keeps; every row when no filter is set. */
 export function filterGroupsByTone<
-  T extends Pick<TriageGroup, "worstSeverity">,
+  T extends Pick<TriageGroup, "status" | "worstSeverity">,
 >({
   groups,
   tone,

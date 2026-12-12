@@ -121,7 +121,7 @@ export const triageContract = {
       name: SYSTEM_ISSUES_TOOL_NAME,
       core: true,
       description:
-        "Return all current system issues - failing health checks (one per check), breaching or at-risk SLOs, active anomalies, open incidents, active maintenances, dependency problems, log/metric/trace spikes and failed automation runs - grouped by system, worst first, in one call. Use this first whenever asked whether there are any issues, what is wrong, what is down, or for an overall health overview, before reaching for any per-domain tool. Optionally pass systemIds to narrow the answer; each must be a system UUID from {{tool:catalog.listSystems}}, not a name (a name matches nothing and looks like 'no issues'), so resolve a named system to its id first. Each system shows who acknowledged it, if anyone. The result lists `checkedSources`, plus `inaccessibleSources` (you lack permission to read these, so they were not checked and must not be reported as clear) and `failedSources` (errored). If either is non-empty, tell the operator those sources could not be checked.",
+        "Return all current system problems - failing health checks (one per check), breaching or at-risk SLOs, active anomalies, open incidents, active maintenances, dependency problems, log/metric/trace spikes and failed automation runs - grouped by system, worst first, in one call. Use this first whenever asked whether there are any problems, what is wrong, what is down, or for an overall health overview, before reaching for any per-domain tool. Optionally pass systemIds to narrow the answer; each must be a system UUID from {{tool:catalog.listSystems}}, not a name (a name matches nothing and looks like 'no problems'), so resolve a named system to its id first. Each system shows who acknowledged it, if anyone. The result lists `checkedSources`, plus `inaccessibleSources` (you lack permission to read these, so they were not checked and must not be reported as clear) and `failedSources` (errored). If either is non-empty, tell the operator those sources could not be checked.",
       projectResult: projectIssuesForModel,
     },
   })
@@ -130,8 +130,8 @@ export const triageContract = {
 
   getIssueCount: proc({
     docs: {
-      summary: "Count current issues for the navigation badge (public)",
-      description: "Badge counter for the navigation shell. Agents read the issues with `system.issues`, which returns the same totals.",
+      summary: "Count current problems for the navigation badge (public)",
+      description: "Badge counter for the navigation shell. Agents read the problems with `system.issues`, which returns the same totals.",
     },
     operationType: "query",
     userType: "public",
@@ -145,7 +145,7 @@ export const triageContract = {
     accessNote: { summary: ISSUES_TEAM_NOTE + ISSUES_ACCESS_NOTE },
     ai: {
       exclude:
-        "Badge counter for the navigation shell. Agents read the issues themselves with system.issues, which returns the same totals.",
+        "Badge counter for the navigation shell. Agents read the problems themselves with system.issues, which returns the same totals.",
     },
   })
     .input(GetIssueCountInputSchema)
@@ -154,7 +154,7 @@ export const triageContract = {
   acknowledgeSystem: proc({
     userType: "user",
     // Acknowledging is acting on an existing problem, not configuring: an
-    // OPERATE rule (`triage.issues.operate`, "Acknowledge issues"). The
+    // OPERATE rule (`triage.issues.operate`, "Acknowledge problems"). The
     // per-system decision is READ on the system (`parent`): a Responder
     // acknowledges what they can see. The middleware enforces the own operate
     // rule globally or via the Responder role (or higher) of a team on the

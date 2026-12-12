@@ -21,8 +21,37 @@ import {
 } from "../core/triage-frontend/src/logic/group.logic";
 import { makeGroup } from "../core/triage-frontend/src/testing/fixtures";
 import { triageTourContribution } from "../core/triage-common/src/tour";
+import {
+  triageAccess,
+  triageCapabilities,
+  triageContract,
+} from "../core/triage-common/src/index.ts";
+import { toolActivityLabel } from "../core/ai-frontend/src/lib/tool-activity-label";
+import { PRESET_ROLES } from "../core/common/src/index.ts";
+import { contractProcedures } from "./lib/api-contracts.ts";
 
 const ISSUE_WORD = /\bissues?\b/i;
+
+/**
+ * "issue(s)" as a standalone word. Persisted ids keep their spelling
+ * (`system.issues`, `triage.issues.read`, `system_issues`), so a word glued to
+ * a dot or an underscore is not the glossary's "issues".
+ */
+const STANDALONE_ISSUE_WORD = /(?<![\w.])issues?(?![\w.])/i;
+
+/** Read a nested string out of a procedure's `meta` record, "" when absent. */
+function metaText(
+  meta: Record<string, unknown> | undefined,
+  ...path: string[]
+): string {
+  let node: unknown = meta;
+  for (const key of path) {
+    if (typeof node !== "object" || node === null) return "";
+    node = (node as Record<string, unknown>)[key];
+  }
+  return typeof node === "string" ? node : "";
+}
+
 
 /** Every user-facing line of the triage tour (titles, promises, steps). */
 function tourLines(): string[] {
@@ -75,5 +104,57 @@ describe("Home words the things it counts as 'problems', never 'issues'", () => 
 
   it("never says 'issues' in the Home tour", () => {
     expect(tourLines().filter((line) => ISSUE_WORD.test(line))).toEqual([]);
+  });
+
+  it("names the triage capabilities and the issues rule with the glossary", () => {
+    expect(triageCapabilities.viewIssues.title).toBe("View problems");
+    expect(triageCapabilities.acknowledgeIssues.title).toBe("Acknowledge problems");
+    expect(triageAccess.issues.description).toBe(
+      "View triage problems and your tasks",
+    );
+    const labels = [
+      triageCapabilities.viewIssues.title,
+      triageCapabilities.viewIssues.description,
+      triageCapabilities.acknowledgeIssues.title,
+      triageCapabilities.acknowledgeIssues.description,
+      triageAccess.issues.description,
+      triageAccess.acknowledge.description,
+    ];
+    expect(labels.filter((label) => STANDALONE_ISSUE_WORD.test(label))).toEqual([]);
+  });
+
+  it("words the triage procedure docs and the AI tool with the glossary", () => {
+    const procedures = contractProcedures(triageContract);
+    const lines: string[] = [];
+    for (const name of ["getIssues", "getIssueCount"]) {
+      const meta = procedures.get(name)?.meta;
+      lines.push(
+        metaText(meta, "docs", "summary"),
+        metaText(meta, "docs", "description"),
+        metaText(meta, "ai", "description"),
+        metaText(meta, "ai", "exclude"),
+      );
+    }
+    // The scan is not vacuous: the procedures carry their docs.
+    expect(lines.filter((line) => line.length > 0).length).toBeGreaterThan(2);
+    expect(lines.filter((line) => STANDALONE_ISSUE_WORD.test(line))).toEqual([]);
+    expect(metaText(procedures.get("getIssueCount")?.meta, "docs", "summary")).toBe(
+      "Count current problems for the navigation badge (public)",
+    );
+  });
+
+  it("labels the assistant's system.issues activity with the glossary", () => {
+    expect(toolActivityLabel("system.issues")).toBe("Gathering system problems");
+    expect(STANDALONE_ISSUE_WORD.test(toolActivityLabel("system.issues"))).toBe(false);
+  });
+
+  it("words the built-in role presets with the glossary", () => {
+    // The Responder preset names the acknowledge action; it is user-visible in
+    // the Roles page next to the capability matrix.
+    const lines = PRESET_ROLES.map((role) => role.description);
+    expect(lines.filter((line) => STANDALONE_ISSUE_WORD.test(line))).toEqual([]);
+    expect(
+      PRESET_ROLES.find((role) => role.id === "responder")?.description,
+    ).toContain("acknowledge problems");
   });
 });

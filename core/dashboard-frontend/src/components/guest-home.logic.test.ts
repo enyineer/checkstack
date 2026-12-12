@@ -18,7 +18,7 @@ describe("showGuestSignInCard", () => {
     ).toBe(true);
   });
 
-  it("hides the card when the Anonymous role holds View issues", () => {
+  it("hides the card when the Anonymous role holds View problems", () => {
     expect(
       showGuestSignInCard({ ...base, grantedRules: ["triage.issues.read"] }),
     ).toBe(false);

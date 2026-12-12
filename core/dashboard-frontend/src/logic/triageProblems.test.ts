@@ -90,15 +90,16 @@ describe("signalFromIssue", () => {
 });
 
 describe("problemsFromGroups", () => {
-  it("keeps triage's order and takes the tone from the worst severity", () => {
+  it("keeps triage's order and takes the tone from the system status", () => {
     const problems = problemsFromGroups({
       groups: [
-        group({ systemId: "a", worstSeverity: "critical" }),
+        group({ systemId: "a", status: "down", worstSeverity: "critical" }),
         group({
           systemId: "b",
-          worstSeverity: "warn",
+          status: "degraded",
+          worstSeverity: "error",
           since: null,
-          issues: [issue({ systemId: "b", severity: "warn", tone: "warn" })],
+          issues: [issue({ systemId: "b", severity: "error", tone: "error", status: "degraded" })],
         }),
       ],
     });
@@ -120,16 +121,23 @@ describe("problemsFromGroups", () => {
 });
 
 describe("countByTone", () => {
-  it("counts each system once by its worst tone", () => {
+  it("counts each system once by its status tone", () => {
     const problems = problemsFromGroups({
       groups: [
-        group({ systemId: "a", worstSeverity: "critical" }),
-        group({ systemId: "b", worstSeverity: "error" }),
-        group({ systemId: "c", worstSeverity: "warn" }),
-        group({ systemId: "d", worstSeverity: "info" }),
+        group({ systemId: "a", status: "down", worstSeverity: "critical" }),
+        group({ systemId: "b", status: "down", worstSeverity: "error" }),
+        group({ systemId: "c", status: "degraded", worstSeverity: "warn" }),
+        group({ systemId: "d", status: null, worstSeverity: "info" }),
       ],
     });
     expect(countByTone(problems)).toEqual({ error: 2, warn: 1, info: 1 });
+  });
+
+  it("counts a major incident as degraded, never critical", () => {
+    const problems = problemsFromGroups({
+      groups: [group({ systemId: "a", status: "degraded", worstSeverity: "error" })],
+    });
+    expect(countByTone(problems)).toEqual({ error: 0, warn: 1, info: 0 });
   });
 });
 
