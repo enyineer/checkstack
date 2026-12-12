@@ -32,7 +32,7 @@ import {
   ldapLoginBodySchema,
   TOO_MANY_ATTEMPTS_MESSAGE,
 } from "./helpers";
-import { extractErrorMessage } from "@checkstack/common";
+import { countLabel, extractErrorMessage } from "@checkstack/common";
 
 // LDAP Configuration Schema V1
 const _ldapConfigV1 = z.object({
@@ -666,7 +666,7 @@ export default createBackendPlugin({
 
             if (syncRoles.length > 0) {
               logger.debug(
-                `LDAP user ${email} matched ${groups.length} groups, assigning roles: ${syncRoles.join(", ")}`,
+                `LDAP user ${email} matched ${countLabel({ count: groups.length, singular: "group" })}, assigning roles: ${syncRoles.join(", ")}`,
               );
             }
           }

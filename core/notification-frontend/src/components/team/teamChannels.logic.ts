@@ -4,6 +4,7 @@ import type {
   TeamChannelCodeResult,
   TeamChannelSchedule,
 } from "@checkstack/notification-common";
+import { countLabel } from "@checkstack/common";
 
 /** What a team channel row shows as its state. */
 export type TeamChannelStatus =
@@ -105,7 +106,7 @@ export function describeTeamSchedule(schedule: TeamChannelSchedule): string {
 /** `3 alerts held for the next digest`, or undefined when nothing is held. */
 export function describePending(count: number): string | undefined {
   if (count <= 0) return undefined;
-  return count === 1 ? "1 alert held for the next digest" : `${count} alerts held for the next digest`;
+  return `${countLabel({ count, singular: "alert" })} held for the next digest`;
 }
 
 /**

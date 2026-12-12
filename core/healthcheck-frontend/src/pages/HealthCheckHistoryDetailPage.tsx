@@ -25,7 +25,7 @@ import {
 import { followRef } from "@checkstack/notification-common";
 import { FollowButton } from "@checkstack/notification-frontend";
 import { SatelliteApi } from "@checkstack/satellite-common";
-import { resolveRoute } from "@checkstack/common";
+import { countLabel, resolveRoute } from "@checkstack/common";
 import {
   PageLayout,
   usePagination,
@@ -437,7 +437,7 @@ const HealthCheckHistoryDetailPageContent = () => {
         )}
         {data !== undefined && (
           <span className="ml-auto text-sm text-muted-foreground tabular-nums">
-            {data.total} runs
+            {countLabel({ count: data.total, singular: "run" })}
           </span>
         )}
       </div>

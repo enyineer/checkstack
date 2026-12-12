@@ -6,6 +6,7 @@ import {
   notFound,
 } from "@checkstack/backend-api";
 import {
+  countLabel,
   extractErrorMessage,
   resolveOptionalText,
   resolveText,
@@ -389,7 +390,7 @@ export function createIntegrationRouter(deps: RouterDeps) {
           ),
       });
       logger.debug(
-        `resolveOptions returned ${options.length} options for ${resolverName}`,
+        `resolveOptions returned ${countLabel({ count: options.length, singular: "option" })} for ${resolverName}`,
       );
       return options;
     } catch (error) {

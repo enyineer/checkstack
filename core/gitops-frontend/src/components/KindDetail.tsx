@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router";
 import { AlertTriangle, Puzzle } from "lucide-react";
+import { countLabel } from "@checkstack/common";
 import {
   Badge,
   MarkdownBlock,
@@ -273,7 +274,7 @@ function Variants({ kind }: { kind: KindDescription }) {
                   onValueChange={(value) => setSelection((prev) => ({ ...prev, [fieldPath]: value }))}
                 >
                   <SelectTrigger aria-label={`Variant of ${fieldPath}`}>
-                    <SelectValue placeholder={`${sorted.length} variants`} />
+                    <SelectValue placeholder={countLabel({ count: sorted.length, singular: "variant" })} />
                   </SelectTrigger>
                   <SelectContent>
                     {sorted.map((variant) => (

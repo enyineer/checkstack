@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from "react";
 import { Link } from "react-router";
-import { resolveRoute } from "@checkstack/common";
+import { countLabel, resolveRoute } from "@checkstack/common";
 import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import {
   DashboardsApi,
@@ -153,7 +153,7 @@ export const PinDashboardsDialog: React.FC<{
               );
             }}
           >
-            {picked.length > 1 ? `Pin ${picked.length} dashboards` : "Pin dashboard"}
+            {picked.length > 1 ? `Pin ${countLabel({ count: picked.length, singular: "dashboard" })}` : "Pin dashboard"}
           </Button>
         </DialogFooter>
       </DialogContent>

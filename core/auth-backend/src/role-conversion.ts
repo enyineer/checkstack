@@ -2,6 +2,7 @@ import {
   isRuleGranted,
   resolveCapabilityClosure,
   rulesForCapabilities,
+  countLabel,
   type CapabilityDefinition,
 } from "@checkstack/common";
 import {
@@ -237,7 +238,7 @@ export function planRoleConversion(input: RoleConversionInput): RoleConversionPl
         droppedInertRules,
       });
       report.push(
-        `Role "anonymous": ${cover.capabilityIds.length} capabilities, ${extraRules.length} extra rules` +
+        `Role "anonymous": ${countLabel({ count: cover.capabilityIds.length, singular: "capability", plural: "capabilities" })}, ${countLabel({ count: extraRules.length, singular: "extra rule" })}` +
           (droppedInertRules.length > 0
             ? `, dropped ${droppedInertRules.length} inert rules no public endpoint uses (${droppedInertRules.join(", ")})`
             : "") +
@@ -256,7 +257,7 @@ export function planRoleConversion(input: RoleConversionInput): RoleConversionPl
       droppedInertRules: [],
     });
     report.push(
-      `Role "${role.id}": ${cover.capabilityIds.length} capabilities, ${cover.leftoverRules.length} extra rules.`,
+      `Role "${role.id}": ${countLabel({ count: cover.capabilityIds.length, singular: "capability", plural: "capabilities" })}, ${countLabel({ count: cover.leftoverRules.length, singular: "extra rule" })}.`,
     );
   }
 

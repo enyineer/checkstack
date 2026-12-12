@@ -12,6 +12,7 @@ import {
   type ObjectAccessAction,
   type ObjectTuple,
   type TeamRole,
+  countLabel,
 } from "@checkstack/common";
 import type {
   ExplainAccessOutput,
@@ -337,7 +338,7 @@ export function explainObjectAccess({
         blockers.push({
           kind: "not-all-systems",
           label: "Needs the role on every attached system",
-          detail: `${object.label} is configuration of ${object.inherited.parents.length} systems; ${action} needs a ${ROLE_LABEL[minimumRoleFor({ action })]} role (or higher) on every one of them. Missing on: ${missing.map((p) => p.name).join(", ")}.`,
+          detail: `${object.label} is configuration of ${countLabel({ count: object.inherited.parents.length, singular: "system" })}; ${action} needs a ${ROLE_LABEL[minimumRoleFor({ action })]} role (or higher) on every one of them. Missing on: ${missing.map((p) => p.name).join(", ")}.`,
         });
       }
     }

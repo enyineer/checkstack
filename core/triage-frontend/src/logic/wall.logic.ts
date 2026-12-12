@@ -1,6 +1,7 @@
 import {
   STATUS_WORD,
   type StatusKind,
+  countLabel,
   formatDuration,
 } from "@checkstack/common";
 import type { WallSnapshot, WallTile } from "@checkstack/triage-common";
@@ -51,7 +52,7 @@ export function tileStateLine({
   if (tile.viaName) {
     parts.push(`via ${tile.viaName}`);
   } else if (tile.issueCount > 1 && !tile.incidentReference) {
-    parts.push(`${tile.issueCount} problems`);
+    parts.push(countLabel({ count: tile.issueCount, singular: "problem" }));
   }
   if (tile.nextMaintenanceAt) {
     const ms = new Date(tile.nextMaintenanceAt).getTime() - now.getTime();

@@ -16,6 +16,12 @@ ALWAYS keep the code well structured and modular.
 
 ALWAYS use typed objects for function arguments, try to avoid positional arguments. ALWAYS use object destructuring in functions to destructure the "props" given to the function.
 
+# Count plurals
+
+A count in UI or message text goes through `countLabel({ count, singular, plural? })` from `@checkstack/common`,
+never a hard-coded plural: `{data.total} runs` prints "1 runs". `scripts/count-plurals.test.ts` fails on a count
+interpolation followed by a plural noun in a frontend or common source; fix every hit, there is no allowlist.
+
 # Opaque surfaces
 
 Card-like containers (anything with a border/rounded box holding content)

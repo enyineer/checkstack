@@ -1,4 +1,4 @@
-import { resolveRoute } from "@checkstack/common";
+import { countLabel, resolveRoute } from "@checkstack/common";
 import { catalogResourceTypes } from "@checkstack/catalog-common";
 import {
   healthCheckAccess,
@@ -133,7 +133,7 @@ export function deriveHealthcheckTriageDrafts({
         const verdict = severity === "error" ? "Unhealthy" : "Degraded";
         const detail =
           totalInEnv > 1
-            ? `${verdict} from ${slices.map((s) => locationOf(s)).join(", ")} (${slices.length} of ${totalInEnv} locations)`
+            ? `${verdict} from ${slices.map((s) => locationOf(s)).join(", ")} (${slices.length} of ${countLabel({ count: totalInEnv, singular: "location" })})`
             : verdict;
         drafts.push({
           ...base,

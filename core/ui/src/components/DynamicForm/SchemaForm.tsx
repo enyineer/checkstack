@@ -1,6 +1,7 @@
 import React from "react";
 import type { z } from "zod";
 import type { FormDefinition } from "@checkstack/common";
+import { countLabel } from "@checkstack/common";
 
 import { Button } from "../Button";
 import { cn, focusRing } from "../../utils";
@@ -217,7 +218,7 @@ export function SchemaForm<S extends z.ZodObject>({
           >
             {summary.length === 1
               ? "Fix 1 problem to save"
-              : `Fix ${summary.length} problems to save`}
+              : `Fix ${countLabel({ count: summary.length, singular: "problem" })} to save`}
           </p>
           <ul className="mt-2 list-disc space-y-1 pl-5 text-sm">
             {summary.map((item) => (

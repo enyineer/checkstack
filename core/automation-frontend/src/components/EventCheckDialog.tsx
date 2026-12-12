@@ -1,5 +1,6 @@
 import React from "react";
 import { usePluginClient } from "@checkstack/frontend-api";
+import { countLabel } from "@checkstack/common";
 import { AutomationApi, type Trigger } from "@checkstack/automation-common";
 import {
   Button,
@@ -238,7 +239,7 @@ const MemberCheckPicker: React.FC<{
       </div>
       {previewData?.truncated && (
         <p className="text-xs text-muted-foreground">
-          Showing the first {systems.length} of {previewData.systemCount} systems.
+          Showing the first {systems.length} of {countLabel({ count: previewData.systemCount, singular: "system" })}.
         </p>
       )}
     </div>

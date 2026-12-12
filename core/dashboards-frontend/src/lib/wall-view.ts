@@ -6,6 +6,7 @@ import {
   type Panel,
   type WallPanelSnapshot,
 } from "@checkstack/dashboards-common";
+import { countLabel } from "@checkstack/common";
 
 /** PURE: parse the opaque wall payload; `undefined` when it is not a dashboard payload. */
 export function parseDashboardWallPayload({
@@ -142,7 +143,7 @@ export function wallTileContent({
     ...(summary ? { summary } : {}),
     ...(visualization ? { visualization } : {}),
     ...(problems > 0
-      ? { notice: `${problems} of ${states.length} queries not available on wall screens` }
+      ? { notice: `${problems} of ${countLabel({ count: states.length, singular: "query", plural: "queries" })} not available on wall screens` }
       : {}),
   };
 }

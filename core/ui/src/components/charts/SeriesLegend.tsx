@@ -1,4 +1,5 @@
 import React from "react";
+import { countLabel } from "@checkstack/common";
 import { cn } from "../../utils";
 import { TableScroller } from "../TableScroller";
 
@@ -89,7 +90,7 @@ export const SeriesLegend: React.FC<SeriesLegendProps> = ({
           onClick={onShowAll}
           className="mb-0.5 min-h-6 rounded px-1 text-[11px] text-link underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          Show all {items.length} series
+          Show all {countLabel({ count: items.length, singular: "series", plural: "series" })}
         </button>
       )}
       <TableScroller label="Series">

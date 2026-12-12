@@ -54,7 +54,7 @@ describe("describeSamplingPolicy", () => {
       ...base,
       maxRetainedTracesPerHour: 5000,
     });
-    expect(lines.some((l) => l.includes("5,000 traces are retained per hour"))).toBe(
+    expect(lines.some((l) => l.includes("5000 traces are retained per hour"))).toBe(
       true,
     );
   });

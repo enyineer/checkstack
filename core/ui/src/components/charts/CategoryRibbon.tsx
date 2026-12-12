@@ -1,4 +1,5 @@
 import React, { useMemo } from "react";
+import { countLabel } from "@checkstack/common";
 import { cn } from "../../utils";
 import { summarizeCategories, type CategoryCell } from "./chart-math";
 
@@ -54,7 +55,7 @@ export const CategoryRibbon: React.FC<CategoryRibbonProps> = ({
     ariaLabel ??
     (expected === undefined
       ? "Category history: no data."
-      : `Category history: "${expected}" in ${summary.counts[expected] ?? 0} of ${summary.total} periods` +
+      : `Category history: "${expected}" in ${summary.counts[expected] ?? 0} of ${countLabel({ count: summary.total, singular: "period" })}` +
         (changedCount > 0 ? `, ${changedCount} differing.` : "."));
 
   if (cells.length === 0) {

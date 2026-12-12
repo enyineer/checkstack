@@ -1,5 +1,5 @@
 import type { FilterRegistry } from "@checkstack/template-engine";
-import { extractErrorMessage } from "@checkstack/common";
+import { countLabel, extractErrorMessage } from "@checkstack/common";
 import type {
   AutomationDefinition,
   EventCheckResult,
@@ -191,7 +191,7 @@ function checkTrigger({
       kind: "trigger",
       tone: "info",
       title: "Has a count window",
-      detail: `It fires only after ${trigger.window.count} matches within ${trigger.window.minutes} minutes. This check does not count history.`,
+      detail: `It fires only after ${countLabel({ count: trigger.window.count, singular: "match", plural: "matches" })} within ${trigger.window.minutes} minutes. This check does not count history.`,
     });
   }
 

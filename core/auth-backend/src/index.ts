@@ -83,7 +83,7 @@ import {
   pruneExpiredBetterAuthRateLimits,
 } from "./better-auth-rate-limit-store";
 import { searchProviderExtensionPoint } from "@checkstack/command-backend";
-import { resolveRoute, extractErrorMessage, type ProcedureWithMeta, flattenAccessRules } from "@checkstack/common";
+import { resolveRoute, countLabel, extractErrorMessage, type ProcedureWithMeta, flattenAccessRules } from "@checkstack/common";
 import {
   CLIENT_IP_HEADER,
   resolveClientIp,
@@ -641,7 +641,7 @@ export default createBackendPlugin({
         const initializeBetterAuth = async (settings: AuthSettings) => {
           const socialProviders: Record<string, unknown> = {};
           logger.debug(
-            `Processing ${strategies.length} strategies...`,
+            `Processing ${countLabel({ count: strategies.length, singular: "strategy", plural: "strategies" })}...`,
           );
 
           for (const {
@@ -1338,7 +1338,7 @@ export default createBackendPlugin({
         // Sync access rules (and the Anonymous role's public defaults).
         // This is critical because during init, other plugins haven't registered yet
         logger.debug(
-          `afterPluginsReady: syncing ${allAccessRules.length} access rules from all plugins`,
+          `afterPluginsReady: syncing ${countLabel({ count: allAccessRules.length, singular: "access rule" })} from all plugins`,
         );
         await syncAccessRulesToDb({
           database: database as SafeDatabase<typeof schema>,
@@ -1432,7 +1432,7 @@ export default createBackendPlugin({
             }
 
             logger.debug(
-              `Cleaned up ${pluginAccessRules.length} access rules for ${metadataPluginId}`,
+              `Cleaned up ${countLabel({ count: pluginAccessRules.length, singular: "access rule" })} for ${metadataPluginId}`,
             );
           },
           {

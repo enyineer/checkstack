@@ -9,12 +9,12 @@ import {
   TimeSeriesChart,
   cn,
   focusRing,
-  formatNumber,
   formatMetricUnitValue,
   usePerformance,
   type TimeSeries,
 } from "@checkstack/ui";
 import { CatalogApi } from "@checkstack/catalog-common";
+import { countLabel } from "@checkstack/common";
 import { MetricstreamApi } from "@checkstack/metricstream-common";
 import {
   filterStreamsByEnvironment,
@@ -264,9 +264,9 @@ export function MetricsSignalsTab({
                       {group.name}
                     </span>
                     <span className="text-xs text-muted-foreground">
-                      {group.type} - {formatNumber(group.seriesCount)} series
+                      {group.type} - {countLabel({ count: group.seriesCount, singular: "series", plural: "series" })}
                       {group.streamIds.length > 1 &&
-                        ` - ${group.streamIds.length} streams`}
+                        ` - ${countLabel({ count: group.streamIds.length, singular: "stream" })}`}
                     </span>
                   </Link>
                 </li>
@@ -299,7 +299,7 @@ export function MetricsSignalsTab({
           )}
           {selected && selected.streamIds.length > MAX_METRIC_CHARTS && (
             <p className="text-xs text-muted-foreground">
-              Showing {MAX_METRIC_CHARTS} of {selected.streamIds.length} streams
+              Showing {MAX_METRIC_CHARTS} of {countLabel({ count: selected.streamIds.length, singular: "stream" })}
               with this metric. Add a stream filter to pick others.
             </p>
           )}

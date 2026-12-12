@@ -13,7 +13,7 @@ import {
   integrationRoutes,
   integrationSettingsPage,
 } from "@checkstack/integration-common";
-import { resolveRoute } from "@checkstack/common";
+import { countLabel, resolveRoute } from "@checkstack/common";
 import type { IntegrationProvider } from "./provider-types";
 import { defineIntegrationProvider } from "./define-provider";
 
@@ -159,7 +159,7 @@ export default createBackendPlugin({
         });
 
         logger.debug(
-          `📡 Integration Backend init complete with ${providerRegistry.getProviders().length} providers`,
+          `📡 Integration Backend init complete with ${countLabel({ count: providerRegistry.getProviders().length, singular: "provider" })}`,
         );
 
         // Handed to afterPluginsReady: all providers + their connectionSchemas

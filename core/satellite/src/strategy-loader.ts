@@ -15,6 +15,7 @@ import {
   healthCheckCollectorExtensionPoint,
 } from "@checkstack/backend-api";
 import type { PluginMetadata } from "@checkstack/common";
+import { countLabel } from "@checkstack/common";
 import { readdir } from "node:fs/promises";
 import path from "node:path";
 import { isSatelliteLoadedPluginDir } from "./plugin-discovery";
@@ -247,8 +248,8 @@ async function loadPluginsFromDir(opts: {
   }
 
   logger.info(
-    `Loaded ${healthCheckRegistry.getStrategies().length} strategies, ` +
-    `${collectorRegistry.getCollectors().length} collectors`,
+    `Loaded ${countLabel({ count: healthCheckRegistry.getStrategies().length, singular: "strategy", plural: "strategies" })}, ` +
+    `${countLabel({ count: collectorRegistry.getCollectors().length, singular: "collector" })}`,
   );
 
   return { healthCheckRegistry, collectorRegistry };

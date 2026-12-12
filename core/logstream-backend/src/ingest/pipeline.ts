@@ -21,6 +21,7 @@ import {
   type RecordImportantEventInput,
   type SeverityBand,
 } from "@checkstack/logstream-common";
+import { countLabel } from "@checkstack/common";
 import {
   withScopedTransaction,
   type SafeDatabase,
@@ -257,7 +258,7 @@ export function createIngestPipeline({
       });
     } catch (error) {
       logger.error(
-        `logstream: prepareFlush failed for ${streamId}, dropping ${lines.length} lines: ${String(error)}`,
+        `logstream: prepareFlush failed for ${streamId}, dropping ${countLabel({ count: lines.length, singular: "line" })}: ${String(error)}`,
       );
       counters.addDropped(streamId, lines.length);
       return;

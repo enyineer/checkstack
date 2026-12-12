@@ -1,4 +1,5 @@
 import type { FilterRegistry } from "@checkstack/template-engine";
+import { countLabel } from "@checkstack/common";
 import type {
   AutomationDefinition,
   AutomationRun,
@@ -215,7 +216,7 @@ function headline({
   const failed = steps.find((s) => s.status === "failed");
   switch (run.status) {
     case "success": {
-      return `The run finished successfully (${steps.filter((s) => s.status === "success").length} of ${steps.length} steps ran).`;
+      return `The run finished successfully (${steps.filter((s) => s.status === "success").length} of ${countLabel({ count: steps.length, singular: "step" })} ran).`;
     }
     case "failed": {
       return failed

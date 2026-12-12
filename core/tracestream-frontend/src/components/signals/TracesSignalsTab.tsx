@@ -1,4 +1,4 @@
-import { formatDuration } from "@checkstack/common";
+import { countLabel, formatDuration } from "@checkstack/common";
 import { useEffect, useMemo, useState } from "react";
 import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import {
@@ -9,7 +9,6 @@ import {
   Skeleton,
   StatusBadge,
   formatDateTime,
-  formatNumber,
   type DataTableColumn,
 } from "@checkstack/ui";
 import { CatalogApi } from "@checkstack/catalog-common";
@@ -233,7 +232,7 @@ export function TracesSignalsTab({
         <StatusBadge
           status={row.hasError ? "down" : "up"}
           label={
-            row.hasError ? `${formatNumber(row.errorSpanCount)} errors` : "OK"
+            row.hasError ? countLabel({ count: row.errorSpanCount, singular: "error" }) : "OK"
           }
           size="sm"
         />

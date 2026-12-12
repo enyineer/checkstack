@@ -6,7 +6,7 @@ import {
   usePluginClient,
   type SlotContext,
 } from "@checkstack/frontend-api";
-import { resolveRoute } from "@checkstack/common";
+import { countLabel, resolveRoute } from "@checkstack/common";
 import type { SystemTabSectionsSlot } from "@checkstack/catalog-common";
 import { AutomationApi, automationRoutes } from "@checkstack/automation-common";
 import {
@@ -143,7 +143,7 @@ export const SystemAutomationRecordsSection: React.FC<Props> = ({ system }) => {
           ))}
           {data.nextCursor && (
             <p className="text-xs text-muted-foreground">
-              Showing the newest {data.items.length} records. Open an
+              Showing the newest {countLabel({ count: data.items.length, singular: "record" })}. Open an
               automation&apos;s Artifacts tab to see all of its records.
             </p>
           )}

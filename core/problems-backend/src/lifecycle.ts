@@ -7,6 +7,7 @@ import {
   type ProblemSeverity,
   type ProblemState,
 } from "@checkstack/problems-common";
+import { countLabel } from "@checkstack/common";
 
 /**
  * The problem lifecycle as a PURE state machine. The store loads the current
@@ -161,7 +162,7 @@ export function flapSummary({
   until: Date;
 }): string | null {
   if (record.flapCount === 0 || !record.flapStartedAt) return null;
-  const times = record.flapCount === 1 ? "once" : `${record.flapCount} times`;
+  const times = record.flapCount === 1 ? "once" : countLabel({ count: record.flapCount, singular: "time" });
   return `flapped ${times} in ${minutes(until.getTime() - record.flapStartedAt.getTime())}`;
 }
 

@@ -22,7 +22,7 @@ import {
   EmptyState,
   QueryBoundary,
 } from "@checkstack/ui";
-import { resolveRoute } from "@checkstack/common";
+import { countLabel, resolveRoute } from "@checkstack/common";
 import { formatDistanceToNow } from "date-fns";
 import { RunStatusPill } from "./run-status-pill";
 import { runElapsed } from "./run-duration";
@@ -237,7 +237,7 @@ export const AllRunsPanel: React.FC = () => {
         {more === undefined ? null : (
           <div className="flex items-center justify-between gap-2 border-t border-border p-3 text-xs text-muted-foreground">
             <span>
-              Showing {runs.length} of {total} runs
+              Showing {runs.length} of {countLabel({ count: total, singular: "run" })}
             </span>
             <Button
               variant="secondary"

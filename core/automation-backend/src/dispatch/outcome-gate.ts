@@ -14,7 +14,7 @@
  * fails CLOSED with a reason.
  */
 import { createHash } from "node:crypto";
-import { extractErrorMessage } from "@checkstack/common";
+import { countLabel, extractErrorMessage } from "@checkstack/common";
 import {
   isSubjectTarget,
   type EntityChanged,
@@ -275,7 +275,7 @@ export async function evaluateAggregate({
   if (instanceIds.length > OUTCOME_AGGREGATE_INSTANCE_CAP) {
     return {
       ok: false,
-      reason: `The target resolves to ${instanceIds.length} instances; behavior ${behavior} evaluates at most ${OUTCOME_AGGREGATE_INSTANCE_CAP}. Narrow the target or use behavior each.`,
+      reason: `The target resolves to ${countLabel({ count: instanceIds.length, singular: "instance" })}; behavior ${behavior} evaluates at most ${OUTCOME_AGGREGATE_INSTANCE_CAP}. Narrow the target or use behavior each.`,
     };
   }
   const read: EntityKindResolver | undefined = entityResolverFor?.(

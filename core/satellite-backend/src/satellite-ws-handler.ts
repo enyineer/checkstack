@@ -4,7 +4,7 @@ import type {
   WsConnection,
   WsConnectionHandlers,
 } from "@checkstack/backend-api";
-import { extractErrorMessage } from "@checkstack/common";
+import { countLabel, extractErrorMessage } from "@checkstack/common";
 import type { SatelliteService } from "./service";
 import type { ConfigRelay } from "./config-relay";
 import type { SatelliteConnectionEvent } from "./entity";
@@ -765,7 +765,7 @@ export class SatelliteWsHandler implements WebSocketRouteHandler {
     });
 
     this.logger.debug(
-      `Pushed config update to satellite ${conn.satellite.name}: ${assignments.length} assignments`,
+      `Pushed config update to satellite ${conn.satellite.name}: ${countLabel({ count: assignments.length, singular: "assignment" })}`,
     );
   }
 

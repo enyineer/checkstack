@@ -20,7 +20,7 @@
  * `createCallerTargetReader`. Nothing is cached: every call re-reads, so the
  * verdict is the same on every pod.
  */
-import { resolveText } from "@checkstack/common";
+import { countLabel, resolveText } from "@checkstack/common";
 import {
   TARGET_DIMENSIONS,
   isSubjectTarget,
@@ -273,8 +273,8 @@ export async function collectTargetWarnings({
           path: located.path,
           message:
             located.source === "condition"
-              ? `This target resolves to ${count} instances; an outcome condition evaluates at most ${cap} and fails closed above that. Narrow the target.`
-              : `This target resolves to ${count} instances; behavior ${located.behavior} evaluates at most ${cap} and never fires above that. Narrow the target or use behavior each.`,
+              ? `This target resolves to ${countLabel({ count, singular: "instance" })}; an outcome condition evaluates at most ${cap} and fails closed above that. Narrow the target.`
+              : `This target resolves to ${countLabel({ count, singular: "instance" })}; behavior ${located.behavior} evaluates at most ${cap} and never fires above that. Narrow the target or use behavior each.`,
         });
         continue;
       }
@@ -289,7 +289,7 @@ export async function collectTargetWarnings({
       ) {
         warnings.push({
           path: [...located.path.slice(0, -1), "behavior"],
-          message: `Behavior all over ${count} instances of a group, team or environment rarely fires: one member that never holds keeps it from firing, and members joining re-arm it. Consider behavior first, or each with a window.`,
+          message: `Behavior all over ${countLabel({ count, singular: "instance" })} of a group, team or environment rarely fires: one member that never holds keeps it from firing, and members joining re-arm it. Consider behavior first, or each with a window.`,
         });
       }
     } catch {

@@ -33,6 +33,7 @@ import { NotificationApi } from "@checkstack/notification-common";
 import { AuthApi } from "@checkstack/auth-common";
 import { createTelemetrySourceNotificationAccessResolver } from "./notification-access";
 import type { InferClient } from "@checkstack/common";
+import { countLabel } from "@checkstack/common";
 import {
   buildTelemetrySourceProblemDispatch,
   createTelemetrySourceProblemReporter,
@@ -358,7 +359,7 @@ export default createBackendPlugin({
         env.registerCleanup(stopTelemetry);
 
         logger.debug(
-          `Telemetry platform initialized (${sourceRegistry.list().length} source types, ${sinkRegistry.list().length} sinks at init)`,
+          `Telemetry platform initialized (${countLabel({ count: sourceRegistry.list().length, singular: "source type" })}, ${countLabel({ count: sinkRegistry.list().length, singular: "sink" })} at init)`,
         );
         // afterPluginsReady converges pull schedules and runs the grant
         // backfill once every plugin's source types / sinks are registered.

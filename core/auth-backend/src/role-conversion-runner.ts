@@ -1,5 +1,5 @@
 import type { ScopedQueryRunner } from "@checkstack/backend-api";
-import type { CapabilityDefinition } from "@checkstack/common";
+import { countLabel, type CapabilityDefinition } from "@checkstack/common";
 import * as schema from "./schema";
 import type { RoleMembershipStore } from "./role-membership-store";
 import {
@@ -84,7 +84,7 @@ export async function runRoleModelConversion({
   });
   if (plan) {
     logger.info(
-      `Converted roles to the capability model (${plan.conversions.length} roles).`,
+      `Converted roles to the capability model (${countLabel({ count: plan.conversions.length, singular: "role" })}).`,
     );
     for (const line of plan.report) logger.info(`  ${line}`);
   } else {

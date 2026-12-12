@@ -450,6 +450,7 @@
       "configNumber": "function",
       "configRegistry": "const",
       "configString": "function",
+      "countLabel": "function",
       "createClientDefinition": "function",
       "createRoutes": "function",
       "decideProcedureAccess": "function",

@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { ExtensionSlot, usePluginClient } from "@checkstack/frontend-api";
+import { countLabel } from "@checkstack/common";
 import {
   BackLink,
   EmptyState,
@@ -95,7 +96,7 @@ export function TraceView({ streamId, traceId, onBack }: TraceViewProps) {
               {formatSpanDuration(data.summary.durationMs)}
             </span>
             <span className="tabular-nums">
-              {data.summary.spanCount} spans
+              {countLabel({ count: data.summary.spanCount, singular: "span" })}
             </span>
             {data.summary.hasError && (
               <StatusBadge status="down" label="Error" />

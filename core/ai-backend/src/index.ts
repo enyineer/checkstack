@@ -6,6 +6,7 @@ import {
   type ConfigRegistryValidator,
   type SafeDatabase,
 } from "@checkstack/backend-api";
+import { countLabel } from "@checkstack/common";
 import { PLATFORM_GUIDANCE_SECTIONS } from "./platform-guidance";
 import {
   aiCapabilities,
@@ -562,7 +563,7 @@ export default createBackendPlugin({
         sweepTimer.unref?.();
 
         logger.debug(
-          `🤖 AI Backend init complete with ${registry.getTools().length} tools; MCP endpoint at /api/ai/mcp`,
+          `🤖 AI Backend init complete with ${countLabel({ count: registry.getTools().length, singular: "tool" })}; MCP endpoint at /api/ai/mcp`,
         );
       },
       // Every plugin has now run init and registered its router, so the contract

@@ -18,7 +18,7 @@ import {
 } from "@checkstack/backend-api";
 import { z } from "zod";
 import { QueueProxy } from "./queue-proxy";
-import { defineSettings, extractErrorMessage } from "@checkstack/common";
+import { countLabel, defineSettings, extractErrorMessage } from "@checkstack/common";
 
 // The active backend pointer, with a version for multi-instance coordination.
 // An INTERNAL settings store: a row that was never saved means "no backend
@@ -182,7 +182,7 @@ export class QueueManagerImpl implements QueueManager {
     const inFlightCount = await this.getInFlightJobCount();
     if (inFlightCount > 0) {
       warnings.push(
-        `${inFlightCount} jobs are currently in-flight and may be disrupted`,
+        `${countLabel({ count: inFlightCount, singular: "job" })} are currently in-flight and may be disrupted`,
       );
       this.logger.warn(
         `⚠️ ${inFlightCount} in-flight jobs detected during backend switch`,

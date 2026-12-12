@@ -2,7 +2,7 @@ import React, { useId, useMemo, useState } from "react";
 import { useNavigate } from "react-router";
 import { FileJson, LayoutTemplate } from "lucide-react";
 import { accessApiRef, useApi, usePluginClient } from "@checkstack/frontend-api";
-import { resolveRoute } from "@checkstack/common";
+import { countLabel, resolveRoute } from "@checkstack/common";
 import { SelectField } from "./option-fields";
 import {
   catalogAccess,
@@ -339,7 +339,7 @@ export const CreateDashboardDialog: React.FC<CreateDashboardDialogProps> = ({
               )}
               {importResult?.ok && (
                 <p className="text-xs text-muted-foreground">
-                  {importResult.value.panels.length} panels ready to import.
+                  {countLabel({ count: importResult.value.panels.length, singular: "panel" })} ready to import.
                 </p>
               )}
             </div>
