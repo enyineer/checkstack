@@ -280,10 +280,12 @@ test("the annotated entity renders live Checkstack data after Connect", async ({
     .click();
   const card = page.getByTestId("cs-entity-card");
   await expect(card).toBeVisible({ timeout: NAV });
-  // Wait for the card's widget to resolve (not the loading skeleton).
-  await expect(card.getByText("Health", { exact: true })).toBeVisible({
-    timeout: NAV,
-  });
+  // Wait for the card's widget to resolve (not the loading skeleton). The
+  // status IS the toned badge (the item's `badge`), never a stray neutral
+  // "Health" badge above a separate status line.
+  const statusBadge = card.getByTestId("cs-badge");
+  await expect(statusBadge).toBeVisible({ timeout: NAV });
+  await expect(statusBadge).toContainText("No data");
   await shot({ page, name: "live-entity-card" });
 });
 

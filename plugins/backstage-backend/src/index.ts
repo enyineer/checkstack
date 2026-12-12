@@ -30,6 +30,7 @@ import {
 } from "./import-provider";
 import { createBackstageRouter } from "./router";
 import {
+  readImportedLinksFromProvenance,
   reportProviderLinks,
   type AnnotationReporterPort,
 } from "./reporter";
@@ -207,16 +208,11 @@ function buildAnnotationReporter({
       });
     },
     upsertAnnotationLink: (link) => store.upsert(link),
-    readImportedLinks: async (providerId) => {
-      const { items } = await gitops.listProvenance({ providerId, limit: 500 });
-      return items
-        .filter((item) => item.kind === "System" && item.status !== "error")
-        .map((item) => ({
-          entityRef: item.filePath,
-          systemId: item.entityId,
-          location: item.sourceUrl === null ? "import:backstage" : `url:${item.sourceUrl}`,
-        }));
-    },
+    readImportedLinks: (providerId) =>
+      readImportedLinksFromProvenance({
+        providerId,
+        listProvenance: (input) => gitops.listProvenance(input),
+      }),
     upsertImportedLink: (link) => store.upsertImported(link),
   };
 }

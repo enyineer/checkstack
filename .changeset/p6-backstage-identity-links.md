@@ -13,7 +13,10 @@ allow-list.
   refusal is no longer swallowed as "no accounts" (a refusal surfaces loudly).
 - The Backstage backend reports every entity carrying `checkstack.dev/system-id`
   as an annotation link, on a schedule and after every catalog sync; systems an
-  import created get an `imported` provenance link. A `home` widget resolves the
+  import created get an `imported` provenance link. The provenance read pages
+  with the pagination contract's maximum (100) instead of asking for 500 in one
+  request, which the contract rejected at runtime so the post-sync hook stored no
+  imported link. A `home` widget resolves the
   viewer's "my systems" from their Checkstack identity (the systems their teams
   own or edit, plus the systems they follow, intersected with what they can
   read) instead of a non-existent link on their user entity ref.

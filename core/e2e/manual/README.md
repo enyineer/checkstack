@@ -107,6 +107,15 @@ per `CHECKSTACK_EMBED_THEME` and the screenshots land as `<name>-light.png` /
    `plugin_backstage.backstage_entity_links` row is seeded by hand. Checkstack
    needs a BUILT frontend (`bun run --filter @checkstack/frontend build`): the
    consent page is served from it.
+   The home widgets resolve the viewer's "my systems" from their Checkstack
+   identity (the systems their teams own or edit, plus the systems they follow),
+   so the signed-in admin must OWN the system through a team or FOLLOW it; a
+   viewer who manages nothing and follows nothing sees no home widget, which is
+   the intended "my systems" answer. Follow it with `notification.setFollow`
+   (`targetTypeId: "catalog.system"`, `resourceKey: <systemId>`).
+   Enable DCR BEFORE the smoke backend starts: the plugin registers its client at
+   startup and does not retry, so a backend started before DCR is on answers
+   `POST /connect/start` with 409 until it is restarted.
 3. Checkstack's DCR rate limit is per IP; the smoke backend re-registers a client
    on every boot when its database is not persisted. Raise
    `dcrRateLimitMax` (or give the smoke backend a file-backed database) if you

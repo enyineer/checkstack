@@ -67,3 +67,63 @@ export async function reportProviderLinks({
   }
   return { annotation: annotated.length, imported: imported.length };
 }
+
+/**
+ * `gitops.listProvenance` caps `limit` at 100 (the shared pagination contract),
+ * so a single call with a larger limit is a runtime validation error, not a
+ * bigger page. Page with the contract's maximum instead.
+ */
+export const PROVENANCE_PAGE_SIZE = 100;
+
+/** One provenance row, as `gitops.listProvenance` returns it. */
+export interface ProvenanceRow {
+  kind: string;
+  status: string;
+  filePath: string;
+  entityId: string;
+  sourceUrl: string | null;
+}
+
+/** One page of `gitops.listProvenance`. */
+export interface ProvenancePage {
+  items: ProvenanceRow[];
+  total: number;
+}
+
+/**
+ * Read every GitOps provenance row for a provider by paging with the contract's
+ * maximum page size, and turn the import-created systems into links. Before the
+ * fix this passed `limit: 500` in one call, which the contract rejected at
+ * runtime (the post-sync hook logged a 400 and stored no imported link).
+ */
+export async function readImportedLinksFromProvenance({
+  listProvenance,
+  providerId,
+}: {
+  listProvenance: (input: {
+    providerId: string;
+    limit: number;
+    offset: number;
+  }) => Promise<ProvenancePage>;
+  providerId: string;
+}): Promise<ReportedEntityLink[]> {
+  const links: ReportedEntityLink[] = [];
+  for (let offset = 0; ; offset += PROVENANCE_PAGE_SIZE) {
+    const page = await listProvenance({
+      providerId,
+      limit: PROVENANCE_PAGE_SIZE,
+      offset,
+    });
+    for (const item of page.items) {
+      if (item.kind !== "System" || item.status === "error") continue;
+      links.push({
+        entityRef: item.filePath,
+        systemId: item.entityId,
+        location: item.sourceUrl === null ? "import:backstage" : `url:${item.sourceUrl}`,
+      });
+    }
+    if (page.items.length < PROVENANCE_PAGE_SIZE) break;
+    if (offset + page.items.length >= page.total) break;
+  }
+  return links;
+}
