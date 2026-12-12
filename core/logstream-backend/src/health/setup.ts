@@ -21,6 +21,7 @@ import { LogStreamHealthStrategy } from "./strategy";
 import { WindowMetricsCollector } from "./window-metrics-collector";
 import { PatternOccurrenceCollector } from "./pattern-occurrence-collector";
 import { PatternMetricCollector } from "./pattern-metric-collector";
+import { createPatternTemplateResolver } from "./pattern-templates";
 import {
   createFastPath,
   createHealthcheckAssignmentResolver,
@@ -118,15 +119,20 @@ export function registerHealthIntegration({
   // 1. Strategy + collectors (immediate).
   strategies.register(new LogStreamHealthStrategy({ db, storage }));
   collectors.register(new WindowMetricsCollector());
+  // Old runs (recorded before the pattern evidence field) are named from the
+  // CURRENT config: the pattern id is resolved to its template in one batched
+  // query (never one per instance) - see `resolveInstanceText`.
+  const resolvePatternTemplates = createPatternTemplateResolver({ db });
   // The duplicate guard reads existing alerts over the cross-plugin RPC client;
   // without one the guard is off (see PatternOccurrenceCollector).
   collectors.register(
     new PatternOccurrenceCollector(
       undefined,
       rpcClient ? createPatternAlertCounter({ rpcClient }) : undefined,
+      resolvePatternTemplates,
     ),
   );
-  collectors.register(new PatternMetricCollector());
+  collectors.register(new PatternMetricCollector(undefined, resolvePatternTemplates));
 
   // The referenced-pattern resolver requires the cross-plugin RPC client (it
   // enumerates health-check configs). Without it, referenced-pattern protection

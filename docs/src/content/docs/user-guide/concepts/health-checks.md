@@ -375,7 +375,7 @@ Every surface that explains a run (the headline, the run list, the rule filter a
 - **The headline** names the item and the deciding rule, adds how many other rules failed, and wraps instead of being cut off. A transport failure names the item that could not complete and why.
 - The filter box over a result appears only for a large or nested result, not over a handful of fields.
 
-A pattern-occurrence run also records the evidence: the pattern itself, the latest line it matched (recognized credentials such as API keys and tokens are redacted, at most 500 characters) and when that line arrived. Runs recorded before this evidence existed still open; their items are numbered instead of named by pattern.
+A pattern-occurrence run also records the evidence: the pattern itself, the latest line it matched (recognized credentials such as API keys and tokens are redacted, at most 500 characters) and when that line arrived. Runs recorded before this evidence existed still open and are named from the pattern the check currently watches, so an old run reads by its real pattern rather than `Pattern occurrence #2`.
 
 - **Compare** shows what changed against the last healthy run from the same location and environment (or the run you marked with `x`): changed values, headers, timings and rules that flipped.
 - **Run again** runs the check once now with its saved configuration and shows the result next to the stored run. Nothing is stored; **Back to stored run** returns to it.

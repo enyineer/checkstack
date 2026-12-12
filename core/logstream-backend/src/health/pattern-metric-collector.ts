@@ -49,6 +49,7 @@ import {
   logstreamTransportPlugin,
   type LogStreamHealthClient,
 } from "./strategy";
+import type { ResolvePatternTemplates } from "./pattern-templates";
 import {
   buildPatternMetric,
   patternEvidence,
@@ -249,7 +250,11 @@ export class PatternMetricCollector
     fields: patternMetricAggregatedFields,
   });
 
-  constructor(private readonly now: () => Date = () => new Date()) {}
+  constructor(
+    private readonly now: () => Date = () => new Date(),
+    /** Batch-resolves a pattern id to its template (old-run naming). */
+    private readonly resolvePatternTemplates?: ResolvePatternTemplates,
+  ) {}
 
   async execute({
     config,
@@ -289,17 +294,45 @@ export class PatternMetricCollector
     return { result: { ...result, ...(pattern ? { pattern } : {}) } };
   }
 
-  /** `variable 2 of “Request took <*> ms”`, from the template the run read. */
+  /**
+   * `variable 2 of “Request took <*> ms”`, from the template the run read. An
+   * old run whose result lacks `pattern` falls back to the CURRENT config's
+   * template ({@link resolveInstanceText}).
+   */
   describeInstance({
     config,
     result,
+    instanceText,
   }: {
     config: PatternMetricConfig | undefined;
     result: PatternMetricResultShape | undefined;
+    instanceText?: string;
   }): string | undefined {
-    const quoted = quoteInstanceValue({ value: result?.pattern, max: 64 });
+    const quoted = quoteInstanceValue({
+      value: result?.pattern ?? instanceText,
+      max: 64,
+    });
     if (!quoted) return undefined;
     return config ? `variable ${config.variableIndex + 1} of ${quoted}` : `${quoted} pattern`;
+  }
+
+  /**
+   * The CURRENT config's pattern template per instance, resolved in ONE batch
+   * (see {@link ResolvePatternTemplates}), so an old run reads by its real
+   * pattern instead of "Pattern metric #2".
+   */
+  async resolveInstanceText({
+    configs,
+  }: {
+    configs: ReadonlyArray<PatternMetricConfig | undefined>;
+  }): Promise<ReadonlyArray<string | undefined>> {
+    const ids = configs.flatMap((config) => (config?.patternId ? [config.patternId] : []));
+    const templates = this.resolvePatternTemplates
+      ? await this.resolvePatternTemplates(ids)
+      : new Map<string, string>();
+    return configs.map((config) =>
+      config ? templates.get(config.patternId) : undefined,
+    );
   }
 
   mergeResult(
