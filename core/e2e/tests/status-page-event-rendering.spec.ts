@@ -194,6 +194,8 @@ test.describe("status page - event feed rendering (#3/#4/#5/#6)", () => {
       date: new Date(Date.now() + 2 * 60 * 60 * 1000),
     });
     await dialog.getByRole("button", { name: "Schedule maintenance" }).click();
+    // Navigating before the dialog closes can abort the create request.
+    await expect(dialog).toBeHidden({ timeout: NAV_TIMEOUT });
     await page.goto(`/systems/${systemId}/incidents?kind=maintenance`, {
       waitUntil: "commit",
     });
