@@ -70,7 +70,7 @@ describe("githubScraper", () => {
       {
         pattern: /repos\/my-org\/my-repo\/contents\//,
         response: {
-          content: btoa("apiVersion: checkstack.io/v1alpha1"),
+          content: btoa("apiVersion: checkstack.io/v1"),
           encoding: "base64",
         },
       },
@@ -89,7 +89,7 @@ describe("githubScraper", () => {
     expect(files).toHaveLength(1);
     expect(files[0].repository).toBe("my-org/my-repo");
     expect(files[0].filePath).toBe(".checkstack/systems.yaml");
-    expect(files[0].content).toBe("apiVersion: checkstack.io/v1alpha1");
+    expect(files[0].content).toBe("apiVersion: checkstack.io/v1");
     expect(files[0].branch).toBe("main");
   });
 

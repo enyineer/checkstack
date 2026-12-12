@@ -89,7 +89,7 @@ export interface KindSpecIssue {
  * what `reconcile` reads is a compile error in the owning plugin.
  */
 export interface EntityKindDefinitionBase<TSpec = unknown> {
-  /** The API version this kind belongs to (e.g., "checkstack.io/v1alpha1"). */
+  /** The API version this kind belongs to (e.g., "checkstack.io/v1"). */
   apiVersion: string;
 
   /** The kind name (e.g., "System", "Healthcheck"). Must be unique per apiVersion. */

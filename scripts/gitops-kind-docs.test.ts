@@ -9,7 +9,7 @@ import {
 } from "../core/catalog-common/src";
 import { pluginMetadata as automationMetadata } from "../core/automation-common/src";
 import { buildAutomationKind } from "../core/automation-backend/src/gitops-kinds";
-import { CHECKSTACK_API_VERSION } from "../core/gitops-common/src";
+import { CHECKSTACK_API_VERSION, projectKindForAi } from "../core/gitops-common/src";
 import {
   environmentKindStatic,
   groupKindStatic,
@@ -364,5 +364,57 @@ describe("GitOps YAML accepted before the form-derived specs", () => {
       }
     }
     expect(failures).toEqual([]);
+  });
+});
+
+describe("Emitted GitOps manifests use the current apiVersion", () => {
+  const kindRegistry = buildRegistry();
+  const descriptions = kindRegistry.describeKinds();
+
+  it("every kind's document schema pins the current version", () => {
+    expect(CHECKSTACK_API_VERSION).toBe("checkstack.io/v1");
+    expect(descriptions.length).toBeGreaterThan(0);
+    for (const description of descriptions) {
+      const properties = description.documentSchema["properties"] as Record<
+        string,
+        { const?: unknown }
+      >;
+      expect({
+        kind: description.kind,
+        const: properties.apiVersion?.const,
+      }).toEqual({ kind: description.kind, const: CHECKSTACK_API_VERSION });
+    }
+  });
+
+  it("every documented example (and the AI projection) writes the current version", () => {
+    const offenders: string[] = [];
+    for (const description of descriptions) {
+      const examples = [
+        ...(description.docs?.examples.map((e) => e.yaml) ?? []),
+        ...(description.docs ? [description.docs.minimalExample] : []),
+        ...description.extensions.flatMap((e) =>
+          e.docs ? [e.docs.example] : [],
+        ),
+      ];
+      for (const yaml of examples) {
+        if (!yaml.includes(`apiVersion: ${CHECKSTACK_API_VERSION}`)) {
+          offenders.push(`${description.kind}: example does not write v1`);
+        }
+        if (yaml.includes("checkstack.io/v1alpha1")) {
+          offenders.push(`${description.kind}: example still writes v1alpha1`);
+        }
+      }
+      const projected = projectKindForAi(description);
+      const projectedVersion =
+        projected !== null &&
+        typeof projected === "object" &&
+        "apiVersion" in projected
+          ? projected.apiVersion
+          : undefined;
+      if (projectedVersion !== CHECKSTACK_API_VERSION) {
+        offenders.push(`${description.kind}: AI projection apiVersion is not v1`);
+      }
+    }
+    expect(offenders).toEqual([]);
   });
 });

@@ -23,6 +23,7 @@ import type {
 import {
   entityMetadataSchema,
   gitopsKindSchemaPath,
+  normalizeApiVersion,
 } from "@checkstack/gitops-common";
 import { buildDocumentSchema } from "./kind-schemas";
 
@@ -204,7 +205,9 @@ function emptyRegisteredKind(): RegisteredKind {
 
 /** Composite key for looking up kinds by apiVersion + kind. */
 function kindKey(params: { apiVersion: string; kind: string }): string {
-  return `${params.apiVersion}::${params.kind}`;
+  // Normalize the alias so a kind registered as `checkstack.io/v1` answers a
+  // manifest that still says `checkstack.io/v1alpha1` (same registry entry).
+  return `${normalizeApiVersion(params.apiVersion)}::${params.kind}`;
 }
 
 /** Build the full description of one registered kind. */
@@ -513,10 +516,15 @@ export function createEntityKindRegistry() {
 
     describeKind({ kind, apiVersion }) {
       const providedDocsByKey = collectProvidedDocs();
+      const wanted =
+        apiVersion === undefined ? undefined : normalizeApiVersion(apiVersion);
       for (const [key, registered] of kinds.entries()) {
         const definition = registered.definition;
         if (!definition || definition.kind !== kind) continue;
-        if (apiVersion !== undefined && definition.apiVersion !== apiVersion) {
+        if (
+          wanted !== undefined &&
+          normalizeApiVersion(definition.apiVersion) !== wanted
+        ) {
           continue;
         }
         return describeKey({ key, providedDocsByKey });

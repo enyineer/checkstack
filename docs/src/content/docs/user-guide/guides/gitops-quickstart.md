@@ -62,7 +62,7 @@ Checkstack immediately attempts a first sync. The provider row updates with a gr
 In your local clone, create `.checkstack/payments-api.yaml`:
 
 ```yaml
-apiVersion: checkstack.io/v1alpha1
+apiVersion: checkstack.io/v1
 kind: System
 metadata:
   name: payments-api
@@ -77,7 +77,7 @@ spec: {}
 
 The descriptor envelope follows the Kubernetes-inspired shape every kind shares:
 
-- `apiVersion: checkstack.io/v1alpha1` - required, must match a registered kind.
+- `apiVersion: checkstack.io/v1` - required, must match a registered kind.
 - `kind: System` - the entity kind.
 - `metadata.name` - lowercase, hyphenated, URL-safe. This is the stable identifier.
 - `metadata.title` - optional, the human-readable display name.
@@ -129,7 +129,7 @@ For sensitive values (database passwords, satellite tokens that you mint locally
    - **Value** - the actual secret. Stored encrypted at rest.
 3. Reference it in your YAML:
    ```yaml
-   apiVersion: checkstack.io/v1alpha1
+   apiVersion: checkstack.io/v1
    kind: Healthcheck
    metadata:
      name: payment-db-check

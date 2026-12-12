@@ -54,14 +54,14 @@ export const GITOPS_OVERVIEW_SECTIONS: readonly GitOpsOverviewSection[] = [
     sample: {
       language: "yaml",
       code: [
-        "apiVersion: checkstack.io/v1alpha1",
+        "apiVersion: checkstack.io/v1",
         "kind: Group",
         "metadata:",
         "  name: payments",
         "  title: Payments",
         "spec: {}",
         "---",
-        "apiVersion: checkstack.io/v1alpha1",
+        "apiVersion: checkstack.io/v1",
         "kind: System",
         "metadata:",
         "  name: payments-api",
@@ -119,7 +119,7 @@ export const GITOPS_OVERVIEW_SECTIONS: readonly GitOpsOverviewSection[] = [
     id: "versions",
     title: "Versions and stability",
     body: [
-      "Every document carries `apiVersion` (currently `checkstack.io/v1alpha1`). A kind keeps its shape within a version: fields are only added, never removed or narrowed. A deprecated kind or field is marked on its page with the release it was deprecated in and what replaces it, and keeps working until the next `apiVersion`.",
+      "Every document carries `apiVersion`. The current version is `checkstack.io/v1`; a manifest that still says `checkstack.io/v1alpha1` keeps syncing unchanged, because that spelling is accepted forever as an alias. A kind keeps its shape within a version: fields are only added, never removed or narrowed. A deprecated kind or field is marked on its page with the release it was deprecated in and what replaces it, and keeps working until the next `apiVersion`.",
     ].join("\n\n"),
   },
   {

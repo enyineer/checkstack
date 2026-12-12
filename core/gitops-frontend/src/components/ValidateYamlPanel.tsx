@@ -190,7 +190,7 @@ export function ValidateYamlPanel({
         spellCheck={false}
         aria-label="Manifest YAML"
         className="font-mono text-sm"
-        placeholder={"apiVersion: checkstack.io/v1alpha1\nkind: System\nmetadata:\n  name: my-system\nspec: {}"}
+        placeholder={"apiVersion: checkstack.io/v1\nkind: System\nmetadata:\n  name: my-system\nspec: {}"}
       />
       <Button
         onClick={() => onValidate({ content })}

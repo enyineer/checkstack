@@ -21,7 +21,7 @@ You can mix GitOps-managed and UI-managed resources in the same instance. Anythi
 Every YAML descriptor uses a Kubernetes-style envelope:
 
 ```yaml
-apiVersion: checkstack.io/v1alpha1
+apiVersion: checkstack.io/v1
 kind: System
 metadata:
   name: payment-api           # url-safe id, lowercase + hyphens
@@ -39,6 +39,8 @@ spec:
 ```
 
 You write one descriptor per resource. They can live in one big file, in per-resource files, in per-team subdirectories, whatever shape your repo prefers. The reconciler walks every YAML file it finds.
+
+The current `apiVersion` is `checkstack.io/v1`. A manifest that still says `checkstack.io/v1alpha1` keeps syncing unchanged: that spelling is accepted forever as an alias of `checkstack.io/v1`, so an existing repository needs no change.
 
 ## Which kinds are supported
 

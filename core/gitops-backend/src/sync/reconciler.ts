@@ -1,6 +1,7 @@
 import type { Logger, SafeDatabase } from "@checkstack/backend-api";
 import { withScopedTransaction } from "@checkstack/backend-api";
 import type { EntityEnvelope } from "@checkstack/gitops-common";
+import { normalizeApiVersion } from "@checkstack/gitops-common";
 import { collectSecretNames } from "@checkstack/secrets-common";
 import { z } from "zod";
 import type { InternalEntityKindRegistry } from "../kind-registry";
@@ -458,7 +459,7 @@ async function claimName({
       .insert(schema.provenance)
       .values({
         id: uuidv4(),
-        apiVersion: entity.apiVersion,
+        apiVersion: normalizeApiVersion(entity.apiVersion),
         kind: entity.kind,
         entityName: entity.metadata.name,
         entityId: claimId,
@@ -477,7 +478,12 @@ async function claimName({
           schema.provenance.kind,
           schema.provenance.entityName,
         ],
-        set: { entityId: claimId, lastSyncHash: "", errorMessage: claimMessage },
+        set: {
+          entityId: claimId,
+          lastSyncHash: "",
+          errorMessage: claimMessage,
+          apiVersion: normalizeApiVersion(entity.apiVersion),
+        },
       });
   } catch (error) {
     // Another provider claimed it in between (the one-owner index): report
@@ -756,6 +762,9 @@ async function upsertProvenance(params: {
         .set({
           lastSyncHash: contentHash,
           secretRefs,
+          // Rewrite an alias to the current version on every re-sync, so a
+          // stored row converges to `checkstack.io/v1` without a data migration.
+          apiVersion: normalizeApiVersion(entity.apiVersion),
           // Preserve existing entityId on error retries; update on successful reconcile
           ...(entityId ? { entityId } : {}),
           status,
@@ -777,7 +786,7 @@ async function upsertProvenance(params: {
     const provenanceId = uuidv4();
     await tx.insert(schema.provenance).values({
       id: provenanceId,
-      apiVersion: entity.apiVersion,
+      apiVersion: normalizeApiVersion(entity.apiVersion),
       kind: entity.kind,
       entityName: entity.metadata.name,
       entityId: resolvedEntityId,

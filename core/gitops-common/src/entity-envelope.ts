@@ -1,9 +1,40 @@
 import { z } from "zod";
 
 /**
- * The current Checkstack API version for entity descriptors.
+ * The current Checkstack API version for entity descriptors. New manifests,
+ * generated schemas, docs and AI guidance all write this version.
  */
-export const CHECKSTACK_API_VERSION = "checkstack.io/v1alpha1";
+export const CHECKSTACK_API_VERSION = "checkstack.io/v1";
+
+/**
+ * Older `apiVersion` spellings accepted FOREVER as aliases of the current
+ * version. A repository that still writes one keeps syncing exactly as before:
+ * the alias is not a deprecation and never warns. Lookups normalize an alias
+ * to {@link CHECKSTACK_API_VERSION}, so one registered kind answers to every
+ * spelling.
+ */
+export const CHECKSTACK_API_VERSION_ALIASES: readonly string[] = [
+  "checkstack.io/v1alpha1",
+];
+
+/**
+ * Resolve an authored `apiVersion` to the current one. An alias becomes
+ * {@link CHECKSTACK_API_VERSION}; anything else is returned unchanged (so an
+ * unknown version stays unknown and is reported as such).
+ */
+export function normalizeApiVersion(apiVersion: string): string {
+  return CHECKSTACK_API_VERSION_ALIASES.includes(apiVersion)
+    ? CHECKSTACK_API_VERSION
+    : apiVersion;
+}
+
+/** Whether `apiVersion` is the current version or one of its aliases. */
+export function isKnownApiVersion(apiVersion: string): boolean {
+  return (
+    apiVersion === CHECKSTACK_API_VERSION ||
+    CHECKSTACK_API_VERSION_ALIASES.includes(apiVersion)
+  );
+}
 
 /**
  * Regex for valid entity names.
@@ -48,12 +79,12 @@ export const entityMetadataSchema = z.object({
  * The `spec` field is validated per-kind by the Entity Kind Registry.
  */
 export const entityEnvelopeSchema = z.object({
-  /** Versioned API identifier (e.g., "checkstack.io/v1alpha1"). */
+  /** Versioned API identifier (e.g., "checkstack.io/v1"). */
   apiVersion: z
     .string()
     .regex(
       /^[\w.-]+\/v[\w.]+$/,
-      "Must follow format: domain/version (e.g., checkstack.io/v1alpha1)",
+      "Must follow format: domain/version (e.g., checkstack.io/v1)",
     ),
 
   /** The entity kind (e.g., "System", "Healthcheck"). Must be registered. */

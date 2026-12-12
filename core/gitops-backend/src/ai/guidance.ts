@@ -25,7 +25,9 @@ export const WRITING_GITOPS_FILES_INSTRUCTION =
   "warning means a sync would silently ignore a field. Never commit a draft " +
   "you have not validated. " +
   "Rules that apply to every kind: each document needs apiVersion, kind, " +
-  "metadata.name and spec (spec: {} when a kind has no fields); several " +
+  "metadata.name and spec (spec: {} when a kind has no fields); write " +
+  "apiVersion: checkstack.io/v1 (the current version; checkstack.io/v1alpha1 " +
+  "is accepted as an alias, but do not write it in new files); several " +
   "documents go in one file separated by a line with only ---. " +
   "metadata.name (lowercase letters, digits, hyphens, at most 63) together " +
   "with kind is the identity of an object and must be unique; renaming it " +

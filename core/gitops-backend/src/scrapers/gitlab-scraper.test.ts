@@ -95,7 +95,7 @@ describe("gitlabScraper", () => {
       { id: "a3", name: "src", type: "tree" as const, path: "src" },
     ],
     files: {
-      ".checkstack/systems.yaml": "apiVersion: checkstack.io/v1alpha1\nkind: System",
+      ".checkstack/systems.yaml": "apiVersion: checkstack.io/v1\nkind: System",
     },
   };
 
@@ -113,7 +113,7 @@ describe("gitlabScraper", () => {
     expect(files).toHaveLength(1);
     expect(files[0].repository).toBe("my-group/my-project");
     expect(files[0].filePath).toBe(".checkstack/systems.yaml");
-    expect(files[0].content).toContain("checkstack.io/v1alpha1");
+    expect(files[0].content).toContain("checkstack.io/v1");
     expect(files[0].branch).toBe("main");
   });
 

@@ -14,7 +14,7 @@ export const satelliteKindDocs: KindDocs = {
   examples: [
     {
       title: "Satellite in a region with tags",
-      yaml: `apiVersion: checkstack.io/v1alpha1
+      yaml: `apiVersion: checkstack.io/v1
 kind: Satellite
 metadata:
   name: eu-west-1
@@ -26,7 +26,7 @@ spec:
 `,
     },
   ],
-  minimalExample: `apiVersion: checkstack.io/v1alpha1
+  minimalExample: `apiVersion: checkstack.io/v1
 kind: Satellite
 metadata:
   name: eu-west-1

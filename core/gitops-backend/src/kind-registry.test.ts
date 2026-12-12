@@ -28,6 +28,40 @@ describe("EntityKindRegistry", () => {
     expect(kind?.kind).toBe("System");
   });
 
+  it("answers a lookup with the v1alpha1 alias exactly like v1", () => {
+    const registry = createEntityKindRegistry();
+    registry.register({
+      apiVersion: CHECKSTACK_API_VERSION,
+      kind: "System",
+      specSchema: z.object({ description: z.string().optional() }),
+      reconcile: async () => ({ entityId: "test-id" }),
+    });
+    registry.registerKindExtension({
+      apiVersion: CHECKSTACK_API_VERSION,
+      kind: "System",
+      namespace: "healthcheck",
+      specSchema: z.array(z.object({ ref: z.string() })).optional(),
+      reconcile: async () => {},
+    });
+
+    // The same registry entry, extensions and merged schema answer to either
+    // spelling, so a sync treats the two manifests identically.
+    expect(
+      registry.getKind({ apiVersion: "checkstack.io/v1alpha1", kind: "System" }),
+    ).toBe(registry.getKind({ apiVersion: CHECKSTACK_API_VERSION, kind: "System" }));
+    expect(
+      registry.getExtensions({
+        apiVersion: "checkstack.io/v1alpha1",
+        kind: "System",
+      }),
+    ).toEqual(registry.getExtensions({ apiVersion: CHECKSTACK_API_VERSION, kind: "System" }));
+    expect(
+      registry.describeKind({ kind: "System", apiVersion: "checkstack.io/v1alpha1" }),
+    ).toEqual(
+      registry.describeKind({ kind: "System", apiVersion: CHECKSTACK_API_VERSION }),
+    );
+  });
+
   it("throws on duplicate kind registration", () => {
     const registry = createEntityKindRegistry();
     const def = {
