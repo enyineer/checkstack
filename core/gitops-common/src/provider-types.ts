@@ -184,18 +184,43 @@ export function providerTokenChange({ authToken }: { authToken: unknown }): Prov
 }
 
 /**
+ * The result of parsing a provider config: the shared stored fields, the token
+ * change for the `authToken` column, and the type-specific extras (plan v2,
+ * decision 3). `extra` holds the config keys a type declares beyond the shared
+ * shape (for example a Backstage allow-list) so the caller can persist them in
+ * the provider's JSON `config` column; `secrets` holds the declared secret
+ * fields among them, to be encrypted before they are stored.
+ */
+export type ProviderConfigParse =
+  | {
+      ok: true;
+      value: StoredProviderConfig;
+      token: ProviderTokenChange;
+      extra: Record<string, unknown>;
+      secrets: Record<string, string>;
+    }
+  | { ok: false; issues: z.core.$ZodIssue[] };
+
+/**
  * Validate a provider config against its type's form. On update, a token
  * that is omitted (keep) or the clear sentinel is valid whatever the form says.
+ *
+ * The shared fields (`target`, `pathPattern`, `syncInterval`, `deletionPolicy`,
+ * optional `baseUrl` and `authToken`) are returned as `value`; any other field
+ * the type's form declares is returned as `extra`. A field named in
+ * `secretFields` is returned under `secrets` (an empty string means "clear"),
+ * so a secret is encrypted at rest whatever its name.
  */
 export function parseProviderConfig({
   form,
   config,
+  secretFields = ["authToken"],
 }: {
   form: FormDefinition;
   config: Record<string, unknown>;
-}):
-  | { ok: true; value: StoredProviderConfig; token: ProviderTokenChange }
-  | { ok: false; issues: z.core.$ZodIssue[] } {
+  secretFields?: readonly string[];
+}): ProviderConfigParse {
+  const secretSet = new Set(secretFields);
   const token = providerTokenChange({ authToken: config.authToken });
   const { authToken: _ignored, ...rest } = config;
   const { schema } = form;
@@ -213,5 +238,21 @@ export function parseProviderConfig({
       };
     }
   }
-  return { ok: true, value: stored.data, token };
+
+  const storedKeys = new Set(Object.keys(storedProviderConfigSchema.shape));
+  const extra: Record<string, unknown> = {};
+  const secrets: Record<string, string> = {};
+  for (const [key, value] of Object.entries(result.data)) {
+    if (key === "authToken" || storedKeys.has(key)) continue;
+    if (secretSet.has(key)) {
+      if (isSecretClearSentinel(value)) {
+        secrets[key] = "";
+      } else if (typeof value === "string" && value.trim() !== "") {
+        secrets[key] = value.trim();
+      }
+      continue;
+    }
+    extra[key] = value;
+  }
+  return { ok: true, value: stored.data, token, extra, secrets };
 }

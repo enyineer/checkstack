@@ -29,6 +29,13 @@ export interface GitOpsProviderType {
    * `baseUrl` and `authToken`): build it with `gitProviderConfigForm`.
    */
   configForm: FormDefinition;
+  /**
+   * Config field names that hold a SECRET and must be encrypted at rest. The
+   * `authToken` column is the shared secret; a type with another secret field
+   * names it here so the platform encrypts it in the provider's JSON config
+   * (plan v2, decision 3), rather than special-casing one field name.
+   */
+  secretFields?: readonly string[];
   /** Reads the manifest files. */
   scraper: Scraper;
   /** Link to a file in the host's web UI, shown next to synced entities. */

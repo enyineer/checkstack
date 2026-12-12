@@ -1,5 +1,6 @@
 import { describe, expect, it } from "bun:test";
-import { SECRET_CLEAR_SENTINEL, getConfigMeta } from "@checkstack/common";
+import { SECRET_CLEAR_SENTINEL, defineForm, getConfigMeta } from "@checkstack/common";
+import { z } from "zod";
 import {
   DEFAULT_PATH_PATTERN,
   DEFAULT_SYNC_INTERVAL_SECONDS,
@@ -8,6 +9,7 @@ import {
   parseProviderConfig,
   providerTokenChange,
 } from "./provider-types";
+import { DELETION_POLICIES } from "./provenance-types";
 
 describe("provider config forms", () => {
   it("label every field, put the interval on a duration in seconds and the token on a secret", () => {
@@ -101,5 +103,54 @@ describe("parseProviderConfig", () => {
     expect(result.ok).toBe(false);
     if (result.ok) return;
     expect(result.issues[0]?.path).toEqual(["authToken"]);
+  });
+
+  it("separates type-specific extras and secret fields from the shared shape", () => {
+    const form = defineForm(
+      z.object({
+        target: z.string().min(1),
+        pathPattern: z.string().default(".checkstack/**/*.yaml"),
+        syncInterval: z.number().int().default(300),
+        deletionPolicy: z.enum(DELETION_POLICIES).default("orphan"),
+        namespaces: z.array(z.string()).min(1),
+        webhookSecret: z.string().optional(),
+      }),
+      {},
+    );
+    const result = parseProviderConfig({
+      form,
+      config: {
+        target: "https://backstage.example.com",
+        namespaces: ["default"],
+        webhookSecret: "s3cr3t",
+      },
+      secretFields: ["authToken", "webhookSecret"],
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.extra).toEqual({ namespaces: ["default"] });
+    expect(result.secrets).toEqual({ webhookSecret: "s3cr3t" });
+    expect(result.value.target).toBe("https://backstage.example.com");
+  });
+
+  it("treats the clear sentinel on a type-specific secret as clear", () => {
+    const form = defineForm(
+      z.object({
+        target: z.string().min(1),
+        pathPattern: z.string().default(".checkstack/**/*.yaml"),
+        syncInterval: z.number().int().default(300),
+        deletionPolicy: z.enum(DELETION_POLICIES).default("orphan"),
+        webhookSecret: z.union([z.string(), z.unknown()]).optional(),
+      }),
+      {},
+    );
+    const result = parseProviderConfig({
+      form,
+      config: { target: "x", webhookSecret: SECRET_CLEAR_SENTINEL },
+      secretFields: ["authToken", "webhookSecret"],
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.secrets).toEqual({ webhookSecret: "" });
   });
 });

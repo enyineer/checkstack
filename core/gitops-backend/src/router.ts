@@ -12,6 +12,10 @@ import type { QueueManager } from "@checkstack/queue-api";
 import type { SecretResolverService } from "@checkstack/secrets-backend";
 import type { InternalEntityKindRegistry } from "./kind-registry";
 import { describeProviderTypes, type GitOpsProviderTypeRegistry } from "./provider-types";
+import {
+  publicProviderConfig,
+  serializeProviderConfig,
+} from "./provider-config";
 import { triggerSyncForProvider, scheduleSyncForProvider, cancelSyncForProvider } from "./sync/sync-worker";
 import * as schema from "./schema";
 import { recordDeletion } from "./sync/reconciler";
@@ -203,19 +207,25 @@ export const createGitOpsRouter = ({
 
   const listProviders = os.listProviders.handler(async () => {
     const rows = await db.select().from(schema.providers);
-    return rows.map((r) => ({
-      id: r.id,
-      type: r.type,
-      target: r.target,
-      pathPattern: r.pathPattern,
-      baseUrl: r.baseUrl,
-      hasAuthToken: r.authToken !== null && r.authToken !== "",
-      syncInterval: r.syncInterval,
-      deletionPolicy: r.deletionPolicy,
-      lastSyncAt: r.lastSyncAt,
-      lastSyncError: r.lastSyncError,
-      createdAt: r.createdAt,
-    }));
+    return rows.map((r) => {
+      const type = providerTypes.get(r.type);
+      return {
+        id: r.id,
+        type: r.type,
+        target: r.target,
+        pathPattern: r.pathPattern,
+        baseUrl: r.baseUrl,
+        hasAuthToken: r.authToken !== null && r.authToken !== "",
+        syncInterval: r.syncInterval,
+        deletionPolicy: r.deletionPolicy,
+        config: type
+          ? publicProviderConfig({ type, config: r.config })
+          : {},
+        lastSyncAt: r.lastSyncAt,
+        lastSyncError: r.lastSyncError,
+        createdAt: r.createdAt,
+      };
+    });
   });
 
   /** Validate a config against its provider type's form (every issue at once). */
@@ -229,15 +239,24 @@ export const createGitOpsRouter = ({
           .join(", ")}.`,
       });
     }
-    const parsed = parseProviderConfig({ form: providerType.configForm, config });
+    const parsed = parseProviderConfig({
+      form: providerType.configForm,
+      config,
+      ...(providerType.secretFields === undefined
+        ? {}
+        : { secretFields: providerType.secretFields }),
+    });
     if (!parsed.ok) {
       throw configValidationError({ what: `${providerType.label} provider config`, issues: parsed.issues });
     }
-    return parsed;
+    return { providerType, ...parsed };
   };
 
   const createProvider = os.createProvider.handler(async ({ input }) => {
-    const { value, token } = parseConfig({ type: input.type, config: input.config });
+    const { providerType, value, token, extra, secrets } = parseConfig({
+      type: input.type,
+      config: input.config,
+    });
     const id = uuidv4();
     await db.insert(schema.providers).values({
       id,
@@ -248,6 +267,12 @@ export const createGitOpsRouter = ({
       authToken: token.action === "replace" ? encrypt(token.token) : null,
       syncInterval: value.syncInterval,
       deletionPolicy: value.deletionPolicy,
+      config: serializeProviderConfig({
+        type: providerType,
+        extra,
+        secrets,
+        existing: undefined,
+      }),
     });
 
     // Schedule recurring sync for the new provider
@@ -272,7 +297,10 @@ export const createGitOpsRouter = ({
     }
 
     // The whole config is replaced; only the token is kept when omitted.
-    const { value, token } = parseConfig({ type: current.type, config: input.config });
+    const { providerType, value, token, extra, secrets } = parseConfig({
+      type: current.type,
+      config: input.config,
+    });
     await db
       .update(schema.providers)
       .set({
@@ -282,6 +310,12 @@ export const createGitOpsRouter = ({
         baseUrl: value.baseUrl ?? null,
         syncInterval: value.syncInterval,
         deletionPolicy: value.deletionPolicy,
+        config: serializeProviderConfig({
+          type: providerType,
+          extra,
+          secrets,
+          existing: current.config,
+        }),
         ...(token.action === "keep"
           ? {}
           : { authToken: token.action === "replace" ? encrypt(token.token) : null }),

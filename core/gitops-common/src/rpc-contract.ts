@@ -198,6 +198,9 @@ export const gitopsContract = {
         hasAuthToken: z.boolean().describe("Whether an access token is stored (it is never returned)."),
         syncInterval: z.number().int().describe("Seconds between syncs."),
         deletionPolicy: deletionPolicySchema,
+        config: z
+          .record(z.string(), z.unknown())
+          .describe("The provider's type-specific config (secret fields are never returned)."),
         lastSyncAt: z.date().nullable(),
         lastSyncError: z.string().max(10_000).nullable(),
         createdAt: z.date(),

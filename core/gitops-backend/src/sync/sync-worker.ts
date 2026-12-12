@@ -11,6 +11,7 @@ import type { SecretStore } from "../secret-resolver";
 import * as schema from "../schema";
 import { reconcileProvider } from "./reconciler";
 import type { GitOpsProviderTypeRegistry } from "../provider-types";
+import { resolveProviderConfig } from "../provider-config";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 import type { GitopsSyncOutcomeReporter } from "../problems";
@@ -158,6 +159,10 @@ async function runSyncForProvider(params: {
   }
   const scraper = providerType.scraper;
 
+  // The type-specific config (plan v2, decision 3), with its secret fields
+  // decrypted for this run only.
+  const config = resolveProviderConfig({ type: providerType, config: provider.config });
+
   // Decrypt authToken from database (stored encrypted via DynamicForm secret field)
   let authToken: string | undefined;
   if (provider.authToken) {
@@ -178,6 +183,7 @@ async function runSyncForProvider(params: {
     pathPattern: provider.pathPattern,
     authToken,
     baseUrl: provider.baseUrl ?? undefined,
+    config,
     deletionPolicy: provider.deletionPolicy,
     db,
     logger,
