@@ -109,3 +109,24 @@ const config = backstageImportConfigSchema.parse({
 ## Link provenance and the ignore list
 
 A component-to-system link has a provenance of `annotation`, `imported` or `suggestion`. A suggestion is never applied automatically. A rejected annotation link is recorded in a persisted, audited ignore list and checked with `isAnnotationLinkIgnored` before an annotation link is re-applied, so a rejected claim does not silently re-appear on the next catalog sync.
+
+## Linking procedures
+
+`@checkstack/backstage-backend` serves the `backstageContract` (`@checkstack/backstage-common`): the Backstage backend reports an annotation link, and a system manager reviews, rejects, restores or accepts a link. These are the Checkstack side of the glue, distinct from the frozen read procedures above.
+
+| Procedure | Input | Output | Gate |
+| --- | --- | --- | --- |
+| `reportEntityLink` | `{ entityRef, systemId, location }` | `{ stored }` | service caller |
+| `listLinkReview` | `{}` | `LinkReview` | `catalog.system.read` (`listFilter`) |
+| `rejectEntityLink` | `{ entityRef, systemId, reason? }` | `{ ignored }` | `catalog.system.manage` |
+| `restoreEntityLink` | `{ entityRef, systemId }` | `{ restored }` | `catalog.system.manage` |
+| `acceptSuggestedLink` | `{ entityRef, systemId, location }` | `EntityLinkClaim` | `catalog.system.manage` |
+| `getLinkReviewEntry` | `{ entityRef, systemId }` | `EntityLinkClaim \| null` | `catalog.system.read` |
+
+Reporting a link is idempotent and never un-ignores a rejected one. `listLinkReview` returns the annotation claims, the name suggestions and the ignored list, all scoped to the systems the caller may read (the `listFilter` mode). Suggestions are never applied automatically.
+
+## The entity-link provider
+
+The embed platform owns `embed.resolveEntityLinks` and stays ignorant of Backstage. A host contributes an `EntityLinkProvider` through `entityLinkProviderExtensionPoint` (`@checkstack/embed-backend`); `@checkstack/backstage-backend` is the Backstage provider. It reads the caller's readable systems AS the caller (a user-scoped RPC client, so the platform never imports `@checkstack/catalog-common`), then turns the stored links plus name suggestions into links scoped per viewer.
+
+The provider also answers the `boundSystemIds` versus `readableSystemIds` split `resolveWidgetData` needs: a ref that links to a system the caller cannot read is still "bound" (so the platform can tell "not linked" from "no readable system"), but only the readable systems appear in the widget data.

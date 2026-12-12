@@ -171,6 +171,7 @@ See [Frontend plugins](/checkstack/developer-guide/frontend/plugins/) and [Backe
 
 ### [embed](/checkstack/developer-guide/reference/extension-catalog/embed/)
 
+- `embed.entityLink` (`@checkstack/embed-backend`): Extension point so a host plugin can resolve its entity refs to systems.
 - `embed.widget` (`@checkstack/embed-backend`): Extension point so any plugin can contribute a widget to the embed platform.
 
 ### [gitops](/checkstack/developer-guide/reference/extension-catalog/gitops/)
