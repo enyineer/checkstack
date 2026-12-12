@@ -70,6 +70,9 @@ export const OAuthConsentPage = () => {
   // signed-in user's own connection info (a plain user read). While it loads we
   // do not offer a write level; a failed read leaves the connection read-only,
   // the safe default.
+  // false-all-clear-safe: the "No specific scopes" line reflects the request's
+  // query string, not this read; a failed read only hides the write-level
+  // options, it never claims the account has nothing.
   const connectionInfo = authClient.getMcpConnectionInfo.useGatedQuery({});
   const ceiling: McpWriteToolsPolicy | undefined =
     connectionInfo.state === "ready"

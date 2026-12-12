@@ -417,7 +417,7 @@ export interface CheckstackClient {
      */
     getIdentityAuditLog: InferClient<typeof AuthApi>["getIdentityAuditLog"];
     /**
-     * Check whether the Checkstack MCP server is enabled, so external agents such as Claude Code can connect to it.
+     * Check whether the Checkstack MCP server is enabled, so external agents such as Claude Code can connect to it, and read the admin ceiling on write tools (the most any connection may change).
      */
     getMcpConnectionInfo: InferClient<typeof AuthApi>["getMcpConnectionInfo"];
     /**

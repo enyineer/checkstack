@@ -2123,10 +2123,19 @@
         "properties": {
           "enabled": {
             "type": "boolean"
+          },
+          "writeToolsCeiling": {
+            "enum": [
+              "none",
+              "non-destructive",
+              "all"
+            ],
+            "type": "string"
           }
         },
         "required": [
-          "enabled"
+          "enabled",
+          "writeToolsCeiling"
         ],
         "type": "object"
       }
