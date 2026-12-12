@@ -22,6 +22,8 @@ Three procedures resolve a widget AS the viewer. They live in `embedContract` (`
 
 `surface` is `entity-section`, `entity-card` or `home`. `environment` defaults to `production` and falls back to the worst environment when unknown. Every widget DTO carries `freshAt` (an ISO 8601 timestamp) and `openUrl` (a deep link back to Checkstack), so a host can always show "updated N ago" and "Open in Checkstack".
 
+A `home` widget is not entity-scoped. The Backstage host resolves it against the viewer's own Backstage user entity ref (`user:<namespace>/<name>`), which the Checkstack provider then maps to the systems that user may read (the "My systems" definition: systems linked to components owned by the viewer's groups, intersected with what the viewer can read). A viewer whose user entity has no readable system sees the widget's empty state, never another user's data.
+
 Authorization follows `.claude/rules/rlac.md`. `listWidgets` is gated by the `embed.widget.read` rule with the `type` mode; `resolveEntityLinks` uses the `listFilter` mode, so suggestions are scoped to what the caller can read before the result is capped. `resolveWidgetData` is handler-enforced: a Backstage entity ref is not a Checkstack system id, so no declarative mode can name the resolved system. The handler resolves the ref to systems and filters them through the pure `decideWidgetDataAccess` function, which is pinned per principal kind by a behavioral test.
 
 ```ts
