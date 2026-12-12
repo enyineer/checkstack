@@ -133,6 +133,35 @@ describe("validateManifest", () => {
     expect(result.summary.create).toBe(1);
   });
 
+  it("treats a v1alpha1 manifest exactly like a v1 one", async () => {
+    const v1 = await validate({ content: widget() });
+    const alpha = await validate({
+      content: widget().replace("checkstack.io/v1", "checkstack.io/v1alpha1"),
+    });
+    // The alias is not a deprecation: no error, no warning, and the result is
+    // byte-identical (the echoed apiVersion is normalized to the current one).
+    expect(alpha).toEqual(v1);
+    expect(alpha.valid).toBe(true);
+    expect(alpha.documents[0]?.apiVersion).toBe(CHECKSTACK_API_VERSION);
+    const codes = [
+      ...alpha.issues,
+      ...alpha.documents.flatMap((d) => d.issues),
+    ].map((i) => i.code);
+    expect(codes).not.toContain("unsupported-api-version");
+  });
+
+  it("still rejects an unknown apiVersion for a known kind", async () => {
+    const result = await validate({
+      content: widget().replace("checkstack.io/v1", "checkstack.io/v2"),
+    });
+    expect(result.valid).toBe(false);
+    const issue = result.documents[0]?.issues.find(
+      (i) => i.code === "unsupported-api-version",
+    );
+    expect(issue?.path).toBe("apiVersion");
+    expect(issue?.fix).toContain(CHECKSTACK_API_VERSION);
+  });
+
   it("reports every issue at once, each with a path", async () => {
     const result = await validate({
       content: widget({ spec: "size: 0\n  color: green" }),

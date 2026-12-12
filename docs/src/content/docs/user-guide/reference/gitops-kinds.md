@@ -13,7 +13,7 @@ This page is the operator reference for the entity kinds Checkstack ships out of
 All YAML descriptors follow the Kubernetes-inspired envelope format:
 
 ```yaml
-apiVersion: checkstack.io/v1alpha1    # Required. Must match a registered kind.
+apiVersion: checkstack.io/v1    # Required. Must match a registered kind.
 kind: System                           # Required. The entity kind name.
 metadata:                              # Required. Common fields.
   name: my-system                      # Required. URL-safe identifier (lowercase, hyphens).
@@ -63,7 +63,7 @@ When a secret is rotated, all entities referencing it are automatically flagged 
 Top-level system, the unit of organisation in Checkstack. Optional `spec.fields` holds free-form custom fields (arbitrary key/value pairs) that surface in health-check config templating as `{{ system.metadata.<key> }}`.
 
 ```yaml
-apiVersion: checkstack.io/v1alpha1
+apiVersion: checkstack.io/v1
 kind: System
 metadata:
   name: payment-api
@@ -81,7 +81,7 @@ On reconcile the system is upserted by provenance entity ID, so renames preserve
 A scheduled health check bound to a strategy and config.
 
 ```yaml
-apiVersion: checkstack.io/v1alpha1
+apiVersion: checkstack.io/v1
 kind: Healthcheck
 metadata:
   name: payment-db-check
@@ -110,7 +110,7 @@ A check may list the same collector more than once. Each entry gets its own stab
 Reliability targets bound to a system, optionally narrowed to a single healthcheck. The objective UUID is the entity ID in provenance, so renames preserve identity.
 
 ```yaml
-apiVersion: checkstack.io/v1alpha1
+apiVersion: checkstack.io/v1
 kind: SLO
 metadata:
   name: payments-availability
@@ -133,7 +133,7 @@ spec:
 Metadata-only declaration of remote execution nodes. The bcrypt token is **never** expressed in YAML - the reconciler discards the random token issued at creation. Operators retrieve a working token via the **Rotate token** action on the satellite's row in **Settings > Platform > Satellites**. Runtime tags use the envelope's `metadata.labels` (`Record<string, string>`), so there is no duplicate `tags` field on the spec.
 
 ```yaml
-apiVersion: checkstack.io/v1alpha1
+apiVersion: checkstack.io/v1
 kind: Satellite
 metadata:
   name: eu-west-1
@@ -151,7 +151,7 @@ The reconciler adopts pre-existing satellites by `metadata.name` on first sync, 
 Declares an automation - its triggers, conditions, and actions - so the whole workflow lives in Git. The `spec` is the full automation definition (the same shape the visual / YAML editor produces). On reconcile the automation is upserted; reconciled rows are marked GitOps-managed, so the editor shows a lock banner and disables Save / Delete until the change is made in Git.
 
 ```yaml
-apiVersion: checkstack.io/v1alpha1
+apiVersion: checkstack.io/v1
 kind: Automation
 metadata:
   name: jira-on-incident
@@ -223,7 +223,7 @@ The optional `metadata.labels.group` label sets the automation's grouping label 
 An instance-wide environment: a free-form set of custom fields (baseUrl, region, tier, ...) that any system can belong to. The custom fields live under `spec.fields` as arbitrary key/value pairs.
 
 ```yaml
-apiVersion: checkstack.io/v1alpha1
+apiVersion: checkstack.io/v1
 kind: Environment
 metadata:
   name: production
@@ -243,7 +243,7 @@ On reconcile the environment is upserted by provenance entity ID, so renames pre
 A named collection of systems, such as a team or a product area. A group has no fields of its own: its name comes from `metadata.title` (or `metadata.name` when there is no title), and systems join it with the `groups` namespace of the `System` kind (see [`System.groups`](#systemgroups-catalog)).
 
 ```yaml
-apiVersion: checkstack.io/v1alpha1
+apiVersion: checkstack.io/v1
 kind: Group
 metadata:
   name: payments
@@ -262,7 +262,7 @@ Extensions add namespaced fields to an existing kind. They appear under `spec.<n
 Per-healthcheck anomaly defaults. Replaces the full template-level `AnomalySettings` record on every reconcile (GitOps is the source of truth; UI edits to managed entities are blocked).
 
 ```yaml
-apiVersion: checkstack.io/v1alpha1
+apiVersion: checkstack.io/v1
 kind: Healthcheck
 metadata: { name: payment-db-check }
 spec:
@@ -285,7 +285,7 @@ the platform default when the check sets none. A field you set is an override
 for this system and survives a change of the defaults.
 
 ```yaml
-apiVersion: checkstack.io/v1alpha1
+apiVersion: checkstack.io/v1
 kind: System
 metadata: { name: payment-api }
 spec:
@@ -328,7 +328,7 @@ the next sync. Retention is not set in the `System` entry: a system keeps the
 retention it follows or overrides in the UI.
 
 ```yaml
-apiVersion: checkstack.io/v1alpha1
+apiVersion: checkstack.io/v1
 kind: Healthcheck
 metadata: { name: payment-db-check }
 spec:
@@ -351,7 +351,7 @@ spec:
 Declares upstream system dependencies. The reconciler diffs the declared edges against the persisted ones where this system is the source, then applies create / update / delete to converge. Refs that resolve to the source system itself are rejected.
 
 ```yaml
-apiVersion: checkstack.io/v1alpha1
+apiVersion: checkstack.io/v1
 kind: System
 metadata: { name: payments-api }
 spec:
@@ -369,7 +369,7 @@ The Dependency Map UI disables Add/Edit/Delete for the source system's upstream 
 Per-assignment anomaly overrides ("exceptions"), keyed by `healthcheckRef`. Each entry maps to one System to Healthcheck assignment and its `AnomalySettings` partial.
 
 ```yaml
-apiVersion: checkstack.io/v1alpha1
+apiVersion: checkstack.io/v1
 kind: System
 metadata: { name: payment-api }
 spec:
@@ -385,7 +385,7 @@ spec:
 Attach a system to one or more environments. When the spec lists at least one ref, the reconciler resolves each ref to an environment, associates the system, then prunes any associations not in the spec (desired-set reconcile). An empty or omitted `environments: []` is a no-op that leaves the system's current membership untouched, never pruning to empty (the same shape as `System.groups`).
 
 ```yaml
-apiVersion: checkstack.io/v1alpha1
+apiVersion: checkstack.io/v1
 kind: System
 metadata: { name: payment-api }
 spec:
@@ -401,7 +401,7 @@ A ref that does not resolve to an existing environment fails the reconcile. Omit
 Put a system into one or more groups. Each entry references a `Group` manifest by its `metadata.name`. On apply the system is added to every listed group and removed from the groups that are not listed (the list is the desired set).
 
 ```yaml
-apiVersion: checkstack.io/v1alpha1
+apiVersion: checkstack.io/v1
 kind: System
 metadata: { name: payments-api }
 spec:

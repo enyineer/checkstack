@@ -22,7 +22,7 @@ Plugins can also **extend** existing kinds by adding namespaced spec fields (e.g
 ┌─────────────────────────────────────────────────────────────┐
 │                     YAML Descriptor                         │
 │                                                             │
-│  apiVersion: checkstack.io/v1alpha1                         │
+│  apiVersion: checkstack.io/v1                         │
 │  kind: System                                               │
 │  metadata:                                                  │
 │    name: payment-api                                        │
@@ -48,7 +48,7 @@ Plugins can also **extend** existing kinds by adding namespaced spec fields (e.g
 All YAML descriptors follow the Kubernetes-inspired envelope format:
 
 ```yaml
-apiVersion: checkstack.io/v1alpha1    # Required. Must match a registered kind.
+apiVersion: checkstack.io/v1    # Required. Must match a registered kind.
 kind: System                           # Required. The entity kind name.
 metadata:                              # Required. Common fields.
   name: my-system                      # Required. URL-safe identifier (lowercase, hyphens).
@@ -195,7 +195,7 @@ updateSystem: proc({
 
 | Property | Type | Description |
 |----------|------|-------------|
-| `apiVersion` | `string` | API version (e.g., `"checkstack.io/v1alpha1"`) |
+| `apiVersion` | `string` | API version (e.g., `"checkstack.io/v1"`) |
 | `kind` | `string` | Unique kind name (e.g., `"System"`, `"Healthcheck"`) |
 | `specSchema` | `z.ZodType<unknown, TSpec>` | Zod schema for the `spec` section; `TSpec` is its INPUT type (`z.input<typeof schema>`) |
 | `reconcile` | `(params) => Promise<{ entityId }>` | Create/update handler |
@@ -290,7 +290,7 @@ Use Kubernetes-style structured references to create dependencies between entiti
 
 ```yaml
 # A System that references a Healthcheck
-apiVersion: checkstack.io/v1alpha1
+apiVersion: checkstack.io/v1
 kind: System
 metadata:
   name: payment-api
@@ -485,8 +485,8 @@ export const widgetDocs: KindDocs = {
   summary: "A widget: one sentence on what the kind represents.",
   description: "What it is and how it relates to other kinds (markdown).",
   whenToUse: "When to declare one, and when not to.",
-  examples: [{ title: "Full example", yaml: "apiVersion: checkstack.io/v1alpha1\nkind: Widget\n..." }],
-  minimalExample: "apiVersion: checkstack.io/v1alpha1\nkind: Widget\n...",
+  examples: [{ title: "Full example", yaml: "apiVersion: checkstack.io/v1\nkind: Widget\n..." }],
+  minimalExample: "apiVersion: checkstack.io/v1\nkind: Widget\n...",
   references: [{ field: "spec.ownerRef", kind: "Owner", description: "Resolved by name." }],
   dependsOn: ["Owner"],
   secrets: "How secrets are referenced, if the kind takes any.",
@@ -644,7 +644,7 @@ kindRegistry.registerKindExtension({
 **Resulting YAML**:
 
 ```yaml
-apiVersion: checkstack.io/v1alpha1
+apiVersion: checkstack.io/v1
 kind: System
 metadata:
   name: payment-api
@@ -657,7 +657,7 @@ spec:
       degradedThreshold: 2
       unhealthyThreshold: 5
 ---
-apiVersion: checkstack.io/v1alpha1
+apiVersion: checkstack.io/v1
 kind: Healthcheck
 metadata:
   name: payment-db-check

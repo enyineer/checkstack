@@ -80,7 +80,7 @@ In the editor, open the check item's **Rules** and add one rule per line, or run
 The same check as a GitOps document:
 
 ```yaml
-apiVersion: checkstack.io/v1alpha1
+apiVersion: checkstack.io/v1
 kind: Healthcheck
 metadata:
   name: payments-api-health

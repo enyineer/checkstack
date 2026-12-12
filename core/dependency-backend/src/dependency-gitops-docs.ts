@@ -8,7 +8,7 @@ export const systemDependenciesExtensionDocs: KindExtensionDocs = {
     "The list is the desired set of upstream edges of this system: edges that are not listed are removed, listed ones are created or updated. An empty list removes all upstream edges of the system; omit the namespace to leave the edges alone.",
     "`impactType` says how much the dependency matters: `informational` (the system is unaffected, shown for context), `degraded` (the system works with reduced capability, the default) or `critical` (the system cannot work without it). With `transitive: true` the impact also follows the dependency's own dependencies.",
   ].join("\n\n"),
-  example: `apiVersion: checkstack.io/v1alpha1
+  example: `apiVersion: checkstack.io/v1
 kind: System
 metadata:
   name: payments-api

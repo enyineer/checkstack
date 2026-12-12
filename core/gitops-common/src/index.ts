@@ -3,6 +3,9 @@ export {
   entityEnvelopeSchema,
   entityMetadataSchema,
   CHECKSTACK_API_VERSION,
+  CHECKSTACK_API_VERSION_ALIASES,
+  normalizeApiVersion,
+  isKnownApiVersion,
   type EntityEnvelope,
 } from "./entity-envelope";
 export {

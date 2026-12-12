@@ -9,7 +9,7 @@ export const healthcheckAnomalyExtensionDocs: KindExtensionDocs = {
     "The whole record is replaced on every sync (GitOps is the source of truth), so write every setting you care about. `fieldOverrides` is keyed by the collector's result field name (for example `responseTimeMs`); the fields a collector offers are listed in the variants of `anomaly.fieldOverrides` on the Healthcheck kind.",
     "Per-system exceptions go on the system, in the `anomaly` namespace of the `System` kind.",
   ].join("\n\n"),
-  example: `apiVersion: checkstack.io/v1alpha1
+  example: `apiVersion: checkstack.io/v1
 kind: Healthcheck
 metadata:
   name: payments-http
@@ -45,7 +45,7 @@ export const systemAnomalyExtensionDocs: KindExtensionDocs = {
     "Each entry is an **exception**: it overrides the check's anomaly settings only for this system's assignment of the referenced health check. Only the fields you list are overridden; everything else follows the check's own anomaly settings.",
     "Use it for a system that is noisier or stricter than the rest, for example to silence notifications for a batch job while keeping the check for everyone else.",
   ].join("\n\n"),
-  example: `apiVersion: checkstack.io/v1alpha1
+  example: `apiVersion: checkstack.io/v1
 kind: System
 metadata:
   name: payments-api

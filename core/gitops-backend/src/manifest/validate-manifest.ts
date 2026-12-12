@@ -5,6 +5,7 @@ import { extractErrorMessage } from "@checkstack/common";
 import { collectSecretNames } from "@checkstack/secrets-common";
 import {
   extractEntityRefsWithPaths,
+  normalizeApiVersion,
   type EntityEnvelope,
   type ManifestAction,
   type ManifestDocumentResult,
@@ -155,7 +156,8 @@ export async function validateManifest(
         ? (doc.raw as Record<string, unknown>)
         : undefined;
     if (rawRecord) {
-      if (typeof rawRecord.apiVersion === "string") result.apiVersion = rawRecord.apiVersion;
+      if (typeof rawRecord.apiVersion === "string")
+        result.apiVersion = normalizeApiVersion(rawRecord.apiVersion);
       if (typeof rawRecord.kind === "string") result.kind = rawRecord.kind;
       const metadata = rawRecord.metadata;
       if (
@@ -200,7 +202,7 @@ export async function validateManifest(
     }
 
     const entity = doc.envelope.entity;
-    result.apiVersion = entity.apiVersion;
+    result.apiVersion = normalizeApiVersion(entity.apiVersion);
     result.kind = entity.kind;
     result.name = entity.metadata.name;
 

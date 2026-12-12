@@ -57,7 +57,7 @@ const specSchema = {
   },
 } as const;
 
-const yaml = `apiVersion: checkstack.io/v1alpha1
+const yaml = `apiVersion: checkstack.io/v1
 kind: Healthcheck
 metadata:
   name: payments-http
@@ -68,7 +68,7 @@ spec:
 `;
 
 const kind = {
-  apiVersion: "checkstack.io/v1alpha1",
+  apiVersion: "checkstack.io/v1",
   kind: "Healthcheck",
   plugin: { id: "healthcheck", title: "Health checks" },
   documented: true,
@@ -98,7 +98,7 @@ const kind = {
     type: "object",
     required: ["apiVersion", "kind", "metadata", "spec"],
     properties: {
-      apiVersion: { const: "checkstack.io/v1alpha1" },
+      apiVersion: { const: "checkstack.io/v1" },
       kind: { const: "Healthcheck" },
       metadata: {
         type: "object",
@@ -173,7 +173,7 @@ const invalid: ManifestValidationResult = {
     {
       index: 0,
       line: 1,
-      apiVersion: "checkstack.io/v1alpha1",
+      apiVersion: "checkstack.io/v1",
       kind: "SLO",
       name: "payments",
       valid: false,
@@ -211,7 +211,7 @@ const valid: ManifestValidationResult = {
     {
       index: 0,
       line: 1,
-      apiVersion: "checkstack.io/v1alpha1",
+      apiVersion: "checkstack.io/v1",
       kind: "System",
       name: "payments-api",
       valid: true,

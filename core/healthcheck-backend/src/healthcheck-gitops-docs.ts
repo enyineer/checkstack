@@ -23,7 +23,7 @@ export const healthcheckKindDocs: KindDocs = {
       title: "HTTP check with assertions, assigned to a system",
       description:
         "An authenticated HTTP probe that asserts on status code and latency. The system document at the bottom assigns it, so the check actually runs. The bearer token is a secret reference.",
-      yaml: `apiVersion: checkstack.io/v1alpha1
+      yaml: `apiVersion: checkstack.io/v1
 kind: Healthcheck
 metadata:
   name: payments-http
@@ -49,7 +49,7 @@ spec:
           operator: lessThan
           value: 1000
 ---
-apiVersion: checkstack.io/v1alpha1
+apiVersion: checkstack.io/v1
 kind: System
 metadata:
   name: payments-api
@@ -65,7 +65,7 @@ spec:
       title: "Check-level defaults with a per-system override",
       description:
         "`assignmentDefaults` sets the thresholds, recovery time, locations and retention every system that lists the check uses. `payments-api` follows all of them; `payments-admin` overrides only the thresholds and follows the rest.",
-      yaml: `apiVersion: checkstack.io/v1alpha1
+      yaml: `apiVersion: checkstack.io/v1
 kind: Healthcheck
 metadata:
   name: payments-http
@@ -93,7 +93,7 @@ spec:
       hourlyRetentionDays: 60
       dailyRetentionDays: 730
 ---
-apiVersion: checkstack.io/v1alpha1
+apiVersion: checkstack.io/v1
 kind: System
 metadata:
   name: payments-api
@@ -103,7 +103,7 @@ spec:
         kind: Healthcheck
         name: payments-http
 ---
-apiVersion: checkstack.io/v1alpha1
+apiVersion: checkstack.io/v1
 kind: System
 metadata:
   name: payments-admin
@@ -117,7 +117,7 @@ spec:
 `,
     },
   ],
-  minimalExample: `apiVersion: checkstack.io/v1alpha1
+  minimalExample: `apiVersion: checkstack.io/v1
 kind: Healthcheck
 metadata:
   name: payments-http
@@ -159,7 +159,7 @@ export const systemHealthchecksExtensionDocs: KindExtensionDocs = {
     "`degradedThreshold` and `unhealthyThreshold` set how many consecutive failures turn the system degraded or unhealthy (defaults 2 and 5 when only one is given). `satelliteIds` runs the check from those remote satellites, and `includeLocal` controls whether it also runs from the Checkstack server. `recoverySeconds` is how long the check must stay healthy before its problem closes (60 to 86400 seconds, or null for Automatic, about two runs between 2 and 30 minutes). `notificationPolicy` tunes notifications for this assignment only.",
     "Every setting an entry omits follows the check's `assignmentDefaults` (the platform default when the check sets none), and keeps following it when the defaults change. A setting the entry names is an override for this system only. Environments always follow the defaults (the entry has no environment field); retention set on the system page is kept across syncs.",
   ].join("\n\n"),
-  example: `apiVersion: checkstack.io/v1alpha1
+  example: `apiVersion: checkstack.io/v1
 kind: System
 metadata:
   name: payments-api

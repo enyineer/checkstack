@@ -79,7 +79,7 @@ import { buildGitopsSyncProblemDispatch, createGitopsSyncProblemReporter } from 
  * // In your plugin's register() function:
  * const registry = env.getExtensionPoint(entityKindExtensionPoint);
  * registry.register({
- *   apiVersion: "checkstack.io/v1alpha1",
+ *   apiVersion: "checkstack.io/v1",
  *   kind: "System",
  *   specSchema: z.object({ description: z.string().optional() }),
  *   reconcile: async ({ entity }) => { ... },

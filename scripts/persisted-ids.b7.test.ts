@@ -44,6 +44,28 @@ const MIGRATED_PRODUCES: Readonly<
   },
 };
 
+/**
+ * Registered kind `apiVersion`s that a coordinated change moved forward. The
+ * GitOps manifest apiVersion became `checkstack.io/v1` (was
+ * `checkstack.io/v1alpha1`, now accepted forever as an alias), and stored
+ * provenance rows are rewritten to the current version on their next sync
+ * (`upsertProvenance`). The snapshot keeps the original spelling; this maps it
+ * forward, exactly like {@link MIGRATED_PRODUCES}.
+ */
+const MIGRATED_GITOPS_API_VERSIONS: Readonly<Record<string, string>> = {
+  "checkstack.io/v1alpha1": "checkstack.io/v1",
+};
+
+/** Rewrite a `pluginId:apiVersion:kind` snapshot id through the migration map. */
+function migrateGitopsKindId(id: string): string {
+  const [pluginId, apiVersion, ...rest] = id.split(":");
+  return [
+    pluginId,
+    MIGRATED_GITOPS_API_VERSIONS[apiVersion] ?? apiVersion,
+    ...rest,
+  ].join(":");
+}
+
 interface Snapshot {
   migrations: Record<string, { files: string[]; sha: string }>;
   hooks: Record<string, string[]>;
@@ -283,10 +305,20 @@ describe("typed-id refactor keeps every persisted id byte-identical", () => {
         kinds,
       });
     }
-    for (const key of ["artifactTypes", "triggers", "gitopsKinds"] as const) {
+    for (const key of ["artifactTypes", "triggers"] as const) {
       const have = new Set(current[key]);
       expect({ key, missing: before[key].filter((id) => !have.has(id)) }).toEqual({
         key,
+        missing: [],
+      });
+    }
+    {
+      const have = new Set(current.gitopsKinds);
+      const missing = before.gitopsKinds
+        .map(migrateGitopsKindId)
+        .filter((id) => !have.has(id));
+      expect({ key: "gitopsKinds", missing }).toEqual({
+        key: "gitopsKinds",
         missing: [],
       });
     }
