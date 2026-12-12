@@ -2,13 +2,17 @@ import { eq } from "drizzle-orm";
 import { APIError, getOAuthState } from "better-auth/api";
 import type { SafeDatabase, Logger } from "@checkstack/backend-api";
 import {
+  ACCOUNT_NOT_LINKED_CODE,
+  authRoutes,
+  BOOTSTRAP_CONNECT_REFUSED_CODE,
+  BOOTSTRAP_CONNECT_REFUSED_MESSAGE,
   LINK_REQUEST_PENDING_CODE,
   LINK_REQUEST_PENDING_MESSAGE,
 } from "@checkstack/auth-common";
+import { resolveRoute } from "@checkstack/common";
 import * as schema from "./schema";
 import { decideSocialAccountCreate } from "./external-login";
 import {
-  BOOTSTRAP_CONNECT_REFUSED_MESSAGE,
   clearInvitedPending,
   createLinkFlow,
   recordIdentityAudit,
@@ -44,6 +48,12 @@ import {
  * passes the callback's error mapping untouched and becomes the response,
  * headers included), so the owner of the existing account can approve with a
  * code (see link-by-code.ts).
+ *
+ * Every other refusal carries a body `code`, so the callback maps it to the
+ * auth error page (`/auth/error?error=<code>`) the frontend reads, never a raw
+ * 403 JSON body. In particular a Connect from a session of an account still on
+ * its administrator-set password is refused with
+ * {@link BOOTSTRAP_CONNECT_REFUSED_CODE}.
  */
 
 type Db = SafeDatabase<typeof schema>;
@@ -139,9 +149,7 @@ export function createSocialLinkingHooks({
           !target.invitedPending &&
           linkIntentUserId === account.userId
         ) {
-          throw new APIError("FORBIDDEN", {
-            message: BOOTSTRAP_CONNECT_REFUSED_MESSAGE,
-          });
+          throw bootstrapConnectRefusedRedirect({ baseUrl });
         }
         if (target.invitedPending) {
           await clearInvitedPending({ runner: db, userId: account.userId });
@@ -173,7 +181,13 @@ export function createSocialLinkingHooks({
         return;
       }
       if (!target) {
-        throw new APIError("FORBIDDEN", { message: "User not found" });
+        // Defensive: the decision is request-link but the account's user row
+        // is gone. Carry better-auth's own refusal code so the callback maps
+        // it to the error page instead of a raw 403 JSON body.
+        throw new APIError("FORBIDDEN", {
+          code: ACCOUNT_NOT_LINKED_CODE,
+          message: "User not found",
+        });
       }
       // The asserted email is the one better-auth matched the user on.
       const request = await upsertLinkRequest({
@@ -221,6 +235,30 @@ export function linkPendingRedirect({
     linkFlowCookieHeader({ token, secure: isSecureBaseUrl({ baseUrl }) }),
   );
   return new APIError("FOUND", undefined, headers);
+}
+
+/**
+ * The bootstrap-Connect refusal as the redirect it must be.
+ *
+ * Unlike the sign-in callback, better-auth's explicit-link callback
+ * (`linkOAuthAccount`) does NOT map a thrown `APIError`'s body `code` to an
+ * error redirect: it re-throws the error and the browser gets the raw response
+ * (a 403 JSON body). So the refusal is shaped as the redirect itself, exactly
+ * like {@link linkPendingRedirect}: an `APIError("FOUND")` whose `Location`
+ * header sends the browser to the auth error page with the code the frontend
+ * maps to a readable message. No body, so nothing re-maps it.
+ */
+export function bootstrapConnectRefusedRedirect({
+  baseUrl,
+}: {
+  baseUrl: string | undefined;
+}): APIError {
+  const params = new URLSearchParams({
+    error: BOOTSTRAP_CONNECT_REFUSED_CODE,
+    error_description: BOOTSTRAP_CONNECT_REFUSED_MESSAGE,
+  });
+  const location = `${baseUrl ?? ""}${resolveRoute(authRoutes.routes.error)}?${params}`;
+  return new APIError("FOUND", undefined, new Headers({ location }));
 }
 
 /** `link.userId` of the OAuth state of the current callback, if any. */

@@ -15,6 +15,9 @@
  * - an implicit email match throws better-auth's `APIError` FOUND, which the
  *   callback treats as a REDIRECT (the waiting page, with the link-flow
  *   cookie), never as a failure;
+ * - a Connect from a session of an account still on its administrator-set
+ *   password is refused as a redirect to the auth error page with a code, not
+ *   as a raw 403 JSON body;
  * - a real failure (a rejected authorization code) surfaces readable on the
  *   error page instead of being swallowed.
  *
@@ -39,7 +42,7 @@ import {
   withTestDb,
   type TestDb,
 } from "@checkstack/test-utils-backend";
-import { authRoutes, LINK_FLOW_COOKIE } from "@checkstack/auth-common";
+import { authRoutes, BOOTSTRAP_CONNECT_REFUSED_CODE, LINK_FLOW_COOKIE } from "@checkstack/auth-common";
 import { resolveRoute } from "@checkstack/common";
 import * as schema from "./schema";
 import { createSocialLinkingHooks } from "./social-account-linking";
@@ -339,6 +342,34 @@ describe.skipIf(!isIntegrationEnabled())(
       expect(response.status).toBe(302);
       expect(response.headers.get("location")).toBe(PROFILE_URL);
       expect(await accountsOf(userId)).toEqual(["credential", "github"]);
+    });
+
+    it("Connect from an account on its admin-set password redirects to the error page with a code", async () => {
+      const { userId, jar } = await signUp({ email: "bootstrap@example.com" });
+      // The administrator set this password: a session may be whoever knew it.
+      await db
+        .update(schema.user)
+        .set({ adminSetPassword: true })
+        .where(eq(schema.user.id, userId));
+
+      // 1. The browser starts the Connect (linkSocial mints the signed state).
+      const state = await startOAuth({ path: "/link-social", jar });
+
+      // 2. The provider redirects back with a code.
+      const response = await callback({ state, jar });
+
+      // 3. The refusal is a redirect the frontend renders, NOT a raw 403 JSON
+      //    body: a body `code` makes the callback map the APIError.
+      expect(response.status).toBe(302);
+      const location = response.headers.get("location") ?? "";
+      expect(location).toStartWith(ERROR_URL);
+      expect(new URL(location).searchParams.get("error")).toBe(
+        BOOTSTRAP_CONNECT_REFUSED_CODE,
+      );
+      expect(new URL(location).searchParams.get("error_description")).toBeTruthy();
+
+      // Nothing was linked: the identity did not attach.
+      expect(await accountsOf(userId)).toEqual(["credential"]);
     });
 
     it("implicit email match: the FOUND redirect is followed, not treated as a failure", async () => {

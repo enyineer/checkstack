@@ -1,5 +1,7 @@
 import {
   ACCOUNT_NOT_LINKED_CODE,
+  BOOTSTRAP_CONNECT_REFUSED_CODE,
+  BOOTSTRAP_CONNECT_REFUSED_MESSAGE,
   isPlaceholderEmail,
   IDENTITY_OWNED_BY_OTHER_USER_MESSAGE,
   LINK_INTENT_PARAM,
@@ -197,6 +199,18 @@ export function describeAuthError({
       message:
         "An account with this email address already exists, but this sign-in is not connected to it.",
       suggestConnect: true,
+      linkPending: false,
+    };
+  }
+  if (code === BOOTSTRAP_CONNECT_REFUSED_CODE) {
+    // A Connect from an account still on its administrator-set password: the
+    // sign-in method itself works, but the link must not attach an identity
+    // that would survive the real person's takeover. Not a pending request and
+    // not "connect from settings" (that loops straight back here).
+    return {
+      title: "Connect not allowed yet",
+      message: BOOTSTRAP_CONNECT_REFUSED_MESSAGE,
+      suggestConnect: false,
       linkPending: false,
     };
   }

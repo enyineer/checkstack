@@ -756,12 +756,6 @@ export async function hasAdminSetPassword({
 }
 
 /**
- * Message for a self-service action refused in the bootstrap state.
- */
-export const BOOTSTRAP_CONNECT_REFUSED_MESSAGE =
-  "An administrator set this account's password. Sign in with this sign-in method from the sign-in page instead (an administrator approves the link), so the password set for you is retired.";
-
-/**
  * Policy (security re-check M4): a password an administrator chose for a user
  * is a bootstrap credential someone else knows, and EVERYTHING done through
  * it may have been done by that someone: a session, a password changed from
