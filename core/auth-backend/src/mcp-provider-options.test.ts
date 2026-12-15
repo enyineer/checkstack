@@ -1,4 +1,7 @@
 import { describe, expect, test } from "bun:test";
+import { readFileSync, readdirSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { buildMcpProviderOptions } from "./mcp-provider-options";
 
 const build = (allowDcr: boolean) =>
@@ -54,6 +57,35 @@ describe("buildMcpProviderOptions", () => {
       "checkstack:write:safe",
       "checkstack:write",
     ]);
+  });
+
+  // Better Auth only lets a client request scopes from its OWN stored list, and
+  // MCP clients request every advertised scope. A scope added to discovery
+  // after a client registered makes that client's every sign-in fail with
+  // `invalid_scope` (the write-level markers did exactly this). So every
+  // advertised scope beyond the ones clients registered with from the start
+  // must be granted to existing clients by a migration.
+  test("every advertised scope added later is backfilled to existing clients by a migration", () => {
+    const registeredFromTheStart = new Set([
+      "openid",
+      "profile",
+      "email",
+      "offline_access",
+      "checkstack:read",
+      "checkstack:write",
+    ]);
+    const drizzleDir = join(dirname(fileURLToPath(import.meta.url)), "..", "drizzle");
+    const migrationSql = readdirSync(drizzleDir)
+      .filter((f) => f.endsWith(".sql"))
+      .map((f) => readFileSync(join(drizzleDir, f), "utf8"))
+      .join("\n");
+    const advertised = build(true).advertisedMetadata?.scopes_supported ?? [];
+    const notBackfilled = advertised.filter(
+      (scope) =>
+        !registeredFromTheStart.has(scope) &&
+        !migrationSql.includes(`'${scope}'`),
+    );
+    expect(notBackfilled).toEqual([]);
   });
 
   test("tokens are stored with the given hash", () => {

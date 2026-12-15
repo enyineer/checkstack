@@ -162,6 +162,13 @@
       "when": 1797000847777,
       "tag": "0022_overconfident_fixer",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1797378230263,
+      "tag": "0023_mcp_write_level_scopes_for_existing_clients",
+      "breakpoints": true
     }
   ]
 }
