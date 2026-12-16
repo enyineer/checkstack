@@ -3130,6 +3130,7 @@
         "@checkstack/tsconfig": "workspace:*",
         "@types/react": "^19.0.0",
         "typescript": "^5.0.0",
+        "zod": "^4.2.1",
       },
       "peerDependencies": {
         "@playwright/test": "^1.60.0",
@@ -3850,6 +3851,7 @@
         "@checkstack/tsconfig": "workspace:*",
         "@types/bun": "^1.0.0",
         "typescript": "^5.0.0",
+        "zod": "^4.2.1",
       },
     },
     "plugins/healthcheck-container-backend": {
@@ -3866,6 +3868,7 @@
         "@checkstack/tsconfig": "workspace:*",
         "@types/bun": "^1.0.0",
         "typescript": "^5.0.0",
+        "zod": "^4.2.1",
       },
     },
     "plugins/healthcheck-container-common": {
@@ -3894,6 +3897,7 @@
         "@checkstack/tsconfig": "workspace:*",
         "@types/bun": "^1.0.0",
         "typescript": "^5.0.0",
+        "zod": "^4.2.1",
       },
     },
     "plugins/healthcheck-grpc-backend": {
@@ -3910,6 +3914,7 @@
         "@checkstack/tsconfig": "workspace:*",
         "@types/bun": "^1.0.0",
         "typescript": "^5.0.0",
+        "zod": "^4.2.1",
       },
     },
     "plugins/healthcheck-http-backend": {
@@ -3925,6 +3930,7 @@
         "@checkstack/tsconfig": "workspace:*",
         "@types/bun": "^1.0.0",
         "typescript": "^5.0.0",
+        "zod": "^4.2.1",
       },
     },
     "plugins/healthcheck-jenkins-backend": {
@@ -3940,6 +3946,7 @@
         "@checkstack/tsconfig": "workspace:*",
         "@types/bun": "^1.0.0",
         "typescript": "^5.0.0",
+        "zod": "^4.2.1",
       },
     },
     "plugins/healthcheck-mysql-backend": {
@@ -3956,6 +3963,7 @@
         "@checkstack/tsconfig": "workspace:*",
         "@types/bun": "^1.0.0",
         "typescript": "^5.0.0",
+        "zod": "^4.2.1",
       },
     },
     "plugins/healthcheck-ping-backend": {
@@ -3971,6 +3979,7 @@
         "@checkstack/tsconfig": "workspace:*",
         "@types/bun": "^1.0.0",
         "typescript": "^5.0.0",
+        "zod": "^4.2.1",
       },
     },
     "plugins/healthcheck-postgres-backend": {
@@ -3988,6 +3997,7 @@
         "@checkstack/tsconfig": "workspace:*",
         "@types/bun": "^1.0.0",
         "typescript": "^5.0.0",
+        "zod": "^4.2.1",
       },
     },
     "plugins/healthcheck-rcon-backend": {
@@ -4005,6 +4015,7 @@
         "@checkstack/tsconfig": "workspace:*",
         "@types/bun": "^1.0.0",
         "typescript": "^5.0.0",
+        "zod": "^4.2.1",
       },
     },
     "plugins/healthcheck-rcon-common": {
@@ -4034,6 +4045,7 @@
         "@checkstack/tsconfig": "workspace:*",
         "@types/bun": "^1.0.0",
         "typescript": "^5.0.0",
+        "zod": "^4.2.1",
       },
     },
     "plugins/healthcheck-script-backend": {
@@ -4051,6 +4063,7 @@
         "@checkstack/tsconfig": "workspace:*",
         "@types/bun": "^1.0.0",
         "typescript": "^5.0.0",
+        "zod": "^4.2.1",
       },
     },
     "plugins/healthcheck-snmp-backend": {
@@ -4067,6 +4080,7 @@
         "@checkstack/tsconfig": "workspace:*",
         "@types/bun": "^1.0.0",
         "typescript": "^5.0.0",
+        "zod": "^4.2.1",
       },
     },
     "plugins/healthcheck-ssh-backend": {
@@ -4085,6 +4099,7 @@
         "@checkstack/tsconfig": "workspace:*",
         "@types/bun": "^1.0.0",
         "typescript": "^5.0.0",
+        "zod": "^4.2.1",
       },
     },
     "plugins/healthcheck-ssh-common": {
@@ -4113,6 +4128,7 @@
         "@checkstack/tsconfig": "workspace:*",
         "@types/bun": "^1.0.0",
         "typescript": "^5.0.0",
+        "zod": "^4.2.1",
       },
     },
     "plugins/healthcheck-tls-backend": {
@@ -4128,6 +4144,7 @@
         "@checkstack/tsconfig": "workspace:*",
         "@types/bun": "^1.0.0",
         "typescript": "^5.0.0",
+        "zod": "^4.2.1",
       },
     },
     "plugins/integration-jira-backend": {

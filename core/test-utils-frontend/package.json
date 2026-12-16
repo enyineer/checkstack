@@ -42,7 +42,8 @@
     "typescript": "^5.0.0",
     "@types/react": "^19.0.0",
     "@checkstack/tsconfig": "workspace:*",
-    "@checkstack/scripts": "workspace:*"
+    "@checkstack/scripts": "workspace:*",
+    "zod": "^4.2.1"
   },
   "scripts": {
     "typecheck": "tsgo -b",

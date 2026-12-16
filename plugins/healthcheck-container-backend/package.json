@@ -26,7 +26,8 @@
     "@types/bun": "^1.0.0",
     "typescript": "^5.0.0",
     "@checkstack/tsconfig": "workspace:*",
-    "@checkstack/scripts": "workspace:*"
+    "@checkstack/scripts": "workspace:*",
+    "zod": "^4.2.1"
   },
   "description": "Checkstack healthcheck-container-backend plugin",
   "author": {
