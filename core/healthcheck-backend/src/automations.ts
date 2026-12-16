@@ -55,7 +55,7 @@ import {
   SystemHealthStatusSchema,
 } from "@checkstack/healthcheck-common";
 
-import { healthCheckHooks } from "./hooks";
+import { healthCheckHooks } from "@checkstack/healthcheck-backend-api";
 import {
   healthChangeToPayload,
   healthEntity,

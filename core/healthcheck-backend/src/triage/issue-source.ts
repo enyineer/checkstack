@@ -15,6 +15,11 @@ import type {
   TriageChangeNotifier,
   TriageIssueSource,
 } from "@checkstack/triage-backend";
+import type { ProblemKindHandle } from "@checkstack/problems-backend";
+import type {
+  HealthCheckProblemEvidence,
+  HealthCheckProblemKey,
+} from "@checkstack/healthcheck-common";
 import {
   applyFailingSince,
   parseCheckDedupeKey,
@@ -48,6 +53,15 @@ export interface HealthcheckStatusCacheReader {
   readBulk(systemIds: string[]): Promise<HealthcheckSignalStatuses>;
 }
 
+/**
+ * What the source needs of the "Health check failing" problem handle: ONE
+ * batched lookup of the open problems of every failing check.
+ */
+export type HealthcheckProblemFinder = Pick<
+  ProblemKindHandle<HealthCheckProblemKey, HealthCheckProblemEvidence>,
+  "findActiveMany"
+>;
+
 type CheckStatus = SystemHealthStatusResponse["checkStatuses"][number];
 type SliceStatus = CheckStatus["slices"][number];
 
@@ -58,6 +72,13 @@ const severityOf = (status: string): TriageSeverity | null => {
 };
 
 const ENV_LESS = "\u0000";
+
+/**
+ * The rule that gates the problem link. There is no global "read problems"
+ * rule: the "Health check failing" kind is readable by whoever can read the
+ * system AND its health status, so the status rule is the one left to hold.
+ */
+const PROBLEM_LINK_RULE = healthCheckAccess.status.qualifiedId;
 
 /** Display name of one slice's location (core or a satellite). */
 const locationOf = (slice: SliceStatus): string =>
@@ -149,9 +170,50 @@ export function deriveHealthcheckTriageDrafts({
 }
 
 /**
+ * PURE: link each draft to the open problem of its check, and fill a missing
+ * `since` from that problem's open time. A draft with a problem links to the
+ * problem page (gated on the problem kind's rule, the status rule); one
+ * without keeps the check-history link (gated on the manage rule).
+ */
+export function applyOpenProblems({
+  drafts,
+  problems,
+}: {
+  drafts: readonly TriageIssueDraft[];
+  /** The open problem of each draft, in draft order (`null` = none). */
+  problems: ReadonlyArray<{ href: string; openedAt: Date } | null>;
+}): TriageIssueDraft[] {
+  return drafts.map((draft, index) => {
+    const problem = problems[index];
+    if (!problem) return draft;
+    return {
+      ...draft,
+      href: problem.href,
+      problemHref: problem.href,
+      accessRule: PROBLEM_LINK_RULE,
+      since: draft.since ?? problem.openedAt.toISOString(),
+    };
+  });
+}
+
+/** The problem key of a draft, exactly as the run reporter reports it. */
+export function problemKeyOf({
+  draft,
+}: {
+  draft: TriageIssueDraft;
+}): HealthCheckProblemKey {
+  const { configurationId, environmentId } = parseCheckDedupeKey({
+    dedupeKey: draft.dedupeKey,
+  });
+  return { configurationId, systemId: draft.systemId, environmentId };
+}
+
+/**
  * The health-check triage source: reads the candidate systems (durable,
  * identical on every pod), resolves their statuses through the shared cache
- * and reports one issue per failing check and environment. Access is gated
+ * and reports one issue per failing check and environment. Every issue carries
+ * `since` (the start of its failing streak, one bulk query) and, when the
+ * check has an open problem, links to it (one batched lookup). Access is gated
  * centrally by triage on `healthcheck.status` (global rule or a team grant on
  * the system).
  */
@@ -159,13 +221,22 @@ export function createHealthcheckTriageSource({
   candidateSource,
   cache,
   sinceReader,
+  problems,
   notifier,
   now = () => new Date(),
 }: {
   candidateSource: HealthcheckCandidateSource;
   cache: HealthcheckStatusCacheReader;
-  /** Start of each failing check's streak (one bulk query); omit to leave `since` unknown. */
-  sinceReader?: FailingSinceReader;
+  /**
+   * Start of each failing check's streak (one bulk query). REQUIRED: an issue
+   * without a start reads "since now" on every poll, which is never true.
+   */
+  sinceReader: FailingSinceReader;
+  /**
+   * The handle of the check problem kind, resolved when read: the plugin binds
+   * it in `init`, after this source registers. `undefined` links nothing.
+   */
+  problems?: () => HealthcheckProblemFinder | undefined;
   notifier?: TriageChangeNotifier;
   now?: () => Date;
 }): TriageIssueSource {
@@ -182,8 +253,8 @@ export function createHealthcheckTriageSource({
       const systemIds = await candidateSource.getUnhealthyCandidateSystemIds();
       if (systemIds.length === 0) return [];
       const all = await cache.readBulk(systemIds);
-      const drafts = deriveHealthcheckTriageDrafts({ statuses: all });
-      if (!sinceReader || drafts.length === 0) return drafts;
+      let drafts = deriveHealthcheckTriageDrafts({ statuses: all });
+      if (drafts.length === 0) return drafts;
       try {
         const since = await sinceReader.readFailingSince({
           systemIds: [...new Set(drafts.map((d) => d.systemId))],
@@ -197,9 +268,20 @@ export function createHealthcheckTriageSource({
           ],
           now: now(),
         });
-        return applyFailingSince({ drafts, since });
+        drafts = applyFailingSince({ drafts, since });
       } catch {
-        // "Since" is a nicety: never let it fail the issue read.
+        // "Since" must never fail the issue read; the problem's open time
+        // below still fills it when there is one.
+      }
+      const finder = problems?.();
+      if (!finder) return drafts;
+      try {
+        const found = await finder.findActiveMany(
+          drafts.map((draft) => problemKeyOf({ draft })),
+        );
+        return applyOpenProblems({ drafts, problems: found });
+      } catch {
+        // A link is a nicety: never fail the issue read over it.
         return drafts;
       }
     },

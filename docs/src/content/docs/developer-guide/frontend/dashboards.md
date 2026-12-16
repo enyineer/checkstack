@@ -236,7 +236,7 @@ Links are built from `BASE_URL`. `signInUrl` is `/auth/login?returnTo=<dashboard
 Register your data source spec and any widget from your backend's `init`:
 
 ```ts
-import { dashboardBlockExtensionPoint } from "@checkstack/dashboards-backend";
+import { dashboardBlockExtensionPoint } from "@checkstack/dashboards-backend-api";
 import { fooDataSourceSpec } from "@checkstack/foo-common";
 import { fooSnapshotReader } from "./dashboard-snapshot-readers";
 

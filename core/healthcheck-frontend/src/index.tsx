@@ -1,4 +1,3 @@
-import { systemBadgeDataReads } from "@checkstack/dashboard-frontend";
 import { resourceManagedByReads } from "@checkstack/auth-frontend";
 import {
   IaLandingStatSlot,
@@ -11,6 +10,7 @@ import { HealthCheckLandingStat } from "./components/HealthCheckLandingStat";
 import { SystemHealthCheckAssignment } from "./components/SystemHealthCheckAssignment";
 import { CatalogBrowseHealthCheckDataFiller } from "./components/CatalogBrowseHealthCheckDataFiller";
 import { SystemHealthBadge } from "./components/SystemHealthBadge";
+import { CatalogBrowseHealthBadgeDataFiller } from "./components/CatalogBrowseHealthBadgeDataFiller";
 import { HealthCheckConfigAccessMeta } from "./components/HealthCheckConfigAccessMeta";
 import {
   healthCheckAccess,
@@ -69,22 +69,12 @@ const managerGate: Gate = {
 export {
   HealthCheckDiagramSlot,
   type HealthCheckDiagramSlotContext,
-  HealthCheckEditorSectionSlot,
-  AssignmentSettingsSectionSlot,
-  type HealthCheckEditorSectionContext,
-  type AssignmentSettingsSectionContext,
-  type EditorSavePart,
-  type RegisterEditorPart,
   createDiagramExtensionFactory,
   type TypedAggregatedBucket,
 } from "./slots";
-export { useEditorPartRegistration } from "./components/editor/editor-parts";
-// Deep link into an editor section: `<edit route>#${sectionAnchor("more")}`.
-export { sectionAnchor } from "./components/editor/editor-sections.logic";
 
 // Export hooks for reusable data fetching
 export { useHealthCheckData } from "./hooks";
-export { useStrategySchemas } from "./auto-charts/useStrategySchemas";
 
 /**
  * One loader for the run history and the run history with a run selected: the
@@ -244,10 +234,7 @@ export default createFrontendPlugin({
     }),
     ext.slot(CatalogBrowseHealthSlot, {
       id: "catalog.browse-health",
-      // The bulk badge provider also reads incidents and maintenances for the
-      // rollup (overlays on the health badge).
       reads: [healthCheckContract.getBulkSystemHealthStatus],
-      optionalReads: [...systemBadgeDataReads],
       // Lazy: only loads when the catalog browse/manage view mounts the slot.
       load: () =>
         import("./components/CatalogBrowseHealthFiller").then((m) => ({
@@ -265,6 +252,15 @@ export default createFrontendPlugin({
     // Bulk-fills the catalog browse/manage tree so the per-row health-check
     // action reads its gate + assigned-count from context once, instead of each
     // row running two access hooks + a counts query (the Systems tab lag).
+    // Eager (not lazy) so the bulk health provider is in place before the
+    // first row renders and no badge falls back to its singular RPC.
+    ext.slot(CatalogBrowseDataBoundarySlot, {
+      id: "catalog.browse-health-badge-data",
+      component: CatalogBrowseHealthBadgeDataFiller,
+      // Wraps the browse tree, so it renders for everyone; the bulk read is
+      // gated on its own and a caller who cannot read health gets no badge.
+      optionalReads: [healthCheckContract.getBulkSystemHealthStatus],
+    }),
     ext.slot(CatalogBrowseDataBoundarySlot, {
       id: "catalog.browse-healthcheck-data",
       component: CatalogBrowseHealthCheckDataFiller,

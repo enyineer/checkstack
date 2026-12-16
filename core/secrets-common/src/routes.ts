@@ -4,6 +4,7 @@ import { secretsSettingsPage } from "./settings";
 /**
  * Route definitions for the secrets plugin (Settings > Organization), derived
  * from its settings page descriptor: `home` is `/settings/secrets`, `detail`
- * one secret (`/settings/secrets/:name`).
+ * one secret (`/settings/secrets/:name`), `backendSetup` the storage backend
+ * setup page (`/settings/secrets/backend/setup`).
  */
 export const secretsRoutes = settingsRouteMap(secretsSettingsPage);

@@ -1,6 +1,7 @@
 import type { PluginMetadata } from "@checkstack/common";
 import type { TriageScope } from "@checkstack/triage-common";
 import type {
+  TriageCoverageGap,
   TriageIssueSource,
   TriageScopeProvider,
   TriageSystemDirectory,
@@ -22,12 +23,14 @@ export interface TriageRegistry {
   readonly directory: TriageSystemDirectory | undefined;
   readonly tasks: readonly TriageTaskSource[];
   readonly timelines: readonly TriageTimelineProvider[];
+  readonly coverageGaps: readonly TriageCoverageGap[];
   addSource(source: TriageIssueSource, meta: PluginMetadata): void;
   addScope(provider: TriageScopeProvider, meta: PluginMetadata): void;
   setDirectory(directory: TriageSystemDirectory, meta: PluginMetadata): void;
   addTaskSource(source: TriageTaskSource, meta: PluginMetadata): void;
   addTimeline(provider: TriageTimelineProvider, meta: PluginMetadata): void;
   addWallView(provider: TriageWallViewProvider, meta: PluginMetadata): void;
+  addCoverageGap(gap: TriageCoverageGap, meta: PluginMetadata): void;
   /** The provider serving a non-Home wall-link view, if one is installed. */
   wallView(view: string): TriageWallViewProvider | undefined;
 }
@@ -38,6 +41,7 @@ export function createTriageRegistry(): TriageRegistry {
   const tasks: TriageTaskSource[] = [];
   const timelines: TriageTimelineProvider[] = [];
   const wallViews = new Map<string, TriageWallViewProvider>();
+  const coverageGaps: TriageCoverageGap[] = [];
   let directory: TriageSystemDirectory | undefined;
 
   const assertUniqueSource = (sourceId: string, pluginId: string) => {
@@ -63,6 +67,9 @@ export function createTriageRegistry(): TriageRegistry {
     },
     get timelines() {
       return timelines;
+    },
+    get coverageGaps() {
+      return coverageGaps;
     },
     addSource(source, meta) {
       assertUniqueSource(source.sourceId, meta.pluginId);
@@ -107,6 +114,14 @@ export function createTriageRegistry(): TriageRegistry {
         );
       }
       wallViews.set(provider.view, provider);
+    },
+    addCoverageGap(gap, meta) {
+      if (coverageGaps.some((g) => g.id === gap.id)) {
+        throw new Error(
+          `[triage] coverage gap "${gap.id}" (from ${meta.pluginId}) is already registered`,
+        );
+      }
+      coverageGaps.push(gap);
     },
     wallView: (view) => wallViews.get(view),
   };

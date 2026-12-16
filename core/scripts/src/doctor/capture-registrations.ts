@@ -1,6 +1,9 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
-import type { BackendPlugin } from "@checkstack/backend-api";
+import {
+  resetSandboxPolicyProvider,
+  type BackendPlugin,
+} from "@checkstack/backend-api";
 import {
   createRecordingProxy as deepProxy,
   type RegistrationRecorder,
@@ -129,6 +132,24 @@ function withTimeout<T>({
  * because the persisted-id baselines were recorded without it.
  */
 export async function captureRegistrations(
+  args: ({ root: string } | { dirs: readonly string[] }) & {
+    afterPluginsReady?: boolean;
+  },
+): Promise<CapturedRegistrations> {
+  try {
+    return await captureRegistrationsUnguarded(args);
+  } finally {
+    // Plugin inits run for real against proxies, so an init that installs
+    // PROCESS-WIDE state leaves it behind in the host process. The script
+    // packages init registers the global sandbox policy provider, backed by a
+    // recording proxy; in a shared test process that provider would make every
+    // later script run (automation `testScript`, ...) read a proxy as its
+    // policy and fail. Put back the no-provider baseline.
+    resetSandboxPolicyProvider();
+  }
+}
+
+async function captureRegistrationsUnguarded(
   args: ({ root: string } | { dirs: readonly string[] }) & {
     afterPluginsReady?: boolean;
   },

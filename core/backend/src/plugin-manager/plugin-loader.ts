@@ -234,7 +234,7 @@ export function registerPlugin({
     rootLogger.warn(
       `Plugin '${identifier}' has no backend register() export and was skipped. ` +
         `If this package is a host-consumed library rather than a runtime plugin, ` +
-        `set its package.json "checkstack.type" to "tooling" so it is not discovered as a backend plugin.`,
+        `set its package.json "checkstack.type" to "tooling" (or "backend-api" for a plugin's contract package) so it is not discovered as a backend plugin.`,
     );
     return;
   }

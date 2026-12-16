@@ -13,7 +13,7 @@ import {
 import { buildCatalogGuidance } from "./ai/guidance";
 import { widgetExtensionPoint } from "@checkstack/embed-backend";
 import { registerCatalogEmbedWidgets } from "./embed-widget";
-import { systemHubExtensionPoint } from "./system-hub/extension-point";
+import { systemHubExtensionPoint } from "@checkstack/catalog-backend-api";
 import { createSystemHubRegistry } from "./system-hub/registry";
 import { createSystemHubService } from "./system-hub/hub-service";
 import { createTriageStatusSource } from "./system-hub/platform-sources";
@@ -39,8 +39,8 @@ import {
   setTargetMembershipNotifier,
   teamGrantChangeToMembership,
 } from "./target-membership";
+import { CATALOG_SYSTEM_ENTITY_KIND } from "@checkstack/catalog-backend-api";
 import {
-  CATALOG_SYSTEM_ENTITY_KIND,
   catalogGroupEntity,
   catalogSystemEntity,
   catalogGroupChangeToPayload,
@@ -71,6 +71,7 @@ import { AuthApi, authGrantHooks } from "@checkstack/auth-common";
 import {
   createSystemAccessResolver,
   triageScopeExtensionPoint,
+  homeCoverageGapExtensionPoint,
   triageTasksExtensionPoint,
 } from "@checkstack/triage-backend";
 import { problemsExtensionPoint } from "@checkstack/problems-backend";
@@ -79,6 +80,7 @@ import {
   createTeamsTriageScope,
   createTriageSystemDirectory,
 } from "./triage-scope";
+import { createNoOwnerCoverageGap } from "./coverage-gaps";
 import {
   type InferClient,
   countLabel,
@@ -117,32 +119,7 @@ export let db: SafeDatabase<typeof schema> | undefined;
 let storedEmitHook: EmitHookFn | undefined;
 
 /** Escape LIKE wildcards so user input matches literally inside an ILIKE pattern. */
-// Export hooks for other plugins to subscribe to
-export { catalogHooks } from "./hooks";
-
-// System hub: domain plugins contribute their per-system situation + activity.
 export {
-  systemHubExtensionPoint,
-  systemHubChangeHook,
-  type SystemHubChangeHook,
-  type SystemHubContributor,
-  type SystemHubExtensionPoint,
-  type SystemHubReadContext,
-  type SystemHubResult,
-  type SystemHubSourceAccess,
-  type SystemHubStatusPart,
-  type SystemSituationPart,
-} from "./system-hub/extension-point";
-export {
-  situationRelay,
-  withSystemSituationRelay,
-  type SituationRelay,
-} from "./system-hub/signal-relay";
-
-// Re-export the reactive catalog entity kind ids so cross-plugin consumers
-// (incident, dependency, slo) can subscribe via onEntityChanged (§10.4).
-export {
-  CATALOG_SYSTEM_ENTITY_KIND,
   type CatalogSystemState,
   type CatalogGroupState,
 } from "./catalog-entity";
@@ -364,6 +341,11 @@ export default createBackendPlugin({
         env.getExtensionPoint(problemsExtensionPoint).provideSystemDeletions((listener) => {
           systemDeletedListeners.push(listener);
         });
+
+        // Home's "without owner" coverage gap.
+        env
+          .getExtensionPoint(homeCoverageGapExtensionPoint)
+          .registerCoverageGap(createNoOwnerCoverageGap({ authClient }));
 
         const triageScopes = env.getExtensionPoint(triageScopeExtensionPoint);
         triageScopes.register(

@@ -1,3 +1,4 @@
+import { defineForm, field } from "@checkstack/common";
 import { z } from "zod";
 import {
   createBackendPlugin,
@@ -40,40 +41,81 @@ import { buildDiscordDigestMessage } from "./digest";
  * Admin configuration for Discord strategy. Optional: users provide their own
  * webhooks. The public key only unlocks the interactive Acknowledge button.
  */
-const discordConfigSchemaV1 = z.object({
-  publicKey: configString({})
-    .max(64)
-    .regex(/^[0-9a-fA-F]{64}$/, "Must be the 64 character hex public key")
-    .optional()
-    .describe(
-      "Public key of your Discord application (Developer Portal > General Information). Enables the Acknowledge button; set the application's Interactions Endpoint URL to <BASE_URL>/api/notification/interactions/notification-discord.discord.",
+const discordConfigSchemaV1 = defineForm(
+  z.object({
+    publicKey: field.ui(
+      configString({})
+        .max(64)
+        .regex(/^[0-9a-fA-F]{64}$/, "Must be the 64 character hex public key")
+        .optional(),
+      {
+        label: "Application public key",
+        description:
+          "Public key of your Discord application (Developer Portal > General Information). Enables the Acknowledge button; set the application's Interactions Endpoint URL to <BASE_URL>/api/notification/interactions/notification-discord.discord.",
+        placeholder: "64 hex characters",
+        section: "app",
+      },
     ),
-  botToken: secret()
-    .max(256)
-    .optional()
-    .describe(
-      "Bot token of your Discord application (Developer Portal > Bot). With the server ID, team managers pick a team channel from a list instead of pasting a webhook; the bot posts there (it needs View Channel and Send Messages).",
+    botToken: field.ui(secret().max(256).optional(), {
+      label: "Bot token",
+      description:
+        "Bot token of your Discord application (Developer Portal > Bot). With the server ID, team managers pick a team channel from a list instead of pasting a webhook; the bot posts there (it needs View Channel and Send Messages).",
+      section: "app",
+    }),
+    guildId: field.ui(
+      configString({})
+        .max(20)
+        .regex(/^\d{17,20}$/, "Must be the numeric server ID")
+        .optional(),
+      {
+        label: "Server ID",
+        description:
+          "ID of your Discord server (enable Developer Mode, right-click the server > Copy Server ID). Used with the bot token for the team channel list.",
+        placeholder: "123456789012345678",
+        section: "app",
+      },
     ),
-  guildId: configString({})
-    .max(20)
-    .regex(/^\d{17,20}$/, "Must be the numeric server ID")
-    .optional()
-    .describe(
-      "ID of your Discord server (enable Developer Mode, right-click the server > Copy Server ID). Used with the bot token for the team channel list.",
-    ),
-});
+  }),
+  {
+    sections: [
+      {
+        id: "app",
+        title: "Discord application (optional)",
+        description:
+          "Users bring their own webhook, so nothing here is required. Each extra unlocks one feature.",
+      },
+    ],
+  },
+).schema;
 
 type DiscordConfig = z.infer<typeof discordConfigSchemaV1>;
 
 /**
  * User configuration for Discord - users provide their webhook URL.
  */
-const discordUserConfigSchema = z.object({
-  webhookUrl: configString({})
-    .url()
-    .max(2048)
-    .describe("Discord webhook URL"),
-});
+const discordUserConfigSchema = defineForm(
+  z.object({
+    webhookUrl: field.ui(configString({}).url().max(2048), {
+      label: "Webhook URL",
+      description: "Discord webhook URL",
+      help: {
+        summary:
+          "In Discord, open the server settings, choose Integrations, then Webhooks, and create a new webhook. Pick the channel and copy the webhook URL.",
+      },
+      placeholder: "https://discord.com/api/webhooks/...",
+      section: "destination",
+    }),
+  }),
+  {
+    sections: [
+      {
+        id: "destination",
+        title: "Where to send",
+        description: "The Discord channel that receives your notifications.",
+      },
+    ],
+  },
+).schema;
 
 type DiscordUserConfig = z.infer<typeof discordUserConfigSchema>;
 
@@ -81,22 +123,41 @@ type DiscordUserConfig = z.infer<typeof discordUserConfigSchema>;
  * A team channel's address: a channel webhook, or (with the admin's bot token
  * and server ID) just the channel, picked from the server's channel list.
  */
-const discordTeamAddressSchema = z
-  .object({
-    webhookUrl: configString({})
-      .url()
-      .max(2048)
-      .optional()
-      .describe("Discord webhook URL of the team's channel. Optional when you pick a channel."),
-    channelId: configString({})
-      .regex(/^\d{17,20}$/, "Must be the numeric channel ID")
-      .optional()
-      .describe("Channel ID, filled in when you pick a channel (needs the admin's bot token)."),
-  })
-  .refine((address) => address.webhookUrl !== undefined || address.channelId !== undefined, {
-    message: "Enter the webhook URL or pick a channel.",
-    path: ["webhookUrl"],
-  });
+const discordTeamAddressSchema = defineForm(
+  z
+    .object({
+      webhookUrl: field.ui(configString({}).url().max(2048).optional(), {
+        label: "Webhook URL",
+        description: "Discord webhook URL of the team's channel. Optional when you pick a channel.",
+        placeholder: "https://discord.com/api/webhooks/...",
+        section: "channel",
+      }),
+      channelId: field.ui(
+        configString({})
+          .regex(/^\d{17,20}$/, "Must be the numeric channel ID")
+          .optional(),
+        {
+          label: "Channel ID",
+          description: "Channel ID, filled in when you pick a channel (needs the admin's bot token).",
+          placeholder: "123456789012345678",
+          section: "channel",
+        },
+      ),
+    })
+    .refine((address) => address.webhookUrl !== undefined || address.channelId !== undefined, {
+      message: "Enter the webhook URL or pick a channel.",
+      path: ["webhookUrl"],
+    }),
+  {
+    sections: [
+      {
+        id: "channel",
+        title: "Team channel",
+        description: "Where the team's alerts land. A webhook, a picked channel, or both.",
+      },
+    ],
+  },
+).schema;
 
 type DiscordTeamAddress = z.infer<typeof discordTeamAddressSchema>;
 
@@ -577,7 +638,7 @@ function createDiscordStrategy({
     logger: Logger;
   }): Promise<
     | { ok: true; created: z.infer<typeof discordMessageSchema> | undefined }
-    | { ok: false; error: string }
+    | { ok: false; error: string; retryAfterMs?: number }
   > => {
     const result =
       target.kind === "webhook"
@@ -755,7 +816,9 @@ function createDiscordStrategy({
           }),
           logger,
         });
-        if (!result.ok) return { success: false, error: result.error };
+        if (!result.ok) {
+          return { success: false, error: result.error, retryAfterMs: result.retryAfterMs };
+        }
         const created = result.created;
         return {
           success: true,
@@ -795,7 +858,7 @@ function createDiscordStrategy({
       });
       return followUp.ok
         ? { success: true, externalId: followUp.created?.id }
-        : { success: false, error: followUp.error };
+        : { success: false, error: followUp.error, retryAfterMs: followUp.retryAfterMs };
     },
 
     async sendDigest(
@@ -811,7 +874,7 @@ function createDiscordStrategy({
       });
       return result.ok
         ? { success: true, externalId: result.created?.id }
-        : { success: false, error: result.error };
+        : { success: false, error: result.error, retryAfterMs: result.retryAfterMs };
     },
   };
 }

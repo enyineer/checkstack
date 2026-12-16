@@ -67,6 +67,22 @@ export function anomalyAssignmentKey(
   return JSON.stringify([systemId, configurationId]);
 }
 
+/** One active anomaly as the triage source words it. */
+export interface ActiveTriageAnomalyRow {
+  systemId: string;
+  configurationId: string;
+  environmentId: string | null;
+  fieldPath: string;
+  kind: "spike" | "drift";
+  state: "anomaly" | "suspicious";
+  /** What was observed (text: numbers, booleans and strings share the column). */
+  observedValue: string;
+  /** The learned normal value; null for a field with no numeric baseline. */
+  baselineValue: number | null;
+  /** ISO timestamp the deviation was first seen. */
+  startedAt: string;
+}
+
 export class AnomalyService {
   constructor(
     private readonly db: SafeDatabase<typeof schema>,
@@ -427,6 +443,44 @@ export class AnomalyService {
     return rows.map((r) => ({
       ...r,
       startedAt: r.startedAt.toISOString(),
+    }));
+  }
+
+  /**
+   * The unsuppressed anomalies in `states` with what triage needs to word them
+   * (kind, observed and baseline values). One indexed read of the shared table,
+   * identical on every pod.
+   */
+  async getActiveTriageAnomalies({
+    states,
+  }: {
+    states: ReadonlyArray<"anomaly" | "suspicious">;
+  }): Promise<ActiveTriageAnomalyRow[]> {
+    if (states.length === 0) return [];
+    const rows = await this.db
+      .select({
+        systemId: schema.anomalies.systemId,
+        configurationId: schema.anomalies.configurationId,
+        environmentId: schema.anomalies.environmentId,
+        fieldPath: schema.anomalies.fieldPath,
+        kind: schema.anomalies.kind,
+        state: schema.anomalies.state,
+        observedValue: schema.anomalies.observedValue,
+        baselineValue: schema.anomalies.baselineValue,
+        startedAt: schema.anomalies.startedAt,
+      })
+      .from(schema.anomalies)
+      .where(
+        and(
+          inArray(schema.anomalies.state, [...states]),
+          isNull(schema.anomalies.suppressedAt),
+        ),
+      )
+      .orderBy(desc(schema.anomalies.startedAt));
+    return rows.map((row) => ({
+      ...row,
+      state: row.state as "anomaly" | "suspicious",
+      startedAt: row.startedAt.toISOString(),
     }));
   }
 

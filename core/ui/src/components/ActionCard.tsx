@@ -95,7 +95,7 @@ export interface ActionCardProps {
  * Collapsible card that wraps a single automation action in the visual
  * editor.
  *
- * Mirrors the visual layout of `StrategyConfigCard` but stays decoupled
+ * Mirrors the visual layout of a connector card but stays decoupled
  * from `DynamicForm` so containers (`ChooseBlock`, `ParallelBlock`,
  * `RepeatBlock`) can supply their own children — typically nested lists
  * of `ActionCard`s rather than a flat config schema.

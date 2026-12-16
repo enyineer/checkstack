@@ -1,11 +1,16 @@
+import { useMemo } from "react";
 import {
+  ExtensionSlot,
   readyData,
   usePluginClient,
   useApi,
   accessApiRef,
 } from "@checkstack/frontend-api";
 import { QueryErrorState } from "@checkstack/ui";
-import { StreamSystemLinksSettingsCard } from "@checkstack/catalog-frontend";
+import {
+  StreamSystemLinksSlot,
+  type StreamSystemLinksSlotContext,
+} from "@checkstack/telemetry-common";
 import { metricstreamAccess, metricstreamResourceTypes, MetricstreamApi, type MetricStream } from "@checkstack/metricstream-common";
 import { useServiceNameSuggestions } from "../hooks/useServiceNameSuggestions";
 
@@ -14,8 +19,8 @@ export interface LinkedSystemsSectionProps {
 }
 
 /**
- * Data wiring for the "Linked systems" settings section. The shared
- * {@link StreamSystemLinksSettingsCard} owns the draft + dirty + save-button
+ * Data wiring for the "Linked systems" settings section. The catalog
+ * fills `StreamSystemLinksSlot` with the shared card, which owns the draft + dirty + save-button
  * shell (identical across the three stream plugins); this component only wires
  * the metricstream RPCs: the links loader (seed-once, `gcTime: 0`), the gated
  * `setSystemLinks` mutation (its `allowed` verdict drives manageability), and
@@ -43,6 +48,33 @@ export function LinkedSystemsSection({ stream }: LinkedSystemsSectionProps) {
     gateInput: { streamId: stream.id },
   });
 
+  const savedSystemIds = readyData(links)?.systemIds;
+  const { mutate: save, isPending: saving, allowed: canManage } = saveMutation;
+  const context = useMemo<StreamSystemLinksSlotContext>(
+    () => ({
+      accessResourceType: metricstreamResourceTypes.stream,
+      streamKey: stream.id,
+      savedSystemIds,
+      onSave: (systemIds) => save({ streamId: stream.id, systemIds }),
+      saving,
+      canManage,
+      allowAnyReadable,
+      suggestions: { serviceNames, loading: serviceNamesLoading },
+      description:
+        "Link this stream to the catalog systems it reports metrics for. Linked systems surface this stream on their detail page and turn its scrape failures and cardinality overflows into dashboard signals. Suggestions from observed service names are never applied automatically - click a chip to link that system.",
+    }),
+    [
+      stream.id,
+      savedSystemIds,
+      save,
+      saving,
+      canManage,
+      allowAnyReadable,
+      serviceNames,
+      serviceNamesLoading,
+    ],
+  );
+
   // A failed links read must not seed an empty draft (saving it would unlink
   // every system); a denied one hides the section.
   if (links.state === "denied") return null;
@@ -56,17 +88,5 @@ export function LinkedSystemsSection({ stream }: LinkedSystemsSectionProps) {
     );
   }
 
-  return (
-    <StreamSystemLinksSettingsCard
-      accessResourceType={metricstreamResourceTypes.stream}
-      streamKey={stream.id}
-      savedSystemIds={readyData(links)?.systemIds}
-      onSave={(systemIds) => saveMutation.mutate({ streamId: stream.id, systemIds })}
-      saving={saveMutation.isPending}
-      canManage={saveMutation.allowed}
-      allowAnyReadable={allowAnyReadable}
-      suggestions={{ serviceNames, loading: serviceNamesLoading }}
-      description="Link this stream to the catalog systems it reports metrics for. Linked systems surface this stream on their detail page and turn its scrape failures and cardinality overflows into dashboard signals. Suggestions from observed service names are never applied automatically - click a chip to link that system."
-    />
-  );
+  return <ExtensionSlot slot={StreamSystemLinksSlot} context={context} />;
 }

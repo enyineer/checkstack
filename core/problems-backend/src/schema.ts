@@ -91,6 +91,8 @@ export const problems = pgTable(
     system: index("problems_system_idx").on(t.systemId),
     closeAt: index("problems_close_at_idx").on(t.closeAt).where(sql`closed_at IS NULL`),
     closedAt: index("problems_closed_at_idx").on(t.closedAt),
+    /** "Opened since" reads: the changed-since filter and recurring-problem windows. */
+    openedAt: index("problems_opened_at_idx").on(t.openedAt),
     muted: index("problems_muted_idx").on(t.mutedByKind, t.mutedById).where(sql`muted_by_kind IS NOT NULL`),
   }),
 );
@@ -110,6 +112,8 @@ export const problemEvents = pgTable(
   },
   (t) => ({
     pk: primaryKey({ columns: [t.problemId, t.seq] }),
+    /** "Escalated or flapped since" reads (the changed-since filter). */
+    at: index("problem_events_at_idx").on(t.at),
   }),
 );
 

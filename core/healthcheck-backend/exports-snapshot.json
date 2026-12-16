@@ -3,14 +3,10 @@
   "hasExportsMap": false,
   "entryPoints": {
     ".": {
-      "HEALTH_ENTITY_KIND": "const",
-      "HealthChangeClassification": "interface",
       "HealthCheckSecretsDeps": "interface",
       "HealthEntityState": "type",
-      "classifyHealthChange": "function",
       "collectConfigSecretValues": "function",
-      "default": "const",
-      "healthCheckHooks": "const"
+      "default": "const"
     }
   },
   "patterns": []

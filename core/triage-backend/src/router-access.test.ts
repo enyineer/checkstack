@@ -24,6 +24,8 @@ const issues: GetIssuesOutput = {
   scope: "all",
   availableScopes: ["all"],
   checkedSources: [],
+  earlySignals: null,
+  outsideScope: null,
   inaccessibleSources: [],
   failedSources: [],
   sourceLabels: {},
@@ -54,6 +56,8 @@ function build({
     tasks: [],
     systemTaskCounts: { s1: 1, s2: 2 },
     checkedSources: [],
+    earlySignals: null,
+    outsideScope: null,
     inaccessibleSources: [],
     failedSources: [],
   }));

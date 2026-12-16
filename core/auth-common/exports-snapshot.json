@@ -123,6 +123,7 @@
       "RoleKindSchema": "const",
       "SendLinkCodeResult": "type",
       "SendLinkCodeResultSchema": "const",
+      "StrategyTestResultSchema": "const",
       "TeamGrantsChanged": "type",
       "TeamGrantsChangedSchema": "const",
       "VIEWER_ROLE_ID": "const",

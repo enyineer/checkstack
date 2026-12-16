@@ -12,6 +12,7 @@ import {
   mergePickedAddress,
   teamChannelStatus,
   toEditDraft,
+  scheduleProblem,
   validateEditDraft,
 } from "./teamChannels.logic";
 
@@ -51,6 +52,13 @@ describe("teamChannelStatus", () => {
     expect(failing.kind).toBe("failing");
     expect(failing.hint).toContain("404");
     expect(teamChannelStatus(channel()).kind).toBe("active");
+  });
+
+  it("labels the states Verified, Waiting for code, Error and Off", () => {
+    expect(teamChannelStatus(channel()).label).toBe("Verified");
+    expect(teamChannelStatus(channel({ verified: false })).label).toBe("Waiting for code");
+    expect(teamChannelStatus(channel({ lastError: "404" })).label).toBe("Error");
+    expect(teamChannelStatus(channel({ enabled: false })).label).toBe("Off");
   });
 });
 
@@ -119,6 +127,15 @@ describe("team channel edit", () => {
     });
   });
 
+  it("turning a channel off or on is sent as enabled", () => {
+    const current = channel();
+    const draft = toEditDraft(current);
+    expect(editPatch({ channel: current, draft: { ...draft, enabled: false } })).toEqual({
+      id: "c1",
+      enabled: false,
+    });
+  });
+
   it("a touched address and a changed schedule are sent", () => {
     const current = channel();
     const draft = toEditDraft(current);
@@ -141,6 +158,20 @@ describe("team channel edit", () => {
         schedule: {
           ...draft.schedule,
           quietHours: { ...draft.schedule.quietHours, enabled: true, start: "10:00", end: "10:00" },
+        },
+      }),
+    ).toMatch(/different start and end/);
+  });
+});
+
+describe("schedule problem", () => {
+  it("only flags quiet hours that start and end together", () => {
+    expect(scheduleProblem({ schedule: DEFAULT_TEAM_CHANNEL_SCHEDULE })).toBeUndefined();
+    expect(
+      scheduleProblem({
+        schedule: {
+          ...DEFAULT_TEAM_CHANNEL_SCHEDULE,
+          quietHours: { ...DEFAULT_TEAM_CHANNEL_SCHEDULE.quietHours, enabled: true, end: "22:00" },
         },
       }),
     ).toMatch(/different start and end/);

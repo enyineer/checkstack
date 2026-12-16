@@ -51,6 +51,7 @@ export const AcknowledgeButton: React.FC<{
     <Button
       variant="secondary"
       size="sm"
+      data-triage-action="acknowledge"
       disabled={acknowledge.isPending}
       onClick={() => acknowledge.mutate({ systemId })}
     >
@@ -103,6 +104,7 @@ export const SnoozeMenu: React.FC<{
         <Button
           variant="secondary"
           size="sm"
+          data-triage-action="snooze"
           disabled={snooze.isPending}
           aria-label={`Snooze ${systemName}`}
         >

@@ -22,7 +22,6 @@
     "@checkstack/otlp-wire": "workspace:*",
     "@checkstack/satellite-common": "workspace:*",
     "@checkstack/script-packages-backend": "workspace:*",
-    "@checkstack/secrets-common": "workspace:*",
     "@checkstack/telemetry-common": "workspace:*",
     "@checkstack/tracestream-common": "workspace:*",
     "zod": "^4.2.1"

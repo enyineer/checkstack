@@ -392,6 +392,34 @@ describe("private systems hide their SLOs", () => {
     ).rejects.toThrow(/Access denied/);
   });
 
+  it("the systemIds filter narrows the list and never reveals a system the caller cannot read", async () => {
+    const { world, router } = scenario();
+    world.tuples.set(`${SYSTEM}:S2`, [PRIVATE, team("team-p", "viewer")]);
+    const context = caller({ world, userId: "gina", rules: readerRules });
+    const ids = async (input: { systemIds?: string[] } | undefined) =>
+      (await call(router.listObjectives, input, { context })).objectives.map((o) => o.objective.id);
+    expect(await ids(undefined)).toEqual(["o-s1"]);
+    expect(await ids({})).toEqual(["o-s1"]);
+    expect(await ids({ systemIds: ["S1"] })).toEqual(["o-s1"]);
+    // Naming the private system asks for nothing the caller may read.
+    expect(await ids({ systemIds: ["S2"] })).toEqual([]);
+    expect(await ids({ systemIds: ["S1", "S2"] })).toEqual(["o-s1"]);
+    expect(await ids({ systemIds: [] })).toEqual([]);
+    expect(await ids({ systemIds: ["unknown"] })).toEqual([]);
+  });
+
+  it("the systemIds filter keeps only the named systems among the readable ones", async () => {
+    const { world, router } = scenario();
+    const context = caller({ world, userId: "gina", rules: readerRules });
+    const ids = async (systemIds?: string[]) =>
+      (await call(router.listObjectives, { systemIds }, { context })).objectives
+        .map((o) => o.objective.id)
+        .toSorted();
+    expect(await ids()).toEqual(["o-s1", "o-s2"]);
+    expect(await ids(["S2"])).toEqual(["o-s2"]);
+    expect(await ids(["S1", "S2"])).toEqual(["o-s1", "o-s2"]);
+  });
+
   it("the private system's team reads them through the inherited role", async () => {
     const { world, router } = scenario();
     world.tuples.set(`${SYSTEM}:S2`, [PRIVATE, team("team-p", "viewer")]);

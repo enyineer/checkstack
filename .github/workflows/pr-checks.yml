@@ -6,7 +6,7 @@ name: PR Checks
 #
 # Job graph:
 #   security_deps ─┬─ checks, typecheck, lint, deps, test, storybook,
-#                  │  integration, e2e_build ── e2e (sharded)
+#                  │  integration, protocol_integration, e2e_build ── e2e (sharded)
 #   security       │  (container scan, Docker-isolated, runs in parallel)
 #   e2e_matrix  ───┘
 #   workflows         (actionlint + zizmor on .github)
@@ -746,6 +746,53 @@ jobs:
           path: /tmp/integration-output.txt
           if-no-files-found: ignore
 
+  # Real-protocol lane: `docker-compose-it.yml` (MySQL, Postgres, Redis, SSH,
+  # CoreDNS, SNMP, Mailpit, Gotify, OpenLDAP, Keycloak, Jenkins) and ONLY the
+  # `*.it.test.ts` files that use `describeItService(...)`. Gated behind
+  # CHECKSTACK_IT_PROTOCOLS=1 on top of CHECKSTACK_IT=1, so the plain
+  # `integration` job (which has none of these services) skips them.
+  # Job id uses an underscore (like the other jobs); the display name is
+  # "Protocol integration".
+  protocol_integration:
+    name: Protocol integration
+    needs: [security_deps]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      CHECKSTACK_IT: "1"
+      CHECKSTACK_IT_PROTOCOLS: "1"
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+
+      - name: Setup Bun and install dependencies
+        uses: ./.github/actions/bun-install
+
+      # `--wait` returns once every service's healthcheck passes.
+      - name: Start the protocol services
+        run: docker compose -f docker-compose-it.yml up -d --wait --wait-timeout 600 2>&1 | tee -a /tmp/protocol-integration-output.txt
+
+      - name: Run protocol integration tests
+        run: bun run test:it:protocols 2>&1 | tee -a /tmp/protocol-integration-output.txt
+
+      - name: Dump service logs
+        if: failure()
+        run: docker compose -f docker-compose-it.yml logs --no-color --tail 200 2>&1 | tee -a /tmp/protocol-integration-output.txt
+
+      - name: Stop the protocol services
+        if: always()
+        run: docker compose -f docker-compose-it.yml down -v
+
+      - name: Upload output
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: protocol-integration-output
+          path: /tmp/protocol-integration-output.txt
+          if-no-files-found: ignore
+
   # Derive the E2E shard count from the actual spec files (~11 per shard,
   # at most 5 runners), so adding or removing a spec needs no workflow edit.
   e2e_matrix:
@@ -980,6 +1027,7 @@ jobs:
       - test
       - storybook
       - integration
+      - protocol_integration
       - e2e_matrix
       - e2e_build
       - e2e

@@ -18,7 +18,7 @@ import {
   type CatalogGroupState,
   type CatalogSystemState,
 } from "../catalog-entity";
-import { catalogHooks } from "../hooks";
+import { catalogHooks } from "@checkstack/catalog-backend-api";
 import type { EntityService } from "./entity-service";
 import { isUniqueViolation } from "./pg-errors";
 

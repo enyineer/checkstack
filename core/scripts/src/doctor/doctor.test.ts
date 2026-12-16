@@ -47,13 +47,16 @@ function manifest({
   name,
   type,
   extra = {},
+  dependencies,
 }: {
   name: string;
-  type: "common" | "backend" | "frontend";
+  type: "common" | "backend-api" | "backend" | "frontend";
   extra?: Record<string, unknown>;
+  dependencies?: Record<string, string>;
 }): string {
   return JSON.stringify({
     name,
+    ...(dependencies ? { dependencies } : {}),
     version: "0.0.1",
     description: "Fixture plugin",
     author: "Tests",
@@ -489,5 +492,104 @@ export default createBackendPlugin({
           finding.message.includes("fixture-common"),
       ),
     ).toBe(true);
+  });
+
+  describe("dependency direction", () => {
+    const BACKEND_SOURCE = `
+import { createBackendPlugin } from "@checkstack/backend-api";
+import { definePluginMetadata } from "@checkstack/common";
+export default createBackendPlugin({
+  metadata: definePluginMetadata({ pluginId: "fixture", title: "Fixture" }),
+  register() {},
+});
+`;
+    const CONTRACT_SOURCE = `export const fixtureContractMarker = "contract";\n`;
+
+    function workspace({
+      name,
+      backendDependencies,
+      contractDependencies,
+    }: {
+      name: string;
+      backendDependencies: Record<string, string>;
+      contractDependencies: Record<string, string>;
+    }): string {
+      const root = newFixture({ name });
+      writeFiles({
+        dir: root,
+        files: {
+          "package.json": JSON.stringify({ name: "ws", private: true, workspaces: ["packages/*"] }),
+          "packages/fixture-backend/package.json": manifest({
+            name: "@acme/fixture-backend",
+            type: "backend",
+            extra: { bundle: ["@acme/fixture-backend-api"] },
+            dependencies: backendDependencies,
+          }),
+          "packages/fixture-backend/src/index.ts": BACKEND_SOURCE,
+          "packages/fixture-backend-api/package.json": manifest({
+            name: "@acme/fixture-backend-api",
+            type: "backend-api",
+            dependencies: contractDependencies,
+          }),
+          "packages/fixture-backend-api/src/index.ts": CONTRACT_SOURCE,
+        },
+      });
+      return root;
+    }
+
+    it("passes a plugin whose backend depends on platform backends and contract packages", async () => {
+      const root = workspace({
+        name: "deps-clean",
+        backendDependencies: {
+          "@acme/fixture-backend-api": "workspace:*",
+          "@checkstack/backend-api": "^1.0.0",
+          "@checkstack/auth-backend": "^1.0.0",
+          "@checkstack/catalog-backend-api": "^1.0.0",
+          "@checkstack/catalog-common": "^1.0.0",
+        },
+        contractDependencies: { "@checkstack/backend-api": "^1.0.0" },
+      });
+      const report = await runDoctor({ dir: root });
+      expect(report.packages.map((pkg) => pkg.type).toSorted()).toEqual([
+        "backend",
+        "backend-api",
+      ]);
+      expect(
+        report.findings.filter((finding) => finding.check === "dependency-direction"),
+      ).toEqual([]);
+    });
+
+    it("fails a backend-api package that depends on a backend", async () => {
+      const root = workspace({
+        name: "deps-contract",
+        backendDependencies: { "@acme/fixture-backend-api": "workspace:*" },
+        contractDependencies: { "@acme/fixture-backend": "workspace:*" },
+      });
+      const report = await runDoctor({ dir: root });
+      const findings = report.findings.filter(
+        (finding) => finding.check === "dependency-direction",
+      );
+      expect(findings).toHaveLength(1);
+      expect(findings[0]).toMatchObject({ package: "@acme/fixture-backend-api" });
+      expect(findings[0]!.message).toContain("implementation-free");
+    });
+
+    it("fails a backend that depends on a core domain plugin's backend", async () => {
+      const root = workspace({
+        name: "deps-domain",
+        backendDependencies: {
+          "@acme/fixture-backend-api": "workspace:*",
+          "@checkstack/healthcheck-backend": "^1.0.0",
+        },
+        contractDependencies: {},
+      });
+      const report = await runDoctor({ dir: root });
+      const findings = report.findings.filter(
+        (finding) => finding.check === "dependency-direction",
+      );
+      expect(findings).toHaveLength(1);
+      expect(findings[0]).toMatchObject({ package: "@acme/fixture-backend" });
+      expect(findings[0]!.message).toContain("healthcheck-backend-api");
+    });
   });
 });

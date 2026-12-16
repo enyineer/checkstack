@@ -5,9 +5,6 @@
   ],
   "references": [
     {
-      "path": "../backend"
-    },
-    {
       "path": "../backend-api"
     },
     {
@@ -24,9 +21,6 @@
     },
     {
       "path": "../secrets-common"
-    },
-    {
-      "path": "../test-utils-backend"
     }
   ]
 }

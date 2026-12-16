@@ -28,6 +28,9 @@ describe("tab and view from the URL", () => {
       detectedViewFromSearch({ search: new URLSearchParams("view=history") }),
     ).toBe("history");
     expect(
+      detectedViewFromSearch({ search: new URLSearchParams("view=early") }),
+    ).toBe("early");
+    expect(
       detectedViewFromSearch({ search: new URLSearchParams("view=bogus") }),
     ).toBe("open");
   });
@@ -70,6 +73,23 @@ describe("anomalyPageInput", () => {
     });
   });
 
+  it("early view lists only unconfirmed rows and respects the system", () => {
+    expect(
+      anomalyPageInput({
+        view: "early",
+        systemId: "sys-1",
+        environmentId: undefined,
+        range,
+        cursor: undefined,
+      }),
+    ).toEqual({
+      limit: 50,
+      systemIds: ["sys-1"],
+      states: ["suspicious"],
+      suppression: "active",
+    });
+  });
+
   it("suppressed view lists only suppressed rows", () => {
     expect(
       anomalyPageInput({
@@ -87,6 +107,7 @@ describe("detectedViewCount", () => {
   const counts = { active: 2, suspicious: 3, suppressed: 1 };
   it("sums open rows and reports suppressed", () => {
     expect(detectedViewCount({ view: "open", counts })).toBe(5);
+    expect(detectedViewCount({ view: "early", counts })).toBe(3);
     expect(detectedViewCount({ view: "suppressed", counts })).toBe(1);
     expect(detectedViewCount({ view: "history", counts })).toBeUndefined();
     expect(detectedViewCount({ view: "open", counts: undefined })).toBeUndefined();

@@ -1,6 +1,6 @@
 import {
   dashboardBlockExtensionPoint,
-} from "@checkstack/dashboards-backend";
+} from "@checkstack/dashboards-backend-api";
 import { sloObjectivesSnapshotReader } from "./dashboard-snapshot-readers";
 import * as schema from "./schema";
 import type { SafeDatabase } from "@checkstack/backend-api";
@@ -60,12 +60,12 @@ import {
   situationRelay,
   systemHubExtensionPoint,
   withSystemSituationRelay,
-} from "@checkstack/catalog-backend";
+} from "@checkstack/catalog-backend-api";
 import { createSloHubContributor, SLO_HUB_SOURCE_ID } from "./system-hub";
 import {
   HEALTH_ENTITY_KIND,
   classifyHealthChange,
-} from "@checkstack/healthcheck-backend";
+} from "@checkstack/healthcheck-backend-api";
 import { searchProviderExtensionPoint } from "@checkstack/command-backend";
 import { resolveRoute } from "@checkstack/common";
 import { sloHooks } from "./hooks";

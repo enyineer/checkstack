@@ -108,6 +108,11 @@ export interface ProblemKindHandle<TKey extends ProblemKey, TEvidence extends Pr
   deleteForSubject(match: Partial<TKey>): Promise<number>;
   /** The problem of `key` that is not closed, if any. */
   findActive(key: TKey): Promise<ProblemSummary | null>;
+  /**
+   * {@link findActive} for many keys in ONE query (no N+1). The result has one
+   * entry per input key, in the same order: the open problem, or `null`.
+   */
+  findActiveMany(keys: readonly TKey[]): Promise<Array<ProblemSummary | null>>;
 }
 
 export interface ProblemLinkEvent {

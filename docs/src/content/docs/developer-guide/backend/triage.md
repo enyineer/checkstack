@@ -66,7 +66,27 @@ export const MAINTENANCE_TRIAGE_KIND = defineTriageIssueKind({
 
 Every served issue carries `kindLabel`, `kindReason` and, when its kind declares one, `primaryActionLabel`, so the frontend keeps no per-kind table. A draft may set another declared kind id; an undeclared id gets the plain `Other` / `Issue` words. `scripts/triage-kinds-contributed.test.ts` fails when triage source compares an issue kind to a contributed id or keys a map by kind.
 
-A draft carries the system, a stable `dedupeKey` (an incident id, a check `configurationId:environmentId`, an objective id), a `severity` (`critical` | `error` | `warn` | `info`), a `title`, and optionally `kind`, `status` (a Porcelain `StatusKind`), `detail`, `since`, `environmentId`, `foldedCount` / `foldedUnit`, `href` with the qualified `accessRule` its target needs, `relatedIncidentId`, `causedBySystemId` and `gateResourceId`.
+A draft carries the system, a stable `dedupeKey` (an incident id, a check `configurationId:environmentId`, an objective id), a `severity` (`critical` | `error` | `warn` | `info`, where `info` is what every screen calls "Watch"), a `title`, and optionally `kind`, `status` (a Porcelain `StatusKind`), `detail`, `since`, `environmentId`, `foldedCount` / `foldedUnit`, `href` and `problemHref` with the qualified `accessRule` their target needs, `relatedIncidentId`, `causedBySystemId` and `gateResourceId`.
+
+Give an issue ONE row per underlying condition and a title a person can read, never a raw field path. The anomaly source folds every anomalous metric of one check and environment into one issue ("Response time above normal", or "3 metrics unusual") with the detail "observed 412 ms vs normal 300 ms". Fill `since` from durable data (a check's failing streak, an anomaly's start) so it stays stable across polls; an issue without it reads "since now" on every read.
+
+`problemHref` is the page of the OPEN problem behind the issue (the problems platform opens one for a confirmed anomaly and a failing check). Resolve it with `findActiveMany` on your problem handle, one batched call per read, never one lookup per issue. Home's primary click target is `problemHref`, then the incident, then the system. There is no global "read problems" rule: a problem is readable per kind, so set `accessRule` to the rule the kind's gate names (the anomaly feed rule, the health status rule).
+
+### Early signals
+
+A condition that is not an issue yet (an unconfirmed anomaly, which never notifies) is contributed as an early signal instead, so it never reads as a problem:
+
+```ts
+interface TriageEarlySignals {
+  /** Every current early signal for ALL systems (only `systemId` and `environmentId` are read). */
+  readAll(): Promise<TriageIssueDraft[]>;
+  /** Where "Review" goes for the counted systems, or null. */
+  href(args: { systemIds: readonly string[] }): string | null;
+}
+// on the source: earlySignals?: TriageEarlySignals
+```
+
+`getIssues` counts the systems with a signal under the source's own gate, in the caller's scope, readable systems and environment, and returns `earlySignals: { systemCount, href } | null`. Signals are cached next to the source's issues (`<sourceId>#early`) and evicted with them.
 
 Set `gateResourceId` when your team grants are keyed on something other than the system: SLOs gate on the objective id, incidents on the incident id, maintenances on the window id, streams on the stream id and automations on the automation id.
 
@@ -137,6 +157,43 @@ interface TriageSystemDirectory {
 
 The catalog contributes the `teams` scope (systems the principal's teams own or edit, through auth's S2S `listObjectsForTeams`) and the directory (names, the system route, the owning team through `getObjectOwners`, and the readable-system count). The navigation plugin contributes `starred`: the systems the user starred in the sidebar (`catalog.system` resource targets of their `star` items, in star order). It returns `null` for non-user principals and `[]` for a user with no starred systems, so an empty Starred scope stays Starred instead of falling back to All. When no scope is requested, Home uses `teams` if it resolves to at least one system, otherwise `all`. Passing `systemId` or `systemIds` ignores the scope.
 
+`getIssues` also tells Home about the systems it does not list. `outsideScope: { down, degraded }` counts the systems that are Down or Degraded OUTSIDE the requested scope that the caller can read. It runs the same gated issues, readable-system filter, environment filter and group rules as the listed groups, so an unreadable system is never counted (`countOutsideScope`, pinned by `home-counts.test.ts` for a global-rule holder, a team-grant holder and a caller with neither). It is `null` for the `all` scope, for a system filter and for guests. Each group carries `ownerTeam` and `ownerSource` (`owner` for the owning team, `editor` when no team owns the system and an editor team stands in, `null` for no team); the catalog reads both in one batched `getObjectOwners({ fallbackToEditors: true })` call.
+
+## Home scope reads and coverage gaps
+
+Other Home sections (reliability, recurring problems, coverage) need the same systems the triage queue reads. Three procedures expose them, all handler-enforced with no instance-access mode (the contract carries an `accessNote`):
+
+- `getScopeSystemIds({ scope, environmentId })` returns `{ systemIds }`: the Home scope resolved like `getIssues` (`scope` omitted means My teams when the caller has a team with systems, else All), narrowed to the top-bar environment, to the systems the caller may read and, without the global issues rule, to those a team grant covers (`issueScopeSystemIds`). A scope that does not apply to the caller (My teams without a team) is empty, never All. A guest gets nothing, and so does a caller with neither the rule nor a grant. `home-scope.test.ts` pins every principal kind.
+- `getCoverageGaps({ scope, environmentId })` returns `{ items: Array<{ id, label, count, href }>, partial }`: how many systems of that scope lack something a system should have. A count of zero is omitted. Each contributor is called once with exactly the systems the caller may see, so a contributor never counts a system the caller cannot read. Each item's `href` is built by triage as `<systemsListHref>?coverage=<id>&scope=<effective scope>[&environment=<id>]`.
+- `getCoverageGapSystems({ gapId, scope, environmentId })` returns `{ systemIds }`: the systems of that scope that have ONE gap. It runs the same contributor `describe` over the same narrowed system set as the count, so the list the Systems page filters by and the count Home shows are the same set. An unknown `gapId` is `NOT_FOUND`; a contributor that fails or times out is an error, never an empty list. `home-scope.test.ts` pins a global-rule holder, a team-grant holder, neither, a guest and a service caller, and that the list length equals the count.
+
+The catalog sets `systemsListHref` on its system directory (the Systems list path); the Systems page reads the link back with `parseCoverageGapParams` and `buildCoverageGapHref` from `@checkstack/triage-common`, so the format has one definition.
+
+Plugins contribute a gap through `homeCoverageGapExtensionPoint`. Registration is buffered by the platform, so load order does not matter; items are listed by `order` (default 100), then by `id`, and a duplicate `id` fails the contributing plugin's boot.
+
+```ts
+import { homeCoverageGapExtensionPoint } from "@checkstack/triage-backend";
+
+env.getExtensionPoint(homeCoverageGapExtensionPoint).registerCoverageGap({
+  id: "no-owner",
+  label: "without owner", // follows the count: "2 without owner"
+  order: 10,
+  describe: async ({ systemIds }) => ({
+    // systemIds is already the caller's scope, narrowed to what they may see.
+    // Return the AFFECTED ids: Home counts them, the Systems list filters by them.
+    systemIds: await listSystemIdsWithoutOwner({ systemIds }),
+  }),
+});
+```
+
+Keep `describe` to one set-based read per batch of ids, never one query per system. A contributor that throws, or does not answer within 5 seconds, is logged and left out; the others are still returned and `partial` is `true`, so the UI can say a gap may be missing instead of showing an empty list as all clear.
+
+| Gap id | Contributed by | Counts systems of the scope that have... | Link |
+| --- | --- | --- | --- |
+| `no-owner` | catalog | no owner team (no owner relation on the system) | the Systems list, filtered |
+| `no-checks` | health checks | no enabled health-check assignment | the Systems list, filtered |
+| `no-alert-route` | notifications | nobody who would be told: no follow (not a mute) by a person, or by a team with a verified, enabled channel, on the system, a group above it (any depth) or on everything | the Systems list, filtered |
+
 ## My tasks
 
 `triageTasksExtensionPoint` collects per-principal task sources. Unlike issue sources, a task source receives the principal and enforces its own access, usually with `filterAccessibleIds` and the manage rule:
@@ -195,15 +252,18 @@ Both are rows in triage's own tables (`triage_acknowledgements`, `triage_snoozes
 
 | Piece | Reads | Notes |
 | --- | --- | --- |
-| `HomeTriagePage` (`HomeSectionSlot`, section `triage`, order 0) | `getIssues({ scope, environmentId, includeSnoozed })`, `getMyTasks` | Scope from `?scope=` (this visit only), else the saved scope (`getHomePreferences`), else the server default. Renders a skeleton until the saved scope resolves, and the scope switch only once the first answer lists the available scopes. Environment from `useGlobalScope()`. |
+| `HomeTriagePage` (`HomeSectionSlot`, section `triage`, order 0, top band, owns Home's title) | `getIssues({ scope, environmentId, includeSnoozed })`, `getMyTasks`, `listProblems({ withoutSystem: true })` | Scope from `?scope=` (this visit only), else the saved scope (`getHomePreferences`), else the server default. Renders a skeleton until the saved scope resolves, and the scope switch only once the first answer lists the available scopes. Environment from `useGlobalScope()`. |
 | `HomeIssueBadge` (`IaBadgeSlot`, node `home`) | `getIssueCount({ scope })` | Unacknowledged, not snoozed systems; glyph in the worst status. The scope is the SAVED one, never the URL's, and the query waits for it. |
 | `TriageFaviconStatusSource` (`AppStatusSlot`) | the same `getIssueCount` query | Reports `worstStatus` under source id `triage`. |
 | `HomePreferencesSynchronizer` (`ShellHeadlessSlot`) | `getHomePreferences`, `setHomePreferences` | Imports this browser's old localStorage scope once. |
+| `HomeStateReporter` (`ShellHeadlessSlot`) | `getHomePreferences`, `setHomePreferences`, `recordHomeVisit` | Reports the saved layout (`useReportHomeLayout`) and the previous visit (`useReportHomeLastVisit`) to the shell and to sections such as Changed, and records a visit each time Home opens. |
+| `CoverageGapsSection` (`HomeSectionSlot`, section `coverage-gaps`, lower band, order 400) | `getCoverageGaps` | One line of links; hidden at zero gaps or without read access. |
 
 - **Acknowledge** uses `client.acknowledgeSystem.useGatedMutation({ gateInput: { systemId } })`, so the button only renders for users the contract's gate admits (operate rule plus read access to the system). **Snooze** is hidden for anonymous visitors. **Snooze** offers 1 h, 4 h, 24 h and "until tomorrow 9:00" (local time).
 - Every query belongs to the triage plugin, so `TRIAGE_ISSUES_CHANGED` invalidates them through the signal auto-invalidator; the page also refetches every 60 s as a safety net.
-- The problems render as ONE table (`TriageTable`): a row per group, worst first, with Status, System, Issues (up to three issue chips, then "+N", and "+N downstream"), Since and Owner (owning team, "Acked by X"). A row or its chevron (a `<button aria-expanded aria-controls>`) expands it inline into `TriageGroupDetails`: actions, downstream note, the issue list. With one or two groups the rows start expanded (`isRowExpanded`); the expanded state is local UI state keyed by system id. Below `md` the rows render as stacked cards.
-- The summary strip (`TriageSummaryStrip`) counts the groups by worst tone in the shared buckets of `@checkstack/triage-common` (`TRIAGE_TONE_BUCKETS`, `countGroupsByTone`: error = critical, warn = degraded, info = watch), the same buckets the `dashboard.system-health` widget reads. Each count toggles a filter on the rows; the healthy count links to the Systems area.
+- The problems render as ONE table (`TriageTable`): a row per group, worst first with acknowledged rows dimmed at the end, with State, System, Problems (up to three chips with the issue's environment name, then "+N", and "+N downstream"), Since ("unknown" when the start is not known), Owner (owning team, "(editor)" for an editor team, or "No owner" plus the catalog's Assign link from `TriageOwnerAssignSlot`, "Acked by X") and a primary button (`primaryTarget`: the open problem, else the incident, else the system). A row or its chevron (a `<button aria-expanded aria-controls>`) expands it inline into `TriageGroupDetails`: actions, downstream note, the issue list. With one or two groups the rows start expanded (`isRowExpanded`); the expanded state is local UI state keyed by system id. Below `md` the rows render as stacked cards.
+- The verdict bar (`HomeVerdictBar`, pure model in `verdict.logic.ts`) counts the groups by worst tone in the shared buckets of `@checkstack/triage-common` (`TRIAGE_TONE_BUCKETS`, `countGroupsByTone`: error = Down, warn = Degraded, info = Watch), the same buckets the `dashboard.system-health` widget reads. Each count toggles a filter on the rows; the Up count links to the Systems area. It also renders `HomeVerdictWarningSlot` chips and `TriageSummarySlot` items, says what could not be checked in plain words and is never green while coverage is incomplete. The page reports Home's red state with `useReportHomeAttentionState` (any Down or Degraded group).
+- Keyboard (`useHomeKeyboard`, pure rules in `keyboard.logic.ts`): `j`/`k` move a roving tabindex over the rows, `Enter` opens the primary target, `x` expands, `a` and `s` press the expanded row's real Acknowledge / Snooze button (so they obey the same gates), `?` opens the help. Inactive while typing, with a dialog open and with Ctrl, Cmd or Alt held.
 - Column widths are data (`TRIAGE_TABLE_COLUMNS`), and the table gets a `min-width` from `tableMinWidth`, so it scrolls sideways instead of squeezing columns. The chevron rotation is the only transition and is off when `isLowPower`.
 
 ### Extend the Home table
@@ -212,7 +272,8 @@ Plugins extend the table from the frontend through three slots of `@checkstack/t
 
 | Slot | Context | Renders |
 | --- | --- | --- |
-| `TriageSummarySlot` (`triage.home.summary`) | `{ scope, environmentId }` | Extra items in the summary strip, after the counts. |
+| `TriageSummarySlot` (`triage.home.summary`) | `{ scope, environmentId }` | Extra items in the verdict bar, after the counts. |
+| `TriageOwnerAssignSlot` (`triage.home.ownerAssign`) | `{ systemId, systemName, visibleSystemIds }` | The "Assign" link next to "No owner". The catalog fills it and renders it only for callers who may manage the system, resolving access once over `visibleSystemIds`. Mounted for ownerless rows only. |
 | `TriageGroupActionsSlot` (`triage.home.groupActions`) | `{ group }` (a `TriageGroup`) | Extra buttons in an expanded row, next to Acknowledge and Snooze. |
 | `TriageGroupDetailSlot` (`triage.home.groupDetail`) | `{ group }` | Extra content at the bottom of an expanded row. |
 
@@ -249,16 +310,21 @@ The triage scope is saved per user, so it follows the user across browsers and t
 // getHomePreferences (query) and setHomePreferences (mutation)
 interface HomePreferences {
   scope: "starred" | "teams" | "all" | null;    // null = the server default applies
-  saved: boolean;                               // false = nothing chosen yet
+  hiddenSections: string[];                     // lower-band Home sections the user hid
+  lastVisitAt: string | null;                   // ISO; stamped by recordHomeVisit
+  saved: boolean;                               // false = no scope chosen yet
 }
-// setHomePreferences input
+// setHomePreferences input: every field optional, at least one required
 interface SetHomePreferencesInput {
-  scope: "starred" | "teams" | "all";
+  scope?: "starred" | "teams" | "all";
+  hiddenSections?: string[];
 }
+// recordHomeVisit (mutation, no input) -> { previousVisitAt: string | null }
 ```
 
 - Both procedures are `userType: "user"` with no access rule: every signed-in user reads and writes exactly their own row (keyed on the caller's id, never on input). The behaviour is pinned by `home-preferences.test.ts` (own versus another user, non-user callers).
-- Storage is `triage_home_preferences` (one Postgres row per user, nullable `scope`), removed with the user (`userDeleted`).
+- Storage is `triage_home_preferences` (one Postgres row per user: nullable `scope`, `hidden_sections` jsonb, nullable `last_visit_at`), removed with the user (`userDeleted`).
+- `recordHomeVisit` stamps `lastVisitAt` on the server and returns the visit before it (`planHomeVisit`). A visit within a minute of the stored one counts as the same visit (a reload does not shrink the "since your last visit" window). `hiddenSections` ids of top-band sections are ignored by the shell.
 - Precedence on Home is a valid `?scope=` for that visit, else the saved value, else the default (`resolveEffectiveHomePreferences`). Only the scope switch saves; a link never does.
 - The first signed-in load imports the old `checkstack.home.scope` localStorage value once when the server has nothing saved (`planHomePreferencesImport`, flag `checkstack.home.preferences-imported`), then removes it. localStorage is not read afterwards.
 - Anonymous visitors have no saved preference; their choice lives in the URL.

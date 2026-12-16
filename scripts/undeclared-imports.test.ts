@@ -1,9 +1,11 @@
 import { describe, expect, it } from "bun:test";
 import { readFileSync } from "node:fs";
+import { basename } from "node:path";
 import { dirname, join } from "node:path";
 import { Glob } from "bun";
 import {
   findUndeclaredImports,
+  findUnusedWorkspaceDependencies,
   formatUndeclaredImports,
   importSpecifiersOf,
   packageNameOf,
@@ -94,5 +96,91 @@ describe("every workspace package declares what it imports", () => {
       );
     }
     expect(report).toBe("");
+  });
+});
+
+describe("findUnusedWorkspaceDependencies", () => {
+  const manifest = {
+    name: "@checkstack/self",
+    dependencies: { "@checkstack/used": "workspace:*", "@checkstack/phantom": "workspace:*", zod: "^4" },
+    devDependencies: { "@checkstack/tsconfig": "workspace:*", "@checkstack/phantom-dev": "workspace:*" },
+    scripts: { lint: "eslint ." },
+  };
+  const files = [{ path: "src/a.ts", source: 'import { x } from "@checkstack/used/sub";' }];
+
+  it("reports workspace deps no file imports, in either section, and ignores third-party ones", () => {
+    const unused = findUnusedWorkspaceDependencies({ manifest, files, referenceText: "" });
+    expect(unused).toEqual([
+      { packageName: "@checkstack/phantom", section: "dependencies" },
+      { packageName: "@checkstack/tsconfig", section: "devDependencies" },
+      { packageName: "@checkstack/phantom-dev", section: "devDependencies" },
+    ]);
+  });
+
+  it("exempts a workspace package that ships a CLI bin", () => {
+    const unused = findUnusedWorkspaceDependencies({
+      manifest,
+      files,
+      referenceText: "",
+      cliProviders: new Set(["@checkstack/tsconfig", "@checkstack/phantom"]),
+    });
+    expect(unused.map((entry) => entry.packageName)).toEqual(["@checkstack/phantom-dev"]);
+  });
+
+  it("counts a mention in a tsconfig, tool config or package script as use", () => {
+    const unused = findUnusedWorkspaceDependencies({
+      manifest: { ...manifest, scripts: { gen: "bun run @checkstack/phantom-dev/gen" } },
+      files,
+      referenceText: '{ "extends": "@checkstack/tsconfig/common.json" }',
+    });
+    expect(unused).toEqual([{ packageName: "@checkstack/phantom", section: "dependencies" }]);
+  });
+});
+
+describe("every declared workspace dependency is used", () => {
+  it("has no unused @checkstack/* dependency", async () => {
+    const lines: string[] = [];
+    const cliProviders = new Set<string>();
+    for await (const manifestPath of new Glob("{core,plugins}/*/package.json").scan(ROOT)) {
+      const manifest = JSON.parse(readFileSync(join(ROOT, manifestPath), "utf8")) as PackageManifest & {
+        bin?: unknown;
+      };
+      if (manifest.bin !== undefined) cliProviders.add(manifest.name);
+    }
+    for await (const manifestPath of new Glob("{core,plugins}/*/package.json").scan(ROOT)) {
+      const packageDir = dirname(manifestPath);
+      const manifest = JSON.parse(readFileSync(join(ROOT, manifestPath), "utf8")) as PackageManifest & {
+        scripts?: Record<string, string>;
+      };
+      const files: { path: string; source: string }[] = [];
+      const referenceParts: string[] = [];
+      for await (const file of new Glob("**/*").scan({ cwd: join(ROOT, packageDir), dot: true })) {
+        if (SKIP_DIRS.test(file) || file.endsWith(".d.ts") || file === "package.json") continue;
+        if (/\.(ts|tsx|mts|cts|js|jsx|mjs|cjs)$/.test(file)) {
+          const source = readFileSync(join(ROOT, packageDir, file), "utf8");
+          files.push({ path: `${packageDir}/${file}`, source });
+          // Tool config files may name a package without importing it.
+          if (/(^|\/)([^/]*\.config\.[^/]+|\.storybook\/[^/]+)$/.test(file)) referenceParts.push(source);
+        } else if (/^tsconfig[^/]*\.json$/.test(basename(file)) || /\.css$/.test(file)) {
+          referenceParts.push(readFileSync(join(ROOT, packageDir, file), "utf8"));
+        }
+      }
+      for (const entry of findUnusedWorkspaceDependencies({
+        manifest,
+        files,
+        referenceText: referenceParts.join("\n"),
+        cliProviders,
+      })) {
+        lines.push(`  - ${packageDir}: ${entry.packageName} (${entry.section})`);
+      }
+    }
+    if (lines.length > 0) {
+      throw new Error(
+        `Packages declare @checkstack/* dependencies none of their files import. Remove each ` +
+          `from the package's package.json, then run \`bun install\` and ` +
+          `\`bun run typecheck:references:generate\`:\n${lines.join("\n")}`,
+      );
+    }
+    expect(lines).toEqual([]);
   });
 });

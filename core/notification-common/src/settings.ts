@@ -116,6 +116,7 @@ export const notificationRoutingSettingsPage = defineSettingsPage({
       aiTools: [
         "notification.getDeliveryStrategies",
         "notification.updateDeliveryStrategy",
+        "notification.testDeliveryStrategy",
       ],
     },
     {
@@ -143,6 +144,17 @@ export const notificationRoutingSettingsPage = defineSettingsPage({
       gate: { procedure: notificationContract.getDeliveryAttempts },
       aiTools: ["notification.getDeliveryAttempts"],
       order: 2,
+    },
+  ],
+  // A delivery channel is set up on its own full page (under Notification
+  // routing in the breadcrumbs). `channel`, not `channels`: sections and
+  // sub-routes share one namespace.
+  subRoutes: [
+    {
+      path: "/channel/:strategyId",
+      label: "Delivery channel",
+      key: "channelSetup",
+      gate: { procedure: notificationContract.updateDeliveryStrategy },
     },
   ],
 });

@@ -91,6 +91,9 @@
       "path": "./core/catalog-backend"
     },
     {
+      "path": "./core/catalog-backend-api"
+    },
+    {
       "path": "./core/catalog-common"
     },
     {
@@ -116,6 +119,9 @@
     },
     {
       "path": "./core/dashboards-backend"
+    },
+    {
+      "path": "./core/dashboards-backend-api"
     },
     {
       "path": "./core/dashboards-common"
@@ -170,6 +176,9 @@
     },
     {
       "path": "./core/healthcheck-backend"
+    },
+    {
+      "path": "./core/healthcheck-backend-api"
     },
     {
       "path": "./core/healthcheck-common"

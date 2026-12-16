@@ -4,7 +4,7 @@ import {
   encodeRollupDebounceJobId,
   type HealthRollupJobPayload,
 } from "./rollup-consumer";
-import { encodeHealthEntityId } from "./health-entity-id";
+import { encodeHealthEntityId } from "@checkstack/healthcheck-backend-api";
 import type { EntityChanged, OnEntityChanged } from "@checkstack/automation-backend";
 import { createWorkerRegistrar } from "@checkstack/test-utils-backend";
 import type { QueueManager } from "@checkstack/queue-api";

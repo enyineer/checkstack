@@ -36,6 +36,7 @@ function fakeHandle({ active = false }: { active?: boolean } = {}) {
     findActive: mock(async () =>
       active ? ({ id: "p1" } as Awaited<ReturnType<HealthProblemHandle["findActive"]>>) : null,
     ),
+    findActiveMany: mock(async () => []),
     deleteForSubject: mock(async () => 0),
   };
   return { handle, reports };
@@ -271,6 +272,7 @@ describe("reportHealthCheckProblem", () => {
         throw new Error("db down");
       },
       findActive: async () => null,
+      findActiveMany: async () => [],
       deleteForSubject: async () => 0,
     };
     const warn = mock(() => {});

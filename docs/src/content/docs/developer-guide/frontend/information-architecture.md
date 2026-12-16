@@ -14,6 +14,7 @@ Level-1 nodes are the places a user goes to do something. Each has a landing URL
 | `home` | Home | `/` | The triage list and the user's pinned dashboards (`HomeSectionSlot` sections) |
 | `systems` | Systems | `/systems` | The Systems table, the system page and its tabs, dependency map, groups, environments |
 | `monitors` | Monitors | `/monitors` | Health checks, SLOs, anomalies |
+| `problems` | Problems | `/problems` | Every problem the caller can read, and the page of one problem |
 | `incidents` | Incidents | `/incidents` | Incidents, maintenance, status pages |
 | `explore` | Explore | `/explore` | Dashboards, the Signals explorer and stream detail pages |
 | `automations` | Automations | `/automations` | Automations, the assistant, its memory and skills |

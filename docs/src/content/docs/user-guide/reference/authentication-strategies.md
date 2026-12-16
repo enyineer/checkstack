@@ -83,7 +83,7 @@ curl -i -X POST https://checkstack.example.com/api/auth/sign-in/email \
 
 ### Enabling and disabling strategies
 
-The **Enabled** toggle in **Settings > Organization > Sign-in > Sign-in strategies** is enforced
+The **Status** switch on a sign-in method's setup page (open it from **Settings > Organization > Sign-in > Sign-in strategies**, `/settings/sign-in/strategy/<id>`) is enforced
 by every strategy: a disabled LDAP or SAML strategy refuses to log anyone in,
 including IdP-initiated SAML responses. Changes to strategies, the registration
 toggle, and the MCP / OAuth settings take effect as soon as you save them
@@ -95,6 +95,27 @@ Disabling a strategy is refused when no administrator could sign in
 afterwards: at least one platform administrator must have another enabled
 sign-in method connected. If you lock yourself out anyway, re-enable password
 login with the [break-glass CLI](/checkstack/user-guide/guides/connect-sign-in-methods/#break-glass-cli).
+
+### Setting up a sign-in method
+
+**Settings > Organization > Sign-in > Sign-in strategies** lists every method as a row: its status (**Enabled**, **Disabled** or **Not configured**), how many accounts signed in with it, and a **Set up** or **Edit** link. Each method has its own setup page with these sections, top to bottom:
+
+| Section | What it holds |
+|---------|---------------|
+| **Before you start** | The method's setup steps and the URLs to register at the identity provider (the OAuth callback URL, the SAML ACS and metadata URLs), each with a copy button. |
+| The method's settings | The fields, in sections (for example Connection, Service account and User lookup for LDAP). |
+| **Test** | Checks the settings on the page without saving them (see below). Absent for email and password. |
+| **Status** | The switch that turns the method on. While it is off, people who use it cannot sign in. |
+
+The sign-in test checks what it can without a real sign-in:
+
+| Method | What the test does |
+|--------|--------------------|
+| LDAP | Connects, binds with the service account, runs the user search once and reports how many entries matched. It never shows entry data. |
+| SAML | Fetches the IdP metadata URL (or parses the pasted metadata, or checks the manual URL and certificate) and reports the IdP entity ID and when its signing certificate expires. An expired certificate fails. |
+| GitHub | Checks the client ID and secret format only. GitHub cannot confirm the values without a real sign-in, and the result says so. |
+
+A secret you leave blank in the test uses the stored one, exactly as a save does.
 
 ### GitHub OAuth
 
@@ -114,7 +135,7 @@ Checkstack supports SAML 2.0 Service Provider (SP) initiated SSO, enabling integ
 
 #### Configuration
 
-Navigate to **Settings > Organization > Sign-in > Sign-in strategies** (`/settings/sign-in/strategies`) and configure the SAML strategy:
+Navigate to **Settings > Organization > Sign-in > Sign-in strategies** (`/settings/sign-in/strategies`), open the SAML SSO row and configure it on its setup page:
 
 | Field | Description |
 |-------|-------------|

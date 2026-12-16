@@ -1,13 +1,12 @@
 import { defineProblemEvidenceRenderer } from "@checkstack/problems-common";
-import { EvidenceFacts } from "@checkstack/problems-frontend";
 import { traceErrorSpikeProblem } from "@checkstack/tracestream-common";
-import { formatDateTime } from "@checkstack/ui";
+import { FactList, formatDateTime } from "@checkstack/ui";
 
 /** "Trace error spike" evidence: the spiking minute against the stream's usual rate. */
 export const traceErrorSpikeEvidence = defineProblemEvidenceRenderer(
   traceErrorSpikeProblem,
   ({ evidence }) => (
-    <EvidenceFacts
+    <FactList
       facts={[
         { label: "Stream", value: evidence.streamName },
         { label: "Minute", value: formatDateTime(new Date(evidence.minuteStart)) },

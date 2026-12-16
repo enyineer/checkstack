@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { field } from "@checkstack/common";
+import { field, defineForm } from "@checkstack/common";
 import {
   createBackendPlugin,
   configString,
@@ -25,35 +25,63 @@ import { buildSignatureHeaders } from "./signing";
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
 /** Admin-global config: just the request timeout (no shared credentials). */
-const webhookConfigSchemaV1 = z.object({
-  timeoutSeconds: field
-    .duration({
-      label: "Request timeout",
-      description: "How long to wait for the receiver (stored in seconds)",
-      storedAs: "s",
-      integer: true,
-      presets: ["5s", "10s", "30s", "1m"],
-      min: "1s",
-      max: "1m",
-    })
-    .default(10),
-});
+const webhookConfigSchemaV1 = defineForm(
+  z.object({
+    timeoutSeconds: field
+      .duration({
+        label: "Request timeout",
+        description: "How long to wait for the receiver (stored in seconds)",
+        storedAs: "s",
+        integer: true,
+        presets: ["5s", "10s", "30s", "1m"],
+        min: "1s",
+        max: "1m",
+        section: "delivery",
+      })
+      .default(10),
+  }),
+  {
+    sections: [
+      {
+        id: "delivery",
+        title: "Delivery",
+        description: "How Checkstack calls your users' webhook endpoints.",
+      },
+    ],
+  },
+).schema;
 
 type WebhookConfig = z.infer<typeof webhookConfigSchemaV1>;
 
 /** Per-user config: the destination URL and an optional signing secret. */
-const webhookUserConfigSchemaV1 = z.object({
-  url: configString({})
-    .url()
-    .max(2048)
-    .describe("Webhook URL to POST notifications to (https recommended)"),
-  signingSecret: secret()
-    .max(1024)
-    .optional()
-    .describe(
-      "Optional shared secret. When set, requests carry an HMAC-SHA256 signature header so your receiver can verify authenticity.",
-    ),
-});
+const webhookUserConfigSchemaV1 = defineForm(
+  z.object({
+    url: field.ui(configString({}).url().max(2048), {
+      label: "Webhook URL",
+      description: "Webhook URL to POST notifications to (https recommended)",
+      placeholder: "https://example.com/hooks/checkstack",
+      section: "endpoint",
+    }),
+    signingSecret: field.ui(secret().max(1024).optional(), {
+      label: "Signing secret",
+      description:
+        "Optional shared secret. When set, requests carry an HMAC-SHA256 signature header so your receiver can verify authenticity.",
+      help: {
+        summary: "Choose any long random string and configure the same value in your receiver.",
+      },
+      section: "endpoint",
+    }),
+  }),
+  {
+    sections: [
+      {
+        id: "endpoint",
+        title: "Endpoint",
+        description: "Where notifications are POSTed as JSON, and how your receiver can verify them.",
+      },
+    ],
+  },
+).schema;
 
 type WebhookUserConfig = z.infer<typeof webhookUserConfigSchemaV1>;
 
@@ -194,7 +222,7 @@ function createWebhookStrategy({
       });
 
       if (!result.ok) {
-        return { success: false, error: result.error };
+        return { success: false, error: result.error, retryAfterMs: result.retryAfterMs };
       }
       return { success: true };
     },

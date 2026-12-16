@@ -56,6 +56,12 @@ export interface AuthStrategy {
   configSchema: Record<string, unknown>; // JSON Schema
   config?: Record<string, unknown>;
   adminInstructions?: string; // Markdown instructions for admins
+  /** Accounts connected to this sign-in method. */
+  userCount: number;
+  /** URLs to register at the identity provider (callback, ACS, ...). */
+  setupUrls: Array<{ id: string; label: string; url: string; description?: string }>;
+  /** Whether `testStrategy` can check a draft of this strategy. */
+  testable: boolean;
 }
 
 export interface EnabledAuthStrategy {

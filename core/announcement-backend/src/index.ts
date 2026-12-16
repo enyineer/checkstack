@@ -1,6 +1,6 @@
 import {
   dashboardBlockExtensionPoint,
-} from "@checkstack/dashboards-backend";
+} from "@checkstack/dashboards-backend-api";
 import { announcementsWidgetReader } from "./dashboard-snapshot-readers";
 import { createBackendPlugin, coreServices } from "@checkstack/backend-api";
 import {

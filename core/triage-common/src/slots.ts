@@ -15,7 +15,7 @@ export interface TriageSummaryContext {
 
 /**
  * Extra items in the summary strip above Home's "Needs attention" table, after
- * the Critical / Degraded / Watch / Healthy counts. A filler renders one
+ * the Down / Degraded / Watch / Up counts. A filler renders one
  * compact inline item (a count, a link) or nothing. The context only changes
  * when the scope or the environment does.
  *
@@ -24,6 +24,30 @@ export interface TriageSummaryContext {
  */
 export const TriageSummarySlot = createSlot<TriageSummaryContext>(
   "triage.home.summary",
+);
+
+/** Context of a {@link TriageOwnerAssignSlot} filler. */
+export interface TriageOwnerAssignContext {
+  systemId: string;
+  systemName: string;
+  /**
+   * Ids of EVERY system Home's table lists, sorted and referentially stable
+   * between renders. A filler that needs an access verdict resolves it ONCE
+   * over this list (`useResourceAccess({ resourceIds: visibleSystemIds })`):
+   * every row then shares one deduped query instead of one per row.
+   */
+  visibleSystemIds: readonly string[];
+}
+
+/**
+ * The "Assign" action next to "No owner" in Home's owner column. The catalog
+ * fills it (it owns ownership): a link to the system's ownership settings,
+ * rendered ONLY when the caller may manage that system. With no filler, or for
+ * a caller who may not manage the system, the row just says "No owner".
+ * Mounted for ownerless rows only; keep it lean (see the per-row slot rule).
+ */
+export const TriageOwnerAssignSlot = createSlot<TriageOwnerAssignContext>(
+  "triage.home.ownerAssign",
 );
 
 /** Context of a {@link TriageGroupActionsSlot} or {@link TriageGroupDetailSlot} filler. */

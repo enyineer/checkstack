@@ -10,6 +10,7 @@ import {
   OTHER_TRIAGE_ISSUE_KIND,
   type TriageIssueKind,
   type TriageIssueKindDefinition,
+  type TriageOwnerSource,
   type TriageSeverity,
 } from "@checkstack/triage-common";
 
@@ -87,6 +88,7 @@ function toIssue({
     id: issueIdOf({ sourceId, systemId: draft.systemId, dedupeKey: draft.dedupeKey }),
     systemId: draft.systemId,
     environmentId: draft.environmentId ?? null,
+    problemHref: draft.problemHref ?? null,
     source: sourceId,
     kind: kind.id,
     kindLabel: kind.label,
@@ -404,6 +406,8 @@ export interface SystemDescription {
   name: string;
   href: string | null;
   ownerTeam: { id: string; name: string } | null;
+  /** Where `ownerTeam` came from; `null`/absent when there is no team. */
+  ownerSource?: TriageOwnerSource | null;
 }
 
 export interface StoredAck {
@@ -557,6 +561,9 @@ export function buildGroups({
       systemName: description?.name ?? set.systemId,
       systemHref: description?.href ?? null,
       ownerTeam: description?.ownerTeam ?? null,
+      ownerSource: description?.ownerTeam
+        ? (description.ownerSource ?? "owner")
+        : null,
       status: summary.status,
       worstSeverity: summary.worstSeverity,
       since: summary.since,

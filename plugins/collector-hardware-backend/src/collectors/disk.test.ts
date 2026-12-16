@@ -16,6 +16,23 @@ describe("DiskCollector", () => {
   });
 
   describe("execute", () => {
+    it("does not throw when df prints nothing (mount point does not exist)", async () => {
+      const collector = new DiskCollector();
+      const client = createMockClient("");
+
+      const result = await collector.execute({
+        config: { mountPoint: "/missing" },
+        client,
+        pluginId: "test",
+      });
+
+      expect(result.error).toBeUndefined();
+      expect(result.result.filesystem).toBe("unknown");
+      expect(result.result.totalGb).toBe(0);
+      expect(result.result.usedPercent).toBe(0);
+      expect(result.result.mountPoint).toBe("/missing");
+    });
+
     it("should collect disk usage for mount point", async () => {
       const collector = new DiskCollector();
       const client = createMockClient("/dev/sda1     100G   45G   55G  45% /");

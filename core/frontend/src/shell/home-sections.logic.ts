@@ -19,7 +19,15 @@ export interface HomeSectionEntry {
   gate?: Gate;
   /** The section renders Home's page title and the top cards under it. */
   pageTitle: boolean;
+  /** Which band the section lives in. */
+  band: HomeBand;
+  /** Short label of the collapsed row and the Customize menu. */
+  title: string;
+  /** May the user hide it (lower band only; the top band never can). */
+  hideable: boolean;
 }
+
+export type HomeBand = "top" | "lower";
 
 const compareIds = (a: string, b: string): number =>
   a < b ? -1 : a > b ? 1 : 0;
@@ -39,6 +47,9 @@ export function homeSections({
     order?: number;
     gate?: Gate;
     pageTitle?: boolean;
+    band?: HomeBand;
+    title?: string;
+    hideable?: boolean;
   }>;
   principal: GatePrincipal;
 }): HomeSectionEntry[] {
@@ -53,12 +64,19 @@ export function homeSections({
     ) {
       continue;
     }
+    // A top-band section is never hideable, whatever it declares; a title
+    // section always lives in the top band (it renders Home's h1).
+    const band: HomeBand =
+      section.band === "lower" && section.pageTitle !== true ? "lower" : "top";
     entries.push({
       id: section.id,
       order: section.order ?? 0,
       extensionId: section.extensionId,
       gate: section.gate,
       pageTitle: section.pageTitle === true,
+      band,
+      title: section.title ?? section.id,
+      hideable: band === "lower" && section.hideable !== false,
     });
   }
   return entries.toSorted((a, b) =>
@@ -79,4 +97,83 @@ export function homeHeaderOwner({
   sections: ReadonlyArray<Pick<HomeSectionEntry, "pageTitle">>;
 }): "section" | "shell" {
   return sections.some((section) => section.pageTitle) ? "section" : "shell";
+}
+
+/** Home's two bands, each stacked by `order`, then id. */
+export interface HomeBands {
+  top: HomeSectionEntry[];
+  /** Lower-band sections the user has not hidden. */
+  lower: HomeSectionEntry[];
+  /** Every hideable lower-band section (hidden or not): the Customize menu. */
+  customizable: HomeSectionEntry[];
+}
+
+/**
+ * Split the visible sections into the top band and the lower band. A lower
+ * section the user hid (`hiddenSections`, only hideable ones count) is left
+ * out of `lower` but stays in `customizable` so it can be turned back on.
+ * Ids in `hiddenSections` that name a top-band section (or nothing) are
+ * ignored: the top band can never be hidden.
+ */
+export function homeBands({
+  sections,
+  hiddenSections,
+}: {
+  /** Output of {@link homeSections} (already sorted). */
+  sections: readonly HomeSectionEntry[];
+  hiddenSections: readonly string[];
+}): HomeBands {
+  const hidden = new Set(hiddenSections);
+  const top = sections.filter((section) => section.band === "top");
+  const lowerAll = sections.filter((section) => section.band === "lower");
+  return {
+    top,
+    lower: lowerAll.filter(
+      (section) => !(section.hideable && hidden.has(section.id)),
+    ),
+    customizable: lowerAll.filter((section) => section.hideable),
+  };
+}
+
+/**
+ * Whether a lower-band section is collapsed to one line: while Home is red,
+ * until the user expanded it during this visit. Nothing collapses before the
+ * attention state is known (`loaded`), so a slow first answer never flashes
+ * collapsed rows.
+ */
+export function isSectionCollapsed({
+  band,
+  attention,
+  expandedIds,
+  id,
+}: {
+  band: HomeBand;
+  attention: { red: boolean; loaded: boolean };
+  expandedIds: ReadonlySet<string>;
+  id: string;
+}): boolean {
+  if (band === "top") return false;
+  return attention.loaded && attention.red && !expandedIds.has(id);
+}
+
+/**
+ * The hidden-section ids after toggling one in the Customize menu. Only a
+ * hideable lower-band section can be toggled; every other stored id is kept
+ * (it may belong to a section this caller does not see right now).
+ */
+export function toggleHiddenSection({
+  hiddenSections,
+  id,
+  customizable,
+}: {
+  hiddenSections: readonly string[];
+  id: string;
+  customizable: ReadonlyArray<Pick<HomeSectionEntry, "id">>;
+}): string[] {
+  if (!customizable.some((section) => section.id === id)) {
+    return [...hiddenSections];
+  }
+  return hiddenSections.includes(id)
+    ? hiddenSections.filter((hidden) => hidden !== id)
+    : [...hiddenSections, id];
 }

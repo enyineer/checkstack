@@ -4,6 +4,7 @@ import {
   secret,
   Versioned,
 } from "@checkstack/backend-api";
+import { defineForm, field } from "@checkstack/common";
 import { z } from "zod";
 
 /** v1 (up to this release): URL, static token, the prefix the old guess used. */
@@ -30,46 +31,73 @@ export type BackstageConfigV1 = z.infer<typeof backstageConfigSchemaV1>;
  * The old guess prefix is kept read-only for the one-time upgrade check; it no
  * longer decides where anything is sent.
  */
-export const backstageConfigSchemaV2 = z.object({
-  baseUrl: configString({})
-    .url()
-    .max(2048)
-    .optional()
-    .describe(
-      "Backstage backend URL (e.g., https://backstage.example.com). Checkstack calls its notifications, catalog and auth APIs.",
+export const backstageConfigSchemaV2 = defineForm(
+  z.object({
+    baseUrl: field.ui(configString({}).url().max(2048).optional(), {
+      label: "Backend URL",
+      description:
+        "Backstage backend URL (e.g., https://backstage.example.com). Checkstack calls its notifications, catalog and auth APIs.",
+      placeholder: "https://backstage.example.com",
+      section: "connection",
+    }),
+    token: field.ui(secret().max(4096).optional(), {
+      label: "Access token",
+      description:
+        "Static token from Backstage backend.auth.externalAccess, limited to the notifications and catalog plugins",
+      help: {
+        summary:
+          "Add an externalAccess entry of type static to app-config.yaml under backend.auth, scoped to the notifications and catalog plugins, and paste its token here.",
+      },
+      section: "auth",
+    }),
+    oauthClientId: field.ui(
+      configString({})
+        .max(256)
+        .regex(/^(?!backstage$)[\w.-]+$/, {
+          message: "Use a client id like checkstack. backstage is the audience of Backstage's own tokens.",
+        })
+        .optional(),
+      {
+        label: "Client ID",
+        description:
+          "Optional. Client id of Checkstack in Backstage auth.staticClients (e.g., checkstack). Enables Sign in with Backstage (1.57+).",
+        placeholder: "checkstack",
+        section: "signin",
+      },
     ),
-  token: secret()
-    .max(4096)
-    .optional()
-    .describe(
-      "Static token from Backstage backend.auth.externalAccess, limited to the notifications and catalog plugins",
-    ),
-  oauthClientId: configString({})
-    .max(256)
-    .regex(/^(?!backstage$)[\w.-]+$/, {
-      message: "Use a client id like checkstack. backstage is the audience of Backstage's own tokens.",
-    })
-    .optional()
-    .describe(
-      "Optional. Client id of Checkstack in Backstage auth.staticClients (e.g., checkstack). Enables Sign in with Backstage (1.57+).",
-    ),
-  oauthClientSecret: secret()
-    .max(1024)
-    .optional()
-    .describe("Optional. Client secret of that static client, if it has one"),
-  useClientIdMetadataDocument: z
-    .boolean()
-    .default(false)
-    .describe(
-      "Experimental (Backstage 1.48+). Without a static client, sign in through a Client ID Metadata Document that Checkstack serves. Backstage must allow its URL.",
-    ),
-  legacyEntityPrefix: configString({})
-    .max(256)
-    .optional()
-    .describe(
-      "Read-only: the prefix the previous release guessed user refs with. Used once to keep guesses the catalog confirms.",
-    ),
-});
+    oauthClientSecret: field.ui(secret().max(1024).optional(), {
+      label: "Client secret",
+      description: "Optional. Client secret of that static client, if it has one",
+      section: "signin",
+    }),
+    useClientIdMetadataDocument: field.ui(z.boolean().default(false), {
+      label: "Use a client ID metadata document",
+      description:
+        "Experimental (Backstage 1.48+). Without a static client, sign in through a Client ID Metadata Document that Checkstack serves. Backstage must allow its URL.",
+      section: "signin",
+      advanced: true,
+    }),
+    legacyEntityPrefix: field.ui(configString({}).max(256).optional(), {
+      label: "Previous user prefix",
+      description:
+        "Read-only: the prefix the previous release guessed user refs with. Used once to keep guesses the catalog confirms.",
+      section: "advanced",
+      advanced: true,
+    }),
+  }),
+  {
+    sections: [
+      { id: "connection", title: "Connection", description: "Where your Backstage backend lives." },
+      { id: "auth", title: "Authentication", description: "How Checkstack calls the Backstage backend." },
+      {
+        id: "signin",
+        title: "Sign in with Backstage",
+        description: "Optional. Lets people prove which Backstage user they are.",
+      },
+      { id: "advanced", title: "Advanced", description: "Rarely needed settings kept for upgrades." },
+    ],
+  },
+).schema;
 export type BackstageConfig = z.infer<typeof backstageConfigSchemaV2>;
 
 export const backstageConfig = new Versioned({

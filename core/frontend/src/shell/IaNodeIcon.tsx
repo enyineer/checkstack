@@ -7,6 +7,7 @@ const PATHS: Partial<Record<IaNodeId, string>> = {
   [IaNodes.home]: "M4 11l8-7 8 7v9h-5v-6H9v6H4z",
   [IaNodes.systems]: "M4 5h16v5H4zM4 14h16v5H4z",
   [IaNodes.monitors]: "M3 12h4l3-7 4 14 3-7h4",
+  [IaNodes.problems]: "M12 3a9 9 0 100 18 9 9 0 000-18zM12 8v5M12 16v1",
   [IaNodes.incidents]: "M12 3l9 16H3zM12 10v4",
   [IaNodes.explore]: "M4 20V10M10 20V4M16 20v-7M21 20H3",
   [IaNodes.automations]: "M13 3L5 14h6l-1 7 8-11h-6z",

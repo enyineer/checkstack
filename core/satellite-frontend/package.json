@@ -22,7 +22,6 @@
     "@checkstack/notification-common": "workspace:*",
     "@checkstack/notification-frontend": "workspace:*",
     "@checkstack/problems-common": "workspace:*",
-    "@checkstack/problems-frontend": "workspace:*",
     "@checkstack/satellite-common": "workspace:*",
     "@checkstack/tips-frontend": "workspace:*",
     "@checkstack/ui": "workspace:*",

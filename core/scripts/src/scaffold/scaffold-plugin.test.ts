@@ -4,6 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import {
   scaffoldPlugin,
+  scaffoldPluginSet,
   scaffoldSinglePackage,
   refreshMonorepoReferences,
   resolveTargetDir,
@@ -322,5 +323,107 @@ describe("host engines in a scaffolded package.json", () => {
         io: { log: () => {}, warn: () => {} },
       }),
     ).rejects.toThrow(/host version/);
+  });
+});
+
+describe("scaffoldPluginSet - the backend-api contract package", () => {
+  const readPkg = (file: string) =>
+    JSON.parse(fs.readFileSync(file, "utf8")) as {
+      checkstack: { type: string; bundle?: string[] };
+      dependencies: Record<string, string>;
+    };
+
+  it("renders the contract before the backend and wires the backend to it", async () => {
+    const root = makeMonorepo();
+    const result = await scaffoldPluginSet({
+      mode: { kind: "monorepo", rootDir: root, location: "plugins" },
+      baseName: "widget",
+      description: "Widget plugin",
+      types: ["frontend", "backend", "backend-api", "common"],
+      io: { log: () => {}, warn: () => {} },
+    });
+    expect(result.packageNames).toEqual([
+      "@checkstack/widget-common",
+      "@checkstack/widget-backend-api",
+      "@checkstack/widget-backend",
+      "@checkstack/widget-frontend",
+    ]);
+
+    const contract = readPkg(
+      path.join(root, "plugins", "widget-backend-api", "package.json"),
+    );
+    expect(contract.checkstack.type).toBe("backend-api");
+    expect(Object.keys(contract.dependencies).toSorted()).toEqual([
+      "@checkstack/backend-api",
+      "@checkstack/common",
+      "@checkstack/widget-common",
+      "zod",
+    ]);
+    const contractSource = fs.readFileSync(
+      path.join(root, "plugins", "widget-backend-api", "src", "index.ts"),
+      "utf8",
+    );
+    expect(contractSource).toContain("createExtensionPoint");
+    expect(contractSource).toContain("defineHook");
+    expect(contractSource).toContain("export interface WidgetContributor");
+
+    const backend = readPkg(
+      path.join(root, "plugins", "widget-backend", "package.json"),
+    );
+    expect(backend.dependencies["@checkstack/widget-backend-api"]).toBe("workspace:*");
+    expect(backend.checkstack.bundle).toEqual([
+      "@checkstack/widget-common",
+      "@checkstack/widget-backend-api",
+      "@checkstack/widget-frontend",
+    ]);
+    const backendSource = fs.readFileSync(
+      path.join(root, "plugins", "widget-backend", "src", "index.ts"),
+      "utf8",
+    );
+    expect(backendSource).toContain('from "@checkstack/widget-backend-api"');
+    expect(backendSource).toContain("registerExtensionPoint(widgetExtensionPoint");
+  });
+
+  it("leaves the backend without a contract import when no contract package exists", async () => {
+    const root = makeMonorepo();
+    await scaffoldPluginSet({
+      mode: { kind: "monorepo", rootDir: root, location: "plugins" },
+      baseName: "widget",
+      description: "Widget plugin",
+      types: ["common", "backend"],
+      io: { log: () => {}, warn: () => {} },
+    });
+    const backend = readPkg(
+      path.join(root, "plugins", "widget-backend", "package.json"),
+    );
+    expect(backend.dependencies["@checkstack/widget-backend-api"]).toBeUndefined();
+    expect(backend.checkstack.bundle).toEqual(["@checkstack/widget-common"]);
+    const source = fs.readFileSync(
+      path.join(root, "plugins", "widget-backend", "src", "index.ts"),
+      "utf8",
+    );
+    expect(source).not.toContain("widget-backend-api");
+  });
+
+  it("picks up an existing contract sibling when only the backend is scaffolded", async () => {
+    const root = makeMonorepo();
+    await scaffoldPluginSet({
+      mode: { kind: "monorepo", rootDir: root, location: "plugins" },
+      baseName: "widget",
+      description: "Widget plugin",
+      types: ["common", "backend-api"],
+      io: { log: () => {}, warn: () => {} },
+    });
+    await scaffoldPluginSet({
+      mode: { kind: "monorepo", rootDir: root, location: "plugins" },
+      baseName: "widget",
+      description: "Widget plugin",
+      types: ["backend"],
+      io: { log: () => {}, warn: () => {} },
+    });
+    const backend = readPkg(
+      path.join(root, "plugins", "widget-backend", "package.json"),
+    );
+    expect(backend.dependencies["@checkstack/widget-backend-api"]).toBe("workspace:*");
   });
 });

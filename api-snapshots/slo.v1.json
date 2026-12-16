@@ -1262,7 +1262,20 @@
       }
     },
     "listObjectives": {
-      "input": null,
+      "input": {
+        "properties": {
+          "systemIds": {
+            "items": {
+              "maxLength": 255,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 500,
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
       "operationType": "query",
       "output": {
         "additionalProperties": false,

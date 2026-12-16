@@ -8,7 +8,7 @@ import {
   systemHubChangeHook,
   type SystemHubContributor,
   type SystemSituationPart,
-} from "@checkstack/catalog-backend";
+} from "@checkstack/catalog-backend-api";
 import type {
   SystemActivityItem,
   SystemSituationIncident,

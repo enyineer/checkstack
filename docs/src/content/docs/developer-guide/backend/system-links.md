@@ -42,10 +42,21 @@ and `system_health_checks`).
 
 ## The link editor and suggestions
 
-The shared editor is `StreamSystemLinksEditor` from
-`@checkstack/catalog-frontend`: a controlled system picker plus a
-"Suggested from observed service names" affordance. Each stream plugin
-embeds it in its Settings tab and supplies its own suggestion source:
+The editor is `StreamSystemLinksEditor` in `@checkstack/catalog-frontend`: a
+controlled system picker plus a "Suggested from observed service names"
+affordance. Stream plugins never import it: telemetry owns
+`StreamSystemLinksSlot` (`@checkstack/telemetry-common`), each stream plugin
+renders that slot in its Settings tab with its own data and gated save, and the
+catalog fills it. Each plugin supplies its own suggestion source through the
+slot context:
+
+```tsx
+// logstream-frontend, Settings tab
+import { ExtensionSlot } from "@checkstack/frontend-api";
+import { StreamSystemLinksSlot } from "@checkstack/telemetry-common";
+
+<ExtensionSlot slot={StreamSystemLinksSlot} context={context} />;
+```
 
 - tracestream: `listServices({ streamId })` (the service catalog).
 - metricstream: label values of `service.name` / `service_name`, sampled

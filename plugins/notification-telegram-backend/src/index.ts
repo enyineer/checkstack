@@ -3,6 +3,7 @@ import { Bot } from "grammy";
 import {
   createBackendPlugin,
   Versioned,
+  parseRetryAfter,
   type NotificationStrategy,
   type NotificationSendContext,
   type NotificationDeliveryResult,
@@ -20,7 +21,7 @@ import {
 } from "./interactions";
 import { pluginMetadata } from "./plugin-metadata";
 import type { NotificationPayload } from "@checkstack/backend-api";
-import { extractErrorMessage } from "@checkstack/common";
+import { extractErrorMessage, defineForm, field } from "@checkstack/common";
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // Configuration Schema
@@ -29,30 +30,75 @@ import { extractErrorMessage } from "@checkstack/common";
 /**
  * Admin configuration for Telegram strategy.
  */
-const telegramConfigSchemaV1 = z.object({
-  botToken: secret()
-    .max(512)
-    .describe("Telegram bot API token from @BotFather"),
-  webhookSecret: secret()
-    .max(256)
-    .regex(
-      TELEGRAM_WEBHOOK_SECRET_PATTERN,
-      "1-256 characters: letters, digits, underscore or hyphen",
-    )
-    .optional()
-    .describe(
-      "Secret token for the Acknowledge button webhook (optional, enables the button)",
+const telegramConfigSchemaV1 = defineForm(
+  z.object({
+    botToken: field.ui(secret().max(512), {
+      label: "Bot token",
+      description: "Telegram bot API token from @BotFather",
+      help: {
+        summary: "Send /newbot to @BotFather in Telegram. It replies with the token.",
+      },
+      placeholder: "123456:ABC-DEF1234ghIkl-zyx57W2v1u123ew11",
+      section: "bot",
+    }),
+    webhookSecret: field.ui(
+      secret()
+        .max(256)
+        .regex(
+          TELEGRAM_WEBHOOK_SECRET_PATTERN,
+          "1-256 characters: letters, digits, underscore or hyphen",
+        )
+        .optional(),
+      {
+        label: "Webhook secret",
+        description:
+          "Secret token for the Acknowledge button webhook (optional, enables the button)",
+        help: {
+          summary:
+            "Any string of letters, digits, underscore or hyphen that you choose. Telegram sends it back with every button press so Checkstack can verify the call.",
+        },
+        section: "bot",
+      },
     ),
-});
+  }),
+  {
+    sections: [
+      {
+        id: "bot",
+        title: "Telegram bot",
+        description: "The bot that sends messages to your users.",
+      },
+    ],
+  },
+).schema;
 
 type TelegramConfig = z.infer<typeof telegramConfigSchemaV1>;
 
 /**
  * User configuration for Telegram - users provide their own chat ID.
  */
-const telegramUserConfigSchema = z.object({
-  chatId: z.string().min(1).max(128).describe("Your Telegram chat ID"),
-});
+const telegramUserConfigSchema = defineForm(
+  z.object({
+    chatId: field.ui(z.string().min(1).max(128), {
+      label: "Chat ID",
+      description: "Your Telegram chat ID",
+      help: {
+        summary: "Start a chat with the Checkstack bot, then message @userinfobot to see your numeric ID.",
+      },
+      placeholder: "123456789",
+      section: "chat",
+    }),
+  }),
+  {
+    sections: [
+      {
+        id: "chat",
+        title: "Your Telegram chat",
+        description: "The chat that receives your notifications.",
+      },
+    ],
+  },
+).schema;
 
 type TelegramUserConfig = z.infer<typeof telegramUserConfigSchema>;
 
@@ -127,6 +173,22 @@ export interface TelegramBotLike {
       options: { reply_markup: { inline_keyboard: never[] } },
     ) => Promise<unknown>;
   };
+}
+
+/** grammY's `GrammyError` payload for a flood-control rejection. */
+const floodControlErrorSchema = z.object({
+  error_code: z.literal(429),
+  parameters: z.object({ retry_after: z.number().optional() }).optional(),
+});
+
+/**
+ * The wait Telegram asked for (`parameters.retry_after`, seconds) when `error`
+ * is an HTTP 429 flood-control rejection; undefined for any other error.
+ */
+export function telegramRetryAfterMs({ error }: { error: unknown }): number | undefined {
+  const parsed = floodControlErrorSchema.safeParse(error);
+  if (!parsed.success) return undefined;
+  return parseRetryAfter({ body: { parameters: parsed.data.parameters }, nowMs: Date.now() });
 }
 
 /** Telegram's wording when the message to reply to was deleted. */
@@ -232,9 +294,25 @@ function createTelegramStrategy({
     team: {
       address: new Versioned({
         version: 1,
-        schema: z.object({
-          chatId: z.string().min(1).max(128).describe("Chat ID of the team's Telegram group"),
-        }),
+        schema: defineForm(
+          z.object({
+            chatId: field.ui(z.string().min(1).max(128), {
+              label: "Chat ID",
+              description: "Chat ID of the team's Telegram group",
+              placeholder: "-1001234567890",
+              section: "chat",
+            }),
+          }),
+          {
+            sections: [
+              {
+                id: "chat",
+                title: "Team Telegram group",
+                description: "The group the bot posts the team's alerts to.",
+              },
+            ],
+          },
+        ).schema,
       }),
       describe: ({ address }) => `Telegram chat ${address.chatId}`,
       toRecipient: ({ address }) => ({ contact: address.chatId, userConfig: address }),
@@ -275,6 +353,7 @@ function createTelegramStrategy({
         return {
           success: false,
           error: `Failed to send Telegram message: ${message}`,
+          retryAfterMs: telegramRetryAfterMs({ error }),
         };
       }
     },
@@ -305,6 +384,7 @@ function createTelegramStrategy({
         return {
           success: false,
           error: `Failed to send Telegram digest: ${message}`,
+          retryAfterMs: telegramRetryAfterMs({ error }),
         };
       }
     },

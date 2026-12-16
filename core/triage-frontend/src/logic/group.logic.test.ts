@@ -27,6 +27,7 @@ const issue = (overrides: Partial<TriageIssue> = {}): TriageIssue => ({
   id: "healthcheck:s1:c1",
   systemId: "s1",
   environmentId: null,
+  problemHref: null,
   source: "healthcheck",
   kind: "check",
   kindLabel: "Check",
@@ -48,6 +49,7 @@ const group = (overrides: Partial<TriageGroup> = {}): TriageGroup => ({
   systemName: "checkout-api",
   systemHref: "/catalog/system/s1",
   ownerTeam: { id: "t1", name: "Payments" },
+  ownerSource: null,
   status: "down",
   worstSeverity: "critical",
   since: minutesAgo(34),
@@ -69,6 +71,11 @@ describe("time text", () => {
     expect(ageText({ since: minutesAgo(180), now })).toBe("3h");
     expect(ageText({ since: minutesAgo(3 * 24 * 60), now })).toBe("3d");
   });
+
+  it("a start 90 seconds ago reads minutes, never hours", () => {
+    expect(ageText({ since: minutesAgo(1.5), now })).toBe("1m");
+    expect(ageText({ since: minutesAgo(2), now })).toBe("2m");
+  });
 });
 
 describe("group header", () => {
@@ -76,7 +83,7 @@ describe("group header", () => {
     expect(groupStateWord({ group: group() })).toBe("Down");
     expect(
       groupStateWord({ group: group({ status: null, worstSeverity: "warn" }) }),
-    ).toBe("Warning");
+    ).toBe("Degraded");
   });
 
   it("says who acknowledged and when", () => {

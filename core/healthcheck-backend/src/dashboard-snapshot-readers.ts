@@ -1,6 +1,6 @@
-import type { DashboardSnapshotReader } from "@checkstack/dashboards-backend";
+import type { DashboardSnapshotReader } from "@checkstack/dashboards-backend-api";
 import type { StatusKind } from "@checkstack/common";
-import type { TriageCreatorIssueReader } from "@checkstack/triage-backend";
+import type { TriageCreatorIssueReader } from "@checkstack/triage-common";
 import { verdictReason, verdictsFromGroups } from "@checkstack/triage-common";
 import {
   HealthCheckApi,

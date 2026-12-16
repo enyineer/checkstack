@@ -239,7 +239,7 @@ export interface CheckstackClient {
      */
     searchEndpoints: InferClient<typeof ApiDocsApi>["searchEndpoints"];
   };
-  auth: Omit<InferClient<typeof AuthApi>, "addTeamManager" | "addUserToTeam" | "authorizeCreate" | "bindLinkIntent" | "canCreate" | "canManageObjectAccess" | "check" | "checkLoginThrottle" | "completeOnboarding" | "confirmLinkCode" | "consumeOneTimeId" | "createApplication" | "createCredentialUser" | "createCustomRole" | "createLinkIntent" | "createPersonalAccessToken" | "createSession" | "createTeam" | "decideAccountLinkRequests" | "deleteApplication" | "deleteOAuthClient" | "deleteObjectRelations" | "deleteRole" | "deleteTeam" | "deleteUser" | "enrichApplicationPrincipal" | "enrichUserPrincipal" | "explainAccess" | "filterTeamReadable" | "filterTeamsVouchedByManagers" | "filterUsersByAccessRule" | "findUserByEmail" | "getAccessRules" | "getAnonymousAccessRules" | "getApplications" | "getBindableApplications" | "getCapabilities" | "getCurrentUserProfile" | "getEnabledStrategies" | "getIdentityAuditLog" | "getMcpConnectionInfo" | "getMcpOAuthSettings" | "getMcpWriteToolsPolicy" | "getMyAccessRules" | "getMyLinkRequest" | "getMyManagingTeams" | "getMyTeams" | "getObjectOwners" | "getOnboardingStatus" | "getOwnStrategyConfig" | "getPendingLinkByCode" | "getRegistrationSettings" | "getRegistrationStatus" | "getReplacedRoles" | "getResourceKinds" | "getRoles" | "getStrategies" | "getTeam" | "getTeamCoverage" | "getTeams" | "getUserById" | "getUsers" | "hasAnyTypeGrant" | "hasCreateCapability" | "isManagerOfTeam" | "isTeamManager" | "listAccessibleObjectIds" | "listAccountLinkRequests" | "listMyAccessibleResources" | "listMySessions" | "listMySignInMethods" | "listOAuthClients" | "listObjectRelations" | "listObjectRelationsBulk" | "listObjectsForTeams" | "listPersonalAccessTokens" | "listPrivateObjectIds" | "listSubjectRelations" | "listTeamCreateGrants" | "listUserIdentityFacts" | "listUserSessions" | "listUsersWithAccessRule" | "markEmailVerified" | "myAccessibleTypes" | "myManageableTypes" | "pickResources" | "previewRoleChange" | "recordIdentityAuditEvent" | "recordLoginFailure" | "regenerateApplicationSecret" | "reloadAuth" | "removeRelation" | "removeTeamManager" | "removeUserFromTeam" | "reportLinkRequestNotMe" | "resolveReadScope" | "resolveResourceNames" | "revokeAllMyOtherSessions" | "revokeAllUserSessions" | "revokeMySession" | "revokePersonalAccessToken" | "revokeUserSession" | "searchResources" | "searchShareableResources" | "searchUsers" | "sendLinkCode" | "setCreateGrant" | "setMcpOAuthSettings" | "setObjectPublic" | "setOwner" | "setRegistrationStatus" | "updateApplication" | "updateCurrentUser" | "updateCustomRole" | "updateStrategy" | "updateTeam" | "updateUserRoles" | "upsertExternalUser" | "validateResetToken" | "writeRelation"> & {
+  auth: Omit<InferClient<typeof AuthApi>, "addTeamManager" | "addUserToTeam" | "authorizeCreate" | "bindLinkIntent" | "canCreate" | "canManageObjectAccess" | "check" | "checkLoginThrottle" | "completeOnboarding" | "confirmLinkCode" | "consumeOneTimeId" | "createApplication" | "createCredentialUser" | "createCustomRole" | "createLinkIntent" | "createPersonalAccessToken" | "createSession" | "createTeam" | "decideAccountLinkRequests" | "deleteApplication" | "deleteOAuthClient" | "deleteObjectRelations" | "deleteRole" | "deleteTeam" | "deleteUser" | "enrichApplicationPrincipal" | "enrichUserPrincipal" | "explainAccess" | "filterTeamReadable" | "filterTeamsVouchedByManagers" | "filterUsersByAccessRule" | "findUserByEmail" | "getAccessRules" | "getAnonymousAccessRules" | "getApplications" | "getBindableApplications" | "getCapabilities" | "getCurrentUserProfile" | "getEnabledStrategies" | "getIdentityAuditLog" | "getMcpConnectionInfo" | "getMcpOAuthSettings" | "getMcpWriteToolsPolicy" | "getMyAccessRules" | "getMyLinkRequest" | "getMyManagingTeams" | "getMyTeams" | "getObjectOwners" | "getOnboardingStatus" | "getOwnStrategyConfig" | "getPendingLinkByCode" | "getRegistrationSettings" | "getRegistrationStatus" | "getReplacedRoles" | "getResourceKinds" | "getRoles" | "getStrategies" | "getTeam" | "getTeamCoverage" | "getTeams" | "getUserById" | "getUsers" | "hasAnyTypeGrant" | "hasCreateCapability" | "isManagerOfTeam" | "isTeamManager" | "listAccessibleObjectIds" | "listAccountLinkRequests" | "listMyAccessibleResources" | "listMySessions" | "listMySignInMethods" | "listOAuthClients" | "listObjectRelations" | "listObjectRelationsBulk" | "listObjectsForTeams" | "listPersonalAccessTokens" | "listPrivateObjectIds" | "listSubjectRelations" | "listTeamCreateGrants" | "listUserIdentityFacts" | "listUserSessions" | "listUsersWithAccessRule" | "markEmailVerified" | "myAccessibleTypes" | "myManageableTypes" | "pickResources" | "previewRoleChange" | "recordIdentityAuditEvent" | "recordLoginFailure" | "regenerateApplicationSecret" | "reloadAuth" | "removeRelation" | "removeTeamManager" | "removeUserFromTeam" | "reportLinkRequestNotMe" | "resolveReadScope" | "resolveResourceNames" | "revokeAllMyOtherSessions" | "revokeAllUserSessions" | "revokeMySession" | "revokePersonalAccessToken" | "revokeUserSession" | "searchResources" | "searchShareableResources" | "searchUsers" | "sendLinkCode" | "setCreateGrant" | "setMcpOAuthSettings" | "setObjectPublic" | "setOwner" | "setRegistrationStatus" | "testStrategy" | "updateApplication" | "updateCurrentUser" | "updateCustomRole" | "updateStrategy" | "updateTeam" | "updateUserRoles" | "upsertExternalUser" | "validateResetToken" | "writeRelation"> & {
     /**
      * Make a user a manager of a team.
      * Side effects: Adds the user as a team manager, who can then manage the team's membership.
@@ -724,6 +724,10 @@ export interface CheckstackClient {
      * Side effects: Writes data.
      */
     setRegistrationStatus: InferClient<typeof AuthApi>["setRegistrationStatus"];
+    /**
+     * Test a sign-in strategy configuration without saving it.
+     */
+    testStrategy: InferClient<typeof AuthApi>["testStrategy"];
     /**
      * Rename an application or replace its roles.
      * Side effects: Updates the fields you send; when `roles` is sent, the application's role list is replaced.
@@ -2090,7 +2094,7 @@ export interface CheckstackClient {
      */
     unstar: InferClient<typeof NavigationApi>["unstar"];
   };
-  notification: Omit<InferClient<typeof NotificationApi>, "claimChatLink" | "confirmChannelIdentityCode" | "confirmChatLink" | "confirmTeamChannel" | "createTeamChannel" | "deleteNotification" | "deleteNotificationThread" | "deleteTeamChannel" | "disconnectChannelIdentity" | "getChannelIdentityAdmin" | "getChatLinkRequest" | "getDeliveryAttempts" | "getDeliveryOAuthUrl" | "getDeliveryStrategies" | "getFollowStates" | "getMyChannelIdentities" | "getMyDeliverySchedule" | "getNotificationThreads" | "getNotifications" | "getRetentionSettings" | "getTeamChannelAccess" | "getTeamFollowStates" | "getUnreadCount" | "getUserDeliveryChannels" | "inviteToChannel" | "listAlertTypes" | "listChannelIdentities" | "listMyChatAccounts" | "listMyFollows" | "listNotificationResources" | "listNotificationTargets" | "listTeamChannelStrategies" | "listTeamChannels" | "listTeamFollows" | "markAsRead" | "notifyFollowers" | "registerAlertType" | "registerNotificationTarget" | "removeNotificationResource" | "respondToChannelIdentitySuggestion" | "searchTeamDestinations" | "sendRawEmail" | "sendTeamChannelCode" | "sendTestNotification" | "sendTransactional" | "setFollow" | "setMyDeliverySchedule" | "setNotificationResourceParents" | "setRetentionSettings" | "setTeamFollow" | "setUserDeliveryPreference" | "startChannelIdentityCode" | "startChannelIdentitySignIn" | "startChannelIdentitySignInTest" | "syncChannelDirectory" | "unfollow" | "unfollowTeam" | "unlinkDeliveryChannel" | "unlinkMyChatAccount" | "updateChannelIdentitySettings" | "updateDeliveryStrategy" | "updateTeamChannel" | "upsertNotificationResource" | "upsertNotificationResources" | "vouchChannelIdentity"> & {
+  notification: Omit<InferClient<typeof NotificationApi>, "claimChatLink" | "confirmChannelIdentityCode" | "confirmChatLink" | "confirmTeamChannel" | "createTeamChannel" | "deleteNotification" | "deleteNotificationThread" | "deleteTeamChannel" | "disconnectChannelIdentity" | "getChannelIdentityAdmin" | "getChatLinkRequest" | "getDeliveryAttempts" | "getDeliveryOAuthUrl" | "getDeliveryStrategies" | "getFollowStates" | "getMyChannelIdentities" | "getMyDeliverySchedule" | "getNotificationThreads" | "getNotifications" | "getRetentionSettings" | "getTeamChannelAccess" | "getTeamFollowStates" | "getUnreadCount" | "getUserDeliveryChannels" | "inviteToChannel" | "listAlertTypes" | "listChannelIdentities" | "listMyChatAccounts" | "listMyFollows" | "listNotificationResources" | "listNotificationTargets" | "listTeamChannelStrategies" | "listTeamChannels" | "listTeamFollows" | "markAsRead" | "notifyFollowers" | "registerAlertType" | "registerNotificationTarget" | "removeNotificationResource" | "respondToChannelIdentitySuggestion" | "searchTeamDestinations" | "sendRawEmail" | "sendTeamChannelCode" | "sendTestNotification" | "sendTransactional" | "setFollow" | "setMyDeliverySchedule" | "setNotificationResourceParents" | "setRetentionSettings" | "setTeamFollow" | "setUserDeliveryPreference" | "startChannelIdentityCode" | "startChannelIdentitySignIn" | "startChannelIdentitySignInTest" | "syncChannelDirectory" | "testDeliveryStrategy" | "unfollow" | "unfollowTeam" | "unlinkDeliveryChannel" | "unlinkMyChatAccount" | "updateChannelIdentitySettings" | "updateDeliveryStrategy" | "updateTeamChannel" | "upsertNotificationResource" | "upsertNotificationResources" | "vouchChannelIdentity"> & {
     /**
      * Claim the chat account of a team channel click for the signed-in user.
      * Side effects: Records the claim for 15 minutes; a later claim on the same chat account replaces it.
@@ -2343,6 +2347,11 @@ export interface CheckstackClient {
      */
     syncChannelDirectory: InferClient<typeof NotificationApi>["syncChannelDirectory"];
     /**
+     * Send a test message to the caller through a delivery strategy, using a draft configuration.
+     * Side effects: Delivers a sample notification to the caller's own address on the channel. Nothing is saved.
+     */
+    testDeliveryStrategy: InferClient<typeof NotificationApi>["testDeliveryStrategy"];
+    /**
      * Remove the caller's follow or mute on a resource.
      * Side effects: Deletes the setting; coverage from parents applies again.
      */
@@ -2436,7 +2445,7 @@ export interface CheckstackClient {
      */
     uninstall: InferClient<typeof PluginManagerApi>["uninstall"];
   };
-  problems: Omit<InferClient<typeof ProblemsApi>, "getProblem" | "getProblemCounts" | "getRetentionSettings" | "listLinkedProblems" | "listProblemKinds" | "listProblems" | "setRetentionSettings"> & {
+  problems: Omit<InferClient<typeof ProblemsApi>, "getProblem" | "getProblemCounts" | "getRetentionSettings" | "listLinkedProblems" | "listProblemKinds" | "listProblems" | "listRecurringProblems" | "setRetentionSettings"> & {
     /**
      * Get one problem with its evidence, timeline and links.
      */
@@ -2461,6 +2470,10 @@ export interface CheckstackClient {
      * List problems, newest first.
      */
     listProblems: InferClient<typeof ProblemsApi>["listProblems"];
+    /**
+     * List problems that keep coming back.
+     */
+    listRecurringProblems: InferClient<typeof ProblemsApi>["listRecurringProblems"];
     /**
      * Change how many days closed problems are kept (7 to 3650).
      * Side effects: Writes data.
@@ -3066,7 +3079,7 @@ export interface CheckstackClient {
      */
     updateStream: InferClient<typeof TracestreamApi>["updateStream"];
   };
-  triage: Omit<InferClient<typeof TriageApi>, "acknowledgeSystem" | "createWallLink" | "getHomePreferences" | "getIssueCount" | "getIssues" | "getMyTasks" | "getWall" | "getWallLinkSnapshot" | "listWallLinks" | "revokeWallLink" | "searchWallLinkSystems" | "setHomePreferences" | "snoozeSystem" | "unacknowledgeSystem" | "unsnoozeSystem"> & {
+  triage: Omit<InferClient<typeof TriageApi>, "acknowledgeSystem" | "createWallLink" | "getCoverageGapSystems" | "getCoverageGaps" | "getHomePreferences" | "getIssueCount" | "getIssues" | "getMyTasks" | "getScopeSystemIds" | "getWall" | "getWallLinkSnapshot" | "listWallLinks" | "recordHomeVisit" | "revokeWallLink" | "searchWallLinkSystems" | "setHomePreferences" | "snoozeSystem" | "unacknowledgeSystem" | "unsnoozeSystem"> & {
     /**
      * Acknowledge a system's current problems on Home so others see someone is on it.
      * Side effects: Writes data.
@@ -3078,7 +3091,15 @@ export interface CheckstackClient {
      */
     createWallLink: InferClient<typeof TriageApi>["createWallLink"];
     /**
-     * Get the current user's Home preferences: which triage scope they chose for Home (starred, teams for My teams, or all).
+     * List the systems that have a coverage gap.
+     */
+    getCoverageGapSystems: InferClient<typeof TriageApi>["getCoverageGapSystems"];
+    /**
+     * Count the coverage gaps of a Home scope.
+     */
+    getCoverageGaps: InferClient<typeof TriageApi>["getCoverageGaps"];
+    /**
+     * Get the current user's Home preferences: which triage scope they chose for Home (starred, teams for My teams, or all; null means nothing was chosen yet), which lower-band Home sections they hid, and….
      */
     getHomePreferences: InferClient<typeof TriageApi>["getHomePreferences"];
     /**
@@ -3094,6 +3115,10 @@ export interface CheckstackClient {
      */
     getMyTasks: InferClient<typeof TriageApi>["getMyTasks"];
     /**
+     * List the systems of a Home scope.
+     */
+    getScopeSystemIds: InferClient<typeof TriageApi>["getScopeSystemIds"];
+    /**
      * Build the wall screen snapshot for the signed-in viewer.
      */
     getWall: InferClient<typeof TriageApi>["getWall"];
@@ -3106,6 +3131,11 @@ export interface CheckstackClient {
      */
     listWallLinks: InferClient<typeof TriageApi>["listWallLinks"];
     /**
+     * Record that the user opened Home.
+     * Side effects: Writes data.
+     */
+    recordHomeVisit: InferClient<typeof TriageApi>["recordHomeVisit"];
+    /**
      * Revoke a wall link by id from triage.listWallLinks.
      * Side effects: Removes or irreversibly changes stored data.
      */
@@ -3115,7 +3145,7 @@ export interface CheckstackClient {
      */
     searchWallLinkSystems: InferClient<typeof TriageApi>["searchWallLinkSystems"];
     /**
-     * Change the current user's Home preferences: the triage scope (starred, teams for My teams, or all).
+     * Change the current user's Home preferences: the triage scope (starred, teams for My teams, or all) and/or the hidden lower-band sections.
      * Side effects: Writes data.
      */
     setHomePreferences: InferClient<typeof TriageApi>["setHomePreferences"];

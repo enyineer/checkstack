@@ -51,7 +51,7 @@ bun run create
 bun run create widget --kind full --location plugins --yes
 ```
 
-Flags: `--kind full|backend|frontend|common|node|react` (default `full`), `--location plugins|core` (default `plugins`), `--description <text>`, `--yes` (never prompt; a name is required).
+Flags: `--kind full|backend|frontend|common|backend-api|node|react` (default `full`), `--with-backend-api` (also scaffold `<name>-backend-api`, the contract other plugins' backends depend on), `--location plugins|core` (default `plugins`), `--description <text>`, `--yes` (never prompt; a name is required).
 
 The command:
 

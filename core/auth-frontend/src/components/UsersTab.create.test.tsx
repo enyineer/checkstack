@@ -34,6 +34,9 @@ const strategies: AuthStrategy[] = [
     enabled: true,
     configVersion: 1,
     configSchema: {},
+    userCount: 0,
+    setupUrls: [],
+    testable: false,
   },
 ];
 

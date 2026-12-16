@@ -4,7 +4,7 @@ import { resolveRoute } from "@checkstack/common";
 import type {
   SystemHubContributor,
   SystemSituationPart,
-} from "@checkstack/catalog-backend";
+} from "@checkstack/catalog-backend-api";
 import {
   SYSTEM_SITUATION_CHANGED,
   type SystemActivityItem,

@@ -203,6 +203,18 @@ const defaultResolverFactory: ResolverFactory = () => new dns.Resolver();
 // STRATEGY
 // ============================================================================
 
+/**
+ * c-ares reports both NXDOMAIN and NODATA (name exists, no record of this
+ * type) as `ENOTFOUND`/`ENODATA`. Those are completed lookups; everything else
+ * (`ETIMEOUT`, `ECONNREFUSED`, `ESERVFAIL`, ...) means no usable answer.
+ */
+export function isNoRecordsAnswer(error: unknown): boolean {
+  if (typeof error !== "object" || error === null || !("code" in error)) {
+    return false;
+  }
+  return error.code === "ENOTFOUND" || error.code === "ENODATA";
+}
+
 export class DnsHealthCheckStrategy extends HealthCheckStrategyBase<
   DnsConfig,
   DnsTransportClient,
@@ -333,6 +345,12 @@ export class DnsHealthCheckStrategy extends HealthCheckStrategyBase<
           // A failed lookup still took time; record it so a slow-then-failing
           // resolver still surfaces a DNS phase.
           timings.dnsMs = Math.max(0, Math.round(performance.now() - start));
+          // NXDOMAIN / NODATA is an ANSWER from the name server ("no such
+          // record"), so the probe completed: expose it as an empty result the
+          // user asserts on (recordCount equals 0), never as a transport error.
+          if (isNoRecordsAnswer(error)) {
+            return { values: [] };
+          }
           return {
             values: [],
             error: extractErrorMessage(error),

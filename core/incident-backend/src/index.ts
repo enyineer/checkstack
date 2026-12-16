@@ -55,7 +55,7 @@ import { AuthApi } from "@checkstack/auth-common";
 import {
   CATALOG_SYSTEM_ENTITY_KIND,
   systemHubExtensionPoint,
-} from "@checkstack/catalog-backend";
+} from "@checkstack/catalog-backend-api";
 import { createIncidentHubContributor } from "./system-hub";
 import {
   incidentEntity as incidentEntityType,

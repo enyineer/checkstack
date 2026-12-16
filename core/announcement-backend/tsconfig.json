@@ -23,7 +23,7 @@
       "path": "../common"
     },
     {
-      "path": "../dashboards-backend"
+      "path": "../dashboards-backend-api"
     },
     {
       "path": "../dashboards-common"

@@ -879,6 +879,52 @@ export const notificationContract = {
     )
     .output(z.void()),
 
+  // Test a DRAFT delivery strategy config by delivering to the caller
+  testDeliveryStrategy: proc({
+    docs: {
+      summary: "Send a test message to the caller through a delivery strategy, using a draft configuration",
+      sideEffects: [
+        "Delivers a sample notification to the caller's own address on the channel. Nothing is saved.",
+      ],
+      notes: [
+        "A blank secret in `config` keeps its stored value. Failures are returned as `ok: false` with a message, never thrown.",
+      ],
+      idempotent: false,
+    },
+    ai: {
+      effect: "mutate",
+      description:
+        "Check a delivery strategy's settings before saving them: validates the draft config and sends a test message to the current user's own address on that channel. Find strategy ids with {{tool:notification.getDeliveryStrategies}}. Omit config to test the saved settings.",
+    },
+    userType: "user",
+    access: [notificationAccess.admin],
+  })
+    .route({ method: "POST" })
+    .input(
+      z.object({
+        strategyId: ResourceIdSchema.describe(
+          "Qualified strategy id, from notification.getDeliveryStrategies.",
+        ),
+        config: registryConfig({
+          registry: notificationStrategyRegistry,
+          typeField: "strategyId",
+          secretsKept: true,
+        })
+          .optional()
+          .describe(
+            "Draft strategy configuration to test. Omit to test the saved one.",
+          ),
+      }),
+    )
+    .output(
+      z.object({
+        ok: z.boolean(),
+        message: z.string(),
+        details: z.string().optional(),
+        durationMs: z.number().nonnegative().optional(),
+      }),
+    ),
+
   // ==========================================================================
   // USER DELIVERY PREFERENCE ENDPOINTS (userType: "user")
   // ==========================================================================

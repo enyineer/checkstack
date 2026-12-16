@@ -13,7 +13,8 @@ export type DoctorCheck =
   | "manage-capabilities"
   | "settings"
   | "capabilities"
-  | "config-bounds";
+  | "config-bounds"
+  | "dependency-direction";
 
 export interface DoctorFinding {
   check: DoctorCheck;
@@ -26,7 +27,7 @@ export interface DoctorPackage {
   name: string;
   dir: string;
   /** The part of the plugin this target audits. */
-  type: "common" | "backend" | "frontend";
+  type: "common" | "backend-api" | "backend" | "frontend";
   /**
    * Set when the package is a single-package plugin: its three parts are three
    * targets of one directory, each with its own source directory and entry.
@@ -60,6 +61,8 @@ export const DOCTOR_CHECK_DESCRIPTIONS: Record<DoctorCheck, string> = {
   settings: "settings sections are gated on a change-level rule",
   capabilities: "the capability registry is consistent",
   "config-bounds": "strategy, collector and action configs are described and bounded",
+  "dependency-direction":
+    "a *-backend-api contract package depends on no *-backend, and a backend or frontend depends on no other plugin's backend or frontend",
 };
 
 /** One label per npm package: a single-package plugin is one package of three parts. */

@@ -2,11 +2,11 @@ import { notificationFollowExtensionPoint } from "@checkstack/notification-backe
 import { setLinksChangedHook } from "./links-changed";
 import { problemsExtensionPoint } from "@checkstack/problems-backend";
 import { healthCheckProblem } from "@checkstack/healthcheck-common";
-import { setHealthProblemHandle } from "./problem-reporter";
+import { getHealthProblemHandle, setHealthProblemHandle } from "./problem-reporter";
 import { dispatchHealthProblemMessage } from "./health-problem-notification";
 import {
   dashboardBlockExtensionPoint,
-} from "@checkstack/dashboards-backend";
+} from "@checkstack/dashboards-backend-api";
 import {
   healthMetricsSnapshotReader,
   healthStatusSnapshotReader,
@@ -17,7 +17,7 @@ import {
   persistRunAndReact,
   type HealthRunReaction,
 } from "./queue-executor";
-import { healthCheckHooks } from "./hooks";
+import { healthCheckHooks } from "@checkstack/healthcheck-backend-api";
 import { reconcileHealthCheckJobs } from "./schedule-reconciler";
 import { SatelliteApi } from "@checkstack/satellite-common";
 import { createRetentionJob } from "./retention-job";
@@ -47,10 +47,12 @@ import {
 } from "@checkstack/ai-backend";
 import {
   createTriageChangeNotifier,
+  homeCoverageGapExtensionPoint,
   triageIssuesExtensionPoint,
   triageTimelineExtensionPoint,
   withTriageNotify,
 } from "@checkstack/triage-backend";
+import { createNoChecksCoverageGap } from "./coverage-gap";
 import { createHeartbeatTimelineProvider } from "./triage/timeline";
 import {
   buildHealthcheckAiTools,
@@ -113,7 +115,7 @@ import {
 import {
   CATALOG_SYSTEM_ENTITY_KIND,
   systemHubExtensionPoint,
-} from "@checkstack/catalog-backend";
+} from "@checkstack/catalog-backend-api";
 import { createHealthcheckHubContributor } from "./system-hub/contributor";
 import {
   satelliteHooks,
@@ -515,11 +517,18 @@ export default createBackendPlugin({
           createHeartbeatTimelineProvider({ reader: heartbeatReader }),
         );
 
+        // Home's "without checks" coverage gap.
+        env
+          .getExtensionPoint(homeCoverageGapExtensionPoint)
+          .registerCoverageGap(createNoChecksCoverageGap({ db: typedDb }));
+
         env.getExtensionPoint(triageIssuesExtensionPoint).register(
           createHealthcheckTriageSource({
             candidateSource: service,
             cache,
             sinceReader: createFailingSinceReader({ db: typedDb }),
+            // Bound in `init` below, after this source registers.
+            problems: () => getHealthProblemHandle(),
             notifier: triageNotifier,
           }),
         );
@@ -898,9 +907,6 @@ export default createBackendPlugin({
   },
 });
 
-// Re-export hooks for other plugins to use
-export { healthCheckHooks } from "./hooks";
-
 // Re-export the config-secrets channel so satellite-backend can resolve a
 // satellite's assignment config secrets just-in-time (the same walk +
 // marker/reference semantics the core executor uses).
@@ -909,12 +915,4 @@ export {
   type HealthCheckSecretsDeps,
 } from "./config-secrets";
 
-// Re-export the reactive `health` entity surface so cross-plugin consumers
-// (slo, dependency) can subscribe via onEntityChanged + classify changes
-// without duplicating the kind id / transition predicate (§10.3).
-export {
-  HEALTH_ENTITY_KIND,
-  classifyHealthChange,
-  type HealthChangeClassification,
-  type HealthEntityState,
-} from "./health-entity";
+export { type HealthEntityState } from "./health-entity";

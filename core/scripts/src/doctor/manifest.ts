@@ -25,8 +25,12 @@ export interface ManifestFinding {
 }
 
 /** The source file a package of the three-package form loads as its entry point. */
-export const ENTRY_POINT_BY_TYPE: Record<PluginPart, string> = {
+export const ENTRY_POINT_BY_TYPE: Record<
+  PluginPart | "backend-api",
+  string
+> = {
   common: "src/index.ts",
+  "backend-api": "src/index.ts",
   backend: "src/index.ts",
   frontend: "src/index.tsx",
 };

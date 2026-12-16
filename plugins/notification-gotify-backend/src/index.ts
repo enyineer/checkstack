@@ -1,3 +1,4 @@
+import { defineForm, field } from "@checkstack/common";
 import { z } from "zod";
 import {
   createBackendPlugin,
@@ -28,23 +29,55 @@ import { pluginMetadata } from "./plugin-metadata";
  * Admin configuration for Gotify strategy.
  * Admins configure the Gotify server URL.
  */
-const gotifyConfigSchemaV1 = z.object({
-  serverUrl: configString({})
-    .url()
-    .max(2048)
-    .describe("Gotify server URL (e.g., https://gotify.example.com)"),
-});
+const gotifyConfigSchemaV1 = defineForm(
+  z.object({
+    serverUrl: field.ui(configString({}).url().max(2048), {
+      label: "Server URL",
+      description: "Gotify server URL (e.g., https://gotify.example.com)",
+      help: {
+        summary: "The address you open Gotify at in the browser. It must be reachable from this Checkstack instance.",
+      },
+      placeholder: "https://gotify.example.com",
+      section: "server",
+    }),
+  }),
+  {
+    sections: [
+      {
+        id: "server",
+        title: "Gotify server",
+        description: "The Gotify server that delivers push messages to your users.",
+      },
+    ],
+  },
+).schema;
 
 type GotifyConfig = z.infer<typeof gotifyConfigSchemaV1>;
 
 /**
  * User configuration for Gotify - users provide their app token.
  */
-const gotifyUserConfigSchema = z.object({
-  appToken: secret()
-    .max(512)
-    .describe("Gotify application token"),
-});
+const gotifyUserConfigSchema = defineForm(
+  z.object({
+    appToken: field.ui(secret().max(512), {
+      label: "Application token",
+      description: "Gotify application token",
+      help: {
+        summary: "In the Gotify web UI open Apps > Create Application, then copy the token shown for it.",
+      },
+      section: "account",
+    }),
+  }),
+  {
+    sections: [
+      {
+        id: "account",
+        title: "Your Gotify app",
+        description: "The Gotify application that receives your notifications.",
+      },
+    ],
+  },
+).schema;
 
 type GotifyUserConfig = z.infer<typeof gotifyUserConfigSchema>;
 
@@ -199,7 +232,7 @@ function createGotifyStrategy({
         logger,
       });
       if (!result.ok) {
-        return { success: false, error: result.error };
+        return { success: false, error: result.error, retryAfterMs: result.retryAfterMs };
       }
       const body = (await result.response.json()) as { id?: number };
       return {

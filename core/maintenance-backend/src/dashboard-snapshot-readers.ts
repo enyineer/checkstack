@@ -1,5 +1,5 @@
 import { collectAllPages } from "@checkstack/common";
-import type { DashboardWidgetSnapshotReader } from "@checkstack/dashboards-backend";
+import type { DashboardWidgetSnapshotReader } from "@checkstack/dashboards-backend-api";
 import type { TableFrame } from "@checkstack/dashboards-common";
 import { CatalogApi } from "@checkstack/catalog-common";
 import {

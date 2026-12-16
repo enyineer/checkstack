@@ -1,0 +1,41 @@
+# TEST-ONLY directory for dc=checkstack,dc=test (created by the image from LDAP_DOMAIN).
+dn: ou=people,dc=checkstack,dc=test
+objectClass: organizationalUnit
+ou: people
+
+dn: ou=groups,dc=checkstack,dc=test
+objectClass: organizationalUnit
+ou: groups
+
+dn: uid=alice,ou=people,dc=checkstack,dc=test
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+uid: alice
+cn: Alice Admin
+sn: Admin
+givenName: Alice
+mail: alice@checkstack.test
+userPassword: alice-password
+
+dn: uid=bob,ou=people,dc=checkstack,dc=test
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+uid: bob
+cn: Bob Operator
+sn: Operator
+givenName: Bob
+mail: bob@checkstack.test
+userPassword: bob-password
+
+dn: cn=admins,ou=groups,dc=checkstack,dc=test
+objectClass: groupOfNames
+cn: admins
+member: uid=alice,ou=people,dc=checkstack,dc=test
+
+dn: cn=operators,ou=groups,dc=checkstack,dc=test
+objectClass: groupOfNames
+cn: operators
+member: uid=alice,ou=people,dc=checkstack,dc=test
+member: uid=bob,ou=people,dc=checkstack,dc=test

@@ -223,6 +223,7 @@
                             "backend",
                             "frontend",
                             "common",
+                            "backend-api",
                             "plugin"
                           ],
                           "type": "string"
@@ -376,6 +377,7 @@
                     "backend",
                     "frontend",
                     "common",
+                    "backend-api",
                     "plugin"
                   ],
                   "type": "string"
@@ -949,6 +951,7 @@
                         "backend",
                         "frontend",
                         "common",
+                        "backend-api",
                         "plugin"
                       ],
                       "type": "string"
@@ -1141,6 +1144,7 @@
                       "backend",
                       "frontend",
                       "common",
+                      "backend-api",
                       "plugin"
                     ],
                     "type": "string"

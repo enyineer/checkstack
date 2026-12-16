@@ -1,6 +1,7 @@
 import { describe, it, expect } from "bun:test";
 import {
   evaluateAccess,
+  pickObjectTeams,
   relationsForTypeGrants,
   type ObjectTuple,
 } from "./relation-tuple-store";
@@ -150,5 +151,42 @@ describe("relationsForTypeGrants", () => {
     expect(
       relationsForTypeGrants({ action: "read", objectGrantsOnly: false }),
     ).toEqual(["viewer", "responder", "editor", "owner"]);
+  });
+});
+
+describe("pickObjectTeams (the team that stands for an object)", () => {
+  const row = (objectId: string, teamName: string, relation: string) => ({
+    objectId,
+    teamId: `id-${teamName}`,
+    teamName,
+    relation,
+  });
+
+  it("without the fallback only owners count", () => {
+    expect(
+      pickObjectTeams({
+        rows: [row("s1", "Payments", "owner"), row("s2", "Edge", "editor")],
+        fallbackToEditors: false,
+      }),
+    ).toEqual([
+      { objectId: "s1", teamId: "id-Payments", teamName: "Payments", relation: "owner" },
+    ]);
+  });
+
+  it("with the fallback an editor team stands in only when no team owns the object", () => {
+    const picked = pickObjectTeams({
+      rows: [
+        row("s1", "Zeta", "editor"),
+        row("s1", "Payments", "owner"),
+        row("s2", "Zeta", "editor"),
+        row("s2", "Alpha", "editor"),
+        row("s3", "Viewers", "viewer"),
+      ],
+      fallbackToEditors: true,
+    });
+    expect(picked.map((o) => [o.objectId, o.teamName, o.relation])).toEqual([
+      ["s1", "Payments", "owner"],
+      ["s2", "Alpha", "editor"],
+    ]);
   });
 });

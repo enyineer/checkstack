@@ -105,7 +105,7 @@ export const triageWallLinkProbes = pgTable(
 );
 
 /**
- * A user's Home preferences (the triage scope), one row per user so the
+ * A user's Home preferences (the triage scope, hidden Home sections and last visit), one row per user so the
  * choice follows them across browsers and devices. The column is nullable:
  * NULL means "never chosen" (Home shows its defaults), and the API reports
  * `saved: false` so a client can import a legacy localStorage choice once.
@@ -113,6 +113,13 @@ export const triageWallLinkProbes = pgTable(
 export const triageHomePreferences = pgTable("triage_home_preferences", {
   userId: text("user_id").primaryKey(),
   scope: text("scope"),
+  /** Lower-band Home sections the user hid (ids). Top-band ids are ignored on read. */
+  hiddenSections: jsonb("hidden_sections")
+    .$type<string[]>()
+    .notNull()
+    .default([]),
+  /** When the user last opened Home (stamped server side). */
+  lastVisitAt: timestamp("last_visit_at", { withTimezone: true }),
   updatedAt: timestamp("updated_at", { withTimezone: true })
     .notNull()
     .defaultNow(),

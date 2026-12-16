@@ -170,3 +170,28 @@ describe("wrapped useMutation toast option", () => {
     expect(true).toBe(true);
   });
 });
+
+describe("wrapped useMutation invalidatesPluginQueries option", () => {
+  it("invalidates the plugin's queries by default", async () => {
+    const { wrapper, invalidated } = harness();
+    const doIt = makeMutationHook({ run: async () => ({ done: true }) });
+    const { result } = renderHook(() => doIt.useMutation(), { wrapper });
+    await act(async () => {
+      await result.current.mutateAsync({ id: "1" });
+    });
+    expect(invalidated).toEqual([{ queryKey: [["demo"]] }]);
+  });
+
+  it("skips the plugin invalidation when set to false", async () => {
+    const { wrapper, invalidated } = harness();
+    const doIt = makeMutationHook({ run: async () => ({ done: true }) });
+    const { result } = renderHook(
+      () => doIt.useMutation({ invalidatesPluginQueries: false }),
+      { wrapper },
+    );
+    await act(async () => {
+      await result.current.mutateAsync({ id: "1" });
+    });
+    expect(invalidated).toEqual([]);
+  });
+});

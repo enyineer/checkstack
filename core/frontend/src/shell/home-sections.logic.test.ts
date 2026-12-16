@@ -1,7 +1,13 @@
 import { describe, expect, it } from "bun:test";
 import type { GatePrincipal } from "@checkstack/common";
 import { triageAccess, triageContract } from "@checkstack/triage-common";
-import { homeHeaderOwner, homeSections } from "./home-sections.logic";
+import {
+  homeBands,
+  homeHeaderOwner,
+  homeSections,
+  isSectionCollapsed,
+  toggleHiddenSection,
+} from "./home-sections.logic";
 
 const principal = (overrides: Partial<GatePrincipal> = {}): GatePrincipal => ({
   isAuthenticated: true,
@@ -72,6 +78,9 @@ describe("homeSections", () => {
         extensionId: "dashboards.home",
         gate: undefined,
         pageTitle: false,
+        band: "top",
+        title: "pinned-dashboards",
+        hideable: false,
       },
     ]);
   });
@@ -113,5 +122,109 @@ describe("homeHeaderOwner", () => {
       }),
     ).toBe("shell");
     expect(homeHeaderOwner({ sections: [] })).toBe("shell");
+  });
+});
+
+describe("homeBands", () => {
+  const sections = homeSections({
+    sections: [
+      { extensionId: "t", id: "triage", order: 0, pageTitle: true, band: "lower" },
+      { extensionId: "i", id: "incidents", order: 5 },
+      { extensionId: "r", id: "reliability", order: 220, band: "lower", title: "Reliability" },
+      { extensionId: "a", id: "announcements", order: 500, band: "lower", hideable: false },
+      { extensionId: "d", id: "pinned-dashboards", order: 100, band: "lower" },
+    ],
+    principal: principal(),
+  });
+
+  it("defaults to the top band; a title section is always top and never hideable", () => {
+    const { top } = homeBands({ sections, hiddenSections: [] });
+    expect(top.map((section) => section.id)).toEqual(["triage", "incidents"]);
+    expect(top.every((section) => !section.hideable)).toBe(true);
+  });
+
+  it("orders the lower band by order and keeps declared titles", () => {
+    const { lower } = homeBands({ sections, hiddenSections: [] });
+    expect(lower.map((section) => section.id)).toEqual([
+      "pinned-dashboards",
+      "reliability",
+      "announcements",
+    ]);
+    expect(lower.find((section) => section.id === "reliability")?.title).toBe("Reliability");
+  });
+
+  it("leaves out hidden hideable sections, keeps them in the Customize list", () => {
+    const { lower, customizable } = homeBands({
+      sections,
+      hiddenSections: ["reliability"],
+    });
+    expect(lower.map((section) => section.id)).toEqual(["pinned-dashboards", "announcements"]);
+    expect(customizable.map((section) => section.id)).toEqual([
+      "pinned-dashboards",
+      "reliability",
+    ]);
+  });
+
+  it("ignores hidden ids that name top-band or non-hideable sections", () => {
+    const { top, lower } = homeBands({
+      sections,
+      hiddenSections: ["triage", "incidents", "announcements", "nope"],
+    });
+    expect(top.map((section) => section.id)).toEqual(["triage", "incidents"]);
+    expect(lower.map((section) => section.id)).toContain("announcements");
+  });
+
+  it("never lists the top band in the Customize menu", () => {
+    const { customizable } = homeBands({ sections, hiddenSections: [] });
+    expect(customizable.map((section) => section.id)).not.toContain("triage");
+    expect(customizable.map((section) => section.id)).not.toContain("incidents");
+  });
+});
+
+describe("isSectionCollapsed", () => {
+  const none = new Set<string>();
+  it("never collapses the top band", () => {
+    expect(
+      isSectionCollapsed({
+        band: "top",
+        attention: { red: true, loaded: true },
+        expandedIds: none,
+        id: "x",
+      }),
+    ).toBe(false);
+  });
+  it("collapses the lower band while red, until the user expands it", () => {
+    const red = { red: true, loaded: true };
+    expect(isSectionCollapsed({ band: "lower", attention: red, expandedIds: none, id: "x" })).toBe(true);
+    expect(
+      isSectionCollapsed({ band: "lower", attention: red, expandedIds: new Set(["x"]), id: "x" }),
+    ).toBe(false);
+    expect(
+      isSectionCollapsed({ band: "lower", attention: red, expandedIds: new Set(["x"]), id: "y" }),
+    ).toBe(true);
+  });
+  it("stays expanded when nothing is red or the answer is unknown", () => {
+    expect(
+      isSectionCollapsed({ band: "lower", attention: { red: false, loaded: true }, expandedIds: none, id: "x" }),
+    ).toBe(false);
+    expect(
+      isSectionCollapsed({ band: "lower", attention: { red: true, loaded: false }, expandedIds: none, id: "x" }),
+    ).toBe(false);
+  });
+});
+
+describe("toggleHiddenSection", () => {
+  const customizable = [{ id: "reliability" }, { id: "announcements" }];
+  it("hides a visible section and shows a hidden one", () => {
+    expect(toggleHiddenSection({ hiddenSections: [], id: "reliability", customizable })).toEqual(["reliability"]);
+    expect(
+      toggleHiddenSection({ hiddenSections: ["reliability"], id: "reliability", customizable }),
+    ).toEqual([]);
+  });
+  it("keeps stored ids it does not know and refuses a non-customizable id", () => {
+    expect(
+      toggleHiddenSection({ hiddenSections: ["gone"], id: "announcements", customizable }),
+    ).toEqual(["gone", "announcements"]);
+    expect(toggleHiddenSection({ hiddenSections: ["gone"], id: "triage", customizable })).toEqual(["gone"]);
   });
 });

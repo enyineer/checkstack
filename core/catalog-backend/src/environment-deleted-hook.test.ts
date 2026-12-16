@@ -3,7 +3,7 @@ import { call } from "@orpc/server";
 import { type Logger } from "@checkstack/backend-api";
 import { createMockRpcContext, createMockLogger, createMockSignalService, withTransactionMock } from "@checkstack/test-utils-backend";
 import { createCatalogRouter } from "./router";
-import { catalogHooks } from "./hooks";
+import { catalogHooks } from "@checkstack/catalog-backend-api";
 import type { CatalogCache } from "./cache";
 
 const admin = {

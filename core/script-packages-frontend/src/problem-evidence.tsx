@@ -1,12 +1,12 @@
 import { defineProblemEvidenceRenderer } from "@checkstack/problems-common";
-import { EvidenceFacts } from "@checkstack/problems-frontend";
+import { FactList } from "@checkstack/ui";
 import { scriptPackageVulnerabilityProblem } from "@checkstack/script-packages-common";
 
 /** "Script package vulnerability" evidence: the package and its advisory. */
 export const scriptPackageVulnerabilityEvidence = defineProblemEvidenceRenderer(
   scriptPackageVulnerabilityProblem,
   ({ evidence }) => (
-    <EvidenceFacts
+    <FactList
       facts={[
         {
           label: "Package",

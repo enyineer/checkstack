@@ -201,6 +201,32 @@ describe.skipIf(!isIntegrationEnabled())("problems engine (Postgres)", () => {
     expect(detail.evidenceAtClose).toEqual({ failingChecks: [] });
   });
 
+  it("findActiveMany answers each key in order from ONE query: the open problem, or null once closed", async () => {
+    const now = { value: new Date("2026-06-01T00:00:00Z") };
+    const env = setup({ now });
+    const other = { systemId: "sys-2", environmentId: null };
+    const opened = await env.health.report({
+      key: systemKey,
+      condition: "bad",
+      severity: "error",
+      title: "Checkout failing",
+      evidence: { failingChecks: ["http"] },
+      observedAt: now.value,
+    });
+    const found = await env.health.findActiveMany([other, systemKey, systemKey]);
+    expect(found.map((problem) => problem?.id ?? null)).toEqual([null, opened.problemId, opened.problemId]);
+    await env.health.report({
+      key: systemKey,
+      condition: "clear",
+      severity: "error",
+      title: "Checkout failing",
+      evidence: { failingChecks: [] },
+      observedAt: now.value,
+    });
+    await env.advance(10 * MIN);
+    expect(await env.health.findActiveMany([systemKey])).toEqual([null]);
+  });
+
   it("GUARD: a flapping source sends opened, recovered, flapping while flapping and one final recovered", async () => {
     const now = { value: new Date("2026-06-01T00:00:00Z") };
     const env = setup({ now });

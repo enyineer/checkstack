@@ -38,7 +38,7 @@ import {
 } from "@checkstack/common";
 import type { ChartField } from "./schema-parser";
 import { extractChartFields } from "./schema-parser";
-import { useStrategySchemas } from "./useStrategySchemas";
+import { useStrategySchemas } from "@checkstack/healthcheck-common";
 import type { HealthCheckDiagramSlotContext } from "../slots";
 import {
   buildAssertionTileModels,

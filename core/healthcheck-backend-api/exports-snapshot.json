@@ -1,0 +1,17 @@
+{
+  "package": "@checkstack/healthcheck-backend-api",
+  "hasExportsMap": true,
+  "entryPoints": {
+    ".": {
+      "HEALTH_ENTITY_ID_SEPARATOR": "const",
+      "HEALTH_ENTITY_KIND": "const",
+      "HealthChangeClassification": "interface",
+      "ParsedHealthEntityId": "interface",
+      "classifyHealthChange": "function",
+      "encodeHealthEntityId": "function",
+      "healthCheckHooks": "const",
+      "parseHealthEntityId": "function"
+    }
+  },
+  "patterns": []
+}

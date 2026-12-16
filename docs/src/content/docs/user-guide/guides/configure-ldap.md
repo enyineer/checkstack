@@ -26,7 +26,9 @@ For OpenLDAP, create an entry like `cn=checkstack,ou=services,dc=example,dc=com`
 
 ## 3. Open the Checkstack auth settings
 
-Sign in to Checkstack as an administrator. Open **Settings > Organization > Sign-in > Sign-in strategies** (`/settings/sign-in/strategies`) and select the **LDAP** strategy.
+Sign in to Checkstack as an administrator. Open **Settings > Organization > Sign-in > Sign-in strategies** (`/settings/sign-in/strategies`). Each sign-in method is a row with its status and how many users signed in with it. Click **Set up** on the **LDAP** row to open its setup page (`/settings/sign-in/strategy/ldap`).
+
+The page runs top to bottom: **Before you start** (setup steps), the LDAP settings in sections, **Test**, and **Status**.
 
 ## 4. Fill in the connection settings
 
@@ -34,7 +36,6 @@ Active Directory example:
 
 | Field | Value |
 |-------|-------|
-| **Enabled** | `true` |
 | **Server URL** | `ldaps://ad.example.com:636` |
 | **Bind DN** | `CN=svc-checkstack,OU=ServiceAccounts,DC=example,DC=com` |
 | **Bind Password** | The service account password (marked secret, masked in the UI) |
@@ -101,11 +102,13 @@ In the **Group Mapping** section:
 > [!NOTE]
 > Group mapping uses **managed role sync**: roles configured in mappings are added when the user is in the group and removed when they leave. Roles assigned manually by an admin are preserved across logins. See [Authentication strategies](/checkstack/user-guide/reference/authentication-strategies/).
 
-## 6. Save and test
+## 6. Test, save and enable
 
-1. Click **Save**.
-2. Open a private browser window and visit your Checkstack instance.
-3. Sign in with an LDAP username and password.
+1. In the **Test** section, click **Run test**. Checkstack connects to the directory with the settings on the page, binds with the service account and runs the user search once. It reports how many entries matched (never their data). Nothing is saved by the test, and a bind password you left blank uses the stored one.
+2. In the **Status** section, switch on **Let people sign in with LDAP**.
+3. Click **Save**. You return to the list, where the LDAP row now reads **Enabled**.
+4. Open a private browser window and visit your Checkstack instance.
+5. Sign in with an LDAP username and password.
 
 On first login, Checkstack runs the bind, searches for the user using your filter, fetches the configured attributes, and provisions the local account.
 

@@ -28,6 +28,7 @@ import {
   healthResultSchema,
   StrategyCategory,
 } from "@checkstack/healthcheck-common";
+import { decodeHealthResponse, encodeHealthRequest } from "./health-wire";
 import {
   grpcTransportPlugin,
   type GrpcTransportClient,
@@ -211,6 +212,8 @@ const defaultGrpcClient: GrpcHealthClient = {
       // Use the standard gRPC Health Checking Protocol
       const healthCheckPath = "/grpc.health.v1.Health/Check";
 
+      // Real protobuf wire format (see health-wire.ts): a standard health
+      // server cannot parse anything else.
       const methodDefinition: grpc.MethodDefinition<
         { service: string },
         { status: number }
@@ -219,11 +222,14 @@ const defaultGrpcClient: GrpcHealthClient = {
         requestStream: false,
         responseStream: false,
         requestSerialize: (message: { service: string }) =>
-          Buffer.from(JSON.stringify(message)),
-        requestDeserialize: (data: Buffer) => JSON.parse(data.toString()),
-        responseSerialize: (message: { status: number }) =>
-          Buffer.from(JSON.stringify(message)),
-        responseDeserialize: (data: Buffer) => JSON.parse(data.toString()),
+          encodeHealthRequest(message),
+        requestDeserialize: () => {
+          throw new Error("The health client never receives requests");
+        },
+        responseSerialize: () => {
+          throw new Error("The health client never sends responses");
+        },
+        responseDeserialize: (data: Buffer) => decodeHealthResponse({ data }),
       };
 
       const deadline = new Date(Date.now() + options.timeout);
@@ -237,6 +243,13 @@ const defaultGrpcClient: GrpcHealthClient = {
         (error, response) => {
           client.close();
 
+          // The health protocol answers an unknown service with gRPC status
+          // NOT_FOUND: a completed RPC, reported as SERVICE_UNKNOWN (an
+          // assertable status), not a transport failure.
+          if (error?.code === grpc.status.NOT_FOUND) {
+            resolve({ status: "SERVICE_UNKNOWN" });
+            return;
+          }
           if (error) {
             reject(error);
             return;

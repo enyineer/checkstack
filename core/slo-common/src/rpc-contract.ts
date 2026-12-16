@@ -35,7 +35,7 @@ export const sloContract = {
       effect: "read",
       name: "slo.listObjectives",
       description:
-        "List service-level objectives with their current status and error budget, including which are breaching or at risk. Use this when asked what is breaching or what is wrong.",
+        "List service-level objectives with their current status and error budget, including which are breaching or at risk. Use this when asked what is breaching or what is wrong. Pass systemIds (ids from {{tool:catalog.listSystems}}) to list only the objectives of those systems.",
       core: true,
     },
     userType: "public",
@@ -45,16 +45,30 @@ export const sloContract = {
       summary:
         "rows are narrowed to objectives the caller can read (`slo.slo` read) on catalog systems the caller can read; team-private SLOs and systems are omitted.",
     },
-  }).output(
-    z.object({
-      objectives: z.array(
-        z.object({
-          objective: SloObjectiveSchema,
-          status: SloStatusSchema,
-        }),
-      ),
-    }),
-  ),
+  })
+    .input(
+      z
+        .object({
+          systemIds: z
+            .array(ResourceIdSchema)
+            .max(500)
+            .optional()
+            .describe(
+              "Only the objectives of these systems. Omit for every system the caller can read; an empty list matches nothing.",
+            ),
+        })
+        .optional(),
+    )
+    .output(
+      z.object({
+        objectives: z.array(
+          z.object({
+            objective: SloObjectiveSchema,
+            status: SloStatusSchema,
+          }),
+        ),
+      }),
+    ),
 
   /**
    * Get a single SLO objective with full status and attribution.

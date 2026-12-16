@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { defineForm, field } from "@checkstack/common";
 import {
   createBackendPlugin,
   configString,
@@ -46,38 +47,78 @@ import {
  * Admin configuration for Slack strategy. Everything is optional: users bring
  * their own incoming webhook, and each extra unlocks one feature.
  */
-const slackConfigSchemaV1 = z.object({
-  signingSecret: secret()
-    .max(256)
-    .optional()
-    .describe(
-      "Signing secret of your Slack app. Enables the Acknowledge button (set the app's Interactivity Request URL to <BASE_URL>/api/notification/interactions/notification-slack.slack).",
-    ),
-  botToken: secret()
-    .max(512)
-    .optional()
-    .describe(
-      "Bot token (xoxb-...) of your Slack app with chat:write. Enables threaded incident updates for users who also set a channel ID, and (with channels:read / groups:read) lets team managers pick a team channel from a list.",
-    ),
-});
+const slackConfigSchemaV1 = defineForm(
+  z.object({
+    signingSecret: field.ui(secret().max(256).optional(), {
+      label: "Signing secret",
+      description:
+        "Signing secret of your Slack app. Enables the Acknowledge button (set the app's Interactivity Request URL to <BASE_URL>/api/notification/interactions/notification-slack.slack).",
+      help: {
+        summary: "Find it in your Slack app under Basic Information > App Credentials > Signing Secret.",
+      },
+      section: "app",
+    }),
+    botToken: field.ui(secret().max(512).optional(), {
+      label: "Bot token",
+      description:
+        "Bot token (xoxb-...) of your Slack app with chat:write. Enables threaded incident updates for users who also set a channel ID, and (with channels:read / groups:read) lets team managers pick a team channel from a list.",
+      help: {
+        summary: "Find it in your Slack app under OAuth & Permissions > Bot User OAuth Token.",
+      },
+      placeholder: "xoxb-...",
+      section: "app",
+    }),
+  }),
+  {
+    sections: [
+      {
+        id: "app",
+        title: "Slack app (optional)",
+        description:
+          "Users bring their own incoming webhook, so nothing here is required. Each extra unlocks one feature.",
+      },
+    ],
+  },
+).schema;
 
 type SlackConfig = z.infer<typeof slackConfigSchemaV1>;
 
 /**
  * User configuration for Slack - users provide their webhook URL.
  */
-const slackUserConfigSchema = z.object({
-  webhookUrl: configString({})
-    .url()
-    .max(2048)
-    .describe("Slack incoming webhook URL"),
-  channelId: configString({})
-    .max(64)
-    .optional()
-    .describe(
-      "Optional channel ID (for example C0123456789) of the webhook's channel. With the bot token configured by your admin, updates of an incident are posted as replies in one thread.",
-    ),
-});
+const slackUserConfigSchema = defineForm(
+  z.object({
+    webhookUrl: field.ui(configString({}).url().max(2048), {
+      label: "Webhook URL",
+      description: "Slack incoming webhook URL",
+      help: {
+        summary:
+          "Create one in Slack under Apps > Incoming Webhooks > Add New Webhook to Workspace, then pick the channel.",
+      },
+      placeholder: "https://hooks.slack.com/services/...",
+      section: "destination",
+    }),
+    channelId: field.ui(configString({}).max(64).optional(), {
+      label: "Channel ID",
+      description:
+        "Optional channel ID (for example C0123456789) of the webhook's channel. With the bot token configured by your admin, updates of an incident are posted as replies in one thread.",
+      help: {
+        summary: "In Slack, open the channel details and copy the Channel ID at the bottom.",
+      },
+      placeholder: "C0123456789",
+      section: "destination",
+    }),
+  }),
+  {
+    sections: [
+      {
+        id: "destination",
+        title: "Where to send",
+        description: "The Slack channel that receives your notifications.",
+      },
+    ],
+  },
+).schema;
 
 type SlackUserConfig = z.infer<typeof slackUserConfigSchema>;
 
@@ -86,24 +127,37 @@ type SlackUserConfig = z.infer<typeof slackUserConfigSchema>;
  * token) just the channel, picked from the channel list. Both together thread
  * through the bot and keep the webhook for digests when the bot is removed.
  */
-const slackTeamAddressSchema = z
-  .object({
-    webhookUrl: configString({})
-      .url()
-      .max(2048)
-      .optional()
-      .describe("Slack incoming webhook URL of the team's channel. Optional when you pick a channel."),
-    channelId: configString({})
-      .max(64)
-      .optional()
-      .describe(
-        "Channel ID (for example C0123456789). With the admin's bot token this is enough on its own, and updates of an incident arrive as one thread.",
-      ),
-  })
-  .refine((address) => address.webhookUrl !== undefined || address.channelId !== undefined, {
-    message: "Enter the webhook URL or pick a channel.",
-    path: ["webhookUrl"],
-  });
+const slackTeamAddressSchema = defineForm(
+  z
+    .object({
+      webhookUrl: field.ui(configString({}).url().max(2048).optional(), {
+        label: "Webhook URL",
+        description: "Slack incoming webhook URL of the team's channel. Optional when you pick a channel.",
+        placeholder: "https://hooks.slack.com/services/...",
+        section: "channel",
+      }),
+      channelId: field.ui(configString({}).max(64).optional(), {
+        label: "Channel ID",
+        description:
+          "Channel ID (for example C0123456789). With the admin's bot token this is enough on its own, and updates of an incident arrive as one thread.",
+        placeholder: "C0123456789",
+        section: "channel",
+      }),
+    })
+    .refine((address) => address.webhookUrl !== undefined || address.channelId !== undefined, {
+      message: "Enter the webhook URL or pick a channel.",
+      path: ["webhookUrl"],
+    }),
+  {
+    sections: [
+      {
+        id: "channel",
+        title: "Team channel",
+        description: "Where the team's alerts land. A webhook, a picked channel, or both.",
+      },
+    ],
+  },
+).schema;
 
 type SlackTeamAddress = z.infer<typeof slackTeamAddressSchema>;
 
@@ -446,7 +500,7 @@ function createSlackStrategy({
     });
     return result.ok
       ? { success: true }
-      : { success: false, error: result.error };
+      : { success: false, error: result.error, retryAfterMs: result.retryAfterMs };
   };
 
   /**
@@ -501,7 +555,11 @@ function createSlackStrategy({
         return { success: true, externalId: reply.ts };
       }
       if (!SLACK_THREAD_GONE_ERRORS.has(reply.error)) {
-        return { success: false, error: `Slack rejected the message: ${reply.error}` };
+        return {
+          success: false,
+          error: `Slack rejected the message: ${reply.error}`,
+          retryAfterMs: reply.retryAfterMs,
+        };
       }
       logger.debug(`Slack thread root is gone (${reply.error}); starting a new thread`);
     }
@@ -514,7 +572,11 @@ function createSlackStrategy({
       logger,
     });
     if (!posted.ok) {
-      return { success: false, error: `Slack rejected the message: ${posted.error}` };
+      return {
+        success: false,
+        error: `Slack rejected the message: ${posted.error}`,
+        retryAfterMs: posted.retryAfterMs,
+      };
     }
     return {
       success: true,
@@ -634,7 +696,11 @@ function createSlackStrategy({
         });
         return posted.ok
           ? { success: true, externalId: posted.ts }
-          : { success: false, error: `Slack rejected the message: ${posted.error}` };
+          : {
+              success: false,
+              error: `Slack rejected the message: ${posted.error}`,
+              retryAfterMs: posted.retryAfterMs,
+            };
       }
       return {
         success: false,

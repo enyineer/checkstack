@@ -3,7 +3,7 @@ import { describe, expect, it } from "bun:test";
 import { defineHook, type Hook } from "@checkstack/backend-api";
 import { SYSTEM_SITUATION_CHANGED } from "@checkstack/catalog-common";
 import { subscribeSystemHubChangeHooks } from "./change-hooks";
-import { systemHubChangeHook } from "./extension-point";
+import { systemHubChangeHook } from "@checkstack/catalog-backend-api";
 
 describe("subscribeSystemHubChangeHooks", () => {
   it("re-emits one situation signal per named system, in work-queue mode", async () => {

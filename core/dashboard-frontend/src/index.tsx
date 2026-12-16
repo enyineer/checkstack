@@ -5,31 +5,23 @@ import {
   extensionScope,
   HomeTopSlot,
 } from "@checkstack/frontend-api";
-import {
-  CatalogApi,
-  CatalogBrowseDataBoundarySlot,
-} from "@checkstack/catalog-common";
+import { CatalogApi } from "@checkstack/catalog-common";
 import { HealthCheckApi } from "@checkstack/healthcheck-common";
-import { IncidentApi } from "@checkstack/incident-common";
-import { MaintenanceApi } from "@checkstack/maintenance-common";
 import { TriageApi } from "@checkstack/triage-common";
-import { QueueApi } from "@checkstack/queue-frontend";
 import { pluginMetadata } from "./pluginMetadata";
-import { CatalogBrowseBadgeDataFiller } from "./components/CatalogBrowseBadgeDataFiller";
 
 const ext = extensionScope(pluginMetadata);
 
 export const dashboardPlugin = createFrontendPlugin({
   metadata: pluginMetadata,
   extensions: [
-    // The queue-lag alert and the guest sign-in card sit at the top of Home
-    // (it no longer has a built-in dashboard). The welcome tip stays
-    // placeable as the "Welcome" widget; each notice has one owner so none
-    // renders twice on Home.
+    // The guest sign-in card sits at the top of Home (it no longer has a
+    // built-in dashboard). The welcome tip stays placeable as the "Welcome"
+    // widget; each notice has one owner so none renders twice on Home. Queue
+    // lag is a chip in the verdict bar (queue-frontend fills it).
     ext.slot(HomeTopSlot, {
       id: "home.notices",
-      // The queue-lag alert renders only for who may read the lag.
-      optionalReads: [QueueApi.contract.getLagStatus, ...tipReads],
+      optionalReads: [...tipReads],
       load: () =>
         import("./components/DashboardWelcomeSection").then((m) => ({
           default: m.HomeTopNotices,
@@ -42,7 +34,7 @@ export const dashboardPlugin = createFrontendPlugin({
       description: "Welcome tip for new users",
       icon: Sparkles,
       defaultSize: { w: 24, h: 6 },
-      optionalReads: [QueueApi.contract.getLagStatus, ...tipReads],
+      optionalReads: [...tipReads],
       load: () =>
         import("./components/DashboardWelcomeSection").then((m) => ({
           default: m.DashboardWelcomeSection,
@@ -79,32 +71,7 @@ export const dashboardPlugin = createFrontendPlugin({
           default: m.DashboardRecentActivitySection,
         })),
     }),
-    // Eager filler for catalog's browse-view data boundary: wraps the whole
-    // browse tree in SystemBadgeDataProvider so the per-row health / incident /
-    // maintenance badges read bulk data from context instead of fetching per row
-    // (fixes the browse N+1). Eager (not lazy) so the provider is in place before
-    // the first row renders and no badge falls back to its singular RPC.
-    ext.slot(CatalogBrowseDataBoundarySlot, {
-      id: "catalog.browse-badge-data",
-      component: CatalogBrowseBadgeDataFiller,
-      // Wraps the browse tree, so it renders for everyone; each bulk read is
-      // gated on its own and a source the caller cannot read adds no badge.
-      optionalReads: [
-        HealthCheckApi.contract.getBulkSystemHealthStatus,
-        IncidentApi.contract.getBulkIncidentsForSystems,
-        MaintenanceApi.contract.getBulkMaintenancesForSystems,
-      ],
-    }),
   ],
 });
 
 export default dashboardPlugin;
-
-// Export provider for use in other plugins
-export {
-  SystemBadgeDataProvider,
-  systemBadgeDataReads,
-  useSystemBadgeData,
-  useSystemBadgeDataOptional,
-  type SystemBadgeData,
-} from "./components/SystemBadgeDataProvider";

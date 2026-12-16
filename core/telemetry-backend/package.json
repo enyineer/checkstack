@@ -56,7 +56,6 @@
   "devDependencies": {
     "@checkstack/scripts": "workspace:*",
     "@checkstack/dev-server": "workspace:*",
-    "@checkstack/backend": "workspace:*",
     "@checkstack/tsconfig": "workspace:*",
     "@checkstack/drizzle-helper": "workspace:*",
     "@checkstack/test-utils-backend": "workspace:*",

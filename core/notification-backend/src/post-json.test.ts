@@ -66,6 +66,24 @@ describe("postJson", () => {
     }
   });
 
+  it("returns retryAfterMs on 429 from Retry-After, a vendor JSON body, or the 60s default", async () => {
+    const run = async (response: Response) => {
+      const original = globalThis.fetch;
+      globalThis.fetch = mock(async () => response) as unknown as typeof fetch;
+      try {
+        return await postJson({ url: "https://example.test/hook", body: {}, serviceName: "Test", logger: makeLogger() });
+      } finally {
+        globalThis.fetch = original;
+      }
+    };
+    expect(await run(new Response("slow", { status: 429, headers: { "Retry-After": "30" } }))).toMatchObject({ ok: false, retryAfterMs: 30_000 });
+    expect(await run(new Response(JSON.stringify({ retry_after: 1.5 }), { status: 429 }))).toMatchObject({ ok: false, retryAfterMs: 1500 });
+    expect(await run(new Response("", { status: 429 }))).toMatchObject({ ok: false, retryAfterMs: 60_000 });
+    const other = await run(new Response("", { status: 500, headers: { "Retry-After": "30" } }));
+    expect(other).toMatchObject({ ok: false });
+    expect("retryAfterMs" in other).toBe(false);
+  });
+
   it("returns ok:false when fetch rejects (network / timeout)", async () => {
     const originalFetch = globalThis.fetch;
     globalThis.fetch = mock(async () => {

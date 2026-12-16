@@ -103,9 +103,18 @@ describe("Metric anomaly problem", () => {
     await edge("confirmed");
     await edge("drift_confirmed");
     expect(sim.problems()).toHaveLength(2);
-    expect(sim.problems()[1]!.title).toBe(
-      "Trend drift on Payments API: collectors.http.request.responseTimeMs",
+    expect(sim.problems()[0]!.title).toBe("Response time above normal on Payments API");
+    expect(sim.problems()[1]!.title).toBe("Response time drifting up on Payments API");
+  });
+
+  it("speaks in the human label, never the raw field path, and keeps the stored key", async () => {
+    const { sim, edge } = harness();
+    await edge("confirmed");
+    const [problem] = sim.problems();
+    expect(problem!.summary).toBe(
+      "Response time left its normal range (observed 250 ms vs normal 100 ms).",
     );
+    expect(problem!.title).not.toContain("collectors.");
   });
 
   it("the env-less slice keeps the two-segment collapse key and no origin environment", async () => {

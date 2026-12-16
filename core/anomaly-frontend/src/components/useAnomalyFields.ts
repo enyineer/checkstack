@@ -1,7 +1,9 @@
 import { useMemo } from "react";
 import { readyData, usePluginClient } from "@checkstack/frontend-api";
-import { HealthCheckApi } from "@checkstack/healthcheck-common";
-import { useStrategySchemas } from "@checkstack/healthcheck-frontend";
+import {
+  HealthCheckApi,
+  useStrategySchemas,
+} from "@checkstack/healthcheck-common";
 
 import {
   anomalyFieldsFromResultSchema,

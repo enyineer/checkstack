@@ -128,7 +128,14 @@ Messages never ping @everyone or @channel from user-written text, and links are 
 web addresses. Very long messages are shortened to fit each service's limit, keeping the
 title, facts and link.
 
-Admins turn channels on under **Settings > Organization > Notification routing > Delivery channels** (`/settings/notification-routing`). Each channel card has a labelled switch; a channel that still needs configuration shows **Set up** instead. When no channel is turned on, the personal Notifications page links admins to Notification routing and tells everyone else who to ask. Each user then links the channels they want to receive on under **Settings > Personal > Notifications**. Authentication details (Slack OAuth tokens, SMTP passwords, ...) are encrypted at rest. See [Secret encryption](/checkstack/user-guide/reference/secret-encryption/).
+Admins set channels up under **Settings > Organization > Notification routing > Delivery channels** (`/settings/notification-routing`). The page is a compact list: one row per installed channel with its name, a one-line description, a status (**Enabled**, **Disabled** or **Not configured**) and a **Set up** link (or **Edit** once configured). Each channel opens on its own page (`/settings/notification-routing/channel/<channel id>`) with:
+
+- **Before you start**: the channel's own setup guide, when it has one (for example how to create the Slack app).
+- The channel's **settings**, grouped into sections. Secrets are stored encrypted and never shown again; leave a stored secret blank to keep it.
+- **Test**: press **Run test** to send yourself a test message through the channel with the settings on the page, before you save. The test goes to your own address on that channel, so add yours under **Settings > Personal > Notifications** first. If it fails, the result shows the reason, with technical details you can expand.
+- **Status**: the **Enable this channel** switch. A disabled channel keeps its settings but delivers nothing, and people can only connect it while it is on.
+
+Press **Save** to apply all of it at once; leaving with unsaved changes asks first. When no channel is turned on, the personal Notifications page links admins to Notification routing and tells everyone else who to ask. Each user then links the channels they want to receive on under **Settings > Personal > Notifications**. Authentication details (Slack OAuth tokens, SMTP passwords, ...) are encrypted at rest. See [Secret encryption](/checkstack/user-guide/reference/secret-encryption/).
 
 Some channels reach you at your own address in another system, for example your Backstage user. Checkstack never guesses that address: you connect it once, by signing in to that system, by confirming a suggestion with a 6-digit code sent there, or by typing it and confirming the code. Until then nothing is sent to that channel. Channels that use your account email show **Email not verified** when your email is not proven yet; sign in once with your company login, or ask an admin. See [Send alerts to Backstage](/checkstack/user-guide/guides/send-alerts-to-backstage/).
 
@@ -198,7 +205,7 @@ Silencing is decided when a problem opens, before followers are resolved: a sile
 | **Settings > Personal > Notifications** (`/settings/notifications`) | Link your delivery channels (Slack, email, ...). |
 | **Settings > Personal > Notifications > Following** (`/settings/notifications/subscriptions`) | See everything you follow or muted, unfollow or unmute, and follow everything for some alert types. |
 | **Follow button** (systems, groups, incidents, maintenance, health checks, satellites, list pages) | Follow or mute what you are looking at. See [Where the Follow buttons are](#where-the-follow-buttons-are). |
-| **Settings > Organization > Notification routing > Delivery channels** (`/settings/notification-routing`) | Admin setup of which external channels are available, plus the **Retention** section. |
+| **Settings > Organization > Notification routing > Delivery channels** (`/settings/notification-routing`) | Admin list of the external channels (open one to set it up, test it and turn it on), plus the **Retention** section. |
 | **Settings > Organization > Notification routing > Delivery attempts** (`/settings/notification-routing/attempts`) | Admin view of every external delivery attempt. |
 
 ## Where to go next

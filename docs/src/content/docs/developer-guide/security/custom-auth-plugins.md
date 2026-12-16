@@ -127,6 +127,33 @@ With a `linkIntent`, do NOT create a session: the user is already signed in.
 OAuth strategies registered with better-auth support Connect automatically
 (`linkSocial`).
 
+## Setup page hooks: test and setup URLs
+
+Each sign-in method has its own setup page under **Settings > Organization > Sign-in** (`/settings/sign-in/strategy/<id>`), built from your strategy's config schema (its `x-sections` become the page's sections). Two optional members of `AuthStrategy` fill the rest of the page:
+
+```ts
+const strategy: AuthStrategy<Config> = {
+  // ...
+  // "Before you start": URLs the admin registers at the identity provider.
+  // Build them where your flow builds them, so they cannot drift.
+  setupUrls: ({ baseUrl }) => [
+    { id: "callback", label: "Callback URL", url: `${baseUrl}/api/auth-custom/callback` },
+  ],
+  // "Test": check a DRAFT config against the real system. The config is
+  // already parsed against your schema and has its stored secrets filled in.
+  test: async ({ config }) => {
+    try {
+      await connect(config.url);
+      return { ok: true, message: "Connected." };
+    } catch (error) {
+      return { ok: false, message: "Could not connect.", details: String(error) };
+    }
+  },
+};
+```
+
+`test` backs the `auth.testStrategy` procedure (`{ id, config? }` returning `{ ok, message, details?, durationMs? }`). It uses the same access rule as `auth.updateStrategy` (`auth.strategies` manage, global). Resolve with `ok: false` for a transport or handshake failure instead of throwing, never put a secret or a directory entry in the result, and omit `test` when there is nothing to check: the page then shows no Test section. `adminInstructions` renders as markdown in **Before you start**, so leave URLs out of it and list them in `setupUrls` instead. The built-in strategies keep their test in a separate module (`testLdapConfig`, `testSamlConfig`, `testGithubConfig`) that takes the parsed config, so a real-protocol test can call it directly.
+
 ## See also
 
 - [Auth error handling](/checkstack/developer-guide/security/auth-error-handling/) - `redirectToAuthError` contract for surfacing failures to the user.

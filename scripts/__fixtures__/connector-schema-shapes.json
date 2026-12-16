@@ -1,0 +1,935 @@
+{
+  "auth-credential.credential:configSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+  },
+  "auth-github.github:configSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "clientId": {
+        "type": "string",
+        "maxLength": 512
+      },
+      "clientSecret": {
+        "type": "string",
+        "maxLength": 1024
+      }
+    },
+    "additionalProperties": false
+  },
+  "auth-ldap.ldap:configSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "url": {
+        "default": "ldaps://ldap.example.com:636",
+        "type": "string",
+        "maxLength": 2048,
+        "format": "uri"
+      },
+      "bindDN": {
+        "type": "string",
+        "maxLength": 1024
+      },
+      "bindPassword": {
+        "type": "string",
+        "maxLength": 4096
+      },
+      "baseDN": {
+        "default": "ou=users,dc=example,dc=com",
+        "type": "string",
+        "maxLength": 1024
+      },
+      "searchFilter": {
+        "default": "(uid={0})",
+        "type": "string",
+        "maxLength": 1024
+      },
+      "usernameAttribute": {
+        "default": "uid",
+        "type": "string",
+        "maxLength": 128
+      },
+      "attributeMapping": {
+        "default": {
+          "email": "mail",
+          "name": "displayName"
+        },
+        "type": "object",
+        "properties": {
+          "email": {
+            "default": "mail",
+            "type": "string",
+            "maxLength": 128
+          },
+          "name": {
+            "default": "displayName",
+            "type": "string",
+            "maxLength": 128
+          },
+          "firstName": {
+            "default": "givenName",
+            "type": "string",
+            "maxLength": 128
+          },
+          "lastName": {
+            "default": "sn",
+            "type": "string",
+            "maxLength": 128
+          }
+        },
+        "required": [
+          "email",
+          "name"
+        ],
+        "additionalProperties": false
+      },
+      "groupMapping": {
+        "default": {
+          "enabled": false,
+          "memberOfAttribute": "memberOf",
+          "mappings": []
+        },
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "default": false,
+            "type": "boolean"
+          },
+          "memberOfAttribute": {
+            "default": "memberOf",
+            "type": "string",
+            "maxLength": 128
+          },
+          "mappings": {
+            "default": [],
+            "maxItems": 500,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "directoryGroup": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 1024
+                },
+                "checkstackRole": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128
+                }
+              },
+              "required": [
+                "directoryGroup",
+                "checkstackRole"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "defaultRole": {
+            "type": "string",
+            "maxLength": 128
+          }
+        },
+        "required": [
+          "enabled",
+          "memberOfAttribute",
+          "mappings"
+        ],
+        "additionalProperties": false
+      },
+      "tlsOptions": {
+        "default": {
+          "rejectUnauthorized": true
+        },
+        "type": "object",
+        "properties": {
+          "rejectUnauthorized": {
+            "default": true,
+            "type": "boolean"
+          },
+          "ca": {
+            "type": "string",
+            "maxLength": 65536
+          }
+        },
+        "required": [
+          "rejectUnauthorized"
+        ],
+        "additionalProperties": false
+      },
+      "timeout": {
+        "default": 5000,
+        "type": "integer",
+        "minimum": 100,
+        "maximum": 120000
+      },
+      "autoCreateUsers": {
+        "default": true,
+        "type": "boolean"
+      },
+      "autoUpdateUsers": {
+        "default": true,
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "url",
+      "baseDN",
+      "searchFilter",
+      "usernameAttribute",
+      "attributeMapping",
+      "groupMapping",
+      "tlsOptions",
+      "timeout",
+      "autoCreateUsers",
+      "autoUpdateUsers"
+    ],
+    "additionalProperties": false
+  },
+  "auth-saml.saml:configSchema": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "idpMetadataUrl": {
+        "type": "string",
+        "maxLength": 2048,
+        "format": "uri"
+      },
+      "idpMetadata": {
+        "type": "string",
+        "maxLength": 1048576
+      },
+      "idpEntityId": {
+        "type": "string",
+        "maxLength": 1024
+      },
+      "idpSingleSignOnUrl": {
+        "type": "string",
+        "maxLength": 2048,
+        "format": "uri"
+      },
+      "idpCertificate": {
+        "type": "string",
+        "maxLength": 65536
+      },
+      "spEntityId": {
+        "default": "checkstack",
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 1024
+      },
+      "spPrivateKey": {
+        "type": "string",
+        "maxLength": 65536
+      },
+      "spCertificate": {
+        "type": "string",
+        "maxLength": 65536
+      },
+      "attributeMapping": {
+        "default": {
+          "email": "http://schemas.xmlsoap.org/ws/2005/05/identity/claims/emailaddress",
+          "name": "http://schemas.xmlsoap.org/ws/2005/05/identity/claims/name"
+        },
+        "type": "object",
+        "properties": {
+          "email": {
+            "default": "http://schemas.xmlsoap.org/ws/2005/05/identity/claims/emailaddress",
+            "type": "string",
+            "maxLength": 512
+          },
+          "name": {
+            "default": "http://schemas.xmlsoap.org/ws/2005/05/identity/claims/name",
+            "type": "string",
+            "maxLength": 512
+          },
+          "firstName": {
+            "default": "http://schemas.xmlsoap.org/ws/2005/05/identity/claims/givenname",
+            "type": "string",
+            "maxLength": 512
+          },
+          "lastName": {
+            "default": "http://schemas.xmlsoap.org/ws/2005/05/identity/claims/surname",
+            "type": "string",
+            "maxLength": 512
+          }
+        },
+        "required": [
+          "email",
+          "name"
+        ],
+        "additionalProperties": false
+      },
+      "groupMapping": {
+        "default": {
+          "enabled": false,
+          "groupAttribute": "http://schemas.xmlsoap.org/claims/Group",
+          "mappings": []
+        },
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "default": false,
+            "type": "boolean"
+          },
+          "groupAttribute": {
+            "default": "http://schemas.xmlsoap.org/claims/Group",
+            "type": "string",
+            "maxLength": 512
+          },
+          "mappings": {
+            "default": [],
+            "maxItems": 500,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "directoryGroup": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 1024
+                },
+                "checkstackRole": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128
+                }
+              },
+              "required": [
+                "directoryGroup",
+                "checkstackRole"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "defaultRole": {
+            "type": "string",
+            "maxLength": 128
+          }
+        },
+        "required": [
+          "enabled",
+          "groupAttribute",
+          "mappings"
+        ],
+        "additionalProperties": false
+      },
+      "wantAssertionsSigned": {
+        "default": true,
+        "type": "boolean"
+      },
+      "signAuthnRequest": {
+        "default": false,
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "spEntityId",
+      "attributeMapping",
+      "groupMapping",
+      "wantAssertionsSigned",
+      "signAuthnRequest"
+    ],
+    "additionalProperties": false
+  },
+  "integration-jira.jira:connection": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "authMode": {
+        "default": "cloud",
+        "type": "string",
+        "enum": [
+          "cloud",
+          "datacenter"
+        ]
+      },
+      "baseUrl": {
+        "type": "string",
+        "maxLength": 2048,
+        "format": "uri"
+      },
+      "email": {
+        "type": "string",
+        "maxLength": 320,
+        "format": "email",
+        "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+      },
+      "apiToken": {
+        "type": "string",
+        "maxLength": 4096
+      }
+    },
+    "required": [
+      "authMode",
+      "baseUrl",
+      "apiToken"
+    ],
+    "additionalProperties": false
+  },
+  "integration-teams.teams:connection": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "tenantId": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 255,
+        "pattern": "^[A-Za-z0-9._-]+$"
+      },
+      "clientId": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 255
+      },
+      "clientSecret": {
+        "type": "string",
+        "maxLength": 4096
+      }
+    },
+    "required": [
+      "tenantId",
+      "clientId",
+      "clientSecret"
+    ],
+    "additionalProperties": false
+  },
+  "integration-webex.webex:connection": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "botToken": {
+        "type": "string",
+        "maxLength": 4096
+      }
+    },
+    "required": [
+      "botToken"
+    ],
+    "additionalProperties": false
+  },
+  "notification-backstage.backstage:config": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "baseUrl": {
+        "type": "string",
+        "maxLength": 2048,
+        "format": "uri"
+      },
+      "token": {
+        "type": "string",
+        "maxLength": 4096
+      },
+      "oauthClientId": {
+        "type": "string",
+        "maxLength": 256,
+        "pattern": "^(?!backstage$)[\\w.-]+$"
+      },
+      "oauthClientSecret": {
+        "type": "string",
+        "maxLength": 1024
+      },
+      "useClientIdMetadataDocument": {
+        "default": false,
+        "type": "boolean"
+      },
+      "legacyEntityPrefix": {
+        "type": "string",
+        "maxLength": 256
+      }
+    },
+    "required": [
+      "useClientIdMetadataDocument"
+    ],
+    "additionalProperties": false
+  },
+  "notification-backstage.backstage:personal.address": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "entityRef": {
+        "type": "string",
+        "maxLength": 512,
+        "pattern": "^user:[a-z0-9-]+\\/[a-z0-9._-]+$"
+      }
+    },
+    "required": [
+      "entityRef"
+    ],
+    "additionalProperties": false
+  },
+  "notification-backstage.backstage:team.address": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "entityRef": {
+        "type": "string",
+        "maxLength": 512,
+        "pattern": "^group:[a-z0-9-]+\\/[a-z0-9._-]+$"
+      }
+    },
+    "required": [
+      "entityRef"
+    ],
+    "additionalProperties": false
+  },
+  "notification-discord.discord:config": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "publicKey": {
+        "type": "string",
+        "maxLength": 64,
+        "pattern": "^[0-9a-fA-F]{64}$"
+      },
+      "botToken": {
+        "type": "string",
+        "maxLength": 256
+      },
+      "guildId": {
+        "type": "string",
+        "maxLength": 20,
+        "pattern": "^\\d{17,20}$"
+      }
+    },
+    "additionalProperties": false
+  },
+  "notification-discord.discord:team.address": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "webhookUrl": {
+        "type": "string",
+        "maxLength": 2048,
+        "format": "uri"
+      },
+      "channelId": {
+        "type": "string",
+        "pattern": "^\\d{17,20}$"
+      }
+    },
+    "additionalProperties": false
+  },
+  "notification-discord.discord:userConfig": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "webhookUrl": {
+        "type": "string",
+        "maxLength": 2048,
+        "format": "uri"
+      }
+    },
+    "required": [
+      "webhookUrl"
+    ],
+    "additionalProperties": false
+  },
+  "notification-gotify.gotify:config": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "serverUrl": {
+        "type": "string",
+        "maxLength": 2048,
+        "format": "uri"
+      }
+    },
+    "required": [
+      "serverUrl"
+    ],
+    "additionalProperties": false
+  },
+  "notification-gotify.gotify:userConfig": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "appToken": {
+        "type": "string",
+        "maxLength": 512
+      }
+    },
+    "required": [
+      "appToken"
+    ],
+    "additionalProperties": false
+  },
+  "notification-pushover.pushover:config": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "apiToken": {
+        "type": "string",
+        "maxLength": 512
+      }
+    },
+    "required": [
+      "apiToken"
+    ],
+    "additionalProperties": false
+  },
+  "notification-pushover.pushover:userConfig": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "userKey": {
+        "type": "string",
+        "maxLength": 512
+      }
+    },
+    "required": [
+      "userKey"
+    ],
+    "additionalProperties": false
+  },
+  "notification-slack.slack:config": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "signingSecret": {
+        "type": "string",
+        "maxLength": 256
+      },
+      "botToken": {
+        "type": "string",
+        "maxLength": 512
+      }
+    },
+    "additionalProperties": false
+  },
+  "notification-slack.slack:team.address": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "webhookUrl": {
+        "type": "string",
+        "maxLength": 2048,
+        "format": "uri"
+      },
+      "channelId": {
+        "type": "string",
+        "maxLength": 64
+      }
+    },
+    "additionalProperties": false
+  },
+  "notification-slack.slack:userConfig": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "webhookUrl": {
+        "type": "string",
+        "maxLength": 2048,
+        "format": "uri"
+      },
+      "channelId": {
+        "type": "string",
+        "maxLength": 64
+      }
+    },
+    "required": [
+      "webhookUrl"
+    ],
+    "additionalProperties": false
+  },
+  "notification-smtp.smtp:config": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "host": {
+        "type": "string",
+        "maxLength": 253
+      },
+      "port": {
+        "default": 587,
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 65535
+      },
+      "secure": {
+        "default": false,
+        "type": "boolean"
+      },
+      "username": {
+        "type": "string",
+        "maxLength": 512
+      },
+      "password": {
+        "type": "string",
+        "maxLength": 4096
+      },
+      "fromAddress": {
+        "type": "string",
+        "maxLength": 320,
+        "format": "email",
+        "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+      },
+      "fromName": {
+        "type": "string",
+        "maxLength": 256
+      }
+    },
+    "required": [
+      "port",
+      "secure"
+    ],
+    "additionalProperties": false
+  },
+  "notification-smtp.smtp:layoutConfig": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "logoUrl": {
+        "type": "string",
+        "maxLength": 2048,
+        "format": "uri"
+      },
+      "primaryColor": {
+        "default": "#17191C",
+        "type": "string",
+        "maxLength": 64
+      },
+      "accentColor": {
+        "type": "string",
+        "maxLength": 64
+      },
+      "footerText": {
+        "default": "This is an automated notification.",
+        "type": "string",
+        "maxLength": 1000
+      }
+    },
+    "required": [
+      "primaryColor",
+      "footerText"
+    ],
+    "additionalProperties": false
+  },
+  "notification-smtp.smtp:team.address": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "email": {
+        "type": "string",
+        "maxLength": 320,
+        "format": "email",
+        "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+      }
+    },
+    "required": [
+      "email"
+    ],
+    "additionalProperties": false
+  },
+  "notification-teams.teams:config": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "tenantId": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 255,
+        "pattern": "^[A-Za-z0-9._-]+$"
+      },
+      "clientId": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 255
+      },
+      "clientSecret": {
+        "type": "string",
+        "maxLength": 4096
+      }
+    },
+    "required": [
+      "tenantId",
+      "clientId",
+      "clientSecret"
+    ],
+    "additionalProperties": false
+  },
+  "notification-telegram.telegram:config": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "botToken": {
+        "type": "string",
+        "maxLength": 512
+      },
+      "webhookSecret": {
+        "type": "string",
+        "maxLength": 256,
+        "pattern": "^[\\w-]{1,256}$"
+      }
+    },
+    "required": [
+      "botToken"
+    ],
+    "additionalProperties": false
+  },
+  "notification-telegram.telegram:team.address": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "chatId": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 128
+      }
+    },
+    "required": [
+      "chatId"
+    ],
+    "additionalProperties": false
+  },
+  "notification-telegram.telegram:userConfig": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "chatId": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 128
+      }
+    },
+    "required": [
+      "chatId"
+    ],
+    "additionalProperties": false
+  },
+  "notification-webex.webex:config": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "botToken": {
+        "type": "string",
+        "maxLength": 4096
+      }
+    },
+    "required": [
+      "botToken"
+    ],
+    "additionalProperties": false
+  },
+  "notification-webex.webex:userConfig": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "personId": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 512
+      }
+    },
+    "required": [
+      "personId"
+    ],
+    "additionalProperties": false
+  },
+  "notification-webhook.webhook:config": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "timeoutSeconds": {
+        "default": 10,
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 60
+      }
+    },
+    "required": [
+      "timeoutSeconds"
+    ],
+    "additionalProperties": false
+  },
+  "notification-webhook.webhook:team.address": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "url": {
+        "type": "string",
+        "maxLength": 2048,
+        "format": "uri"
+      },
+      "signingSecret": {
+        "type": "string",
+        "maxLength": 1024
+      }
+    },
+    "required": [
+      "url"
+    ],
+    "additionalProperties": false
+  },
+  "notification-webhook.webhook:userConfig": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "url": {
+        "type": "string",
+        "maxLength": 2048,
+        "format": "uri"
+      },
+      "signingSecret": {
+        "type": "string",
+        "maxLength": 1024
+      }
+    },
+    "required": [
+      "url"
+    ],
+    "additionalProperties": false
+  },
+  "secrets-backend-vault.vault:config": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "address": {
+        "type": "string",
+        "maxLength": 2000,
+        "format": "uri"
+      },
+      "mount": {
+        "default": "secret",
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 200
+      },
+      "namespace": {
+        "type": "string",
+        "maxLength": 200
+      },
+      "authMethod": {
+        "type": "string",
+        "enum": [
+          "token",
+          "approle",
+          "oidc"
+        ]
+      },
+      "role": {
+        "type": "string",
+        "maxLength": 200
+      },
+      "credential": {
+        "type": "string",
+        "maxLength": 20000
+      },
+      "authMount": {
+        "type": "string",
+        "maxLength": 200
+      }
+    },
+    "required": [
+      "address",
+      "mount",
+      "authMethod"
+    ],
+    "additionalProperties": false
+  }
+}

@@ -296,11 +296,14 @@ describe("Queue-Based Health Check Executor", () => {
       /** Override the assignment shape to model a configuration change. */
       configRow?: Partial<{
         includeLocal: boolean;
-        satelliteIds: string[];
+        satelliteIds: string[] | null;
         paused: boolean;
+        strategyId: string;
       }>;
       /** Records every problem report the run makes. */
       onReport?: (input: unknown) => void;
+      /** Replaces the registry (e.g. one that has no strategies). */
+      registry?: HealthCheckRegistry;
     }) => {
       const mockDb = createMockDb();
       const mockLogger = createMockLogger();
@@ -363,6 +366,7 @@ describe("Queue-Based Health Check Executor", () => {
           return { problemId: null, href: null, state: null };
         },
         findActive: async () => null,
+        findActiveMany: async () => [],
         deleteForSubject: async () => 0,
       });
 
@@ -371,7 +375,7 @@ describe("Queue-Based Health Check Executor", () => {
           typeof setupHealthCheckWorker
         >[0]["db"],
         advisoryLock: mockAdvisoryLock,
-        registry: createMockRegistry(),
+        registry: opts.registry ?? createMockRegistry(),
         collectorRegistry:
           createMockCollectorRegistry() as unknown as Parameters<
             typeof setupHealthCheckWorker
@@ -467,6 +471,31 @@ describe("Queue-Based Health Check Executor", () => {
       );
       expect(mockLogger.warn).not.toHaveBeenCalledWith(
         expect.stringContaining("no online satellite"),
+      );
+    });
+
+    it("records an unhealthy run, not silence, when the stored strategy is not registered", async () => {
+      // The regression this guards: a check whose strategy id resolves to
+      // nothing (uninstalled plugin, or a typo such as `healthcheck-tcp` for
+      // `healthcheck-tcp.tcp`) used to log and return, so the system stayed
+      // `unknown` forever. A probe that cannot run is a transport failure.
+      const emptyRegistry = {
+        ...createMockRegistry(),
+        getStrategy: mock(() => undefined),
+      } as unknown as HealthCheckRegistry;
+      const { capturedHandler, mockLogger } = await setupSatelliteOnlyWorker({
+        registry: emptyRegistry,
+        configRow: { includeLocal: true, satelliteIds: null, strategyId: "healthcheck-tcp" },
+      });
+
+      // Same mock limit as the satellite case: `persistRunAndReact` needs the
+      // full insert chain, so it throws HERE. What is pinned is that the
+      // executor took the RECORD path; the recorded values are pinned by
+      // `missing-strategy.test.ts`.
+      await run(capturedHandler).catch(() => {});
+
+      expect(mockLogger.warn).toHaveBeenCalledWith(
+        expect.stringContaining("recording an unhealthy run"),
       );
     });
 

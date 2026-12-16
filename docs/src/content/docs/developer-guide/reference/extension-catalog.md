@@ -42,8 +42,10 @@ See [Frontend plugins](/checkstack/developer-guide/frontend/plugins/) and [Backe
 
 ### [frontend-api](/checkstack/developer-guide/reference/extension-catalog/frontend-api/)
 
-- `core.home-section` (`@checkstack/frontend-api`): A section of the home page (`/`).
+- `core.home-section` (`@checkstack/frontend-api`): A section of the home page (`/`), in the top band (always shown, stacked by `order`) or the lower band (`band: "lower"`: one line while Home is red, hideable).
+- `core.home.attention-insert` (`@checkstack/frontend-api`): One compact line (or nothing) between the verdict and "Needs attention".
 - `core.home.top` (`@checkstack/frontend-api`): Content rendered at the top of Home (`/`), right under the page title and above the rest of the page.
+- `core.home.verdict-warning` (`@checkstack/frontend-api`): Warning chips in the verdict bar (queue lag).
 - `core.layout.app-status` (`@checkstack/frontend-api`): Headless slot mounted ONCE by the app shell.
 - `core.layout.navbar.user-menu.items` (`@checkstack/frontend-api`): The user menu's single item slot, rendered below the profile header and its divider.
 - `core.settings.shell` (`@checkstack/frontend-api`): The settings shell: ONE filler (contributed by `@checkstack/settings-frontend`) wraps every page under `/settings` with the section nav, search and page gate.
@@ -65,8 +67,8 @@ See [Frontend plugins](/checkstack/developer-guide/frontend/plugins/) and [Backe
 ### [healthcheck](/checkstack/developer-guide/reference/extension-catalog/healthcheck/)
 
 - `healthcheck.diagram` (`@checkstack/healthcheck-frontend`): Extension slot for custom health check diagrams.
-- `healthcheck.editor.assignment-section` (`@checkstack/healthcheck-frontend`): A titled section a plugin adds to the per-system settings sheet of the check editor (e.g. "Anomaly exceptions").
-- `healthcheck.editor.section` (`@checkstack/healthcheck-frontend`): A titled section a plugin adds to the check editor's "More" area (check level, e.g. "Anomaly defaults").
+- `healthcheck.editor.assignment-section` (`@checkstack/healthcheck-common`): A titled section a plugin adds to the per-system settings sheet of the check editor (e.g. "Anomaly exceptions").
+- `healthcheck.editor.section` (`@checkstack/healthcheck-common`): A titled section a plugin adds to the check editor's "More" area (check level, e.g. "Anomaly defaults").
 - `plugin.healthcheck.config-details` (`@checkstack/healthcheck-common`): Slot for read-only metadata on a health-check configuration's detail/history view.
 - `plugin.healthcheck.result-viewer` (`@checkstack/healthcheck-common`): Custom per-collector result viewers.
 - `plugin.healthcheck.run-detail-extras` (`@checkstack/healthcheck-common`): Slot on the run detail panel (single-run view) for other plugins to add per-run actions or context - e.g. tracestream-frontend contributes a "View trace" jump when a collector recorded a `traceId` for the run (use `extractRunTraceIds` from this package to read them).
@@ -102,6 +104,7 @@ See [Frontend plugins](/checkstack/developer-guide/frontend/plugins/) and [Backe
 ### [telemetry](/checkstack/developer-guide/reference/extension-catalog/telemetry/)
 
 - `plugin.telemetry.signals-explorer.tab` (`@checkstack/telemetry-common`): One tab of the Signals explorer.
+- `plugin.telemetry.stream-system-links` (`@checkstack/telemetry-common`): The "Linked systems" section of a stream's Settings tab (log, metric and trace streams).
 
 ### [tips](/checkstack/developer-guide/reference/extension-catalog/tips/)
 
@@ -115,7 +118,8 @@ See [Frontend plugins](/checkstack/developer-guide/frontend/plugins/) and [Backe
 
 - `triage.home.groupActions` (`@checkstack/triage-common`): Extra actions of one system in Home's table, next to Acknowledge and Snooze in the EXPANDED row.
 - `triage.home.groupDetail` (`@checkstack/triage-common`): Extra content at the bottom of an EXPANDED row of Home's table, below the system's issue list (a runbook link, a recent deploy, an on-call name).
-- `triage.home.summary` (`@checkstack/triage-common`): Extra items in the summary strip above Home's "Needs attention" table, after the Critical / Degraded / Watch / Healthy counts.
+- `triage.home.ownerAssign` (`@checkstack/triage-common`): The "Assign" action next to "No owner" in Home's owner column.
+- `triage.home.summary` (`@checkstack/triage-common`): Extra items in the summary strip above Home's "Needs attention" table, after the Down / Degraded / Watch / Up counts.
 - `triage.wallLink.environmentPicker` (`@checkstack/triage-common`): The environment picker of the create-wall-link dialog.
 - `triage.wallLink.view` (`@checkstack/triage-common`): Renders a non-Home wall link on the anonymous wall page, and supplies the dialog's target picker.
 
@@ -157,17 +161,17 @@ See [Frontend plugins](/checkstack/developer-guide/frontend/plugins/) and [Backe
 - `notification.resourceAccess` (`@checkstack/backend-api`): Register a resolver that decides who may receive or follow notifications about a plugin's resource type.
 - `queue.backend` (`@checkstack/backend-api`): Register a queue backend (in-memory, BullMQ, ...) that the queue manager can select.
 
-### [catalog](/checkstack/developer-guide/reference/extension-catalog/catalog/)
+### [catalog-backend-api](/checkstack/developer-guide/reference/extension-catalog/catalog-backend-api/)
 
-- `catalog.systemHub` (`@checkstack/catalog-backend`): Contribute a source to the system hub: the situation and recent-activity slices shown for a system.
+- `catalog.systemHub` (`@checkstack/catalog-backend-api`): Contribute a source to the system hub: the situation and recent-activity slices shown for a system.
 
 ### [command](/checkstack/developer-guide/reference/extension-catalog/command/)
 
 - `command.searchProvider` (`@checkstack/command-backend`): Contribute commands, search results and settings pages to the command palette and the `command.findSettings` agent tool.
 
-### [dashboards](/checkstack/developer-guide/reference/extension-catalog/dashboards/)
+### [dashboards-backend-api](/checkstack/developer-guide/reference/extension-catalog/dashboards-backend-api/)
 
-- `dashboards.block` (`@checkstack/dashboards-backend`): Register a dashboard building block (a data source or widget) so AI agents can discover it and drafted dashboards are validated.
+- `dashboards.block` (`@checkstack/dashboards-backend-api`): Register a dashboard building block (a data source or widget) so AI agents can discover it and drafted dashboards are validated.
 
 ### [embed](/checkstack/developer-guide/reference/extension-catalog/embed/)
 
@@ -223,6 +227,7 @@ See [Frontend plugins](/checkstack/developer-guide/frontend/plugins/) and [Backe
 
 ### [triage](/checkstack/developer-guide/reference/extension-catalog/triage/)
 
+- `triage.homeCoverageGap` (`@checkstack/triage-backend`): Contribute a coverage gap to Home ("without owner", "without checks").
 - `triage.issues` (`@checkstack/triage-backend`): Contribute a source of current issues to triage, read for all systems and gated per source.
 - `triage.scope` (`@checkstack/triage-backend`): Supply the system scope and directory triage uses to resolve which systems a principal sees.
 - `triage.tasks` (`@checkstack/triage-backend`): Contribute a source of per-principal "My tasks" to triage.

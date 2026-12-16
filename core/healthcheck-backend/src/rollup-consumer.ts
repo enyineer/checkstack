@@ -47,8 +47,9 @@ import type {
   EntityChanged,
   EntityHandle,
 } from "@checkstack/automation-backend";
-import { HEALTH_ENTITY_KIND, type HealthEntityState } from "./health-entity";
-import { parseHealthEntityId } from "./health-entity-id";
+import { HEALTH_ENTITY_KIND } from "@checkstack/healthcheck-backend-api";
+import type { HealthEntityState } from "./health-entity";
+import { parseHealthEntityId } from "@checkstack/healthcheck-backend-api";
 import { healthRollupWorker } from "./jobs";
 import { recomputeSystemRollupHealth } from "./queue-executor";
 import type { HealthCheckService } from "./service";

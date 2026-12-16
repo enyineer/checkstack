@@ -41,8 +41,8 @@ createSlotExtension(HealthCheckDiagramSlot, {
 
 A titled section a plugin adds to the per-system settings sheet of the check editor (e.g. "Anomaly exceptions"). Rendered only for a saved check. Saves through `registerPart`, together with the page's one Save.
 
-- Export: `AssignmentSettingsSectionSlot` from `@checkstack/healthcheck-frontend`
-- Defined in: `core/healthcheck-frontend/src/slots.tsx`
+- Export: `AssignmentSettingsSectionSlot` from `@checkstack/healthcheck-common`
+- Defined in: `core/healthcheck-common/src/editor-slots.ts`
 - Context: `AssignmentSettingsSectionContext`
 
 Context (`AssignmentSettingsSectionContext`):
@@ -59,7 +59,7 @@ Usage:
 
 ```tsx
 import { createSlotExtension } from "@checkstack/frontend-api";
-import { AssignmentSettingsSectionSlot } from "@checkstack/healthcheck-frontend";
+import { AssignmentSettingsSectionSlot } from "@checkstack/healthcheck-common";
 
 // in createFrontendPlugin({ extensions: [...] })
 createSlotExtension(AssignmentSettingsSectionSlot, {
@@ -72,8 +72,8 @@ createSlotExtension(AssignmentSettingsSectionSlot, {
 
 A titled section a plugin adds to the check editor's "More" area (check level, e.g. "Anomaly defaults"). The filler renders its own title and content and saves through `registerPart` - never with its own Save button.
 
-- Export: `HealthCheckEditorSectionSlot` from `@checkstack/healthcheck-frontend`
-- Defined in: `core/healthcheck-frontend/src/slots.tsx`
+- Export: `HealthCheckEditorSectionSlot` from `@checkstack/healthcheck-common`
+- Defined in: `core/healthcheck-common/src/editor-slots.ts`
 - Context: `HealthCheckEditorSectionContext`
 
 Context (`HealthCheckEditorSectionContext`):
@@ -91,7 +91,7 @@ Usage:
 
 ```tsx
 import { createSlotExtension } from "@checkstack/frontend-api";
-import { HealthCheckEditorSectionSlot } from "@checkstack/healthcheck-frontend";
+import { HealthCheckEditorSectionSlot } from "@checkstack/healthcheck-common";
 
 // in createFrontendPlugin({ extensions: [...] })
 createSlotExtension(HealthCheckEditorSectionSlot, {

@@ -4,7 +4,7 @@ import { severityToTone } from "./severity";
 import { resolveSystemStatus } from "./system-status";
 
 /**
- * The health buckets a list of problem systems is summarised in: Critical,
+ * The health buckets a list of problem systems is summarised in: Down,
  * Degraded and Watch (a system's WORST severity as a tone), plus the healthy
  * systems of the scope. Home's summary strip and the `dashboard.system-health`
  * widget read the same buckets, so a system counts the same on both.
@@ -12,16 +12,16 @@ import { resolveSystemStatus } from "./system-status";
 export interface TriageToneBucket {
   /** Status kind for the glyph / colour. `neutral` draws no glyph. */
   status: StatusOrNeutral;
-  /** Sentence-case word ("Critical"). */
+  /** Sentence-case word ("Down"). */
   label: string;
 }
 
 /**
- * Each tone's bucket: error -> Critical (down), warn -> Degraded, info ->
+ * Each tone's bucket: error -> Down, warn -> Degraded, info ->
  * Watch. "Watch" is not a status, so it reads neutral (word only, no glyph).
  */
 export const TRIAGE_TONE_BUCKETS: Readonly<Record<TriageTone, TriageToneBucket>> = {
-  error: { status: "down", label: "Critical" },
+  error: { status: "down", label: "Down" },
   warn: { status: "degraded", label: "Degraded" },
   info: { status: "neutral", label: "Watch" },
 };
@@ -41,11 +41,11 @@ export interface TriageToneCounts {
 }
 
 /**
- * The bucket tone of a resolved status kind: `down` is Critical, `degraded`
+ * The bucket tone of a resolved status kind: `down` is Down, `degraded`
  * and `nodata` are Degraded, and the planned or absent states (`maintenance`,
  * `paused`, `up`) are Watch. This keeps a system in the bucket its row badge
  * shows, so a system with a major incident counts as Degraded (its status),
- * never Critical (its severity).
+ * never Down (its severity).
  */
 const TONE_BY_STATUS: Readonly<Record<StatusKind, TriageTone>> = {
   down: "error",
@@ -64,13 +64,13 @@ export function statusTone({ status }: { status: StatusKind }): TriageTone {
 /**
  * The bucket tone of one group: the SAME system status every other surface
  * shows, resolved with {@link resolveSystemStatus} from the group's issue
- * verdict, mapped onto the Critical / Degraded / Watch buckets. A group whose
+ * verdict, mapped onto the Down / Degraded / Watch buckets. A group whose
  * issues are all neutral carries no status, so it falls back to the neutral
  * tone of its worst severity.
  *
  * Home's summary strip, the dashboard's System health widget and the tone
  * filter all read this, so a system counts in the bucket its row badge shows:
- * a system with a major incident is Degraded (its status), never Critical (its
+ * a system with a major incident is Degraded (its status), never Down (its
  * severity).
  */
 export function groupTone({

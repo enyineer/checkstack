@@ -12,6 +12,7 @@ import {
   triageRoutes,
   wallLinksSettingsPage,
 } from "@checkstack/triage-common";
+import { AuthApi } from "@checkstack/auth-common";
 import { problemsContract } from "@checkstack/problems-common";
 import { triageTourContribution } from "@checkstack/triage-common";
 
@@ -21,7 +22,7 @@ const ext = extensionScope(pluginMetadata);
  * Home (`/`): the triage queue, the Home sidebar badge and the live favicon.
  * Triage is a platform plugin: everything it shows comes from
  * `triage.getIssues` / `getIssueCount` / `getMyTasks`, which domain plugins
- * feed on the backend. Triage contributes Home's first section ("Needs
+ * feed on the backend. Triage contributes Home's first section (verdict and "Needs
  * attention", `HomeSectionSlot` order 0), which plugins extend through the
  * `TriageSummarySlot` / `TriageGroupActionsSlot` / `TriageGroupDetailSlot`
  * slots of `@checkstack/triage-common`; triage's own routes are the wall-link pages (Settings > Organization > Wall
@@ -70,11 +71,14 @@ export const triagePlugin = createFrontendPlugin({
         triageContract.getMyTasks,
         triageContract.getHomePreferences,
         problemsContract.listProblems,
+        // Names the caller's teams in the "My teams" scope line.
+        AuthApi.contract.getMyTeams,
       ],
       metadata: {
         id: "triage",
         order: 0,
-        // Renders Home's title ("Needs attention") and the top cards under it.
+        // Renders Home's title ("Home"), the verdict, "Needs attention" and the
+        // top cards under it. Top band: it never collapses or hides.
         pageTitle: true,
         // No `gate`: the queue gates itself on `triage.getIssues` (the issues
         // rule OR a team grant on a system) and shows the open problems to a
@@ -83,6 +87,25 @@ export const triagePlugin = createFrontendPlugin({
       load: () =>
         import("./pages/HomeTriagePage").then((m) => ({
           default: m.HomeTriagePage,
+        })),
+    }),
+    // Lower band: how many systems lack an owner, checks or an alert route.
+    ext.slot(HomeSectionSlot, {
+      id: "home-coverage-gaps",
+      // Hidden at zero gaps, and for a caller who may not read it.
+      reads: [triageContract.getCoverageGaps],
+      optionalReads: [triageContract.getHomePreferences],
+      metadata: {
+        id: "coverage-gaps",
+        order: 400,
+        band: "lower",
+        title: "Coverage gaps",
+        // The queue's gate: the counts cover the systems the caller sees.
+        gate: { procedure: triageContract.getIssues },
+      },
+      load: () =>
+        import("./components/CoverageGapsSection").then((m) => ({
+          default: m.CoverageGapsSection,
         })),
     }),
     // Open problems for a caller the queue is hidden from (neither the issues
@@ -98,6 +121,19 @@ export const triagePlugin = createFrontendPlugin({
       load: () =>
         import("./components/HomeOpenProblems").then((m) => ({
           default: m.HomeOpenProblemsSection,
+        })),
+    }),
+    // Headless: reports the saved Home layout (hidden sections) and the
+    // previous visit to the shell, and records a visit each time Home opens.
+    ext.headless({
+      id: "shell.home-state-reporter",
+      optionalReads: [
+        triageContract.getHomePreferences,
+        triageContract.recordHomeVisit,
+      ],
+      load: () =>
+        import("./components/HomeStateReporter").then((m) => ({
+          default: m.HomeStateReporter,
         })),
     }),
     // Headless: moves this browser's old Home choices to the server once.

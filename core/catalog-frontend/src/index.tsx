@@ -25,7 +25,17 @@ import {
   SystemTabsSlot,
 } from "@checkstack/catalog-common";
 import { StatusPageScopeSourceSlot } from "@checkstack/status-page-common";
-import { WallLinkEnvironmentPickerSlot } from "@checkstack/triage-common";
+import {
+  TriageOwnerAssignSlot,
+  WallLinkEnvironmentPickerSlot,
+} from "@checkstack/triage-common";
+import {
+  resourceManagedByReads,
+  resourceNamesReads,
+} from "@checkstack/auth-frontend";
+import { OwnerAssignLink } from "./components/OwnerAssignLink";
+import { StreamSystemLinksFiller } from "./components/StreamSystemLinksFiller";
+import { StreamSystemLinksSlot } from "@checkstack/telemetry-common";
 import { WallLinkEnvironmentPicker } from "./components/WallLinkEnvironmentPicker";
 import { loadSystemMemoryButton } from "@checkstack/ai-frontend";
 import { AiApi } from "@checkstack/ai-common";
@@ -209,6 +219,28 @@ export const catalogPlugin = createFrontendPlugin({
       component: WallLinkEnvironmentPicker,
       reads: [catalogContract.listEnvironments],
     }),
+    // Home's "No owner" row says "Assign" through this slot, only for callers
+    // who may manage the system (triage cannot import the catalog).
+    ext.slot(TriageOwnerAssignSlot, {
+      id: "triage-owner-assign",
+      component: OwnerAssignLink,
+    }),
+    // Telemetry (platform) cannot import the catalog: the "Linked systems"
+    // section of a log / metric / trace stream's Settings tab takes its system
+    // picker from this slot.
+    ext.slot(StreamSystemLinksSlot, {
+      id: "stream-system-links",
+      component: StreamSystemLinksFiller,
+      // The picker lists systems for the suggestion chips only.
+      optionalReads: [
+        catalogContract.listSystems,
+        ...resourceManagedByReads,
+        ...resourceNamesReads,
+        // The "why can't I edit this" notice (MissingAccessNotice).
+        AuthApi.contract.explainAccess,
+        AuthApi.contract.getMyTeams,
+      ],
+    }),
     ext.slot(CatalogSystemBulkActionsSlot, {
       id: "system-bulk-scope-to-team",
       component: BulkScopeToTeamSystems,
@@ -253,17 +285,6 @@ export const catalogPlugin = createFrontendPlugin({
 
 export * from "./api";
 
-// Shared "edit the catalog" entry points (Manage catalog / Add system), so every
-// surface that links into catalog management (catalog browse page, dashboard)
-// gates identically for global AND team-scoped managers.
-export { useCatalogEntryActions } from "./hooks/useCatalogEntryActions";
-export {
-  catalogManageHref,
-  resolveCatalogEntryActions,
-  type CatalogEntryActions,
-  type CatalogManageIntent,
-} from "./catalog-entry-points.logic";
-
 // Reusable "Preview as: <environment>" picker + its DOM-free helpers, so host
 // plugins can let config authors preview `x-templatable` fields against a
 // catalog environment's custom fields.
@@ -272,47 +293,3 @@ export {
   SystemPreviewPicker,
   type PreviewSystem,
 } from "./components/SystemPreviewPicker";
-export {
-  toPreviewOptions,
-  environmentToPreviewFields,
-  findSelectedEnvironment,
-  type EnvironmentPreviewOption,
-} from "./components/environment-preview.logic";
-
-// Shared editor for a stream's EXPLICIT links to catalog systems, embedded by
-// the stream plugins (logstream / metricstream / tracestream) in their Settings
-// tabs. Same-layer import: the stream frontends consume this catalog-centric
-// picker directly.
-export {
-  StreamSystemLinksEditor,
-  type StreamSystemLinksEditorProps,
-  type StreamSystemSuggestions,
-} from "./components/StreamSystemLinksEditor";
-
-// Shared "Linked systems" SETTINGS card - owns the draft/dirty/save semantics
-// once so the three stream Settings tabs cannot drift. The plugin supplies its
-// gated `setSystemLinks` mutation via props.
-export {
-  StreamSystemLinksSettingsCard,
-  type StreamSystemLinksSettingsCardProps,
-} from "./components/StreamSystemLinksSettingsCard";
-
-// Shared environment field of the log, metric and trace stream editors.
-export {
-  StreamEnvironmentField,
-  type StreamEnvironmentFieldProps,
-} from "./components/StreamEnvironmentField";
-
-// Shared Environment column (+ filter, default all) of the three stream
-// management lists.
-export { useStreamEnvironmentColumn } from "./components/useStreamEnvironmentColumn";
-
-// Shared presentational card listing a system's linked streams for one signal,
-// used by each stream plugin's Signals-tab section on the system hub so the
-// Logs/Metrics/Traces cards share identical chrome.
-export {
-  LinkedStreamsCard,
-  type LinkedStreamsCardProps,
-  type LinkedStreamItem,
-} from "./components/LinkedStreamsCard";
-

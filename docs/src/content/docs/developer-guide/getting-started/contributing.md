@@ -102,7 +102,7 @@ bun run create myplugin --single --location plugins --yes
 bun install
 ```
 
-Omit the flags to be prompted. Pass `--kind backend|frontend|common|node|react` for a single package of one kind, and `--location core` for a platform package. The scaffold passes `lint`, `typecheck`, `test` and `doctor` as generated.
+Omit the flags to be prompted. Pass `--kind backend|frontend|common|backend-api|node|react` for a single package of one kind (`backend-api` is the contract package other plugins' backends depend on; `--with-backend-api` adds it to a full plugin or a backend), and `--location core` for a platform package. The scaffold passes `lint`, `typecheck`, `test` and `doctor` as generated.
 
 ### Implement
 

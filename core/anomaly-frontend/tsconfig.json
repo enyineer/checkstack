@@ -23,16 +23,10 @@
       "path": "../healthcheck-common"
     },
     {
-      "path": "../healthcheck-frontend"
-    },
-    {
       "path": "../notification-frontend"
     },
     {
       "path": "../problems-common"
-    },
-    {
-      "path": "../problems-frontend"
     },
     {
       "path": "../test-utils-frontend"

@@ -16,13 +16,13 @@ const degraded = makeGroup({ systemId: "c", worstSeverity: "warn", status: "degr
 const watch = makeGroup({ systemId: "d", worstSeverity: "info", status: null });
 
 describe("summaryCounts", () => {
-  it("counts systems in the Critical / Degraded / Watch buckets, worst first", () => {
+  it("counts systems in the Down / Degraded / Watch buckets, worst first", () => {
     expect(
       summaryCounts({ groups: [critical, failing, degraded, watch] }).map(
         ({ tone, count, word }) => ({ tone, count, word }),
       ),
     ).toEqual([
-      { tone: "error", count: 2, word: "critical" },
+      { tone: "error", count: 2, word: "down" },
       { tone: "warn", count: 1, word: "degraded" },
       { tone: "info", count: 1, word: "watch" },
     ]);
@@ -42,7 +42,7 @@ describe("summaryCounts", () => {
   it("keeps empty buckets so the strip always reads the same", () => {
     const counts = summaryCounts({ groups: [critical] });
     expect(counts.map((c) => c.count)).toEqual([1, 0, 0]);
-    expect(counts[0].filterLabel).toBe("Show only critical systems");
+    expect(counts[0].filterLabel).toBe("Show only down systems");
     expect(counts[2].status).toBe("neutral");
   });
 
@@ -71,7 +71,7 @@ describe("filterGroupsByTone", () => {
 
   it("describes what a filter hides", () => {
     expect(filterNoteText({ tone: "error", shown: 2, total: 4 })).toBe(
-      "Showing 2 critical systems of 4.",
+      "Showing 2 down systems of 4.",
     );
     expect(filterNoteText({ tone: "warn", shown: 1, total: 4 })).toBe(
       "Showing 1 degraded system of 4.",

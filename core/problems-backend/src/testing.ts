@@ -323,6 +323,11 @@ export function createInMemoryProblems<TKey extends ProblemKey, TEvidence extend
       const row = activeOf(kind.dedupeKey(kind.key.parse(rawKey)));
       return row ? summaryOf(row) : null;
     },
+    findActiveMany: async (rawKeys) =>
+      rawKeys.map((rawKey) => {
+        const row = activeOf(kind.dedupeKey(kind.key.parse(rawKey)));
+        return row ? summaryOf(row) : null;
+      }),
   };
 
   return {

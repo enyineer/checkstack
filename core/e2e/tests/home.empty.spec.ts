@@ -4,9 +4,10 @@ import type { Page } from "@playwright/test";
 /**
  * Home on a fresh install ("Needs attention", pinned dashboards).
  *
- * Home is one page: the `HomeTopSlot` cards (welcome tour, queue-lag alert),
- * the triage list ("Needs attention") and "Your dashboards", which is empty
- * until the user pins a dashboard. This spec goes DEEPER than `smoke.spec.ts`
+ * Home is one page: the title "Home" with the verdict bar and the triage list
+ * ("Needs attention", only when something needs attention), then the lower
+ * band (welcome tour, "Your dashboards", which is empty until the user pins a
+ * dashboard). A fresh install has nothing red, so the lower band is expanded. This spec goes DEEPER than `smoke.spec.ts`
  * (which only proves the app shell boots).
  *
  * Runs in the authenticated `chromium` project (admin session from
@@ -14,7 +15,7 @@ import type { Page } from "@playwright/test";
  * are NO systems and NO pinned dashboards.
  *
  * Selectors come from the real component source (roles / accessible names):
- * - `PageLayout` renders "Needs attention" as the page heading.
+ * - `PageLayout` renders "Home" as the page heading (the one h1).
  * - `PinnedDashboardsSection` renders "Your dashboards" as an <h2> and its
  *   empty state title as a <p>.
  *
@@ -46,7 +47,7 @@ test.describe("home on a fresh install", () => {
     await page.goto("/");
 
     await expect(
-      page.getByRole("heading", { name: "Needs attention" }),
+      page.getByRole("heading", { name: "Home", level: 1 }),
     ).toBeVisible({ timeout: NAV_TIMEOUT });
     await expect(
       page.getByRole("heading", { name: "Your dashboards", level: 2 }),
@@ -59,6 +60,12 @@ test.describe("home on a fresh install", () => {
     await expect(
       page.getByRole("button", { name: "Add dashboard" }),
     ).toHaveCount(0);
+
+    // The verdict never shows zeros for a fresh install: it says there is
+    // nothing to report, and "Customize home" lists the lower band.
+    await expect(
+      page.getByRole("button", { name: /Customize home/ }),
+    ).toBeVisible();
 
     // Home has no view switch and no built-in dashboard any more.
     await expect(page.getByLabel("Home view")).toHaveCount(0);
@@ -86,7 +93,7 @@ test.describe("home on a fresh install", () => {
   test("an old ?view=dashboard link still opens Home", async ({ page }) => {
     await page.goto("/?view=dashboard");
     await expect(
-      page.getByRole("heading", { name: "Needs attention" }),
+      page.getByRole("heading", { name: "Home", level: 1 }),
     ).toBeVisible({ timeout: NAV_TIMEOUT });
   });
 
@@ -95,7 +102,7 @@ test.describe("home on a fresh install", () => {
   }) => {
     await page.goto("/");
     await expect(
-      page.getByRole("heading", { name: "Needs attention" }),
+      page.getByRole("heading", { name: "Home", level: 1 }),
     ).toBeVisible({ timeout: NAV_TIMEOUT });
     await expect(tipBannerTitle(page)).toHaveCount(0);
   });

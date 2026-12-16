@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import type { DashboardSnapshotReadArgs } from "@checkstack/dashboards-backend";
+import type { DashboardSnapshotReadArgs } from "@checkstack/dashboards-backend-api";
 import type { LogsQuery } from "@checkstack/logstream-common";
 import { logsSnapshotReader } from "./dashboard-snapshot-readers";
 

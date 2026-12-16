@@ -8,8 +8,8 @@ import {
   type DashboardWallPayload,
   type Panel,
 } from "@checkstack/dashboards-common";
+import type { TriageCreatorIssueReader } from "@checkstack/triage-common";
 import type {
-  TriageCreatorIssueReader,
   TriageWallCreator,
 } from "@checkstack/triage-backend";
 import {
@@ -19,7 +19,7 @@ import {
 import type {
   DashboardSnapshotReader,
   DashboardWidgetSnapshotReader,
-} from "./snapshots";
+} from "@checkstack/dashboards-backend-api";
 
 const NOW = new Date("2026-01-01T12:00:00.000Z");
 

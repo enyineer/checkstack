@@ -9,6 +9,9 @@
     },
     {
       "path": "../../core/notification-backend"
+    },
+    {
+      "path": "../../core/test-utils-backend"
     }
   ]
 }

@@ -74,9 +74,39 @@ describe("triage system directory", () => {
         name: "System s1",
         href: "/systems/s1",
         ownerTeam: { id: "t1", name: "Payments" },
+        ownerSource: "owner",
       },
-      { id: "s2", name: "System s2", href: "/systems/s2", ownerTeam: null },
+      {
+        id: "s2",
+        name: "System s2",
+        href: "/systems/s2",
+        ownerTeam: null,
+        ownerSource: null,
+      },
     ]);
+  });
+
+  test("falls back to an editor team when no team owns the system, in ONE batched read", async () => {
+    const client = authClient();
+    client.getObjectOwners = mock(async () => ({
+      owners: [
+        { objectId: "s1", teamId: "t1", teamName: "Payments", relation: "owner" as const },
+        { objectId: "s2", teamId: "t2", teamName: "Edge", relation: "editor" as const },
+      ],
+    }));
+    const directory = createTriageSystemDirectory({ reader, authClient: client });
+    const described = await directory.describeSystems({ systemIds: ["s1", "s2", "s3"] });
+    expect(described.map((d) => [d.id, d.ownerTeam?.name ?? null, d.ownerSource])).toEqual([
+      ["s1", "Payments", "owner"],
+      ["s2", "Edge", "editor"],
+      ["s3", null, null],
+    ]);
+    expect(client.getObjectOwners).toHaveBeenCalledTimes(1);
+    expect(client.getObjectOwners).toHaveBeenCalledWith({
+      objectType: SYSTEM_OBJECT_TYPE,
+      objectIds: ["s1", "s2", "s3"],
+      fallbackToEditors: true,
+    });
   });
 
   test("counts readable systems through the auth engine", async () => {

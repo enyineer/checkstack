@@ -11,7 +11,7 @@ import { HealthCheckApi } from "@checkstack/healthcheck-common";
 import type {
   EditorSavePart,
   RegisterEditorPart,
-} from "@checkstack/healthcheck-frontend";
+} from "@checkstack/healthcheck-common";
 import { plugin } from "./plugin";
 
 function partRecorder() {

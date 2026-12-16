@@ -19,7 +19,7 @@
     "@checkstack/backend-api": "workspace:*",
     "@checkstack/cache-api": "workspace:*",
     "@checkstack/cache-utils": "workspace:*",
-    "@checkstack/catalog-backend": "workspace:*",
+    "@checkstack/catalog-backend-api": "workspace:*",
     "@checkstack/catalog-common": "workspace:*",
     "@checkstack/command-backend": "workspace:*",
     "@checkstack/common": "workspace:*",

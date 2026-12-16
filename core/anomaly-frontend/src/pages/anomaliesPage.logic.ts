@@ -19,15 +19,18 @@ export function anomaliesTabFromSearch({
 /**
  * Views of the Detected tab:
  *  - `open`: suspicious and confirmed anomalies that are not suppressed;
+ *  - `early`: suspicious (not yet confirmed) readings only, the early signals
+ *    Home counts; silent until they persist and become an anomaly;
  *  - `suppressed`: rows someone suppressed (until the metric changes);
  *  - `history`: every row, recovered ones included, that STARTED in the top
  *    bar's time range.
  */
-export type DetectedView = "open" | "suppressed" | "history";
+export type DetectedView = "open" | "early" | "suppressed" | "history";
 
 export const DETECTED_VIEWS: ReadonlyArray<{ id: DetectedView; label: string }> =
   [
     { id: "open", label: "Open" },
+    { id: "early", label: "Early signals" },
     { id: "suppressed", label: "Suppressed" },
     { id: "history", label: "History" },
   ];
@@ -39,7 +42,9 @@ export function detectedViewFromSearch({
   search: URLSearchParams;
 }): DetectedView {
   const view = search.get("view");
-  return view === "suppressed" || view === "history" ? view : "open";
+  return view === "early" || view === "suppressed" || view === "history"
+    ? view
+    : "open";
 }
 
 /** Page size of the Detected table. */
@@ -77,6 +82,9 @@ export function anomalyPageInput({
         suppression: "active",
       };
     }
+    case "early": {
+      return { ...base, states: ["suspicious"], suppression: "active" };
+    }
     case "suppressed": {
       return { ...base, suppression: "suppressed" };
     }
@@ -96,6 +104,7 @@ export function detectedViewCount({
 }): number | undefined {
   if (!counts) return undefined;
   if (view === "open") return counts.active + counts.suspicious;
+  if (view === "early") return counts.suspicious;
   if (view === "suppressed") return counts.suppressed;
   return undefined;
 }

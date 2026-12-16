@@ -188,6 +188,8 @@ export {
 
 import { createNotificationStrategyRegistry } from "./strategy-registry";
 import { tourChapterExtensionPoint } from "@checkstack/tips-backend";
+import { homeCoverageGapExtensionPoint } from "@checkstack/triage-backend";
+import { createNoAlertRouteCoverageGap } from "./coverage-gap";
 import { notificationTourContribution } from "@checkstack/notification-common";
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -302,6 +304,10 @@ export default createBackendPlugin({
         const dispatchHookSinkRef: { current?: DispatchAttemptHookSink } = {};
 
         const db = database;
+        // Home's "without alert route" coverage gap.
+        env
+          .getExtensionPoint(homeCoverageGapExtensionPoint)
+          .registerCoverageGap(createNoAlertRouteCoverageGap({ db }));
         // The public origin (BASE_URL): OAuth returns, the channel sign-in
         // callback and client metadata are reached by browsers and providers.
         const baseUrl = publicBaseUrl({ env: process.env });

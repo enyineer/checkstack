@@ -1,9 +1,10 @@
 import {
   createFrontendPlugin,
   extensionScope,
-  HomeTopSlot,
+  HomeSectionSlot,
   ShellRightPanelSlot,
   UserMenuItemsSlot,
+  type HomeSectionContext,
 } from "@checkstack/frontend-api";
 import { authContract } from "@checkstack/auth-common";
 import {
@@ -18,11 +19,12 @@ import { HelpMenuItems } from "./components/HelpMenuItems";
 import { TourController } from "./tour/TourController";
 import { TourWelcomeCard } from "./tour/TourWelcomeCard";
 import { guardTour } from "./tour/TourErrorBoundary";
+import { HomeGetStartedSection } from "./home/HomeGetStartedSection";
 
 const ext = extensionScope(pluginMetadata);
 
 const GuardedTourController = guardTour<unknown>({ Component: TourController, label: "controller" });
-const GuardedTourWelcomeCard = guardTour<unknown>({ Component: TourWelcomeCard, label: "welcome card" });
+const GuardedTourWelcomeCard = guardTour<HomeSectionContext>({ Component: TourWelcomeCard, label: "welcome card" });
 
 export { Tip } from "./components/Tip";
 export type { TipProps } from "./components/Tip";
@@ -75,7 +77,9 @@ export const tipsPlugin = createFrontendPlugin({
       ],
       component: GuardedTourController,
     }),
-    ext.slot(HomeTopSlot, {
+    // The welcome card is a lower-band Home section: it folds to one line
+    // while Home is red and can be hidden from Customize home.
+    ext.slot(HomeSectionSlot, {
       id: "home.tour-welcome",
       reads: [
         tipsContract.getMyTour,
@@ -83,7 +87,36 @@ export const tipsPlugin = createFrontendPlugin({
         authContract.getMyTeams,
         authContract.myAccessibleTypes,
       ],
+      metadata: {
+        id: "welcome-tour",
+        order: 510,
+        band: "lower",
+        title: "Welcome tour",
+      },
       component: GuardedTourWelcomeCard,
+    }),
+    // Home's "Get started" checklist (lower band): the First steps chapter,
+    // filtered to what this person can do. Personal (signed-in only), so a
+    // guest gets no section.
+    ext.slot(HomeSectionSlot, {
+      id: "home.get-started",
+      reads: [
+        tipsContract.getMyTour,
+        tipsContract.listDismissed,
+        authContract.getMyTeams,
+        authContract.myAccessibleTypes,
+      ],
+      component: guardTour<HomeSectionContext>({
+        Component: HomeGetStartedSection,
+        label: "get started",
+      }),
+      metadata: {
+        id: "get-started",
+        band: "lower",
+        title: "Get started",
+        hideable: true,
+        order: 10,
+      },
     }),
     // Opened from the Help menu, the Home card, the prompt or a link
     // (`?panel=tour&chapter=<id>`), so it has no top bar toggle.

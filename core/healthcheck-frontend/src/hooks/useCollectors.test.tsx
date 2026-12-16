@@ -18,7 +18,7 @@ import {
   userPersona,
 } from "@checkstack/test-utils-frontend";
 import { useCollectors } from "./useCollectors";
-import { useStrategySchemas } from "../auto-charts/useStrategySchemas";
+import { useStrategySchemas } from "@checkstack/healthcheck-common";
 
 /**
  * Regression: the type-scoped editor reads (`getStrategies`, `getCollectors`)

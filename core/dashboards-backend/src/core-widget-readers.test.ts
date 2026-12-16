@@ -5,7 +5,7 @@ import {
   buildSystemHealthFrame,
   systemHealthWidgetReader,
 } from "./core-widget-readers";
-import type { DashboardWidgetSnapshotReadArgs } from "./snapshots";
+import type { DashboardWidgetSnapshotReadArgs } from "@checkstack/dashboards-backend-api";
 
 function group(overrides: Partial<TriageGroup>): TriageGroup {
   return {

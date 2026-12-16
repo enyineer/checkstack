@@ -327,12 +327,152 @@
         "type": "object"
       }
     },
+    "getCoverageGapSystems": {
+      "input": {
+        "properties": {
+          "environmentId": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "gapId": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          },
+          "scope": {
+            "enum": [
+              "starred",
+              "teams",
+              "all"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "gapId"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "systemIds": {
+            "items": {
+              "maxLength": 200,
+              "type": "string"
+            },
+            "maxItems": 100000,
+            "type": "array"
+          }
+        },
+        "required": [
+          "systemIds"
+        ],
+        "type": "object"
+      }
+    },
+    "getCoverageGaps": {
+      "input": {
+        "properties": {
+          "environmentId": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "scope": {
+            "enum": [
+              "starred",
+              "teams",
+              "all"
+            ],
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "count": {
+                  "maximum": 9007199254740991,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                "href": {
+                  "maxLength": 500,
+                  "type": "string"
+                },
+                "id": {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                "label": {
+                  "maxLength": 100,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "label",
+                "count",
+                "href"
+              ],
+              "type": "object"
+            },
+            "maxItems": 50,
+            "type": "array"
+          },
+          "partial": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "items",
+          "partial"
+        ],
+        "type": "object"
+      }
+    },
     "getHomePreferences": {
       "input": null,
       "operationType": "query",
       "output": {
         "additionalProperties": false,
         "properties": {
+          "hiddenSections": {
+            "items": {
+              "maxLength": 100,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 50,
+            "type": "array"
+          },
+          "lastVisitAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "saved": {
             "type": "boolean"
           },
@@ -354,6 +494,8 @@
         },
         "required": [
           "scope",
+          "hiddenSections",
+          "lastVisitAt",
           "saved"
         ],
         "type": "object"
@@ -523,6 +665,31 @@
             },
             "type": "array"
           },
+          "earlySignals": {
+            "anyOf": [
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "href": {
+                    "type": "string"
+                  },
+                  "systemCount": {
+                    "maximum": 9007199254740991,
+                    "minimum": 1,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "systemCount",
+                  "href"
+                ],
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "failedSources": {
             "items": {
               "type": "string"
@@ -639,6 +806,12 @@
                       "primaryActionLabel": {
                         "type": "string"
                       },
+                      "problemHref": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
                       "reference": {
                         "type": "string"
                       },
@@ -708,12 +881,27 @@
                       "since",
                       "foldedCount",
                       "foldedUnit",
+                      "problemHref",
                       "foldedIssueIds",
                       "expectedDuringMaintenance"
                     ],
                     "type": "object"
                   },
                   "type": "array"
+                },
+                "ownerSource": {
+                  "anyOf": [
+                    {
+                      "enum": [
+                        "owner",
+                        "editor"
+                      ],
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 },
                 "ownerTeam": {
                   "anyOf": [
@@ -795,6 +983,7 @@
                 "systemName",
                 "systemHref",
                 "ownerTeam",
+                "ownerSource",
                 "status",
                 "worstSeverity",
                 "since",
@@ -835,6 +1024,33 @@
               "type": "string"
             },
             "type": "array"
+          },
+          "outsideScope": {
+            "anyOf": [
+              {
+                "additionalProperties": false,
+                "properties": {
+                  "degraded": {
+                    "maximum": 9007199254740991,
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "down": {
+                    "maximum": 9007199254740991,
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "down",
+                  "degraded"
+                ],
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "scope": {
             "enum": [
@@ -920,7 +1136,9 @@
           "inaccessibleSources",
           "failedSources",
           "generatedAt",
-          "systemStatuses"
+          "systemStatuses",
+          "earlySignals",
+          "outsideScope"
         ],
         "type": "object"
       }
@@ -1035,6 +1253,50 @@
           "checkedSources",
           "inaccessibleSources",
           "failedSources"
+        ],
+        "type": "object"
+      }
+    },
+    "getScopeSystemIds": {
+      "input": {
+        "properties": {
+          "environmentId": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "scope": {
+            "enum": [
+              "starred",
+              "teams",
+              "all"
+            ],
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "systemIds": {
+            "items": {
+              "maxLength": 200,
+              "type": "string"
+            },
+            "maxItems": 100000,
+            "type": "array"
+          }
+        },
+        "required": [
+          "systemIds"
         ],
         "type": "object"
       }
@@ -1703,6 +1965,25 @@
         "type": "object"
       }
     },
+    "recordHomeVisit": {
+      "input": null,
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "previousVisitAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "previousVisitAt"
+        ],
+        "type": "object"
+      }
+    },
     "revokeWallLink": {
       "input": {
         "properties": {
@@ -1794,6 +2075,15 @@
     "setHomePreferences": {
       "input": {
         "properties": {
+          "hiddenSections": {
+            "items": {
+              "maxLength": 100,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 50,
+            "type": "array"
+          },
           "scope": {
             "enum": [
               "starred",
@@ -1803,15 +2093,27 @@
             "type": "string"
           }
         },
-        "required": [
-          "scope"
-        ],
         "type": "object"
       },
       "operationType": "mutation",
       "output": {
         "additionalProperties": false,
         "properties": {
+          "hiddenSections": {
+            "items": {
+              "maxLength": 100,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 50,
+            "type": "array"
+          },
+          "lastVisitAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "saved": {
             "type": "boolean"
           },
@@ -1833,6 +2135,8 @@
         },
         "required": [
           "scope",
+          "hiddenSections",
+          "lastVisitAt",
           "saved"
         ],
         "type": "object"

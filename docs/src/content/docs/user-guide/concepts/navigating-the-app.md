@@ -7,7 +7,7 @@ Every Checkstack page shares the same frame: a sidebar on the left, a top bar ab
 
 ## The sidebar
 
-The sidebar lists six areas: **Home**, **Systems**, **Monitors**, **Incidents**, **Explore** and **Automations**. The area you are in expands to show its pages. **Settings** sits at the bottom.
+The sidebar lists seven areas: **Home**, **Systems**, **Monitors**, **Problems**, **Incidents**, **Explore** and **Automations**. The area you are in expands to show its pages. **Settings** sits at the bottom.
 
 - **Starred** and **Recent** sit at the top. Star a system, incident, maintenance or dashboard with the **Star** button at the end of the breadcrumb row; the pages you opened most recently appear under Recent.
 - Below 1280 px wide the sidebar starts as a slim rail with an icon and a short label per area. Hover or focus an item to see its pages. Use the button at the bottom, or press `[`, to switch between the full list and the rail; Checkstack remembers your choice in this browser.

@@ -20,7 +20,7 @@
       "path": "../cache-utils"
     },
     {
-      "path": "../catalog-backend"
+      "path": "../catalog-backend-api"
     },
     {
       "path": "../catalog-common"
@@ -32,7 +32,7 @@
       "path": "../common"
     },
     {
-      "path": "../dashboards-backend"
+      "path": "../dashboards-backend-api"
     },
     {
       "path": "../dashboards-common"

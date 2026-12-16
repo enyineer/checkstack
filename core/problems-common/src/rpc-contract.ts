@@ -2,6 +2,8 @@ import { createClientDefinition, proc, ResourceIdSchema } from "@checkstack/comm
 import { z } from "zod";
 import {
   ListProblemsInputSchema,
+  ListRecurringProblemsInputSchema,
+  ListRecurringProblemsOutputSchema,
   ProblemCountsSchema,
   ProblemDetailSchema,
   ProblemKindInfoSchema,
@@ -26,16 +28,35 @@ export const problemsContract = {
     docs: {
       summary: "List problems, newest first",
       description:
-        "Problems are durable records of one thing going wrong (a failing health check, an anomaly, a disconnected satellite). By default lists the open, recovering and flapping ones.",
+        "Problems are durable records of one thing going wrong (a failing health check, an anomaly, a disconnected satellite). By default lists the open, recovering and flapping ones. withoutSystem lists only problems not tied to a system. changedSince lists problems that changed at or after a time, where changed means: opened, closed (recovered), escalated to a higher severity, or started flapping (came back after closing) at or after that time.",
     },
     ai: {
       effect: "read",
       description:
-        "List problems (things going wrong right now or recently): failing health checks, anomalies, breached SLOs, disconnected satellites and more. Default: open, recovering and flapping problems. Filter by state, kind (ids from {{tool:problems.listProblemKinds}}), systems (ids from {{tool:catalog.listSystems}}), environment and a since time for closed ones. Each row has the permalink href. A row with backfilled true already existed when Checkstack first saw it: call its openedAt \"first seen\", not when it started.",
+        "List problems (things going wrong right now or recently): failing health checks, anomalies, breached SLOs, disconnected satellites and more. Default: open, recovering and flapping problems. Filter by state, kind (ids from {{tool:problems.listProblemKinds}}), systems (ids from {{tool:catalog.listSystems}}), environment, a since time for closed ones, withoutSystem for problems not tied to a system, and changedSince for problems that opened, recovered, escalated or started flapping since a time. Each row has the permalink href. A row with backfilled true already existed when Checkstack first saw it: call its openedAt \"first seen\", not when it started.",
     },
   })
     .input(ListProblemsInputSchema)
     .output(ProblemPageSchema),
+
+  listRecurringProblems: proc({
+    userType: "authenticated",
+    access: [],
+    accessNote: { summary: PER_KIND_ACCESS_NOTE },
+    docs: {
+      summary: "List problems that keep coming back",
+      description:
+        "Groups the problems that opened in the last N days by their key (the same check, anomaly or satellite) and lists the keys that opened at least minOpens times, most often first (ties: most recent first), at most 10. Each entry links to the most recent problem of that key. Only problems the caller can read are counted.",
+    },
+    ai: {
+      effect: "read",
+      description:
+        "List the problems that keep coming back: keys (a failing check, an anomaly, a satellite) that opened a problem at least minOpens times in the last days (1 to 30), most often first, at most 10. Optionally narrow to systems (ids from {{tool:catalog.listSystems}}). Each row has the permalink of its most recent problem.",
+    },
+  })
+    .route({ method: "POST" })
+    .input(ListRecurringProblemsInputSchema)
+    .output(ListRecurringProblemsOutputSchema),
 
   getProblem: proc({
     userType: "authenticated",

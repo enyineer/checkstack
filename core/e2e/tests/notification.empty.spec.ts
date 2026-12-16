@@ -139,17 +139,38 @@ test.describe("notifications & subscriptions", () => {
     ).toBeVisible();
 
     // The bundled delivery strategies (Slack, Discord, SMTP, ...) are
-    // registered in this install, so each renders an admin strategy card with
-    // a per-channel "Enable <channel>" switch that starts off.
+    // registered in this install, so each is a compact row with its
+    // description, a status and a link to its own setup page (no inline form).
     await expect(
       page.getByText("Send notifications via Slack incoming webhooks"),
     ).toBeVisible();
     await expect(
       page.getByText("Send notifications via Discord webhooks"),
     ).toBeVisible();
+    const discordRow = page.getByRole("listitem").filter({
+      hasText: "Send notifications via Discord webhooks",
+    });
+    await expect(discordRow.getByText("Disabled")).toBeVisible();
+
+    // Opening the row leads to the channel's setup page: Test and Status
+    // sections, and the enable switch starts off.
+    await discordRow.getByRole("link", { name: /^(Set up|Edit) Discord$/ }).click();
+    await expect(page).toHaveURL(
+      /\/settings\/notification-routing\/channel\/notification-discord\.discord$/,
+    );
     await expect(
-      page.getByRole("switch", { name: "Enable Discord" }),
+      page.getByRole("heading", { name: "Discord", level: 1 }),
+    ).toBeVisible({ timeout: 15_000 });
+    await expect(
+      page.getByRole("switch", { name: /Enable this channel/ }),
     ).not.toBeChecked();
+    await expect(
+      page.getByRole("button", { name: "Run test" }),
+    ).toBeVisible();
+    await page.goBack();
+    await expect(
+      page.getByRole("heading", { name: "Notification routing", level: 1 }),
+    ).toBeVisible({ timeout: 15_000 });
 
     // The retention policy section.
     await page.getByRole("tab", { name: "Retention" }).click();

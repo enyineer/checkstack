@@ -6,14 +6,14 @@ import {
 import type { CatalogBrowseHealthSlot } from "@checkstack/catalog-common";
 import type { CatalogHealthStatuses } from "@checkstack/catalog-common";
 import {
-  SystemBadgeDataProvider,
-  useSystemBadgeData,
-} from "@checkstack/dashboard-frontend";
+  SystemHealthBadgeDataProvider,
+  useSystemHealthBadgeData,
+} from "./SystemHealthBadgeData";
 
 type Props = SlotContext<typeof CatalogBrowseHealthSlot>;
 
 /**
- * Reads the bulk-fetched health from dashboard-frontend's SystemBadgeDataProvider
+ * Reads the bulk-fetched health from the SystemHealthBadgeDataProvider
  * context and reports the per-system statuses back to the catalog browse view via
  * `onStatuses`. Renders nothing — it is a headless reporter inside the provider.
  *
@@ -27,7 +27,7 @@ const HealthStatusReporter: React.FC<Props> = ({
   onStatuses,
   onLoading,
 }) => {
-  const { getSystemBadgeData, loading } = useSystemBadgeData();
+  const { getHealth, loading } = useSystemHealthBadgeData();
 
   // Stable, serialised status map: `useMemo` keeps the object identity fixed
   // unless `systemIds` or the bulk-data accessor change, so the effect below
@@ -35,7 +35,7 @@ const HealthStatusReporter: React.FC<Props> = ({
   const statuses = useMemo<CatalogHealthStatuses>(() => {
     const result: CatalogHealthStatuses = {};
     for (const id of systemIds) {
-      const status = getSystemBadgeData(id)?.health?.status;
+      const status = getHealth(id)?.status;
       // `unknown` is reported by OMISSION: the rollup already treats an absent
       // system as "no signal", and the catalog vocabulary has no `unknown`
       // member. Mapping it to a status here would be inventing one - and
@@ -43,7 +43,7 @@ const HealthStatusReporter: React.FC<Props> = ({
       if (status && status !== "unknown") result[id] = status;
     }
     return result;
-  }, [systemIds, getSystemBadgeData]);
+  }, [systemIds, getHealth]);
 
   useEffect(() => {
     onStatuses(statuses);
@@ -59,8 +59,8 @@ const HealthStatusReporter: React.FC<Props> = ({
 };
 
 /**
- * Fills the catalog `CatalogBrowseHealthSlot`. Wraps dashboard-frontend's existing
- * `SystemBadgeDataProvider` (already a healthcheck-frontend dependency) over the
+ * Fills the catalog `CatalogBrowseHealthSlot`. Wraps the
+ * `SystemHealthBadgeDataProvider` over the
  * browse list's system ids to bulk-fetch health, then reports the resolved
  * statuses to catalog. All cross-plugin coupling lives here on the filler side;
  * catalog stays decoupled.
@@ -71,10 +71,10 @@ export const CatalogBrowseHealthFiller: React.FC<Props> = ({
   onLoading,
 }) => {
   // Same environment as the browse view's other inputs (triage): see
-  // `CatalogBrowseBadgeDataFiller`.
+  // `CatalogBrowseHealthBadgeDataFiller`.
   const environmentId = useGlobalScopeOptional()?.environmentId ?? null;
   return (
-    <SystemBadgeDataProvider
+    <SystemHealthBadgeDataProvider
       systemIds={systemIds}
       environmentId={environmentId}
     >
@@ -83,6 +83,6 @@ export const CatalogBrowseHealthFiller: React.FC<Props> = ({
         onStatuses={onStatuses}
         onLoading={onLoading}
       />
-    </SystemBadgeDataProvider>
+    </SystemHealthBadgeDataProvider>
   );
 };

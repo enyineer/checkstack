@@ -25,10 +25,11 @@ Every package declares `checkstack.type` in its `package.json`. The ESLint rule 
 | `common` | Contract, access rules, routes, schemas and types shared by both sides | `src/index.ts` | Imported by backend and frontend packages |
 | `backend` | A backend plugin: `createBackendPlugin` | `src/index.ts` | The backend plugin loader |
 | `frontend` | A frontend plugin: `createFrontendPlugin`, built as a federation remote | `src/index.tsx` | The frontend host |
+| `backend-api` | A plugin's backend contract: the extension points, hooks and interfaces other plugins' backends import instead of its `-backend` (see below) | `src/index.ts` | Imported by other backends; the plugin discovery skips it |
 | `plugin` | A whole plugin as ONE package (see below) | `./common`, `./backend`, `./frontend` exports | Both loaders |
 | `tooling` | Libraries, build tools and test utilities that are not installable plugins: `backend-api`, `frontend-api`, `ui`, `scripts`, the test utilities and so on | none | Never; the plugin discovery skips them |
 
-`bun run create --kind node|react` scaffolds a plain library package (a Node or a React library with an `exports` entry) for code that does not belong to a plugin, such as a shared parser. The scaffold declares `"checkstack": { "type": "tooling" }`, like the other library packages in `core/`, so it passes `bun run lint` (`enforce-package-metadata`) and plugin discovery skips it.
+`bun run create --kind backend-api` scaffolds a contract package, and `bun run create <name> --with-backend-api` adds one to a full plugin (see [Backend contract packages](#backend-contract-packages)). `bun run create --kind node|react` scaffolds a plain library package (a Node or a React library with an `exports` entry) for code that does not belong to a plugin, such as a shared parser. The scaffold declares `"checkstack": { "type": "tooling" }`, like the other library packages in `core/`, so it passes `bun run lint` (`enforce-package-metadata`) and plugin discovery skips it.
 
 A `checkstack` block can also carry:
 
@@ -92,7 +93,21 @@ Three rules keep the packages apart. They hold for both locations and are checke
 | Frontend | Frontend and common packages |
 | Backend | Backend and common packages |
 
-A `-common` package is a leaf: it carries contracts, schemas, types and pure helpers, and never depends on a `-backend` or `-frontend` package. See [Dependency linter](/checkstack/developer-guide/tooling/dependency-linter/).
+A `-common` package is a leaf: it carries contracts, schemas, types and pure helpers, and never depends on a `-backend` or `-frontend` package. A `-backend-api` package is a leaf too: it never depends on a `-backend` or `-frontend` package. See [Dependency linter](/checkstack/developer-guide/tooling/dependency-linter/).
+
+### Backend contract packages
+
+A domain plugin's `-backend` never depends on another domain plugin's `-backend`, and a domain `-frontend` never depends on another domain `-frontend`. What two domain backends share goes into the owner's `-backend-api` package (`checkstack.type: "backend-api"`): extension points, hook definitions, contributor and reader interfaces and constants. It depends on `@checkstack/backend-api`, `@checkstack/common`, the plugin's own `-common` and `zod`, and never on a `-backend` or `-frontend`. Any other plugin's backend may depend on it.
+
+```ts
+// healthcheck-backend-api: the contract
+export const healthCheckHooks = { checkCompleted: defineHook({ /* ... */ }) } as const;
+
+// anomaly-backend: contributes without importing healthcheck-backend
+import { healthCheckHooks } from "@checkstack/healthcheck-backend-api";
+```
+
+First-party contract packages are `catalog-backend-api`, `healthcheck-backend-api` and `dashboards-backend-api`. A third-party plugin applies the same rule: it depends on a core domain plugin's `-backend-api` (never its `-backend`), and `checkstack-scripts doctor` fails when it does not. A single-package plugin has no contract package; use the three-package form when other plugins need to extend your backend.
 
 ### Specific to general
 

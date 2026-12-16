@@ -4,6 +4,8 @@
  * Custom ESLint rules for the Checkstack monorepo.
  */
 
+import { noCrossDomainBackendImports } from "./no-cross-domain-backend-imports.mjs";
+import { noCrossDomainFrontendImports } from "./no-cross-domain-frontend-imports.mjs";
 import { noDirectRpcInComponents } from "./no-direct-rpc-in-components.mjs";
 import { noMutationInDeps } from "./no-mutation-in-deps.mjs";
 import { enforceArchitectureDeps } from "./enforce-architecture-deps.mjs";
@@ -26,6 +28,8 @@ import { porcelainVisualRules } from "@checkstack/eslint-plugin/rules/porcelain-
 
 export default {
   rules: {
+    "no-cross-domain-backend-imports": noCrossDomainBackendImports,
+    "no-cross-domain-frontend-imports": noCrossDomainFrontendImports,
     "no-direct-rpc-in-components": noDirectRpcInComponents,
     "no-mutation-in-deps": noMutationInDeps,
     "enforce-architecture-deps": enforceArchitectureDeps,

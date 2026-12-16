@@ -3,40 +3,48 @@ import { Link } from "react-router";
 import { IaNodes, iaNodeLanding } from "@checkstack/common";
 import {
   ExtensionSlot,
+  HomeAttentionInsertSlot,
   HomeTopSlot,
   readyData,
+  useEnvironmentDirectory,
   useGlobalScope,
   useKioskMode,
   usePluginClient,
+  useReportHomeAttentionState,
 } from "@checkstack/frontend-api";
+import { AuthApi } from "@checkstack/auth-common";
 import { useAccessRules } from "@checkstack/auth-frontend";
-import { HomeOpenProblems } from "../components/HomeOpenProblems";
 import {
   TriageApi,
-  type GetIssuesOutput,
   type TriageScope,
   type TriageSummaryContext,
+  type TriageTone,
 } from "@checkstack/triage-common";
 import {
   Button,
   PageLayout,
-  QueryErrorState,
   SegmentedControl,
   Skeleton,
-  StatusGlyph,
   useNow,
+  usePerformance,
 } from "@checkstack/ui";
 import { useHomeScope } from "../hooks/useHomeScope";
-import { healthyText, summaryText } from "../logic/group.logic";
 import {
+  SCOPE_LABEL,
   emptyScopeText,
   scopeOptions,
-  scopeSuffix,
 } from "../logic/scope.logic";
-import { sourceTitles } from "../logic/source-labels.logic";
+import {
+  isRed,
+  scopeSentence,
+  updatedAgoText,
+  verdictCounts,
+} from "../logic/verdict.logic";
+import { HomeVerdictBar } from "../components/HomeVerdictBar";
 import { MyTasksPanel } from "../components/MyTasksPanel";
-import { TriageQueue } from "../components/TriageQueue";
+import { PlatformProblems } from "../components/PlatformProblems";
 import { SignedInWall } from "../components/SignedInWall";
+import { TriageQueue } from "../components/TriageQueue";
 
 /** The Systems area (an IA constant: triage imports no catalog package). */
 const SYSTEMS_HREF = iaNodeLanding(IaNodes.systems);
@@ -47,79 +55,43 @@ const SAFETY_REFETCH_MS = 60_000;
 const SURFACE_ROW_CLASSES =
   "flex flex-wrap items-center gap-x-2.5 gap-y-1 rounded-md border border-border bg-card px-3.5 py-2.5";
 
-/** Sources Home could not check: never read as "clear" (honest coverage). */
-const CoverageNote: React.FC<{ data: GetIssuesOutput }> = ({ data }) => {
-  const parts: string[] = [];
-  if (data.inaccessibleSources.length > 0) {
-    parts.push(
-      `not visible to you: ${sourceTitles({ sourceIds: data.inaccessibleSources, labels: data.sourceLabels })}`,
-    );
-  }
-  if (data.failedSources.length > 0) {
-    parts.push(
-      `failed to load: ${sourceTitles({ sourceIds: data.failedSources, labels: data.sourceLabels })}`,
-    );
-  }
-  if (parts.length === 0) return null;
-  return (
-    <p className="text-sm text-muted-foreground">
-      Not checked ({parts.join("; ")}). Problems there are not shown.
-    </p>
-  );
+/** "Updated 8s ago", live (a shared one-second ticker; slower on low power). */
+const UpdatedAgo: React.FC<{ generatedAt: string }> = ({ generatedAt }) => {
+  const { isLowPower } = usePerformance();
+  const now = useNow({ intervalMs: isLowPower ? 10_000 : 1000 });
+  return <span>{updatedAgoText({ generatedAt, now })}</span>;
 };
 
-/** The calm empty state: no celebration, just the fact and the scope. */
-const AllHealthy: React.FC<{
-  data: GetIssuesOutput;
+/** Why a personal scope is empty, with the way out (never an all-clear). */
+const EmptyScopeRow: React.FC<{
+  text: string;
+  scope: TriageScope;
   onShowAll: () => void;
-}> = ({ data, onShowAll }) => {
-  const complete =
-    data.inaccessibleSources.length === 0 && data.failedSources.length === 0;
-  const emptyScope = emptyScopeText({
-    scope: data.scope,
-    // "No systems yet" only when every source answered: a system whose
-    // problem sits in a hidden source is not counted as healthy either.
-    healthyCount: data.scope === "all" && !complete ? null : data.healthy.count,
-  });
-  if (emptyScope) {
-    return (
-      <div className={SURFACE_ROW_CLASSES}>
-        <span className="flex-1">{emptyScope}</span>
-        {data.scope === "all" ? (
-          SYSTEMS_HREF && (
-            <Link
-              to={SYSTEMS_HREF}
-              className="text-sm text-link underline-offset-2 hover:underline"
-            >
-              Go to Systems
-            </Link>
-          )
-        ) : (
-          <Button variant="link" size="sm" onClick={onShowAll}>
-            Show all systems
-          </Button>
-        )}
-      </div>
-    );
-  }
-  const healthy = healthyText({ count: data.healthy.count, scope: data.scope });
-  return (
-    <div className={SURFACE_ROW_CLASSES}>
-      <StatusGlyph status="up" size={10} />
-      <span className="font-semibold">
-        {complete ? "All systems up" : "No problems found"}
-      </span>
-      <span className="text-muted-foreground">
-        {healthy ??
-          `Nothing needs attention${scopeSuffix({ scope: data.scope })}.`}
-      </span>
-    </div>
-  );
-};
+}> = ({ text, scope, onShowAll }) => (
+  <div className={SURFACE_ROW_CLASSES}>
+    <span className="flex-1">{text}</span>
+    {scope === "all" ? (
+      SYSTEMS_HREF && (
+        <Link
+          to={SYSTEMS_HREF}
+          className="text-sm text-link underline-offset-2 hover:underline"
+        >
+          Go to Systems
+        </Link>
+      )
+    ) : (
+      <Button variant="link" size="sm" onClick={onShowAll}>
+        Show all systems
+      </Button>
+    )}
+  </div>
+);
 
 /**
- * Home's triage section ("Needs attention"), or the wall screen in kiosk mode
- * (`/?kiosk`, PLAN.md P5g).
+ * Home's triage section (the page title "Home", the verdict, "Needs
+ * attention", "For you", platform problems), or the wall screen in kiosk mode
+ * (`/?kiosk`, PLAN.md P5g). Reports whether Home is red so the shell can fold
+ * the lower band.
  */
 export const HomeTriagePage: React.FC = () => {
   const kiosk = useKioskMode();
@@ -129,14 +101,16 @@ export const HomeTriagePage: React.FC = () => {
 /**
  * The triage queue. Current problems as ONE table, a row per system, worst
  * first, in the chosen scope (Starred / My teams / All) and the top bar's
- * environment. The summary strip's counts filter the rows; a row expands
- * inline into its issues and actions. Live via `TRIAGE_ISSUES_CHANGED`.
+ * environment. The verdict counts filter the rows; a row expands inline into
+ * its issues and actions. Live via `TRIAGE_ISSUES_CHANGED`.
  */
 const HomeTriageQueue: React.FC = () => {
   const { accessRules } = useAccessRules();
   const globalScope = useGlobalScope();
+  const environments = useEnvironmentDirectory();
   const { requested, isLoading: scopeLoading, setScope } = useHomeScope();
   const [showSnoozed, setShowSnoozed] = useState(false);
+  const [toneFilter, setToneFilter] = useState<TriageTone | null>(null);
   const now = useNow({ intervalMs: 30_000 });
 
   const client = usePluginClient(TriageApi);
@@ -156,8 +130,8 @@ const HomeTriageQueue: React.FC = () => {
       placeholderData: (previous) => previous,
     },
   );
-  // Header controls (scope switch, summary) follow the last answer; the body
-  // below handles every state of the read explicitly.
+  // Header controls (scope switch, scope line) follow the last answer; the
+  // body below handles every state of the read explicitly.
   const data = readyData(issuesQuery);
 
   const shownScope: TriageScope | undefined = data?.scope ?? requested;
@@ -177,6 +151,37 @@ const HomeTriageQueue: React.FC = () => {
     [shownScope, globalScope.environmentId],
   );
 
+  // The caller's teams, only to name them in the scope line.
+  const authClient = usePluginClient(AuthApi);
+  const teams = readyData(
+    authClient.getMyTeams.useGatedQuery({}, { enabled: shownScope === "teams" }),
+  );
+
+  // Report whether Home is red (any Down / Degraded system) to the shell.
+  const red = data ? isRed({ counts: verdictCounts({ data }) }) : false;
+  useReportHomeAttentionState({ red, loaded: data !== undefined });
+
+  const environmentName = globalScope.environmentId
+    ? environments.find((entry) => entry.id === globalScope.environmentId)?.name
+    : undefined;
+  const meta =
+    data && shownScope ? (
+      <span className="flex flex-wrap items-center gap-x-3 gap-y-0.5">
+        <span>
+          {scopeSentence({
+            scope: shownScope,
+            teamNames: teams?.teams.map((team) => team.name),
+            systemCount:
+              data.healthy.count === null
+                ? null
+                : data.groups.length + data.snoozed + data.healthy.count,
+            environmentName,
+          })}
+        </span>
+        <UpdatedAgo generatedAt={data.generatedAt} />
+      </span>
+    ) : undefined;
+
   const actions = (
     <div className="flex flex-wrap items-center gap-2">
       {data && shownScope ? (
@@ -194,76 +199,83 @@ const HomeTriageQueue: React.FC = () => {
     </div>
   );
 
-  const healthy = data
-    ? healthyText({ count: data.healthy.count, scope: data.scope })
-    : null;
+  const tableSystemIds = useMemo(
+    () => new Set(data ? data.groups.map((group) => group.systemId) : undefined),
+    [data],
+  );
 
   // Same gate as `triage.getIssues`: the issues rule, or a team grant on a
   // system. A caller with neither gets no section at all (Home then shows
   // `HomeOpenProblemsSection` instead), never an access-denied panel.
   if (issuesQuery.state === "denied") return null;
 
+  const emptyScope =
+    data && data.groups.length === 0
+      ? emptyScopeText({
+          scope: data.scope,
+          // "No systems yet" only when every source answered: a system whose
+          // problem sits in a hidden source is not counted as healthy either.
+          healthyCount:
+            data.scope === "all" &&
+            (data.inaccessibleSources.length > 0 || data.failedSources.length > 0)
+              ? null
+              : data.healthy.count,
+        })
+      : null;
+
   return (
     <PageLayout
-      title="Needs attention"
-      // With nothing to show the row below says so once; no second
-      // "Nothing needs attention" in the subtitle (UX critic M2).
-      subtitle={
-        data && data.groups.length > 0
-          ? summaryText({ groups: data.groups })
-          : undefined
-      }
+      title="Home"
+      meta={meta}
       actions={actions}
       loading={issuesQuery.accessLoading}
       maxWidth="5xl"
     >
-      {/* Home's top cards (welcome tour, queue lag, ...) sit right under
-          this page title: the section declares `pageTitle`. */}
+      {/* Home's top cards (the guest sign-in card, ...) sit right under this
+          page title: the section declares `pageTitle`. */}
       <ExtensionSlot slot={HomeTopSlot} />
       {issuesQuery.state === "error" ? (
-        <QueryErrorState
-          error={issuesQuery.error}
+        <HomeVerdictBar
+          state="error"
           onRetry={() => void issuesQuery.refetch()}
-          resource="open problems"
         />
       ) : issuesQuery.state === "ready" ? (
         <div className="space-y-3.5">
+          <HomeVerdictBar
+            state="ready"
+            data={issuesQuery.data}
+            activeTone={toneFilter}
+            onToneChange={setToneFilter}
+            systemsHref={SYSTEMS_HREF}
+            slotContext={summaryContext}
+            onRetry={() => void issuesQuery.refetch()}
+          />
+          <ExtensionSlot slot={HomeAttentionInsertSlot} />
+          {emptyScope && (
+            <EmptyScopeRow
+              text={emptyScope}
+              scope={issuesQuery.data.scope}
+              onShowAll={() => setScope("all")}
+            />
+          )}
+          <TriageQueue
+            data={issuesQuery.data}
+            toneFilter={toneFilter}
+            onClearFilter={() => setToneFilter(null)}
+            grantedRules={accessRules}
+            now={now}
+            scopeLabel={SCOPE_LABEL[issuesQuery.data.scope]}
+            onShowAll={() => setScope("all")}
+          />
           <MyTasksPanel
             now={now}
             scope={shownScope}
             environmentId={globalScope.environmentId}
           />
-          <CoverageNote data={issuesQuery.data} />
-          {issuesQuery.data.groups.length === 0 ? (
-            <AllHealthy data={issuesQuery.data} onShowAll={() => setScope("all")} />
-          ) : (
-            <>
-              {summaryContext && (
-                <TriageQueue
-                  data={issuesQuery.data}
-                  grantedRules={accessRules}
-                  now={now}
-                  systemsHref={SYSTEMS_HREF}
-                  summaryContext={summaryContext}
-                />
-              )}
-              {healthy && (
-                <div className={SURFACE_ROW_CLASSES}>
-                  <StatusGlyph status="up" size={10} />
-                  <span className="flex-1">{healthy}</span>
-                  {SYSTEMS_HREF && (
-                    <Link
-                      to={SYSTEMS_HREF}
-                      className="text-sm text-link underline-offset-2 hover:underline"
-                    >
-                      Show all systems
-                    </Link>
-                  )}
-                </div>
-              )}
-            </>
-          )}
-          <HomeOpenProblems environmentId={globalScope.environmentId} />
+          <PlatformProblems
+            environmentId={globalScope.environmentId}
+            tableSystemIds={tableSystemIds}
+          />
           {(issuesQuery.data.snoozed > 0 || showSnoozed) && (
             <p className="text-sm text-muted-foreground">
               {showSnoozed
@@ -284,7 +296,7 @@ const HomeTriageQueue: React.FC = () => {
         </div>
       ) : (
         <div className="space-y-3.5">
-          <Skeleton className="h-24 w-full" />
+          <HomeVerdictBar state="loading" />
           <Skeleton className="h-24 w-full" />
         </div>
       )}

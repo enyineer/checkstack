@@ -32,7 +32,7 @@ Some problems were already going on when Checkstack first noticed them, for exam
 
 ## The problems page
 
-**Problems** (`/problems`, under Incidents in the sidebar) lists every problem you can see. Switch between **Open**, **Closed** and **All**. The environment picker in the top bar narrows the list to that environment; problems not tied to an environment stay in the list and are marked **All environments**.
+**Problems** (`/problems`, its own entry in the sidebar, between Monitors and Incidents) lists every problem you can see. Switch between **Open**, **Closed** and **All**. The environment picker in the top bar narrows the list to that environment; problems not tied to an environment stay in the list and are marked **All environments**.
 
 You only see problems about things you can read. Each kind decides what that means: a problem about a system needs read access to the system, a platform problem needs the matching admin access.
 

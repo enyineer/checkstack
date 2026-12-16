@@ -9,6 +9,32 @@ import type { IconName } from "@checkstack/common";
 export type AuthStrategyMigrationChain<T> = MigrationChain<T>;
 
 /**
+ * The outcome of a strategy's connection test. `ok: false` is a transport or
+ * handshake failure (the server cannot be reached, the credentials are
+ * rejected, the metadata cannot be read). The auth router adds `durationMs`.
+ */
+export interface AuthStrategyTestResult {
+  ok: boolean;
+  /** One plain sentence for the admin. */
+  message: string;
+  /** Technical detail (shown collapsed): the underlying error, the checked values. */
+  details?: string;
+}
+
+/**
+ * A URL the admin must register at the identity provider (an OAuth callback,
+ * a SAML assertion consumer service URL, ...). Derived from the same place the
+ * strategy builds it for the real sign-in, so it never drifts.
+ */
+export interface AuthStrategySetupUrl {
+  id: string;
+  label: string;
+  url: string;
+  /** What the identity provider calls it, or where to paste it. */
+  description?: string;
+}
+
+/**
  * Defines an authentication strategy for better-auth integration.
  * Strategies provide configuration schemas for OAuth providers and other auth methods.
  */
@@ -46,7 +72,7 @@ export interface AuthStrategy<Config = unknown> {
 
   /**
    * Markdown instructions shown when admins configure the strategy settings.
-   * Displayed in the StrategyConfigCard before the configuration form.
+   * Displayed on the setup page before the configuration form.
    */
   adminInstructions?: string;
 
@@ -55,6 +81,24 @@ export interface AuthStrategy<Config = unknown> {
    * If not provided, it defaults to 'oauth' for non-credential strategies.
    */
   clientFlow?: AuthClientFlow;
+
+  /**
+   * Check a DRAFT configuration against the real system without saving it
+   * (connect to the directory, read the IdP metadata, ...). The config is
+   * already validated and has its stored secrets filled in. Resolve with
+   * `ok: false` for a transport or handshake failure; do not throw for an
+   * expected failure. Omit for a strategy with nothing to check: the sign-in
+   * method setup page then shows no Test section.
+   */
+  // Method syntax (bivariant), so an `AuthStrategy<Config>` registers as `AuthStrategy<unknown>`.
+  test?(args: { config: Config }): Promise<AuthStrategyTestResult>;
+
+  /**
+   * The URLs the admin registers at the identity provider, for the "Before you
+   * start" section of the setup page. `baseUrl` is the public base URL of this
+   * instance (`BASE_URL`).
+   */
+  setupUrls?(args: { baseUrl: string }): AuthStrategySetupUrl[];
 
   /**
    * Whether a signed-in user can connect this strategy to their account

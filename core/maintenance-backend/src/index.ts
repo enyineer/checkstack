@@ -3,12 +3,12 @@ import { wireMaintenanceProblems, withMuteEnded } from "./problems";
 import { notificationFollowExtensionPoint } from "@checkstack/notification-backend";
 import {
   dashboardBlockExtensionPoint,
-} from "@checkstack/dashboards-backend";
+} from "@checkstack/dashboards-backend-api";
 import {
   UPCOMING_MAINTENANCE_WIDGET_ID,
   upcomingMaintenanceWidgetReader,
 } from "./dashboard-snapshot-readers";
-import { systemHubExtensionPoint } from "@checkstack/catalog-backend";
+import { systemHubExtensionPoint } from "@checkstack/catalog-backend-api";
 import {
   createMaintenanceHubContributor,
   relaySystemSituationChanges,

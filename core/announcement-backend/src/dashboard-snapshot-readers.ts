@@ -1,4 +1,4 @@
-import type { DashboardWidgetSnapshotReader } from "@checkstack/dashboards-backend";
+import type { DashboardWidgetSnapshotReader } from "@checkstack/dashboards-backend-api";
 import type { TableFrame } from "@checkstack/dashboards-common";
 import {
   AnnouncementApi,

@@ -26,6 +26,8 @@ export * from "./ia-tree";
 export * from "./legacy-redirects";
 export * from "./ia-audit";
 export * from "./global-scope";
+export * from "./home-state";
+export * from "./environment-directory";
 export * from "./page-context";
 export * from "./kiosk";
 export * from "./settings";

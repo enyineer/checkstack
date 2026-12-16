@@ -6,8 +6,8 @@ import { TriageApi } from "@checkstack/triage-common";
 import {
   useCatalogEntryActions,
   catalogManageHref,
-} from "@checkstack/catalog-frontend";
-import { type SystemSignalTone } from "@checkstack/catalog-common";
+  type SystemSignalTone,
+} from "@checkstack/catalog-common";
 import {
   SectionHeader,
   EmptyState,

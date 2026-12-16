@@ -35,7 +35,12 @@ import {
 import { buildSecretChanges } from "./config-secret-diff";
 import { runWithDuplicateGuard } from "./duplicate-guard";
 import { reconcileHealthCheckJobs } from "./schedule-reconciler";
-import { healthCheckHooks } from "./hooks";
+import { healthCheckHooks } from "@checkstack/healthcheck-backend-api";
+import {
+  assertCollectorsRegistered,
+  assertStrategyRegistered,
+  assertUpdateReferencesRegistered,
+} from "./configuration-write-guard";
 
 /**
  * The ONE write path for health-check configurations and system assignments.
@@ -273,6 +278,25 @@ export function createHealthCheckMutations(deps: HealthCheckMutationDeps) {
       write,
     });
 
+  /**
+   * Refuse a NEW configuration whose strategy or collector ids nothing is
+   * registered under: it would schedule but never run. Lives here, in the one
+   * write path, so the RPC router, GitOps and the AI tools cannot diverge.
+   */
+  const assertCreatable = ({
+    strategyId,
+    collectors,
+  }: {
+    strategyId: string;
+    collectors: ReadonlyArray<{ collectorId: string }> | undefined;
+  }): void => {
+    assertStrategyRegistered({ strategyId, registry });
+    assertCollectorsRegistered({
+      collectorIds: (collectors ?? []).map((entry) => entry.collectorId),
+      collectorRegistry,
+    });
+  };
+
   return {
     /** The service, for the reads a caller needs around a write. */
     service,
@@ -284,6 +308,10 @@ export function createHealthCheckMutations(deps: HealthCheckMutationDeps) {
       input: CreateHealthCheckConfiguration;
       actor: MutationActor;
     }): Promise<HealthCheckConfiguration> {
+      assertCreatable({
+        strategyId: input.strategyId,
+        collectors: input.collectors,
+      });
       const created = await guarded({
         strategyConfig: input.config,
         collectors: input.collectors,
@@ -331,6 +359,12 @@ export function createHealthCheckMutations(deps: HealthCheckMutationDeps) {
       logUnchanged?: boolean;
     }) {
       const stored = storedInput ?? (await service.getConfiguration(id));
+      assertUpdateReferencesRegistered({
+        body,
+        stored,
+        registry,
+        collectorRegistry,
+      });
       const write = () =>
         service.updateConfigurationDetailed(id, body, { mergeSecrets });
       // A changed strategy config or collector list is re-checked against the
@@ -528,6 +562,10 @@ export function createHealthCheckMutations(deps: HealthCheckMutationDeps) {
       actor: MutationActor;
       queueManager: QueueManager;
     }): Promise<HealthCheckConfiguration> {
+      assertCreatable({
+        strategyId: input.configuration.strategyId,
+        collectors: input.configuration.collectors,
+      });
       const configuration = await guarded({
         strategyConfig: input.configuration.config,
         collectors: input.configuration.collectors,

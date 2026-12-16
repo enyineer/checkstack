@@ -117,6 +117,7 @@ export async function run({
       baseName,
       packageScope: scope,
       layout: args.layout,
+      withBackendApi: args.withBackendApi,
     }),
   });
 
@@ -128,13 +129,16 @@ export async function run({
     description,
     packageScope: scope,
     layout: args.layout,
+    withBackendApi: args.withBackendApi,
     resolveVersion,
   });
 
   console.log(
     args.layout === "single"
       ? "Wrote the workspace root and ONE plugin package (src/common, src/backend, src/frontend)."
-      : "Wrote the workspace root and the common/backend/frontend trio.",
+      : args.withBackendApi
+        ? "Wrote the workspace root and the common/backend-api/backend/frontend packages."
+        : "Wrote the workspace root and the common/backend/frontend trio.",
   );
 
   if (args.git) {
@@ -174,6 +178,10 @@ Options:
   --no-scope            Publish the plugin unscoped (widget, or widget-backend, ...).
   --packages            Scaffold three packages (widget-common, widget-backend,
                         widget-frontend) instead of one.
+  --with-backend-api    Also scaffold widget-backend-api, the contract package
+                        (extension points, hooks, interfaces) other plugins'
+                        backends depend on instead of widget-backend. Implies
+                        --packages.
   --version-tag <tag>   dist-tag to resolve versions from (default: latest).
   --registry <url>      Registry for version resolution
                         (env: CHECKSTACK_SCAFFOLD_REGISTRY).

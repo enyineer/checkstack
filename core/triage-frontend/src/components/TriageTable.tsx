@@ -1,8 +1,14 @@
-import React, { useCallback, useState } from "react";
+import React, { useCallback, useMemo, useState } from "react";
 import { Link } from "react-router";
 import { ChevronDown } from "lucide-react";
-import type { TriageGroup } from "@checkstack/triage-common";
+import { ExtensionSlot } from "@checkstack/frontend-api";
 import {
+  TriageOwnerAssignSlot,
+  type TriageGroup,
+  type TriageOwnerAssignContext,
+} from "@checkstack/triage-common";
+import {
+  Button,
   StatusGlyph,
   Table,
   TableBody,
@@ -16,27 +22,39 @@ import {
   usePerformance,
 } from "@checkstack/ui";
 import { ageText, groupStateWord } from "../logic/group.logic";
+import { primaryTarget } from "../logic/attention-rows.logic";
 import {
   isRowExpanded,
   issueChips,
   ownerCell,
+  ownerModel,
 } from "../logic/home-table.logic";
+import { rowTabIndex } from "../logic/keyboard.logic";
 import { TriageGroupDetails } from "./TriageGroupDetails";
 
 /** Shared props of the table and its phone layout. */
-interface TriageTableProps {
-  /** The rows to show (already filtered), worst first. */
+export interface TriageTableProps {
+  /** The rows to show (already filtered and ordered). */
   groups: readonly TriageGroup[];
   /** How many systems Home lists in total (drives "start expanded"). */
   groupCount: number;
   systemNames: ReadonlyMap<string, string>;
+  /** Environment id -> name, for the issue chips. */
+  environmentNames: ReadonlyMap<string, string>;
   grantedRules: readonly string[];
   now: Date;
+  /** Ids of every listed system (stable): lets the Assign filler resolve access once. */
+  visibleSystemIds: readonly string[];
+  /** The keyboard-active row (roving tabindex). */
+  activeId: string | null;
+  onActivate: (systemId: string) => void;
+  isExpanded: (systemId: string) => boolean;
+  onToggle: (systemId: string) => void;
 }
 
 /** One column of the table: header and width as data (see `tableMinWidth`). */
 interface TriageColumn {
-  id: "status" | "system" | "issues" | "since" | "owner" | "expand";
+  id: "status" | "system" | "issues" | "since" | "owner" | "action" | "expand";
   /** Visible header; the expand column has only a screen-reader name. */
   header: string;
   srOnlyHeader?: boolean;
@@ -45,11 +63,12 @@ interface TriageColumn {
 }
 
 export const TRIAGE_TABLE_COLUMNS: readonly TriageColumn[] = [
-  { id: "status", header: "Status", width: "8rem" },
-  { id: "system", header: "System", width: "13rem" },
+  { id: "status", header: "State", width: "7rem" },
+  { id: "system", header: "System", width: "12rem" },
   { id: "issues", header: "Problems" },
   { id: "since", header: "Since", width: "5rem" },
-  { id: "owner", header: "Owner", width: "11rem" },
+  { id: "owner", header: "Owner", width: "10rem" },
+  { id: "action", header: "Open", width: "9rem", srOnlyHeader: true },
   { id: "expand", header: "Details", srOnlyHeader: true, width: "3rem" },
 ];
 
@@ -87,10 +106,16 @@ const SystemName: React.FC<{ group: TriageGroup }> = ({ group }) =>
   );
 
 const CHIP_CLASSES =
-  "inline-flex max-w-[14rem] items-center truncate rounded border border-border bg-surface-inset px-1.5 py-0.5 text-xs text-foreground";
+  "inline-flex max-w-[16rem] items-center truncate rounded border border-border bg-surface-inset px-1.5 py-0.5 text-xs text-foreground";
 
-const IssueChips: React.FC<{ group: TriageGroup }> = ({ group }) => {
-  const { chips, moreCount, downstreamLabel } = issueChips({ group });
+const IssueChips: React.FC<{
+  group: TriageGroup;
+  environmentNames: ReadonlyMap<string, string>;
+}> = ({ group, environmentNames }) => {
+  const { chips, moreCount, downstreamLabel } = issueChips({
+    group,
+    environmentNames,
+  });
   return (
     <span className="flex min-w-0 flex-wrap items-center gap-1">
       {chips.map((chip) => (
@@ -110,20 +135,78 @@ const IssueChips: React.FC<{ group: TriageGroup }> = ({ group }) => {
   );
 };
 
-const OwnerCell: React.FC<{ group: TriageGroup }> = ({ group }) => {
+/** "Since" is always shown: an unknown start reads "unknown", never blank. */
+const SinceText: React.FC<{ group: TriageGroup; now: Date }> = ({ group, now }) => {
+  const age = ageText({ since: group.since, now });
+  return age === "" ? (
+    <span className="text-muted-foreground">unknown</span>
+  ) : (
+    <>{age}</>
+  );
+};
+
+/**
+ * The owner of a row: the team, "Payments (editor)", or "No owner" with the
+ * catalog's "Assign" link (only for callers who may manage the system).
+ */
+const OwnerCell: React.FC<{
+  group: TriageGroup;
+  visibleSystemIds: readonly string[];
+}> = ({ group, visibleSystemIds }) => {
+  const model = ownerModel({ group });
   const { owner, acknowledged } = ownerCell({ group });
-  if (!owner && !acknowledged) {
-    return <span className="text-muted-foreground">-</span>;
-  }
+  // One context object per row and list: the slot's memo bail-out keeps the
+  // fillers from re-rendering while the row is unchanged.
+  const assignContext = useMemo<TriageOwnerAssignContext>(
+    () => ({
+      systemId: group.systemId,
+      systemName: group.systemName,
+      visibleSystemIds,
+    }),
+    [group.systemId, group.systemName, visibleSystemIds],
+  );
   return (
     <span className="flex min-w-0 flex-col">
-      {owner && <span className="truncate">{owner}</span>}
+      {model.kind === "none" ? (
+        <span className="flex flex-wrap items-center gap-x-1.5 text-muted-foreground">
+          <span>No owner</span>
+          <ExtensionSlot slot={TriageOwnerAssignSlot} context={assignContext} />
+        </span>
+      ) : (
+        <span className="truncate">{owner}</span>
+      )}
       {acknowledged && (
         <span className="truncate text-xs text-muted-foreground">
           {acknowledged}
         </span>
       )}
     </span>
+  );
+};
+
+/** The row's primary click target as a button; nothing when it leads nowhere. */
+const PrimaryButton: React.FC<{
+  group: TriageGroup;
+  grantedRules: readonly string[];
+  fullWidth?: boolean;
+}> = ({ group, grantedRules, fullWidth }) => {
+  const target = primaryTarget({ group, grantedRules });
+  if (!target) return null;
+  return (
+    <Button
+      asChild
+      variant="secondary"
+      size="sm"
+      className={fullWidth ? "w-full" : undefined}
+    >
+      <Link
+        to={target.href}
+        aria-label={`${target.label}: ${group.systemName}`}
+        data-primary-target={target.kind}
+      >
+        {target.label}
+      </Link>
+    </Button>
   );
 };
 
@@ -156,7 +239,7 @@ const ExpandButton: React.FC<{
 };
 
 /** Expanded rows, keyed by system id: the user's toggles over the default rule. */
-function useExpandedRows({ groupCount }: { groupCount: number }) {
+export function useExpandedRows({ groupCount }: { groupCount: number }) {
   const [toggled, setToggled] = useState<Record<string, boolean>>({});
   const isExpanded = useCallback(
     (systemId: string) => isRowExpanded({ systemId, toggled, groupCount }),
@@ -170,15 +253,21 @@ function useExpandedRows({ groupCount }: { groupCount: number }) {
       })),
     [groupCount],
   );
-  return { isExpanded, toggle };
+  const expand = useCallback(
+    (systemId: string) =>
+      setToggled((previous) => ({ ...previous, [systemId]: true })),
+    [],
+  );
+  return { isExpanded, toggle, expand };
 }
 
 /**
- * Home's "Needs attention" table: one row per system, worst first (Status,
- * System, Issues, Since, Owner). Clicking a row or its chevron expands it
- * INLINE into the system's details ({@link TriageGroupDetails}). With one or
- * two systems the rows start expanded. Below `md` the rows render as stacked
- * compact cards with the same expand behaviour.
+ * Home's "Needs attention" table: one row per system (Down first, acknowledged
+ * rows dimmed at the end), a chip per issue with its environment, how long,
+ * who owns it and a primary button. Rows are a roving-tabindex list driven by
+ * the keyboard shortcuts of `useHomeKeyboard`; clicking a row or its chevron
+ * expands it INLINE into the system's details. Below `md` the rows render as
+ * stacked cards with a full-width primary button.
  */
 export const TriageTable: React.FC<TriageTableProps> = (props) => {
   const isMobile = useIsMobile();
@@ -187,16 +276,25 @@ export const TriageTable: React.FC<TriageTableProps> = (props) => {
 
 const TriageRowsTable: React.FC<TriageTableProps> = ({
   groups,
-  groupCount,
   systemNames,
+  environmentNames,
   grantedRules,
   now,
+  visibleSystemIds,
+  activeId,
+  onActivate,
+  isExpanded,
+  onToggle,
 }) => {
-  const { isExpanded, toggle } = useExpandedRows({ groupCount });
   const minWidthStyle: React.CSSProperties = MIN_WIDTH ? { minWidth: MIN_WIDTH } : {};
+  const ids = groups.map((group) => group.systemId);
   return (
     <div className="overflow-clip rounded-lg border border-border bg-card">
-      <Table className="table-fixed" style={minWidthStyle}>
+      <Table
+        className="table-fixed"
+        style={minWidthStyle}
+        aria-label="Systems that need attention"
+      >
         <TableHeader>
           <TableRow>
             {TRIAGE_TABLE_COLUMNS.map((column) => (
@@ -216,13 +314,26 @@ const TriageRowsTable: React.FC<TriageTableProps> = ({
         <TableBody>
           {groups.map((group) => {
             const expanded = isExpanded(group.systemId);
+            const acknowledged = group.acknowledgement !== null;
             return (
               <React.Fragment key={group.systemId}>
                 <TableRow
                   data-system-id={group.systemId}
-                  className={cn("cursor-pointer", expanded && "border-b-0")}
+                  data-acknowledged={acknowledged || undefined}
+                  tabIndex={rowTabIndex({ id: group.systemId, ids, activeId })}
+                  aria-label={`${group.systemName}: ${groupStateWord({ group })}`}
+                  onFocus={(event) => {
+                    // Only the row itself (not a link inside it) is the stop.
+                    if (event.target === event.currentTarget) onActivate(group.systemId);
+                  }}
+                  className={cn(
+                    "cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+                    expanded && "border-b-0",
+                    acknowledged && "opacity-70",
+                  )}
                   onClick={(event) => {
-                    if (!isOwnControl(event)) toggle(group.systemId);
+                    onActivate(group.systemId);
+                    if (!isOwnControl(event)) onToggle(group.systemId);
                   }}
                 >
                   <TableCell>
@@ -234,24 +345,31 @@ const TriageRowsTable: React.FC<TriageTableProps> = ({
                     </span>
                   </TableCell>
                   <TableCell>
-                    <IssueChips group={group} />
+                    <IssueChips group={group} environmentNames={environmentNames} />
                   </TableCell>
                   <TableCell className="font-mono text-xs text-muted-foreground numeric">
-                    {ageText({ since: group.since, now })}
+                    <SinceText group={group} now={now} />
                   </TableCell>
                   <TableCell className="max-w-0">
-                    <OwnerCell group={group} />
+                    <OwnerCell group={group} visibleSystemIds={visibleSystemIds} />
+                  </TableCell>
+                  <TableCell>
+                    <PrimaryButton group={group} grantedRules={grantedRules} />
                   </TableCell>
                   <TableCell className="text-right">
                     <ExpandButton
                       group={group}
                       expanded={expanded}
-                      onToggle={() => toggle(group.systemId)}
+                      onToggle={() => onToggle(group.systemId)}
                     />
                   </TableCell>
                 </TableRow>
                 {expanded && (
-                  <tr id={detailsId(group.systemId)} className="border-b border-border">
+                  <tr
+                    id={detailsId(group.systemId)}
+                    data-details-for={group.systemId}
+                    className="border-b border-border"
+                  >
                     <td colSpan={TRIAGE_TABLE_COLUMNS.length} className="p-0">
                       <TriageGroupDetails
                         group={group}
@@ -272,57 +390,69 @@ const TriageRowsTable: React.FC<TriageTableProps> = ({
   );
 };
 
-/** The phone layout: one compact opaque card per system, same expand rule. */
+/** The phone layout: one compact opaque card per system, a full-width primary button. */
 const TriageCards: React.FC<TriageTableProps> = ({
   groups,
-  groupCount,
   systemNames,
+  environmentNames,
   grantedRules,
   now,
+  visibleSystemIds,
+  activeId,
+  onActivate,
+  isExpanded,
+  onToggle,
 }) => {
-  const { isExpanded, toggle } = useExpandedRows({ groupCount });
+  const ids = groups.map((group) => group.systemId);
   return (
     <ul className="flex flex-col gap-2" aria-label="Systems that need attention">
       {groups.map((group) => {
         const expanded = isExpanded(group.systemId);
-        const { owner, acknowledged } = ownerCell({ group });
-        const age = ageText({ since: group.since, now });
+        const acknowledged = group.acknowledgement !== null;
         return (
           <li
             key={group.systemId}
             data-system-id={group.systemId}
-            className="overflow-hidden rounded-md border border-border bg-card"
+            data-acknowledged={acknowledged || undefined}
+            tabIndex={rowTabIndex({ id: group.systemId, ids, activeId })}
+            aria-label={`${group.systemName}: ${groupStateWord({ group })}`}
+            onFocus={(event) => {
+              if (event.target === event.currentTarget) onActivate(group.systemId);
+            }}
+            className={cn(
+              "overflow-hidden rounded-md border border-border bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              acknowledged && "opacity-70",
+            )}
           >
             <div
               className="flex cursor-pointer items-start gap-2 px-3 py-2.5"
               onClick={(event) => {
-                if (!isOwnControl(event)) toggle(group.systemId);
+                onActivate(group.systemId);
+                if (!isOwnControl(event)) onToggle(group.systemId);
               }}
             >
-              <div className="min-w-0 flex-1 space-y-1">
+              <div className="min-w-0 flex-1 space-y-1.5">
                 <div className="flex min-w-0 items-center gap-2">
                   {group.status && <StatusGlyph status={group.status} size={10} />}
                   <SystemName group={group} />
                   <span className="shrink-0 text-xs text-muted-foreground">
-                    {groupStateWord({ group })}
-                    {age && ` · ${age}`}
+                    {groupStateWord({ group })} · <SinceText group={group} now={now} />
                   </span>
                 </div>
-                <IssueChips group={group} />
-                {(owner || acknowledged) && (
-                  <p className="truncate text-xs text-muted-foreground">
-                    {[owner, acknowledged].filter(Boolean).join(" · ")}
-                  </p>
-                )}
+                <IssueChips group={group} environmentNames={environmentNames} />
+                <p className="text-xs">
+                  <OwnerCell group={group} visibleSystemIds={visibleSystemIds} />
+                </p>
+                <PrimaryButton group={group} grantedRules={grantedRules} fullWidth />
               </div>
               <ExpandButton
                 group={group}
                 expanded={expanded}
-                onToggle={() => toggle(group.systemId)}
+                onToggle={() => onToggle(group.systemId)}
               />
             </div>
             {expanded && (
-              <div id={detailsId(group.systemId)}>
+              <div id={detailsId(group.systemId)} data-details-for={group.systemId}>
                 <TriageGroupDetails
                   group={group}
                   systemNames={systemNames}

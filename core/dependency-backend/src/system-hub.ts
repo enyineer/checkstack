@@ -1,7 +1,7 @@
 import { inArray } from "drizzle-orm";
 import type { SafeDatabase } from "@checkstack/backend-api";
 import type { StatusKind } from "@checkstack/common";
-import type { SystemHubContributor } from "@checkstack/catalog-backend";
+import type { SystemHubContributor } from "@checkstack/catalog-backend-api";
 import {
   filterCatalogIdsForCaller,
   type SystemDownstreamItem,

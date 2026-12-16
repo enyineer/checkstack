@@ -77,7 +77,7 @@ export interface ScaffoldPluginOptions {
   description: string;
   pluginType: string;
   /**
-   * Sibling package types (`common`, `frontend`) the backend lists in
+   * Sibling package types (`common`, `backend-api`, `frontend`) the backend lists in
    * `checkstack.bundle`. Ignored by the other package types.
    */
   bundledTypes?: readonly string[];
@@ -268,6 +268,7 @@ export async function scaffoldPlugin({
 /** Package types a scaffold can emit, in dependency order. */
 export const PACKAGE_TYPES = [
   "common",
+  "backend-api",
   "backend",
   "frontend",
   "node",
@@ -326,7 +327,7 @@ export async function scaffoldPluginSet({
     rootDir: mode.kind === "monorepo" ? mode.rootDir : undefined,
     resolveVersion,
   });
-  const bundledTypes = (["common", "frontend"] as const).filter(
+  const bundledTypes = (["common", "backend-api", "frontend"] as const).filter(
     (sibling) =>
       ordered.includes(sibling) ||
       (mode.kind === "monorepo" && siblingExists({ mode, baseName, sibling })),
@@ -552,6 +553,7 @@ export function scaffoldStandaloneRoot({
   description,
   packageScope = "checkstack",
   layout = "packages",
+  withBackendApi = false,
   io,
 }: {
   rootDir: string;
@@ -560,6 +562,8 @@ export function scaffoldStandaloneRoot({
   packageScope?: string;
   /** `single` wires the root around one `packages/<name>` package. */
   layout?: PluginLayout;
+  /** The workspace also holds the `<name>-backend-api` contract package. */
+  withBackendApi?: boolean;
   io?: Partial<ScaffoldIo>;
 }): ScaffoldStandaloneRootResult {
   registerHelpers();
@@ -574,6 +578,7 @@ export function scaffoldStandaloneRoot({
     description,
     packageScope,
     layout,
+    bundledTypes: withBackendApi ? ["backend-api"] : [],
   });
 
   const createdFiles = resolvedIo.copyTemplate({

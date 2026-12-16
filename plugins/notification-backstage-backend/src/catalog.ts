@@ -3,18 +3,34 @@ import type {
   PersonalDirectoryEntry,
   PersonalDirectoryPage,
 } from "@checkstack/backend-api";
+import { defineForm, field } from "@checkstack/common";
 import { z } from "zod";
 
 /**
  * A Backstage user entity ref, `user:<namespace>/<name>`. Backstage compares
  * refs case-insensitively, so the stored form is lower-case.
  */
-export const BackstageAddressSchema = z.object({
-  entityRef: z
-    .string()
-    .max(512)
-    .regex(/^user:[a-z0-9-]+\/[a-z0-9._-]+$/, "Expected user:<namespace>/<name>"),
-});
+export const BackstageAddressSchema = defineForm(
+  z.object({
+    entityRef: field.ui(
+      z
+        .string()
+        .max(512)
+        .regex(/^user:[a-z0-9-]+\/[a-z0-9._-]+$/, "Expected user:<namespace>/<name>"),
+      {
+        label: "Backstage user",
+        description: "Your Backstage user entity ref",
+        placeholder: "user:default/jane.doe",
+        section: "user",
+      },
+    ),
+  }),
+  {
+    sections: [
+      { id: "user", title: "Your Backstage user", description: "The Backstage user that receives your notifications." },
+    ],
+  },
+).schema;
 export type BackstageAddress = z.infer<typeof BackstageAddressSchema>;
 
 const ANNOTATIONS = "metadata.annotations.";
@@ -224,12 +240,27 @@ export async function lookupCatalogUser({
  * `group:<namespace>/<name>`. Backstage delivers a notification sent to a group
  * to every member's inbox. Stored lower-case like user refs.
  */
-export const BackstageTeamAddressSchema = z.object({
-  entityRef: z
-    .string()
-    .max(512)
-    .regex(/^group:[a-z0-9-]+\/[a-z0-9._-]+$/, "Expected group:<namespace>/<name>"),
-});
+export const BackstageTeamAddressSchema = defineForm(
+  z.object({
+    entityRef: field.ui(
+      z
+        .string()
+        .max(512)
+        .regex(/^group:[a-z0-9-]+\/[a-z0-9._-]+$/, "Expected group:<namespace>/<name>"),
+      {
+        label: "Backstage group",
+        description: "The team's Backstage group entity ref",
+        placeholder: "group:default/payments",
+        section: "group",
+      },
+    ),
+  }),
+  {
+    sections: [
+      { id: "group", title: "Backstage group", description: "Backstage delivers to every member of this group." },
+    ],
+  },
+).schema;
 export type BackstageTeamAddress = z.infer<typeof BackstageTeamAddressSchema>;
 
 /**

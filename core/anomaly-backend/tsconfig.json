@@ -23,7 +23,7 @@
       "path": "../cache-utils"
     },
     {
-      "path": "../catalog-backend"
+      "path": "../catalog-backend-api"
     },
     {
       "path": "../catalog-common"
@@ -41,7 +41,7 @@
       "path": "../gitops-common"
     },
     {
-      "path": "../healthcheck-backend"
+      "path": "../healthcheck-backend-api"
     },
     {
       "path": "../healthcheck-common"

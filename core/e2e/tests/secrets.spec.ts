@@ -256,4 +256,63 @@ test.describe("admin secrets", () => {
     // we never assert a global empty state.
     await expect(secretRow(page, SECRET_NAME)).toHaveCount(0);
   });
+
+  test("shows the storage status and opens the storage backend setup page", async ({
+    page,
+  }) => {
+    await page.goto("/settings/secrets", { waitUntil: "domcontentloaded" });
+
+    // A compact strip: the active backend and its state, no inline form.
+    const strip = page.getByRole("region", { name: "Storage" });
+    await expect(strip).toBeVisible({ timeout: 30_000 });
+    await expect(strip).toContainText("Local encrypted store");
+    await expect(page.getByRole("button", { name: "Save backend" })).toHaveCount(0);
+
+    // The local store has no settings, so the link offers to change backend.
+    await strip.getByRole("link", { name: "Change backend" }).click();
+    await expect(page).toHaveURL(/\/settings\/secrets\/backend\/setup$/);
+    await expect(
+      page.getByRole("heading", { name: "Storage backend", level: 1 }).first(),
+    ).toBeVisible({ timeout: 30_000 });
+
+    // Type: the backends as cards, the active one chosen and badged. Staying
+    // on it is not a switch, so there is no Switch section to confirm.
+    const picker = page.getByRole("radiogroup", { name: "Storage backend" });
+    const local = picker.getByRole("radio", { name: /Local encrypted store/ });
+    await expect(local).toBeChecked();
+    await expect(local).toContainText("Active");
+    await expect(page.getByRole("heading", { name: "Switch" })).toHaveCount(0);
+
+    // Test: runs against the draft and shows the verdict.
+    await expect(page.getByText("Not tested yet. You can save without testing.")).toBeVisible();
+    await page.getByRole("button", { name: "Run test" }).click();
+    await expect(page.getByText("Connection works")).toBeVisible();
+
+    // Leaving an untouched page does not ask to discard anything.
+    await page.getByRole("button", { name: "Cancel" }).click();
+    await expect(page).toHaveURL(/\/settings\/secrets$/);
+  });
+
+  test("saving the storage backend returns to the secrets page", async ({
+    page,
+  }) => {
+    await page.goto("/settings/secrets/backend/setup", {
+      waitUntil: "domcontentloaded",
+    });
+    await expect(
+      page.getByRole("heading", { name: "Storage backend", level: 1 }).first(),
+    ).toBeVisible({ timeout: 30_000 });
+
+    // Saving the active backend as it is: the save bar says what it will do.
+    await expect(
+      page.getByText(/Saves the settings of Local encrypted store\. Not tested yet\./),
+    ).toBeVisible();
+    await page.getByRole("button", { name: "Save settings" }).click();
+
+    await expect(page).toHaveURL(/\/settings\/secrets$/);
+    await expect(page.getByText("Storage backend saved")).toBeVisible();
+    await expect(
+      page.getByRole("region", { name: "Storage" }),
+    ).toContainText("Local encrypted store");
+  });
 });

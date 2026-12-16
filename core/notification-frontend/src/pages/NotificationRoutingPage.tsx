@@ -1,4 +1,3 @@
-import { useState } from "react";
 import {
   LoadingSpinner,
   QueryBoundary,
@@ -14,12 +13,9 @@ import {
   NotificationApi,
   retentionSettings,
 } from "@checkstack/notification-common";
-import {
-  StrategyCard,
-  type DeliveryStrategy,
-} from "../components/StrategyCard";
+import { DeliveryChannelList } from "../components/DeliveryChannelList";
+import type { DeliveryStrategy } from "../components/deliveryChannels.logic";
 import { DeliveryAttemptsSection } from "./DeliveryAttemptsPage";
-import { ChannelIdentityAdminPanel } from "../components/ChannelIdentityAdminPanel";
 
 /**
  * Settings > Organization > Notification routing: which delivery channels
@@ -42,22 +38,12 @@ export const NotificationRoutingPage = () => {
 
 function DeliveryChannelsSection() {
   const notificationClient = usePluginClient(NotificationApi);
-  const [saving, setSaving] = useState<string | undefined>();
   const strategiesRead = notificationClient.getDeliveryStrategies.useGatedQuery({});
-  const updateStrategy = notificationClient.updateDeliveryStrategy.useMutation({
-    toast: { ok: "Updated delivery channel", fail: "Failed to update channel" },
-    onSuccess: () => {
-      setSaving(undefined);
-    },
-    onError: () => {
-      setSaving(undefined);
-    },
-  });
   return (
     <SettingsSection
       id="channels"
       title="Delivery channels"
-      description="The channels people can connect (email, Slack, Telegram, ...), and their configuration."
+      description="The channels people can connect (email, Slack, Telegram, ...). Open one to set it up, test it and turn it on."
     >
       <QueryBoundary
         query={strategiesRead}
@@ -71,32 +57,7 @@ function DeliveryChannelsSection() {
         }
       >
         {(strategies) => (
-        <div className="space-y-3">
-          {(strategies as DeliveryStrategy[]).map((strategy) => (
-            <div key={strategy.qualifiedId} className="space-y-2">
-              <StrategyCard
-                strategy={strategy}
-                onUpdate={async (strategyId, enabled, config, layoutConfig) => {
-                  setSaving(strategyId);
-                  await updateStrategy.mutateAsync({
-                    strategyId,
-                    enabled,
-                    config,
-                    layoutConfig,
-                  });
-                }}
-                saving={saving === strategy.qualifiedId}
-              />
-              {/* Personal channels: sign-in, matching, coverage, invites. */}
-              {strategy.contactResolution.type === "identity" &&
-                strategy.enabled && (
-                  <ChannelIdentityAdminPanel
-                    strategyId={strategy.qualifiedId}
-                  />
-                )}
-            </div>
-          ))}
-        </div>
+          <DeliveryChannelList strategies={strategies as DeliveryStrategy[]} />
         )}
       </QueryBoundary>
     </SettingsSection>

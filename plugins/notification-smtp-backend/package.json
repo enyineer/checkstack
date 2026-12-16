@@ -23,6 +23,7 @@
     "zod": "^4.2.1"
   },
   "devDependencies": {
+    "@checkstack/test-utils-backend": "workspace:*",
     "@checkstack/tsconfig": "workspace:*",
     "typescript": "^5.9.3"
   },

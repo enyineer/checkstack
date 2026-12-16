@@ -3,7 +3,7 @@ title: "Extension catalog: catalog"
 description: "Slots and extension points defined by the catalog plugin: ids, contexts, interfaces and usage examples."
 ---
 
-Slots and extension points owned by `@checkstack/catalog-backend`, `@checkstack/catalog-common`. This page is generated from the source; see the [extension catalog](/checkstack/developer-guide/reference/extension-catalog/) for all plugins.
+Slots and extension points owned by `@checkstack/catalog-common`. This page is generated from the source; see the [extension catalog](/checkstack/developer-guide/reference/extension-catalog/) for all plugins.
 
 ## Frontend slots
 
@@ -391,30 +391,4 @@ createSlotExtension(SystemTabsSlot, {
   component: MyComponent, // props: SystemTabContext
   metadata: { /* SystemTabMetadata */ },
 });
-```
-
-## Backend extension points
-
-### `catalog.systemHub`
-
-Contribute a source to the system hub: the situation and recent-activity slices shown for a system.
-
-- Export: `systemHubExtensionPoint` from `@checkstack/catalog-backend`
-- Defined in: `core/catalog-backend/src/system-hub/extension-point.ts`
-- Interface: `SystemHubExtensionPoint`
-
-Interface (`SystemHubExtensionPoint`):
-
-```ts
-register(contributor: SystemHubContributor): void;
-```
-
-Usage:
-
-```ts
-import { systemHubExtensionPoint } from "@checkstack/catalog-backend";
-
-// in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })
-// (never in register() itself: getExtensionPoint is refused there)
-env.getExtensionPoint(systemHubExtensionPoint).register(/* contributor: SystemHubContributor */);
 ```

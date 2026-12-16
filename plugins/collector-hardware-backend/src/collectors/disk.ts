@@ -226,9 +226,10 @@ export class DiskCollector implements CollectorStrategy<
   // PARSING HELPERS
   // ============================================================================
 
-  private parseGb(val: string): number {
-    // Remove 'G' suffix and parse
-    return Number.parseInt(val.replace(/G$/i, ""), 10) || 0;
+  private parseGb(val: string | undefined): number {
+    // Remove 'G' suffix and parse. `df` prints nothing on stdout for a mount
+    // point that does not exist, so a missing column must read as 0, not throw.
+    return Number.parseInt(val?.replace(/G$/i, "") ?? "", 10) || 0;
   }
 
   private parseDfOutput(output: string, mountPoint: string): DiskResult {

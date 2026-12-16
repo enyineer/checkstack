@@ -1,5 +1,5 @@
 import { resolveRoute } from "@checkstack/common";
-import type { SystemHubContributor } from "@checkstack/catalog-backend";
+import type { SystemHubContributor } from "@checkstack/catalog-backend-api";
 import type { SystemFailingItem } from "@checkstack/catalog-common";
 import {
   SLO_AT_RISK_BUDGET_PERCENT,

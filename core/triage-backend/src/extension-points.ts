@@ -4,7 +4,7 @@ import type {
   StatusKind,
 } from "@checkstack/common";
 import type {
-  TriageGroup,
+  TriageCreatorIssueReader,
   TriageIssueDraft,
   TriageIssueKindDefinition,
   TriageScope,
@@ -65,6 +65,29 @@ export interface TriageIssueSource {
   subscribe?(listener: TriageChangeListener): void;
   /** Override the per-source cache TTL (ms). */
   cacheTtlMs?: number;
+  /**
+   * Early signals: conditions that are NOT issues yet (an unconfirmed anomaly
+   * that never notifies) but that a responder may want to review. They are
+   * never listed or folded; triage only counts the systems that have one, in
+   * the caller's scope and under this source's gate, and returns the count with
+   * `href` as `getIssues.earlySignals`.
+   */
+  earlySignals?: TriageEarlySignals;
+}
+
+/** The early-signal half of an issue source (see {@link TriageIssueSource.earlySignals}). */
+export interface TriageEarlySignals {
+  /**
+   * Every current early signal for ALL systems, from shared durable storage.
+   * Only `systemId` and `environmentId` are read; cached once per source on the
+   * shared platform cache like the issue drafts.
+   */
+  readAll(): Promise<TriageIssueDraft[]>;
+  /**
+   * Where "Review" goes for these systems (the signals in scope), or `null`
+   * when the contributor has no page for them.
+   */
+  href(args: { systemIds: readonly string[] }): string | null;
 }
 
 export interface TriageIssuesExtensionPoint {
@@ -103,10 +126,21 @@ export interface TriageSystemDescription {
   /** Resolved route to the system page. */
   href: string | null;
   ownerTeam: { id: string; name: string } | null;
+  /**
+   * `owner` when `ownerTeam` owns the system, `editor` when no team owns it
+   * and `ownerTeam` is an editor team instead. Absent means `owner`.
+   */
+  ownerSource?: "owner" | "editor" | null;
 }
 
 /** Names, links and owners of systems; contributed by the catalog. */
 export interface TriageSystemDirectory {
+  /**
+   * Path of the page that lists systems and can filter them by coverage gap
+   * (`?coverage=<gapId>&scope=...`). Triage builds every coverage-gap link
+   * from it, so contributors name no route. Without it a gap has no link.
+   */
+  systemsListHref?: string;
   describeSystems(args: {
     systemIds: string[];
   }): Promise<TriageSystemDescription[]>;
@@ -273,18 +307,6 @@ export interface TriageWallCreator {
   teamIds: readonly string[];
 }
 
-/**
- * Read triage's issue groups AS the link's creator: every source is gated by
- * the creator's own rules and team grants (the same per-principal gate as the
- * signed-in `getIssues`), so a view never shows more than the creator may read.
- * A provider that needs a system's issue verdict uses this instead of a
- * trusted (service) read, which sees every source.
- */
-export type TriageCreatorIssueReader = (args: {
-  systemIds: readonly string[];
-  environmentId?: string | null;
-}) => Promise<TriageGroup[]>;
-
 /** What a non-Home view answers for one read of a link. */
 export type TriageWallViewRead =
   | {
@@ -348,6 +370,49 @@ export interface TriageWallViewExtensionPoint {
 export const triageWallViewExtensionPoint =
   createExtensionPoint<TriageWallViewExtensionPoint>(
     "triage.wallView",
+  );
+
+// ─── Home coverage gaps ──────────────────────────────────────────────────────
+
+/**
+ * One kind of coverage gap Home counts for the systems in the user's scope
+ * ("2 without owner"). Registered by the OWNING domain plugin (the catalog
+ * knows owners, health checks know assignments, notifications know routes);
+ * triage imports none of them.
+ */
+export interface TriageCoverageGap {
+  /** Stable id, e.g. `no-owner`. Unique across contributors. */
+  id: string;
+  /** Short label that follows the count, sentence case: "without owner". */
+  label: string;
+  /** Position in the list (lower first, default 100); ties sort by id. */
+  order?: number;
+  /**
+   * Find the systems of `systemIds` that have this gap. `systemIds` is
+   * already narrowed to the Home scope AND to what `principal` may see, so
+   * the contributor only filters them (one set-based read, never per system)
+   * and applies no read check of its own. Return the affected ids: Home shows
+   * their count and the systems list filters by the very same ids, so the two
+   * cannot disagree. Triage builds the link (the filtered systems list) itself.
+   * A gap with no affected system is omitted from Home.
+   */
+  describe(args: {
+    systemIds: string[];
+    principal: AuthUser;
+  }): Promise<{ systemIds: string[] }>;
+}
+
+export interface TriageCoverageGapExtensionPoint {
+  registerCoverageGap(gap: TriageCoverageGap): void;
+}
+
+/**
+ * Contribute a coverage gap to Home ("without owner", "without checks").
+ * Registration is buffered, so load order does not matter.
+ */
+export const homeCoverageGapExtensionPoint =
+  createExtensionPoint<TriageCoverageGapExtensionPoint>(
+    "triage.homeCoverageGap",
   );
 
 // ─── Change notifier helper ──────────────────────────────────────────────────

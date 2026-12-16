@@ -112,6 +112,14 @@ interface SignalBroadcast {
   payload: Record<string, unknown>;
 }
 
+/** A registered strategy that accepts any config (these tests are not about strategy schemas). */
+const permissiveStrategy = {
+  config: new Versioned({
+    version: 1,
+    schema: z.record(z.string(), z.unknown()),
+  }),
+};
+
 function buildRouter(
   captured: CapturedInsert[],
   broadcasts?: SignalBroadcast[],
@@ -131,7 +139,7 @@ function buildRouter(
     : undefined;
   return createHealthCheckRouter({
     database: createCapturingDb(captured, dbOptions) as never,
-    registry: { getStrategy: mock(() => undefined) } as never,
+    registry: { getStrategy: mock(() => permissiveStrategy) } as never,
     collectorRegistry: collectorRegistry as never,
     signalService,
     getEmitHook: () => undefined,

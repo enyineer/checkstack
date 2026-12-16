@@ -22,7 +22,7 @@ import {
 import type {
   SystemHubResult,
   SystemHubStatusPart,
-} from "./extension-point";
+} from "@checkstack/catalog-backend-api";
 import type { SituationStatusSource } from "./hub-service";
 
 /**

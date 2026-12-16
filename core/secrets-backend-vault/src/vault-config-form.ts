@@ -89,7 +89,7 @@ export const vaultConfigForm = defineForm(
   }),
   {
     sections: [
-      { id: "connection", title: "Connection" },
+      { id: "connection", title: "Connection", description: "Which Vault server and secrets engine Checkstack reads from." },
       { id: "auth", title: "Authentication", description: "How Checkstack signs in to Vault." },
     ],
     summary: (value) => `Reads secrets from ${value.address} (${value.mount})`,

@@ -3,6 +3,7 @@ import type { AuthUser } from "@checkstack/backend-api";
 import { extractErrorMessage } from "@checkstack/common";
 import {
   MAX_SNOOZE_MS,
+  type GetCoverageGapsOutput,
   type GetIssueCountOutput,
   type GetIssuesInput,
   type GetIssuesOutput,
@@ -46,6 +47,12 @@ import {
 import { pageSystemOptions } from "./wall-links";
 import type { TriageRegistry } from "./registry";
 import { issueScopeSystemIds } from "./issue-scope";
+import { collectCoverageGaps, listCoverageGapSystems } from "./coverage-gaps";
+import {
+  countOutsideScope,
+  earlySignalSystemIds,
+  earlySignalsResult,
+} from "./home-counts";
 
 /** Each group's verdict keyed by system id (the `parentRecord` key). */
 export function systemStatusesOf({
@@ -137,6 +144,31 @@ export interface TriageService {
   sweepStaleState(): Promise<{ snoozes: number; acks: number }>;
   /** Systems the principal can read, or `null` when the directory cannot tell. */
   readableSystemIds(args: { principal: AuthUser }): Promise<Set<string> | null>;
+  /**
+   * The systems of a Home scope (and environment) the principal may see
+   * problems for: the exact set `getIssues` reads.
+   */
+  getScopeSystemIds(args: {
+    principal: AuthUser;
+    scope?: TriageScope;
+    environmentId?: string | null;
+  }): Promise<{ systemIds: string[] }>;
+  /** Counts of the coverage gaps contributed to Home, over the scope's systems. */
+  getCoverageGaps(args: {
+    principal: AuthUser;
+    scope?: TriageScope;
+    environmentId?: string | null;
+  }): Promise<GetCoverageGapsOutput>;
+  /**
+   * The systems of the scope that have ONE coverage gap (the very ids its
+   * count counted). `null` when no contributor registered that gap id.
+   */
+  getCoverageGapSystems(args: {
+    principal: AuthUser;
+    gapId: string;
+    scope?: TriageScope;
+    environmentId?: string | null;
+  }): Promise<{ systemIds: string[] } | null>;
 }
 
 /** Header label of a signed-in wall per scope. */
@@ -179,6 +211,7 @@ function redactGroupForGuest({ group }: { group: TriageGroup }): TriageGroup {
   return {
     ...group,
     ownerTeam: null,
+    ownerSource: null,
     acknowledgement: null,
     snoozedUntil: null,
     issues: group.issues.map((issue) => ({ ...issue, detail: undefined })),
@@ -190,6 +223,10 @@ function humanizeSourceId(sourceId: string): string {
   const words = sourceId.replaceAll(/[-_.]+/g, " ").trim();
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
+
+/** Cache key of a source's early signals (cached next to, never inside, its issues). */
+const earlyCacheKey = ({ sourceId }: { sourceId: string }): string =>
+  `${sourceId}#early`;
 
 export function createTriageService({
   registry,
@@ -426,7 +463,12 @@ export function createTriageService({
       return new Map(
         described.map((d) => [
           d.id,
-          { name: d.name, href: d.href, ownerTeam: d.ownerTeam },
+          {
+            name: d.name,
+            href: d.href,
+            ownerTeam: d.ownerTeam,
+            ownerSource: d.ownerSource ?? (d.ownerTeam ? "owner" : null),
+          },
         ]),
       );
     } catch (error) {
@@ -435,6 +477,71 @@ export function createTriageService({
       );
       return new Map();
     }
+  };
+
+  /**
+   * The early signals (unconfirmed conditions that are not issues) of the
+   * sources that report them: counted per system, under each source's own
+   * gate, in the caller's scope and readable systems. A failing source is
+   * logged and counts nothing (an early signal is a nicety, never an error).
+   */
+  const readEarlySignals = async ({
+    principal,
+    scopeSystemIds,
+    readable,
+    environmentId,
+  }: {
+    principal: AuthUser;
+    scopeSystemIds: ReadonlySet<string> | null;
+    readable: ReadonlySet<string> | null;
+    environmentId: string | null | undefined;
+  }): Promise<GetIssuesOutput["earlySignals"]> => {
+    const sources = registry.sources.filter((source) => source.earlySignals);
+    if (sources.length === 0) return null;
+    const settled = await Promise.allSettled(
+      sources.map(async (source) => {
+        const early = source.earlySignals!;
+        const drafts = await cache.read({
+          sourceId: earlyCacheKey({ sourceId: source.sourceId }),
+          ttlMs: source.cacheTtlMs ?? SOURCE_CACHE_TTL_MS,
+          load: () => early.readAll(),
+        });
+        const [gated] = await gateSources({
+          principal,
+          resolver,
+          inputs: [
+            {
+              sourceId: source.sourceId,
+              drafts: [...drafts],
+              accessRule: source.accessRule,
+              resourceType: source.resourceType,
+            },
+          ],
+        });
+        if (!gated?.accessible) return { systemIds: [] as string[], href: null };
+        const systemIds = earlySignalSystemIds({
+          drafts: gated.drafts,
+          scopeSystemIds,
+          readable,
+          environmentId,
+        });
+        return { systemIds, href: early.href({ systemIds }) };
+      }),
+    );
+    const systems = new Set<string>();
+    let href: string | null = null;
+    for (const [index, result] of settled.entries()) {
+      if (result.status === "rejected") {
+        logger.warn(
+          `[triage] early signals of ${sources[index].sourceId} failed: ${extractErrorMessage(result.reason)}`,
+        );
+        continue;
+      }
+      if (result.value.systemIds.length === 0) continue;
+      for (const id of result.value.systemIds) systems.add(id);
+      href ??= result.value.href;
+    }
+    return earlySignalsResult({ systemIds: [...systems], href });
   };
 
   const getIssues: TriageService["getIssues"] = async ({
@@ -571,6 +678,46 @@ export function createTriageService({
         ? null
         : Math.max(0, scopeSize - inScope.size - hiddenProblemSystems.size);
 
+    // Systems Down or Degraded OUTSIDE the requested scope, through the same
+    // gated issues, read filter, environment filter and group rules as the
+    // listed groups (so an unreadable system is never counted). Only a real
+    // narrowing has an "outside": the "all" scope, a system filter and a guest
+    // have none.
+    let outsideScope: GetIssuesOutput["outsideScope"] = null;
+    if (!guest && !filterIds && scoped.scope !== "all" && scoped.systemIds) {
+      const outside = new Map<string, TriageIssue[]>();
+      for (const [systemId, issues] of gatedIssues) {
+        if (scoped.systemIds.has(systemId)) continue;
+        if (readable && !readable.has(systemId)) continue;
+        outside.set(systemId, issues);
+      }
+      const outsideBuilt = buildGroups({
+        issuesBySystem: outside,
+        globalFingerprints: fingerprintsOf(globalIssues),
+        describe: new Map(),
+        acks,
+        snoozes,
+        now: at,
+        environmentId: input.environmentId,
+        includeSnoozed: input.includeSnoozed ?? false,
+        includeAcknowledged: true,
+      });
+      outsideScope = countOutsideScope({
+        groups: outsideBuilt.groups,
+        issuesBySystem: outside,
+        environmentId: input.environmentId,
+      });
+    }
+
+    const earlySignals = guest
+      ? null
+      : await readEarlySignals({
+          principal,
+          scopeSystemIds: scoped.systemIds,
+          readable,
+          environmentId: input.environmentId,
+        });
+
     const groups = guest
       ? built.groups.map((group) => redactGroupForGuest({ group }))
       : built.groups;
@@ -595,6 +742,8 @@ export function createTriageService({
       ]),
       generatedAt: at.toISOString(),
       systemStatuses: systemStatusesOf({ groups }),
+      earlySignals,
+      outsideScope,
     };
   };
 
@@ -618,6 +767,78 @@ export function createTriageService({
       // caller may read, so none are shown (never "everything").
       return new Set();
     }
+  };
+
+  /**
+   * The systems of a Home scope and environment that `principal` may see
+   * problems for (the set `getIssues` reads): the scope resolved as for the
+   * Home page, narrowed to the environment, to the systems the principal may
+   * read, and, without the global issues rule, to those a team grant covers
+   * (`issueScopeSystemIds`, pinned by `home-scope.test.ts`).
+   */
+  const narrowScopeToVisible = async ({
+    principal,
+    resolved,
+    environmentId,
+  }: {
+    principal: AuthUser;
+    resolved: { systemIds: Set<string> | null };
+    environmentId?: string | null;
+  }): Promise<string[]> => {
+    let scoped = resolved.systemIds;
+    const directory = registry.directory;
+    if (environmentId && directory?.listSystemIdsInEnvironment) {
+      try {
+        const inEnvironment = new Set(
+          await directory.listSystemIdsInEnvironment({ environmentId }),
+        );
+        scoped = scoped
+          ? new Set([...scoped].filter((id) => inEnvironment.has(id)))
+          : inEnvironment;
+      } catch (error) {
+        logger.warn(
+          `[triage] environment systems failed: ${extractErrorMessage(error)}`,
+        );
+      }
+    }
+    const readable = await readableSystemIds({ principal });
+    // "All" (no scope list) is every readable system; without a directory the
+    // set cannot be told, so it is empty rather than "everything".
+    const candidates = scoped ? [...scoped] : readable ? [...readable] : [];
+    if (candidates.length === 0) return [];
+    const issueScope = await issueScopeSystemIds({
+      principal,
+      readable,
+      candidateIds: candidates,
+      resolver,
+    });
+    const visible = issueScope.systemIds;
+    return visible ? candidates.filter((id) => visible.has(id)) : candidates;
+  };
+
+  const resolveScopeSystems = async ({
+    principal,
+    scope,
+    environmentId,
+  }: {
+    principal: AuthUser;
+    scope?: TriageScope;
+    environmentId?: string | null;
+  }): Promise<{ systemIds: string[]; scope: TriageScope }> => {
+    // An anonymous visitor has no Home scope (and no personal state).
+    if (isGuestPrincipal(principal)) return { systemIds: [], scope: scope ?? "all" };
+    const resolved = await resolveScope({ principal, requested: scope });
+    const systemIds = await narrowScopeToVisible({ principal, resolved, environmentId });
+    return { systemIds, scope: resolved.scope };
+  };
+
+  const scopeSystemIds = async (args: {
+    principal: AuthUser;
+    scope?: TriageScope;
+    environmentId?: string | null;
+  }): Promise<string[]> => {
+    const { systemIds } = await resolveScopeSystems(args);
+    return systemIds;
   };
 
   /** Each provider's strips; a provider is gated per principal unless trusted. */
@@ -733,6 +954,36 @@ export function createTriageService({
   return {
     getIssues,
     readableSystemIds,
+
+    async getScopeSystemIds({ principal, scope, environmentId }) {
+      return { systemIds: await scopeSystemIds({ principal, scope, environmentId }) };
+    },
+
+    async getCoverageGaps({ principal, scope, environmentId }) {
+      const resolved = await resolveScopeSystems({ principal, scope, environmentId });
+      return collectCoverageGaps({
+        gaps: registry.coverageGaps,
+        systemIds: resolved.systemIds,
+        principal,
+        scope: resolved.scope,
+        environmentId,
+        listHref: registry.directory?.systemsListHref,
+        logger,
+      });
+    },
+
+    async getCoverageGapSystems({ principal, gapId, scope, environmentId }) {
+      const gap = registry.coverageGaps.find((candidate) => candidate.id === gapId);
+      if (!gap) return null;
+      const resolved = await resolveScopeSystems({ principal, scope, environmentId });
+      return {
+        systemIds: await listCoverageGapSystems({
+          gap,
+          systemIds: resolved.systemIds,
+          principal,
+        }),
+      };
+    },
 
     async getWall({ principal, input }) {
       const scoped = await resolveScope({ principal, requested: input.scope });
@@ -1063,6 +1314,7 @@ export function createTriageService({
     async notifyChanged({ sourceId, systemIds }) {
       try {
         await cache.evict({ sourceId });
+        await cache.evict({ sourceId: earlyCacheKey({ sourceId }) });
       } catch (error) {
         logger.warn(
           `[triage] evicting ${sourceId} failed: ${extractErrorMessage(error)}`,

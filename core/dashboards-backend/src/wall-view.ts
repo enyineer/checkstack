@@ -20,8 +20,8 @@ import {
   type WallWidgetState,
   WidgetPanelOptionsSchema,
 } from "@checkstack/dashboards-common";
+import type { TriageCreatorIssueReader } from "@checkstack/triage-common";
 import type {
-  TriageCreatorIssueReader,
   TriageWallCreator,
   TriageWallViewProvider,
   TriageWallViewRead,
@@ -43,7 +43,7 @@ import type {
   DashboardSnapshotReadArgs,
   DashboardSnapshotReader,
   DashboardWidgetSnapshotReader,
-} from "./snapshots";
+} from "@checkstack/dashboards-backend-api";
 
 /** Panels resolved at the same time (each may fan out to its own reads). */
 const PANEL_CONCURRENCY = 6;

@@ -91,7 +91,7 @@ test.describe("auth admin: settings tabs, applications & teams", () => {
     // The Registration section holds the registration toggle (rendered by
     // DynamicForm from the registration schema) and its Save action. This is
     // the registration-management surface; profile.spec only checks the
-    // strategy listing + reload button, not these controls.
+    // sign-in method list and a method's setup page, not these controls.
     // The page's one h1 is the settings page ("Sign-in"); the deep link
     // selects the Registration tab, whose panel titles itself at level 2.
     await expect(

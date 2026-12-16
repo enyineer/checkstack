@@ -3,11 +3,11 @@ import type { SafeDatabase } from "@checkstack/backend-api";
 import {
   systemHubChangeHook,
   type SystemHubContributor,
-} from "@checkstack/catalog-backend";
+} from "@checkstack/catalog-backend-api";
 import { healthCheckAccess } from "@checkstack/healthcheck-common";
 import * as schema from "../schema";
 import { listConfigChangesForSystem } from "../config-change-log";
-import { healthCheckHooks } from "../hooks";
+import { healthCheckHooks } from "@checkstack/healthcheck-backend-api";
 import {
   buildHealthcheckActivity,
   buildHealthcheckSituation,

@@ -50,6 +50,7 @@ import {
   deriveTeamScopableTypes,
   type LoadedModule,
 } from "./contracts";
+import { auditDependencyDirection, readPackageManifest } from "./dependencies";
 import { auditLayering, readSourceFiles } from "./layering";
 import {
   auditManifest,
@@ -325,7 +326,9 @@ export async function runDoctor({ dir }: { dir: string }): Promise<DoctorReport>
       : "src";
     const entryFile = path.join(target.dir, entryRelative);
     const entry = await loadModule({ file: entryFile, into: findings, pkg: target.name });
-    if (entry) {
+    // A contract package carries no plugin metadata: its plugin id is the one
+    // its sibling common package declares.
+    if (entry && target.type !== "backend-api") {
       for (const finding of auditPluginId({
         declaredId: pkgJson.checkstack?.pluginId,
         codeIds: pluginIdsInModule({ module: entry }),
@@ -417,6 +420,13 @@ export async function runDoctor({ dir }: { dir: string }): Promise<DoctorReport>
       backendDirs.push(target);
     }
   }
+
+  // 2b. Dependency direction between the audited packages (and the plugins
+  // they depend on), classified by suffix and scope.
+  const audited = [...new Set(packages.map((target) => target.dir))]
+    .map((dir) => readPackageManifest({ dir }))
+    .filter((manifest) => manifest !== undefined);
+  findings.push(...auditDependencyDirection({ packages: audited }));
 
   // 3. Cross-package audits.
   const teamScopableTypes = deriveTeamScopableTypes({ modules: contractModules });

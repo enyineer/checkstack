@@ -6,6 +6,7 @@ import {
   useApi,
   useKioskMode,
   usePluginClient,
+  type HomeSectionContext,
 } from "@checkstack/frontend-api";
 import { resolveRoute } from "@checkstack/common";
 import {
@@ -15,6 +16,7 @@ import {
 } from "@checkstack/dashboards-common";
 import {
   Button,
+  CollapsedSectionRow,
   QueryErrorState,
   Skeleton,
   toastSuccess,
@@ -120,11 +122,15 @@ const PinnedDashboard: React.FC<{
 );
 
 /**
- * Home's "Your dashboards" section (`HomeSectionSlot`, below the triage
- * list): the dashboards the user pinned, in their order, else the ones pinned
- * for everyone, else a quiet invitation to pin one. Guests see nothing.
+ * Home's "Your dashboards" section (`HomeSectionSlot`, lower band): the
+ * dashboards the user pinned, in their order, else the ones pinned for
+ * everyone, else a quiet invitation to pin one. Guests see nothing. While Home
+ * is red (`collapsed`) it folds to one line ("Your dashboards, 2 pinned").
  */
-export const PinnedDashboardsSection: React.FC = () => {
+export const PinnedDashboardsSection: React.FC<HomeSectionContext> = ({
+  collapsed,
+  expand,
+}) => {
   const home = useHomePins();
   const accessApi = useApi(accessApiRef);
   // Picking needs the list of dashboards the caller can open.
@@ -178,6 +184,17 @@ export const PinnedDashboardsSection: React.FC = () => {
   const editable = !kiosk.active;
   if (dashboards.length === 0 && (!editable || (!canBrowse && !home.canSetGlobal))) {
     return null;
+  }
+  if (collapsed) {
+    // Nothing pinned: nothing to say while Home is red.
+    if (dashboards.length === 0) return null;
+    return (
+      <CollapsedSectionRow
+        title="Your dashboards"
+        summary={`${dashboards.length} pinned`}
+        onExpand={expand}
+      />
+    );
   }
   const ids = home.pinnedIds;
 

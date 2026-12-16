@@ -164,3 +164,5 @@ export * from "./status-kind";
 export * from "./tour";
 export * from "./ai-tools";
 export * from "./draft-issues";
+export * from "./editor-slots";
+export * from "./use-strategy-schemas";

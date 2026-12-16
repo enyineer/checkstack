@@ -1,44 +1,48 @@
 import React from "react";
-import { readyData, type GatedRead } from "@checkstack/frontend-api";
-import type { BackendConfigDto } from "@checkstack/secrets-common";
+import { Link } from "react-router";
+import { resolveRoute } from "@checkstack/common";
+import {
+  accessApiRef,
+  readyData,
+  useApi,
+  type GatedRead,
+} from "@checkstack/frontend-api";
+import {
+  secretsContract,
+  secretsRoutes,
+  type BackendConfigDto,
+} from "@checkstack/secrets-common";
 import {
   Button,
-  Sheet,
-  SheetBody,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-  LoadingSpinner,
+  DynamicIcon,
   StatusGlyph,
   formatRelativeTime,
 } from "@checkstack/ui";
-import { BackendConfigCard } from "./BackendConfigCard";
-import { storageStatusLine } from "./secretsDisplay.logic";
+import { activeBackendInfo, storageStatusLine } from "./secretsDisplay.logic";
+import { backendIcon, storageStripAction } from "./backendSetup.logic";
+
+const STRIP_CLASS =
+  "flex scroll-mt-4 flex-wrap items-center gap-x-4 gap-y-2 rounded-md border border-border bg-card px-3.5 py-2.5 text-sm";
 
 /**
  * The one-line storage status under the page header ("Storage: Local
- * encrypted store - ready") with a "Change storage" action
- * that opens the backend form (and Test connection) in a drawer. The form
- * mounts only while the drawer is open and the config has loaded, so it
- * re-seeds from the saved config each time.
+ * encrypted store, ready, checked 2 minutes ago") with a link to the storage
+ * backend setup page ("Change backend", or "Edit settings" while the active
+ * backend has settings). The link shows only to a caller who may change the
+ * backend.
  *
  * A failed config read says so (with a retry) instead of loading forever; a
  * caller who may not read it gets no strip.
  */
 export const StorageStatusStrip: React.FC<{
   read: GatedRead<BackendConfigDto>;
-  onError: (message: string | null) => void;
-}> = ({ read, onError }) => {
-  const [open, setOpen] = React.useState(false);
+}> = ({ read }) => {
+  const accessApi = useApi(accessApiRef);
+  const change = accessApi.useProcedureAccess(secretsContract.setBackendConfig);
   if (read.state === "denied") return null;
   if (read.state === "error") {
     return (
-      <section
-        id="section-storage"
-        aria-label="Storage"
-        className="flex scroll-mt-4 flex-wrap items-center gap-x-4 gap-y-2 rounded-md border border-border bg-card px-3.5 py-2.5 text-sm"
-      >
+      <section id="section-storage" aria-label="Storage" className={STRIP_CLASS}>
         <StatusGlyph status="nodata" size={10} />
         <span>
           <strong>Storage:</strong> the storage status could not be loaded.
@@ -61,38 +65,24 @@ export const StorageStatusStrip: React.FC<{
     formatAgo: (date) => formatRelativeTime(date),
   });
   return (
-    <section
-      id="section-storage"
-      aria-label="Storage"
-      className="flex scroll-mt-4 flex-wrap items-center gap-x-4 gap-y-2 rounded-md border border-border bg-card px-3.5 py-2.5 text-sm"
-    >
+    <section id="section-storage" aria-label="Storage" className={STRIP_CLASS}>
       <StatusGlyph status={line.status} size={10} />
+      <DynamicIcon
+        name={backendIcon({ backend: activeBackendInfo(config) })}
+        className="h-4 w-4 text-muted-foreground"
+      />
       <span>
         <strong>Storage:</strong> {line.backendLabel} · {line.state}
         {line.checked ? ` · ${line.checked}` : ""}
       </span>
       <div className="flex-1" />
-      <Button type="button" variant="link" size="sm" onClick={() => setOpen(true)}>
-        Change storage
-      </Button>
-      <Sheet open={open} onOpenChange={setOpen}>
-        <SheetContent size="lg">
-          <SheetHeader>
-            <SheetTitle>Change storage</SheetTitle>
-            <SheetDescription>
-              Where secret values are kept: the local encrypted store or an
-              external secret store. Test the connection before you rely on it.
-            </SheetDescription>
-          </SheetHeader>
-          <SheetBody>
-            {config ? (
-              <BackendConfigCard config={config} onError={onError} />
-            ) : (
-              <LoadingSpinner />
-            )}
-          </SheetBody>
-        </SheetContent>
-      </Sheet>
+      {config && change.allowed && (
+        <Button asChild variant="link" size="sm">
+          <Link to={resolveRoute(secretsRoutes.routes.backendSetup)}>
+            {storageStripAction({ config })}
+          </Link>
+        </Button>
+      )}
     </section>
   );
 };

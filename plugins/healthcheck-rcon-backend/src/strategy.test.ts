@@ -97,6 +97,29 @@ describe("RconHealthCheckStrategy", () => {
     });
   });
 
+  describe("command timeout", () => {
+    it("rejects exec on a silent server and closes the socket", async () => {
+      const disconnect = mock();
+      const strategy = new RconHealthCheckStrategy({
+        connect: mock(() =>
+          Promise.resolve<RconConnection>({
+            command: () => new Promise<string>(() => {}),
+            disconnect,
+          }),
+        ),
+      });
+      const { client } = await strategy.createClient({
+        host: "localhost",
+        password: "test",
+        timeout: 100,
+      });
+      const started = Date.now();
+      await expect(client.exec("hang")).rejects.toThrow(/timed out/);
+      expect(Date.now() - started).toBeLessThan(1000);
+      expect(disconnect).toHaveBeenCalledTimes(1);
+    });
+  });
+
   describe("mergeResult", () => {
     it("should calculate averages and success rate", () => {
       const strategy = new RconHealthCheckStrategy();

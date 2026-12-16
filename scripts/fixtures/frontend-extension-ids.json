@@ -13,7 +13,7 @@
     ]
   },
   "announcement": {
-    "core.home.top": [
+    "core.home-section": [
       "announcement.home.cards"
     ],
     "dashboard": [
@@ -127,11 +127,17 @@
       "catalog.system-tab.signals",
       "problems.system-tab.problems"
     ],
+    "plugin.telemetry.stream-system-links": [
+      "catalog.stream-system-links"
+    ],
     "statuspage.builder.scope-source": [
       "catalog.status-page-scope-source"
     ],
     "tips.tour.chapters": [
       "catalog.tour"
+    ],
+    "triage.home.ownerAssign": [
+      "catalog.triage-owner-assign"
     ],
     "triage.wallLink.environmentPicker": [
       "catalog.wall-link-environment-picker"
@@ -150,9 +156,6 @@
       "dashboard.recent-activity",
       "dashboard.system-health",
       "dashboard.welcome"
-    ],
-    "plugin.catalog.browse-data-boundary": [
-      "dashboard.catalog.browse-badge-data"
     ]
   },
   "dashboards": {
@@ -228,6 +231,7 @@
       "healthcheck.auto-charts"
     ],
     "plugin.catalog.browse-data-boundary": [
+      "healthcheck.catalog.browse-health-badge-data",
       "healthcheck.catalog.browse-healthcheck-data"
     ],
     "plugin.catalog.browse-health": [
@@ -264,11 +268,17 @@
     ]
   },
   "incident": {
+    "core.home.attention-insert": [
+      "incident.home-active-incidents"
+    ],
     "core.shell.headless": [
       "incident.mention-registrar"
     ],
     "core.shell.ia-badge": [
       "incident.nav-badge.open"
+    ],
+    "plugin.catalog.browse-data-boundary": [
+      "incident.catalog.browse-incident-badge-data"
     ],
     "plugin.catalog.system-actions-menu": [
       "incident.system-action.declare",
@@ -333,6 +343,9 @@
     ],
     "dashboard": [
       "maintenance.dashboard.upcoming"
+    ],
+    "plugin.catalog.browse-data-boundary": [
+      "maintenance.catalog.browse-maintenance-badge-data"
     ],
     "plugin.catalog.system-actions-menu": [
       "maintenance.system-action.open-maintenance",
@@ -408,11 +421,17 @@
   "outbound-proxy": {},
   "pluginmanager": {},
   "problems": {
+    "core.home-section": [
+      "problems.home-changed"
+    ],
     "tips.tour.chapters": [
       "problems.tour"
     ]
   },
   "queue": {
+    "core.home.verdict-warning": [
+      "queue.home.queue-lag-chip"
+    ],
     "problems.evidence": [
       "problems.evidence.queue.lag"
     ]
@@ -434,6 +453,9 @@
     ]
   },
   "slo": {
+    "core.home-section": [
+      "slo.home-reliability"
+    ],
     "core.shell.landing.stat": [
       "slo.landing.breaching-count"
     ],
@@ -492,7 +514,8 @@
     ]
   },
   "tips": {
-    "core.home.top": [
+    "core.home-section": [
+      "tips.home.get-started",
       "tips.home.tour-welcome"
     ],
     "core.layout.navbar.user-menu.items": [
@@ -544,6 +567,7 @@
   },
   "triage": {
     "core.home-section": [
+      "triage.home-coverage-gaps",
       "triage.home-open-problems",
       "triage.home-section"
     ],
@@ -551,7 +575,8 @@
       "triage.app-status.favicon"
     ],
     "core.shell.headless": [
-      "triage.shell.home-preferences-sync"
+      "triage.shell.home-preferences-sync",
+      "triage.shell.home-state-reporter"
     ],
     "core.shell.ia-badge": [
       "triage.ia-badge.home"

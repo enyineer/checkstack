@@ -10,6 +10,7 @@ import { TriageApi } from "@checkstack/triage-common";
 import {
   CatalogApi,
   catalogCreateSystemHref,
+  useCatalogEntryActions,
   type CatalogHealthStatuses,
 } from "@checkstack/catalog-common";
 import {
@@ -24,7 +25,6 @@ import {
 import { FollowStatesProvider } from "@checkstack/notification-frontend";
 import { catalogFollowRefs } from "../browse/catalogFollows.logic";
 import { useCatalogBrowseState } from "../../hooks/useCatalogBrowseState";
-import { useCatalogEntryActions } from "../../hooks/useCatalogEntryActions";
 import { CatalogBrowseToolbar } from "../browse/CatalogBrowseToolbar";
 import { CatalogGroupSection } from "../browse/CatalogGroupSection";
 import { CatalogBrowseHealth } from "../browse/CatalogBrowseHealth";
@@ -36,6 +36,12 @@ import {
 } from "../browse/filterEntities.logic";
 import { healthStatusesEqual } from "../browse/healthStatuses.logic";
 import { CatalogManagement } from "../manage/CatalogManagement";
+import { CoverageFilterBar } from "./CoverageFilterBar";
+import {
+  filterSystemsByIds,
+  parseCoverageFilter,
+  withoutCoverageFilter,
+} from "./coverageFilter.logic";
 import { SystemsTable } from "./SystemsTable";
 import { NoSystemsEmptyState } from "./NoSystemsEmptyState";
 import { SystemPreviewDrawer } from "./SystemPreviewDrawer";
@@ -68,7 +74,35 @@ const SystemsBrowse: React.FC<{
   const view = parseSystemsView(searchParams.get(SYSTEMS_PARAM.view));
   const previewId = searchParams.get(SYSTEMS_PARAM.preview);
 
-  const systems = useMemo(() => data?.systems ?? [], [data]);
+  // A coverage link from Home (`?coverage=no-owner&scope=...`): the list is
+  // narrowed to the systems the gap's own contributor counted, so this list
+  // and Home's count are the same set. Never rendered unfiltered while that
+  // set is unknown (loading, failed or denied): see `renderCatalog`.
+  const triageClient = usePluginClient(TriageApi);
+  const coverage = useMemo(
+    () => parseCoverageFilter({ params: searchParams }),
+    [searchParams],
+  );
+  const coverageQuery = triageClient.getCoverageGapSystems.useGatedQuery(
+    {
+      gapId: coverage?.gapId ?? "",
+      scope: coverage?.scope,
+      environmentId: coverage?.environmentId,
+    },
+    { enabled: coverage !== undefined, staleTime: 30_000 },
+  );
+  const coverageIds = coverage ? readyData(coverageQuery)?.systemIds : undefined;
+  const removeCoverageFilter = () =>
+    setSearchParams((prev) => withoutCoverageFilter({ params: prev }));
+
+  const catalogSystems = data?.systems;
+  const systems = useMemo(
+    () =>
+      catalogSystems && coverageIds
+        ? filterSystemsByIds({ systems: catalogSystems, ids: coverageIds })
+        : (catalogSystems ?? []),
+    [catalogSystems, coverageIds],
+  );
   const groups = useMemo(() => data?.groups ?? [], [data]);
   const tagOptions = useMemo(() => collectTagOptions(systems), [systems]);
 
@@ -85,7 +119,6 @@ const SystemsBrowse: React.FC<{
   // A system an open major incident or a breaching SLO takes down is down
   // here even when every check passes. One batched read for all systems.
   // Gate-fused: a caller who may not read triage gets health statuses only.
-  const triageClient = usePluginClient(TriageApi);
   const globalScope = useGlobalScopeOptional();
   const environmentId = globalScope?.environmentId ?? null;
   const issuesQuery = triageClient.getIssues.useGatedQuery({
@@ -156,7 +189,74 @@ const SystemsBrowse: React.FC<{
     });
   const previewSystem = systems.find((system) => system.id === previewId);
 
+  const coverageBar = coverage ? (
+    <CoverageFilterBar
+      gapId={coverage.gapId}
+      matchCount={coverageIds ? systems.length : undefined}
+      onRemove={removeCoverageFilter}
+    />
+  ) : null;
+
+  const renderCoverageUnavailable = () => {
+    if (coverageQuery.state === "error") {
+      return (
+        <p className="text-sm text-muted-foreground" role="status">
+          The systems with this gap could not be loaded.{" "}
+          <Button
+            variant="link"
+            size="sm"
+            className="h-auto px-0"
+            onClick={() => void coverageQuery.refetch()}
+          >
+            Retry
+          </Button>
+        </p>
+      );
+    }
+    if (coverageQuery.state === "denied") {
+      return (
+        <p className="text-sm text-muted-foreground" role="status">
+          You cannot see coverage gaps. Remove the filter to browse all systems.
+        </p>
+      );
+    }
+    return (
+      <div className="space-y-3">
+        {Array.from({ length: 3 }).map((_, i) => (
+          <Skeleton key={i} className="h-10 w-full rounded-md" />
+        ))}
+      </div>
+    );
+  };
+
   const renderCatalog = () => {
+    // A coverage filter whose set is not known yet (or could not be read)
+    // must not fall through to the unfiltered list: that would present every
+    // system as having the gap.
+    if (coverage && coverageQuery.state !== "ready") {
+      return (
+        <div className="space-y-4">
+          {coverageBar}
+          {renderCoverageUnavailable()}
+        </div>
+      );
+    }
+    if (coverage && systems.length === 0) {
+      return (
+        <div className="space-y-4">
+          {coverageBar}
+          <ListEmptyState
+            resource="systems"
+            description="No system you can see has this gap in this scope."
+            actions={
+              <Button variant="secondary" onClick={removeCoverageFilter}>
+                Remove filter
+              </Button>
+            }
+          />
+        </div>
+      );
+    }
     if (model.isEmptyCatalog) {
       return (
         <NoSystemsEmptyState
@@ -179,6 +279,7 @@ const SystemsBrowse: React.FC<{
 
     return (
       <div className="space-y-4">
+        {coverageBar}
         {issuesQuery.state === "error" && (
           <p className="text-sm text-muted-foreground" role="status">
             Open issues could not be loaded, so statuses reflect health checks

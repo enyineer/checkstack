@@ -1,4 +1,5 @@
 import { authStrategyConfig } from "./strategy-config";
+import { runStrategyTest } from "./strategy-test";
 import { ORPCError } from "@orpc/server";
 import {
   type AuthUser,
@@ -53,7 +54,7 @@ function asRelation(r: string): TeamRole {
     }
   }
 }
-import { eq, inArray, and, or, ilike, sql } from "drizzle-orm";
+import { count, eq, inArray, and, or, ilike, sql } from "drizzle-orm";
 import type {
   SafeDatabase,
   ResourceResolver,
@@ -364,6 +365,12 @@ function emailEqualsIgnoringCase(email: string) {
 
 function linkFlowTokenOf(headers: Headers | undefined): string | undefined {
   return readLinkFlowToken({ cookieHeader: headers?.get("cookie") });
+}
+
+/** The public base URL the admin registers callbacks under (`BASE_URL`). */
+function strategySetupBaseUrl(): string {
+  const baseUrl = process.env.BASE_URL ?? "http://localhost:3000";
+  return baseUrl.endsWith("/") ? baseUrl.slice(0, -1) : baseUrl;
 }
 
 export const createAuthRouter = (
@@ -1008,6 +1015,8 @@ export const createAuthRouter = (
 
   const getStrategies = os.getStrategies.handler(async () => {
     const registeredStrategies = strategyRegistry.getStrategies();
+    const baseUrl = strategySetupBaseUrl();
+    const userCounts = await countAccountsByProvider();
 
     return Promise.all(
       registeredStrategies.map(async (strategy) => {
@@ -1030,9 +1039,45 @@ export const createAuthRouter = (
           configSchema: jsonSchema,
           config,
           adminInstructions: strategy.adminInstructions,
+          userCount: userCounts.get(strategy.id) ?? 0,
+          setupUrls: strategy.setupUrls?.({ baseUrl }) ?? [],
+          testable: strategy.test !== undefined,
         };
       }),
     );
+  });
+
+  /**
+   * Accounts per sign-in method in ONE grouped query (no per-strategy
+   * round-trip). An account row's provider id is the strategy id.
+   */
+  const countAccountsByProvider = async (): Promise<Map<string, number>> => {
+    const rows = await internalDb
+      .select({
+        providerId: schema.account.providerId,
+        total: count(),
+      })
+      .from(schema.account)
+      .groupBy(schema.account.providerId);
+    return new Map(rows.map((row) => [row.providerId, Number(row.total)]));
+  };
+
+  const testStrategy = os.testStrategy.handler(async ({ input }) => {
+    const { id, config } = input;
+    const strategy = strategyRegistry.getStrategies().find((s) => s.id === id);
+    if (!strategy) {
+      throw notFound("Strategy", { id });
+    }
+    if (!strategy.test) {
+      throw new ORPCError("BAD_REQUEST", {
+        message: `The ${strategy.displayName} sign-in method has no connection test.`,
+      });
+    }
+    const stored = (await configService.get({
+      id: strategy.id,
+      config: authStrategyConfig({ strategy }),
+    })) as Record<string, unknown> | undefined;
+    return runStrategyTest({ strategy, draft: config, stored });
   });
 
   const updateStrategy = os.updateStrategy.handler(async ({ input }) => {
@@ -3152,6 +3197,7 @@ export const createAuthRouter = (
     owners: await tupleStore.getObjectOwners({
       objectType: input.objectType,
       objectIds: input.objectIds,
+      fallbackToEditors: input.fallbackToEditors,
     }),
   }));
 
@@ -4277,6 +4323,7 @@ export const createAuthRouter = (
     updateUserRoles,
     getStrategies,
     updateStrategy,
+    testStrategy,
     reloadAuth,
     getRegistrationStatus,
     getMcpWriteToolsPolicy,

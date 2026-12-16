@@ -15,7 +15,6 @@
   },
   "dependencies": {
     "@checkstack/backend-api": "workspace:*",
-    "@checkstack/common": "workspace:*",
     "@checkstack/outbound-proxy-common": "workspace:*"
   },
   "devDependencies": {

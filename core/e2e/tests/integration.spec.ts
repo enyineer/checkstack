@@ -88,10 +88,13 @@ test.describe("integrations & connections", () => {
     }
     await expect(page.locator("#ic-name")).toBeVisible();
 
-    // The provider's DynamicForm renders its schema field. Without a schema
-    // `title`, the label is the humanized field key (`botToken` -> "Bot token")
-    // with a required marker.
-    await expect(page.getByLabel(/Bot token/)).toBeVisible();
+    // The provider's schema field renders under its `field.ui` label
+    // ("Bot access token", see integration-webex-backend/src/provider.ts)
+    // with a required marker (the help button shares the label, so target the
+    // input by its role).
+    await expect(
+      page.getByRole("textbox", { name: /Bot access token/ }),
+    ).toBeVisible();
 
     // Cancel (nothing typed) returns to the list without creating anything.
     await page.getByRole("button", { name: "Cancel" }).click();
@@ -113,7 +116,7 @@ test.describe("integrations & connections", () => {
     // Save is never disabled: the save bar lists what blocks it instead.
     const blockers = page.getByRole("status").filter({ hasText: "Fix before saving:" });
     await expect(blockers).toContainText("Enter a connection name");
-    await expect(blockers).toContainText(/Bot token/);
+    await expect(blockers).toContainText(/Bot access token/);
 
     // Pressing Create with blockers jumps to the first one (the name) and
     // creates nothing.
@@ -125,16 +128,16 @@ test.describe("integrations & connections", () => {
     // so it never collides with parallel specs.
     await page.locator("#ic-name").fill(CONNECTION_NAME);
     await expect(blockers).not.toContainText("Enter a connection name");
-    await expect(blockers).toContainText(/Bot token/);
+    await expect(blockers).toContainText(/Bot access token/);
 
     // Fill the required secret field => nothing blocks the save any more. We
     // do NOT submit (that would attempt a real connection); the point is that
     // client-side validation gates the action.
-    await page.getByLabel(/Bot token/).fill("test-bot-token");
+    await page.getByRole("textbox", { name: /Bot access token/ }).fill("test-bot-token");
     await expect(page.getByText("Fix before saving:")).toBeHidden();
 
     // Clearing the required field again brings its blocker back.
-    await page.getByLabel(/Bot token/).fill("");
+    await page.getByRole("textbox", { name: /Bot access token/ }).fill("");
     await expect(page.getByText("Fix before saving:")).toBeVisible();
   });
 

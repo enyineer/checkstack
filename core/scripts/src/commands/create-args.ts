@@ -15,6 +15,12 @@ export const createArgsSchema = z.object({
   description: z.string().optional(),
   /** Scaffold the whole plugin as ONE package (`checkstack.type: "plugin"`). */
   single: z.boolean(),
+  /**
+   * Also scaffold the plugin's `*-backend-api` contract package (the extension
+   * points, hooks and interfaces other plugins' backends import instead of this
+   * plugin's backend). Applies to `full` and `backend`.
+   */
+  withBackendApi: z.boolean(),
   yes: z.boolean(),
   help: z.boolean(),
 });
@@ -34,6 +40,7 @@ export function parseCreateArgs({ argv }: { argv: string[] }): CreateArgs {
       location: { type: "string" },
       description: { type: "string" },
       single: { type: "boolean", default: false },
+      "with-backend-api": { type: "boolean", default: false },
       yes: { type: "boolean", short: "y", default: false },
       help: { type: "boolean", short: "h", default: false },
     },
@@ -49,6 +56,7 @@ export function parseCreateArgs({ argv }: { argv: string[] }): CreateArgs {
     location: values.location,
     description: values.description,
     single: values.single,
+    withBackendApi: values["with-backend-api"],
     yes: values.yes,
     help: values.help,
   });
@@ -64,6 +72,19 @@ export function parseCreateArgs({ argv }: { argv: string[] }): CreateArgs {
       `--single scaffolds a whole plugin as one package; it cannot be combined with --kind ${parsed.data.kind}.`,
     );
   }
+  if (parsed.data.withBackendApi) {
+    if (parsed.data.single) {
+      throw new Error(
+        "--with-backend-api needs the three-package form; it cannot be combined with --single.",
+      );
+    }
+    const { kind } = parsed.data;
+    if (kind !== undefined && kind !== "full" && kind !== "backend") {
+      throw new Error(
+        `--with-backend-api adds the contract package to a full plugin or a backend; it cannot be combined with --kind ${kind}.`,
+      );
+    }
+  }
   const { name } = parsed.data;
   if (name !== undefined) {
     const check = validatePluginName(extractBaseName(name));
@@ -74,11 +95,23 @@ export function parseCreateArgs({ argv }: { argv: string[] }): CreateArgs {
   return parsed.data;
 }
 
-/** The package types a kind emits, in dependency order. */
-export function typesForKind({ kind }: { kind: CreateArgs["kind"] }): PackageType[] {
+/**
+ * The package types a kind emits, in dependency order. `withBackendApi` adds the
+ * plugin's `*-backend-api` contract package to a `full` plugin or a `backend`.
+ */
+export function typesForKind({
+  kind,
+  withBackendApi = false,
+}: {
+  kind: CreateArgs["kind"];
+  withBackendApi?: boolean;
+}): PackageType[] {
   if (kind === undefined || kind === "full") {
-    return ["common", "backend", "frontend"];
+    return withBackendApi
+      ? ["common", "backend-api", "backend", "frontend"]
+      : ["common", "backend", "frontend"];
   }
+  if (kind === "backend" && withBackendApi) return ["backend-api", "backend"];
   return [kind];
 }
 
@@ -90,7 +123,9 @@ widget-frontend) unless --single asks for ONE package with all three parts.
 Missing values are prompted for unless --yes is given.
 
 Options:
-  --kind <kind>          full (default), backend, frontend, common, node, react
+  --kind <kind>          full (default), backend, frontend, common, backend-api, node, react
+  --with-backend-api     Also scaffold <name>-backend-api, the backend contract package
+                         other plugins' backends depend on (full and backend only)
   --single               Scaffold the whole plugin as ONE package
                          (checkstack.type "plugin", src/{common,backend,frontend})
   --location <dir>       plugins (default) or core
@@ -101,4 +136,5 @@ Options:
 Example:
   bun run create widget --kind full --location plugins --yes
   bun run create widget --single --yes
+  bun run create widget --kind full --with-backend-api --yes
 `;

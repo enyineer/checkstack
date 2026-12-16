@@ -342,6 +342,17 @@ export const signInSettingsPage = defineSettingsPage({
     "How people sign in (credentials, SSO, LDAP), whether they may register, and the MCP server for AI clients.",
   icon: "LogIn",
   routes: { page: "signIn", section: "signInSection" },
+  // One setup page per sign-in method, reached from the Sign-in strategies
+  // list (`/strategy/:strategyId`, not `/:strategyId`: sections and sub-routes
+  // share one URL namespace). Gated by the procedure its save calls.
+  subRoutes: [
+    {
+      path: "/strategy/:strategyId",
+      label: "Sign-in method",
+      key: "strategyEdit",
+      gate: { procedure: authContract.updateStrategy },
+    },
+  ],
   keywords: ["authentication", "sso", "login", "identity provider"],
   order: 1,
   sections: [
@@ -351,7 +362,7 @@ export const signInSettingsPage = defineSettingsPage({
       description: "Enable and configure each way to sign in.",
       keywords: ["credential", "github", "google", "ldap", "saml", "oidc"],
       gate: { procedure: authContract.updateStrategy },
-      aiTools: ["auth.getStrategies", "auth.updateStrategy"],
+      aiTools: ["auth.getStrategies", "auth.updateStrategy", "auth.testStrategy"],
     },
     {
       id: "registration",

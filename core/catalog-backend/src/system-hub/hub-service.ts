@@ -11,7 +11,7 @@ import type {
   SystemHubResult,
   SystemHubStatusPart,
   SystemSituationPart,
-} from "./extension-point";
+} from "@checkstack/catalog-backend-api";
 import {
   applyStatusSource,
   mergeActivity,

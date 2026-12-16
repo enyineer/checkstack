@@ -9,7 +9,7 @@ import { Activity } from "lucide-react";
 import {
   useEditorPartRegistration,
   type HealthCheckEditorSectionContext,
-} from "@checkstack/healthcheck-frontend";
+} from "@checkstack/healthcheck-common";
 import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import { AnomalyApi, AnomalySettingsSchema } from "@checkstack/anomaly-common";
 import { useAnomalyFields } from "./useAnomalyFields";

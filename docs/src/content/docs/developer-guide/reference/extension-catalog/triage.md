@@ -63,9 +63,39 @@ createSlotExtension(TriageGroupDetailSlot, {
 });
 ```
 
+### `triage.home.ownerAssign`
+
+The "Assign" action next to "No owner" in Home's owner column. The catalog fills it (it owns ownership): a link to the system's ownership settings, rendered ONLY when the caller may manage that system. With no filler, or for a caller who may not manage the system, the row just says "No owner". Mounted for ownerless rows only; keep it lean (see the per-row slot rule).
+
+- Export: `TriageOwnerAssignSlot` from `@checkstack/triage-common`
+- Defined in: `core/triage-common/src/slots.ts`
+- Context: `TriageOwnerAssignContext`
+
+Context (`TriageOwnerAssignContext`):
+
+```ts
+systemId: string;
+systemName: string;
+/** Ids of EVERY system Home's table lists, sorted and referentially stable between renders. A filler that needs an access verdict resolves it ONCE over this list (`useResourceAccess({ resourceIds: visibleSystemIds })`): every row then shares one deduped query instead of one per row. */
+visibleSystemIds: readonly string[];
+```
+
+Usage:
+
+```tsx
+import { createSlotExtension } from "@checkstack/frontend-api";
+import { TriageOwnerAssignSlot } from "@checkstack/triage-common";
+
+// in createFrontendPlugin({ extensions: [...] })
+createSlotExtension(TriageOwnerAssignSlot, {
+  id: "<your-plugin>.<what-it-adds>",
+  component: MyComponent, // props: TriageOwnerAssignContext
+});
+```
+
 ### `triage.home.summary`
 
-Extra items in the summary strip above Home's "Needs attention" table, after the Critical / Degraded / Watch / Healthy counts. A filler renders one compact inline item (a count, a link) or nothing. The context only changes when the scope or the environment does.
+Extra items in the summary strip above Home's "Needs attention" table, after the Down / Degraded / Watch / Up counts. A filler renders one compact inline item (a count, a link) or nothing. The context only changes when the scope or the environment does.
 
 - Export: `TriageSummarySlot` from `@checkstack/triage-common`
 - Defined in: `core/triage-common/src/slots.ts`
@@ -171,6 +201,30 @@ createSlotExtension(WallLinkViewSlot, {
 ```
 
 ## Backend extension points
+
+### `triage.homeCoverageGap`
+
+Contribute a coverage gap to Home ("without owner", "without checks"). Registration is buffered, so load order does not matter.
+
+- Export: `homeCoverageGapExtensionPoint` from `@checkstack/triage-backend`
+- Defined in: `core/triage-backend/src/extension-points.ts`
+- Interface: `TriageCoverageGapExtensionPoint`
+
+Interface (`TriageCoverageGapExtensionPoint`):
+
+```ts
+registerCoverageGap(gap: TriageCoverageGap): void;
+```
+
+Usage:
+
+```ts
+import { homeCoverageGapExtensionPoint } from "@checkstack/triage-backend";
+
+// in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })
+// (never in register() itself: getExtensionPoint is refused there)
+env.getExtensionPoint(homeCoverageGapExtensionPoint).registerCoverageGap(/* gap: TriageCoverageGap */);
+```
 
 ### `triage.issues`
 

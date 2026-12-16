@@ -52,3 +52,4 @@ export * from "./problems";
 // Stream settings forms: shared details fields, the sample-rate field kind and
 // the stream <-> form value mapping used by the log, metric and trace streams.
 export * from "./stream-settings-form";
+export * from "./system-links-slot";

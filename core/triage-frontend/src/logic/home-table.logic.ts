@@ -41,14 +41,23 @@ export interface IssueChipSummary {
 export function issueChips({
   group,
   max = MAX_ISSUE_CHIPS,
+  environmentNames,
 }: {
   group: Pick<TriageGroup, "issues" | "downstreamSystemIds">;
   max?: number;
+  /** Environment id -> name; a chip adds the name of its issue's environment. */
+  environmentNames?: ReadonlyMap<string, string>;
 }): IssueChipSummary {
-  const chips = group.issues.slice(0, max).map((issue) => ({
-    id: issue.id,
-    label: issue.reference ? `${issue.reference} ${issue.title}` : issue.title,
-  }));
+  const chips = group.issues.slice(0, max).map((issue) => {
+    const base = issue.reference ? `${issue.reference} ${issue.title}` : issue.title;
+    const environment = issue.environmentId
+      ? environmentNames?.get(issue.environmentId)
+      : undefined;
+    return {
+      id: issue.id,
+      label: environment ? `${base} (${environment})` : base,
+    };
+  });
   const downstream = group.downstreamSystemIds.length;
   return {
     chips,
@@ -89,14 +98,43 @@ export function isRowExpanded({
   return toggled[systemId] ?? groupCount <= AUTO_EXPAND_MAX_GROUPS;
 }
 
-/** The Owner column: the owning team and, when someone has it, who acknowledged it. */
+/** What the Owner column says for one row. */
+export type OwnerModel =
+  | { kind: "owner"; team: string }
+  | { kind: "editor"; team: string }
+  | { kind: "none" };
+
+/**
+ * The owner of a row: the owning team, an editor team marked "(editor)" when
+ * no team owns the system, or nobody. A team without an `ownerSource` (an
+ * older backend) reads as the owner.
+ */
+export function ownerModel({
+  group,
+}: {
+  group: Pick<TriageGroup, "ownerTeam" | "ownerSource">;
+}): OwnerModel {
+  if (!group.ownerTeam) return { kind: "none" };
+  return group.ownerSource === "editor"
+    ? { kind: "editor", team: group.ownerTeam.name }
+    : { kind: "owner", team: group.ownerTeam.name };
+}
+
+/** The visible owner text: "Payments", "Payments (editor)" or "No owner". */
+export function ownerText({ model }: { model: OwnerModel }): string {
+  if (model.kind === "none") return "No owner";
+  return model.kind === "editor" ? `${model.team} (editor)` : model.team;
+}
+
+/** The Owner column: the owner text and, when someone has it, who acknowledged it. */
 export function ownerCell({
   group,
 }: {
-  group: Pick<TriageGroup, "ownerTeam" | "acknowledgement">;
+  group: Pick<TriageGroup, "ownerTeam" | "ownerSource" | "acknowledgement">;
 }): { owner: string | null; acknowledged: string | null } {
+  const model = ownerModel({ group });
   return {
-    owner: group.ownerTeam?.name ?? null,
+    owner: model.kind === "none" ? null : ownerText({ model }),
     acknowledged: group.acknowledgement
       ? `Acked by ${group.acknowledgement.byName}`
       : null,

@@ -22,9 +22,6 @@ mock.module("@checkstack/auth-frontend", () => ({
     loading: false,
   }),
 }));
-mock.module("@checkstack/queue-frontend", () => ({
-  QueueLagAlert: () => <div>queue-lag-alert</div>,
-}));
 // The dismissal store is not under test: nothing is dismissed.
 mock.module("../../../tips-frontend/src/hooks/useTipState", () => ({
   useTipState: () => ({
@@ -116,10 +113,9 @@ describe("every Home notice renders once when both placements share Home", () =>
     expect(queryAllByText("Sign in to see your systems")).toHaveLength(1);
   });
 
-  it("a signed-in user sees one queue-lag alert and one welcome tip", () => {
+  it("a signed-in user sees one welcome tip (queue lag is a chip in the verdict bar)", () => {
     harness.hold([MANAGE]);
     const { queryAllByText } = renderBoth();
-    expect(queryAllByText("queue-lag-alert")).toHaveLength(1);
     expect(queryAllByText("Welcome to Checkstack")).toHaveLength(1);
   });
 });

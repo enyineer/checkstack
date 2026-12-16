@@ -1,10 +1,10 @@
 import {
   dashboardBlockExtensionPoint,
-} from "@checkstack/dashboards-backend";
+} from "@checkstack/dashboards-backend-api";
 import {
   catalogHooks,
   CATALOG_SYSTEM_ENTITY_KIND,
-} from "@checkstack/catalog-backend";
+} from "@checkstack/catalog-backend-api";
 import { entityExtensionPoint } from "@checkstack/automation-backend";
 import { clearDeletedEnvironment } from "./environment-cleanup";
 import {

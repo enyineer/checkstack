@@ -122,3 +122,17 @@ export { SampleRateInput } from "./components/SampleRateField";
 export type { SampleRateInputProps } from "./components/SampleRateField";
 // Shared scope line of the Signals explorer tabs (stream plugins render it).
 export { SignalsScopeNotice } from "./components/SignalsScopeNotice";
+
+// Presentational card listing a system's linked streams for one signal, used by
+// each stream plugin's Signals-tab section on the system hub so the
+// Logs/Metrics/Traces cards share identical chrome.
+export {
+  LinkedStreamsCard,
+  type LinkedStreamsCardProps,
+  type LinkedStreamItem,
+} from "./components/LinkedStreamsCard";
+
+// Shared Environment column (+ filter, default all) of the three stream
+// management lists. The stream plugin supplies the environments (from the
+// catalog), so telemetry stays free of the catalog.
+export { useStreamEnvironmentColumn } from "./components/useStreamEnvironmentColumn";

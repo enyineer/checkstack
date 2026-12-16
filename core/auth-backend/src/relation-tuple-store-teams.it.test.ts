@@ -105,8 +105,8 @@ describe.skipIf(!isIntegrationEnabled())(
       expect(
         owners.toSorted((a, b) => a.objectId.localeCompare(b.objectId)),
       ).toEqual([
-        { objectId: "s1", teamId: "t1", teamName: "Payments" },
-        { objectId: "s4", teamId: "t2", teamName: "Search" },
+        { objectId: "s1", teamId: "t1", teamName: "Payments", relation: "owner" },
+        { objectId: "s4", teamId: "t2", teamName: "Search", relation: "owner" },
       ]);
     });
   },

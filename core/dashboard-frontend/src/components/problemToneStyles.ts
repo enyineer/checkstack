@@ -18,7 +18,7 @@ export interface ProblemToneStyle {
 
 /**
  * The shared triage health buckets (`TRIAGE_TONE_BUCKETS`): Home's summary
- * strip reads the same Critical / Degraded / Watch words and statuses.
+ * strip reads the same Down / Degraded / Watch words and statuses.
  */
 export const problemToneStyles: Readonly<
   Record<SystemSignalTone, ProblemToneStyle>

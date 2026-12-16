@@ -41,10 +41,10 @@ describe("health buckets", () => {
     expect(statusTone({ status: "up" })).toBe("info");
   });
 
-  it("names the buckets Critical, Degraded and Watch", () => {
+  it("names the buckets Down, Degraded and Watch", () => {
     expect(
       TRIAGE_TONES_WORST_FIRST.map((tone) => TRIAGE_TONE_BUCKETS[tone].label),
-    ).toEqual(["Critical", "Degraded", "Watch"]);
+    ).toEqual(["Down", "Degraded", "Watch"]);
     expect(TRIAGE_TONE_BUCKETS.info.status).toBe("neutral");
   });
 

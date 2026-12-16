@@ -7,6 +7,8 @@ import {
   clampRecoveryMs,
   scopeClausesAllow,
   type ListProblemsInput,
+  type ListRecurringProblemsInput,
+  type ListRecurringProblemsOutput,
   type ProblemCounts,
   type ProblemDetail,
   type ProblemEvidence,
@@ -57,6 +59,8 @@ export interface ProblemsRuntime {
 }
 
 const MAX_EVENTS = 500;
+const MAX_RECURRING = 10;
+const DAY_MS = 24 * 60 * 60 * 1000;
 const MAX_PREVIOUS = 10;
 
 /**
@@ -280,6 +284,19 @@ export function createProblemsService({ registry }: { registry: ProblemsRegistry
           });
           return row ? rowToSummary({ row, labels }) : null;
         },
+        findActiveMany: async (rawKeys) => {
+          const runtime = await runtimeReady;
+          const dedupeKeys = rawKeys.map((rawKey) => kind.dedupeKey(kind.key.parse(rawKey)));
+          const rows = await runtime.store.findActiveMany({
+            kindId: kind.kindId,
+            dedupeKeys: [...new Set(dedupeKeys)],
+          });
+          const byKey = new Map(rows.map((row) => [row.dedupeKey, row]));
+          return dedupeKeys.map((dedupeKey) => {
+            const row = byKey.get(dedupeKey);
+            return row ? rowToSummary({ row, labels }) : null;
+          });
+        },
       };
     },
 
@@ -380,11 +397,43 @@ export function createProblemsService({ registry }: { registry: ProblemsRegistry
           ...(input.environmentId === undefined ? {} : { environmentId: input.environmentId }),
           ...(input.includeUnscoped === undefined ? {} : { includeUnscoped: input.includeUnscoped }),
           ...(input.since ? { since: input.since } : {}),
+          ...(input.withoutSystem ? { withoutSystem: true } : {}),
+          ...(input.changedSince ? { changedSince: input.changedSince } : {}),
         },
         limit: input.limit,
         offset: input.offset,
       });
       return { problems: rows.map((row) => rowToSummary({ row, labels })), total };
+    },
+
+    async listRecurringProblems({
+      user,
+      auth,
+      input,
+    }: {
+      user: AuthUser | undefined;
+      auth: Pick<AuthService, "resolveReadScope">;
+      input: ListRecurringProblemsInput;
+    }): Promise<ListRecurringProblemsOutput> {
+      const runtime = await runtimeReady;
+      const facts = await factsFor({ runtime, user, auth, withLinkTypes: false });
+      const since = new Date(runtime.now().getTime() - input.days * DAY_MS);
+      const groups = await runtime.store.recurring({
+        clauses: clausesFor(facts),
+        ...(input.systemIds ? { systemIds: input.systemIds } : {}),
+        since,
+        minOpens: input.minOpens,
+        limit: MAX_RECURRING,
+      });
+      return {
+        items: groups.map((group) => ({
+          key: `${group.kindId}:${group.dedupeKey}`,
+          title: group.latestTitle,
+          opens: group.opens,
+          lastOpenedAt: group.lastOpenedAt.toISOString(),
+          href: problemHref({ problemId: group.latestId }),
+        })),
+      };
     },
 
     async getProblemCounts({

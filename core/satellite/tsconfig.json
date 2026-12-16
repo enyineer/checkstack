@@ -42,9 +42,6 @@
       "path": "../script-packages-backend"
     },
     {
-      "path": "../secrets-common"
-    },
-    {
       "path": "../telemetry-common"
     },
     {

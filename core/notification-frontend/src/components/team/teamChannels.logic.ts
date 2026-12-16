@@ -18,7 +18,7 @@ export type TeamChannelStatus =
  * The one state a channel row shows, most pressing first: a channel whose
  * strategy an admin turned off receives nothing whatever else is set, an
  * unverified one waits for its code, a turned-off one is quiet on purpose,
- * and a verified one either works or reports its last error.
+ * and a verified one either works (Verified) or reports its last error (Error).
  */
 export function teamChannelStatus(channel: TeamChannel): TeamChannelStatus {
   if (!channel.strategyAvailable) {
@@ -39,11 +39,11 @@ export function teamChannelStatus(channel: TeamChannel): TeamChannelStatus {
     return { kind: "off", label: "Off", hint: "Turned off. It receives nothing until you turn it on." };
   }
   if (channel.lastError) {
-    return { kind: "failing", label: "Failing", hint: `Last delivery failed: ${channel.lastError}` };
+    return { kind: "failing", label: "Error", hint: `Last delivery failed: ${channel.lastError}` };
   }
   return {
     kind: "active",
-    label: "Active",
+    label: "Verified",
     hint: channel.lastDeliveredAt
       ? "Receives the team's alerts."
       : "Receives the team's alerts. Nothing was sent yet.",
@@ -129,6 +129,7 @@ export interface TeamChannelEditDraft {
   address: Record<string, unknown>;
   addressTouched: boolean;
   schedule: TeamChannelSchedule;
+  enabled: boolean;
 }
 
 export function toEditDraft(channel: TeamChannel): TeamChannelEditDraft {
@@ -137,7 +138,17 @@ export function toEditDraft(channel: TeamChannel): TeamChannelEditDraft {
     address: { ...channel.address },
     addressTouched: false,
     schedule: structuredClone(channel.schedule),
+    enabled: channel.enabled,
   };
+}
+
+/** The `updateTeamChannel` input an edit sends. */
+export interface TeamChannelPatch {
+  id: string;
+  name?: string;
+  enabled?: boolean;
+  address?: Record<string, unknown>;
+  schedule?: TeamChannelSchedule;
 }
 
 /**
@@ -151,21 +162,12 @@ export function editPatch({
   channel: TeamChannel;
   draft: TeamChannelEditDraft;
 }):
-  | {
-      id: string;
-      name?: string;
-      address?: Record<string, unknown>;
-      schedule?: TeamChannelSchedule;
-    }
+  | TeamChannelPatch
   | undefined {
   const name = draft.name.trim();
-  const patch: {
-    id: string;
-    name?: string;
-    address?: Record<string, unknown>;
-    schedule?: TeamChannelSchedule;
-  } = { id: channel.id };
+  const patch: TeamChannelPatch = { id: channel.id };
   if (name !== channel.name) patch.name = name;
+  if (draft.enabled !== channel.enabled) patch.enabled = draft.enabled;
   if (draft.addressTouched) patch.address = draft.address;
   if (JSON.stringify(draft.schedule) !== JSON.stringify(channel.schedule)) {
     patch.schedule = draft.schedule;
@@ -173,12 +175,17 @@ export function editPatch({
   return Object.keys(patch).length === 1 ? undefined : patch;
 }
 
-/** Validation message for an edit draft, or undefined when it can be saved. */
-export function validateEditDraft(draft: TeamChannelEditDraft): string | undefined {
-  if (draft.name.trim() === "") return "Give the channel a name.";
-  const { quietHours } = draft.schedule;
+/** Why a schedule cannot be saved, or undefined when it can. */
+export function scheduleProblem({ schedule }: { schedule: TeamChannelSchedule }): string | undefined {
+  const { quietHours } = schedule;
   if (quietHours.enabled && quietHours.start === quietHours.end) {
     return "Quiet hours need different start and end times.";
   }
   return undefined;
+}
+
+/** Validation message for an edit draft, or undefined when it can be saved. */
+export function validateEditDraft(draft: TeamChannelEditDraft): string | undefined {
+  if (draft.name.trim() === "") return "Give the channel a name.";
+  return scheduleProblem({ schedule: draft.schedule });
 }

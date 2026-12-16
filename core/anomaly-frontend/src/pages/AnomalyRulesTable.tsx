@@ -2,9 +2,11 @@ import React from "react";
 import { Link } from "react-router";
 import type { AnomalyRule } from "@checkstack/anomaly-common";
 import type { ReadScope } from "@checkstack/frontend-api";
-import { healthcheckRoutes } from "@checkstack/healthcheck-common";
+import {
+  healthCheckEditorSectionAnchor,
+  healthcheckRoutes,
+} from "@checkstack/healthcheck-common";
 import { resolveRoute } from "@checkstack/common";
-import { sectionAnchor } from "@checkstack/healthcheck-frontend";
 import {
   CountPill,
   EmptyState,
@@ -107,7 +109,7 @@ export const AnomalyRulesTable: React.FC<AnomalyRulesTableProps> = ({
                   // The editor's "More" section holds "Anomaly defaults".
                   to={`${resolveRoute(healthcheckRoutes.routes.edit, {
                     configId: rule.configurationId,
-                  })}#${sectionAnchor("more")}`}
+                  })}#${healthCheckEditorSectionAnchor({ section: "more" })}`}
                   className="text-sm text-link hover:underline"
                 >
                   Edit settings

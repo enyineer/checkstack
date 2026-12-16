@@ -157,6 +157,24 @@ instead.
 
 ---
 
+## Backend contract package
+
+`bun run create widget --with-backend-api` (or `create-checkstack-plugin widget --with-backend-api`, which implies `--packages`) adds `widget-backend-api` next to the trio. It declares `"checkstack": { "type": "backend-api" }` and depends only on `@checkstack/backend-api`, `@checkstack/common`, `widget-common` and `zod`. The template exports one extension point, a contributor interface and a hook:
+
+```ts
+export interface WidgetContributor {
+  sourceId: string;
+  describe(args: { itemId: string }): Promise<string>;
+}
+export const widgetExtensionPoint =
+  createExtensionPoint<WidgetExtensionPoint>("widget.contributors");
+export const widgetHooks = {
+  itemCreated: defineHook({ id: "widget.item.created", payload: z.object({ itemId: z.string() }) }),
+} as const;
+```
+
+When the contract package is generated, the generated backend depends on it, lists it in `checkstack.bundle` and registers the extension point from it. Other plugins' backends import `widget-backend-api`, never `widget-backend`.
+
 ## Single-package layout
 
 `create-checkstack-plugin` (and `bun run create --single`) renders the same

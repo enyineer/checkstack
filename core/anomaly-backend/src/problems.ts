@@ -9,6 +9,10 @@ import { resolveRoute, type InferClient } from "@checkstack/common";
 import {
   anomalyAlertType,
   anomalyCollapseKey,
+  anomalyDirectionWord,
+  anomalyFieldPhrase,
+  describeAnomalyObservation,
+  parseFieldPath,
   type metricAnomalyProblem,
 } from "@checkstack/anomaly-common";
 import type {
@@ -73,8 +77,19 @@ export function anomalyProblemReport({
 }): ProblemReportInput<Key, Evidence> {
   const bad = edge === "confirmed" || edge === "drift_confirmed" || edge === "unsuppressed";
   const obs = formatValue(observedValue);
-  const base = baselineMean.toFixed(2);
   const drift = anomalyKind === "drift";
+  // Display text speaks in the metric's human label; the stored key keeps the raw path.
+  const { label } = parseFieldPath(fieldPath);
+  const phrase = anomalyFieldPhrase({
+    fieldPath,
+    kind: anomalyKind,
+    direction: anomalyDirectionWord({ observed: observedValue, baseline: baselineMean }),
+  });
+  const observation = describeAnomalyObservation({
+    fieldPath,
+    observedValue,
+    baselineValue: baselineMean,
+  });
   const projection =
     projectedChange === undefined || projectedChange === null
       ? ""
@@ -83,12 +98,10 @@ export function anomalyProblemReport({
     key: { systemId, environmentId, configurationId, fieldPath, anomalyKind },
     condition: bad ? "bad" : "clear",
     severity: "warning",
-    title: drift
-      ? `Trend drift on ${systemName}: ${fieldPath}`
-      : `Anomaly on ${systemName}: ${fieldPath}`,
+    title: `${phrase} on ${systemName}`,
     summary: drift
-      ? `**${fieldPath}** is drifting. Current mean: ${obs}, baseline: ${base}.${projection}`
-      : `**${fieldPath}** left its normal range. Observed: ${obs}, baseline: ${base}.`,
+      ? `**${label}** is drifting (${observation}).${projection}`
+      : `**${label}** left its normal range (${observation}).`,
     evidence: {
       systemName,
       fieldPath,
@@ -147,6 +160,7 @@ export function buildAnomalyProblemDispatch({
 }) {
   const { message, problem, idempotencyKey, flapSummary } = context;
   const { systemId, environmentId, fieldPath } = problem.key;
+  const { label } = parseFieldPath(fieldPath);
   const { systemName } = problem.evidenceLatest;
   const drift = problem.key.anomalyKind === "drift";
   const noun = drift ? "Trend drift" : "Anomaly";
@@ -160,10 +174,10 @@ export function buildAnomalyProblemDispatch({
           ? `${noun} still active: ${systemName}`
           : `${noun} detected: ${systemName}`;
   const body = recovered
-    ? `**${fieldPath}** is back to normal.` + (flapSummary ? ` It ${flapSummary}.` : "")
+    ? `**${label}** is back to normal.` + (flapSummary ? ` It ${flapSummary}.` : "")
     : message === "flapping"
-      ? `**${fieldPath}** became anomalous again shortly after recovering. You will hear once it stayed normal.`
-      : (problem.summary ?? `**${fieldPath}** is anomalous.`);
+      ? `**${label}** became anomalous again shortly after recovering. You will hear once it stayed normal.`
+      : (problem.summary ?? `**${label}** is anomalous.`);
   const systemUrl = resolveRoute(catalogRoutes.routes.systemDetail, { systemId });
   return {
     alertTypeId: anomalyAlertType.alertTypeId,

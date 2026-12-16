@@ -16,4 +16,14 @@ describe("secretsRoutes", () => {
       label: "Secret",
     });
   });
+
+  it("mounts the storage backend setup page below the list", () => {
+    expect(resolveRoute(secretsRoutes.routes.backendSetup)).toBe(
+      "/settings/secrets/backend/setup",
+    );
+    expect(secretsRoutes.routes.backendSetup.ia).toEqual({
+      parentRoute: "secrets.home",
+      label: "Storage backend",
+    });
+  });
 });

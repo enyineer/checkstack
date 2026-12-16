@@ -1,4 +1,4 @@
-import type { Logger } from "@checkstack/backend-api";
+import { parseRetryAfter, type Logger } from "@checkstack/backend-api";
 import { extractErrorMessage } from "@checkstack/common";
 
 /**
@@ -10,7 +10,16 @@ import { extractErrorMessage } from "@checkstack/common";
  */
 export type PostJsonResult =
   | { ok: true; response: Response }
-  | { ok: false; error: string };
+  | {
+      ok: false;
+      error: string;
+      /**
+       * Set on HTTP 429 only: how long to wait before retrying, read from the
+       * vendor's hint (`Retry-After`, Discord `retry_after`, ...) with a 60s
+       * default. Forward it as `NotificationDeliveryResult.retryAfterMs`.
+       */
+      retryAfterMs?: number;
+    };
 
 export interface PostJsonOptions {
   /** Absolute URL to POST to. */
@@ -90,6 +99,15 @@ export async function postJson(
       return {
         ok: false,
         error: `Failed to send ${serviceName} message: ${response.status}`,
+        ...(response.status === 429
+          ? {
+              retryAfterMs: parseRetryAfter({
+                headers: response.headers,
+                body: errorText,
+                nowMs: Date.now(),
+              }),
+            }
+          : {}),
       };
     }
 

@@ -751,6 +751,7 @@
     "listProblems": {
       "input": {
         "properties": {
+          "changedSince": {},
           "environmentId": {
             "anyOf": [
               {
@@ -808,6 +809,9 @@
             },
             "maxItems": 500,
             "type": "array"
+          },
+          "withoutSystem": {
+            "type": "boolean"
           }
         },
         "type": "object"
@@ -953,6 +957,76 @@
         "required": [
           "problems",
           "total"
+        ],
+        "type": "object"
+      }
+    },
+    "listRecurringProblems": {
+      "input": {
+        "properties": {
+          "days": {
+            "maximum": 30,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "minOpens": {
+            "maximum": 1000,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "systemIds": {
+            "items": {
+              "maxLength": 255,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 500,
+            "type": "array"
+          }
+        },
+        "required": [
+          "days",
+          "minOpens"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "href": {
+                  "type": "string"
+                },
+                "key": {
+                  "type": "string"
+                },
+                "lastOpenedAt": {
+                  "type": "string"
+                },
+                "opens": {
+                  "maximum": 9007199254740991,
+                  "minimum": -9007199254740991,
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "key",
+                "title",
+                "opens",
+                "lastOpenedAt",
+                "href"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
         ],
         "type": "object"
       }

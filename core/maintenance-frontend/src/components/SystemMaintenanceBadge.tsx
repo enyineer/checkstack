@@ -11,7 +11,7 @@ import {
 import { MaintenanceApi } from "../api";
 import { type MaintenanceWithSystems } from "@checkstack/maintenance-common";
 import { StatusBadge } from "@checkstack/ui";
-import { useSystemBadgeDataOptional } from "@checkstack/dashboard-frontend";
+import { useSystemMaintenanceBadgeDataOptional } from "./SystemMaintenanceBadgeData";
 
 type Props = SlotContext<typeof SystemStateBadgesSlot>;
 
@@ -26,7 +26,7 @@ function hasActiveMaintenance(maintenances: MaintenanceWithSystems[]): boolean {
  * Displays a maintenance badge for a system when it has an active maintenance.
  * Shows nothing if no active maintenance.
  *
- * When rendered within SystemBadgeDataProvider, uses bulk-fetched data.
+ * When rendered within SystemMaintenanceBadgeDataProvider, uses bulk-fetched data.
  * Otherwise, falls back to individual fetch.
  *
  * Realtime updates arrive via the SignalAutoInvalidator (auto-invalidates
@@ -34,11 +34,11 @@ function hasActiveMaintenance(maintenances: MaintenanceWithSystems[]): boolean {
  */
 export const SystemMaintenanceBadge: React.FC<Props> = ({ system }) => {
   const maintenanceClient = usePluginClient(MaintenanceApi);
-  const badgeData = useSystemBadgeDataOptional();
+  const badgeData = useSystemMaintenanceBadgeDataOptional();
 
-  const providerData = badgeData?.getSystemBadgeData(system?.id ?? "");
-  const providerHasActive = providerData
-    ? hasActiveMaintenance(providerData.maintenances)
+  const providerMaintenances = badgeData?.getMaintenances(system?.id ?? "");
+  const providerHasActive = providerMaintenances
+    ? hasActiveMaintenance(providerMaintenances)
     : false;
 
   const read = maintenanceClient.getMaintenancesForSystem.useGatedQuery(

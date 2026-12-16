@@ -15,13 +15,7 @@
       "path": "../catalog-common"
     },
     {
-      "path": "../catalog-frontend"
-    },
-    {
       "path": "../common"
-    },
-    {
-      "path": "../dashboard-frontend"
     },
     {
       "path": "../dashboards-common"

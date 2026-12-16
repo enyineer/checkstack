@@ -1,4 +1,4 @@
-import type { DashboardSnapshotReader } from "@checkstack/dashboards-backend";
+import type { DashboardSnapshotReader } from "@checkstack/dashboards-backend-api";
 import { pickGrain } from "@checkstack/common";
 import {
   MAX_GROUP_BY_VALUES,

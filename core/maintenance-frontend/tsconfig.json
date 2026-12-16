@@ -14,9 +14,6 @@
       "path": "../common"
     },
     {
-      "path": "../dashboard-frontend"
-    },
-    {
       "path": "../frontend-api"
     },
     {

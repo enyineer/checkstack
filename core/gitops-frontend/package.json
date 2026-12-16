@@ -20,7 +20,6 @@
     "@checkstack/frontend-api": "workspace:*",
     "@checkstack/gitops-common": "workspace:*",
     "@checkstack/problems-common": "workspace:*",
-    "@checkstack/problems-frontend": "workspace:*",
     "@checkstack/tips-frontend": "workspace:*",
     "@checkstack/ui": "workspace:*",
     "lucide-react": "^1.17.0",

@@ -100,3 +100,62 @@ export function formatUndeclaredImports({
     })
     .join("\n");
 }
+
+/** True when `packageName` appears in `haystack` as a whole name (not a prefix of a longer one). */
+function mentions({ haystack, packageName }: { haystack: string; packageName: string }): boolean {
+  const escaped = packageName.replaceAll(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`);
+  return new RegExp(String.raw`${escaped}(?![\w-])`).test(haystack);
+}
+
+export interface UnusedWorkspaceDependency {
+  packageName: string;
+  section: "dependencies" | "devDependencies";
+}
+
+/**
+ * Workspace (`@checkstack/*`) dependencies a package declares but never uses.
+ * An unused one is a phantom edge: it widens the typecheck reference graph,
+ * hides the real dependency direction, and (for a frontend or platform
+ * package) can pull a more specific package into the wrong layer.
+ *
+ * A dependency counts as used when a source file imports it, or when it is
+ * named by a non-source reference: a package.json script, a tsconfig, or a
+ * tool config file. A package that ships a CLI `bin` is a toolchain dependency
+ * and is exempt, as is a devDependency that mirrors a peerDependency. `referenceText` is the concatenated text of those.
+ */
+export function findUnusedWorkspaceDependencies({
+  manifest,
+  files,
+  referenceText,
+  cliProviders = new Set<string>(),
+}: {
+  manifest: PackageManifest & { scripts?: Record<string, string> };
+  files: SourceFile[];
+  referenceText: string;
+  /** Workspace packages that ship a `bin`: toolchain packages linked into `.bin`, never imported. */
+  cliProviders?: ReadonlySet<string>;
+}): UnusedWorkspaceDependency[] {
+  const imported = new Set<string>();
+  for (const file of files) {
+    for (const specifier of importSpecifiersOf({ source: file.source })) {
+      const packageName = packageNameOf({ specifier });
+      if (packageName !== undefined) imported.add(packageName);
+    }
+  }
+  const scripts = Object.values(manifest.scripts ?? {}).join("\n");
+  const haystack = `${scripts}\n${referenceText}`;
+  const unused: UnusedWorkspaceDependency[] = [];
+  for (const section of ["dependencies", "devDependencies"] as const) {
+    for (const packageName of Object.keys(manifest[section] ?? {})) {
+      if (!packageName.startsWith("@checkstack/")) continue;
+      if (imported.has(packageName)) continue;
+      if (mentions({ haystack, packageName })) continue;
+      if (cliProviders.has(packageName)) continue;
+      // A devDependency mirroring a peerDependency is how the package gets
+      // its own copy of the peer for local development and tests.
+      if (section === "devDependencies" && manifest.peerDependencies?.[packageName] !== undefined) continue;
+      unused.push({ packageName, section });
+    }
+  }
+  return unused;
+}

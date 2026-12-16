@@ -1,4 +1,4 @@
-import type { DashboardSnapshotReader } from "@checkstack/dashboards-backend";
+import type { DashboardSnapshotReader } from "@checkstack/dashboards-backend-api";
 import {
   SloApi,
   buildSloSeriesFrame,

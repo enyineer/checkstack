@@ -48,7 +48,7 @@ export function createRouter({
     // OBJECTIVES
     // =========================================================================
 
-    listObjectives: os.listObjectives.handler(async ({ context }) => {
+    listObjectives: os.listObjectives.handler(async ({ input, context }) => {
       const { objectives } = await cache.wrapList(async () => {
         const objectives = await service.listObjectives();
         const results = await Promise.all(
@@ -61,11 +61,15 @@ export function createRouter({
       });
       // The cached list is caller-independent; narrow it per caller AFTER the
       // cache so team-private SLOs / systems never reach unauthorized callers.
+      // The `systemIds` filter is a set lookup over the cached rows.
+      const wanted = input?.systemIds ? new Set(input.systemIds) : undefined;
       return {
         objectives: await filterSloRowsForCaller({
           user: context.user,
           auth: context.auth,
-          rows: objectives,
+          rows: wanted
+            ? objectives.filter((row) => wanted.has(row.objective.systemId))
+            : objectives,
           getSystemId: (row) => row.objective.systemId,
           getObjectiveId: (row) => row.objective.id,
         }),

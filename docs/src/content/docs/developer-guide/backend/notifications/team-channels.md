@@ -80,6 +80,18 @@ Every URL in an address passes the outbound egress guard before it is stored, so
 
 All team channel procedures are `access: []` and authorized in the handler. Writes go through the pure `canManageTeamChannels`: a manager of the team, a holder of `notification.notification.manage` or a service caller. The two reads `listTeamChannels` and `listTeamFollows` go through `canViewTeamChannels`, which also lets the team's other members in (read-only); `getTeamChannelAccess` returns both verdicts (`canManage`, `canView`) for the UI. Anyone else gets `FORBIDDEN`, an unknown team `NOT_FOUND`. The decisions are pinned per principal kind in `team-channel-access.test.ts` and documented with an `accessNote` on every procedure.
 
+## The setup pages
+
+The team page lists a team's channels (`TeamChannelsSection`, mounted by the `TeamDetailSectionsSlot` extension `team.channels`); adding and editing happen on full pages built on the connector setup kit (`ConnectorSetupLayout`, `useConnectorSetup`, see [Editor pages](/checkstack/developer-guide/frontend/editor-pages/)). Both routes live in `notificationRoutes` below the team's route `auth.teams`, and their gate is "manages any team, or holds the notification admin rule". The page then asks `getTeamChannelAccess` for the exact team, because the handlers, not the route, decide who may change which team.
+
+```ts
+// notification-common/src/routes.ts
+teamChannelNew: { path: "/teams/:teamId/channels/new", ia: { parentRoute: { id: "auth.teams" }, label: "Add team channel" } },
+teamChannelEdit: { path: "/teams/:teamId/channels/:channelId", ia: { parentRoute: { id: "auth.teams" }, label: "Edit team channel" } },
+```
+
+The flow follows the real procedures. Adding calls `createTeamChannel` (it stores the channel and sends the first code in one step), then `confirmTeamChannel`, then `updateTeamChannel` for the delivery schedule, since create takes none. Editing calls `updateTeamChannel` with only what changed, and the `code` it returns when the address changed. The pure rules (which step is active, the save bar's label, which sections are locked, what blocks the primary action, the resend cooldown) live in `teamChannelSetup.logic.ts` and are unit tested. `listTeamChannelStrategies` returns only the types that are turned on, so the type picker never shows a disabled card. There is no test-send procedure for a team channel: the verification code is the test.
+
 ## What a team receives
 
 A team is a read principal of its own (`{ kind: "team", teamId }`), never "the union of its members". A notification resource access resolver answers for teams keyed by `principalKey` (`team:<teamId>`):

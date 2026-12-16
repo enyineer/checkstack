@@ -16,6 +16,13 @@ describe("parseCliArgs", () => {
     expect(parseCliArgs({ argv: ["w", "--packages"] }).layout).toBe("packages");
   });
 
+  it("--with-backend-api adds the contract package and implies the three-package layout", () => {
+    const args = parseCliArgs({ argv: ["w", "--with-backend-api"] });
+    expect(args.withBackendApi).toBe(true);
+    expect(args.layout).toBe("packages");
+    expect(parseCliArgs({ argv: ["w"] }).withBackendApi).toBe(false);
+  });
+
   it("captures the positional target dir", () => {
     expect(parseCliArgs({ argv: ["my-widget"] }).targetDir).toBe("my-widget");
   });

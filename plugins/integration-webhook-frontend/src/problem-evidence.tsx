@@ -2,14 +2,14 @@ import { Link } from "react-router";
 import { resolveRoute } from "@checkstack/common";
 import { automationRoutes } from "@checkstack/automation-common";
 import { defineProblemEvidenceRenderer } from "@checkstack/problems-common";
-import { EvidenceFacts } from "@checkstack/problems-frontend";
+import { FactList } from "@checkstack/ui";
 import { webhookDeliveryProblem } from "@checkstack/integration-webhook-common";
 
 /** "Webhook deliveries failing" evidence: the endpoint, the streak and the last error. */
 export const webhookDeliveryEvidence = defineProblemEvidenceRenderer(
   webhookDeliveryProblem,
   ({ evidence }) => (
-    <EvidenceFacts
+    <FactList
       facts={[
         { label: "Endpoint", value: evidence.endpoint },
         { label: "Failed in a row", value: String(evidence.consecutiveFailures) },

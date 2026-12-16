@@ -5,6 +5,7 @@
     ".": {
       "default": "const",
       "webexConfigSchemaV1": "const",
+      "webexStrategy": "const",
       "webexUserConfigSchema": "const"
     },
     "./plugin-metadata": {

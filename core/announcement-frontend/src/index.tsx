@@ -2,7 +2,8 @@ import React from "react";
 import {
   createFrontendPlugin,
   extensionScope,
-  HomeTopSlot,
+  HomeSectionSlot,
+  type HomeSectionContext,
 } from "@checkstack/frontend-api";
 import {
   announcementContract,
@@ -20,9 +21,12 @@ import { StatusAnnouncementsWidget } from "./components/StatusAnnouncementsWidge
 
 const ext = extensionScope(pluginMetadata);
 
-/** Home: dashboard-only announcements (the banner above shows the rest). */
-const HomeAnnouncements: React.FC = () => (
-  <DashboardAnnouncements skipShownAsBanner />
+/**
+ * Home's lower-band "Announcements": dashboard-only announcements (the banner
+ * above shows the rest). One line while Home is red.
+ */
+const HomeAnnouncements: React.FC<HomeSectionContext> = ({ collapsed, expand }) => (
+  <DashboardAnnouncements skipShownAsBanner collapsed={collapsed} onExpand={expand} />
 );
 
 export default createFrontendPlugin({
@@ -51,12 +55,19 @@ export default createFrontendPlugin({
     ],
   },
   extensions: [
-    // "Dashboard" announcements show as cards at the top of Home, above what
-    // needs attention (Home no longer has a built-in dashboard). The same
-    // cards stay available as a widget for any dashboard.
-    ext.slot(HomeTopSlot, {
+    // "Dashboard" announcements show as cards in Home's lower band (the
+    // "both" ones already show in the banner on every page). They fold to one
+    // line while Home is red. The same cards stay available as a widget for
+    // any dashboard.
+    ext.slot(HomeSectionSlot, {
       id: "home.cards",
       reads: [announcementContract.getActiveAnnouncements],
+      metadata: {
+        id: "announcements",
+        order: 500,
+        band: "lower",
+        title: "Announcements",
+      },
       component: HomeAnnouncements,
     }),
     ext.dashboardWidget({

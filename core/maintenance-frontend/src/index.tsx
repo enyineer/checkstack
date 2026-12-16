@@ -8,11 +8,16 @@ import {
   maintenanceResourceTypes,
   MaintenanceDetailsSlot,
 } from "@checkstack/maintenance-common";
-import { CatalogApi, SystemStateBadgesSlot } from "@checkstack/catalog-common";
+import {
+  CatalogApi,
+  CatalogBrowseDataBoundarySlot,
+  SystemStateBadgesSlot,
+} from "@checkstack/catalog-common";
 import { maintenanceSystemHubExtensions } from "./system-hub";
 import { MaintenanceMentionRegistrar } from "./components/MaintenanceMentionRegistrar";
 import { maintenanceMention } from "./utils/mentions";
 import { SystemMaintenanceBadge } from "./components/SystemMaintenanceBadge";
+import { CatalogBrowseMaintenanceBadgeDataFiller } from "./components/CatalogBrowseMaintenanceBadgeDataFiller";
 import { MaintenanceAccessMeta } from "./components/MaintenanceAccessMeta";
 import { maintenanceTourContribution } from "@checkstack/maintenance-common";
 
@@ -102,9 +107,17 @@ export default createFrontendPlugin({
     }),
     ext.slot(SystemStateBadgesSlot, {
       id: "system-maintenance-badge",
-      // Inside a bulk SystemBadgeDataProvider the badge reads nothing itself.
+      // Inside the bulk maintenance provider the badge reads nothing itself.
       optionalReads: [maintenanceContract.getMaintenancesForSystem],
       component: SystemMaintenanceBadge,
+    }),
+    // Eager so the bulk provider is in place before the first row renders.
+    ext.slot(CatalogBrowseDataBoundarySlot, {
+      id: "catalog.browse-maintenance-badge-data",
+      component: CatalogBrowseMaintenanceBadgeDataFiller,
+      // Wraps the browse tree, so it renders for everyone; the bulk read is
+      // gated on its own and a caller who cannot read maintenance gets no badge.
+      optionalReads: [maintenanceContract.getBulkMaintenancesForSystems],
     }),
     // System hub: Maintenance section of the Incidents tab and the
     // "Open maintenance" / "Schedule maintenance" actions.

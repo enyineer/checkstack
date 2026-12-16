@@ -6,6 +6,7 @@ import {
 import {
   createFrontendPlugin,
   extensionScope,
+  HomeAttentionInsertSlot,
   IaBadgeSlot,
 } from "@checkstack/frontend-api";
 import { IaNodes } from "@checkstack/common";
@@ -16,16 +17,21 @@ import {
   incidentResourceTypes,
   IncidentDetailsSlot,
 } from "@checkstack/incident-common";
-import { SystemStateBadgesSlot } from "@checkstack/catalog-common";
+import {
+  CatalogBrowseDataBoundarySlot,
+  SystemStateBadgesSlot,
+} from "@checkstack/catalog-common";
 import { incidentSystemHubExtensions } from "./system-hub";
 import { incidentsIndexGate } from "./gates";
 import { IncidentMentionRegistrar } from "./components/IncidentMentionRegistrar";
 import { incidentMention } from "./utils/mentions";
 import { SystemIncidentBadge } from "./components/SystemIncidentBadge";
+import { CatalogBrowseIncidentBadgeDataFiller } from "./components/CatalogBrowseIncidentBadgeDataFiller";
 import { IncidentAccessMeta } from "./components/IncidentAccessMeta";
 import { IncidentsNavBadge } from "./components/IncidentsNavBadge";
 import { ProblemActionsSlot } from "@checkstack/problems-common";
 import { incidentTourContribution } from "@checkstack/incident-common";
+import { HomeActiveIncidentsLine } from "./home/HomeActiveIncidentsLine";
 
 const ext = extensionScope(pluginMetadata);
 
@@ -86,6 +92,16 @@ export default createFrontendPlugin({
   ],
   tour: { contribution: incidentTourContribution },
   extensions: [
+    // Home: one compact line per active incident, between the verdict and
+    // "Needs attention". Also reports Home as red while an incident is active.
+    ext.slot(HomeAttentionInsertSlot, {
+      id: "home-active-incidents",
+      reads: [incidentContract.listIncidents],
+      // The last-update time of each line; without it a line measures from
+      // the incident's creation.
+      optionalReads: [incidentContract.getBulkIncidentUpdates],
+      component: HomeActiveIncidentsLine,
+    }),
     // Open-incident count on the Incidents sidebar entry.
     ext.slot(IaBadgeSlot, {
       id: "nav-badge.open",
@@ -129,9 +145,17 @@ export default createFrontendPlugin({
     }),
     ext.slot(SystemStateBadgesSlot, {
       id: "system-incident-badge",
-      // Inside a bulk SystemBadgeDataProvider the badge reads nothing itself.
+      // Inside the bulk incident provider the badge reads nothing itself.
       optionalReads: [incidentContract.getIncidentsForSystem],
       component: SystemIncidentBadge,
+    }),
+    // Eager so the bulk provider is in place before the first row renders.
+    ext.slot(CatalogBrowseDataBoundarySlot, {
+      id: "catalog.browse-incident-badge-data",
+      component: CatalogBrowseIncidentBadgeDataFiller,
+      // Wraps the browse tree, so it renders for everyone; the bulk read is
+      // gated on its own and a caller who cannot read incidents gets no badge.
+      optionalReads: [incidentContract.getBulkIncidentsForSystems],
     }),
     // System hub: Incidents tab, open-incidents Overview card and the
     // "Open INC-n" / "Declare incident" actions.

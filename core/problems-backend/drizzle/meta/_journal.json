@@ -15,6 +15,13 @@
       "when": 1796985812983,
       "tag": "0001_flippant_beyonder",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797441929885,
+      "tag": "0002_previous_phalanx",
+      "breakpoints": true
     }
   ]
 }

@@ -24,7 +24,7 @@ import {
   buildThreadHeaders,
   generateMessageId,
 } from "./message";
-import { extractErrorMessage } from "@checkstack/common";
+import { extractErrorMessage, defineForm, field } from "@checkstack/common";
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // SMTP Configuration Schema
@@ -34,35 +34,84 @@ import { extractErrorMessage } from "@checkstack/common";
  * SMTP configuration schema with versioning support.
  * Uses configString with x-secret for sensitive fields.
  */
-const smtpConfigSchemaV1 = z.object({
-  host: configString({}).max(253).optional().describe("SMTP server hostname"),
-  port: configNumber({})
-    .int()
-    .min(1)
-    .max(65_535)
-    .default(587)
-    .describe("SMTP server port"),
-  secure: configBoolean({}).default(false).describe("Use TLS/SSL (port 465)"),
-  username: secret()
-    .max(512)
-    .describe("SMTP username")
-    .optional(),
-  password: secret()
-    .max(4096)
-    .describe("SMTP password")
-    .optional(),
-  fromAddress: configString({})
-    .email()
-    .max(320)
-    .optional()
-    .describe("Sender email address"),
-  fromName: configString({}).max(256).optional().describe("Sender display name"),
-});
+const smtpConfigSchemaV1 = defineForm(
+  z.object({
+    host: field.ui(configString({}).max(253).optional(), {
+      label: "Server host",
+      description: "SMTP server hostname",
+      placeholder: "smtp.example.com",
+      section: "connection",
+    }),
+    port: field.ui(configNumber({}).int().min(1).max(65_535).default(587), {
+      label: "Port",
+      description: "SMTP server port. Usually 587 (STARTTLS) or 465 (TLS).",
+      section: "connection",
+    }),
+    secure: field.ui(configBoolean({}).default(false), {
+      label: "Use TLS from the start",
+      description: "Use TLS/SSL (port 465)",
+      help: {
+        summary: "Turn on for port 465. Leave off for port 587, which upgrades to TLS after connecting.",
+      },
+      section: "connection",
+    }),
+    username: field.ui(secret().max(512).optional(), {
+      label: "Username",
+      description: "SMTP username",
+      help: { summary: "Leave empty when your server accepts mail without signing in." },
+      section: "auth",
+    }),
+    password: field.ui(secret().max(4096).optional(), {
+      label: "Password",
+      description: "SMTP password",
+      section: "auth",
+    }),
+    fromAddress: field.ui(configString({}).email().max(320).optional(), {
+      label: "From address",
+      description: "Sender email address",
+      placeholder: "checkstack@example.com",
+      section: "sender",
+    }),
+    fromName: field.ui(configString({}).max(256).optional(), {
+      label: "From name",
+      description: "Sender display name",
+      placeholder: "Checkstack",
+      section: "sender",
+    }),
+  }),
+  {
+    sections: [
+      { id: "connection", title: "Connection", description: "The mail server Checkstack sends through." },
+      {
+        id: "auth",
+        title: "Authentication",
+        description: "The account Checkstack signs in with, if your server requires one.",
+      },
+      { id: "sender", title: "Sender", description: "How the sender shows up in your users' inboxes." },
+    ],
+  },
+).schema;
 
 /** A team's shared mailbox or mailing list. */
-const smtpTeamAddressSchema = z.object({
-  email: z.string().email().max(320).describe("The team's shared mailbox or mailing list"),
-});
+const smtpTeamAddressSchema = defineForm(
+  z.object({
+    email: field.ui(z.string().email().max(320), {
+      label: "Email address",
+      description: "The team's shared mailbox or mailing list",
+      placeholder: "team@example.com",
+      section: "mailbox",
+    }),
+  }),
+  {
+    sections: [
+      {
+        id: "mailbox",
+        title: "Team mailbox",
+        description: "Where the team's alerts are emailed.",
+      },
+    ],
+  },
+).schema;
 type SmtpTeamAddress = z.infer<typeof smtpTeamAddressSchema>;
 
 type SmtpConfig = z.infer<typeof smtpConfigSchemaV1>;
@@ -75,25 +124,47 @@ type SmtpConfig = z.infer<typeof smtpConfigSchemaV1>;
  * Layout configuration for email styling.
  * Admins can customize branding via the settings UI.
  */
-const smtpLayoutConfigSchemaV1 = z.object({
-  logoUrl: configString({})
-    .url()
-    .max(2048)
-    .optional()
-    .describe("Logo URL (max 200px wide)"),
-  primaryColor: configString({ "x-color": true })
-    .max(64)
-    .describe("Button color (hex). Defaults to ink; links are always cobalt.")
-    .default(DEFAULT_PRIMARY_COLOR),
-  accentColor: configString({ "x-color": true })
-    .max(64)
-    .describe("Accent color for buttons (overrides the button color)")
-    .optional(),
-  footerText: configString({})
-    .max(1000)
-    .default("This is an automated notification.")
-    .describe("Footer text"),
-});
+const smtpLayoutConfigSchemaV1 = defineForm(
+  z.object({
+    logoUrl: field.ui(configString({}).url().max(2048).optional(), {
+      label: "Logo URL",
+      description: "Logo URL (max 200px wide)",
+      placeholder: "https://example.com/logo.png",
+      section: "branding",
+    }),
+    primaryColor: field.ui(
+      configString({ "x-color": true }).max(64).default(DEFAULT_PRIMARY_COLOR),
+      {
+        label: "Button color",
+        description: "Button color (hex). Defaults to ink; links are always cobalt.",
+        section: "branding",
+      },
+    ),
+    accentColor: field.ui(configString({ "x-color": true }).max(64).optional(), {
+      label: "Accent color",
+      description: "Accent color for buttons (overrides the button color)",
+      section: "branding",
+      advanced: true,
+    }),
+    footerText: field.ui(
+      configString({}).max(1000).default("This is an automated notification."),
+      {
+        label: "Footer text",
+        description: "Footer text",
+        section: "branding",
+      },
+    ),
+  }),
+  {
+    sections: [
+      {
+        id: "branding",
+        title: "Email branding",
+        description: "How notification emails look.",
+      },
+    ],
+  },
+).schema;
 
 type SmtpLayoutConfig = z.infer<typeof smtpLayoutConfigSchemaV1>;
 

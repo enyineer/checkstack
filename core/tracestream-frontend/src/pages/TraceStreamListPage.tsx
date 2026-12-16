@@ -26,7 +26,8 @@ import {
   tracestreamRoutes,
 } from "@checkstack/tracestream-common";
 import { useNavigate } from "react-router";
-import { useStreamEnvironmentColumn } from "@checkstack/catalog-frontend";
+import { useStreamEnvironmentColumn } from "@checkstack/telemetry-frontend";
+import { CatalogApi } from "@checkstack/catalog-common";
 import { CreateStreamDialog } from "../components/CreateStreamDialog";
 
 /** Stable accessor for the Environment column (a fresh closure would re-memo it). */
@@ -61,9 +62,13 @@ export function TraceStreamListPage() {
   );
 
   const streams = readyData(streamsRead)?.streams ?? [];
+  // Environment names only (a label lookup): no ready list = no names.
+  const catalogClient = usePluginClient(CatalogApi);
+  const environments = readyData(catalogClient.listEnvironments.useGatedQuery({}));
   const environmentColumn = useStreamEnvironmentColumn<TraceStream>({
     streams,
     getEnvironmentId: getStreamEnvironmentId,
+    environments,
   });
   const summaryById = new Map<string, TraceStreamSummary>(
     (readyData(summaries)?.summaries ?? []).map((s) => [s.id, s]),

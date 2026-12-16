@@ -94,6 +94,48 @@ add it to `SHARED_SETTING_OWNERS` in `scripts/settings-ownership.test.ts`, and
 let each consumer depend on that plugin's `*-common`. See `ia-placement.md`
 rule 3a.
 
+## Domain frontends and backends are leaves
+
+A DOMAIN plugin's `*-frontend` must not depend on (package.json) or import
+(source) ANOTHER domain plugin's `*-frontend`, and a DOMAIN plugin's `*-backend`
+must not depend on or import ANOTHER domain plugin's `*-backend`. A domain
+package may use other domain plugins' `*-common` and `*-backend-api`, platform
+packages, and the foundation packages. What two domain packages share goes in the
+owner's contract:
+
+- Frontends: the owning plugin's `*-common` (a slot definition and its context
+  type, a pure helper, a hook over its contract), or the other plugin fills a
+  slot the first one renders.
+- Backends: the owning plugin's `*-backend-api` **contract package**
+  (`checkstack.type: "backend-api"`): extension points, hook definitions,
+  contributor / reader interfaces and constants. It is the backend equivalent
+  of `*-common`: `@checkstack/catalog-backend-api` (`systemHubExtensionPoint`,
+  `SystemHubContributor`, `catalogHooks`, `CATALOG_SYSTEM_ENTITY_KIND`),
+  `@checkstack/healthcheck-backend-api` (`healthCheckHooks`,
+  `HEALTH_ENTITY_KIND`, `classifyHealthChange`),
+  `@checkstack/dashboards-backend-api` (`dashboardBlockExtensionPoint`, the
+  snapshot reader interfaces). The owning backend implements the contract and
+  never re-exports it; contributors import the contract package.
+
+A contract package is implementation-free: it depends only on
+`@checkstack/backend-api`, `@checkstack/common`, its owner's `*-common` (and
+platform `*-common` packages for types it names) and `zod`, never on a
+`*-backend` or `*-frontend`. If a contract type needs an implementation type (a
+service class, a db schema), declare an interface in the contract package and let
+the owner implement it. The same rule applies to plugins outside the monorepo:
+`checkstack-scripts doctor` classifies by package suffix and scope, so a
+third-party backend depends on a core domain plugin's `*-backend-api`, never its
+`*-backend`.
+
+Enforced by `bun run check:dependency-direction` (package.json: domain backend ->
+domain backend, domain frontend -> domain frontend, contract -> any
+backend/frontend) and the ESLint rules
+`checkstack/no-cross-domain-frontend-imports` and
+`checkstack/no-cross-domain-backend-imports` (imports, flagged while editing,
+sharing one implementation in `scripts/eslint-rules/cross-domain-imports.mjs`).
+All read `DOMAIN_PLUGINS` / `PLATFORM_PLUGINS` from
+`core/scripts/src/doctor/dependency-direction.logic.ts`.
+
 ## Checks
 
 - After adding/removing any `@checkstack/*` dependency, run
@@ -103,9 +145,11 @@ rule 3a.
 - `bun run check:dependency-direction` fails when a platform package
   (`auth`, `automation`, `ai`, `integration`, `command`, `status-page`,
   `triage`, `satellite`, `notification`, `gitops`, `secrets`,
-  `script-packages`, `telemetry`, `usage-reporting`, `problems`, in any of `-common` / `-backend` / `-frontend`) depends on
-  a domain package. The lists live in
-  `scripts/check-dependency-direction.logic.ts`; there is no allowlist.
+  `script-packages`, `telemetry`, `usage-reporting`, `problems`, in any of `-common` / `-backend-api` / `-backend` / `-frontend`) depends on
+  a domain package, when a domain `*-backend` / `*-frontend` depends on another
+  domain `*-backend` / `*-frontend`, or when a `*-backend-api` contract package
+  depends on a `*-backend` / `*-frontend`. The lists live in
+  `core/scripts/src/doctor/dependency-direction.logic.ts`; there is no allowlist.
   Docs: `docs/src/content/docs/developer-guide/architecture/dependency-direction.md`.
 - A pruned back-edge / dependency cycle reported by the generator is a **smell**:
   it usually means a platform package is reaching into a domain package. Fix the

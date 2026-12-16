@@ -1,5 +1,7 @@
 import { describe, it, expect, mock } from "bun:test";
 import { call } from "@orpc/server";
+import { z } from "zod";
+import { Versioned } from "@checkstack/backend-api";
 import { createMockRpcContext } from "@checkstack/test-utils-backend";
 import type { GitOpsLockService } from "@checkstack/backend-api";
 import { healthCheckContract } from "@checkstack/healthcheck-common";
@@ -74,7 +76,13 @@ function buildRouter() {
     database: database as never,
     registry: {
       register: mock(),
-      getStrategy: mock(),
+      // Registered, so the createAndAssign case reaches past the id guard.
+      getStrategy: mock(() => ({
+        config: new Versioned({
+          version: 1,
+          schema: z.record(z.string(), z.unknown()),
+        }),
+      })),
       getStrategies: mock(() => []),
       getStrategiesWithMeta: mock(() => []),
     } as never,

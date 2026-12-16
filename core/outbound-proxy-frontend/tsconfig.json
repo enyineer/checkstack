@@ -5,9 +5,6 @@
   ],
   "references": [
     {
-      "path": "../common"
-    },
-    {
       "path": "../frontend-api"
     },
     {

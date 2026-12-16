@@ -7,10 +7,6 @@ import {
   extensionScope,
 } from "@checkstack/frontend-api";
 import {
-  AssignmentSettingsSectionSlot,
-  HealthCheckEditorSectionSlot,
-} from "@checkstack/healthcheck-frontend";
-import {
   SystemStateBadgesSlot,
   CatalogBrowseDataBoundarySlot,
   catalogSystemTarget,
@@ -19,7 +15,11 @@ import {
   FollowDetailsSlot,
   followDetails,
 } from "@checkstack/notification-frontend";
-import { HealthCheckApi } from "@checkstack/healthcheck-common";
+import {
+  AssignmentSettingsSectionSlot,
+  HealthCheckApi,
+  HealthCheckEditorSectionSlot,
+} from "@checkstack/healthcheck-common";
 import {
   AnomalyApi,
   pluginMetadata,

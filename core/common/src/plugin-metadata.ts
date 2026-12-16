@@ -84,13 +84,16 @@ export function definePluginMetadata<T extends PluginMetadata>(metadata: T): T {
 
 /**
  * What a package is: `backend`, `frontend` or `common` (the three-package
- * form, one package per part) or `plugin` (one package that carries all three
- * parts as `./common`, `./backend` and `./frontend` entry points).
+ * form, one package per part), `backend-api` (the plugin's backend contract:
+ * extension points, hooks and interfaces other plugins' backends import
+ * instead of this plugin's `backend`) or `plugin` (one package that carries all
+ * three parts as `./common`, `./backend` and `./frontend` entry points).
  */
 export const pluginPackageTypeSchema = z.enum([
   "backend",
   "frontend",
   "common",
+  "backend-api",
   "plugin",
 ]);
 export type PluginPackageType = z.infer<typeof pluginPackageTypeSchema>;

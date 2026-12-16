@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import type { RpcClient } from "@checkstack/backend-api";
-import type { TriageCreatorIssueReader } from "@checkstack/triage-backend";
+import type { TriageCreatorIssueReader } from "@checkstack/triage-common";
 import { healthStatusSnapshotReader } from "./dashboard-snapshot-readers";
 import { stubRpcClient } from "@checkstack/test-utils-backend";
 

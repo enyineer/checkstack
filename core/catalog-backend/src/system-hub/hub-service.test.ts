@@ -2,7 +2,7 @@ import { describe, expect, it } from "bun:test";
 import { defineAccessRule } from "@checkstack/common";
 import type { CatalogAccessAuth } from "@checkstack/catalog-common";
 import { createSystemHubService, type SystemHubPlatformClients } from "./hub-service";
-import type { SystemHubContributor } from "./extension-point";
+import type { SystemHubContributor } from "@checkstack/catalog-backend-api";
 import { createTriageStatusSource } from "./platform-sources";
 import type { RegisteredSystemHubContributor } from "./registry";
 

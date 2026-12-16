@@ -28,6 +28,17 @@ export const notificationRoutes = mergeRoutes(
         },
         legacy: ["/notification"],
       },
+      // A team's channel setup pages. Their breadcrumb runs through the Teams
+      // section of Teams and access (route id `auth.teams`, named by id so
+      // this package needs no dependency on auth-common).
+      teamChannelNew: {
+        path: "/teams/:teamId/channels/new",
+        ia: { parentRoute: { id: "auth.teams" }, label: "Add team channel" },
+      },
+      teamChannelEdit: {
+        path: "/teams/:teamId/channels/:channelId",
+        ia: { parentRoute: { id: "auth.teams" }, label: "Edit team channel" },
+      },
     },
     { mount: "/notifications" },
   ),

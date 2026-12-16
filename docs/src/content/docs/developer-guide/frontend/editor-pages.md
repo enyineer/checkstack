@@ -88,6 +88,74 @@ export function FooEditorPage() {
 }
 ```
 
+## Connector setup pages
+
+Notification channels, sign-in methods, secrets backends and team channels share one shape: pick a type, fill in the type's settings, test the connection, switch it on. `@checkstack/ui` ships that flow as pieces on top of the kit, so each setup page is the same page with different data.
+
+| Piece | What it does |
+| --- | --- |
+| `splitSchemaSections({ schema })` | Cuts a type's config schema into its declared `x-sections` (from `defineForm`), in order. A schema without sections is one "Settings" section; fields without a known section lead in a "Settings" section; hidden-only and empty sections are dropped. `x-advanced` fields stay in their section's "More options". |
+| `mergeSectionValue({ previous, next, keys })` | Takes one section form's change into the whole config, so two section forms never overwrite each other. |
+| `useSchemaFormSections` / `SchemaFormSections` | The section defs and save-blocking issues of a schema (each issue carries the section that holds the field), and one `EditorSection` with a `DynamicForm` per section. |
+| `ConnectorTypePicker` | The "choose a type" radiogroup of cards (icon, name, description, optional badge). With `fixed`, a compact read-only row; `onChange` adds a "Change" button. |
+| `ConnectionTestPanel` | The Test section body: idle hint, running, success, or failure with collapsible details. `resetKey` clears the result when the draft changes. |
+| `useConnectorSetup` / `ConnectorSetupLayout` | The standard page: Type (create only), the schema's sections, your own, Test, Status (an enable switch). |
+
+```tsx
+import {
+  ConnectorSetupLayout,
+  applySchemaDefaults,
+  useConnectorSetup,
+} from "@checkstack/ui";
+
+export function ChannelSetupPage() {
+  const [typeId, setTypeId] = useState<string>();
+  const [value, setValue] = useState<Record<string, unknown>>({});
+  const [enabled, setEnabled] = useState(true);
+  const schema = types.find((type) => type.id === typeId)?.configSchema;
+
+  const setup = useConnectorSetup({
+    prefix: "ch",
+    mode: "create",
+    schema,
+    value,
+    idPrefix: "ch-field",
+    typeId,
+    hasTest: true,
+    hasStatus: true,
+  });
+
+  return (
+    <ConnectorSetupLayout
+      title="Add notification channel"
+      setup={setup}
+      type={{
+        options: types.map((type) => ({ id: type.id, label: type.label, icon: type.icon })),
+        value: typeId,
+        onSelect: (next) => {
+          setTypeId(next);
+          setValue(applySchemaDefaults({ schema: configSchemaOf(next), value: {} }).value);
+        },
+      }}
+      form={{ schema: schema!, value, onChange: setValue, idPrefix: "ch-field" }}
+      test={{
+        onTest: () => client.testChannel.mutate({ type: typeId!, config: value }),
+        resetKey: JSON.stringify(value),
+        disabled: setup.issues.length > 0,
+        disabledReason: "Fix the settings above before testing.",
+      }}
+      status={{ enabled, onEnabledChange: setEnabled }}
+      saveBar={{ dirty: true, saving: false, createLabel: "Add channel", onSave: save }}
+    />
+  );
+}
+```
+
+The layout is optional sugar. A page that needs extra sections lists them in `useConnectorSetup({ extraSections })` and renders them as `children` of the layout (they land after the schema's sections and before Test). A section that must come first (for example "Before you start" with setup steps) goes in `leadSections` and renders as the layout's `lead` prop, right after Type. A page with a different order composes `useConnectorSetup`, `EditorBody`, `SchemaFormSections` and the other pieces itself. Section ids `type`, `test` and `status` are reserved for the standard sections.
+
+> [!NOTE]
+> Field ids are `<idPrefix>-<key>`; pass the same `idPrefix` to `useConnectorSetup` and the form so a save-bar issue jumps to the right input, including nested fields (`resolveSchemaAnchor`).
+
 ## Rules
 
 - Save is never disabled for a blocker. Pressing it jumps to the first blocker, so the user learns what to fix.

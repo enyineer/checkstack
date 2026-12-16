@@ -202,6 +202,41 @@ const defaultRconClient: RconClient = {
   },
 };
 
+/**
+ * `rcon-srcds` has no per-command timeout, so a silent server would stall
+ * `exec` until the executor's hard timeout. Reject after `timeoutMs` (the
+ * strategy's `timeout` config) and close the socket. A timeout is a transport
+ * failure (healthcheck-collectors rule).
+ */
+export async function withCommandTimeout<T>({
+  promise,
+  timeoutMs,
+  onTimeout,
+}: {
+  promise: Promise<T>;
+  timeoutMs: number;
+  onTimeout: () => void;
+}): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      try {
+        onTimeout();
+      } catch {
+        // socket already closed
+      }
+      reject(new Error(`RCON command timed out after ${timeoutMs}ms`));
+    }, timeoutMs);
+  });
+  // The command promise may reject later (socket closed); don't leave it unhandled.
+  promise.catch(() => {});
+  try {
+    return await Promise.race([promise, timeout]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 // ============================================================================
 // STRATEGY
 // ============================================================================
@@ -310,7 +345,11 @@ export class RconHealthCheckStrategy extends HealthCheckStrategyBase<
       client: {
         exec: async (command: string) => {
           const cmdStart = performance.now();
-          const response = await connection.command(command);
+          const response = await withCommandTimeout({
+            promise: connection.command(command),
+            timeoutMs: validatedConfig.timeout,
+            onTimeout: () => connection.disconnect(),
+          });
           // Same timings reference returned below; last command wins.
           timings.processingMs = Math.max(
             0,

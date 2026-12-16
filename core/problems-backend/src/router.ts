@@ -18,6 +18,9 @@ export function createProblemsRouter({
     listProblems: os.listProblems.handler(async ({ input, context }) =>
       service.listProblems({ user: context.user, auth: context.auth, input }),
     ),
+    listRecurringProblems: os.listRecurringProblems.handler(async ({ input, context }) =>
+      service.listRecurringProblems({ user: context.user, auth: context.auth, input }),
+    ),
     getProblem: os.getProblem.handler(async ({ input, context }) =>
       service.getProblem({ user: context.user, auth: context.auth, id: input.id }),
     ),

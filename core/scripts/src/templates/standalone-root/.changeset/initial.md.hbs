@@ -3,6 +3,9 @@
 "{{scoped pluginBaseName}}": patch
 {{else}}
 "{{scoped pluginBaseName}}-common": patch
+{{#if hasBackendApi}}
+"{{scoped pluginBaseName}}-backend-api": patch
+{{/if}}
 "{{scoped pluginBaseName}}-backend": patch
 "{{scoped pluginBaseName}}-frontend": patch
 {{/if}}

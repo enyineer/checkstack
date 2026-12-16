@@ -44,6 +44,11 @@ export function setHealthProblemHandle(handle: HealthProblemHandle | undefined):
   problemHandle = handle;
 }
 
+/** The bound kind handle, or `undefined` before `init` (and in unit tests). */
+export function getHealthProblemHandle(): HealthProblemHandle | undefined {
+  return problemHandle;
+}
+
 /** What one run means for its slice's problem. */
 export type HealthProblemPlan = "bad" | "clear" | "clear-if-active";
 

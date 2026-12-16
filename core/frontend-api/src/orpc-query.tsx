@@ -199,6 +199,13 @@ export type MutationProcedureOptions<TInput, TOutput, TContext> = Omit<
 > & {
   /** Success / failure toasts of the mutation. See {@link MutationToast}. */
   toast?: MutationToast<TOutput, TInput>;
+  /**
+   * Set `false` ONLY for a mutation that changes nothing any read of its
+   * plugin shows (e.g. stamping a visit whose answer comes back in the
+   * response). By default a success invalidates every query of the owning
+   * plugin, which refetches reads that were just loaded.
+   */
+  invalidatesPluginQueries?: boolean;
 };
 
 interface MutationProcedure<TInput, TOutput> {
@@ -523,7 +530,13 @@ function useWrappedMutationOptions<TInput, TOutput, TContext>({
 }): UseMutationOptions<TOutput, Error, TInput, TContext> {
   const queryClient = useQueryClient();
   const feedback = useContext(MutationFeedbackContext);
-  const { toast, onSuccess, onError, ...rest } = options ?? {};
+  const {
+    toast,
+    onSuccess,
+    onError,
+    invalidatesPluginQueries = true,
+    ...rest
+  } = options ?? {};
   const base = proc.mutationOptions(rest);
   return {
     ...base,
@@ -533,7 +546,9 @@ function useWrappedMutationOptions<TInput, TOutput, TContext>({
       // showing its data stays fresh. oRPC query keys are [pathArray, options]
       // where pathArray starts with the pluginId, e.g.
       // ["healthcheck", "getConfigurations"].
-      void queryClient.invalidateQueries({ queryKey: [[pluginId]] });
+      if (invalidatesPluginQueries) {
+        void queryClient.invalidateQueries({ queryKey: [[pluginId]] });
+      }
       notifyMutationSuccess({ feedback, toast, data, variables });
       return onSuccess?.(data, variables, ...tail);
     },

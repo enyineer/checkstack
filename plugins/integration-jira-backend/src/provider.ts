@@ -11,7 +11,7 @@ import type {
   ConnectionOption,
   GetConnectionOptionsParams,
 } from "@checkstack/integration-backend";
-import { extractErrorMessage, field } from "@checkstack/common";
+import { defineForm, extractErrorMessage, field } from "@checkstack/common";
 import { pluginMetadata } from "@checkstack/integration-jira-common";
 import type { JiraField } from "@checkstack/integration-jira-common";
 import { createJiraClientFromConfig } from "./jira-client";
@@ -57,41 +57,74 @@ export type JiraAuthMode = (typeof JIRA_AUTH_MODES)[number];
  * Supports both Jira Cloud and Jira Data Center (on-premise) deployments.
  * Uses configString with x-secret for API token encryption and automatic redaction.
  */
-export const JiraConnectionConfigSchema = z
-  .object({
-    authMode: field
-      .enum(JIRA_AUTH_MODES, {
-        labels: {
-          cloud: { label: "Cloud", description: "Jira Cloud: your e-mail and an API token" },
-          datacenter: {
-            label: "Self-hosted",
-            description: "Jira Data Center or Server: a personal access token",
-          },
+export const JiraConnectionConfigSchema = defineForm(
+  z
+    .object({
+      authMode: field.ui(
+        field
+          .enum(JIRA_AUTH_MODES, {
+            labels: {
+              cloud: { label: "Cloud", description: "Jira Cloud: your e-mail and an API token" },
+              datacenter: {
+                label: "Self-hosted",
+                description: "Jira Data Center or Server: a personal access token",
+              },
+            },
+          })
+          .default("cloud"),
+        {
+          label: "Sign in with",
+          description: "Authentication mode",
+          section: "auth",
         },
-      })
-      .default("cloud")
-      .describe("Authentication mode"),
-    baseUrl: configString({}).url().max(2048).describe("Jira base URL"),
-    email: configString({
-      "x-hidden-when": { authMode: ["datacenter"] },
+      ),
+      baseUrl: field.ui(configString({}).url().max(2048), {
+        label: "Jira URL",
+        description: "Jira base URL",
+        placeholder: "https://your-team.atlassian.net",
+        section: "connection",
+      }),
+      email: field.ui(
+        configString({
+          "x-hidden-when": { authMode: ["datacenter"] },
+        })
+          .email()
+          .max(320)
+          .optional(),
+        {
+          label: "Email",
+          description: "Jira user email",
+          help: { summary: "The email of the Atlassian account the API token belongs to. Only used for Jira Cloud." },
+          placeholder: "bot@example.com",
+          section: "auth",
+        },
+      ),
+      apiToken: field.ui(secret({ id: "apiToken" }).max(4096), {
+        label: "API token",
+        description: "API token or Personal Access Token",
+        help: {
+          summary:
+            "Jira Cloud: id.atlassian.com > Security > API tokens. Self-hosted: your Jira profile > Personal Access Tokens.",
+        },
+        section: "auth",
+      }),
     })
-      .email()
-      .max(320)
-      .optional()
-      .describe("Jira user email"),
-    apiToken: secret({ id: "apiToken" })
-      .max(4096)
-      .describe("API token or Personal Access Token"),
-  })
-  .superRefine((data, ctx) => {
-    if (data.authMode === "cloud" && !data.email) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        message: "Email is required for Jira Cloud connections",
-        path: ["email"],
-      });
-    }
-  });
+    .superRefine((data, ctx) => {
+      if (data.authMode === "cloud" && !data.email) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: "Email is required for Jira Cloud connections",
+          path: ["email"],
+        });
+      }
+    }),
+  {
+    sections: [
+      { id: "connection", title: "Connection", description: "Which Jira site Checkstack talks to." },
+      { id: "auth", title: "Authentication", description: "The account Checkstack uses to read and write issues." },
+    ],
+  },
+).schema;
 
 export type JiraConnectionConfig = z.infer<typeof JiraConnectionConfigSchema>;
 

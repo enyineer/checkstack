@@ -1,7 +1,6 @@
 import { defineProblemEvidenceRenderer } from "@checkstack/problems-common";
-import { EvidenceFacts } from "@checkstack/problems-frontend";
 import { sloBreachProblem } from "@checkstack/slo-common";
-import { formatDateTime } from "@checkstack/ui";
+import { FactList, formatDateTime } from "@checkstack/ui";
 
 /** A percentage with at most 3 decimals ("99.823%"). */
 function percent(value: number): string {
@@ -15,7 +14,7 @@ function percent(value: number): string {
 export const sloBreachEvidence = defineProblemEvidenceRenderer(
   sloBreachProblem,
   ({ evidence }) => (
-    <EvidenceFacts
+    <FactList
       facts={[
         { label: "System", value: evidence.systemName },
         ...(evidence.availability === undefined

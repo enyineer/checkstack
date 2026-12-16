@@ -1,6 +1,7 @@
 import "@checkstack/test-utils-frontend/setup";
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
-import { cleanup, render } from "@testing-library/react";
+import { useEffect } from "react";
+import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import type { GatePrincipal } from "@checkstack/common";
 import {
@@ -13,7 +14,10 @@ import {
   createFrontendPlugin,
   createSlotExtension,
   pluginRegistry,
+  useReportHomeAttention,
+  useReportHomeLayout,
   type AccessApi,
+  type HomeSectionContext,
 } from "@checkstack/frontend-api";
 import { PageLayout } from "@checkstack/ui";
 import { HomeRoute } from "./HomeRoute";
@@ -168,5 +172,143 @@ describe("Home's title comes first", () => {
       firstHeadingIsTitle: true,
       cardAfterTitle: true,
     });
+  });
+});
+
+// ─── Bands: collapse while red, hidden sections, Customize home ─────────────
+
+/** A lower-band section that shows its one-line row when collapsed. */
+const ReliabilitySection = ({ collapsed, expand }: HomeSectionContext) =>
+  collapsed ? (
+    <button type="button" onClick={expand}>
+      Reliability collapsed
+    </button>
+  ) : (
+    <p>Reliability open</p>
+  );
+
+const AnnouncementsSection = ({ collapsed }: HomeSectionContext) => (
+  <p>{collapsed ? "Announcements collapsed" : "Announcements open"}</p>
+);
+
+/** Stands in for triage: owns the title and reports the attention state. */
+let reportedRed = false;
+const TriageStandIn = () => {
+  const report = useReportHomeAttention();
+  useEffect(() => {
+    report({ red: reportedRed, loaded: true });
+  }, [report]);
+  return (
+    <PageLayout title="Home" maxWidth="5xl">
+      <p>verdict</p>
+    </PageLayout>
+  );
+};
+
+let savedHidden: string[] = [];
+const saves: string[][] = [];
+const LayoutReporter = () => {
+  const report = useReportHomeLayout();
+  useEffect(() => {
+    report({
+      loaded: true,
+      hiddenSections: savedHidden,
+      setHiddenSections: (ids) => {
+        saves.push([...ids]);
+      },
+    });
+  }, [report]);
+  return <></>;
+};
+
+function registerBands() {
+  pluginRegistry.register(
+    createFrontendPlugin({
+      metadata: { pluginId: "home-bands" },
+      extensions: [
+        createSlotExtension(HomeSectionSlot, {
+          id: "home-bands.triage",
+          metadata: { id: "triage", order: 0, pageTitle: true },
+          component: TriageStandIn,
+        }),
+        createSlotExtension(HomeSectionSlot, {
+          id: "home-bands.reliability",
+          metadata: { id: "reliability", order: 220, band: "lower", title: "Reliability" },
+          component: ReliabilitySection,
+        }),
+        createSlotExtension(HomeSectionSlot, {
+          id: "home-bands.announcements",
+          metadata: { id: "announcements", order: 500, band: "lower", title: "Announcements" },
+          component: AnnouncementsSection,
+        }),
+      ],
+    }),
+  );
+}
+
+function renderBands() {
+  const registry = new ApiRegistryBuilder()
+    .register(accessApiRef, accessApi({ principal: guest }))
+    .build();
+  return render(
+    <ApiProvider registry={registry}>
+      <MemoryRouter>
+        <LayoutReporter />
+        <HomeRoute pluginsInitializing={false} />
+      </MemoryRouter>
+    </ApiProvider>,
+  );
+}
+
+describe("Home bands", () => {
+  beforeEach(() => {
+    reportedRed = false;
+    savedHidden = [];
+    saves.length = 0;
+  });
+
+  it("renders the lower band expanded when nothing is red", async () => {
+    registerBands();
+    const view = renderBands();
+    await view.findByText("verdict");
+    expect(view.getByText("Reliability open")).toBeTruthy();
+    expect(view.getByText("Announcements open")).toBeTruthy();
+  });
+
+  it("collapses every lower section while red, and expands one on click for this visit", async () => {
+    reportedRed = true;
+    registerBands();
+    const view = renderBands();
+    await view.findByText("verdict");
+    expect(await view.findByText("Announcements collapsed")).toBeTruthy();
+    fireEvent.click(view.getByRole("button", { name: "Reliability collapsed" }));
+    expect(await view.findByText("Reliability open")).toBeTruthy();
+    // The other section stays collapsed.
+    expect(view.getByText("Announcements collapsed")).toBeTruthy();
+  });
+
+  it("does not render a section the user hid, and lists it in Customize home", async () => {
+    savedHidden = ["reliability"];
+    registerBands();
+    const view = renderBands();
+    await view.findByText("verdict");
+    expect(view.queryByText("Reliability open")).toBeNull();
+    expect(view.getByText("Announcements open")).toBeTruthy();
+    fireEvent.click(view.getByRole("button", { name: /Customize home/ }));
+    const items = await view.findAllByRole("checkbox");
+    // Both hideable sections are listed; the top band never is.
+    expect(items.length).toBe(2);
+    expect(view.queryByLabelText("Home")).toBeNull();
+  });
+
+  it("saves the toggled sections", async () => {
+    registerBands();
+    const view = renderBands();
+    await view.findByText("verdict");
+    fireEvent.click(view.getByRole("button", { name: /Customize home/ }));
+    await act(async () => {
+      fireEvent.click(await view.findByLabelText("Announcements"));
+    });
+    expect(saves).toEqual([["announcements"]]);
   });
 });

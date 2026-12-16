@@ -342,3 +342,89 @@ describe("scaffoldStandaloneWorkspace - single package (the default layout)", ()
     }
   });
 });
+
+describe("scaffoldStandaloneWorkspace - with a backend-api contract package", () => {
+  it("lists the contract among the local siblings", () => {
+    expect(
+      localSiblingNames({
+        baseName: "widget",
+        packageScope: "acme",
+        layout: "packages",
+        withBackendApi: true,
+      }),
+    ).toEqual(
+      new Set([
+        "@acme/widget-common",
+        "@acme/widget-backend-api",
+        "@acme/widget-backend",
+        "@acme/widget-frontend",
+      ]),
+    );
+  });
+
+  it("scaffolds the contract, wires the backend to it and the root around it", async () => {
+    const root = makeTmpDir();
+    await scaffoldStandaloneWorkspace({
+      rootDir: root,
+      baseName: "widget",
+      description: "Widget plugin",
+      packageScope: "acme",
+      layout: "packages",
+      withBackendApi: true,
+      resolveVersion: createNpmViewResolver({
+        runNpmView: ({ packageName }) =>
+          Promise.resolve({ version: `9.9.9-${packageName.length}` }),
+        localSiblings: localSiblingNames({
+          baseName: "widget",
+          packageScope: "acme",
+          layout: "packages",
+          withBackendApi: true,
+        }),
+      }),
+    });
+
+    const contract = readPkg(
+      path.join(root, "packages", "widget-backend-api", "package.json"),
+    ) as {
+      checkstack: { type: string };
+      dependencies: Record<string, string>;
+    };
+    expect(contract.checkstack.type).toBe("backend-api");
+    expect(contract.dependencies["@acme/widget-common"]).toBe("workspace:*");
+    expect(Object.values(contract.dependencies).join()).not.toContain("workspace:*,workspace:*,workspace:*");
+
+    const backend = readPkg(
+      path.join(root, "packages", "widget-backend", "package.json"),
+    ) as {
+      checkstack: { bundle: string[] };
+      dependencies: Record<string, string>;
+    };
+    expect(backend.dependencies["@acme/widget-backend-api"]).toBe("workspace:*");
+    expect(backend.checkstack.bundle).toContain("@acme/widget-backend-api");
+
+    const tsconfig = fs.readFileSync(path.join(root, "tsconfig.json"), "utf8");
+    expect(tsconfig).toContain("./packages/widget-backend-api");
+    const changeset = fs.readFileSync(
+      path.join(root, ".changeset", "initial.md"),
+      "utf8",
+    );
+    expect(changeset).toContain('"@acme/widget-backend-api": patch');
+    expect(fs.readFileSync(path.join(root, "README.md"), "utf8")).toContain(
+      "widget-backend-api",
+    );
+  });
+
+  it("refuses the contract package in the single-package layout", async () => {
+    await expect(
+      scaffoldStandaloneWorkspace({
+        rootDir: makeTmpDir(),
+        baseName: "widget",
+        description: "Widget plugin",
+        packageScope: "acme",
+        layout: "single",
+        withBackendApi: true,
+        resolveVersion: () => Promise.resolve("1.0.0"),
+      }),
+    ).rejects.toThrow("three-package layout");
+  });
+});

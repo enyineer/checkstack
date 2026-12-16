@@ -4,7 +4,7 @@ import {
   announcementsWidgetReader,
   buildAnnouncementsFrame,
 } from "./dashboard-snapshot-readers";
-import type { DashboardWidgetSnapshotReadArgs } from "@checkstack/dashboards-backend";
+import type { DashboardWidgetSnapshotReadArgs } from "@checkstack/dashboards-backend-api";
 
 function announcement(overrides: Partial<Announcement>): Announcement {
   return {

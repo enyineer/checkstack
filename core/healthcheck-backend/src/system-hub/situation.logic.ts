@@ -3,7 +3,7 @@ import type {
   SystemActivityItem,
   SystemFailingItem,
 } from "@checkstack/catalog-common";
-import type { SystemSituationPart } from "@checkstack/catalog-backend";
+import type { SystemSituationPart } from "@checkstack/catalog-backend-api";
 import {
   healthcheckRoutes,
   healthStatusToKind,

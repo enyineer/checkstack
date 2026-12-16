@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import type { EditorSavePart } from "../../slots";
+import type { EditorSavePart } from "@checkstack/healthcheck-common";
 import {
   dirtyParts,
   emptyEditorPartRegistry,

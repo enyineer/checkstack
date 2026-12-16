@@ -9,9 +9,7 @@ import { deriveEntityTriggerEvents } from "@checkstack/automation-backend";
 import { SYSTEM_ACTOR } from "@checkstack/common";
 
 import {
-  HEALTH_ENTITY_KIND,
   HealthEntityStateSchema,
-  classifyHealthChange,
   computeHealthEntityState,
   createHealthEntityRead,
   createHealthEntitySerializer,
@@ -21,9 +19,11 @@ import {
 } from "./health-entity";
 import type { HealthCheckService } from "./service";
 import {
+  HEALTH_ENTITY_KIND,
+  classifyHealthChange,
   encodeHealthEntityId,
   parseHealthEntityId,
-} from "./health-entity-id";
+} from "@checkstack/healthcheck-backend-api";
 import {
   healthEntityTriggers,
   systemDegradedTrigger,

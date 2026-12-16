@@ -48,12 +48,12 @@ import { NotificationApi } from "@checkstack/notification-common";
 import {
   CATALOG_SYSTEM_ENTITY_KIND,
   systemHubExtensionPoint,
-} from "@checkstack/catalog-backend";
+} from "@checkstack/catalog-backend-api";
 import { createDependencyHubContributor } from "./system-hub";
 import {
   HEALTH_ENTITY_KIND,
   classifyHealthChange,
-} from "@checkstack/healthcheck-backend";
+} from "@checkstack/healthcheck-backend-api";
 import { evaluateAndNotifyDownstream } from "./notifications";
 import {
   dependencyEdgeEntity,

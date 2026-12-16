@@ -1,7 +1,7 @@
 import { resolveRoute } from "@checkstack/common";
 import { usePluginClient, type SlotContext } from "@checkstack/frontend-api";
 import type { SystemTabSectionsSlot } from "@checkstack/catalog-common";
-import { LinkedStreamsCard } from "@checkstack/catalog-frontend";
+import { LinkedStreamsCard } from "@checkstack/telemetry-frontend";
 import { Gauge } from "lucide-react";
 import { QueryErrorState } from "@checkstack/ui";
 import { MetricstreamApi, metricstreamRoutes } from "@checkstack/metricstream-common";

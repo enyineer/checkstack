@@ -38,6 +38,12 @@ export interface TemplateData {
    */
   bundledPackages: string[];
   /**
+   * Whether the backend has a `*-backend-api` contract package next to it
+   * (generated in the same run or already present). Only meaningful for the
+   * `backend` package type.
+   */
+  hasBackendApi: boolean;
+  /**
    * How the plugin is laid out on disk. `packages` is the three-package form
    * (one package per part, the parts import each other by package name);
    * `single` is one package whose parts live in `src/common`, `src/backend`
@@ -270,6 +276,7 @@ export function prepareTemplateData({
     hostEngines,
     currentYear: new Date().getFullYear(),
     packageScope,
+    hasBackendApi: bundledTypes.includes("backend-api"),
     bundledPackages: bundledTypes.map((type) =>
       scopedPackageName({ packageScope, name: `${baseName}-${type}` }),
     ),

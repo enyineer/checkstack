@@ -315,7 +315,18 @@ export interface ProblemListFilter {
   environmentId?: string | null;
   includeUnscoped?: boolean;
   since?: Date;
+  /** Only problems not tied to any system. */
+  withoutSystem?: boolean;
+  /** Only problems that changed at or after this time (see {@link CHANGE_EVENT_TYPES}). */
+  changedSince?: Date;
 }
+
+/**
+ * The timeline events that make an existing problem "changed" besides its own
+ * `opened_at` / `closed_at`: a severity escalation, and a flap (it came back
+ * after closing: `reopened`, or `failing` for a further flap).
+ */
+export const CHANGE_EVENT_TYPES: readonly ProblemEventType[] = ["escalated", "reopened", "failing"];
 
 export function listFilterSql({ filter }: { filter: ProblemListFilter }): SQL | undefined {
   const t = schema.problems;
@@ -324,6 +335,7 @@ export function listFilterSql({ filter }: { filter: ProblemListFilter }): SQL | 
   parts.push(inArray(t.state, states));
   if (filter.kindIds) parts.push(inArray(t.kindId, filter.kindIds));
   if (filter.systemIds) parts.push(inArray(t.systemId, filter.systemIds));
+  if (filter.withoutSystem) parts.push(isNull(t.systemId));
   if (filter.environmentId === null) {
     parts.push(isNull(t.environmentId));
   } else if (filter.environmentId !== undefined) {
@@ -334,6 +346,21 @@ export function listFilterSql({ filter }: { filter: ProblemListFilter }): SQL | 
     );
   }
   if (filter.since) parts.push(or(isNull(t.closedAt), gte(t.closedAt, filter.since)));
+  if (filter.changedSince) {
+    const events = schema.problemEvents;
+    // opened / closed come from the row (indexed), escalated / flapped from
+    // the timeline (indexed by time); one set-based predicate, no per-row work.
+    parts.push(
+      or(
+        gte(t.openedAt, filter.changedSince),
+        gte(t.closedAt, filter.changedSince),
+        inArray(
+          t.id,
+          sql`(SELECT ${events.problemId} FROM ${events} WHERE ${events.at} >= ${filter.changedSince} AND ${inArray(events.type, [...CHANGE_EVENT_TYPES])})`,
+        ),
+      ),
+    );
+  }
   return and(...parts);
 }
 
@@ -513,6 +540,23 @@ export function createProblemStore({ db }: { db: ProblemsDb }) {
       return row;
     },
 
+    /** The not-closed problem of each `(kindId, dedupeKey)`, one query. */
+    async findActiveMany({
+      kindId,
+      dedupeKeys,
+    }: {
+      kindId: string;
+      dedupeKeys: string[];
+    }) {
+      if (dedupeKeys.length === 0) return [];
+      return db
+        .select()
+        .from(t)
+        .where(
+          and(eq(t.kindId, kindId), inArray(t.dedupeKey, dedupeKeys), isNull(t.closedAt)),
+        );
+    },
+
     async getRow({ problemId }: { problemId: string }) {
       const [row] = await db.select().from(t).where(eq(t.id, problemId));
       return row;
@@ -566,6 +610,60 @@ export function createProblemStore({ db }: { db: ProblemsDb }) {
         }
       }
       return out;
+    },
+
+    /**
+     * Keys (kind + dedupe key) that opened at least `minOpens` problems since
+     * `since`, inside the caller's per-kind scope. ONE grouped query served by
+     * `problems_opened_at_idx`; each group carries its latest problem.
+     */
+    async recurring({
+      clauses,
+      systemIds,
+      since,
+      minOpens,
+      limit,
+    }: {
+      clauses: readonly ProblemScopeClause[];
+      systemIds?: string[];
+      since: Date;
+      minOpens: number;
+      limit: number;
+    }): Promise<
+      Array<{
+        kindId: string;
+        dedupeKey: string;
+        opens: number;
+        lastOpenedAt: Date;
+        latestId: string;
+        latestTitle: string;
+      }>
+    > {
+      if (clauses.length === 0) return [];
+      if (systemIds && systemIds.length === 0) return [];
+      const opens = count();
+      const lastOpenedAt = sql<Date>`max(${t.openedAt})`.mapWith(t.openedAt);
+      return db
+        .select({
+          kindId: t.kindId,
+          dedupeKey: t.dedupeKey,
+          opens,
+          lastOpenedAt,
+          latestId: sql<string>`(array_agg(${t.id} ORDER BY ${t.openedAt} DESC, ${t.id} DESC))[1]`,
+          latestTitle: sql<string>`(array_agg(${t.title} ORDER BY ${t.openedAt} DESC, ${t.id} DESC))[1]`,
+        })
+        .from(t)
+        .where(
+          and(
+            scopeClausesSql({ clauses }),
+            gte(t.openedAt, since),
+            systemIds ? inArray(t.systemId, systemIds) : undefined,
+          ),
+        )
+        .groupBy(t.kindId, t.dedupeKey)
+        .having(gte(opens, minOpens))
+        .orderBy(desc(opens), desc(lastOpenedAt), asc(t.kindId), asc(t.dedupeKey))
+        .limit(limit);
     },
 
     async events({ problemId, limit }: { problemId: string; limit: number }) {

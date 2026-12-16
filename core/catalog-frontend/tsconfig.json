@@ -53,6 +53,9 @@
       "path": "../status-page-common"
     },
     {
+      "path": "../telemetry-common"
+    },
+    {
       "path": "../test-utils-frontend"
     },
     {

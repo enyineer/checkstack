@@ -26,7 +26,6 @@ import {
   SettingsPageLayout,
   SettingsSection,
   cn,
-  useToast,
 } from "@checkstack/ui";
 import { extractErrorMessage } from "@checkstack/common";
 import {
@@ -60,17 +59,15 @@ const UNREAD_USAGE_SOURCE = "usage";
 const SettingsContent: React.FC = () => {
   const client = usePluginClient(SecretsApi);
   const accessApi = useApi(accessApiRef);
-  const toast = useToast();
   const [searchParams] = useSearchParams();
   const showList = useSettingsSectionShown("list");
   const showStorage = useSettingsSectionShown("storage");
 
   const secretsQuery = client.listSecrets.useGatedQuery();
   const usageQuery = client.getSecretUsage.useGatedQuery({});
-  // gcTime:0: this config seeds the Change storage drawer's editable form
-  // (`useEditorForm` in BackendConfigCard) once; drop the cache on unmount so a
-  // warm cache cannot race the one-shot seed on reopen (see query-invalidation
-  // docs).
+  // gcTime:0: the storage strip must show the backend and check as saved right
+  // after the setup page returns here, never a cached pre-save copy (see
+  // query-invalidation docs).
   const backendQuery = client.getBackendConfig.useGatedQuery(undefined, {
     gcTime: 0,
   });
@@ -197,12 +194,7 @@ const SettingsContent: React.FC = () => {
     >
       <div className="space-y-4">
         {showStorage && (
-          <StorageStatusStrip
-            read={backendQuery}
-            onError={(message) => {
-              if (message) toast.error(message);
-            }}
-          />
+          <StorageStatusStrip read={backendQuery} />
         )}
 
         {showList && (
@@ -386,6 +378,6 @@ const SettingsContent: React.FC = () => {
 /**
  * Settings > Organization > Secrets: the secret list (used by, owner team,
  * rotation, rotate / mark rotated / policy / delete with usage conflicts)
- * and the storage backend. Values are write-only and never displayed.
+ * and the storage status with a link to the backend setup page. Values are write-only and never displayed.
  */
 export const SecretsSettingsPage = wrapInSuspense(SettingsContent);

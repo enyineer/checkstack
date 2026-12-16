@@ -80,7 +80,7 @@ import {
 import { ORPCError } from "@orpc/server";
 import { evaluateHealthStatus } from "./state-evaluator";
 import { computeHealthState, type HealthState } from "./health-state";
-import { parseHealthEntityId } from "./health-entity-id";
+import { parseHealthEntityId } from "@checkstack/healthcheck-backend-api";
 import { stateThresholds } from "./state-thresholds-migrations";
 import { deleteHealthCheckProblems } from "./problem-reporter";
 import type { MaintenanceApi } from "@checkstack/maintenance-common";

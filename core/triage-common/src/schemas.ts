@@ -20,7 +20,11 @@ const EnvironmentIdInput = z
 
 // ─── Vocabulary ──────────────────────────────────────────────────────────────
 
-/** Issue severity, worst first: `critical` > `error` > `warn` > `info`. */
+/**
+ * Issue severity, worst first: `critical` > `error` > `warn` > `info`. The
+ * value `info` is what people read as "Watch": a system worth a look that is
+ * not down or degraded. Everything user-facing says "Watch".
+ */
 export const TriageSeveritySchema = z.enum(["critical", "error", "warn", "info"]);
 export type TriageSeverity = z.infer<typeof TriageSeveritySchema>;
 
@@ -70,7 +74,17 @@ export const TriageIssueDraftSchema = z.object({
   href: z.string().optional(),
   /** Short human reference of the underlying object, e.g. an incident's `INC-208`. */
   reference: z.string().optional(),
-  /** Qualified access-rule id the link target needs; the UI renders plain text without it. */
+  /**
+   * Deep link to the OPEN PROBLEM page for this issue, when one exists (an
+   * open metric anomaly, a failing check). The primary click target is
+   * `problemHref`, then the incident, then the system.
+   */
+  problemHref: z.string().nullable().optional(),
+  /**
+   * Qualified access-rule id the link targets (`href` and `problemHref`) need;
+   * the UI renders plain text without it. For a problem link this is the rule
+   * the problem KIND's read gate names (there is no global "read problems" rule).
+   */
   accessRule: z.string().optional(),
   /** The open incident this issue IS (incident sources set it so checks can fold into it). */
   relatedIncidentId: z.string().optional(),
@@ -114,6 +128,8 @@ export const TriageIssueSchema = z.object({
   foldedCount: z.number().int().min(1),
   foldedUnit: z.string(),
   href: z.string().optional(),
+  /** The open problem page of this issue; see {@link TriageIssueDraftSchema}. */
+  problemHref: z.string().nullable(),
   /** Short human reference of the underlying object (`INC-208`), shown before the title. */
   reference: z.string().optional(),
   accessRule: z.string().optional(),
@@ -139,6 +155,10 @@ export const TriageOwnerTeamSchema = z.object({
   name: z.string(),
 });
 
+/** Where a group's team came from: the "owner" relation, or an "editor" team as fallback. */
+export const TriageOwnerSourceSchema = z.enum(["owner", "editor"]);
+export type TriageOwnerSource = z.infer<typeof TriageOwnerSourceSchema>;
+
 /** One system with at least one issue. */
 export const TriageGroupSchema = z.object({
   systemId: z.string(),
@@ -146,6 +166,11 @@ export const TriageGroupSchema = z.object({
   /** Resolved route to the system page, when the catalog provides one. */
   systemHref: z.string().nullable(),
   ownerTeam: TriageOwnerTeamSchema.nullable(),
+  /**
+   * `owner` when `ownerTeam` owns the system, `editor` when no team owns it and
+   * this is a team that can edit it; `null` when there is no team at all.
+   */
+  ownerSource: TriageOwnerSourceSchema.nullable(),
   /** Worst Porcelain status across the group (`worstStatus`, PLAN.md M15); `null` when every issue is neutral. */
   status: statusKindSchema.nullable(),
   worstSeverity: TriageSeveritySchema,
@@ -163,6 +188,18 @@ export const TriageGroupSchema = z.object({
   fingerprint: z.string(),
 });
 export type TriageGroup = z.infer<typeof TriageGroupSchema>;
+
+/**
+ * Read triage's issue groups AS a wall link's creator: every source is gated by
+ * the creator's own rules and team grants (the same per-principal gate as the
+ * signed-in `getIssues`), so a view never shows more than the creator may read.
+ * A provider that needs a system's issue verdict uses this instead of a
+ * trusted (service) read, which sees every source.
+ */
+export type TriageCreatorIssueReader = (args: {
+  systemIds: readonly string[];
+  environmentId?: string | null;
+}) => Promise<TriageGroup[]>;
 
 /**
  * Per listed system, its issue verdict (the group's worst status; `null` =
@@ -250,6 +287,23 @@ export const GetIssuesOutputSchema = z.object({
   generatedAt: z.string(),
   /** Each listed group's verdict, keyed by system id (see `SystemStatusesSchema`). */
   systemStatuses: SystemStatusesSchema,
+  /**
+   * Early signals: systems in scope with an UNCONFIRMED anomaly ("suspicious").
+   * They are not issues (they never notify), so they are only counted here.
+   * `href` opens the anomalies page on them. `null` when there are none, or the
+   * caller cannot read the source.
+   */
+  earlySignals: z
+    .object({ systemCount: z.number().int().min(1), href: z.string() })
+    .nullable(),
+  /**
+   * Systems that are Down or Degraded OUTSIDE the requested scope and that the
+   * caller can read (an unreadable system is never counted). `null` when the
+   * scope already is "all", or the caller narrowed to specific systems.
+   */
+  outsideScope: z
+    .object({ down: z.number().int().min(0), degraded: z.number().int().min(0) })
+    .nullable(),
 });
 export type GetIssuesOutput = z.infer<typeof GetIssuesOutputSchema>;
 

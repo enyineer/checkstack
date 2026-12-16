@@ -5,11 +5,12 @@ import {
   healthCheckScheduleForm,
   type AssignmentDefaults,
   type NotificationPolicy,
+  AssignmentSettingsSectionSlot,
+  type RegisterEditorPart,
 } from "@checkstack/healthcheck-common";
 import { ExtensionSlot } from "@checkstack/frontend-api";
 import { DynamicForm, type JsonSchema } from "@checkstack/ui";
 import { describeRunCost } from "../editor/editor-draft.logic";
-import { AssignmentSettingsSectionSlot, type RegisterEditorPart } from "../../slots";
 import { KeptMounted } from "./KeptMounted";
 import { EnvironmentsEditor, LocationsEditor, type SatelliteOption } from "./SettingEditors";
 import { SystemOverridesSheet } from "./SystemOverridesSheet";

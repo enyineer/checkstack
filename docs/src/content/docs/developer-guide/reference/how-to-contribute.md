@@ -93,7 +93,7 @@ Catalog page: [ai](/checkstack/developer-guide/reference/extension-catalog/ai/).
 
 | Contribute | Extension point or slot | Import from | Guide |
 | --- | --- | --- | --- |
-| A dashboard data source or widget, visible to AI agents (backend) | `dashboards.block`, `dashboardBlockExtensionPoint` (backend) | `@checkstack/dashboards-backend` | [Dashboard data sources and visualizations](/checkstack/developer-guide/frontend/dashboards/) |
+| A dashboard data source or widget, visible to AI agents (backend) | `dashboards.block`, `dashboardBlockExtensionPoint` (backend) | `@checkstack/dashboards-backend-api` | [Dashboard data sources and visualizations](/checkstack/developer-guide/frontend/dashboards/) |
 | A dashboard data source (query editor and runner) | `dashboards.dataSource`, `DashboardDataSourceSlot` (frontend) | `@checkstack/dashboards-common` | [Dashboard data sources and visualizations](/checkstack/developer-guide/frontend/dashboards/) |
 | A dashboard visualization | `dashboards.visualization`, `DashboardVisualizationSlot` (frontend) | `@checkstack/dashboards-common` | [Dashboard data sources and visualizations](/checkstack/developer-guide/frontend/dashboards/) |
 | A status page widget type | `statuspage.widgetType`, `statusWidgetTypeExtensionPoint` (backend) | `@checkstack/status-page-backend` | [Status pages](/checkstack/developer-guide/architecture/status-pages/) |
@@ -108,7 +108,7 @@ Catalog pages: [dashboards](/checkstack/developer-guide/reference/extension-cata
 | Contribute | Extension point or slot | Import from | Guide |
 | --- | --- | --- | --- |
 | A tab, card, action or section on the system page | `plugin.catalog.system-tabs` (`SystemTabsSlot`), `system-overview-cards`, `system-actions-menu`, `system-settings-sections` (frontend) | `@checkstack/catalog-common` | [Extension points and strategies](/checkstack/developer-guide/frontend/extension-points/), [Plugin UX hooks](/checkstack/developer-guide/frontend/plugin-ux-hooks/) |
-| A source for the system hub (situation and recent activity) | `catalog.systemHub`, `systemHubExtensionPoint` (backend) | `@checkstack/catalog-backend` | [System hub](/checkstack/developer-guide/backend/system-hub/) |
+| A source for the system hub (situation and recent activity) | `catalog.systemHub`, `systemHubExtensionPoint` (backend) | `@checkstack/catalog-backend-api` | [System hub](/checkstack/developer-guide/backend/system-hub/) |
 | Issues, tasks, scope or a timeline for triage | `triage.issues`, `triage.tasks`, `triage.scope`, `triage.timeline` (backend) | `@checkstack/triage-backend` | [Triage](/checkstack/developer-guide/backend/triage/) |
 | Extras on an incident or maintenance page | `plugin.incident.details`, `plugin.maintenance.details` (frontend) | `@checkstack/incident-common`, `@checkstack/maintenance-common` | [Frontend plugins](/checkstack/developer-guide/frontend/plugins/), [Incident catalog page](/checkstack/developer-guide/reference/extension-catalog/incident/) |
 | Trace correlations or a log event detail block | `plugin.tracestream.trace-correlations`, `plugin.logstream.event-detail` (frontend) | `@checkstack/tracestream-common`, `@checkstack/logstream-common` | [Trace correlation](/checkstack/developer-guide/backend/trace-correlation/) |

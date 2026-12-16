@@ -32,7 +32,8 @@ import {
   ldapLoginBodySchema,
   TOO_MANY_ATTEMPTS_MESSAGE,
 } from "./helpers";
-import { countLabel, extractErrorMessage } from "@checkstack/common";
+import { countLabel, extractErrorMessage, defineForm, field } from "@checkstack/common";
+import { testLdapConfig } from "./test-connection";
 
 // LDAP Configuration Schema V1
 const _ldapConfigV1 = z.object({
@@ -306,7 +307,105 @@ const ldapConfigV4 = ldapConfigV3.extend({
 // LDAP Configuration Schema V5 - Drops `linkExistingAccountsByEmail`: an LDAP
 // login is never linked to an existing user by email any more. Users who
 // relied on it get an admin-approved link request instead (or Connect).
-const ldapConfigV5 = ldapConfigV4.omit({ linkExistingAccountsByEmail: true });
+// Only metadata (sections, labels, help) is added on top: every field keeps the
+// type, bounds and default it has in V3, so stored configs are unchanged.
+const ldapV4Shape = ldapConfigV4.shape;
+const ldapConfigV5 = defineForm(
+  ldapConfigV4.omit({ linkExistingAccountsByEmail: true }).extend({
+    url: field.ui(ldapV4Shape.url, {
+      label: "Server URL",
+      description: "LDAP server URL (e.g., ldaps://ldap.example.com:636)",
+      placeholder: "ldaps://ldap.example.com:636",
+      section: "connection",
+    }),
+    bindDN: field.ui(ldapV4Shape.bindDN, {
+      label: "Bind DN",
+      description: "Service account DN for searching (e.g., cn=admin,dc=example,dc=com)",
+      help: { summary: "Leave empty when your directory allows anonymous searches." },
+      placeholder: "cn=admin,dc=example,dc=com",
+      section: "auth",
+    }),
+    bindPassword: field.ui(ldapV4Shape.bindPassword, {
+      label: "Bind password",
+      description: "Service account password",
+      section: "auth",
+    }),
+    baseDN: field.ui(ldapV4Shape.baseDN, {
+      label: "User base DN",
+      description: "Base DN for user searches (e.g., ou=users,dc=example,dc=com)",
+      placeholder: "ou=users,dc=example,dc=com",
+      section: "users",
+    }),
+    searchFilter: field.ui(ldapV4Shape.searchFilter, {
+      label: "Search filter",
+      description: "LDAP search filter, {0} will be replaced with username",
+      help: {
+        summary: "Use (uid={0}) for OpenLDAP and (sAMAccountName={0}) for Active Directory.",
+      },
+      placeholder: "(uid={0})",
+      section: "users",
+    }),
+    usernameAttribute: field.ui(ldapV4Shape.usernameAttribute, {
+      label: "Username attribute",
+      description: "LDAP attribute to match against login username",
+      placeholder: "uid",
+      section: "users",
+    }),
+    attributeMapping: field.ui(ldapV4Shape.attributeMapping, {
+      label: "Attribute mapping",
+      description: "Map LDAP attributes to user fields",
+      section: "users",
+    }),
+    autoCreateUsers: field.ui(ldapV4Shape.autoCreateUsers, {
+      label: "Create users on first login",
+      description: "Automatically create users on first login",
+      section: "users",
+    }),
+    autoUpdateUsers: field.ui(ldapV4Shape.autoUpdateUsers, {
+      label: "Update users on every login",
+      description: "Update user attributes on each login",
+      section: "users",
+    }),
+    groupMapping: field.ui(ldapV4Shape.groupMapping, {
+      label: "Group to role mapping",
+      description: "Map LDAP groups to Checkstack roles",
+      section: "groups",
+    }),
+    tlsOptions: field.ui(ldapV4Shape.tlsOptions, {
+      label: "TLS options",
+      description: "TLS/SSL configuration",
+      section: "advanced",
+      advanced: true,
+    }),
+    timeout: field.ui(ldapV4Shape.timeout, {
+      label: "Connection timeout",
+      description: "Connection timeout in milliseconds",
+      section: "advanced",
+      advanced: true,
+    }),
+  }),
+  {
+    sections: [
+      { id: "connection", title: "Connection", description: "The directory server Checkstack signs people in against." },
+      {
+        id: "auth",
+        title: "Service account",
+        description: "The account Checkstack uses to search the directory for users.",
+      },
+      {
+        id: "users",
+        title: "User lookup",
+        description: "Where users live, how a login name is found, and what happens on login.",
+      },
+      {
+        id: "groups",
+        title: "Groups & roles",
+        description: "Give people a Checkstack role from their directory groups.",
+      },
+      { id: "advanced", title: "Advanced", description: "Certificate checks and timeouts." },
+    ],
+  },
+).schema;
 
 type LdapConfig = z.infer<typeof ldapConfigV5>;
 
@@ -322,6 +421,8 @@ const ldapStrategy: AuthStrategy<LdapConfig> = {
   // Signed-in users can connect their directory account (Connect posts the
   // form with a `linkIntent`).
   supportsLinkIntent: true,
+  // Binds with the service account and runs the user search (a count only).
+  test: ({ config }) => testLdapConfig({ config }),
   clientFlow: {
     type: "form",
     target: "/api/auth-ldap/ldap/login",

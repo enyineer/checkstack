@@ -59,7 +59,11 @@ export function createFailingSinceReader({
           systemId: runs.systemId,
           configurationId: runs.configurationId,
           environmentId: runs.environmentId,
-          since: sql<Date | string>`min(${runs.timestamp})`,
+          // `mapWith(column)` is load-bearing: the aggregate is raw SQL, so
+          // without it the zone-less timestamp string reaches us unmapped and
+          // `new Date(...)` would read it in the PROCESS time zone (a fresh
+          // failure showed "1h" in CET). The column mapper pins it to UTC.
+          since: sql<Date>`min(${runs.timestamp})`.mapWith(runs.timestamp),
         })
         .from(runs)
         .where(
@@ -83,7 +87,7 @@ export function createFailingSinceReader({
       return new Map(
         rows.map((row) => [
           failingSinceKey(row),
-          new Date(row.since).toISOString(),
+          row.since.toISOString(),
         ]),
       );
     },

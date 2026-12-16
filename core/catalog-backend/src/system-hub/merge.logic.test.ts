@@ -13,7 +13,7 @@ import {
   runSource,
   type SourceOutcome,
 } from "./merge.logic";
-import type { SystemSituationPart } from "./extension-point";
+import type { SystemSituationPart } from "@checkstack/catalog-backend-api";
 
 const t = (iso: string) => new Date(iso);
 

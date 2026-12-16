@@ -16,8 +16,11 @@ const TEST_BASE_NAME = "scaffoldtest";
 const TEST_SCAFFOLDS_DIR = "plugins/_test-scaffolds";
 
 // Plugin types to test - these have the most template complexity
-// Order matters: common must be scaffolded before frontend (frontend depends on common)
-const PLUGIN_TYPES = ["common", "backend", "frontend"] as const;
+// Order matters: common must be scaffolded before frontend (frontend depends on common),
+// and the backend-api contract before the backend that implements it.
+const PLUGIN_TYPES = ["common", "backend-api", "backend", "frontend"] as const;
+/** The types that run a dev server (the contract and common packages have no runtime). */
+const RUNTIME_TYPES = new Set<string>(["backend", "frontend"]);
 
 describe("CLI Template Scaffolding", () => {
   const rootDir = path.resolve(__dirname, "../../..");
@@ -82,6 +85,7 @@ describe("CLI Template Scaffolding", () => {
       // The backend's checkstack.bundle pulls in its common and frontend siblings.
       expect(report.packages.map((pkg) => pkg.type).toSorted()).toEqual([
         "backend",
+        "backend-api",
         "common",
         "frontend",
       ]);
@@ -223,9 +227,9 @@ describe("CLI Template Scaffolding", () => {
         const pkg = JSON.parse(
           readFileSync(path.join(targetDir, "package.json"), "utf8"),
         ) as { devDependencies?: Record<string, string> };
-        if (pluginType === "common") {
-          // Common packages have no runtime, so the dev server makes no
-          // sense for them.
+        if (!RUNTIME_TYPES.has(pluginType)) {
+          // Common and contract packages have no runtime, so the dev server
+          // makes no sense for them.
           expect(pkg.devDependencies?.["@checkstack/dev-server"]).toBeUndefined();
         } else {
           expect(pkg.devDependencies?.["@checkstack/dev-server"]).toBeDefined();
@@ -241,13 +245,61 @@ describe("CLI Template Scaffolding", () => {
         // bunx re-resolves/caches by version and can run a stale copy, whereas
         // the local bin always matches the pinned devDependency.
         expect(pkg.scripts?.pack).toBe("checkstack-scripts plugin-pack");
-        if (pluginType !== "common") {
+        if (RUNTIME_TYPES.has(pluginType)) {
           // Backend/frontend templates pin the dev script to the
           // `checkstack-dev` bin (provided by `@checkstack/dev-server`,
           // which the template adds as a devDependency).
           expect(pkg.scripts?.dev).toBe("checkstack-dev");
         }
       });
+
+      if (pluginType === "backend-api") {
+        it("declares the contract type and imports only the allowed packages", () => {
+          const pkg = JSON.parse(
+            readFileSync(path.join(targetDir, "package.json"), "utf8"),
+          ) as { dependencies: Record<string, string> };
+          expect(Object.keys(pkg.dependencies).toSorted()).toEqual([
+            "@checkstack/backend-api",
+            "@checkstack/common",
+            `@checkstack/${TEST_BASE_NAME}-common`,
+            "zod",
+          ]);
+        });
+
+        it("exports an extension point, a contributor interface and a hook", () => {
+          const src = readFileSync(path.join(targetDir, "src", "index.ts"), "utf8");
+          expect(src).toContain("createExtensionPoint");
+          expect(src).toContain("defineHook");
+          expect(src).toContain("interface ScaffoldtestContributor");
+        });
+
+        it("passes the dependency-direction audit", async () => {
+          const { auditDependencyDirection } = await import("./doctor/dependencies");
+          const { readPackageManifest } = await import("./doctor/dependencies");
+          const manifest = readPackageManifest({ dir: targetDir });
+          expect(manifest).toBeDefined();
+          expect(auditDependencyDirection({ packages: [manifest!] })).toEqual([]);
+        });
+      }
+
+      if (pluginType === "backend") {
+        it("imports its contract from the -backend-api package and depends on it", () => {
+          const pkg = JSON.parse(
+            readFileSync(path.join(targetDir, "package.json"), "utf8"),
+          ) as {
+            dependencies: Record<string, string>;
+            checkstack: { bundle?: string[] };
+          };
+          expect(pkg.dependencies[`@checkstack/${TEST_BASE_NAME}-backend-api`]).toBe(
+            "workspace:*",
+          );
+          expect(pkg.checkstack.bundle).toContain(
+            `@checkstack/${TEST_BASE_NAME}-backend-api`,
+          );
+          const src = readFileSync(path.join(targetDir, "src", "index.ts"), "utf8");
+          expect(src).toContain(`from "@checkstack/${TEST_BASE_NAME}-backend-api"`);
+        });
+      }
 
       if (pluginType === "common") {
         // Regression guard (#251 Phase 3): the common package's

@@ -3,6 +3,7 @@ import {
   createBackendPlugin,
   configString,
   Versioned,
+  parseRetryAfter,
   type NotificationStrategy,
   type NotificationSendContext,
   type NotificationDeliveryResult,
@@ -23,7 +24,7 @@ import {
 import { pluginMetadata } from "./plugin-metadata";
 import { escapeTeamsMarkdown } from "./markdown";
 import { buildDigestCard } from "./digest";
-import { extractErrorMessage } from "@checkstack/common";
+import { extractErrorMessage, defineForm, field } from "@checkstack/common";
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // Configuration Schemas
@@ -33,20 +34,52 @@ import { extractErrorMessage } from "@checkstack/common";
  * Admin configuration for Microsoft Teams strategy.
  * Uses Azure AD App for OAuth authentication.
  */
-const teamsConfigSchemaV1 = z.object({
-  tenantId: configString({})
-    .min(1)
-    .max(255)
-    .regex(/^[A-Za-z0-9._-]+$/, "Must be a tenant GUID or domain name")
-    .describe("Azure AD tenant ID (GUID or domain)"),
-  clientId: configString({})
-    .min(1)
-    .max(255)
-    .describe("Azure AD application (client) ID"),
-  clientSecret: secret()
-    .max(4096)
-    .describe("Azure AD client secret"),
-});
+const teamsConfigSchemaV1 = defineForm(
+  z.object({
+    tenantId: field.ui(
+      configString({})
+        .min(1)
+        .max(255)
+        .regex(/^[A-Za-z0-9._-]+$/, "Must be a tenant GUID or domain name"),
+      {
+        label: "Tenant ID",
+        description: "Azure AD tenant ID (GUID or domain)",
+        help: {
+          summary: "Azure Portal > Microsoft Entra ID > Overview > Tenant ID, or your tenant's domain name.",
+        },
+        placeholder: "00000000-0000-0000-0000-000000000000",
+        section: "app",
+      },
+    ),
+    clientId: field.ui(configString({}).min(1).max(255), {
+      label: "Client ID",
+      description: "Azure AD application (client) ID",
+      help: {
+        summary: "Azure Portal > App registrations > your app > Overview > Application (client) ID.",
+      },
+      placeholder: "00000000-0000-0000-0000-000000000000",
+      section: "app",
+    }),
+    clientSecret: field.ui(secret().max(4096), {
+      label: "Client secret",
+      description: "Azure AD client secret",
+      help: {
+        summary:
+          "Azure Portal > App registrations > your app > Certificates & secrets > New client secret. Copy the value, not the secret ID.",
+      },
+      section: "app",
+    }),
+  }),
+  {
+    sections: [
+      {
+        id: "app",
+        title: "Azure AD application",
+        description: "The app registration Checkstack uses to message people in Microsoft Teams.",
+      },
+    ],
+  },
+).schema;
 
 type TeamsConfig = z.infer<typeof teamsConfigSchemaV1>;
 
@@ -479,6 +512,15 @@ async function postCard({
         return {
           success: false,
           error: `Failed to create Teams chat: ${chatResponse.status}`,
+          ...(chatResponse.status === 429
+            ? {
+                retryAfterMs: parseRetryAfter({
+                  headers: chatResponse.headers,
+                  body: errorText,
+                  nowMs: Date.now(),
+                }),
+              }
+            : {}),
         };
       }
 
@@ -520,6 +562,15 @@ async function postCard({
         return {
           success: false,
           error: `Failed to send Teams message: ${messageResponse.status}`,
+          ...(messageResponse.status === 429
+            ? {
+                retryAfterMs: parseRetryAfter({
+                  headers: messageResponse.headers,
+                  body: errorText,
+                  nowMs: Date.now(),
+                }),
+              }
+            : {}),
         };
       }
 
@@ -568,7 +619,7 @@ export default createBackendPlugin({
  * public API surface.
  * @internal
  */
-export { teamsConfigSchemaV1, buildAdaptiveCard, TEAMS_LIMITS,  };
+export { teamsConfigSchemaV1, buildAdaptiveCard, TEAMS_LIMITS, teamsStrategy };
 /** @internal */
 export type { TeamsConfig };
 

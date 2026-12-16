@@ -44,6 +44,10 @@ const KIND_CHOICES: { name: string; value: Kind }[] = [
     name: "common    - Common plugin with contracts and types",
     value: "common",
   },
+  {
+    name: "backend-api - Backend contract: extension points, hooks, interfaces other backends import",
+    value: "backend-api",
+  },
   { name: "node      - Node.js utility package", value: "node" },
   { name: "react     - React component library package", value: "react" },
 ];
@@ -64,6 +68,8 @@ interface Answers {
   kind: Kind;
   /** Whole plugin as one `checkstack.type: "plugin"` package. */
   single: boolean;
+  /** Also scaffold the `*-backend-api` contract package. */
+  withBackendApi: boolean;
   location: Location;
   description: string;
 }
@@ -96,6 +102,25 @@ async function gatherAnswers({ args }: { args: CreateArgs }): Promise<Answers> {
       },
     ]);
     kind = answer.kind;
+  }
+
+  let withBackendApi = args.withBackendApi;
+  if (
+    !withBackendApi &&
+    !args.yes &&
+    !args.single &&
+    (kind === "full" || kind === "backend")
+  ) {
+    const answer = await inquirer.prompt<{ withBackendApi: boolean }>([
+      {
+        type: "confirm",
+        name: "withBackendApi",
+        message:
+          "Also create a backend contract package (<name>-backend-api) so other plugins' backends can extend this one?",
+        default: false,
+      },
+    ]);
+    withBackendApi = answer.withBackendApi;
   }
 
   let location: Location = args.location ?? DEFAULT_LOCATION;
@@ -142,7 +167,14 @@ async function gatherAnswers({ args }: { args: CreateArgs }): Promise<Answers> {
     description = answer.description;
   }
 
-  return { baseName, kind, single: args.single, location, description };
+  return {
+    baseName,
+    kind,
+    single: args.single,
+    withBackendApi,
+    location,
+    description,
+  };
 }
 
 function findExisting({
@@ -208,12 +240,28 @@ function printSinglePackageNextSteps({ baseName }: { baseName: string }) {
   );
 }
 
-function printNextSteps({ kind, baseName }: { kind: Kind; baseName: string }) {
+function printNextSteps({
+  kind,
+  baseName,
+  types,
+}: {
+  kind: Kind;
+  baseName: string;
+  types: readonly PackageType[];
+}) {
   console.log("Next steps:");
   console.log("  1. bun install");
   if (kind === "full" || kind === "common") {
     console.log(
       `  2. Define the contract in ${baseName}-common/src (access.ts, schemas.ts, rpc-contract.ts)`,
+    );
+  }
+  if (types.includes("backend-api")) {
+    console.log(
+      `  2b. Declare what other plugins' backends extend in ${baseName}-backend-api/src/index.ts.`,
+    );
+    console.log(
+      `      They depend on @checkstack/${baseName}-backend-api, never on ${baseName}-backend.`,
     );
   }
   if (kind === "full" || kind === "backend") {
@@ -253,8 +301,9 @@ export async function createCommand({ argv }: { argv: string[] }) {
 
   const rootDir = process.cwd();
   const answers = await gatherAnswers({ args });
-  const { baseName, kind, single, location, description } = answers;
-  const types = typesForKind({ kind });
+  const { baseName, kind, single, withBackendApi, location, description } =
+    answers;
+  const types = typesForKind({ kind, withBackendApi });
 
   const existing = single
     ? findExistingSingle({ baseName, rootDir })
@@ -307,7 +356,7 @@ export async function createCommand({ argv }: { argv: string[] }) {
 
     console.log(`\nCreated ${packageNames.join(", ")}.\n`);
     if (single) printSinglePackageNextSteps({ baseName });
-    else printNextSteps({ kind, baseName });
+    else printNextSteps({ kind, baseName, types });
   } catch (error) {
     console.error(`\nError creating ${baseName}: ${error}\n`);
     process.exit(1);

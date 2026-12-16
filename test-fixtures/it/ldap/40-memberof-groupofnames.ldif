@@ -1,0 +1,12 @@
+# TEST-ONLY. The image enables the memberOf overlay and refint, but configures the
+# overlay for groupOfUniqueNames/uniqueMember. The fixture groups are plain
+# groupOfNames/member (what most directories use), so point the overlay at them.
+# Runs before 50-it-fixture.ldif, so the groups are created AFTER the overlay and
+# users get their memberOf values populated when the groups are added.
+dn: olcOverlay={0}memberof,olcDatabase={1}mdb,cn=config
+changetype: modify
+replace: olcMemberOfGroupOC
+olcMemberOfGroupOC: groupOfNames
+-
+replace: olcMemberOfMemberAD
+olcMemberOfMemberAD: member

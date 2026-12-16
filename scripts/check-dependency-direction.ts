@@ -1,8 +1,10 @@
 #!/usr/bin/env bun
 /**
  * Dependency-direction guard (CI). Fails when a platform package depends on a
- * domain package (see `.claude/rules/dependencies.md` and
- * `scripts/check-dependency-direction.logic.ts` for the two lists).
+ * domain package, a domain `*-frontend` / `*-backend` depends on another domain
+ * `*-frontend` / `*-backend`, or a `*-backend-api` contract package depends on
+ * an implementation (see `.claude/rules/dependencies.md` and
+ * `core/scripts/src/doctor/dependency-direction.logic.ts` for the two lists).
  *
  * Run: `bun run check:dependency-direction`.
  */
@@ -11,12 +13,18 @@ import path from "node:path";
 import { Glob } from "bun";
 import {
   findClassificationConflicts,
+  findContractViolations,
   findDependencyDirectionViolations,
+  findDomainBackendViolations,
+  findDomainFrontendViolations,
   findUnclassifiedPlugins,
+  formatContractViolations,
   formatDependencyViolations,
+  formatDomainBackendViolations,
+  formatDomainFrontendViolations,
   pluginStem,
   type PackageManifest,
-} from "./check-dependency-direction.logic.ts";
+} from "../core/scripts/src/doctor/dependency-direction.logic.ts";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 
@@ -57,7 +65,7 @@ const unclassified = findUnclassifiedPlugins({
 });
 if (unclassified.length > 0) {
   console.error(
-    `Plugin(s) under core/ classified as neither platform nor domain: ${unclassified.join(", ")}. Add each to PLATFORM_PLUGINS or DOMAIN_PLUGINS in scripts/check-dependency-direction.logic.ts.`,
+    `Plugin(s) under core/ classified as neither platform nor domain: ${unclassified.join(", ")}. Add each to PLATFORM_PLUGINS or DOMAIN_PLUGINS in core/scripts/src/doctor/dependency-direction.logic.ts.`,
   );
   process.exit(1);
 }
@@ -70,8 +78,19 @@ if (conflicts.length > 0) {
   process.exit(1);
 }
 
-const violations = findDependencyDirectionViolations({
-  packages: await collectPackages(),
-});
+const violations = findDependencyDirectionViolations({ packages: allPackages });
 console.log(formatDependencyViolations({ violations }));
-if (violations.length > 0) process.exit(1);
+const frontendViolations = findDomainFrontendViolations({ packages: allPackages });
+console.log(formatDomainFrontendViolations({ violations: frontendViolations }));
+const backendViolations = findDomainBackendViolations({ packages: allPackages });
+console.log(formatDomainBackendViolations({ violations: backendViolations }));
+const contractViolations = findContractViolations({ packages: allPackages });
+console.log(formatContractViolations({ violations: contractViolations }));
+if (
+  violations.length > 0 ||
+  frontendViolations.length > 0 ||
+  backendViolations.length > 0 ||
+  contractViolations.length > 0
+) {
+  process.exit(1);
+}

@@ -60,8 +60,8 @@ export function extractPluginMetadata({
     }
 
     const type = pkgJson.checkstack.type;
-    if (type === "tooling") {
-      rootLogger.debug(`⏭️  Skipping package '${pkgJson.name}': Identified as 'tooling'`);
+    if (type === "tooling" || type === "backend-api") {
+      rootLogger.debug(`⏭️  Skipping package '${pkgJson.name}': Identified as '${type}'`);
       return undefined;
     }
 

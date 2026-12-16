@@ -1,3 +1,7 @@
+import {
+  CATALOG_GROUP_ENTITY_KIND,
+  CATALOG_SYSTEM_ENTITY_KIND,
+} from "@checkstack/catalog-backend-api";
 import { describe, it, expect } from "bun:test";
 import type {
   EntityChanged,
@@ -10,8 +14,6 @@ import {
 import { SYSTEM_ACTOR } from "@checkstack/common";
 
 import {
-  CATALOG_GROUP_ENTITY_KIND,
-  CATALOG_SYSTEM_ENTITY_KIND,
   catalogSystemChangeToPayload,
   catalogSystemEntity,
   createCatalogGroupEntityRead,

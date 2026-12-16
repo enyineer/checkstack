@@ -31,6 +31,8 @@ const issues = (overrides: Partial<GetIssuesOutput> = {}): GetIssuesOutput => ({
   scope: "all",
   availableScopes: ["all"],
   checkedSources: ["healthcheck"],
+  earlySignals: null,
+  outsideScope: null,
   inaccessibleSources: [],
   failedSources: [],
   generatedAt: new Date(0).toISOString(),

@@ -140,10 +140,11 @@ test.describe("auth profile, password & strategies", () => {
     ).toBeDisabled();
   });
 
-  test("sign-in settings list the enabled credential strategy", async ({
+  test("sign-in settings list the enabled credential method and open its setup page", async ({
     page,
   }) => {
-    // Strategies are the first section of Settings > Sign-in.
+    // Methods are the first section of Settings > Sign-in: compact rows, no
+    // inline forms.
     await page.goto("/settings/sign-in");
 
     await expect(
@@ -153,14 +154,31 @@ test.describe("auth profile, password & strategies", () => {
       page.getByRole("tab", { name: "Sign-in strategies" }),
     ).toHaveAttribute("aria-selected", "true");
 
-    // The built-in credential strategy ("Email & password") must be listed.
-    await expect(page.getByText("Email & password")).toBeVisible();
+    // The built-in credential method ("Email & password") is listed as a row
+    // with its badge and a link to its own setup page.
+    const row = page.getByTestId("sign-in-method-credential");
+    await expect(row).toBeVisible();
+    await expect(row.getByText("Email & password")).toBeVisible();
+    await expect(row.getByText("Enabled")).toBeVisible();
+    await expect(row.getByRole("switch")).toHaveCount(0);
 
-    // Its switch confirms we landed on the strategies section (changes apply
-    // at once, so there is no separate reload control).
+    await row.getByRole("link", { name: "Edit Email & password" }).click();
+
+    // The setup page: the method's name as the title, the Status switch, no
+    // Test section (the credential method has nothing to test).
+    await expect(page).toHaveURL(/\/settings\/sign-in\/strategy\/credential$/);
     await expect(
-      page.getByRole("switch", { name: "Enable Email & password" }),
-    ).toBeVisible();
+      page.getByRole("heading", { name: "Email & password", level: 1 }),
+    ).toBeVisible({ timeout: 20_000 });
+    await expect(
+      page.getByRole("switch", { name: /Let people sign in with Email & password/ }),
+    ).toBeChecked();
+    await expect(page.getByRole("button", { name: "Run test" })).toHaveCount(0);
+
+    // Cancel with no changes goes straight back to the list.
+    await page.getByRole("button", { name: "Cancel" }).click();
+    await expect(page).toHaveURL(/\/settings\/sign-in\/strategies$/);
+    await expect(page.getByTestId("sign-in-method-credential")).toBeVisible();
   });
 
   // MUST be last: signing out ends the session for the rest of the file.

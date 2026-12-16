@@ -15,9 +15,6 @@
     },
     {
       "path": "../script-packages-backend"
-    },
-    {
-      "path": "../script-packages-common"
     }
   ]
 }

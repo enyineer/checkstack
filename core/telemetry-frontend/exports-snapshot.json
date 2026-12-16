@@ -7,6 +7,9 @@
       "CreateStreamDialogProps": "interface",
       "CreateStreamInput": "interface",
       "CreateTelemetrySource": "type",
+      "LinkedStreamItem": "interface",
+      "LinkedStreamsCard": "function",
+      "LinkedStreamsCardProps": "interface",
       "SampleRateInput": "function",
       "SampleRateInputProps": "interface",
       "SignalsScopeNotice": "function",
@@ -24,7 +27,8 @@
       "TestSourceConfigResult": "type",
       "UpdateTelemetrySource": "type",
       "WebhookInfo": "type",
-      "default": "const"
+      "default": "const",
+      "useStreamEnvironmentColumn": "function"
     }
   },
   "patterns": []

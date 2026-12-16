@@ -27,7 +27,7 @@ describe("resolveProblemToneStyle", () => {
   });
 
   it("exposes a label for every tone", () => {
-    expect(problemToneStyles.error.label).toBe("Critical");
+    expect(problemToneStyles.error.label).toBe("Down");
     expect(problemToneStyles.warn.label).toBe("Degraded");
     expect(problemToneStyles.info.label).toBe("Watch");
   });

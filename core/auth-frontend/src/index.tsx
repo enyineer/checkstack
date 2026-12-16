@@ -363,6 +363,13 @@ export const authPlugin = createFrontendPlugin({
         descriptor: signInSettingsPage,
         sectionLayout: "tabs",
         load: async () => ({ default: SignInSettingsPage }),
+        // The full-page setup of one sign-in method.
+        subRouteLoads: {
+          "/strategy/:strategyId": () =>
+            import("./components/SignInMethodSetupPage").then((m) => ({
+              default: m.SignInMethodSetupPage,
+            })),
+        },
       },
     ],
   },

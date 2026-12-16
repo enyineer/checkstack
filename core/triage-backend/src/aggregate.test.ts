@@ -585,3 +585,53 @@ describe("contributed kinds drive the rules", () => {
     expect(issue).toMatchObject({ kind: "mystery", kindLabel: "Other", kindReason: "Issue" });
   });
 });
+
+describe("problem link and owner source", () => {
+  it("an issue keeps its draft's problemHref (and null when the draft says none)", () => {
+    const issues = mergeDrafts({
+      sources: [
+        src("anomaly", "check", [
+          draft({ systemId: "a", dedupeKey: "1", problemHref: "/problems/p1" }),
+          draft({ systemId: "a", dedupeKey: "2", problemHref: null }),
+          draft({ systemId: "a", dedupeKey: "3" }),
+        ]),
+      ],
+    });
+    expect(issues.map((i) => i.problemHref)).toEqual(["/problems/p1", null, null]);
+  });
+
+  it("a group names where its team came from: owner, editor, or nothing", () => {
+    const issuesBySystem = computeSystemIssues({
+      sources: [
+        src("healthcheck", "check", [
+          draft({ systemId: "a" }),
+          draft({ systemId: "b" }),
+          draft({ systemId: "c" }),
+        ]),
+      ],
+    });
+    const team = { id: "t", name: "Team" };
+    const { groups } = buildGroups({
+      issuesBySystem,
+      globalFingerprints: new Map(),
+      describe: new Map([
+        ["a", { name: "a", href: null, ownerTeam: team, ownerSource: "owner" }],
+        ["b", { name: "b", href: null, ownerTeam: team, ownerSource: "editor" }],
+        ["c", { name: "c", href: null, ownerTeam: null, ownerSource: null }],
+      ]),
+      acks: new Map(),
+      snoozes: new Map(),
+      now: NOW,
+      includeSnoozed: false,
+      includeAcknowledged: true,
+    });
+    const bySystem = Object.fromEntries(
+      groups.map((g) => [g.systemId, [g.ownerTeam?.name ?? null, g.ownerSource]]),
+    );
+    expect(bySystem).toEqual({
+      a: ["Team", "owner"],
+      b: ["Team", "editor"],
+      c: [null, null],
+    });
+  });
+});

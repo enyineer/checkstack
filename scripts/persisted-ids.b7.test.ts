@@ -126,7 +126,7 @@ function idOf(reference: unknown): string | undefined {
 }
 
 const HOOK_MODULES = [
-  "core/catalog-backend/src/hooks.ts",
+  "core/catalog-backend-api/src/hooks.ts",
   "core/status-page-backend/src/hooks.ts",
   "core/incident-backend/src/hooks.ts",
   "core/telemetry-backend/src/events.ts",
@@ -138,7 +138,7 @@ const HOOK_MODULES = [
   "core/logstream-backend/src/events/bus-hooks.ts",
   "core/satellite-backend/src/hooks.ts",
   "core/automation-backend/src/hooks.ts",
-  "core/healthcheck-backend/src/hooks.ts",
+  "core/healthcheck-backend-api/src/hooks.ts",
   "core/script-packages-common/src/hooks.ts",
   "core/signal-backend/src/hooks.ts",
   "core/secrets-common/src/hooks.ts",
@@ -288,12 +288,16 @@ describe("typed-id refactor keeps every persisted id byte-identical", () => {
       }
     }
 
-    // Hooks that moved into their `*-common` package (a hook is data: id +
-    // payload schema) are compared at their new home; the ids are unchanged.
+    // Hooks that moved into their `*-common` / `*-backend-api` package (a hook
+    // is data: id + payload schema) are compared at their new home; the ids are
+    // unchanged.
     const MOVED_HOOK_MODULES: Record<string, string> = {
       "core/script-packages-backend/src/hooks.ts":
         "core/script-packages-common/src/hooks.ts",
       "core/secrets-backend/src/hooks.ts": "core/secrets-common/src/hooks.ts",
+      "core/catalog-backend/src/hooks.ts": "core/catalog-backend-api/src/hooks.ts",
+      "core/healthcheck-backend/src/hooks.ts":
+        "core/healthcheck-backend-api/src/hooks.ts",
     };
     for (const [file, ids] of Object.entries(before.hooks)) {
       const now = MOVED_HOOK_MODULES[file] ?? file;

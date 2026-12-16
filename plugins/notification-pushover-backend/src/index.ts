@@ -1,3 +1,4 @@
+import { defineForm, field } from "@checkstack/common";
 import { z } from "zod";
 import {
   createBackendPlugin,
@@ -22,22 +23,55 @@ import { pluginMetadata } from "./plugin-metadata";
  * Admin configuration for Pushover strategy.
  * Admins register an app at pushover.net and provide the API token.
  */
-const pushoverConfigSchemaV1 = z.object({
-  apiToken: secret()
-    .max(512)
-    .describe("Pushover application API token"),
-});
+const pushoverConfigSchemaV1 = defineForm(
+  z.object({
+    apiToken: field.ui(secret().max(512), {
+      label: "API token",
+      description: "Pushover application API token",
+      help: {
+        summary:
+          "On pushover.net choose Create an Application/API Token, then copy the API Token/Key of the new application.",
+      },
+      section: "application",
+    }),
+  }),
+  {
+    sections: [
+      {
+        id: "application",
+        title: "Pushover application",
+        description: "One Pushover application shared by all users. Each user adds their own user key.",
+      },
+    ],
+  },
+).schema;
 
 type PushoverConfig = z.infer<typeof pushoverConfigSchemaV1>;
 
 /**
  * User configuration for Pushover - users provide their user key.
  */
-const pushoverUserConfigSchema = z.object({
-  userKey: secret()
-    .max(512)
-    .describe("Pushover user key"),
-});
+const pushoverUserConfigSchema = defineForm(
+  z.object({
+    userKey: field.ui(secret().max(512), {
+      label: "User key",
+      description: "Pushover user key",
+      help: {
+        summary: "Shown at the top right of your pushover.net dashboard as Your User Key.",
+      },
+      section: "account",
+    }),
+  }),
+  {
+    sections: [
+      {
+        id: "account",
+        title: "Your Pushover account",
+        description: "The Pushover account that receives your notifications.",
+      },
+    ],
+  },
+).schema;
 
 type PushoverUserConfig = z.infer<typeof pushoverUserConfigSchema>;
 
@@ -155,7 +189,11 @@ const pushoverStrategy: NotificationStrategy<
       logger,
     });
     if (!apiResult.ok) {
-      return { success: false, error: apiResult.error };
+      return {
+        success: false,
+        error: apiResult.error,
+        retryAfterMs: apiResult.retryAfterMs,
+      };
     }
 
     const result = (await apiResult.response.json()) as {
@@ -210,7 +248,7 @@ export default createBackendPlugin({
 export {
   pushoverConfigSchemaV1,
   pushoverUserConfigSchema,
-  
+  pushoverStrategy,
   PUSHOVER_API_URL,
   EMERGENCY_RETRY_SECONDS,
   EMERGENCY_EXPIRE_SECONDS,

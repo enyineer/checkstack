@@ -318,6 +318,16 @@
       }
     },
     {
+      "id": "auth.strategyEdit",
+      "path": "/settings/sign-in/strategy/:strategyId",
+      "legacy": [],
+      "chrome": "app",
+      "listed": false,
+      "placement": {
+        "parentRoute": "auth.signIn"
+      }
+    },
+    {
       "id": "auth.teams",
       "path": "/settings/access/teams",
       "legacy": [
@@ -1006,6 +1016,16 @@
       }
     },
     {
+      "id": "notification.channelSetup",
+      "path": "/settings/notification-routing/channel/:strategyId",
+      "legacy": [],
+      "chrome": "app",
+      "listed": false,
+      "placement": {
+        "parentRoute": "notification.routing"
+      }
+    },
+    {
       "id": "notification.deliveryAttempts",
       "path": "/settings/notification-routing/attempts",
       "legacy": [
@@ -1069,6 +1089,26 @@
       "listed": false,
       "placement": {
         "parent": "settings.personal"
+      }
+    },
+    {
+      "id": "notification.teamChannelEdit",
+      "path": "/notifications/teams/:teamId/channels/:channelId",
+      "legacy": [],
+      "chrome": "app",
+      "listed": false,
+      "placement": {
+        "parentRoute": "auth.teams"
+      }
+    },
+    {
+      "id": "notification.teamChannelNew",
+      "path": "/notifications/teams/:teamId/channels/new",
+      "legacy": [],
+      "chrome": "app",
+      "listed": false,
+      "placement": {
+        "parentRoute": "auth.teams"
       }
     },
     {
@@ -1263,6 +1303,16 @@
       "listed": true,
       "placement": {
         "parent": "settings.platform"
+      }
+    },
+    {
+      "id": "secrets.backendSetup",
+      "path": "/settings/secrets/backend/setup",
+      "legacy": [],
+      "chrome": "app",
+      "listed": false,
+      "placement": {
+        "parentRoute": "secrets.home"
       }
     },
     {

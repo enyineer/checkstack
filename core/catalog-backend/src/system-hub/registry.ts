@@ -2,7 +2,7 @@ import type { ExtensionPointFactory } from "@checkstack/backend-api";
 import type {
   SystemHubContributor,
   SystemHubExtensionPoint,
-} from "./extension-point";
+} from "@checkstack/catalog-backend-api";
 
 /** A registered contributor plus the plugin that contributed it. */
 export interface RegisteredSystemHubContributor {

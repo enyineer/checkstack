@@ -1,13 +1,7 @@
 import React from "react";
-import { readyData, usePluginClient } from "@checkstack/frontend-api";
-import { useSignal } from "@checkstack/signal-frontend";
-import {
-  QueueApi,
-  QUEUE_LAG_CHANGED,
-  type LagSeverity,
-} from "@checkstack/queue-common";
 import { Alert, AlertTitle, AlertDescription } from "@checkstack/ui";
 import { AlertTriangle, AlertCircle } from "lucide-react";
+import { useQueueLag } from "./useQueueLag";
 
 interface QueueLagAlertProps {
   /** Only show if user has queue settings access */
@@ -22,45 +16,20 @@ interface QueueLagAlertProps {
 export const QueueLagAlert: React.FC<QueueLagAlertProps> = ({
   requireAccess = true,
 }) => {
-  const queueClient = usePluginClient(QueueApi);
-
-  // The read is gated on the queue settings read rule.
-  const lag = queueClient.getLagStatus.useGatedQuery(undefined, {
-    staleTime: 30_000, // Cache for 30 seconds
-  });
-  const lagStatus = readyData(lag);
-
-  // State for real-time updates via signal
-  const [signalData, setSignalData] = React.useState<
-    | {
-        pending: number;
-        severity: LagSeverity;
-      }
-    | undefined
-  >();
-
-  // Listen for real-time lag updates
-  useSignal(QUEUE_LAG_CHANGED, (payload) => {
-    setSignalData({ pending: payload.pending, severity: payload.severity });
-  });
-
-  // Use signal data if available, otherwise use query data
-  const pending = signalData?.pending ?? lagStatus?.pending ?? 0;
-  const severity = signalData?.severity ?? lagStatus?.severity ?? "none";
+  const { state, pending, severity } = useQueueLag();
 
   // Don't render if loading, no access, or no lag
-  if (lag.state === "loading") {
+  if (state === "loading") {
     return;
   }
 
-  if (requireAccess && lag.state === "denied") {
+  if (requireAccess && state === "denied") {
     return;
   }
 
   if (severity === "none") {
     return;
   }
-
   const variant = severity === "critical" ? "error" : "warning";
   const Icon = severity === "critical" ? AlertCircle : AlertTriangle;
   const title =

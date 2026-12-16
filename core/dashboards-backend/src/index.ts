@@ -7,7 +7,7 @@ import {
   type SafeDatabase,
 } from "@checkstack/backend-api";
 import { entityExtensionPoint } from "@checkstack/automation-backend";
-import { CATALOG_SYSTEM_ENTITY_KIND } from "@checkstack/catalog-backend";
+import { CATALOG_SYSTEM_ENTITY_KIND } from "@checkstack/catalog-backend-api";
 import { searchProviderExtensionPoint } from "@checkstack/command-backend";
 import { AuthApi } from "@checkstack/auth-common";
 import { extractErrorMessage, resolveRoute } from "@checkstack/common";
@@ -32,11 +32,11 @@ import {
   pluginMetadata,
 } from "@checkstack/dashboards-common";
 import { aiGuidanceExtensionPoint, aiToolExtensionPoint } from "@checkstack/ai-backend";
+import { dashboardBlockExtensionPoint } from "@checkstack/dashboards-backend-api";
 import { DashboardService } from "./service";
 import {
   CORE_DASHBOARD_WIDGETS,
   createBuildingBlocksRegistry,
-  dashboardBlockExtensionPoint,
   eraseDataSourceBlock,
 } from "./building-blocks";
 import { createGetBuildingBlocksTool } from "./ai/building-blocks-tool";
@@ -323,20 +323,3 @@ dashboardRegistration.linksChanged();
     });
   },
 });
-
-export {
-  dashboardBlockExtensionPoint,
-  type DashboardBlockExtensionPoint,
-  type DashboardDataSourceBlock,
-  type DashboardWidgetBlock,
-} from "./building-blocks";
-export {
-  type DashboardWidgetSnapshotReadArgs,
-  type DashboardWidgetSnapshotReader,
-  type DashboardWidgetSnapshotResult,
-} from "./snapshots";
-export {
-  type DashboardSnapshotReadArgs,
-  type DashboardSnapshotReader,
-  type DashboardSnapshotResult,
-} from "./snapshots";

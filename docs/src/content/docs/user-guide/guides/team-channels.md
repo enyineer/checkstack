@@ -12,11 +12,16 @@ A team channel sends a team's alerts to one shared place, such as the team's Sla
 
 ## Add a channel
 
+Adding a channel is a short setup on its own page. Each step opens when the one before it is done, and the button at the bottom always names what happens next.
+
 1. Open **Settings > Teams and access > Teams** and select the team.
 2. Under **Channels**, click **Add channel**.
-3. Choose the type, give the channel a name (for example `#payments-alerts`) and fill in the address. The instructions next to the form say where to find it, for example the incoming webhook URL of a Slack channel.
-4. Click **Add and send code**. Checkstack posts a 6-digit code to the channel.
-5. Type the code in the field under the channel and click **Verify**.
+3. **Type**: choose where the alerts go, for example Slack or a webhook. Only the types an admin turned on for teams are offered.
+4. **Destination**: give the channel a name (for example `#payments-alerts`) and fill in the address, or pick it from the list when the type can search for destinations. The instructions above the form say where to find the address, for example the incoming webhook URL of a Slack channel. Click **Send code**. Checkstack adds the channel and posts a 6-digit code to it.
+5. **Verify**: type the code and click **Confirm channel**. If the code did not arrive or expired, click **Send again** (it waits a few seconds between sends).
+6. **Delivery**: choose instant delivery or a digest and any quiet hours, then click **Save**. You return to the team page.
+
+If you leave the page after the code was sent, the channel stays on the team page as **Waiting for code**. Open it with **Edit** to finish.
 
 For Backstage, search for the team's group in the picker (it lists the groups of the Backstage catalog) or type its entity ref, for example `group:default/payments`. Backstage delivers each alert, and the code, to the inbox of every member of the group.
 
@@ -32,11 +37,13 @@ The channel receives nothing until it is verified. A Slack team channel needs an
 ```
 
 > [!NOTE]
-> A team can ask for at most 5 codes per minute. If a code expires or you typed it wrong too often, click **Send again**.
+> A team can ask for at most 5 codes per minute. If a code expires or you typed it wrong too often, click **Send again** under **Verify**.
 
 ## Edit a channel
 
-Click the pencil next to a channel to rename it, change its schedule or change its address. Secret fields such as a webhook URL are not shown: leave them blank to keep the stored value. A changed address makes the channel unverified again: Checkstack posts a new code to the new address and the channel receives nothing until you type it under the channel and click **Verify**, the same as when you added it.
+Click the pencil next to a channel. The edit page has the same sections as adding one, without the type, which cannot change. Rename the channel, change its address, set its delivery, or turn it off under **Status**. Secret fields such as a webhook URL are not shown: leave them blank to keep the stored value. A changed address makes the channel unverified again: the button reads **Save and send code**, Checkstack posts a new code to the new address, and the channel receives nothing until you confirm it under **Verify**, the same as when you added it.
+
+To stop a channel for good, click the trash icon next to it on the team page.
 
 ## Schedule a channel
 
@@ -46,7 +53,7 @@ Each channel has its own schedule, with the same choices you have for your perso
 - **Hourly digest** or **Daily digest**: alerts are collected and posted as one summary at the start of each hour, or once a day at the time you pick.
 - **Quiet hours**: alerts during the window are held and posted as one summary when it ends. **Always deliver critical alerts** lets critical alerts through anyway.
 
-The channel row shows the schedule and how many alerts are waiting for the next digest.
+The channel's row on the team page shows the schedule, how many alerts are waiting for the next digest and when it last delivered.
 
 ## Choose what the team follows
 
@@ -74,9 +81,9 @@ A click on **Acknowledge** in a shared channel acts as the Checkstack user linke
 
 | What you see | What to do |
 | --- | --- |
-| **Waiting for code** | Click **Send code** and type the code you receive in the channel. |
+| **Waiting for code** | Click the pencil, then **Send code** under **Verify**, and type the code you receive in the channel. |
 | **Unavailable** | An admin turned the delivery channel off. Ask them to turn it on under Settings > Notifications. |
-| **Failing** with an error | The last delivery failed. Check the address (a deleted Slack webhook returns 404), then edit the channel and enter the right address. |
+| **Error** | The last delivery failed. Check the address (a deleted Slack webhook returns 404), then edit the channel and enter the right address. |
 | Checking a team under **Follow for a team** fails | The team cannot read the item, or the alert type needs a rule no manager of the team holds. Give the team a grant on the item first. |
 
 ## Related

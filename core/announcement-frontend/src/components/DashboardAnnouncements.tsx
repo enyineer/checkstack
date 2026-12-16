@@ -10,6 +10,7 @@ import {
 } from "@checkstack/announcement-common";
 import {
   cn,
+  CollapsedSectionRow,
   MarkdownBlock,
   QueryErrorState,
   StatusBadge,
@@ -142,7 +143,13 @@ export function selectCardAnnouncements<T extends { displayMode: string }>({
 export const DashboardAnnouncements: React.FC<{
   /** Leave out announcements the banner shows (Home: the banner is above). */
   skipShownAsBanner?: boolean;
-}> = ({ skipShownAsBanner = false }) => {
+  /**
+   * Fold to ONE line ("Announcements, 2 active"), as Home's lower band does
+   * while Home is red. `onExpand` then opens the cards.
+   */
+  collapsed?: boolean;
+  onExpand?: () => void;
+}> = ({ skipShownAsBanner = false, collapsed = false, onExpand }) => {
   const { isLowPower } = usePerformance();
   const announcementClient = usePluginClient(AnnouncementApi);
 
@@ -179,6 +186,16 @@ export const DashboardAnnouncements: React.FC<{
   // Denied, loading or none to show: the section does not show up.
   if (announcementsRead.state !== "ready" || dashboardAnnouncements.length === 0) {
     return <></>;
+  }
+
+  if (collapsed && onExpand) {
+    return (
+      <CollapsedSectionRow
+        title="Announcements"
+        summary={`${dashboardAnnouncements.length} active`}
+        onExpand={onExpand}
+      />
+    );
   }
 
   return (

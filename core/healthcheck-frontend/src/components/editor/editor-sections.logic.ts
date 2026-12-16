@@ -5,7 +5,8 @@
  */
 import { thresholdCountsValid } from "../assignments/assignment-editor.logic";
 import type { AssignmentDefaults } from "@checkstack/healthcheck-common";
-import { editorSectionAnchor, type EditorIssue as KitEditorIssue } from "@checkstack/ui";
+import { healthCheckEditorSectionAnchor } from "@checkstack/healthcheck-common";
+import type { EditorIssue as KitEditorIssue } from "@checkstack/ui";
 import type { EditorDraft } from "./editor-draft.logic";
 
 export const EDITOR_SECTIONS = ["what", "rules", "where", "alerting", "more"] as const;
@@ -19,12 +20,9 @@ export const SECTION_TITLES: Record<EditorSectionId, string> = {
   more: "More",
 };
 
-/** Anchor prefix of the editor's sections: ids stay `hc-section-<id>` (deep links, e2e). */
-export const EDITOR_ANCHOR_PREFIX = "hc";
-
-/** DOM id of a section anchor (`hc-section-<id>`). */
+/** DOM id of a section anchor (`hc-section-<id>`; deep links, e2e). */
 export function sectionAnchor(section: EditorSectionId): string {
-  return editorSectionAnchor({ prefix: EDITOR_ANCHOR_PREFIX, section });
+  return healthCheckEditorSectionAnchor({ section });
 }
 
 function hasAlertingDefaults(defaults: AssignmentDefaults): boolean {

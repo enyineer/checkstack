@@ -15,6 +15,10 @@ import {
   QueryErrorState,
   applySchemaDefaults,
   cn,
+  mergeSectionValue,
+  resolveSchemaAnchor,
+  schemaSectionSummary,
+  splitSchemaSections,
   useEditorSections,
   useSaveShortcut,
   useUnsavedChangesGuard,
@@ -25,7 +29,6 @@ import {
   PROVIDER_FIELD_PREFIX,
   PROVIDER_SOURCE_SECTION,
   PROVIDER_TYPE_ANCHOR,
-  mergeSectionValue,
   prepareProviderConfig,
   providerEditorDirty,
   providerEditorIssues,
@@ -33,9 +36,6 @@ import {
   providerKeptSecrets,
   providerSaveErrors,
   providerSaveSummary,
-  providerSectionSummary,
-  resolveProviderAnchor,
-  splitProviderSchema,
   type EditableProvider,
 } from "../components/providerEditor.logic";
 
@@ -130,7 +130,7 @@ const ProviderEditorForm: React.FC<{
 
   const activeType = types.find((type) => type.id === typeId);
   const schema = activeType?.configSchema;
-  const formSections = useMemo(() => (schema ? splitProviderSchema({ schema }) : []), [schema]);
+  const formSections = useMemo(() => (schema ? splitSchemaSections({ schema }) : []), [schema]);
   const keepExistingSecretFields = useMemo(() => providerKeptSecrets({ provider }), [provider]);
 
   const sectionDefs = useMemo(
@@ -159,7 +159,7 @@ const ProviderEditorForm: React.FC<{
     }
     editor.setExpanded(issue.section, true);
     editor.jumpTo(
-      resolveProviderAnchor({ anchor, exists: (id) => document.querySelector(`#${CSS.escape(id)}`) !== null }),
+      resolveSchemaAnchor({ idPrefix: PROVIDER_FIELD_PREFIX, anchor, exists: (id) => document.querySelector(`#${CSS.escape(id)}`) !== null }),
     );
   };
 
@@ -233,7 +233,7 @@ const ProviderEditorForm: React.FC<{
     setFieldErrors({});
     setFormKey((key) => key + 1);
     // The new type's sections start open, like the first type's did.
-    for (const section of nextSchema ? splitProviderSchema({ schema: nextSchema }) : []) {
+    for (const section of nextSchema ? splitSchemaSections({ schema: nextSchema }) : []) {
       editor.setExpanded(section.id, true);
     }
   };
@@ -300,7 +300,7 @@ const ProviderEditorForm: React.FC<{
             key={section.id}
             {...editor.sectionProps(section.id)}
             {...(section.description ? { description: section.description } : {})}
-            summary={providerSectionSummary({ section, value: config, keepExistingSecretFields })}
+            summary={schemaSectionSummary({ section, value: config, keptSecrets: keepExistingSecretFields })}
           >
             <DynamicForm
               key={`${typeId}-${section.id}-${formKey}`}

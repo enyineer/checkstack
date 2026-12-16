@@ -26,7 +26,8 @@
   "dependencies": {
     "@checkstack/backend-api": "workspace:*",
     "@checkstack/common": "workspace:*",
-    "{{scoped pluginBaseName}}-common": "workspace:*",
+    "{{scoped pluginBaseName}}-common": "workspace:*",{{#if hasBackendApi}}
+    "{{scoped pluginBaseName}}-backend-api": "workspace:*",{{/if}}
     "@orpc/server": "^1.13.2",
     "drizzle-orm": "^0.45.1"
   },

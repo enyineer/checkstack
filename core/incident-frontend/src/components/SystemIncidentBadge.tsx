@@ -11,7 +11,7 @@ import {
 import { IncidentApi } from "../api";
 import { type IncidentWithSystems } from "@checkstack/incident-common";
 import { StatusBadge } from "@checkstack/ui";
-import { useSystemBadgeDataOptional } from "@checkstack/dashboard-frontend";
+import { useSystemIncidentBadgeDataOptional } from "./SystemIncidentBadgeData";
 
 type Props = SlotContext<typeof SystemStateBadgesSlot>;
 
@@ -37,19 +37,19 @@ function getMostSevereIncident(
  * Displays an incident badge for a system when it has an active incident.
  * Shows nothing if no active incidents.
  *
- * When rendered within SystemBadgeDataProvider, uses bulk-fetched data.
+ * When rendered within SystemIncidentBadgeDataProvider, uses bulk-fetched data.
  * Otherwise, falls back to individual fetch.
  *
  * Listens for realtime updates via signals.
  */
 export const SystemIncidentBadge: React.FC<Props> = ({ system }) => {
   const incidentClient = usePluginClient(IncidentApi);
-  const badgeData = useSystemBadgeDataOptional();
+  const badgeData = useSystemIncidentBadgeDataOptional();
 
   // Try to get data from provider first
-  const providerData = badgeData?.getSystemBadgeData(system?.id ?? "");
-  const providerIncident = providerData
-    ? getMostSevereIncident(providerData.incidents)
+  const providerIncidents = badgeData?.getIncidents(system?.id ?? "");
+  const providerIncident = providerIncidents
+    ? getMostSevereIncident(providerIncidents)
     : undefined;
 
   // Query for incidents if not using provider

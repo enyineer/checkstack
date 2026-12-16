@@ -21,6 +21,8 @@ const emptyIssues: GetIssuesOutput = {
   scope: "all",
   availableScopes: ["all"],
   checkedSources: [],
+  earlySignals: null,
+  outsideScope: null,
   inaccessibleSources: [],
   failedSources: [],
   sourceLabels: {},

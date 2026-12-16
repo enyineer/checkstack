@@ -21,10 +21,11 @@
     "pg": "^8.11.0"
   },
   "devDependencies": {
+    "@checkstack/scripts": "workspace:*",
+    "@checkstack/test-utils-backend": "workspace:*",
+    "@checkstack/tsconfig": "workspace:*",
     "@types/bun": "^1.0.0",
     "typescript": "^5.0.0",
-    "@checkstack/tsconfig": "workspace:*",
-    "@checkstack/scripts": "workspace:*",
     "zod": "^4.2.1"
   },
   "description": "Checkstack healthcheck-postgres-backend plugin",

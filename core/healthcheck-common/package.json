@@ -23,12 +23,14 @@
     "@checkstack/signal-common": "workspace:*",
     "@checkstack/tips-common": "workspace:*",
     "@checkstack/triage-common": "workspace:*",
+    "react": "19.2.7",
     "zod": "^4.2.1"
   },
   "devDependencies": {
     "typescript": "^5.7.2",
     "@checkstack/tsconfig": "workspace:*",
-    "@checkstack/scripts": "workspace:*"
+    "@checkstack/scripts": "workspace:*",
+    "@types/react": "^19.0.0"
   },
   "scripts": {
     "typecheck": "tsgo -b",

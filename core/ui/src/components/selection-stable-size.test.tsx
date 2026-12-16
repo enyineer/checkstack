@@ -11,6 +11,7 @@ import { DurationInput } from "./DurationInput";
 import { Stepper } from "./Stepper";
 import { DataTableFilterBar } from "./DataTable/DataTableFilterBar";
 import { SettingsSection } from "./SettingsPageLayout";
+import { ConnectorTypePicker } from "./ConnectorSetup/ConnectorTypePicker";
 
 afterEach(cleanup);
 
@@ -221,6 +222,28 @@ describe("selection never changes a control's size", () => {
       find: (container) => byText(container, "2"),
     });
     expect(sizeAffectingClassDiff(indicator)).toEqual([]);
+  });
+
+  it("ConnectorTypePicker cards", () => {
+    const options = [
+      { id: "a", label: "Slack", description: "Post to a channel" },
+      { id: "b", label: "Email", description: "Send mail" },
+    ];
+    const card = classesInBothStates({
+      renderWith: (value) => <ConnectorTypePicker options={options} value={value} onSelect={() => {}} />,
+      find: (container) => {
+        const match = container.querySelector('[role="radio"]');
+        if (!match) throw new Error("no card");
+        return match;
+      },
+    });
+    expect(sizeAffectingClassDiff(card)).toEqual([]);
+    // The name inside the card keeps its weight too.
+    const name = classesInBothStates({
+      renderWith: (value) => <ConnectorTypePicker options={options} value={value} onSelect={() => {}} />,
+      find: (container) => byText(container, "Slack"),
+    });
+    expect(sizeAffectingClassDiff(name)).toEqual([]);
   });
 });
 

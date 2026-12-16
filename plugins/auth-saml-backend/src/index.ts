@@ -25,6 +25,7 @@ import {
 import { z } from "zod";
 import { hashPassword } from "better-auth/crypto";
 import * as samlify from "samlify";
+import { installSamlSchemaValidator } from "./schema-validator";
 import {
   answersAuthnRequest,
   assertionReplayKey,
@@ -39,7 +40,12 @@ import {
   resolveAcsLinkIntent,
   samlLinkBindingCookieHeader,
 } from "./helpers";
-import { extractErrorMessage, resolveRoute } from "@checkstack/common";
+import { extractErrorMessage, resolveRoute, defineForm, field } from "@checkstack/common";
+import { testSamlConfig } from "./test-connection";
+import { resolveSamlBaseUrl, samlAcsUrl, samlSetupUrls } from "./urls";
+
+// samlify rejects every login response until a schema validator is registered.
+installSamlSchemaValidator();
 
 // SAML Configuration Schema V1
 const _samlConfigV1 = z.object({
@@ -259,7 +265,116 @@ const samlConfigV3 = samlConfigV2.extend({
 // SAML Configuration Schema V4 - Drops `linkExistingAccountsByEmail`: a SAML
 // login is never linked to an existing user by email any more. Users who
 // relied on it get an admin-approved link request instead (or Connect).
-const samlConfigV4 = samlConfigV3.omit({ linkExistingAccountsByEmail: true });
+// Only metadata (sections, labels, help) is added on top: every field keeps the
+// type, bounds and default it has in V2, so stored configs are unchanged.
+const samlV3Shape = samlConfigV3.shape;
+const samlConfigV4 = defineForm(
+  samlConfigV3.omit({ linkExistingAccountsByEmail: true }).extend({
+    idpMetadataUrl: field.ui(samlV3Shape.idpMetadataUrl, {
+      label: "IdP metadata URL",
+      description: "URL to fetch IdP metadata XML (optional if providing metadata directly)",
+      help: { summary: "Your identity provider publishes this as its SAML metadata or federation metadata URL." },
+      placeholder: "https://idp.example.com/metadata",
+      section: "idp",
+    }),
+    idpMetadata: field.ui(samlV3Shape.idpMetadata, {
+      label: "IdP metadata XML",
+      description: "IdP metadata XML content (used if URL is not provided)",
+      section: "idp",
+      advanced: true,
+    }),
+    idpEntityId: field.ui(samlV3Shape.idpEntityId, {
+      label: "IdP entity ID",
+      description: "IdP Entity ID (extracted from metadata if not provided)",
+      section: "idp",
+      advanced: true,
+    }),
+    idpSingleSignOnUrl: field.ui(samlV3Shape.idpSingleSignOnUrl, {
+      label: "IdP sign-on URL",
+      description: "IdP SSO URL (extracted from metadata if not provided)",
+      placeholder: "https://idp.example.com/sso",
+      section: "idp",
+      advanced: true,
+    }),
+    idpCertificate: field.ui(samlV3Shape.idpCertificate, {
+      label: "IdP certificate",
+      description: "IdP X.509 certificate for signature validation (PEM format)",
+      section: "idp",
+      advanced: true,
+    }),
+    spEntityId: field.ui(samlV3Shape.spEntityId, {
+      label: "Service provider entity ID",
+      description: "Service Provider Entity ID (your application identifier)",
+      help: { summary: "Enter the same value as the audience or entity ID of this app in your identity provider." },
+      section: "sp",
+    }),
+    spPrivateKey: field.ui(samlV3Shape.spPrivateKey, {
+      label: "Signing private key",
+      description: "SP private key for signing requests (PEM format)",
+      section: "sp",
+      advanced: true,
+    }),
+    spCertificate: field.ui(samlV3Shape.spCertificate, {
+      label: "Signing certificate",
+      description: "SP public certificate (PEM format)",
+      section: "sp",
+      advanced: true,
+    }),
+    attributeMapping: field.ui(samlV3Shape.attributeMapping, {
+      label: "Attribute mapping",
+      description: "Map SAML attributes to user fields",
+      section: "users",
+    }),
+    groupMapping: field.ui(samlV3Shape.groupMapping, {
+      label: "Group to role mapping",
+      description: "Map SAML groups to Checkstack roles",
+      section: "groups",
+    }),
+    wantAssertionsSigned: field.ui(samlV3Shape.wantAssertionsSigned, {
+      label: "Require signed assertions",
+      description: "Require signed SAML assertions",
+      section: "security",
+    }),
+    signAuthnRequest: field.ui(samlV3Shape.signAuthnRequest, {
+      label: "Sign sign-in requests",
+      description: "Sign authentication requests sent to IdP",
+      help: {
+        summary:
+          "Turn this on when your identity provider requires signed sign-in requests (Keycloak does by default), and add the signing private key and certificate under Service provider.",
+      },
+      section: "security",
+    }),
+  }),
+  {
+    sections: [
+      {
+        id: "idp",
+        title: "Identity provider",
+        description: "Where people sign in. Give the metadata URL, or fill in the details by hand.",
+      },
+      {
+        id: "sp",
+        title: "This application",
+        description: "How Checkstack identifies itself to your identity provider.",
+      },
+      {
+        id: "users",
+        title: "User mapping",
+        description: "Which SAML attributes carry a person's email and name.",
+      },
+      {
+        id: "groups",
+        title: "Groups & roles",
+        description: "Give people a Checkstack role from their identity provider groups.",
+      },
+      {
+        id: "security",
+        title: "Security",
+        description: "Signature requirements for assertions and requests.",
+      },
+    ],
+  },
+).schema;
 
 type SamlConfig = z.infer<typeof samlConfigV4>;
 
@@ -324,6 +439,10 @@ const samlStrategy: AuthStrategy<SamlConfig> = {
     type: "redirect",
     target: "/api/auth-saml/saml/login",
   },
+  // Reads the IdP metadata (or the manual certificate) and reports its expiry.
+  test: ({ config }) => testSamlConfig({ config }),
+  // The ACS and SP metadata URLs, built where the real sign-in builds them.
+  setupUrls: ({ baseUrl }) => samlSetupUrls({ baseUrl }),
   adminInstructions: `
 ## SAML SSO Configuration
 
@@ -340,10 +459,7 @@ Configure SAML 2.0 Single Sign-On to allow users to authenticate via your organi
 3. Set the **IdP Entity ID** if different from the SSO URL
 
 ### Service Provider Setup
-Configure your IdP with these values:
-- **SP Entity ID**: Your configured entity ID (default: \`checkstack\`)
-- **ACS URL**: \`https://yourdomain.com/api/auth-saml/saml/acs\`
-- **SP Metadata**: \`https://yourdomain.com/api/auth-saml/saml/metadata\`
+Configure your IdP with the **SP Entity ID** you set below (default: \`checkstack\`) and the **ACS URL** and **SP metadata** URLs listed on this page.
 
 ### Attribute Mapping
 Map SAML attributes from your IdP to user fields:
@@ -436,11 +552,7 @@ export default createBackendPlugin({
           }
 
           // Build the base URL from environment or request context
-          const baseUrl =
-            process.env.PUBLIC_URL ||
-            process.env.BASE_URL ||
-            "http://localhost:3000";
-          const acsUrl = `${baseUrl}/api/auth-saml/saml/acs`;
+          const acsUrl = samlAcsUrl({ baseUrl: resolveSamlBaseUrl() });
 
           // Create Service Provider
           const spConfig: Parameters<typeof samlify.ServiceProvider>[0] = {

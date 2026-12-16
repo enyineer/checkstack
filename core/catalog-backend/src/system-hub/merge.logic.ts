@@ -23,7 +23,7 @@ import type {
   SystemHubResult,
   SystemHubStatusPart,
   SystemSituationPart,
-} from "./extension-point";
+} from "@checkstack/catalog-backend-api";
 
 /**
  * Pure merge rules of the system hub reads (pinned by `merge.logic.test.ts`).

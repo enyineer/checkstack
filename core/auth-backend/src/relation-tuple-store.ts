@@ -53,6 +53,58 @@ export {
 } from "@checkstack/common";
 export const TYPE_OBJECT_ID = "*";
 
+/** A team that stands for an object: its owner, or (as a fallback) an editor. */
+export interface ObjectOwner {
+  objectId: string;
+  teamId: string;
+  teamName: string;
+  relation: "owner" | "editor";
+}
+
+const relationRank = (relation: string): number => (relation === "owner" ? 0 : 1);
+
+/**
+ * PURE: one team per object from its owner/editor tuples. An owner always wins
+ * (the first by name when there are several); without one, an editor team
+ * stands in when `fallbackToEditors` is set, again the first by name. Objects
+ * with neither are omitted.
+ */
+export function pickObjectTeams({
+  rows,
+  fallbackToEditors,
+}: {
+  rows: ReadonlyArray<{
+    objectId: string;
+    teamId: string;
+    teamName: string;
+    relation: string;
+  }>;
+  fallbackToEditors: boolean;
+}): ObjectOwner[] {
+  const best = new Map<string, ObjectOwner>();
+  for (const row of rows) {
+    if (row.relation !== "owner" && !(fallbackToEditors && row.relation === "editor")) {
+      continue;
+    }
+    const candidate: ObjectOwner = {
+      objectId: row.objectId,
+      teamId: row.teamId,
+      teamName: row.teamName,
+      relation: row.relation === "owner" ? "owner" : "editor",
+    };
+    const current = best.get(row.objectId);
+    if (
+      !current ||
+      relationRank(candidate.relation) < relationRank(current.relation) ||
+      (relationRank(candidate.relation) === relationRank(current.relation) &&
+        candidate.teamName.localeCompare(current.teamName) < 0)
+    ) {
+      best.set(row.objectId, candidate);
+    }
+  }
+  return [...best.values()];
+}
+
 export type Relation = TeamRole | "creator";
 
 /** Relations that grant access to a concrete object (not `creator`). */
@@ -503,21 +555,27 @@ export class RelationTupleStore {
 
   /**
    * The owning team (relation `owner`) of each object, with its name. Objects
-   * without an owner are omitted. One query joined to `team`.
+   * without an owner are omitted, unless `fallbackToEditors` is set: then an
+   * object with no owner reports the editor team that sorts first by name (so
+   * the answer is stable), tagged `relation: "editor"`. One query joined to
+   * `team`, whichever way it is called.
    */
   async getObjectOwners({
     objectType,
     objectIds,
+    fallbackToEditors = false,
   }: {
     objectType: string;
     objectIds: string[];
-  }): Promise<Array<{ objectId: string; teamId: string; teamName: string }>> {
+    fallbackToEditors?: boolean;
+  }): Promise<ObjectOwner[]> {
     if (objectIds.length === 0) return [];
-    return this.db
+    const rows = await this.db
       .select({
         objectId: schema.relationTuple.objectId,
         teamId: schema.team.id,
         teamName: schema.team.name,
+        relation: schema.relationTuple.relation,
       })
       .from(schema.relationTuple)
       .innerJoin(schema.team, eq(schema.team.id, schema.relationTuple.subjectId))
@@ -525,10 +583,13 @@ export class RelationTupleStore {
         and(
           eq(schema.relationTuple.objectType, objectType),
           inArray(schema.relationTuple.objectId, objectIds),
-          eq(schema.relationTuple.relation, "owner"),
+          fallbackToEditors
+            ? inArray(schema.relationTuple.relation, ["owner", "editor"])
+            : eq(schema.relationTuple.relation, "owner"),
           eq(schema.relationTuple.subjectType, "team"),
         ),
       );
+    return pickObjectTeams({ rows, fallbackToEditors });
   }
 
   /**

@@ -271,7 +271,7 @@ To react to ANOTHER domain's entity changes, use `onEntityChanged` from the same
 
 ```ts
 import { entityExtensionPoint } from "@checkstack/automation-backend";
-import { CATALOG_SYSTEM_ENTITY_KIND } from "@checkstack/catalog-backend";
+import { CATALOG_SYSTEM_ENTITY_KIND } from "@checkstack/catalog-backend-api";
 
 const entity = env.getExtensionPoint(entityExtensionPoint);
 

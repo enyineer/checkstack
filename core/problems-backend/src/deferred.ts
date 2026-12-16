@@ -102,6 +102,10 @@ export function deferProblemKind<TKey extends ProblemKey, TEvidence extends Prob
       const ready = await resolveHandle();
       return ready.findActive(key);
     },
+    findActiveMany: async (keys) => {
+      const ready = await resolveHandle();
+      return ready.findActiveMany(keys);
+    },
   };
   return {
     ...handle,

@@ -9,24 +9,39 @@ Slots and extension points owned by `@checkstack/frontend-api`. This page is gen
 
 ### `core.home-section`
 
-A section of the home page (`/`). Home renders EVERY section the visitor may see, stacked by `order`, under the page title and `HomeTopSlot` (see `pageTitle` for who renders them). The triage plugin contributes what needs attention (`triage`, order 0); the dashboards plugin contributes the dashboards the user pinned (`pinned-dashboards`, order 100). With no section at all, `/` renders the `DashboardSlot` sections stacked.
+A section of the home page (`/`), in the top band (always shown, stacked by `order`) or the lower band (`band: "lower"`: one line while Home is red, hideable). Triage is the top band (`triage`, order 0). With no section, `/` renders the `DashboardSlot` sections.
 
 - Export: `HomeSectionSlot` from `@checkstack/frontend-api`
 - Defined in: `core/frontend-api/src/slots.ts`
-- Context: `undefined`
+- Context: `HomeSectionContext`
 - Metadata: `HomeSectionMetadata`
+
+Context (`HomeSectionContext`):
+
+```ts
+/** Render ONE `CollapsedSectionRow` (or nothing). Never true in the top band. */
+collapsed: boolean;
+/** Expand the section. Stable. */
+expand: () => void;
+```
 
 Metadata (`HomeSectionMetadata`):
 
 ```ts
 /** Stable section id, lowercase, e.g. `triage` or `pinned-dashboards`. */
 id: string;
-/** Position on Home (lower first). The triage list is `0`; the pinned dashboards are `100`. Leave room between sections for others. */
+/** Position within the band (lower first). Triage is `0`; leave room between sections. */
 order?: number;
-/** The gate a visitor must pass to see this section, evaluated with `evaluateGate` (team-aware). Sections the visitor fails it for are left out, so a guest without the triage rule still gets the sections they may see. Omit it for a section everyone may see. */
+/** Gate (`evaluateGate`, team-aware) a visitor must pass; omit for everyone. */
 gate?: Gate;
-/** The section renders Home's page header (a `PageLayout` with the page title, the one h1) and, as the first child under it, the `HomeTopSlot` cards (`<ExtensionSlot slot={HomeTopSlot} />`). When a visible section sets it, the shell renders neither a title nor the top cards itself, so the title is always the first thing on the page. With no such section the shell renders the "Home" title and the cards. */
+/** The section renders Home's page header (the one h1) and, as its first child, `<ExtensionSlot slot={HomeTopSlot} />`; then the shell renders neither. Always top band. Without such a section the shell renders "Home". */
 pageTitle?: boolean;
+/** `"top"` (default, fixed) or `"lower"` (collapsible, hideable). */
+band?: "top" | "lower";
+/** Label of the collapsed row and the Customize menu. Default: the id. */
+title?: string;
+/** Lower band only: may the user hide it. Default `true`. */
+hideable?: boolean;
 ```
 
 Usage:
@@ -38,8 +53,28 @@ import { HomeSectionSlot } from "@checkstack/frontend-api";
 // in createFrontendPlugin({ extensions: [...] })
 createSlotExtension(HomeSectionSlot, {
   id: "<your-plugin>.<what-it-adds>",
-  component: MyComponent, // renders without props
+  component: MyComponent, // props: HomeSectionContext
   metadata: { /* HomeSectionMetadata */ },
+});
+```
+
+### `core.home.attention-insert`
+
+One compact line (or nothing) between the verdict and "Needs attention".
+
+- Export: `HomeAttentionInsertSlot` from `@checkstack/frontend-api`
+- Defined in: `core/frontend-api/src/slots.ts`
+
+Usage:
+
+```tsx
+import { createSlotExtension } from "@checkstack/frontend-api";
+import { HomeAttentionInsertSlot } from "@checkstack/frontend-api";
+
+// in createFrontendPlugin({ extensions: [...] })
+createSlotExtension(HomeAttentionInsertSlot, {
+  id: "<your-plugin>.<what-it-adds>",
+  component: MyComponent, // renders without props
 });
 ```
 
@@ -58,6 +93,26 @@ import { HomeTopSlot } from "@checkstack/frontend-api";
 
 // in createFrontendPlugin({ extensions: [...] })
 createSlotExtension(HomeTopSlot, {
+  id: "<your-plugin>.<what-it-adds>",
+  component: MyComponent, // renders without props
+});
+```
+
+### `core.home.verdict-warning`
+
+Warning chips in the verdict bar (queue lag).
+
+- Export: `HomeVerdictWarningSlot` from `@checkstack/frontend-api`
+- Defined in: `core/frontend-api/src/slots.ts`
+
+Usage:
+
+```tsx
+import { createSlotExtension } from "@checkstack/frontend-api";
+import { HomeVerdictWarningSlot } from "@checkstack/frontend-api";
+
+// in createFrontendPlugin({ extensions: [...] })
+createSlotExtension(HomeVerdictWarningSlot, {
   id: "<your-plugin>.<what-it-adds>",
   component: MyComponent, // renders without props
 });

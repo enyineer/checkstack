@@ -5,6 +5,7 @@ import {
   useApi,
   useGlobalScope,
   usePluginClient,
+  useReportEnvironmentDirectory,
   useQueryClient,
 } from "@checkstack/frontend-api";
 import { CatalogApi } from "@checkstack/catalog-common";
@@ -61,6 +62,9 @@ export function EnvironmentScopePicker() {
       fail: "Could not save the default",
     },
   });
+
+  // Platform surfaces (Home's scope line) name environments through this.
+  useReportEnvironmentDirectory({ environments });
 
   if (environments.length === 0) return null;
 

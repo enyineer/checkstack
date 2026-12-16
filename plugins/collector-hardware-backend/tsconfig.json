@@ -14,6 +14,9 @@
       "path": "../../core/healthcheck-common"
     },
     {
+      "path": "../../core/test-utils-backend"
+    },
+    {
       "path": "../healthcheck-ssh-common"
     }
   ]

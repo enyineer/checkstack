@@ -6,6 +6,7 @@ import {
   scaffoldSinglePackage,
   scaffoldStandaloneRoot,
   FULL_PLUGIN_TYPES,
+  type PackageType,
   type PluginLayout,
   type VersionResolver,
   type ScaffoldIo,
@@ -27,6 +28,21 @@ export const STANDALONE_PLUGIN_TYPES = FULL_PLUGIN_TYPES;
 
 export type StandalonePluginType = (typeof STANDALONE_PLUGIN_TYPES)[number];
 
+/**
+ * The package types the three-package layout emits, in dependency order:
+ * common, backend and frontend, plus the `backend-api` contract package when
+ * asked for.
+ */
+export function standalonePluginTypes({
+  withBackendApi,
+}: {
+  withBackendApi: boolean;
+}): PackageType[] {
+  return withBackendApi
+    ? ["common", "backend-api", "backend", "frontend"]
+    : [...STANDALONE_PLUGIN_TYPES];
+}
+
 export interface ScaffoldStandaloneWorkspaceOptions {
   /** Repo root directory to create (the workspace root). */
   rootDir: string;
@@ -41,6 +57,11 @@ export interface ScaffoldStandaloneWorkspaceOptions {
    * trio.
    */
   layout: PluginLayout;
+  /**
+   * Also scaffold the `<name>-backend-api` contract package (three-package
+   * layout only).
+   */
+  withBackendApi?: boolean;
   /**
    * Resolves concrete versions for the rendered `workspace:*` ranges.
    * `@checkstack/*` deps resolve from the registry; local trio siblings are
@@ -65,15 +86,19 @@ export function localSiblingNames({
   baseName,
   packageScope,
   layout,
+  withBackendApi = false,
 }: {
   baseName: string;
   packageScope: string;
   layout: PluginLayout;
+  withBackendApi?: boolean;
 }): Set<string> {
   const prefix = packageScope ? `@${packageScope}/` : "";
   if (layout === "single") return new Set([`${prefix}${baseName}`]);
   return new Set(
-    STANDALONE_PLUGIN_TYPES.map((type) => `${prefix}${baseName}-${type}`),
+    standalonePluginTypes({ withBackendApi }).map(
+      (type) => `${prefix}${baseName}-${type}`,
+    ),
   );
 }
 
@@ -116,6 +141,7 @@ export async function scaffoldStandaloneWorkspace({
   description,
   packageScope,
   layout,
+  withBackendApi = false,
   resolveVersion,
   io,
 }: ScaffoldStandaloneWorkspaceOptions): Promise<ScaffoldStandaloneWorkspaceResult> {
@@ -127,6 +153,7 @@ export async function scaffoldStandaloneWorkspace({
     description,
     packageScope,
     layout,
+    withBackendApi,
     io,
   });
   createdFiles.push(...root.createdFiles);
@@ -134,6 +161,11 @@ export async function scaffoldStandaloneWorkspace({
 
   const packagesDir = path.join(rootDir, "packages");
 
+  if (withBackendApi && layout === "single") {
+    throw new Error(
+      "A backend-api contract package needs the three-package layout; use layout 'packages'.",
+    );
+  }
   const mode = { kind: "standalone", targetDir: packagesDir } as const;
   const scaffolded =
     layout === "single"
@@ -149,7 +181,7 @@ export async function scaffoldStandaloneWorkspace({
           mode,
           baseName,
           description,
-          types: STANDALONE_PLUGIN_TYPES,
+          types: standalonePluginTypes({ withBackendApi }),
           packageScope,
           resolveVersion,
           io,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import type { DashboardWidgetSnapshotReadArgs } from "@checkstack/dashboards-backend";
+import type { DashboardWidgetSnapshotReadArgs } from "@checkstack/dashboards-backend-api";
 import type { MaintenanceWithSystems } from "@checkstack/maintenance-common";
 import {
   buildUpcomingMaintenanceFrame,

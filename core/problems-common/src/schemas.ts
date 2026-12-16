@@ -197,6 +197,18 @@ export const ListProblemsInputSchema = z.object({
     .date()
     .optional()
     .describe("Only problems still open at or closed after this time (RFC 3339)."),
+  withoutSystem: z
+    .boolean()
+    .optional()
+    .describe(
+      "True: only problems that are not tied to any system (satellites, platform problems). Cannot be combined with systemIds.",
+    ),
+  changedSince: z.coerce
+    .date()
+    .optional()
+    .describe(
+      "Only problems that changed at or after this time (RFC 3339). Changed means: it opened, it closed (recovered), its severity escalated, or it started flapping (it came back after closing) at or after this time. Combine with states to choose which states are listed (default: open, recovering and flapping, so add closed to include recoveries).",
+    ),
   limit: z.number().int().min(1).max(200).default(50).describe("Page size."),
   offset: z.number().int().min(0).max(100_000).default(0).describe("Rows to skip."),
 });
@@ -207,6 +219,43 @@ export const ProblemPageSchema = z.object({
   total: z.number().int(),
 });
 export type ProblemPage = z.infer<typeof ProblemPageSchema>;
+
+const MAX_RECURRING_SYSTEMS = 500;
+
+export const ListRecurringProblemsInputSchema = z.object({
+  systemIds: z
+    .array(ResourceIdSchema)
+    .max(MAX_RECURRING_SYSTEMS)
+    .optional()
+    .describe("Only problems of these systems. Omit for every system the caller can read."),
+  days: z.number().int().min(1).max(30).describe("Look back this many days (1 to 30)."),
+  minOpens: z
+    .number()
+    .int()
+    .min(1)
+    .max(1000)
+    .describe("A problem key is listed when it opened at least this many times in the window."),
+});
+export type ListRecurringProblemsInput = z.infer<typeof ListRecurringProblemsInputSchema>;
+
+export const RecurringProblemSchema = z.object({
+  /** Stable id of the problem key: the kind id and the key, e.g. `healthcheck.failing:<id>`. */
+  key: z.string(),
+  /** Title of the most recent problem of this key. */
+  title: z.string(),
+  /** How many times this key opened a problem in the window. */
+  opens: z.number().int(),
+  /** When the most recent one opened (ISO). */
+  lastOpenedAt: z.string(),
+  /** Permalink page of the most recent problem of this key. */
+  href: z.string(),
+});
+export type RecurringProblem = z.infer<typeof RecurringProblemSchema>;
+
+export const ListRecurringProblemsOutputSchema = z.object({
+  items: z.array(RecurringProblemSchema),
+});
+export type ListRecurringProblemsOutput = z.infer<typeof ListRecurringProblemsOutputSchema>;
 
 export const ProblemCountsSchema = z.object({
   open: z.number().int(),

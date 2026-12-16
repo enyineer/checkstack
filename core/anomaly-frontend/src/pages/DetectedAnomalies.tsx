@@ -5,6 +5,7 @@ import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import {
   AnomalyApi,
   anomalyStateToKind,
+  parseFieldPath,
   type AnomalyCounts,
   type AnomalyDto,
 } from "@checkstack/anomaly-common";
@@ -23,7 +24,6 @@ import {
   TableRow,
   QueryBoundary,
 } from "@checkstack/ui";
-import { parseFieldPath } from "../components/fieldPath.logic";
 import {
   DETECTED_VIEWS,
   anomalyPageInput,
@@ -158,6 +158,12 @@ export const DetectedAnomalies: React.FC<DetectedAnomaliesProps> = ({
           );
         })}
       </div>
+      {view === "early" && (
+        <p className="text-sm text-muted-foreground">
+          Unusual readings that have not been confirmed yet. They don&apos;t
+          notify anyone and become an anomaly if they persist.
+        </p>
+      )}
       {view === "history" && (
         <p className="text-sm text-muted-foreground">
           Anomalies that started in the selected time range, recovered ones
@@ -176,11 +182,13 @@ export const DetectedAnomalies: React.FC<DetectedAnomaliesProps> = ({
         empty={({ scope }) => (
           <EmptyState
             title={
-              view === "open"
-                ? scope === "visible"
-                  ? "No open anomalies you can see"
-                  : "No open anomalies"
-                : "No anomalies to show"
+              view === "early"
+                ? "No early signals"
+                : view === "open"
+                  ? scope === "visible"
+                    ? "No open anomalies you can see"
+                    : "No open anomalies"
+                  : "No anomalies to show"
             }
             description={
               view === "open" && scope === "all"

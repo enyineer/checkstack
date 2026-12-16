@@ -3,13 +3,8 @@
   "hasExportsMap": false,
   "entryPoints": {
     ".": {
-      "SystemBadgeData": "interface",
-      "SystemBadgeDataProvider": "const",
       "dashboardPlugin": "const",
-      "default": "const",
-      "systemBadgeDataReads": "const",
-      "useSystemBadgeData": "function",
-      "useSystemBadgeDataOptional": "function"
+      "default": "const"
     }
   },
   "patterns": []

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { Logger } from "@checkstack/backend-api";
+import { parseRetryAfter, type Logger } from "@checkstack/backend-api";
 import { extractErrorMessage } from "@checkstack/common";
 
 const slackApiResponseSchema = z.object({
@@ -11,7 +11,7 @@ const slackApiResponseSchema = z.object({
 
 export type SlackApiResult =
   | { ok: true; ts?: string; channel?: string }
-  | { ok: false; error: string };
+  | { ok: false; error: string; retryAfterMs?: number };
 
 /**
  * Call a Slack Web API method (`chat.postMessage`, `reactions.add`) with a bot
@@ -43,7 +43,13 @@ export async function callSlackApi({
       signal: AbortSignal.timeout(10_000),
     });
     if (!response.ok) {
-      return { ok: false, error: `Slack API ${method} failed: HTTP ${response.status}` };
+      return {
+        ok: false,
+        error: `Slack API ${method} failed: HTTP ${response.status}`,
+        ...(response.status === 429
+          ? { retryAfterMs: parseRetryAfter({ headers: response.headers, nowMs: Date.now() }) }
+          : {}),
+      };
     }
     const parsed = slackApiResponseSchema.safeParse(await response.json());
     if (!parsed.success) {
@@ -51,7 +57,14 @@ export async function callSlackApi({
     }
     return parsed.data.ok
       ? { ok: true, ts: parsed.data.ts, channel: parsed.data.channel }
-      : { ok: false, error: parsed.data.error ?? "unknown_error" };
+      : {
+          ok: false,
+          error: parsed.data.error ?? "unknown_error",
+          // Slack can also report the limit as `ratelimited` in a 200 body.
+          ...(parsed.data.error === "ratelimited"
+            ? { retryAfterMs: parseRetryAfter({ headers: response.headers, nowMs: Date.now() }) }
+            : {}),
+        };
   } catch (error) {
     const message = extractErrorMessage(error, `Unknown Slack ${method} error`);
     logger.error(`Slack API ${method} request error`, { error: message });

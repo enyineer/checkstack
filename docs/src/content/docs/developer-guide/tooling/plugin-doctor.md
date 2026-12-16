@@ -41,8 +41,20 @@ Run `checkstack-scripts doctor --help` for the authoritative list. In summary:
 | `ia-placement`        | frontend   | every route declares a valid place in the information architecture               |
 | `manage-capabilities` | frontend   | route and settings gates cover the team capability of the types they manage      |
 | `config-bounds`       | backend    | registered config schemas are described and bounded                              |
+| `dependency-direction` | all       | a `-backend-api` contract package depends on no `-backend` or `-frontend`, and a plugin's `-backend` / `-frontend` depends on no other plugin's `-backend` / `-frontend` (platform plugins excepted) |
 
 Each finding names the check, the package and what to fix.
+
+## Dependency direction
+
+Doctor classifies packages by their suffix and scope, so it applies to plugins outside the monorepo. Your plugin is a domain plugin: its backend may depend on first-party platform backends (`@checkstack/auth-backend`, `@checkstack/notification-backend`, ...), on any `-common` package and on any `-backend-api` contract package, but never on another plugin's `-backend` (core or third-party). The same holds for frontends. A `-backend-api` package of your own must stay implementation-free.
+
+```text
+@acme/widget-backend (1)
+  - [dependency-direction] @acme/widget-backend depends on @checkstack/healthcheck-backend. A plugin's *-backend must not depend on another plugin's *-backend. Depend on @checkstack/healthcheck-backend-api (its contract package: extension points, hooks, interfaces) or its *-common package instead.
+```
+
+Fix it by depending on `@checkstack/healthcheck-backend-api`. See [Packages vs plugins](/checkstack/developer-guide/architecture/packages-vs-plugins/#backend-contract-packages).
 
 ## Compatibility and shared dependencies
 

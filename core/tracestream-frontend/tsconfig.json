@@ -11,9 +11,6 @@
       "path": "../catalog-common"
     },
     {
-      "path": "../catalog-frontend"
-    },
-    {
       "path": "../common"
     },
     {
@@ -30,9 +27,6 @@
     },
     {
       "path": "../problems-common"
-    },
-    {
-      "path": "../problems-frontend"
     },
     {
       "path": "../telemetry-common"

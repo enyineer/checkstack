@@ -6,7 +6,7 @@ import type {
   ConnectionOption,
   TestConnectionResult,
 } from "@checkstack/integration-backend";
-import { extractErrorMessage } from "@checkstack/common";
+import { defineForm, extractErrorMessage, field } from "@checkstack/common";
 import { pluginMetadata } from "./plugin-metadata";
 
 // ─── Provider id ─────────────────────────────────────────────────────────
@@ -37,11 +37,28 @@ export const WEBEX_RESOLVERS = {
 
 // ─── Connection schema ──────────────────────────────────────────────────
 
-export const WebexConnectionSchema = z.object({
-  botToken: secret({ id: "botToken" })
-    .max(4096)
-    .describe("Webex bot access token from developer.webex.com"),
-});
+export const WebexConnectionSchema = defineForm(
+  z.object({
+    botToken: field.ui(secret({ id: "botToken" }).max(4096), {
+      label: "Bot access token",
+      description: "Webex bot access token from developer.webex.com",
+      help: {
+        summary:
+          "On developer.webex.com open My Webex Apps, create a bot and copy its Bot Access Token. It is shown only once.",
+      },
+      section: "bot",
+    }),
+  }),
+  {
+    sections: [
+      {
+        id: "bot",
+        title: "Webex bot",
+        description: "The bot that posts automation messages to Webex spaces.",
+      },
+    ],
+  },
+).schema;
 
 export type WebexConnectionConfig = z.infer<typeof WebexConnectionSchema>;
 

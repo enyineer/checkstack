@@ -3,7 +3,7 @@ import type {
   CatalogAccessAuth,
   CatalogAccessCaller,
 } from "@checkstack/catalog-common";
-import type { SystemHubSourceAccess } from "./extension-point";
+import type { SystemHubSourceAccess } from "@checkstack/catalog-backend-api";
 
 /**
  * Handler-enforced per-source gate of the system hub reads (pinned by

@@ -6,7 +6,7 @@ import type {
   IntegrationProvider,
   TestConnectionResult,
 } from "@checkstack/integration-backend";
-import { extractErrorMessage } from "@checkstack/common";
+import { defineForm, extractErrorMessage, field } from "@checkstack/common";
 import { pluginMetadata } from "./plugin-metadata";
 
 // ─── Provider id ─────────────────────────────────────────────────────────
@@ -38,20 +38,52 @@ export const TEAMS_RESOLVERS = {
 
 // ─── Connection schema ──────────────────────────────────────────────────
 
-export const TeamsConnectionSchema = z.object({
-  tenantId: configString({})
-    .min(1)
-    .max(255)
-    .regex(/^[A-Za-z0-9._-]+$/, "Must be a tenant GUID or domain name")
-    .describe("Azure AD tenant ID (GUID or domain)"),
-  clientId: configString({})
-    .min(1)
-    .max(255)
-    .describe("Azure AD application (client) ID"),
-  clientSecret: secret({ id: "clientSecret" })
-    .max(4096)
-    .describe("Azure AD client secret"),
-});
+export const TeamsConnectionSchema = defineForm(
+  z.object({
+    tenantId: field.ui(
+      configString({})
+        .min(1)
+        .max(255)
+        .regex(/^[A-Za-z0-9._-]+$/, "Must be a tenant GUID or domain name"),
+      {
+        label: "Tenant ID",
+        description: "Azure AD tenant ID (GUID or domain)",
+        help: {
+          summary: "Azure Portal > Microsoft Entra ID > Overview > Tenant ID, or your tenant's domain name.",
+        },
+        placeholder: "00000000-0000-0000-0000-000000000000",
+        section: "app",
+      },
+    ),
+    clientId: field.ui(configString({}).min(1).max(255), {
+      label: "Client ID",
+      description: "Azure AD application (client) ID",
+      help: {
+        summary: "Azure Portal > App registrations > your app > Overview > Application (client) ID.",
+      },
+      placeholder: "00000000-0000-0000-0000-000000000000",
+      section: "app",
+    }),
+    clientSecret: field.ui(secret({ id: "clientSecret" }).max(4096), {
+      label: "Client secret",
+      description: "Azure AD client secret",
+      help: {
+        summary:
+          "Azure Portal > App registrations > your app > Certificates & secrets > New client secret. Copy the value, not the secret ID.",
+      },
+      section: "app",
+    }),
+  }),
+  {
+    sections: [
+      {
+        id: "app",
+        title: "Azure AD application",
+        description: "The app registration Checkstack uses to post to Microsoft Teams channels.",
+      },
+    ],
+  },
+).schema;
 
 export type TeamsConnectionConfig = z.infer<typeof TeamsConnectionSchema>;
 

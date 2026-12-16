@@ -15,7 +15,10 @@
  * group entity has no triggers.
  */
 import { z } from "zod";
-import { entityKind } from "@checkstack/common";
+import {
+  CATALOG_GROUP_ENTITY_KIND,
+  CATALOG_SYSTEM_ENTITY_KIND,
+} from "@checkstack/catalog-backend-api";
 import type {
   EntityChangeOf,
   EntityHandle,
@@ -30,8 +33,6 @@ import {
 
 import type { EntityService } from "./services/entity-service";
 
-export const CATALOG_SYSTEM_ENTITY_KIND = entityKind("catalog-system");
-export const CATALOG_GROUP_ENTITY_KIND = entityKind("catalog-group");
 
 /** Reactive state for a catalog system. */
 export const CatalogSystemStateSchema = z.object({

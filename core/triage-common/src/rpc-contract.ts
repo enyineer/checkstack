@@ -18,7 +18,15 @@ import {
   SystemIdInputSchema,
 } from "./schemas";
 import {
+  GetCoverageGapSystemsInputSchema,
+  GetCoverageGapSystemsOutputSchema,
+  GetCoverageGapsOutputSchema,
+  GetScopeSystemIdsOutputSchema,
+  HomeScopeInputSchema,
+} from "./home-coverage";
+import {
   GetHomePreferencesOutputSchema,
+  RecordHomeVisitOutputSchema,
   SetHomePreferencesInputSchema,
 } from "./home-preferences";
 import {
@@ -59,6 +67,17 @@ const ISSUES_ACCESS_NOTE =
   "Anonymous role holds, only systems that are not team-private, no issue " +
   "detail text, no acknowledgement or snooze, no owner team, and only the All " +
   "scope.";
+
+/**
+ * Handler-enforced gate of the Home scope reads, pinned by the behavioural
+ * tests in `triage-backend/src/home-scope.test.ts`.
+ */
+const HOME_SCOPE_NOTE =
+  "Resolves the caller's Home scope and narrows it to the systems the caller " +
+  "may see problems for, exactly like getIssues: with the issues rule held " +
+  "globally, every system the caller may read; without it, only the systems " +
+  "a team grant lets the caller read. A caller with neither, and an " +
+  "anonymous visitor, gets nothing.";
 
 /** Handler-enforced create gate, pinned by `wall-links.test.ts`. */
 const WALL_LINK_CREATE_NOTE =
@@ -219,7 +238,7 @@ export const triageContract = {
     ai: {
       effect: "read",
       description:
-        "Get the current user's Home preferences: which triage scope they chose for Home (starred, teams for My teams, or all). Null means nothing was chosen yet. Each user only ever reads their own.",
+        "Get the current user's Home preferences: which triage scope they chose for Home (starred, teams for My teams, or all; null means nothing was chosen yet), which lower-band Home sections they hid, and when they last opened Home. Each user only ever reads their own.",
     },
   }).output(GetHomePreferencesOutputSchema),
 
@@ -229,11 +248,26 @@ export const triageContract = {
     ai: {
       effect: "mutate",
       description:
-        "Change the current user's Home preferences: the triage scope (starred, teams for My teams, or all). It decides what the Home page, the Home badge and the browser tab icon show for this user on every device. Read the current values with {{tool:triage.getHomePreferences}}.",
+        "Change the current user's Home preferences: the triage scope (starred, teams for My teams, or all) and/or the hidden lower-band sections. It decides what the Home page, the Home badge and the browser tab icon show for this user on every device. Give only what changes. Read the current values with {{tool:triage.getHomePreferences}}.",
     },
   })
     .input(SetHomePreferencesInputSchema)
     .output(GetHomePreferencesOutputSchema),
+
+  recordHomeVisit: proc({
+    operationType: "mutation",
+    userType: "user",
+    access: [],
+    docs: {
+      summary: "Record that the user opened Home",
+      description:
+        "Stamps the caller's last Home visit and returns the visit before it, which sections such as Changed since your last visit compare against. A visit within a minute of the stored one counts as the same visit.",
+    },
+    ai: {
+      exclude:
+        "Plumbing: the Home page stamps the visit when it opens. Not something an agent does on the user's behalf.",
+    },
+  }).output(RecordHomeVisitOutputSchema),
 
   getMyTasks: proc({
     userType: "user",
@@ -262,6 +296,64 @@ export const triageContract = {
   })
     .input(GetMyTasksInputSchema)
     .output(GetMyTasksOutputSchema),
+
+  getScopeSystemIds: proc({
+    operationType: "query",
+    userType: "authenticated",
+    access: [],
+    accessNote: { summary: HOME_SCOPE_NOTE },
+    docs: {
+      summary: "List the systems of a Home scope",
+      description:
+        "The ids of the systems in the chosen Home scope (starred, My teams or All) and top-bar environment that the caller may see problems for: the exact set `getIssues` reads, so another Home section (SLOs, recurring problems, coverage) can ask about the same systems.",
+    },
+    ai: {
+      exclude:
+        "Plumbing for the Home page sections. Agents list systems with catalog.listSystems and read problems with system.issues.",
+    },
+  })
+    .input(HomeScopeInputSchema.optional())
+    .output(GetScopeSystemIdsOutputSchema),
+
+  getCoverageGaps: proc({
+    userType: "authenticated",
+    access: [],
+    accessNote: { summary: HOME_SCOPE_NOTE + " Each count covers only those systems." },
+    docs: {
+      summary: "Count the coverage gaps of a Home scope",
+      description:
+        "How many systems of the Home scope lack something a system should have: an owner team, a health check, an alert route. Plugins contribute each count; a count of zero is omitted. When one contributor fails, the others are still returned and `partial` is true.",
+    },
+    ai: {
+      effect: "read",
+      description:
+        "Count the coverage gaps of the systems in a Home scope (starred, teams for My teams, or all): systems without an owner team, without health checks and without an alert route. Zero counts are omitted. If partial is true, one gap type could not be counted, so do not call the list complete. Each gap has a link to list or fix the systems.",
+    },
+  })
+    .input(HomeScopeInputSchema.optional())
+    .output(GetCoverageGapsOutputSchema),
+
+  getCoverageGapSystems: proc({
+    operationType: "query",
+    userType: "authenticated",
+    access: [],
+    accessNote: {
+      summary:
+        HOME_SCOPE_NOTE +
+        " The list is exactly the systems the gap's count counted, so a caller never learns of a system it may not see. An unknown gap id is NOT_FOUND.",
+    },
+    docs: {
+      summary: "List the systems that have a coverage gap",
+      description:
+        "The ids of the systems of a Home scope that have one coverage gap (`no-owner`, `no-checks`, `no-alert-route`), computed by the same contributor as the count in getCoverageGaps, so the list and the count agree. The Systems page filters by this set.",
+    },
+    ai: {
+      exclude:
+        "Plumbing for the Systems page filter. Agents read the counts with triage.getCoverageGaps and list systems with catalog.listSystems.",
+    },
+  })
+    .input(GetCoverageGapSystemsInputSchema)
+    .output(GetCoverageGapSystemsOutputSchema),
 
   // ─── Wall screen (04 K2) ──────────────────────────────────────────────────
 

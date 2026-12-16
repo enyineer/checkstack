@@ -8,9 +8,6 @@
       "path": "../backend-api"
     },
     {
-      "path": "../common"
-    },
-    {
       "path": "../outbound-proxy-common"
     },
     {

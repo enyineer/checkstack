@@ -19,6 +19,9 @@ Named secrets live in **Settings > Organization > Secrets**, one list for health
 - **Owner team**: a secret can be owned by a team. Team members with a grant on the secret can change it without the global secrets rule.
 - **Rotation**: set "Rotate every (days)" to get an ok, due or overdue status. Replacing a value records the rotation. For HashiCorp Vault, where values change outside Checkstack, record a rotation with "Mark rotated", otherwise the status stays unknown.
 
+- **Storage backend**: the strip under the page header shows where secret values are kept (the local encrypted store by default, or an external store such as HashiCorp Vault), whether the last check passed and when it ran. Click **Change backend** (or **Edit settings** when the active backend has settings) to open the setup page at `/settings/secrets/backend/setup`. Pick a backend, fill in its settings, and run **Run test** to check the draft without saving it. Saving without a test is allowed.
+- **Switching backend**: secrets are not copied or deleted. Your existing secrets stay in the old backend but stop resolving, because every `${{ secrets.NAME }}` reference now looks in the new one. A reference fails until a secret with that name exists there, so add the ones you still need (or, for a read-through store like Vault, make sure they already exist in it). Switching back makes the old secrets available again. The setup page explains this and asks you to tick a confirmation before it saves a switch.
+
 ## Required setup
 
 You **must** set an `ENCRYPTION_MASTER_KEY` environment variable before using any features that store secrets.

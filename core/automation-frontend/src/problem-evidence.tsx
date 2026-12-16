@@ -1,5 +1,5 @@
 import { defineProblemEvidenceRenderer } from "@checkstack/problems-common";
-import { EvidenceFacts } from "@checkstack/problems-frontend";
+import { FactList } from "@checkstack/ui";
 import {
   automationProblem,
   automationRunFailingProblem,
@@ -9,7 +9,7 @@ import {
 export const automationRunFailingEvidence = defineProblemEvidenceRenderer(
   automationRunFailingProblem,
   ({ evidence }) => (
-    <EvidenceFacts
+    <FactList
       facts={[
         { label: "Automation", value: evidence.automationName },
         { label: "Run", value: evidence.runId },
@@ -26,7 +26,7 @@ export const automationRunFailingEvidence = defineProblemEvidenceRenderer(
 export const automationProblemEvidence = defineProblemEvidenceRenderer(
   automationProblem,
   ({ evidence }) => (
-    <EvidenceFacts
+    <FactList
       facts={[
         { label: "Opened by", value: evidence.automationName },
         { label: "Run", value: evidence.runId },

@@ -7,13 +7,12 @@ import { catalogConfigureHref, catalogContract } from "@checkstack/catalog-commo
 import { TipBanner } from "@checkstack/tips-frontend";
 import { useAccessRules } from "@checkstack/auth-frontend";
 import { pluginMetadata as dashboardTipMetadata } from "../pluginMetadata";
-import { QueueLagAlert } from "@checkstack/queue-frontend";
 import { showGuestSignInCard } from "./guest-home.logic";
 import { Lightbulb, LogIn } from "lucide-react";
 
 /**
- * The "Welcome" dashboard widget: the welcome tip only. The queue-lag alert
- * and the guest sign-in card belong to the top of Home ({@link HomeTopNotices}),
+ * The "Welcome" dashboard widget: the welcome tip only. The guest sign-in card
+ * belongs to the top of Home ({@link HomeTopNotices}),
  * which always renders on Home; repeating them here showed them twice whenever
  * this widget renders on Home too (a guest's fallback Home, or a pinned
  * dashboard holding it). The first-run guidance lives in the welcome tour.
@@ -25,9 +24,10 @@ export const DashboardWelcomeSection: React.FC = () => (
 );
 
 /**
- * The top of Home: the queue-lag alert and, for a guest who cannot see the
- * triage list, the sign-in card. The welcome tip is left out there because
- * the welcome tour card on Home already greets new users.
+ * The top of Home: for a guest who cannot see the triage list, the sign-in
+ * card. The welcome tip is left out there because the welcome tour card on
+ * Home already greets new users. Queue lag is no longer a banner here: the
+ * queue plugin shows it as a warning chip in Home's verdict bar.
  */
 export const HomeTopNotices: React.FC = () => <HomeNotices placement="home-top" />;
 
@@ -36,7 +36,6 @@ export const HomeTopNotices: React.FC = () => <HomeNotices placement="home-top" 
  * no notice appears twice when both placements render on one page.
  */
 export const HOME_NOTICE_OWNERS = {
-  queueLag: "home-top",
   guestSignIn: "home-top",
   welcomeTip: "welcome-widget",
 } as const satisfies Record<string, HomeNoticePlacement>;
@@ -59,8 +58,6 @@ const HomeNotices: React.FC<{ placement: HomeNoticePlacement }> = ({
 
   return (
     <>
-      {owns("queueLag") && <QueueLagAlert />}
-
       {/*
         Guests see only what an admin granted to the Anonymous role (nothing by
         default), so Home would otherwise be an empty page with no way forward.

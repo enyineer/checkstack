@@ -1,10 +1,10 @@
 import { defineProblemEvidenceRenderer } from "@checkstack/problems-common";
-import { EvidenceFacts } from "@checkstack/problems-frontend";
+import { FactList } from "@checkstack/ui";
 import { queueLagProblem } from "@checkstack/queue-common";
 
 /** "Queue lag" evidence: how many jobs waited against the thresholds. */
 export const queueLagEvidence = defineProblemEvidenceRenderer(queueLagProblem, ({ evidence }) => (
-  <EvidenceFacts
+  <FactList
     facts={[
       { label: "Jobs waiting", value: evidence.pending },
       { label: "Lag", value: evidence.lagSeverity === "none" ? "Below warning" : evidence.lagSeverity },

@@ -75,6 +75,52 @@ createSlotExtension(SignalsExplorerTabSlot, {
 });
 ```
 
+### `plugin.telemetry.stream-system-links`
+
+The "Linked systems" section of a stream's Settings tab (log, metric and trace streams). Telemetry owns the contract; the catalog plugin fills it with its system picker, so the stream plugins never import another domain frontend.
+
+- Export: `StreamSystemLinksSlot` from `@checkstack/telemetry-common`
+- Defined in: `core/telemetry-common/src/system-links-slot.ts`
+- Context: `StreamSystemLinksSlotContext`
+
+Context (`StreamSystemLinksSlotContext`):
+
+```ts
+/** Seed-once discriminator (the stream id). The filler seeds its draft from `savedSystemIds` once per key. Load the links query with `gcTime: 0` so a stale-while-revalidate entry cannot race the one-shot seed. */
+streamKey: string;
+/** The stream's saved linked system ids, `undefined` while loading. */
+savedSystemIds: string[] | undefined;
+/** Persist the new full link set (the plugin's gated `setSystemLinks`). */
+onSave: (systemIds: string[]) => void;
+/** True while the plugin's save mutation is in flight. */
+saving: boolean;
+/** The mutation's `allowed` verdict; false renders the section read-only. */
+canManage: boolean;
+/** Observed service names feeding the suggestion chips. */
+suggestions?: StreamSystemLinksSuggestions;
+/** The caller holds the stream plugin's global manage rule (may link any readable system); otherwise the picker offers only manageable systems. */
+allowAnyReadable?: boolean;
+/** The stream's qualified resource type (e.g. `logstream.stream`), for the access notes. */
+accessResourceType?: string;
+/** Section title. Defaults to "Linked systems". */
+title?: string;
+/** Plugin-specific wording for what the links mean. */
+description: string;
+```
+
+Usage:
+
+```tsx
+import { createSlotExtension } from "@checkstack/frontend-api";
+import { StreamSystemLinksSlot } from "@checkstack/telemetry-common";
+
+// in createFrontendPlugin({ extensions: [...] })
+createSlotExtension(StreamSystemLinksSlot, {
+  id: "<your-plugin>.<what-it-adds>",
+  component: MyComponent, // props: StreamSystemLinksSlotContext
+});
+```
+
 ## Backend extension points
 
 ### `telemetry.deriveTap`

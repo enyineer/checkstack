@@ -23,9 +23,6 @@
       "path": "../outbound-proxy-common"
     },
     {
-      "path": "../test-utils-backend"
-    },
-    {
       "path": "../updates-common"
     }
   ]

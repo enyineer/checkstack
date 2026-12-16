@@ -10,6 +10,9 @@
     { "path": "./packages/{{pluginBaseName}}" }
 {{else}}
     { "path": "./packages/{{pluginBaseName}}-common" },
+{{#if hasBackendApi}}
+    { "path": "./packages/{{pluginBaseName}}-backend-api" },
+{{/if}}
     { "path": "./packages/{{pluginBaseName}}-backend" },
     { "path": "./packages/{{pluginBaseName}}-frontend" }
 {{/if}}

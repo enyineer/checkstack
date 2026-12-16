@@ -14,9 +14,6 @@
       "path": "../catalog-common"
     },
     {
-      "path": "../catalog-frontend"
-    },
-    {
       "path": "../common"
     },
     {
@@ -24,15 +21,6 @@
     },
     {
       "path": "../healthcheck-common"
-    },
-    {
-      "path": "../incident-common"
-    },
-    {
-      "path": "../maintenance-common"
-    },
-    {
-      "path": "../queue-frontend"
     },
     {
       "path": "../signal-frontend"

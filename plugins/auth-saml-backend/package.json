@@ -15,6 +15,7 @@
     "pack": "bunx @checkstack/scripts plugin-pack"
   },
   "dependencies": {
+    "@authenio/samlify-node-xmllint": "2.0.0",
     "@checkstack/auth-backend": "workspace:*",
     "@checkstack/auth-common": "workspace:*",
     "@checkstack/backend-api": "workspace:*",
@@ -24,6 +25,7 @@
     "zod": "^4.0.0"
   },
   "devDependencies": {
+    "@checkstack/test-utils-backend": "workspace:*",
     "@checkstack/tsconfig": "workspace:*",
     "typescript": "^5.7.2"
   },

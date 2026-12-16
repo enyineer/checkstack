@@ -2,6 +2,7 @@ import { z } from "zod";
 import {
   createBackendPlugin,
   Versioned,
+  parseRetryAfter,
   type NotificationStrategy,
   type NotificationSendContext,
   type NotificationDeliveryResult,
@@ -12,7 +13,7 @@ import {
 } from "@checkstack/notification-backend";
 import { buildWebexMarkdown } from "./message";
 import { pluginMetadata } from "./plugin-metadata";
-import { extractErrorMessage } from "@checkstack/common";
+import { extractErrorMessage, defineForm, field } from "@checkstack/common";
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // Configuration Schemas
@@ -22,20 +23,56 @@ import { extractErrorMessage } from "@checkstack/common";
  * Admin configuration for Webex strategy.
  * Bot tokens are long-lived (100+ years) so no refresh is needed.
  */
-const webexConfigSchemaV1 = z.object({
-  botToken: secret()
-    .max(4096)
-    .describe("Webex bot access token from developer.webex.com"),
-});
+const webexConfigSchemaV1 = defineForm(
+  z.object({
+    botToken: field.ui(secret().max(4096), {
+      label: "Bot access token",
+      description: "Webex bot access token from developer.webex.com",
+      help: {
+        summary:
+          "On developer.webex.com open My Webex Apps, create a bot and copy its Bot Access Token. It is shown only once.",
+      },
+      section: "bot",
+    }),
+  }),
+  {
+    sections: [
+      {
+        id: "bot",
+        title: "Webex bot",
+        description: "The bot that sends direct messages to your users.",
+      },
+    ],
+  },
+).schema;
 
 type WebexConfig = z.infer<typeof webexConfigSchemaV1>;
 
 /**
  * User configuration for Webex - users provide their Person ID for direct messages.
  */
-const webexUserConfigSchema = z.object({
-  personId: z.string().min(1).max(512).describe("Your Webex person ID"),
-});
+const webexUserConfigSchema = defineForm(
+  z.object({
+    personId: field.ui(z.string().min(1).max(512), {
+      label: "Person ID",
+      description: "Your Webex person ID",
+      help: {
+        summary:
+          "Look it up on developer.webex.com with the People API (GET /people/me while signed in), or ask your admin.",
+      },
+      section: "account",
+    }),
+  }),
+  {
+    sections: [
+      {
+        id: "account",
+        title: "Your Webex account",
+        description: "The Webex account that receives your notifications as direct messages.",
+      },
+    ],
+  },
+).schema;
 
 type WebexUserConfig = z.infer<typeof webexUserConfigSchema>;
 
@@ -153,7 +190,16 @@ const webexStrategy: NotificationStrategy<WebexConfig, WebexUserConfig> = {
           error: `Webex API error (${response.status}): ${errorText.slice(
             0,
             200,
-          )}`,
+)}`,
+          ...(response.status === 429
+            ? {
+                retryAfterMs: parseRetryAfter({
+                  headers: response.headers,
+                  body: errorText,
+                  nowMs: Date.now(),
+                }),
+              }
+            : {}),
         };
       }
 
@@ -196,4 +242,4 @@ export default createBackendPlugin({
   },
 });
 
-export { webexConfigSchemaV1, webexUserConfigSchema };
+export { webexConfigSchemaV1, webexUserConfigSchema, webexStrategy };

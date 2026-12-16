@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { applyStatusSource, mergeSituation, type SourceOutcome } from "./merge.logic";
-import type { SystemHubStatusPart, SystemSituationPart } from "./extension-point";
+import type { SystemHubStatusPart, SystemSituationPart } from "@checkstack/catalog-backend-api";
 
 /** The environment subline follows the one status model (never contradicts the header). */
 

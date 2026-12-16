@@ -74,8 +74,14 @@ test.describe("Home problem wording", () => {
 
     await page.goto("/");
     await expect(
-      page.getByRole("heading", { name: "Needs attention" }),
+      page.getByRole("heading", { name: "Needs attention", level: 2 }),
     ).toBeVisible({ timeout: NAV_TIMEOUT });
+
+    // The verdict bar counts the system once, as Degraded (a major incident is
+    // degraded, not down), with the glossary words Down / Degraded / Watch / Up.
+    const verdict = page.getByRole("group", { name: "Health verdict" });
+    await expect(verdict).toContainText("Degraded", { timeout: NAV_TIMEOUT });
+    await expect(verdict).not.toContainText("Critical");
 
     // The queue's column uses the Problems glossary, never "Issues".
     await expect(
@@ -84,11 +90,6 @@ test.describe("Home problem wording", () => {
     await expect(
       page.getByRole("columnheader", { name: "Issues", exact: true }),
     ).toHaveCount(0);
-
-    // The section under the queue is "Open problems".
-    await expect(
-      page.getByRole("heading", { name: "Open problems", level: 2 }),
-    ).toBeVisible({ timeout: NAV_TIMEOUT });
 
     // The seeded system is listed as a problem, and its row reads its STATUS
     // ("Degraded"), not its severity ("Critical").

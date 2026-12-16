@@ -132,6 +132,47 @@ describe("DnsHealthCheckStrategy", () => {
       connectedClient.close();
     });
 
+    it("treats NXDOMAIN / NODATA (ENOTFOUND, ENODATA) as a completed lookup with no values", async () => {
+      for (const code of ["ENOTFOUND", "ENODATA"]) {
+        const strategy = new DnsHealthCheckStrategy(
+          createMockResolver({
+            resolve4: Object.assign(new Error(`queryA ${code} x.example.com`), { code }),
+          }),
+        );
+        const connectedClient = await strategy.createClient({ timeout: 5000 });
+
+        const result = await connectedClient.client.exec({
+          hostname: "x.example.com",
+          recordType: "A",
+        });
+
+        expect(result.values).toEqual([]);
+        expect(result.error).toBeUndefined();
+
+        connectedClient.close();
+      }
+    });
+
+    it("still reports a resolver timeout / refusal as an error (transport failure)", async () => {
+      for (const code of ["ETIMEOUT", "ECONNREFUSED"]) {
+        const strategy = new DnsHealthCheckStrategy(
+          createMockResolver({
+            resolve4: Object.assign(new Error(`queryA ${code} x.example.com`), { code }),
+          }),
+        );
+        const connectedClient = await strategy.createClient({ timeout: 5000 });
+
+        const result = await connectedClient.client.exec({
+          hostname: "x.example.com",
+          recordType: "A",
+        });
+
+        expect(result.error).toContain(code);
+
+        connectedClient.close();
+      }
+    });
+
     it("should resolve MX records correctly", async () => {
       const strategy = new DnsHealthCheckStrategy(
         createMockResolver({

@@ -52,7 +52,7 @@ interface PackageJson {
   dependencies?: Record<string, string>;
   peerDependencies?: Record<string, string>;
   checkstack?: {
-    type?: "backend" | "frontend" | "common" | "plugin" | "tooling";
+    type?: "backend" | "frontend" | "common" | "plugin" | "tooling" | "backend-api";
     pluginId?: string;
   };
   main?: string;

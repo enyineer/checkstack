@@ -17,7 +17,17 @@ export const secretsSettingsPage = defineSettingsPage({
   routes: { page: "home", legacy: ["/secrets"] },
   // One secret: metadata, rotation state and every place it is used. The value
   // is never shown. `:name` is the secret name (letters, digits, `_` and `-`).
-  subRoutes: [{ path: "/:name", label: "Secret", key: "detail" }],
+  subRoutes: [
+    { path: "/:name", label: "Secret", key: "detail" },
+    // Choose and set up where secret values are kept. Two segments so it can
+    // never shadow a secret called "backend"; the head is not a section id.
+    {
+      path: "/backend/setup",
+      label: "Storage backend",
+      key: "backendSetup",
+      gate: { procedure: secretsContract.setBackendConfig },
+    },
+  ],
   keywords: [
     "secret store",
     "credentials",

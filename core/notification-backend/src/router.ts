@@ -109,6 +109,7 @@ async function readableResourceKeysFor({
 }
 import { resolveStrategyUserConfig } from "./resolve-user-config";
 import { resolveContact } from "./resolve-contact";
+import { buildTestNotification, testStrategyDraft } from "./strategy-test";
 import { createIdentityHandlers } from "./identity-router";
 import type { IdentityService } from "./identity-service";
 import {
@@ -2158,6 +2159,48 @@ export const createNotificationRouter = ({
       enqueueSync: enqueueIdentitySync,
     }),
 
+    testDeliveryStrategy: os.testDeliveryStrategy.handler(
+      async ({ input, context }) => {
+        const userId = (context.user as RealUser).id;
+        const { strategyId, config } = input;
+        const strategy = strategyRegistry.getStrategy(strategyId);
+        if (!strategy) throw notFound("Strategy", { id: strategyId });
+
+        const authClient = rpcApi.forPlugin(AuthApi);
+        const user = await authClient.getUserById({ userId });
+        if (!user) {
+          return { ok: false, message: "Your user could not be found." };
+        }
+        const pref = await strategyService.getUserPreference(userId, strategyId);
+        const contact = await contactOf({
+          userId,
+          strategy,
+          userEmail: user.email,
+          userPreference: pref,
+        });
+        const stored = await strategyService.getStrategyConfig({ strategy });
+        return testStrategyDraft({
+          strategy,
+          channelLabel: resolveText(strategy.label),
+          draftConfig: config,
+          storedConfig: toConfigRecord(stored),
+          layoutConfig: await strategyService.getLayoutConfig({ strategy }),
+          user: {
+            userId: user.id,
+            email: user.email,
+            displayName: user.name ?? undefined,
+          },
+          contact,
+          userConfig: await resolveStrategyUserConfig({
+            userConfigSchema: strategy.userConfig,
+            storedUserConfig: pref?.userConfig,
+          }),
+          settingsUrl: settingsUrlOf(),
+          logger,
+        });
+      },
+    ),
+
     sendTestNotification: os.sendTestNotification.handler(
       async ({ input, context }) => {
         const userId = (context.user as RealUser).id;
@@ -2217,26 +2260,10 @@ export const createNotificationRouter = ({
 
         // Build test notification that exercises the rich surface of the
         // channel (title, markdown, fields, source, link button, timestamp).
-        const baseUrl = process.env.BASE_URL;
-        const settingsPath = resolveRoute(notificationRoutes.routes.settings);
-        const testNotification: NotificationPayload = {
-          title: "🧪 Test Notification",
-          body: `This is a **test notification** from Checkstack!\n\nIf you're seeing this, your *${resolveText(strategy.label)}* channel is working correctly.\n\n✅ Markdown formatting\n✅ Emoji support\n✅ Action buttons (below)`,
-          importance: "info",
-          action: {
-            label: "Open notification settings",
-            url: baseUrl
-              ? `${baseUrl.replace(/\/$/, "")}${settingsPath}`
-              : settingsPath,
-          },
-          fields: [
-            { name: "Channel", value: resolveText(strategy.label), inline: true },
-            { name: "Status", value: "Working", inline: true },
-          ],
-          source: "Test notification",
-          timestamp: new Date().toISOString(),
-          type: "notification",
-        };
+        const testNotification: NotificationPayload = buildTestNotification({
+          channelLabel: resolveText(strategy.label),
+          settingsUrl: settingsUrlOf(),
+        });
 
         // Migrate-then-validate the stored per-strategy userConfig against the
         // strategy's own schema before handing it to send().
@@ -2279,6 +2306,13 @@ export const createNotificationRouter = ({
     ),
   });
 };
+
+/** Absolute (when BASE_URL is set) link to the personal notification settings. */
+function settingsUrlOf(): string {
+  const baseUrl = process.env.BASE_URL;
+  const settingsPath = resolveRoute(notificationRoutes.routes.settings);
+  return baseUrl ? `${baseUrl.replace(/\/$/, "")}${settingsPath}` : settingsPath;
+}
 
 function followHref({
   template,

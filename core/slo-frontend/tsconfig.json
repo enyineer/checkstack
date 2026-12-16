@@ -21,13 +21,13 @@
       "path": "../frontend-api"
     },
     {
+      "path": "../maintenance-common"
+    },
+    {
       "path": "../notification-frontend"
     },
     {
       "path": "../problems-common"
-    },
-    {
-      "path": "../problems-frontend"
     },
     {
       "path": "../slo-common"
@@ -37,6 +37,9 @@
     },
     {
       "path": "../tips-frontend"
+    },
+    {
+      "path": "../triage-common"
     },
     {
       "path": "../ui"

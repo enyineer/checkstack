@@ -12,10 +12,10 @@ import { countGroups } from "@checkstack/triage-common";
 import { scopeSuffix } from "./scope.logic";
 
 const SEVERITY_WORD: Readonly<Record<TriageSeverity, string>> = {
-  critical: "Critical",
-  error: "Failing",
-  warn: "Warning",
-  info: "Notice",
+  critical: "Down",
+  error: "Down",
+  warn: "Degraded",
+  info: "Watch",
 };
 
 const MINUTE_MS = 60_000;

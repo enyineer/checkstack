@@ -1,5 +1,6 @@
 import "@checkstack/test-utils-frontend/setup";
 import { afterEach, describe, expect, it } from "bun:test";
+import { fireEvent } from "@testing-library/react";
 import {
   cleanup,
   guestPersona,
@@ -13,9 +14,10 @@ import { ProblemsApi } from "@checkstack/problems-common";
 import { TriageApi, triageAccess } from "@checkstack/triage-common";
 import {
   GlobalScopeContext,
+  useHomeAttention,
   type GlobalScopeController,
 } from "@checkstack/frontend-api";
-import { makeIssuesOutput } from "../testing/fixtures";
+import { makeGroup, makeIssuesOutput } from "../testing/fixtures";
 import { HomeTriagePage } from "./HomeTriagePage";
 
 afterEach(() => cleanup());
@@ -68,11 +70,24 @@ const scopeController: GlobalScopeController = {
 };
 
 /** Home as the shell mounts it (inside the global scope). */
+const AttentionProbe = () => {
+  const attention = useHomeAttention();
+  return <p data-testid="attention">{`${attention.red}/${attention.loaded}`}</p>;
+};
+
 const home = (
   <GlobalScopeContext.Provider value={scopeController}>
     <HomeTriagePage />
+    <AttentionProbe />
   </GlobalScopeContext.Provider>
 );
+
+const noPreferences = {
+  scope: null,
+  hiddenSections: [],
+  lastVisitAt: null,
+  saved: false,
+};
 
 const issuesRule = triageAccess.issues.qualifiedId;
 
@@ -81,7 +96,7 @@ const problemsApi = mockApi(ProblemsApi, {
 });
 
 describe("Home triage queue", () => {
-  it("shows a failed issues read as an error, never as all clear", async () => {
+  it("shows a failed issues read as 'Couldn't check' with a Retry, never zeros or all clear", async () => {
     const view = await renderPlugin({
       ui: home,
       as: userPersona({ rules: [issuesRule] }),
@@ -89,7 +104,7 @@ describe("Home triage queue", () => {
       apis: [
         problemsApi,
         mockApi(TriageApi, {
-          getHomePreferences: async () => ({ scope: null, saved: false }),
+          getHomePreferences: async () => noPreferences,
           getMyTasks: async () => noTasks,
           getIssues: async () => {
             throw new Error("backend down");
@@ -97,12 +112,16 @@ describe("Home triage queue", () => {
         }),
       ],
     });
-    expect(await view.findByText("Could not load open problems")).toBeTruthy();
-    expect(view.queryByText("All systems up")).toBeNull();
+    expect(await view.findByText("Couldn't check")).toBeTruthy();
+    expect(view.getByRole("button", { name: "Retry" })).toBeTruthy();
+    expect(view.queryByRole("group", { name: "Health verdict" })).toBeNull();
+    expect(view.queryByText(/systems you can see are up/)).toBeNull();
     expect(view.queryByText("No problems found")).toBeNull();
+    // An unknown answer does not collapse the lower band.
+    expect(view.getByTestId("attention").textContent).toBe("false/false");
   });
 
-  it("shows the all-clear only for a ready, empty answer", async () => {
+  it("shows the all-clear only for a ready, complete, empty answer", async () => {
     const view = await renderPlugin({
       ui: home,
       as: userPersona({ rules: [issuesRule] }),
@@ -110,14 +129,93 @@ describe("Home triage queue", () => {
       apis: [
         problemsApi,
         mockApi(TriageApi, {
-          getHomePreferences: async () => ({ scope: null, saved: false }),
+          getHomePreferences: async () => noPreferences,
           getMyTasks: async () => noTasks,
           getIssues: async () =>
             makeIssuesOutput({ groups: [], healthy: { count: 3 } }),
         }),
       ],
     });
-    expect(await view.findByText("All systems up")).toBeTruthy();
+    expect(await view.findByText("All 3 systems you can see are up")).toBeTruthy();
+    expect(view.getByTestId("attention").textContent).toBe("false/true");
+  });
+
+  it("is never green when a source could not be checked, and says so plainly", async () => {
+    const view = await renderPlugin({
+      ui: home,
+      as: userPersona({ rules: [issuesRule] }),
+      overrides: [signedIn],
+      apis: [
+        problemsApi,
+        mockApi(TriageApi, {
+          getHomePreferences: async () => noPreferences,
+          getMyTasks: async () => noTasks,
+          getIssues: async () =>
+            makeIssuesOutput({
+              groups: [],
+              healthy: { count: 12 },
+              inaccessibleSources: ["anomaly"],
+              failedSources: ["traces"],
+              sourceLabels: { anomaly: "Anomalies", traces: "Traces" },
+            }),
+        }),
+      ],
+    });
+    expect(
+      await view.findByText("No problems found in what could be checked"),
+    ).toBeTruthy();
+    expect(view.queryByText(/systems you can see are up/)).toBeNull();
+    expect(view.getByText("Anomalies are hidden by your role")).toBeTruthy();
+    expect(view.getByText("ask an admin")).toBeTruthy();
+    expect(view.getByText("Traces couldn't be checked")).toBeTruthy();
+    expect(view.getByRole("button", { name: "Retry" })).toBeTruthy();
+  });
+
+  it("reports red to the shell for a Down system and shows the verdict counts", async () => {
+    const view = await renderPlugin({
+      ui: home,
+      as: userPersona({ rules: [issuesRule] }),
+      overrides: [signedIn],
+      apis: [
+        problemsApi,
+        mockApi(TriageApi, {
+          getHomePreferences: async () => noPreferences,
+          getMyTasks: async () => noTasks,
+          getIssues: async () =>
+            makeIssuesOutput({ groups: [makeGroup()], healthy: { count: 11 } }),
+        }),
+      ],
+    });
+    const bar = await view.findByRole("group", { name: "Health verdict" });
+    expect(bar.textContent).toContain("1Down");
+    expect(bar.textContent).toContain("11Up");
+    expect(view.getByTestId("attention").textContent).toBe("true/true");
+    expect(view.getByRole("heading", { level: 1 }).textContent).toBe("Home");
+    expect(view.getByText("Showing all systems (12)")).toBeTruthy();
+    expect(view.getByText(/Updated/)).toBeTruthy();
+  });
+
+  it("retries a failed read from the bar", async () => {
+    let calls = 0;
+    const view = await renderPlugin({
+      ui: home,
+      as: userPersona({ rules: [issuesRule] }),
+      overrides: [signedIn],
+      apis: [
+        problemsApi,
+        mockApi(TriageApi, {
+          getHomePreferences: async () => noPreferences,
+          getMyTasks: async () => noTasks,
+          getIssues: async () => {
+            calls += 1;
+            if (calls === 1) throw new Error("boom");
+            return makeIssuesOutput({ groups: [], healthy: { count: 2 } });
+          },
+        }),
+      ],
+    });
+    fireEvent.click(await view.findByRole("button", { name: "Retry" }));
+    expect(await view.findByText("All 2 systems you can see are up")).toBeTruthy();
   });
 
   it("renders nothing and calls nothing for a caller who may not read the queue", async () => {
@@ -128,7 +226,7 @@ describe("Home triage queue", () => {
       apis: [mockApi(TriageApi, {})],
     });
     await new Promise((resolve) => setTimeout(resolve, 50));
-    expect(view.queryByRole("heading", { name: "Needs attention" })).toBeNull();
+    expect(view.queryByRole("heading", { name: "Home" })).toBeNull();
     expect(view.calls.filter((call) => call.procedure === "getIssues")).toEqual([]);
   });
 });

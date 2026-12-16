@@ -5,9 +5,15 @@ import {
 } from "@checkstack/healthcheck-common";
 import { createTriageChangeNotifier } from "@checkstack/triage-backend";
 import {
+  applyOpenProblems,
   createHealthcheckTriageSource,
   deriveHealthcheckTriageDrafts,
+  problemKeyOf,
 } from "./issue-source";
+import { failingSinceKey, type FailingSinceReader } from "./failing-since";
+
+/** A reader that knows no streak (the source still requires one). */
+const noStreaks: FailingSinceReader = { readFailingSince: async () => new Map() };
 
 type Check = HealthcheckSignalStatuses[string]["checkStatuses"][number];
 type Slice = Check["slices"][number];
@@ -135,6 +141,7 @@ describe("createHealthcheckTriageSource", () => {
     const source = createHealthcheckTriageSource({
       candidateSource: { getUnhealthyCandidateSystemIds: async () => ["s1"] },
       cache: { readBulk },
+      sinceReader: noStreaks,
       notifier,
     });
     expect(source.sourceId).toBe(HEALTHCHECK_SIGNAL_SOURCE_ID);
@@ -151,6 +158,7 @@ describe("createHealthcheckTriageSource", () => {
     const source = createHealthcheckTriageSource({
       candidateSource: { getUnhealthyCandidateSystemIds: async () => [] },
       cache: { readBulk: async () => ({}) },
+      sinceReader: noStreaks,
     });
     expect(source.resourceType).toBe("catalog.system");
   });
@@ -160,8 +168,106 @@ describe("createHealthcheckTriageSource", () => {
     const source = createHealthcheckTriageSource({
       candidateSource: { getUnhealthyCandidateSystemIds: async () => [] },
       cache: { readBulk },
+      sinceReader: noStreaks,
     });
     expect(await source.readAll()).toEqual([]);
     expect(readBulk).not.toHaveBeenCalled();
+  });
+});
+
+describe("a failing check always carries `since`", () => {
+  const failing = {
+    candidateSource: { getUnhealthyCandidateSystemIds: async () => ["s1"] },
+    cache: { readBulk: async () => ({ s1: statusOf([check({})]) }) },
+  };
+
+  it("takes the start of the failing streak from the reader", async () => {
+    const readFailingSince = mock(async () =>
+      new Map([
+        [
+          failingSinceKey({ systemId: "s1", configurationId: "c1", environmentId: null }),
+          "2026-06-01T08:00:00.000Z",
+        ],
+      ]),
+    );
+    const source = createHealthcheckTriageSource({
+      ...failing,
+      sinceReader: { readFailingSince },
+    });
+    const [draft] = await source.readAll();
+    expect(draft.since).toBe("2026-06-01T08:00:00.000Z");
+    expect(readFailingSince).toHaveBeenCalledTimes(1);
+  });
+
+  it("falls back to the open problem's start when no streak is known", async () => {
+    const source = createHealthcheckTriageSource({
+      ...failing,
+      sinceReader: noStreaks,
+      problems: () => ({
+        findActiveMany: async () => [
+          { href: "/problems/p1", openedAt: new Date("2026-06-01T07:00:00Z") },
+        ],
+      }) as never,
+    });
+    const [draft] = await source.readAll();
+    expect(draft.since).toBe("2026-06-01T07:00:00.000Z");
+  });
+
+  it("a failing reader never fails the read", async () => {
+    const source = createHealthcheckTriageSource({
+      ...failing,
+      sinceReader: {
+        readFailingSince: async () => {
+          throw new Error("db down");
+        },
+      },
+    });
+    expect(await source.readAll()).toHaveLength(1);
+  });
+});
+
+describe("a failing check links to its open problem", () => {
+  const base = deriveHealthcheckTriageDrafts({
+    statuses: {
+      s1: statusOf([check({}), check({ configurationId: "c2", configurationName: "HTTP" })]),
+    },
+  });
+
+  it("derives the problem key of a draft as the reporter does", () => {
+    expect(problemKeyOf({ draft: base[0] })).toEqual({
+      configurationId: "c1",
+      systemId: "s1",
+      environmentId: null,
+    });
+  });
+
+  it("links the drafts that have a problem, gated on the problem kind's rule, and leaves the others", () => {
+    const [linked, plain] = applyOpenProblems({
+      drafts: base,
+      problems: [{ href: "/problems/p1", openedAt: new Date("2026-06-01T07:00:00Z") }, null],
+    });
+    expect(linked).toMatchObject({
+      href: "/problems/p1",
+      problemHref: "/problems/p1",
+      accessRule: "healthcheck.healthcheck.status.read",
+    });
+    expect(plain).toEqual(base[1]);
+    expect(plain.problemHref).toBeUndefined();
+  });
+
+  it("looks every failing check up in ONE batched call", async () => {
+    const findActiveMany = mock(async () => [null, null]);
+    const source = createHealthcheckTriageSource({
+      candidateSource: { getUnhealthyCandidateSystemIds: async () => ["s1"] },
+      cache: {
+        readBulk: async () => ({
+          s1: statusOf([check({}), check({ configurationId: "c2" })]),
+        }),
+      },
+      sinceReader: noStreaks,
+      problems: () => ({ findActiveMany }) as never,
+    });
+    await source.readAll();
+    expect(findActiveMany).toHaveBeenCalledTimes(1);
   });
 });

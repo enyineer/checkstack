@@ -89,6 +89,7 @@ stale copy otherwise - see [Keep the tooling current](#keep-the-tooling-current)
 | `<dir>` (positional) | The directory (and plugin name) to create. Prompted for when omitted. |
 | `--scope <name>` / `--no-scope` | The npm scope (`acme` for `@acme/widget`), or none. Prompted for when omitted. |
 | `--packages` | Scaffold three packages instead of one. |
+| `--with-backend-api` | Also scaffold `<name>-backend-api`, the contract other plugins' backends depend on instead of `<name>-backend`. Implies `--packages`. |
 | `--no-git` | Skip `git init`. |
 | `--yes`, `-y` | Accept defaults without prompting. |
 | `--registry <url>` | Resolve `@checkstack/*` versions from another registry (env `CHECKSTACK_SCAFFOLD_REGISTRY`). |

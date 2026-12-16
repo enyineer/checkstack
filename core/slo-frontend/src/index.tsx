@@ -1,4 +1,5 @@
 import {
+  HomeSectionSlot,
   IaLandingStatSlot,
   createFrontendPlugin,
   extensionScope,
@@ -20,6 +21,11 @@ import {
   CatalogBrowseDataBoundarySlot,
 } from "@checkstack/catalog-common";
 import { sloTourContribution } from "@checkstack/slo-common";
+import { MaintenanceApi } from "@checkstack/maintenance-common";
+import { CatalogApi } from "@checkstack/catalog-common";
+import { ProblemsApi } from "@checkstack/problems-common";
+import { triageContract } from "@checkstack/triage-common";
+import { HomeReliabilitySection } from "./home/HomeReliabilitySection";
 
 const ext = extensionScope(pluginMetadata);
 
@@ -76,6 +82,28 @@ export default createFrontendPlugin({
   tour: { contribution: sloTourContribution },
   extensions: [
     sloBreachEvidence,
+    // Home's "Reliability" region (lower band): SLOs of the systems in view by
+    // error budget left, recurring problems and the next maintenance windows.
+    // The section is the SLO list; recurring problems, maintenance and system
+    // names are parts it leaves out when the caller may not read them.
+    ext.slot(HomeSectionSlot, {
+      id: "home-reliability",
+      reads: [sloContract.listObjectives, triageContract.getScopeSystemIds],
+      optionalReads: [
+        triageContract.getHomePreferences,
+        ProblemsApi.contract.listRecurringProblems,
+        MaintenanceApi.contract.getMaintenanceWindowsForRange,
+        CatalogApi.contract.listSystems,
+      ],
+      component: HomeReliabilitySection,
+      metadata: {
+        id: "reliability",
+        band: "lower",
+        title: "Reliability",
+        hideable: true,
+        order: 30,
+      },
+    }),
     ext.slot(IaLandingStatSlot, {
       id: "landing.breaching-count",
       component: SloLandingStat,

@@ -10,11 +10,11 @@ import {
   situationRelay,
   systemHubExtensionPoint,
   withSystemSituationRelay,
-} from "@checkstack/catalog-backend";
+} from "@checkstack/catalog-backend-api";
 import { ANOMALY_HUB_SOURCE_ID, createAnomalyHubContributor } from "./system-hub";
 import { aiGuidanceExtensionPoint } from "@checkstack/ai-backend";
 import { buildAnomalyGuidance } from "./ai/guidance";
-import { healthCheckHooks } from "@checkstack/healthcheck-backend";
+import { healthCheckHooks } from "@checkstack/healthcheck-backend-api";
 import { createBaselineAnalyzerJob } from "./jobs/baseline-analyzer";
 import { processCheckCompleted } from "./detector";
 import {
@@ -209,7 +209,11 @@ export const plugin = createBackendPlugin({
         // `system.issues` tool), read globally from shared Postgres. Triage
         // gates them on `anomaly_feed.read`.
         env.getExtensionPoint(triageIssuesExtensionPoint).register(
-          createAnomalyTriageSource({ service, notifier: triageNotifier }),
+          createAnomalyTriageSource({
+            service,
+            problems: anomalyProblems,
+            notifier: triageNotifier,
+          }),
         );
 
         // System hub: active (confirmed, unsuppressed) anomalies of one

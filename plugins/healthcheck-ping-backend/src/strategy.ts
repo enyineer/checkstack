@@ -201,6 +201,28 @@ type PingAggregatedResult = InferAggregatedResult<typeof pingAggregatedFields>;
 // STRATEGY
 // ============================================================================
 
+/**
+ * Arguments for the system `ping` binary. `-W` (per-reply wait) is in SECONDS
+ * on Linux (iputils) but in MILLISECONDS on macOS/BSD, so the configured
+ * timeout is converted per platform; passing seconds to macOS would wait only
+ * a few milliseconds and report a healthy remote host as 100% packet loss.
+ */
+export function buildPingArgs({
+  platform,
+  host,
+  count,
+  timeoutMs,
+}: {
+  platform: NodeJS.Platform;
+  host: string;
+  count: number;
+  timeoutMs: number;
+}): string[] {
+  const wait =
+    platform === "darwin" ? timeoutMs : Math.ceil(timeoutMs / 1000);
+  return ["-c", String(count), "-W", String(wait), host];
+}
+
 export class PingHealthCheckStrategy extends HealthCheckStrategyBase<
   PingConfig,
   PingTransportClient,
@@ -318,10 +340,12 @@ export class PingHealthCheckStrategy extends HealthCheckStrategyBase<
       };
     }
 
-    const isMac = process.platform === "darwin";
-    const args = isMac
-      ? ["-c", String(count), "-W", String(Math.ceil(timeout / 1000)), host]
-      : ["-c", String(count), "-W", String(Math.ceil(timeout / 1000)), host];
+    const args = buildPingArgs({
+      platform: process.platform,
+      host,
+      count,
+      timeoutMs: timeout,
+    });
 
     try {
       const proc = Bun.spawn({

@@ -10,6 +10,7 @@ import { createMockRpcContext } from "@checkstack/test-utils-backend";
 import { authAccess, pluginMetadata } from "@checkstack/auth-common";
 import { call } from "@orpc/server";
 import { z } from "zod";
+import { secret } from "@checkstack/common";
 import * as schema from "./schema";
 import { hashLinkIntentToken } from "./account-linking-store";
 
@@ -46,6 +47,7 @@ describe("Auth Router", () => {
       limit: mock(() => chain),
       offset: mock(() => chain),
       orderBy: mock(() => chain),
+      groupBy: mock(() => chain),
       onConflictDoUpdate: mock(() => Promise.resolve()),
       then: (resolve: any) => Promise.resolve(resolve(data)),
     };
@@ -271,6 +273,86 @@ describe("Auth Router", () => {
 
     const result = await call(router.getStrategies, undefined, { context });
     expect(result.some((s: any) => s.id === "credential")).toBe(true);
+  });
+
+  describe("sign-in method setup data", () => {
+    const testHook = mock(async ({ config }: { config: { url: string; password?: string } }) => ({
+      ok: true,
+      message: `bound ${config.url} with ${config.password}`,
+    }));
+    const registry = {
+      getStrategies: () => [
+        {
+          id: "ldap",
+          displayName: "LDAP",
+          configSchema: z.object({ url: z.string().min(1), password: secret().optional() }),
+          configVersion: 1,
+          requiresManualRegistration: false,
+          test: testHook,
+          setupUrls: ({ baseUrl }: { baseUrl: string }) => [
+            { id: "callback", label: "Callback", url: `${baseUrl}/cb` },
+          ],
+        },
+        ...mockRegistry.getStrategies(),
+      ],
+    };
+    const storedConfig: any = {
+      ...mockConfigService,
+      get: mock(async ({ id }: { id: string }) =>
+        id === "ldap" ? { url: "ldap://stored", password: "stored-pw" } : undefined,
+      ),
+    };
+    const setupRouter = createAuthRouter(
+      mockDb,
+      registry,
+      async () => {},
+      storedConfig,
+      mockAccessRuleRegistry,
+      () => undefined,
+    );
+
+    it("getStrategies adds the user count (one grouped query), setup URLs and testability", async () => {
+      const context = createMockRpcContext({ user: mockUser });
+      process.env.BASE_URL = "https://cs.example.com/";
+      mockDb.select.mockImplementationOnce(() => ({
+        from: mock(() => createChain([{ providerId: "ldap", total: 7 }])),
+      }));
+      const result = await call(setupRouter.getStrategies, undefined, { context });
+      const ldap = result.find((entry) => entry.id === "ldap");
+      const credential = result.find((entry) => entry.id === "credential");
+      expect(ldap).toMatchObject({
+        userCount: 7,
+        testable: true,
+        setupUrls: [{ id: "callback", label: "Callback", url: "https://cs.example.com/cb" }],
+      });
+      expect(credential).toMatchObject({ userCount: 0, testable: false, setupUrls: [] });
+    });
+
+    it("testStrategy runs the strategy's test on the draft, filling a blank secret from the stored config", async () => {
+      const context = createMockRpcContext({ user: mockUser });
+      const result = await call(
+        setupRouter.testStrategy,
+        { id: "ldap", config: { url: "ldap://draft" } },
+        { context },
+      );
+      expect(result).toMatchObject({ ok: true, message: "bound ldap://draft with stored-pw" });
+      expect(typeof result.durationMs).toBe("number");
+      expect(storedConfig.set).not.toHaveBeenCalled();
+    });
+
+    it("testStrategy tests the stored config when no draft is sent", async () => {
+      const context = createMockRpcContext({ user: mockUser });
+      const result = await call(setupRouter.testStrategy, { id: "ldap" }, { context });
+      expect(result.message).toBe("bound ldap://stored with stored-pw");
+    });
+
+    it("testStrategy answers NOT_FOUND for an unknown strategy and BAD_REQUEST for one without a test", async () => {
+      const context = createMockRpcContext({ user: mockUser });
+      await expect(call(setupRouter.testStrategy, { id: "nope" }, { context })).rejects.toThrow();
+      await expect(call(setupRouter.testStrategy, { id: "credential" }, { context })).rejects.toThrow(
+        "has no connection test",
+      );
+    });
   });
 
   it("updateStrategy updates strategy enabled status", async () => {

@@ -26,6 +26,7 @@ import {
   type DataTableColumn,
   EmptyState,
   formatDateTime,
+  formatSecondsShort,
   GithubIcon as Github,
   QueryErrorState,
   RowAction,
@@ -35,7 +36,6 @@ import {
 } from "@checkstack/ui";
 import { Plus, RefreshCw, Trash2, Pencil } from "lucide-react";
 import { ProviderTypeIcon } from "./ProviderTypeIcon";
-import { formatSeconds } from "./providerEditor.logic";
 import { classifySyncHealth } from "./providerSyncHealth.logic";
 
 
@@ -164,7 +164,7 @@ export const ProviderList = () => {
       header: "Interval",
       cell: ({ provider }) => (
         <span className="tabular-nums text-muted-foreground">
-          every {formatSeconds(provider.syncInterval)}
+          every {formatSecondsShort({ seconds: provider.syncInterval })}
         </span>
       ),
     },
@@ -292,7 +292,7 @@ export const ProviderList = () => {
                       <div className="truncate">{provider.pathPattern}</div>
                       <div className="flex items-center gap-2">
                         <span className="tabular-nums">
-                          every {formatSeconds(provider.syncInterval)}
+                          every {formatSecondsShort({ seconds: provider.syncInterval })}
                         </span>
                         <span>·</span>
                         <Badge

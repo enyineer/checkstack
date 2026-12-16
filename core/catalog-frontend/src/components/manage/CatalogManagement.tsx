@@ -53,7 +53,7 @@ const CatalogLearnMore = () => (
     <ExternalLink className="h-3 w-3" />
   </a>
 );
-import { newSystemNextStepHref } from "../../catalog-entry-points.logic";
+import { newSystemNextStepHref } from "@checkstack/catalog-common";
 import { GroupEditor } from "../GroupEditor";
 import { useCatalogBrowseState } from "../../hooks/useCatalogBrowseState";
 import { CatalogBrowseToolbar } from "../browse/CatalogBrowseToolbar";

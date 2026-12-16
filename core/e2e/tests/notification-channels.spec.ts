@@ -12,8 +12,8 @@ import type { APIRequestContext, Page } from "@playwright/test";
  *  2. Settings > Personal > Notifications: the "Your channels" identity panel
  *     for a personal channel (Backstage), which nothing is sent to until the
  *     person connects.
- *  3. Settings > Organization > Notification routing: the admin
- *     ChannelIdentityAdminPanel for that personal channel.
+ *  3. Settings > Organization > Notification routing: the channel list, and
+ *     the Backstage setup page with its admin ChannelIdentityAdminPanel.
  *
  * Every fixture is created through the real authenticated oRPC API (the same
  * calls the UI makes) so the specs assert REAL data, not mocks. The one team
@@ -255,6 +255,60 @@ test("team page: the Channels card shows the channel and the Following card the 
   await shot({ page, name: "channels-01-team-channels-and-following" });
 });
 
+test("team page: Add channel opens the full-page setup, whose steps wait for each other", async ({
+  page,
+}) => {
+  await openTeam({ page, teamName: TEAM_NAME });
+  await page.getByRole("button", { name: "Add channel" }).click();
+
+  await expect(page).toHaveURL(
+    new RegExp(`/notifications/teams/${teamId}/channels/new`),
+    { timeout: NAV },
+  );
+  await expect(
+    page.getByRole("heading", { name: "Add team channel", level: 1 }),
+  ).toBeVisible({ timeout: NAV });
+
+  // Type first: the later steps show a hint instead of their form.
+  await expect(page.getByRole("radiogroup", { name: "Channel type" })).toBeVisible();
+  await expect(page.getByText("Choose a type first")).toBeVisible();
+  await expect(page.getByText("Send the code first").first()).toBeVisible();
+  await expect(page.getByRole("button", { name: "Send code" })).toBeVisible();
+
+  // Choosing a type opens the destination step.
+  await page.getByRole("radio", { name: /Backstage/ }).click();
+  await expect(page.getByLabel("Name")).toBeVisible({ timeout: NAV });
+  await expect(page.getByText("Choose a type first")).toHaveCount(0);
+  await shot({ page, name: "channels-05-add-team-channel" });
+
+  // Nothing was typed that matters: Cancel returns to the team page.
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await expect(page).toHaveURL(/\/settings\/access\/teams\?team=/, { timeout: NAV });
+});
+
+test("team page: Edit opens the channel's page with the type fixed and its code step", async ({
+  page,
+}) => {
+  await openTeam({ page, teamName: TEAM_NAME });
+  await page
+    .getByRole("button", { name: `Edit ${TEAM_CHANNEL_NAME}` })
+    .click();
+
+  await expect(page).toHaveURL(
+    new RegExp(`/notifications/teams/${teamId}/channels/[0-9a-f-]+`),
+    { timeout: NAV },
+  );
+  await expect(
+    page.getByRole("heading", { name: TEAM_CHANNEL_NAME, level: 1 }),
+  ).toBeVisible({ timeout: NAV });
+  // The type is fixed (no picker); the unconfirmed channel offers its code.
+  await expect(page.getByRole("radiogroup", { name: "Channel type" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Verify" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Send code" }).first()).toBeVisible();
+  await expect(page.getByText("The app hit an unexpected error")).toHaveCount(0);
+  await shot({ page, name: "channels-06-edit-team-channel" });
+});
+
 test("personal notifications: the Your channels identity panel renders for Backstage", async ({
   page,
 }) => {
@@ -280,12 +334,38 @@ test("personal notifications: the Your channels identity panel renders for Backs
   await shot({ page, name: "channels-03-personal-your-channels-identity" });
 });
 
-test("admin notification routing: the ChannelIdentityAdminPanel renders for Backstage", async ({
+test("admin notification routing: the channel list links to the Backstage setup page", async ({
   page,
 }) => {
   await page.goto("/settings/notification-routing", { waitUntil: "load" });
   await expect(
     page.getByRole("heading", { name: "Notification routing", level: 1 }),
+  ).toBeVisible({ timeout: NAV });
+
+  // Backstage was switched on by the seed but never configured (no base URL or
+  // token saved). Missing required settings win over the on/off switch, so
+  // its row reads "Not configured" and offers "Set up" rather than "Edit".
+  const row = page.getByRole("listitem").filter({ hasText: "Backstage" });
+  await expect(row.getByText("Not configured")).toBeVisible({ timeout: NAV });
+  await row.getByRole("link", { name: "Set up Backstage" }).click();
+  await expect(page).toHaveURL(
+    new RegExp(`/settings/notification-routing/channel/${BACKSTAGE_STRATEGY}$`),
+  );
+  await expect(
+    page.getByRole("heading", { name: "Backstage", level: 1 }),
+  ).toBeVisible({ timeout: NAV });
+  await expect(page.getByText("The app hit an unexpected error")).toHaveCount(0);
+});
+
+test("channel setup page: the ChannelIdentityAdminPanel renders for Backstage", async ({
+  page,
+}) => {
+  await page.goto(
+    `/settings/notification-routing/channel/${BACKSTAGE_STRATEGY}`,
+    { waitUntil: "load" },
+  );
+  await expect(
+    page.getByRole("heading", { name: "Backstage", level: 1 }),
   ).toBeVisible({ timeout: NAV });
 
   const heading = page.getByRole("heading", {
@@ -297,16 +377,15 @@ test("admin notification routing: the ChannelIdentityAdminPanel renders for Back
   await expect(
     page.getByText("Suggestions from the Backstage directory"),
   ).toBeVisible();
-  await expect(page.getByText("Coverage")).toBeVisible();
+  await expect(page.getByText("Coverage", { exact: true })).toBeVisible();
   await expect(page.getByText(/0 connected, 0 waiting to confirm/)).toBeVisible();
   // Sign-in is offered but not configured, stated plainly (no error).
   await expect(
-    page.getByText("Sign in with Backstage", { exact: true }),
+    page.getByRole("heading", { name: "Sign in with Backstage" }),
   ).toBeVisible();
   await expect(page.getByText("The app hit an unexpected error")).toHaveCount(0);
 
-  // Bring the whole panel into the 1440x900 frame (it sits below the strategy
-  // cards of the Delivery channels section).
+  // Bring the whole panel into the 1440x900 frame.
   await heading.evaluate((el) => el.scrollIntoView({ block: "start" }));
   await shot({ page, name: "channels-04-admin-channel-identity-panel" });
 });

@@ -428,8 +428,10 @@ export function createWebhookSendAction({
         const message = extractErrorMessage(error);
         logger.error(`Webhook delivery failed: ${message}`);
         await observe({ ok: false, status: null, error: message });
+        // `AbortSignal.timeout` rejects with "The operation timed out.", which
+        // contains neither "timeout" nor "timeouts": match both spellings.
         if (
-          message.includes("timeout") ||
+          /time[d ]*out/i.test(message) ||
           message.includes("ECONNREFUSED") ||
           message.includes("ENOTFOUND")
         ) {

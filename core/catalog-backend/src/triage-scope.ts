@@ -33,8 +33,15 @@ export interface TriageAuthClient {
   getObjectOwners(input: {
     objectType: string;
     objectIds: string[];
+    /** An object without an owning team reports an editor team (`relation: "editor"`). */
+    fallbackToEditors?: boolean;
   }): Promise<{
-    owners: Array<{ objectId: string; teamId: string; teamName: string }>;
+    owners: Array<{
+      objectId: string;
+      teamId: string;
+      teamName: string;
+      relation?: "owner" | "editor";
+    }>;
   }>;
   listAccessibleObjectIds(input: {
     userId: string;
@@ -168,6 +175,7 @@ export function createTriageSystemDirectory({
   };
 
   return {
+    systemsListHref: resolveRoute(catalogRoutes.routes.home),
     onSystemDeleted,
     searchSystemNames: reader.searchSystemNames
       ? (args) => reader.searchSystemNames!(args)
@@ -179,10 +187,18 @@ export function createTriageSystemDirectory({
         authClient.getObjectOwners({
           objectType: SYSTEM_OBJECT_TYPE,
           objectIds: systemIds,
+          // One batched read: the owning team, else an editor team.
+          fallbackToEditors: true,
         }),
       ]);
       const ownerBySystem = new Map(
-        owners.map((o) => [o.objectId, { id: o.teamId, name: o.teamName }]),
+        owners.map((o) => [
+          o.objectId,
+          {
+            team: { id: o.teamId, name: o.teamName },
+            source: o.relation === "editor" ? ("editor" as const) : ("owner" as const),
+          },
+        ]),
       );
       return rows.map(
         (row): TriageSystemDescription => ({
@@ -191,7 +207,8 @@ export function createTriageSystemDirectory({
           href: resolveRoute(catalogRoutes.routes.systemDetail, {
             systemId: row.id,
           }),
-          ownerTeam: ownerBySystem.get(row.id) ?? null,
+          ownerTeam: ownerBySystem.get(row.id)?.team ?? null,
+          ownerSource: ownerBySystem.get(row.id)?.source ?? null,
         }),
       );
     },

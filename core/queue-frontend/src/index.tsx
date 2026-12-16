@@ -1,10 +1,17 @@
-import { createFrontendPlugin } from "@checkstack/frontend-api";
 import {
+  HomeVerdictWarningSlot,
+  createFrontendPlugin,
+  extensionScope,
+} from "@checkstack/frontend-api";
+import {
+  QueueApi,
   pluginMetadata,
   queueAndCacheSettingsPage,
   queueLegacyRedirects,
 } from "@checkstack/queue-common";
 import { queueLagEvidence } from "./problem-evidence";
+
+const ext = extensionScope(pluginMetadata);
 
 const loadPage = () =>
   import("./pages/QueueAndCachePage").then((m) => ({
@@ -29,7 +36,19 @@ export const queuePlugin = createFrontendPlugin({
       },
     ],
   },
-  extensions: [queueLagEvidence],
+  extensions: [
+    queueLagEvidence,
+    // Home's verdict bar shows the lag as a warning chip (it no longer has a
+    // banner of its own). Only a caller who may read the lag sees it.
+    ext.slot(HomeVerdictWarningSlot, {
+      id: "home.queue-lag-chip",
+      optionalReads: [QueueApi.contract.getLagStatus],
+      load: () =>
+        import("./components/QueueLagChip").then((m) => ({
+          default: m.QueueLagChip,
+        })),
+    }),
+  ],
 });
 
 export * from "./api";

@@ -161,6 +161,44 @@ export function createTriageRouter({
       }),
     ),
 
+    getScopeSystemIds: os.getScopeSystemIds.handler(({ input, context }) =>
+      service.getScopeSystemIds({
+        principal: principalOf(context),
+        scope: input?.scope,
+        environmentId: input?.environmentId,
+      }),
+    ),
+
+    getCoverageGaps: os.getCoverageGaps.handler(({ input, context }) =>
+      service.getCoverageGaps({
+        principal: principalOf(context),
+        scope: input?.scope,
+        environmentId: input?.environmentId,
+      }),
+    ),
+
+    getCoverageGapSystems: os.getCoverageGapSystems.handler(async ({ input, context }) => {
+      const result = await service.getCoverageGapSystems({
+        principal: principalOf(context),
+        gapId: input.gapId,
+        scope: input.scope,
+        environmentId: input.environmentId,
+      });
+      if (!result) {
+        throw new ORPCError("NOT_FOUND", {
+          message: `No coverage gap "${input.gapId}" is registered.`,
+        });
+      }
+      return result;
+    }),
+
+    recordHomeVisit: os.recordHomeVisit.handler(({ context }) =>
+      homePreferences.recordVisit({
+        userId: realUserOf(context).id,
+        now: now(),
+      }),
+    ),
+
     getMyTasks: os.getMyTasks.handler(({ input, context }) =>
       service.getMyTasks({
         principal: principalOf(context),

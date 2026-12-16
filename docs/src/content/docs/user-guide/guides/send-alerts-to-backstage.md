@@ -35,7 +35,7 @@ backend:
           - plugin: catalog
 ```
 
-In Checkstack open **Settings > Organization > Notification routing > Delivery channels**, turn on **Backstage**, enter the Backstage **backend** URL and paste the token. The catalog access lets Checkstack check typed addresses and make suggestions; drop it if you want neither.
+In Checkstack open **Settings > Organization > Notification routing > Delivery channels**, choose **Set up** on the **Backstage** row, enter the Backstage **backend** URL, paste the token and turn on **Enable this channel**. The catalog access lets Checkstack check typed addresses and make suggestions; drop it if you want neither.
 
 > [!NOTE]
 > A Backstage on a private network (`10.x`, `192.168.x`) works. Loopback (`localhost`, `127.0.0.1`), link-local and cloud-metadata addresses are refused (SSRF protection), so use a hostname or IP that Checkstack reaches over the network.

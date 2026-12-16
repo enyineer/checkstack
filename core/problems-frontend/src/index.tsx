@@ -1,10 +1,18 @@
-import { createFrontendPlugin } from "@checkstack/frontend-api";
+import {
+  HomeSectionSlot,
+  createFrontendPlugin,
+  extensionScope,
+} from "@checkstack/frontend-api";
 import {
   pluginMetadata,
+  problemsContract,
   problemsRoutes,
   problemsSettingsPage,
   problemsTourContribution,
 } from "@checkstack/problems-common";
+import { HomeChangedSection } from "./home/HomeChangedSection";
+
+const ext = extensionScope(pluginMetadata);
 
 /**
  * Problems pages. Every signed-in user may open them: what each caller sees
@@ -14,6 +22,23 @@ import {
 export default createFrontendPlugin({
   metadata: pluginMetadata,
   tour: { contribution: problemsTourContribution },
+  extensions: [
+    // Home's "Changed" region (lower band): what opened, recovered or got worse
+    // since the visitor's previous visit. Per-kind read filtering happens on
+    // the server; a guest has no read and gets no section.
+    ext.slot(HomeSectionSlot, {
+      id: "home-changed",
+      reads: [problemsContract.listProblems],
+      component: HomeChangedSection,
+      metadata: {
+        id: "changed",
+        band: "lower",
+        title: "Changed",
+        hideable: true,
+        order: 20,
+      },
+    }),
+  ],
   routes: [
     {
       route: problemsRoutes.routes.list,
@@ -43,8 +68,3 @@ export default createFrontendPlugin({
 
 // Reusable in other plugins' pages (a system's Problems tab, incidents).
 export { ProblemsList, type ProblemsListProps } from "./components/ProblemsList";
-export {
-  EvidenceFacts,
-  type EvidenceFact,
-  type EvidenceFactsProps,
-} from "./components/EvidenceFacts";

@@ -78,10 +78,11 @@ function dashboardsApi({
 
 async function renderSection({
   as = userPersona({ rules: [READ] }),
+  collapsed = false,
   ...api
-}: Parameters<typeof dashboardsApi>[0] & { as?: Persona }) {
+}: Parameters<typeof dashboardsApi>[0] & { as?: Persona; collapsed?: boolean }) {
   return renderPlugin({
-    ui: <PinnedDashboardsSection />,
+    ui: <PinnedDashboardsSection collapsed={collapsed} expand={() => {}} />,
     as,
     apis: [dashboardsApi(api)],
   });
@@ -110,6 +111,24 @@ describe("PinnedDashboardsSection", () => {
     await settle();
     expect(view.container.textContent).toBe("");
     expect(view.calls.map((call) => call.procedure)).not.toContain("getHomePins");
+  });
+
+  it("folds to one row while Home is red, and says nothing when nothing is pinned", async () => {
+    const view = await renderSection({
+      collapsed: true,
+      pins: { source: "user", dashboards: [api, db], globalDashboards: [] },
+      list: [api, db],
+    });
+    expect(
+      (await view.findByRole("button", { name: /^Expand Your dashboards/ })).textContent,
+    ).toContain("2 pinned");
+    expect(view.queryByText("Unpin")).toBeNull();
+  });
+
+  it("says nothing while Home is red when nothing is pinned", async () => {
+    const empty = await renderSection({ collapsed: true, list: [api] });
+    await settle();
+    expect(empty.queryByRole("button", { name: /^Expand Your dashboards/ })).toBeNull();
   });
 
   it("shows a failed pins read as an error, never as the empty invitation", async () => {

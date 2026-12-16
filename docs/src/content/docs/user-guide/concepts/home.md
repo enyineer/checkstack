@@ -1,28 +1,42 @@
 ---
 title: Home
-description: Home lists what needs attention right now in one table, a row per system and worst first, with filters, Acknowledge, Snooze and a strip of your tasks.
+description: Home opens with a verdict (Down, Degraded, Watch, Up), lists what needs attention in one table with keyboard shortcuts, and folds everything else below it.
 ---
 
-Home (`/`, titled **Needs attention**) answers one question: what needs attention right now? It collects every current problem you can see - failing health checks, breaching SLOs, anomalies, open incidents, maintenances, dependency problems, log, metric and trace spikes and failed automation runs - and lists them in one table, a row per system, worst first. Systems that are fine fold into a single line at the bottom.
+Home (`/`) answers one question: what needs attention right now? It collects every current problem you can see - failing health checks, breaching SLOs, anomalies, open incidents, maintenances, dependency problems, log, metric and trace spikes and failed automation runs - and lists them in one table, a row per system, worst first.
+
+Home has two bands. The **top band** is always there: the verdict, any active incident, **Needs attention**, **For you** and **Platform problems**. The **lower band** below it (Get started, Changed, Reliability, Coverage gaps, Announcements, the welcome tour and your dashboards) folds to one line each while anything is Down or Degraded, so a bad day shows the problem and nothing else. Click a one-line row to open that section for the rest of your visit.
 
 You see the list when your role has **View problems**, or when one of your teams has a role on at least one system. In the second case the list (and the system page header, the Systems list and the Home badge) covers only the systems your teams have a role on. The same applies to the strip of your tasks, the wall screen and snooze: with only a team role they cover the systems your teams have a role on.
 
+## The verdict
+
+The line under the page title says what you are looking at, for example "Showing systems owned by Payments, Checkout (14) · Production · Updated 8s ago". The count is the systems in your scope, and the time counts up live from the last answer.
+
+The verdict bar below it counts the systems in each state, for example "1 Down · 1 Degraded · 0 Watch · 11 Up". A system counts once, in the state of its worst problem: **Down** for a critical or failing problem, **Degraded** for a warning, **Watch** for something worth a look such as a minor incident. A count of acknowledged systems and warning chips from other plugins (for example "Queue lag · 1,204 pending") follow the counts.
+
+- Click a count to show only the systems in that state. A line under the table says how many rows the filter hides; click the count again or **Show all** to clear it.
+- Click the **Up** count to open the Systems list.
+- When everything is up and every source answered, the bar says "All 12 systems you can see are up".
+- When a source could not be checked, the bar says so in plain words under the counts: "Anomalies are hidden by your role · ask an admin" for a source your role cannot read, or "Traces couldn't be checked · Retry" for one that failed. Home never reads green while coverage is incomplete: it says "No problems found in what could be checked" instead.
+- While the answer is loading the bar shows a skeleton, and when the read fails it says "Couldn't check · Retry". It never shows zeros for an answer it does not have.
+
+On a phone the verdict stays pinned to the top as one scrolling line.
+
 ## Reading the list
-
-Above the table, a summary strip counts the systems in each health bucket, for example "3 critical · 0 degraded · 1 watch · 18 up". A system counts once, in the bucket of its worst problem: **critical** for a critical or failing problem, **degraded** for a warning, **watch** for a notice such as a minor incident.
-
-- Click a count to show only the systems in that bucket. A line under the strip says how many rows the filter hides; click the count again or **Show all** to clear it.
-- Click the **up** count to open the Systems list.
 
 The table has one row per system with a problem, worst first:
 
 | Column | Shows |
 | --- | --- |
-| **Status** | The status glyph and word (Down, Degraded, ...), or the severity for a system whose problems carry no status. |
+| **State** | The status glyph and word: Down, Degraded or Watch. |
 | **System** | The system's name; click it to open the system. |
-| **Problems** | Up to three problem titles, then "+N" for the rest. An incident starts with its reference, for example "INC-208 Elevated 5xx". "+2 downstream" means two other systems fail only because of this one. |
-| **Since** | How long the oldest problem has been going on ("34m", "3h", "2d"). |
-| **Owner** | The owning team, and "Acked by Nico" when someone acknowledged the system. |
+| **Problems** | One chip per problem with its human title and the environment it is in, for example "Latency above normal (prod)", up to three, then "+N" for the rest. An incident starts with its reference, for example "INC-208 Elevated 5xx". "+2 downstream" means two other systems fail only because of this one. |
+| **Since** | How long the oldest problem has been going on ("34m", "3h", "2d"), or "unknown". For a failing health check it counts from the first failing run, so a check that failed a minute ago reads "1m". |
+| **Owner** | The owning team; "Payments (editor)" when no team owns the system and an editor team stands in; "No owner" otherwise, with **Assign** (a link to the system's settings) when you may manage that system. "Acked by Nico" when someone acknowledged the system. |
+| **Open** | The row's primary button: **Open problem** (the open problem page of its first problem), else **Open incident**, else **Open system**. |
+
+Acknowledged systems are dimmed and listed below the rest.
 
 Click a row, or the chevron at its end, to expand it in place. The expanded row shows:
 
@@ -35,15 +49,46 @@ When only one or two systems need attention, their rows start expanded. On a pho
 
 **Folded counts** keep the table short. While a system has an open incident at least as bad as its failing checks, those checks fold into the incident ("3 checks · 18 alerts"). An incident never makes a down system look better: a Major incident reads Degraded, so a down check stays its own problem and the system stays Down, on Home, the Systems list and the system page alike. A system whose only problem is that it depends on another failing system is listed under that system instead of as its own row, and its own issues say "downstream of checkout-api". During maintenance, check failures of that system stay visible but dimmed and marked "expected during maintenance".
 
-The line under the page title, like "3 systems need attention · 1 acknowledged · worst first", counts systems, not individual problems. It matches the Critical, Degraded and Watch counts above the table added together, and the Home badge counts the same systems minus the acknowledged ones.
+The verdict counts systems, not individual problems. They match the rows of the table added together, and the Home badge counts the same systems minus the acknowledged ones.
 
-Under the table, a line like "38 systems in My teams are up" counts the healthy systems in your scope. When nothing needs attention, Home says **All systems up**. On a fresh install with no systems yet, it says so and links to **Systems** to add the first one, instead of reporting an all-clear. If a source could not be checked (you lack access to it, or it failed to load), Home says so instead of claiming everything is fine.
+On a fresh install with no systems yet, Home says so and links to **Systems** to add the first one, instead of reporting an all-clear. In a personal scope with nothing in it (no starred system, no team that owns one), Home says why and offers **Show all systems**.
 
-## Open problems
+## Keyboard shortcuts
 
-Below the table, **Open problems** lists up to ten open, recovering or flapping [problems](/checkstack/user-guide/concepts/problems/) you can see in the selected environment, newest first, each linking to its problem page. It includes problems that are not about a system, such as queue lag, a failing GitOps sync or a failing webhook endpoint, which the table cannot show. **All problems** opens the full list.
+With focus outside a text field, the table works from the keyboard. Press `?` to see the list.
 
-If you cannot see the table (a guest, or a team member whose team looks after no system), Home is titled **Home** and shows only the open problems you can see. A guest also gets a card to sign in.
+| Key | Does |
+| --- | --- |
+| `j` / `k` (or the arrow keys) | Move to the next / previous row |
+| `Enter` | Open the row's primary target |
+| `x` | Expand or collapse the row |
+| `a` | Acknowledge the system |
+| `s` | Snooze the system |
+| `?` | Show the shortcuts |
+
+The shortcuts do nothing while you type, while a dialog is open, or with Ctrl, Cmd or Alt held (those belong to the command palette). `a` and `s` press the same buttons as the expanded row, so you can only use them where you are allowed to.
+
+## Early signals, owners and systems outside your scope
+
+- An anomaly that is only **suspicious** is not a problem and never notifies, so it does not get a row. Home counts the systems that have one in a line under the table ("3 systems have early signals"); **Review** opens the Anomalies page on them. A **confirmed** anomaly is ONE row per health check and environment, named for the metric ("Response time above normal", or "3 metrics unusual") with "observed 412 ms vs normal 300 ms", and it links to its open problem.
+- A health check's row shows how long it has been failing, and links to the open problem of that check.
+- **Owner** shows the team that owns the system. When no team owns it, an editor team stands in and the cell says so; with no team at all it offers to assign one.
+- With a narrowed scope (My teams or Starred), a line counts the systems that are Down or Degraded outside it ("2 more Down systems outside My teams"). It counts only systems you can see.
+
+## Platform problems
+
+Below **For you**, **Platform problems** lists up to five open, recovering or flapping [problems](/checkstack/user-guide/concepts/problems/) that belong to no system, such as queue lag, a failing GitOps sync or a failing webhook endpoint, which the table cannot show. It never repeats a problem of a system in the table and is hidden when there is nothing to list.
+
+If you cannot see the table (a guest, or a team member whose team looks after no system), Home shows **Open problems**: the problems you can see, newest first. A guest also gets a card to sign in.
+
+## Coverage gaps
+
+A line near the bottom of Home counts the systems in your scope that lack something a system should have, for example "2 without owner · 1 without checks · 3 without alert route". It counts only systems you can see, and a gap with no systems is left out; when every gap is empty the line is hidden.
+
+Each item opens the Systems list filtered to exactly the systems it counted (for example `/systems?coverage=no-owner`), with a removable filter chip and a line on how to fix the gap. The list keeps the scope and environment Home used, so it never disagrees with the count.
+
+- **Without owner**: no team owns the system. **Without checks**: no health check is assigned and enabled.
+- **Without alert route**: nobody would be told when the system has a problem. A system has an alert route when a person, or a team with a working channel, follows it, follows a group it belongs to, or follows everything. A mute does not count as a route.
 
 ## Scope and environment
 
@@ -66,9 +111,9 @@ The **Environment** picker in the top bar applies too: with an environment selec
 
 Expired snoozes and acknowledgements are cleaned up in the background every 15 minutes, and a deleted system takes its acknowledgement and snoozes with it.
 
-## Your tasks
+## For you
 
-Above the table, Home shows a strip of things waiting for you, in the same scope as the list below (Starred, My teams or All):
+Below the table, **For you** shows the things waiting for you as compact chips on one line, in the same scope as the list (Starred, My teams or All):
 
 - **Your follow-up**: a system you acknowledged, or one you snoozed that has not come back yet. It links to the system. It goes away as soon as the system recovers, you remove the acknowledgement or the snooze ends (a background sweep every 15 minutes is the backstop).
 - **Maintenance in 2 h**: a maintenance you can manage that starts within a day, soonest first. This is the "needs action" entry.
@@ -76,15 +121,19 @@ Above the table, Home shows a strip of things waiting for you, in the same scope
 - **Your on-call**: a system where you are a contact labelled "On-Call" (add contacts on a system's page). Home shows one entry per system. Checkstack stores no on-call schedule, so the entry says you are the on-call contact, not when your shift starts.
 - Also an open incident nobody has updated for an hour, and an automation run that failed.
 
-A task that links somewhere says what it opens, for example **Open the failed run** on a failed automation. The strip uses as many columns as it has tasks (up to three), so a single task spans the row.
+A task chip links to what it concerns, for example the failed automation run. At most four show; the rest are counted ("+2 more tasks"). If your tasks could not be loaded, Home says so instead of hiding the line.
 
 The strip follows the Home scope and the top bar's **Environment**: with an environment selected, it only lists systems that exist in that environment (a system assigned to no environment counts everywhere). A maintenance window has no environment of its own, so it shows when one of its systems is in scope.
 
 Checkstack has no "assigned to you" concept. Triage does not assign problems to people, so the strip has no assigned items; use **Acknowledge** to say you are on something and the follow-up entry keeps it in front of you.
 
-The strip is hidden when there is nothing to do. Each row also names the system's owning team in the **Owner** column.
+The line is hidden when there is nothing to do.
 
-Announcements shown as a banner (placement **Banner only** or **Banner and Home**) appear once, in the banner at the top of every page. Home's own **Announcements** cards list only the **Home only** ones, so an announcement is never shown twice. A dashboard's Announcements widget still shows **Banner and Home** announcements.
+Announcements shown as a banner (placement **Banner only** or **Banner and Home**) appear once, in the banner at the top of every page. Home's own **Announcements** section (lower band) lists only the **Home only** ones, so an announcement is never shown twice. A dashboard's Announcements widget still shows **Banner and Home** announcements.
+
+## Customize Home
+
+**Customize home**, at the end of the page, lists the sections of the lower band with a switch each. Turn one off and it no longer shows on Home on any browser or device; turn it on again at any time. The top band cannot be hidden. Home also remembers when you last opened it, for the **Changed** section.
 
 ## The badge and the tab icon
 
@@ -93,6 +142,16 @@ The **Home** entry in the sidebar shows how many systems in your saved scope and
 ## Live updates
 
 Home updates by itself when a problem starts, ends, or is acknowledged, and re-checks every minute as a safety net.
+
+## Incidents, Get started, Reliability and Changed
+
+**Active incidents** show as one line each right under the status summary, before the list: the reference (INC-208), the title, the impact, how long the incident has been open and how long since its last update. A line turns amber with "no update for 61m" once the last update is older than 30 minutes. Home shows at most three lines and an "N more" link to the incidents list, and shows nothing when no incident is active or you cannot read incidents. While any incident is active, the sections below the list collapse to one line each.
+
+**Get started** is a short checklist from the tour's First steps chapter, limited to what you can do, with progress such as 2/5 and a link per step. It shows during the first week of your account and while a step you can finish is still open. If you are in no team and cannot add systems, it tells you to ask your admin to add you to a team. Choose **Not now** to dismiss it for good.
+
+**Reliability** lists the SLOs of the systems you see on Home by remaining error budget (at most five, with a bar and an arrow for how fast the budget burns), the problems that opened three or more times in the last 7 days, and the next two maintenance windows. If you have no SLOs and may create one, it offers **Create SLO**. A part you may not read is left out, and a part that fails to load says so with a Retry link.
+
+**Changed** lists the problems that opened, recovered or got worse since your previous visit to Home, never looking back further than 24 hours, grouped as New, Recovered and Escalated with at most five items each. The header says the window, for example "since your last visit 3h ago" or "in the last 24h". It shows nothing when nothing changed.
 
 ## Pin dashboards below the list
 

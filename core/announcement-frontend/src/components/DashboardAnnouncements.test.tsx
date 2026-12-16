@@ -39,6 +39,20 @@ describe("DashboardAnnouncements (Home cards)", () => {
     expect(await view.findByText("Planned downtime")).toBeTruthy();
   });
 
+  it("folds to one line while Home is red, and says nothing when there are none", async () => {
+    const view = await renderPlugin({
+      ui: <DashboardAnnouncements collapsed onExpand={() => {}} />,
+      apis: [
+        mockApi(AnnouncementApi, {
+          getActiveAnnouncements: async () => ({ announcements: [announcement] }),
+        }),
+      ],
+    });
+    const row = await view.findByRole("button", { name: /^Expand Announcements/ });
+    expect(row.textContent).toContain("1 active");
+    expect(view.queryByText("Planned downtime")).toBeNull();
+  });
+
   it("says the announcements could not be loaded instead of showing none", async () => {
     const view = await renderPlugin({
       ui: <DashboardAnnouncements />,

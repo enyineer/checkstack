@@ -152,7 +152,7 @@ test("seed: configure the Backstage channel and run the admin Test sign-in", asy
   await setLightTheme({ page });
 
   // Turn the channel on with its Backstage URL, static token and the static
-  // OAuth client (the same calls the Delivery channels form makes).
+  // OAuth client (the same call the channel setup page makes).
   await orpc({
     request: page.request,
     plugin: "notification",
@@ -170,9 +170,12 @@ test("seed: configure the Backstage channel and run the admin Test sign-in", asy
     },
   });
 
-  await page.goto("/settings/notification-routing", { waitUntil: "load" });
+  // The channel's setup page (Settings > Notification routing > Backstage).
+  await page.goto(`/settings/notification-routing/channel/${BACKSTAGE_STRATEGY}`, {
+    waitUntil: "load",
+  });
   await expect(
-    page.getByRole("heading", { name: "Notification routing", level: 1 }),
+    page.getByRole("heading", { name: "Backstage", level: 1 }),
   ).toBeVisible({ timeout: NAV });
 
   const heading = page.getByRole("heading", {
@@ -187,7 +190,7 @@ test("seed: configure the Backstage channel and run the admin Test sign-in", asy
 
   // Back in Checkstack on the admin section, with the result in the URL.
   await page.waitForURL(
-    new RegExp(`localhost:${PORT}/settings/notification-routing`),
+    new RegExp(`localhost:${PORT}/settings/notification-routing/channel/`),
     { timeout: NAV },
   );
   await expect(page.getByText(/Test sign-in passed/)).toBeVisible({

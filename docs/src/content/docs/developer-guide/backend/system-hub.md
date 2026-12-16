@@ -51,10 +51,10 @@ catalog merges contributor slices with pure, tested functions (`merge.logic.ts`)
 
 ## Contributing a source
 
-A domain backend imports `systemHubExtensionPoint` from `@checkstack/catalog-backend` and contributes once in `init`:
+A domain backend imports `systemHubExtensionPoint` from the catalog's contract package, `@checkstack/catalog-backend-api` (never from `@checkstack/catalog-backend`: a domain backend does not depend on another domain backend), and contributes once in `init`:
 
 ```ts
-import { systemHubExtensionPoint, systemHubChangeHook } from "@checkstack/catalog-backend";
+import { systemHubExtensionPoint, systemHubChangeHook } from "@checkstack/catalog-backend-api";
 
 env.getExtensionPoint(systemHubExtensionPoint).register(
   {

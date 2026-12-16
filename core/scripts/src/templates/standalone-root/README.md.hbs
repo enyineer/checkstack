@@ -59,6 +59,12 @@ curl -X POST http://localhost:3000/api/{{pluginBaseName}}/listItems \
 {{else}}
 - `packages/{{pluginBaseName}}-common` - the oRPC contract, Zod schemas, and
   access rules shared by backend and frontend.
+{{#if hasBackendApi}}
+- `packages/{{pluginBaseName}}-backend-api` - the backend contract: the extension
+  point, contributor interface and hooks other plugins' backends depend on.
+  Never depend on another plugin's `-backend`; depend on its `-backend-api`
+  (`checkstack-scripts doctor` enforces it).
+{{/if}}
 - `packages/{{pluginBaseName}}-backend` - a single `items` table (Drizzle)
   plus CRUD procedures (`listItems`, `getItem`, `createItem`, `updateItem`,
   `deleteItem`).

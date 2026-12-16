@@ -46,6 +46,25 @@ describe("createInMemoryProblems (test harness for kinds)", () => {
     expect(notified).toEqual(["opened:sat-1", "recovered:sat-1"]);
   });
 
+  it("findActiveMany answers every key in order: the open problem, or null", async () => {
+    const sim = createInMemoryProblems(fixtureSatelliteKind);
+    await sim.handle.report({
+      key: { satelliteId: "sat-2" },
+      severity: "error",
+      title: "Satellite offline",
+      evidence: { lastSeenAt: "x" },
+      condition: "bad",
+      observedAt: sim.date(),
+    });
+    const found = await sim.handle.findActiveMany([
+      { satelliteId: "sat-1" },
+      { satelliteId: "sat-2" },
+    ]);
+    expect(found[0]).toBeNull();
+    expect(found[1]?.title).toBe("Satellite offline");
+    expect(await sim.handle.findActiveMany([])).toEqual([]);
+  });
+
   it("stores a markdown summary as plain text, like the real service", async () => {
     const sim = createInMemoryProblems(fixtureSatelliteKind);
     await sim.handle.report({

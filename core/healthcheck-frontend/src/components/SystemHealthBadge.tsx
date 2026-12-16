@@ -6,7 +6,7 @@ import {
 } from "@checkstack/catalog-common";
 import { HealthCheckApi } from "../api";
 import { StatusBadge } from "@checkstack/ui";
-import { useSystemBadgeDataOptional } from "@checkstack/dashboard-frontend";
+import { useSystemHealthBadgeDataOptional } from "./SystemHealthBadgeData";
 import { Link } from "react-router";
 import { resolveRoute } from "@checkstack/common";
 import { healthcheckRoutes } from "@checkstack/healthcheck-common";
@@ -24,7 +24,7 @@ type Props = SlotContext<typeof SystemStateBadgesSlot>;
  * system status) decides the badge, so it never contradicts the Status column.
  * Elsewhere the badge reports the checks only.
  *
- * When rendered within SystemBadgeDataProvider, uses bulk-fetched data.
+ * When rendered within SystemHealthBadgeDataProvider, uses bulk-fetched data.
  * Otherwise, falls back to individual fetch.
  *
  * Realtime updates arrive via the SignalAutoInvalidator (auto-invalidates
@@ -35,9 +35,9 @@ export const SystemHealthBadge: React.FC<Props> = ({
   resolvedStatus,
 }) => {
   const healthCheckClient = usePluginClient(HealthCheckApi);
-  const badgeData = useSystemBadgeDataOptional();
+  const badgeData = useSystemHealthBadgeDataOptional();
 
-  const providerData = badgeData?.getSystemBadgeData(system?.id ?? "");
+  const providerHealth = badgeData?.getHealth(system?.id ?? "");
 
   // `readyData`: the badge flags problem states only; no badge while unknown.
   const healthData = readyData(
@@ -50,7 +50,7 @@ export const SystemHealthBadge: React.FC<Props> = ({
     ),
   );
 
-  const health = providerData?.health ?? healthData;
+  const health = providerHealth ?? healthData;
   // On the catalog lists (inside the bulk health-check data boundary) a
   // system without a check says so, with the way to add one.
   const checkData = useCatalogSystemHealthCheckDataOptional();

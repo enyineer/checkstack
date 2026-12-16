@@ -53,9 +53,6 @@ export const SignInSettingsPage: React.FC = () => {
         <StrategiesTab
           strategies={strategies as AuthStrategy[]}
           canManageStrategies={canManageStrategies.allowed}
-          onDataChange={async () => {
-            await refetch();
-          }}
         />
       )}
       {showRegistration && <RegistrationSection />}

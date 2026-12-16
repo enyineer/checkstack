@@ -8,6 +8,7 @@ export * from "./engine/self-resolution";
 export * from "./access";
 export * from "./capabilities";
 export * from "./signals";
+export * from "./field-path";
 export * from "./rpc-contract";
 export * from "./plugin-metadata";
 export * from "./notifications";

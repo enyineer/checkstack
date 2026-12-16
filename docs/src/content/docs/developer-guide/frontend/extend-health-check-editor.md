@@ -13,8 +13,8 @@ The general mechanics of fields are in [Forms and fields](/checkstack/developer-
 | --- | --- | --- | --- |
 | `FieldRendererSlot` | `@checkstack/frontend-api` | Every form field of your custom kind: strategy config, check item config, any other `SchemaForm` / `DynamicForm` | `FieldRendererProps<T>` |
 | `ResultViewerSlot` | `@checkstack/healthcheck-common` | Your collector's result in **Test now** and in the run viewer, above the standard sections | `ResultViewerSlotContext` |
-| `HealthCheckEditorSectionSlot` | `@checkstack/healthcheck-frontend` | The check's **More** area (check level) | `{ configurationId?, strategyId, readOnly, registerPart }` |
-| `AssignmentSettingsSectionSlot` | `@checkstack/healthcheck-frontend` | The per-system settings sheet of a saved check | `{ configurationId, systemId, readOnly, registerPart }` |
+| `HealthCheckEditorSectionSlot` | `@checkstack/healthcheck-common` | The check's **More** area (check level) | `{ configurationId?, strategyId, readOnly, registerPart }` |
+| `AssignmentSettingsSectionSlot` | `@checkstack/healthcheck-common` | The per-system settings sheet of a saved check | `{ configurationId, systemId, readOnly, registerPart }` |
 
 ## Step 1: a custom field in the check item form
 
@@ -190,7 +190,7 @@ The view renders above the standard sections, never instead of them, and the **R
 
 ## Step 3: editor sections that save with the page
 
-The editor has one Save. A section never renders its own Save button: it registers a **part** with `registerPart` while it holds unsaved changes, and the page saves the check first, then every registered part, and lists the outcome per part ("Queue alerts: saved", or a failure with Retry). `useEditorPartRegistration` from `@checkstack/healthcheck-frontend` handles registering and unregistering:
+The editor has one Save. A section never renders its own Save button: it registers a **part** with `registerPart` while it holds unsaved changes, and the page saves the check first, then every registered part, and lists the outcome per part ("Queue alerts: saved", or a failure with Retry). `useEditorPartRegistration` from `@checkstack/healthcheck-common` handles registering and unregistering:
 
 ```tsx
 // plugins/acme-frontend/src/QueueAlertsSection.tsx
@@ -199,7 +199,7 @@ import { SectionHeader, Toggle } from "@checkstack/ui";
 import {
   useEditorPartRegistration,
   type HealthCheckEditorSectionContext,
-} from "@checkstack/healthcheck-frontend";
+} from "@checkstack/healthcheck-common";
 import { usePluginClient } from "@checkstack/frontend-api";
 import { AcmeApi } from "@checkstack/acme-common";
 
@@ -254,7 +254,7 @@ export default function QueueAlertsSection({
 import {
   AssignmentSettingsSectionSlot,
   HealthCheckEditorSectionSlot,
-} from "@checkstack/healthcheck-frontend";
+} from "@checkstack/healthcheck-common";
 
 ext.slot(HealthCheckEditorSectionSlot, {
   id: "editor.acme-queue-alerts",

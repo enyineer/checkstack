@@ -189,6 +189,8 @@ interface ProblemKindHandle<TKey, TEvidence> {
   deleteForSubject(match: Partial<TKey>): Promise<number>;
   /** The problem of `key` that is not closed, if any. */
   findActive(key: TKey): Promise<ProblemSummary | null>;
+  /** `findActive` for many keys in ONE query; one entry per key, in order. */
+  findActiveMany(keys: readonly TKey[]): Promise<Array<ProblemSummary | null>>;
 }
 ```
 
@@ -219,13 +221,13 @@ export default createFrontendPlugin({
 });
 ```
 
-For a list of facts, render `EvidenceFacts` from `@checkstack/problems-frontend`; it skips `undefined` entries, so optional facts need no extra branching:
+For a list of facts, render `FactList` from `@checkstack/ui`; it skips `undefined` entries, so optional facts need no extra branching:
 
 ```tsx
-import { EvidenceFacts } from "@checkstack/problems-frontend";
+import { FactList } from "@checkstack/ui";
 
 defineProblemEvidenceRenderer(queueStuckProblem, ({ evidence }) => (
-  <EvidenceFacts
+  <FactList
     facts={[
       { label: "Depth", value: evidence.depth },
       evidence.oldestJobAgeSec > 0 ? { label: "Oldest job", value: `${evidence.oldestJobAgeSec}s` } : undefined,
@@ -443,7 +445,23 @@ The problems platform cannot import automation-backend (automation depends on pr
 
 ## Read API and AI
 
-The `problems` contract (`/api/problems/v1`) has `listProblems`, `getProblemCounts`, `getProblem`, `listProblemKinds`, `listLinkedProblems` and the retention settings. Every read applies each kind's gate before pagination; a problem the caller cannot read is `NOT_FOUND`. The procedures are exposed as AI tools, and the `problems` guidance section explains when to use them. Every problem in a read carries `backfilled`: when it is `true`, `openedAt` is when the problem was first seen, and the guidance tells agents to say "first seen" rather than "opened".
+The `problems` contract (`/api/problems/v1`) has `listProblems`, `listRecurringProblems`, `getProblemCounts`, `getProblem`, `listProblemKinds`, `listLinkedProblems` and the retention settings. Every read applies each kind's gate before pagination; a problem the caller cannot read is `NOT_FOUND`. The procedures are exposed as AI tools, and the `problems` guidance section explains when to use them. Every problem in a read carries `backfilled`: when it is `true`, `openedAt` is when the problem was first seen, and the guidance tells agents to say "first seen" rather than "opened".
+
+### Filters for Home
+
+`listProblems` takes two filters the Home page uses:
+
+- `withoutSystem: true` lists only problems that are not tied to a system (a disconnected satellite, a platform problem).
+- `changedSince` (RFC 3339) lists problems that changed at or after that time. A problem changed when it opened (`opened_at`), closed (`closed_at`, a recovery), escalated to a higher severity (an `escalated` timeline event) or started flapping again (a `reopened` or `failing` timeline event). Pair it with `states` to choose what is listed: the default open, recovering and flapping states leave out the problems that recovered, so ask for `closed` too to see recoveries. `problems_opened_at_idx` and `problem_events_at_idx` serve the predicate, and the per-kind read filter still runs in SQL before pagination.
+
+`listRecurringProblems({ systemIds?, days, minOpens })` lists the problem keys (a failing check on a system and environment, an anomaly series, a satellite) that opened at least `minOpens` problems in the last `days` days (1 to 30), most opens first and the most recent first among equals, at most 10:
+
+```ts
+const { items } = await problemsClient.listRecurringProblems({ days: 7, minOpens: 3 });
+// [{ key: "<kindId>:<dedupe key>", title, opens: 5, lastOpenedAt, href: "/problems/<latest id>" }]
+```
+
+An open counts once per problem row that opened in the window (a flapping problem that keeps coming back inside the flap window is one row; see "The lifecycle"). It is one grouped query over the caller's readable problems, so a problem the caller cannot read is never counted. `href` is the permalink of the most recent problem of the key.
 
 ## Storage and retention
 

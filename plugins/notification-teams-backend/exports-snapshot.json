@@ -8,7 +8,8 @@
       "buildAdaptiveCard": "function",
       "buildDigestCard": "function",
       "default": "const",
-      "teamsConfigSchemaV1": "const"
+      "teamsConfigSchemaV1": "const",
+      "teamsStrategy": "const"
     },
     "./plugin-metadata": {
       "pluginMetadata": "const"

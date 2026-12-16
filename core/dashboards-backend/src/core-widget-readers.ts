@@ -1,9 +1,9 @@
 import { CatalogApi } from "@checkstack/catalog-common";
 import { countLabel } from "@checkstack/common";
 import type { TableFrame } from "@checkstack/dashboards-common";
-import type { TriageCreatorIssueReader } from "@checkstack/triage-backend";
+import type { TriageCreatorIssueReader } from "@checkstack/triage-common";
 import type { TriageGroup } from "@checkstack/triage-common";
-import type { DashboardWidgetSnapshotReader } from "./snapshots";
+import type { DashboardWidgetSnapshotReader } from "@checkstack/dashboards-backend-api";
 
 /**
  * Wall-screen forms of the core home widgets (the `DashboardSlot` sections

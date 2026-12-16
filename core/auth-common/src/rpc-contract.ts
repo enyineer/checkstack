@@ -102,6 +102,30 @@ const StrategyDtoSchema = z.object({
   configSchema: z.record(z.string(), z.unknown()),
   config: z.record(z.string(), z.unknown()).optional(),
   adminInstructions: z.string().optional(),
+  /** How many accounts are connected to this sign-in method (one grouped count). */
+  userCount: z.number().int().nonnegative(),
+  /** The URLs to register at the identity provider (callback, ACS, ...). */
+  setupUrls: z.array(
+    z.object({
+      id: z.string(),
+      label: z.string(),
+      url: z.string(),
+      description: z.string().optional(),
+    }),
+  ),
+  /** Whether `testStrategy` can check a draft of this strategy. */
+  testable: z.boolean(),
+});
+
+/** The outcome of `testStrategy`, in the shape of the setup page's test panel. */
+export const StrategyTestResultSchema = z.object({
+  ok: z.boolean().describe("Whether the connection check passed."),
+  message: z.string().describe("One plain sentence for the admin."),
+  details: z
+    .string()
+    .optional()
+    .describe("Technical detail of a failure (the underlying error)."),
+  durationMs: z.number().nonnegative().optional(),
 });
 
 const EnabledStrategyDtoSchema = z.object({
@@ -1476,6 +1500,47 @@ export const authContract = {
       }),
     )
     .output(z.object({ success: z.boolean() })),
+
+  testStrategy: proc({
+    docs: {
+      summary: "Test a sign-in strategy configuration without saving it",
+      description:
+        "Runs the strategy's own connection check against a draft configuration: LDAP binds with the service account and runs the user search, SAML reads the identity provider metadata, GitHub checks the client id and secret format. A secret the draft leaves blank is taken from the stored configuration. Without `config` the stored configuration is tested.",
+      notes: [
+        "A failed check returns `ok: false` with the reason; only a bad request (unknown strategy, a strategy with no test, an invalid draft) is an error.",
+      ],
+      errors: [
+        { code: "NOT_FOUND", when: "No strategy has this id." },
+        { code: "BAD_REQUEST", when: "The strategy has no connection test." },
+      ],
+      idempotent: true,
+    },
+    ai: {
+      effect: "read",
+      description:
+        "Check a draft configuration of a sign-in strategy (LDAP bind and user search, SAML metadata, GitHub credential format) without saving anything. Read the schema with {{tool:auth.getStrategies}} first; strategies with testable true can be tested. Pass no config to test the stored one.",
+    },
+    operationType: "mutation",
+    userType: "user",
+    access: [authAccess.strategies],
+    // Same rule as `updateStrategy`: sign-in methods are not team-scoped.
+    instanceAccess: { by: "global" },
+  })
+    .input(
+      z.object({
+        id: ResourceIdSchema.describe("Strategy id, from auth.getStrategies."),
+        config: registryConfig({
+          registry: authStrategyRegistry,
+          typeField: "id",
+          secretsKept: true,
+        })
+          .optional()
+          .describe(
+            "Draft configuration to test, shaped by the strategy's config schema. Omit to test the stored one.",
+          ),
+      }),
+    )
+    .output(StrategyTestResultSchema),
 
   reloadAuth: proc({
     docs: {
@@ -3077,7 +3142,7 @@ export const authContract = {
   getObjectOwners: proc({
     docs: {
       summary: "Return the owning team of each given object (service only)",
-      description: "Backs owner labels on cross-plugin lists. Objects without an owner are omitted.",
+      description: "Backs owner labels on cross-plugin lists. Objects without an owner are omitted, unless fallbackToEditors is set.",
       notes: [
         "At most 2000 ids per call.",
       ],
@@ -3094,6 +3159,12 @@ export const authContract = {
           .max(200)
           .describe("Resource type, from auth.getResourceKinds."),
         objectIds: z.array(ResourceIdSchema).max(2000),
+        fallbackToEditors: z
+          .boolean()
+          .optional()
+          .describe(
+            "When true, an object without an owning team reports an editor team instead (tagged relation 'editor').",
+          ),
       }),
     )
     .output(
@@ -3105,6 +3176,10 @@ export const authContract = {
             teamId: ResourceIdSchema
           .describe("Team id, from auth.getTeams."),
             teamName: z.string(),
+            relation: z
+              .enum(["owner", "editor"])
+              .optional()
+              .describe("'owner' for the owning team; 'editor' only for a fallback (see fallbackToEditors)."),
           }),
         ),
       }),

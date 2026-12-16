@@ -1,5 +1,5 @@
 import { extractErrorMessage } from "@checkstack/common";
-import type { EditorSavePart } from "../../slots";
+import type { EditorSavePart } from "@checkstack/healthcheck-common";
 
 /** Outcome of saving one registered editor part. */
 export type EditorPartSaveResult =

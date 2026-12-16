@@ -3,9 +3,6 @@
   "hasExportsMap": false,
   "entryPoints": {
     ".": {
-      "EvidenceFact": "interface",
-      "EvidenceFacts": "function",
-      "EvidenceFactsProps": "interface",
       "ProblemsList": "function",
       "ProblemsListProps": "interface",
       "default": "const"

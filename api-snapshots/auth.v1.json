@@ -2399,6 +2399,9 @@
     "getObjectOwners": {
       "input": {
         "properties": {
+          "fallbackToEditors": {
+            "type": "boolean"
+          },
           "objectIds": {
             "items": {
               "maxLength": 255,
@@ -2431,6 +2434,13 @@
                 "objectId": {
                   "maxLength": 255,
                   "minLength": 1,
+                  "type": "string"
+                },
+                "relation": {
+                  "enum": [
+                    "owner",
+                    "editor"
+                  ],
                   "type": "string"
                 },
                 "teamId": {
@@ -2841,6 +2851,37 @@
               "maxLength": 255,
               "minLength": 1,
               "type": "string"
+            },
+            "setupUrls": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "label": {
+                    "type": "string"
+                  },
+                  "url": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "label",
+                  "url"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "testable": {
+              "type": "boolean"
+            },
+            "userCount": {
+              "maximum": 9007199254740991,
+              "minimum": 0,
+              "type": "integer"
             }
           },
           "required": [
@@ -2848,7 +2889,10 @@
             "displayName",
             "enabled",
             "configVersion",
-            "configSchema"
+            "configSchema",
+            "userCount",
+            "setupUrls",
+            "testable"
           ],
           "type": "object"
         },
@@ -5735,6 +5779,52 @@
         },
         "required": [
           "allowRegistration"
+        ],
+        "type": "object"
+      }
+    },
+    "testStrategy": {
+      "input": {
+        "properties": {
+          "config": {
+            "additionalProperties": {},
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "id": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "operationType": "mutation",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "details": {
+            "type": "string"
+          },
+          "durationMs": {
+            "minimum": 0,
+            "type": "number"
+          },
+          "message": {
+            "type": "string"
+          },
+          "ok": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ok",
+          "message"
         ],
         "type": "object"
       }

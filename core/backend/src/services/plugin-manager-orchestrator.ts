@@ -536,7 +536,8 @@ export async function uninstallOriginator({
 
 function orderForType(t: PluginPackageType): number {
   switch (t) {
-    case "common": { return 0;
+    case "common":
+    case "backend-api": { return 0;
     }
     case "backend":
     case "plugin": { return 1;

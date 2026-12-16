@@ -18,7 +18,7 @@ import {
   systemHealthChangedTrigger,
   systemHealthyTrigger,
 } from "./automations";
-import { healthCheckHooks } from "./hooks";
+import { healthCheckHooks } from "@checkstack/healthcheck-backend-api";
 import type { HealthCheckService } from "./service";
 
 const logger = createMockLogger() as Logger;

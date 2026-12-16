@@ -10,6 +10,7 @@ import { SystemTabsSlot, CatalogApi } from "@checkstack/catalog-common";
 import {
   AnomalyApi,
   anomalyRoutes,
+  parseFieldPath,
   type AnomalyDto,
 } from "@checkstack/anomaly-common";
 import { healthcheckRoutes } from "@checkstack/healthcheck-common";
@@ -43,7 +44,6 @@ import {
   toneForState,
   widgetTone,
 } from "./anomalyTone.logic";
-import { parseFieldPath } from "./fieldPath.logic";
 
 type Props = SlotContext<typeof SystemTabsSlot>;
 

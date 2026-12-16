@@ -24,9 +24,13 @@ import {
   type CollectorConfigEntry,
   type CreateHealthCheckConfiguration,
 } from "@checkstack/healthcheck-common";
-import { CatalogApi, catalogAccess, catalogResourceTypes } from "@checkstack/catalog-common";
+import {
+  CatalogApi,
+  catalogAccess,
+  catalogResourceTypes,
+  environmentToPreviewFields,
+} from "@checkstack/catalog-common";
 import { SatelliteApi } from "@checkstack/satellite-common";
-import { environmentToPreviewFields } from "@checkstack/catalog-frontend";
 import {
   MissingAccessNotice,
   TeamAccessEditor,
@@ -77,7 +81,7 @@ import {
 import { BookOpen, FlaskConical, Pause, Play, Plus, ShieldAlert, Unplug, Users } from "lucide-react";
 import type { AssertionItemInput } from "../components/rules/rule-tree.logic";
 import { HealthCheckApi } from "../api";
-import { HealthCheckEditorSectionSlot } from "../slots";
+import { HealthCheckEditorSectionSlot } from "@checkstack/healthcheck-common";
 import { useCollectors } from "../hooks/useCollectors";
 import { useCollectorCustomView } from "../components/result-viewers/useCollectorCustomView";
 import { RuleEditor } from "../components/rules/RuleEditor";

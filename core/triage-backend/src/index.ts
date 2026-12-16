@@ -18,6 +18,7 @@ import {
 import { searchProviderExtensionPoint } from "@checkstack/command-backend";
 import * as schema from "./schema";
 import {
+  homeCoverageGapExtensionPoint,
   triageIssuesExtensionPoint,
   triageScopeExtensionPoint,
   triageTasksExtensionPoint,
@@ -107,6 +108,9 @@ export default createBackendPlugin({
     }));
     env.registerExtensionPoint(triageWallViewExtensionPoint, ({ plugin }) => ({
       register: (provider) => registry.addWallView(provider, plugin),
+    }));
+    env.registerExtensionPoint(homeCoverageGapExtensionPoint, ({ plugin }) => ({
+      registerCoverageGap: (gap) => registry.addCoverageGap(gap, plugin),
     }));
 
     env.registerInit({
@@ -275,6 +279,7 @@ export default createBackendPlugin({
 });
 
 export {
+  homeCoverageGapExtensionPoint,
   triageIssuesExtensionPoint,
   triageScopeExtensionPoint,
   triageTasksExtensionPoint,
@@ -283,10 +288,12 @@ export {
   createTriageChangeNotifier,
 } from "./extension-points";
 export type {
+  TriageCoverageGap,
+  TriageCoverageGapExtensionPoint,
   TriageChangeListener,
   TriageChangeNotifier,
-  TriageCreatorIssueReader,
   TriageIssueSource,
+  TriageEarlySignals,
   TriageIssuesExtensionPoint,
   TriageScopeExtensionPoint,
   TriageScopeProvider,

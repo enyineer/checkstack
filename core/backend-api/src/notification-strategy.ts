@@ -700,7 +700,7 @@ export interface NotificationStrategy<
 
   /**
    * Markdown instructions shown when admins configure platform-wide strategy settings.
-   * Displayed in the StrategyConfigCard before the configuration form.
+   * Displayed on the setup page before the configuration form.
    *
    * Use this to provide setup guidance (e.g., how to create API keys, register apps).
    *

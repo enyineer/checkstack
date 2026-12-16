@@ -87,7 +87,13 @@ export default createFrontendPlugin({
     // signed-in user may pin; guests see nothing from it.
     ext.slot(HomeSectionSlot, {
       id: "pinned-dashboards",
-      metadata: { id: "pinned-dashboards", order: 100 },
+      // Lower band: folds to one line while Home is red; hideable.
+      metadata: {
+        id: "pinned-dashboards",
+        order: 520,
+        band: "lower",
+        title: "Your dashboards",
+      },
       // The pins (signed-in only) are the section; the list feeds the picker,
       // each pinned grid reads its dashboard and the settings its roles.
       reads: [dashboardsContract.getHomePins],

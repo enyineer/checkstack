@@ -413,7 +413,7 @@ A widget is sized to its content on view, so render nothing (return `null`) when
 
 ##### Home sections
 
-Home (`/`) is a stack of **sections**, contributed through `HomeSectionSlot` (`@checkstack/frontend-api`). Home renders every section the visitor may see, ordered by `order`, under the `HomeTopSlot` cards. The triage plugin contributes what needs attention (`triage`, order 0) and the dashboards plugin the dashboards the user pinned (`pinned-dashboards`, order 100).
+Home (`/`) is a stack of **sections** in two bands, contributed through `HomeSectionSlot` (`@checkstack/frontend-api`). The **top band** (the default) is always shown, stacked by `order` under the `HomeTopSlot` cards: triage's verdict and "Needs attention" (`triage`, order 0). The **lower band** (`band: "lower"`) follows: the sections fold to ONE line while Home is "red" (any Down or Degraded system, or an active incident) and the user may hide them from Customize home. The dashboards plugin fills it with the dashboards the user pinned (`pinned-dashboards`).
 
 ```typescript
 import { extensionScope, HomeSectionSlot } from "@checkstack/frontend-api";
@@ -426,14 +426,48 @@ ext.slot(HomeSectionSlot, {
   reads: [onCallContract.listRotas],
   // Lower `order` comes first; leave room between sections.
   // `gate` (optional) hides the section from visitors who do not pass it.
-  metadata: { id: "on-call", order: 50 },
+  metadata: {
+    id: "on-call",
+    order: 250,
+    band: "lower", // "top" (default) never collapses or hides
+    title: "On call", // the collapsed row and the Customize home menu
+    // hideable: true by default for the lower band
+  },
   load: () => import("./OnCallSection").then((m) => ({ default: m.OnCallSection })),
 });
+
+// The section gets a context: render ONE row while collapsed.
+export function OnCallSection({ collapsed, expand }: HomeSectionContext) {
+  const read = client.listRotas.useGatedQuery();
+  if (read.state !== "ready" || read.data.length === 0) return null;
+  if (collapsed) {
+    return (
+      <CollapsedSectionRow
+        title="On call"
+        summary={`${read.data.length} rotas`}
+        onExpand={expand}
+      />
+    );
+  }
+  return <RotaList rotas={read.data} />;
+}
 ```
+
+`HomeSectionContext` is `{ collapsed: boolean; expand: () => void }` (`expand` is referentially stable). A collapsed section renders its `title`, a short summary it computes itself and an expand chevron (`CollapsedSectionRow` in `@checkstack/ui`), and still renders nothing when it has nothing to say. Orders in use: Get started 10, triage 0 (top band), coverage gaps 400, announcements 500, welcome tour 510, dashboards 520.
+
+Home exposes its state through hooks of `@checkstack/frontend-api`, so a section never imports the triage plugin:
+
+| Hook | Does |
+| --- | --- |
+| `useHomeAttention()` / `useReportHomeAttention()` | Is Home red (`{ red, loaded }`)? Triage reports its Down / Degraded groups; a filler that shows an active incident reports `{ red: true, loaded: true }` through `useReportHomeAttention()` (or `useReportHomeAttentionState(state)`). Several reporters combine: red when any is red. A report disappears when its component unmounts. |
+| `useHomeLastVisit()` | `{ loaded, previousVisitAt }`: the visit BEFORE this one (Home stamps the current visit when it opens, but this value stays the previous one for the whole visit). For "changed since your last visit". |
+| `useHomeLayout()` | `{ loaded, hiddenSections, setHiddenSections }`: what the user hid. The shell reads it. |
+
+Two more slots: `HomeAttentionInsertSlot` is rendered by triage between the verdict bar and "Needs attention" (a filler renders one compact line, such as the open incidents line, or nothing); `HomeVerdictWarningSlot` holds warning chips inside the verdict bar (the queue plugin fills it with "Queue lag").
 
 A section renders its own heading (an `h2`) and returns `null` when it has nothing to show, so it takes no space. Declare the section's main content read in `reads` (see [Declaring what a contribution reads](#declaring-what-a-contribution-reads)): Home then leaves the section out for anyone who may not read it (an anonymous visitor is checked against the anonymous role's rules), so a guest never sees "No open problems" for a read they were refused. A FAILED read is different: the section shows and says the data could not be loaded. With no section installed, `/` renders the `DashboardSlot` sections stacked by priority.
 
-Home's page title (its one `h1`) always comes first, above the `HomeTopSlot` cards. A section that renders the page title declares `pageTitle: true` and renders the cards as the first child under its header; the shell then renders neither itself. Triage's two sections do this: the queue ("Needs attention") and, for a caller the queue is hidden from, the open problems ("Home"). When no visible section declares `pageTitle`, the shell renders a "Home" title with the cards under it.
+Home's page title (its one `h1`) always comes first, above the `HomeTopSlot` cards. A section that renders the page title declares `pageTitle: true` and renders the cards as the first child under its header; the shell then renders neither itself. Triage's two sections do this: the queue (title "Home") and, for a caller the queue is hidden from, the open problems. A title section is always in the top band. When no visible section declares `pageTitle`, the shell renders a "Home" title with the cards under it.
 
 ```tsx
 ext.slot(HomeSectionSlot, {
@@ -443,7 +477,7 @@ ext.slot(HomeSectionSlot, {
 });
 
 // HomeTriagePage
-<PageLayout title="Needs attention" maxWidth="5xl">
+<PageLayout title="Home" maxWidth="5xl">
   <ExtensionSlot slot={HomeTopSlot} />
   {/* the queue */}
 </PageLayout>;
@@ -607,14 +641,14 @@ Contract rules:
   contribution falls back to its own fetch - catalog stays fully functional.
 - Keep the filler a pure data provider (no visible output of its own).
 
-Example filler: dashboard-frontend wraps its own bulk badge-data provider ([`CatalogBrowseBadgeDataFiller.tsx`](https://github.com/enyineer/checkstack/blob/main/core/dashboard-frontend/src/components/CatalogBrowseBadgeDataFiller.tsx)). The healthcheck, SLO, anomaly and dependency frontends fill the same slot.
+Example filler: healthcheck-frontend wraps its own bulk health provider ([`CatalogBrowseHealthBadgeDataFiller.tsx`](https://github.com/enyineer/checkstack/blob/main/core/healthcheck-frontend/src/components/CatalogBrowseHealthBadgeDataFiller.tsx)). The incident, maintenance, SLO, anomaly and dependency frontends fill the same slot, each with the data it owns; no domain frontend imports another's provider.
 
 ```tsx
 import { extensionScope, useGlobalScopeOptional } from "@checkstack/frontend-api";
 import { CatalogBrowseDataBoundarySlot } from "@checkstack/catalog-common";
-import { SystemBadgeDataProvider } from "./components/SystemBadgeDataProvider";
+import { SystemHealthBadgeDataProvider } from "./components/SystemHealthBadgeData";
 
-const CatalogBrowseBadgeDataFiller = ({
+const CatalogBrowseHealthBadgeDataFiller = ({
   systemIds,
   children,
 }: {
@@ -625,17 +659,17 @@ const CatalogBrowseBadgeDataFiller = ({
   // The browse view is scoped to the selected environment.
   const environmentId = useGlobalScopeOptional()?.environmentId ?? null;
   return (
-    <SystemBadgeDataProvider systemIds={systemIds} environmentId={environmentId}>
+    <SystemHealthBadgeDataProvider systemIds={systemIds} environmentId={environmentId}>
       {children}
-    </SystemBadgeDataProvider>
+    </SystemHealthBadgeDataProvider>
   );
 };
 
 const ext = extensionScope(pluginMetadata);
 
 ext.slot(CatalogBrowseDataBoundarySlot, {
-  id: "catalog.browse-badge-data",
-  component: CatalogBrowseBadgeDataFiller, // eager, NOT lazy `load`
+  id: "catalog.browse-health-badge-data",
+  component: CatalogBrowseHealthBadgeDataFiller, // eager, NOT lazy `load`
 });
 ```
 
@@ -677,7 +711,7 @@ The real contribution lives in [`core/logstream-frontend/src/health-options-reso
 
 ##### `HealthCheckEditorSectionSlot` and `AssignmentSettingsSectionSlot` (health check editor)
 
-The health check editor is one page with ONE Save. A plugin adds its own settings to it through two typed slots from `@checkstack/healthcheck-frontend`:
+The health check editor is one page with ONE Save. A plugin adds its own settings to it through two typed slots from `@checkstack/healthcheck-common` (the slots live in the common package so peer domain plugins never import `@checkstack/healthcheck-frontend`):
 
 - `HealthCheckEditorSectionSlot`: a section in the editor's **More** area, for check-level settings (context `{ configurationId?, strategyId, readOnly, registerPart }`; `configurationId` is `undefined` while the check is being created).
 - `AssignmentSettingsSectionSlot`: a section in the per-system settings sheet (context `{ configurationId, systemId, readOnly, registerPart }`).
@@ -689,7 +723,7 @@ import {
   HealthCheckEditorSectionSlot,
   useEditorPartRegistration,
   type HealthCheckEditorSectionContext,
-} from "@checkstack/healthcheck-frontend";
+} from "@checkstack/healthcheck-common";
 
 function MyDefaultsSection({ configurationId, readOnly, registerPart }: HealthCheckEditorSectionContext) {
   const editor = useEditorForm({ /* load the plugin's settings for configurationId */ });
@@ -897,7 +931,7 @@ that reads on its own exports a read list; spread it into `reads` or
 | `resourceManagedByReads` | `@checkstack/auth-frontend` | `ResourceManagedBy` |
 | `teamOwnershipPickerReads` | `@checkstack/auth-frontend` | `TeamOwnershipPicker` |
 | `resourceNamesReads` | `@checkstack/auth-frontend` | `useResourceNames` / `ScopedResourcePicker` |
-| `systemBadgeDataReads` | `@checkstack/dashboard-frontend` | `SystemBadgeDataProvider` |
+| `systemHealthBadgeDataReads` | `@checkstack/healthcheck-frontend` | `SystemHealthBadgeDataProvider` |
 | `tipReads` | `@checkstack/tips-frontend` | `TipBanner` |
 
 A new shared component that reads does the same: export

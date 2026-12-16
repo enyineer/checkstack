@@ -13,6 +13,7 @@ describe("parseCreateArgs", () => {
       location: "plugins",
       description: undefined,
       single: false,
+      withBackendApi: false,
       yes: true,
       help: false,
     });
@@ -86,5 +87,41 @@ describe("typesForKind", () => {
 
   it("emits one package for a single kind", () => {
     expect(typesForKind({ kind: "react" })).toEqual(["react"]);
+  });
+});
+
+describe("--with-backend-api", () => {
+  it("adds the contract package to a full plugin, ahead of the backend", () => {
+    const args = parseCreateArgs({ argv: ["widget", "--with-backend-api", "--yes"] });
+    expect(args.withBackendApi).toBe(true);
+    expect(typesForKind({ kind: args.kind, withBackendApi: true })).toEqual([
+      "common",
+      "backend-api",
+      "backend",
+      "frontend",
+    ]);
+  });
+
+  it("adds it to a backend-only scaffold", () => {
+    expect(typesForKind({ kind: "backend", withBackendApi: true })).toEqual([
+      "backend-api",
+      "backend",
+    ]);
+  });
+
+  it("is a selectable kind on its own", () => {
+    expect(parseCreateArgs({ argv: ["widget", "--kind", "backend-api"] }).kind).toBe(
+      "backend-api",
+    );
+    expect(typesForKind({ kind: "backend-api" })).toEqual(["backend-api"]);
+  });
+
+  it("cannot be combined with --single or a kind that has no backend", () => {
+    expect(() =>
+      parseCreateArgs({ argv: ["widget", "--single", "--with-backend-api"] }),
+    ).toThrow("--single");
+    expect(() =>
+      parseCreateArgs({ argv: ["widget", "--kind", "frontend", "--with-backend-api"] }),
+    ).toThrow("--with-backend-api");
   });
 });

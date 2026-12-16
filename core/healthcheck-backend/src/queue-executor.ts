@@ -66,7 +66,7 @@ import type {
 } from "@checkstack/secrets-backend";
 import { inflateConfigSecrets } from "./config-secrets";
 import { HealthCheckService } from "./service";
-import { healthCheckHooks } from "./hooks";
+import { healthCheckHooks } from "@checkstack/healthcheck-backend-api";
 import { incrementHourlyAggregate } from "./realtime-aggregation";
 import type { HealthCheckCache } from "./cache";
 import {
@@ -82,7 +82,8 @@ import {
   createHealthEntitySerializer,
   type HealthEntityState,
 } from "./health-entity";
-import { encodeHealthEntityId } from "./health-entity-id";
+import { encodeHealthEntityId } from "@checkstack/healthcheck-backend-api";
+import { buildMissingStrategyRun } from "./missing-strategy";
 import {
   buildUnobservableRun,
   resolveSatelliteOnlyOutcome,
@@ -953,9 +954,32 @@ async function executeHealthCheckJob(props: {
 
     const strategy = registry.getStrategy(configRow.strategyId);
     if (!strategy) {
+      // A probe that cannot run is a transport failure, not "nothing to do":
+      // returning silently left the system `unknown` forever. Record an
+      // unhealthy run so the gap is visible; the stored config is untouched.
       logger.warn(
-        `Strategy ${configRow.strategyId} not found for config ${configId}`,
+        `Strategy ${configRow.strategyId} not found for config ${configId}; recording an unhealthy run`,
       );
+      await persistRunAndReact({
+        db,
+        service,
+        cache,
+        signalService,
+        ...(getHealthEntity ? { getHealthEntity } : {}),
+        getEmitHook,
+        collectorRegistry,
+        advisoryLock,
+        logger,
+        systemId,
+        systemName,
+        configId,
+        ...(configRow.configName ? { configName: configRow.configName } : {}),
+        ...buildMissingStrategyRun({
+          environmentId: payload.environmentId,
+          strategyId: configRow.strategyId,
+        }),
+        runTimestamp: new Date(),
+      });
       return;
     }
 

@@ -51,6 +51,7 @@ import {
 import {
   collectConfigurationIssues,
 } from "./validate-configuration";
+import { assertNewConfigurationValid } from "./configuration-write-guard";
 import { assertConfigSecretReferencesAllowed } from "./secret-reference-access";
 import { assertDestinationSecretsAllowed } from "./destination-secret-access";
 import {
@@ -411,6 +412,11 @@ export const createHealthCheckRouter = (opts: {
           previous: undefined,
           next: input,
         });
+        await assertNewConfigurationValid({
+          input,
+          registry,
+          collectorRegistry,
+        });
         const created = await mutations.createConfiguration({
           input,
           actor: apiActor(context.user),
@@ -703,6 +709,11 @@ export const createHealthCheckRouter = (opts: {
         user: context.user,
         previous: undefined,
         next: input.configuration,
+      });
+      await assertNewConfigurationValid({
+        input: input.configuration,
+        registry,
+        collectorRegistry,
       });
       // Atomic create + assign in one transaction so the common 1-1 case can
       // never leave a dormant, unassigned check.

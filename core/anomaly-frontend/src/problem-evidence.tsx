@@ -1,13 +1,12 @@
 import { defineProblemEvidenceRenderer } from "@checkstack/problems-common";
-import { EvidenceFacts } from "@checkstack/problems-frontend";
 import { metricAnomalyProblem } from "@checkstack/anomaly-common";
-import { formatDateTime } from "@checkstack/ui";
+import { FactList, formatDateTime } from "@checkstack/ui";
 
 /** "Metric anomaly" evidence: the field, what was seen against its baseline, since when. */
 export const metricAnomalyEvidence = defineProblemEvidenceRenderer(
   metricAnomalyProblem,
   ({ evidence }) => (
-    <EvidenceFacts
+    <FactList
       facts={[
         { label: "System", value: evidence.systemName },
         { label: "Metric", value: <code className="text-xs">{evidence.fieldPath}</code> },

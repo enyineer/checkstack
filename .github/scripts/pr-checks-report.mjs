@@ -74,6 +74,12 @@ const CHECKS = [
     fix: "Start Postgres and Redis with `docker compose -f docker-compose-dev.yml up -d postgres redis`, then run `CHECKSTACK_IT=1 bun test it.test`. Fix the implementation; do not weaken or skip the tests.",
   },
   {
+    label: "Protocol integration",
+    jobs: ["protocol_integration"],
+    artifact: "protocol-integration-output",
+    fix: "Start the stack with `bun run it:up` (Docker; Keycloak and Jenkins need ~2 GB), then run `bun run test:it:protocols`. Fix the implementation; do not weaken or skip the tests. Tear down with `bun run it:down`.",
+  },
+  {
     label: "Security (deps)",
     jobs: ["security_deps"],
     artifact: "security-deps-output",

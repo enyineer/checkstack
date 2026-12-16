@@ -7,6 +7,8 @@
  *   - `--version-tag <tag>` (default `latest`) for the dist-tag to resolve;
  *   - `--registry <url>` (env fallback `CHECKSTACK_SCAFFOLD_REGISTRY`);
  *   - `--packages` for the three-package layout (default: one package);
+ *   - `--with-backend-api` to add the `*-backend-api` contract package (implies
+ *     `--packages`: a contract package is its own package);
  *   - `--no-git` to skip `git init`;
  *   - `--yes` to accept defaults non-interactively (used by the e2e test).
  */
@@ -24,6 +26,12 @@ export interface CliArgs {
    * `packages` (`--packages`): the common/backend/frontend trio.
    */
   layout: "single" | "packages";
+  /**
+   * Also scaffold `<name>-backend-api`, the backend contract package other
+   * plugins' backends depend on instead of this plugin's backend. Implies the
+   * three-package layout.
+   */
+  withBackendApi: boolean;
   /** Skip prompts and use defaults / provided flags. */
   yes: boolean;
   help: boolean;
@@ -41,6 +49,7 @@ export function parseCliArgs({
     registry: env.CHECKSTACK_SCAFFOLD_REGISTRY,
     git: true,
     layout: "single",
+    withBackendApi: false,
     yes: false,
     help: false,
   };
@@ -65,6 +74,11 @@ export function parseCliArgs({
         break;
       }
       case "--packages": {
+        args.layout = "packages";
+        break;
+      }
+      case "--with-backend-api": {
+        args.withBackendApi = true;
         args.layout = "packages";
         break;
       }

@@ -237,6 +237,28 @@ export default tseslint.config(
       "checkstack/porcelain-visual-rules": "error",
     },
   },
+  // Domain frontends are leaves: a domain plugin's `*-frontend` must not import
+  // another domain plugin's `*-frontend` (.claude/rules/dependencies.md). The
+  // rule reads the domain/platform lists from the same module as
+  // `bun run check:dependency-direction`, and no-ops outside domain frontends.
+  {
+    files: [
+      "core/*-frontend/**/*.{ts,tsx}",
+      "plugins/*-frontend/**/*.{ts,tsx}",
+    ],
+    rules: {
+      "checkstack/no-cross-domain-frontend-imports": "error",
+    },
+  },
+  // Domain backends are leaves too: a domain plugin's `*-backend` must not import
+  // another domain plugin's `*-backend`; it imports the owner's `*-backend-api`
+  // contract package instead (.claude/rules/dependencies.md).
+  {
+    files: ["core/*-backend/**/*.ts", "plugins/*-backend/**/*.ts"],
+    rules: {
+      "checkstack/no-cross-domain-backend-imports": "error",
+    },
+  },
   // Token-definition files are the one place raw hex values belong: the theme
   // source of truth and the code editor's syntax palette.
   {
@@ -350,6 +372,15 @@ export default tseslint.config(
     ],
     rules: {
       "no-console": "error",
+    },
+  },
+  // Repo scripts are not a plugin package: `scripts/package.json` only declares
+  // `"type": "module"` so node can load `dependency-direction.logic.ts`
+  // from the ESLint rules without a module-type warning.
+  {
+    files: ["scripts/**/*.{ts,mjs}"],
+    rules: {
+      "checkstack/enforce-package-metadata": "off",
     },
   },
   // Standalone satellite agent: not a platform plugin, exempt from metadata requirement

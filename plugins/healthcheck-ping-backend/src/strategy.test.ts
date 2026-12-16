@@ -1,5 +1,5 @@
 import { describe, expect, it, mock, beforeEach, afterEach } from "bun:test";
-import { PingHealthCheckStrategy } from "./strategy";
+import { buildPingArgs, PingHealthCheckStrategy } from "./strategy";
 
 // Mock Bun.spawn for testing
 const mockSpawn = mock(() => ({
@@ -285,5 +285,22 @@ describe("PingHealthCheckStrategy", () => {
     it("has a complete v1->version migration chain", () => {
       expect(strategy.config.validateMigrationChainFromV1()).toBeUndefined();
     });
+  });
+});
+
+describe("buildPingArgs", () => {
+  it("passes the wait in milliseconds on macOS (ping -W is ms there)", () => {
+    expect(
+      buildPingArgs({ platform: "darwin", host: "h", count: 2, timeoutMs: 5000 }),
+    ).toEqual(["-c", "2", "-W", "5000", "h"]);
+  });
+
+  it("passes the wait in whole seconds on Linux (ping -W is seconds there)", () => {
+    expect(
+      buildPingArgs({ platform: "linux", host: "h", count: 2, timeoutMs: 5000 }),
+    ).toEqual(["-c", "2", "-W", "5", "h"]);
+    expect(
+      buildPingArgs({ platform: "linux", host: "h", count: 1, timeoutMs: 1500 }),
+    ).toEqual(["-c", "1", "-W", "2", "h"]);
   });
 });

@@ -1,3 +1,4 @@
+import type { Gate } from "@checkstack/common";
 import {
   createFrontendPlugin,
   extensionScope,
@@ -5,6 +6,7 @@ import {
 } from "@checkstack/frontend-api";
 import {
   NotificationApi,
+  notificationAccess,
   notificationRoutes,
   notificationRoutingSettingsPage,
   notificationsSettingsPage,
@@ -50,6 +52,20 @@ const loadRouting = () =>
     default: m.NotificationRoutingPage,
   }));
 
+const loadChannelSetup = () =>
+  import("./pages/DeliveryChannelSetupPage").then((m) => ({
+    default: m.DeliveryChannelSetupPage,
+  }));
+
+const teamChannelGate: Gate = {
+  any: [{ managesAnyTeam: true }, { anyRule: [notificationAccess.admin] }],
+};
+
+const loadTeamChannelSetup = () =>
+  import("./pages/team/TeamChannelSetupPage").then((m) => ({
+    default: m.TeamChannelSetupPage,
+  }));
+
 export const notificationPlugin = createFrontendPlugin({
   metadata: pluginMetadata,
   routes: [
@@ -61,6 +77,20 @@ export const notificationPlugin = createFrontendPlugin({
         import("./pages/NotificationsPage").then((m) => ({
           default: m.NotificationsPage,
         })),
+    },
+    // A team's channel setup pages: full pages below the team's page. Only a
+    // team's managers and notification admins change its channels (the
+    // procedures enforce it in the handler); the page asks
+    // `getTeamChannelAccess` for the exact team.
+    {
+      route: notificationRoutes.routes.teamChannelNew,
+      gate: teamChannelGate,
+      load: loadTeamChannelSetup,
+    },
+    {
+      route: notificationRoutes.routes.teamChannelEdit,
+      gate: teamChannelGate,
+      load: loadTeamChannelSetup,
     },
   ],
   settings: {
@@ -76,6 +106,7 @@ export const notificationPlugin = createFrontendPlugin({
         sectionLayout: "tabs",
         load: loadRouting,
         sectionLoads: { attempts: loadRouting },
+        subRouteLoads: { "/channel/:strategyId": loadChannelSetup },
       },
     ],
   },
@@ -110,7 +141,6 @@ export const notificationPlugin = createFrontendPlugin({
         NotificationApi.contract.listTeamChannels,
         NotificationApi.contract.listTeamFollows,
         NotificationApi.contract.listTeamChannelStrategies,
-        NotificationApi.contract.searchTeamDestinations,
       ],
     }),
   ],

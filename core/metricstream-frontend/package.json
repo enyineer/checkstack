@@ -22,13 +22,11 @@
   "dependencies": {
     "@checkstack/auth-frontend": "workspace:*",
     "@checkstack/catalog-common": "workspace:*",
-    "@checkstack/catalog-frontend": "workspace:*",
     "@checkstack/common": "workspace:*",
     "@checkstack/dashboards-common": "workspace:*",
     "@checkstack/frontend-api": "workspace:*",
     "@checkstack/metricstream-common": "workspace:*",
     "@checkstack/problems-common": "workspace:*",
-    "@checkstack/problems-frontend": "workspace:*",
     "@checkstack/telemetry-common": "workspace:*",
     "@checkstack/telemetry-frontend": "workspace:*",
     "@checkstack/tracestream-common": "workspace:*",

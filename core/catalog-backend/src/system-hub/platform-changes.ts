@@ -1,7 +1,7 @@
 import { automationHooks } from "@checkstack/automation-backend";
 import { gitopsHooks } from "@checkstack/gitops-backend";
 import { statusPageHooks } from "@checkstack/status-page-backend";
-import { systemHubChangeHook } from "./extension-point";
+import { systemHubChangeHook } from "@checkstack/catalog-backend-api";
 import { GITOPS_SYSTEM_KIND, PLATFORM_SOURCE_IDS } from "./platform-sources";
 import type { RegisteredSystemHubContributor } from "./registry";
 

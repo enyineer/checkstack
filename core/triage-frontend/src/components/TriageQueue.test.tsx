@@ -1,17 +1,23 @@
 import "@checkstack/test-utils-frontend/setup";
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
-import { fireEvent, within } from "@testing-library/react";
+import { useState } from "react";
+import { act, fireEvent, within } from "@testing-library/react";
 import { renderPlugin } from "@checkstack/test-utils-frontend";
 import {
+  HomeVerdictWarningSlot,
   createFrontendPlugin,
   createSlotExtension,
   pluginRegistry,
+  useReportEnvironmentDirectory,
 } from "@checkstack/frontend-api";
 import {
   TriageGroupActionsSlot,
   TriageGroupDetailSlot,
+  TriageOwnerAssignSlot,
   TriageSummarySlot,
   type GetIssuesOutput,
+  type TriageOwnerAssignContext,
+  type TriageTone,
   type TriageGroupContext,
   type TriageSummaryContext,
 } from "@checkstack/triage-common";
@@ -21,6 +27,7 @@ import {
   makeIssue,
   makeIssuesOutput,
 } from "../testing/fixtures";
+import { HomeVerdictBar } from "./HomeVerdictBar";
 import { TriageQueue } from "./TriageQueue";
 
 const summaryContext: TriageSummaryContext = {
@@ -65,18 +72,49 @@ const threeSystems = makeIssuesOutput({
   healthy: { count: 18 },
 });
 
-const renderQueue = ({ data }: { data: GetIssuesOutput }) =>
-  renderPlugin({
-    ui: (
+const ENVIRONMENTS = [{ id: "e1", name: "prod" }];
+
+/** The verdict bar and the queue as the Home page wires them (shared tone filter). */
+const Harness = ({
+  data,
+  onShowAll,
+}: {
+  data: GetIssuesOutput;
+  onShowAll: () => void;
+}) => {
+  const [tone, setTone] = useState<TriageTone | null>(null);
+  useReportEnvironmentDirectory({ environments: ENVIRONMENTS });
+  return (
+    <>
+      <HomeVerdictBar
+        state="ready"
+        data={data}
+        activeTone={tone}
+        onToneChange={setTone}
+        systemsHref="/systems"
+        slotContext={summaryContext}
+        onRetry={() => {}}
+      />
       <TriageQueue
         data={data}
+        toneFilter={tone}
+        onClearFilter={() => setTone(null)}
         grantedRules={[]}
         now={FIXTURE_NOW}
-        systemsHref="/systems"
-        summaryContext={summaryContext}
+        scopeLabel="My teams"
+        onShowAll={onShowAll}
       />
-    ),
-  });
+    </>
+  );
+};
+
+const renderQueue = ({
+  data,
+  onShowAll = () => {},
+}: {
+  data: GetIssuesOutput;
+  onShowAll?: () => void;
+}) => renderPlugin({ ui: <Harness data={data} onShowAll={onShowAll} /> });
 
 const rowOf = (view: Awaited<ReturnType<typeof renderQueue>>, id: string) => {
   const row = view.container.querySelector(`[data-system-id="${id}"]`);
@@ -84,18 +122,29 @@ const rowOf = (view: Awaited<ReturnType<typeof renderQueue>>, id: string) => {
   return row;
 };
 
+const rowIds = (view: Awaited<ReturnType<typeof renderQueue>>) =>
+  [...view.container.querySelectorAll("tr[data-system-id]")].map((row) =>
+    row.getAttribute("data-system-id"),
+  );
+
+const press = (key: string, init: KeyboardEventInit = {}) =>
+  act(() => {
+    document.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, ...init }));
+  });
+
 beforeEach(() => pluginRegistry.reset());
 afterEach(() => pluginRegistry.reset());
 
 describe("TriageQueue", () => {
-  it("renders one row per system with status, chips, since and owner", async () => {
+  it("renders one row per system with state, chips, since, owner and a primary button", async () => {
     const view = await renderQueue({ data: threeSystems });
     expect(view.getAllByRole("columnheader").map((h) => h.textContent)).toEqual([
-      "Status",
+      "State",
       "System",
       "Problems",
       "Since",
       "Owner",
+      "Open",
       "Details",
     ]);
     const checkout = within(rowOf(view, "a"));
@@ -105,7 +154,89 @@ describe("TriageQueue", () => {
     expect(checkout.getByText("+1 downstream")).toBeTruthy();
     expect(checkout.getByText("34m")).toBeTruthy();
     expect(checkout.getByText("Payments")).toBeTruthy();
+    expect(
+      checkout.getByRole("link", { name: "Open system: checkout-api" }).getAttribute("href"),
+    ).toBe("/systems/s1");
     expect(within(rowOf(view, "b")).getByText("Acked by Nico")).toBeTruthy();
+  });
+
+  it("puts acknowledged rows below the rest and dims them", async () => {
+    const view = await renderQueue({ data: threeSystems });
+    // b is acknowledged: a, c first, then b.
+    expect(rowIds(view)).toEqual(["a", "c", "b"]);
+    expect(rowOf(view, "b").getAttribute("data-acknowledged")).toBe("true");
+    expect(rowOf(view, "a").getAttribute("data-acknowledged")).toBeNull();
+  });
+
+  it("leads with the open problem and names the issue's environment", async () => {
+    const data = makeIssuesOutput({
+      groups: [
+        makeGroup({
+          systemId: "a",
+          issues: [
+            makeIssue({
+              id: "a1",
+              systemId: "a",
+              title: "Latency above normal",
+              environmentId: "e1",
+              problemHref: "/problems/p1",
+            }),
+          ],
+        }),
+      ],
+    });
+    const view = await renderQueue({ data });
+    const row = within(rowOf(view, "a"));
+    expect(row.getByText("Latency above normal (prod)")).toBeTruthy();
+    const open = row.getByRole("link", { name: "Open problem: checkout-api" });
+    expect(open.getAttribute("href")).toBe("/problems/p1");
+  });
+
+  it("shows 'unknown' for a row without a start, never a blank", async () => {
+    const data = makeIssuesOutput({
+      groups: [makeGroup({ systemId: "a", since: null, issues: [makeIssue({ since: null })] })],
+    });
+    const view = await renderQueue({ data });
+    expect(within(rowOf(view, "a")).getByText("unknown")).toBeTruthy();
+  });
+
+  it("says Payments (editor), No owner, and offers Assign only through the catalog's slot", async () => {
+    const Assign = ({ systemId, visibleSystemIds }: TriageOwnerAssignContext) => (
+      <a href={`/systems/${systemId}/settings`}>
+        Assign ({visibleSystemIds.length} visible)
+      </a>
+    );
+    pluginRegistry.register(
+      createFrontendPlugin({
+        metadata: { pluginId: "assign" },
+        extensions: [
+          createSlotExtension(TriageOwnerAssignSlot, { id: "assign.link", component: Assign }),
+        ],
+      }),
+    );
+    const data = makeIssuesOutput({
+      groups: [
+        makeGroup({ systemId: "a", ownerTeam: { id: "t", name: "Payments" }, ownerSource: "editor" }),
+        makeGroup({ systemId: "b", ownerTeam: null, ownerSource: null }),
+        makeGroup({ systemId: "c", ownerTeam: { id: "t", name: "Checkout" }, ownerSource: "owner" }),
+      ],
+    });
+    const view = await renderQueue({ data });
+    expect(within(rowOf(view, "a")).getByText("Payments (editor)")).toBeTruthy();
+    expect(within(rowOf(view, "c")).getByText("Checkout")).toBeTruthy();
+    const none = within(rowOf(view, "b"));
+    expect(none.getByText("No owner")).toBeTruthy();
+    expect(none.getByRole("link", { name: /Assign \(3 visible\)/ })).toBeTruthy();
+    // An owned row never offers Assign.
+    expect(within(rowOf(view, "a")).queryByRole("link", { name: /Assign/ })).toBeNull();
+  });
+
+  it("says only 'No owner' when nobody fills the Assign slot (caller cannot manage)", async () => {
+    const data = makeIssuesOutput({ groups: [makeGroup({ systemId: "b", ownerTeam: null })] });
+    const view = await renderQueue({ data });
+    const row = within(rowOf(view, "b"));
+    expect(row.getByText("No owner")).toBeTruthy();
+    expect(row.queryByText(/Assign/)).toBeNull();
   });
 
   it("starts collapsed with three systems and expands a row on click", async () => {
@@ -113,10 +244,9 @@ describe("TriageQueue", () => {
     expect(view.queryByRole("list", { name: "Problems of checkout-api" })).toBeNull();
 
     // Clicking the row (not one of its links) expands it inline.
-    fireEvent.click(within(rowOf(view, "a")).getByText("Latency SLO"));
+    fireEvent.click(within(rowOf(view, "a")).getByText("HTTP check"));
     const issues = view.getByRole("list", { name: "Problems of checkout-api" });
     expect(within(issues).getAllByRole("listitem")).toHaveLength(2);
-    expect(view.getByRole("link", { name: "Open system" })).toBeTruthy();
     expect(view.getByRole("button", { name: "Acknowledge" })).toBeTruthy();
     expect(view.getByText("Also affects 1 downstream system")).toBeTruthy();
 
@@ -130,11 +260,6 @@ describe("TriageQueue", () => {
     // The chevron is a real button that collapses it again.
     fireEvent.click(chevron);
     expect(view.queryByRole("list", { name: "Problems of checkout-api" })).toBeNull();
-    expect(
-      view
-        .getByRole("button", { name: "Show details of checkout-api" })
-        .getAttribute("aria-expanded"),
-    ).toBe("false");
   });
 
   it("starts expanded when only one or two systems need attention", async () => {
@@ -145,17 +270,18 @@ describe("TriageQueue", () => {
     expect(view.getByRole("list", { name: "Problems of billing" })).toBeTruthy();
   });
 
-  it("filters the rows to a bucket from the summary strip and back", async () => {
+  it("filters the rows to a bucket from the verdict counts and back", async () => {
     const view = await renderQueue({ data: threeSystems });
-    const strip = view.getByRole("group", { name: "Health summary" });
-    expect(strip.textContent).toContain("1critical");
+    const bar = view.getByRole("group", { name: "Health verdict" });
+    expect(bar.textContent).toContain("1Down");
+    expect(bar.textContent).toContain("1Degraded");
+    expect(bar.textContent).toContain("1Watch");
+    expect(bar.textContent).toContain("1 acknowledged");
     expect(
-      within(strip)
-        .getByRole("link", { name: /18\s*up/ })
-        .getAttribute("href"),
+      within(bar).getByRole("link", { name: /18\s*Up/ }).getAttribute("href"),
     ).toBe("/systems");
 
-    const degraded = within(strip).getByRole("button", {
+    const degraded = within(bar).getByRole("button", {
       name: "Show only degraded systems",
     });
     fireEvent.click(degraded);
@@ -168,9 +294,10 @@ describe("TriageQueue", () => {
     expect(view.container.querySelector('[data-system-id="a"]')).not.toBeNull();
   });
 
-  it("renders plugin fillers in the summary strip and the expanded row", async () => {
+  it("renders plugin fillers in the verdict bar and the expanded row", async () => {
     const seen: string[] = [];
     const Summary = ({ scope }: TriageSummaryContext) => <span>Extra {scope}</span>;
+    const Lag = () => <span>queue lag 4m</span>;
     const Action = ({ group }: TriageGroupContext) => {
       seen.push(group.systemId);
       return <button type="button">Page on-call for {group.systemName}</button>;
@@ -183,6 +310,7 @@ describe("TriageQueue", () => {
         metadata: { pluginId: "extra" },
         extensions: [
           createSlotExtension(TriageSummarySlot, { id: "extra.summary", component: Summary }),
+          createSlotExtension(HomeVerdictWarningSlot, { id: "extra.lag", component: Lag }),
           createSlotExtension(TriageGroupActionsSlot, { id: "extra.action", component: Action }),
           createSlotExtension(TriageGroupDetailSlot, { id: "extra.detail", component: Detail }),
         ],
@@ -191,6 +319,7 @@ describe("TriageQueue", () => {
 
     const view = await renderQueue({ data: threeSystems });
     expect(await view.findByText("Extra all")).toBeTruthy();
+    expect(view.getByText("queue lag 4m")).toBeTruthy();
     // Collapsed rows mount no per-row filler.
     expect(seen).toEqual([]);
 
@@ -200,5 +329,84 @@ describe("TriageQueue", () => {
     ).toBeTruthy();
     expect(view.getByText("Runbook of billing")).toBeTruthy();
     expect(view.queryByText("Runbook of checkout-api")).toBeNull();
+  });
+
+  it("shows the early-signals and outside-scope lines, and Show switches the scope", async () => {
+    let shown = 0;
+    const data = makeIssuesOutput({
+      groups: [threeSystems.groups[0]],
+      earlySignals: { systemCount: 3, href: "/anomalies" },
+      outsideScope: { down: 2, degraded: 0 },
+    });
+    const view = await renderQueue({ data, onShowAll: () => (shown += 1) });
+    expect(view.getByText(/3 systems have early signals/)).toBeTruthy();
+    expect(view.getByRole("link", { name: "Review" }).getAttribute("href")).toBe("/anomalies");
+    expect(view.getByText(/2 more Down systems outside My teams/)).toBeTruthy();
+    fireEvent.click(view.getByRole("button", { name: "Show" }));
+    expect(shown).toBe(1);
+  });
+
+  it("renders the section when only the hints have something to say", async () => {
+    const data = makeIssuesOutput({
+      groups: [],
+      outsideScope: { down: 1, degraded: 0 },
+    });
+    const view = await renderQueue({ data });
+    expect(view.getByText(/1 more Down system outside My teams/)).toBeTruthy();
+    expect(view.container.querySelector("tr[data-system-id]")).toBeNull();
+  });
+});
+
+describe("TriageQueue keyboard", () => {
+  it("moves a roving focus with j and k and exposes exactly one tab stop", async () => {
+    const view = await renderQueue({ data: threeSystems });
+    const tabStops = () =>
+      [...view.container.querySelectorAll("tr[data-system-id]")].filter(
+        (row) => row.getAttribute("tabindex") === "0",
+      ).length;
+    expect(tabStops()).toBe(1);
+    press("j");
+    expect(document.activeElement).toBe(rowOf(view, "a"));
+    press("j");
+    expect(document.activeElement).toBe(rowOf(view, "c"));
+    press("k");
+    expect(document.activeElement).toBe(rowOf(view, "a"));
+    expect(rowOf(view, "a").getAttribute("tabindex")).toBe("0");
+    expect(rowOf(view, "c").getAttribute("tabindex")).toBe("-1");
+    expect(tabStops()).toBe(1);
+  });
+
+  it("expands the active row with x", async () => {
+    const view = await renderQueue({ data: threeSystems });
+    press("j");
+    press("x");
+    expect(view.getByRole("list", { name: "Problems of checkout-api" })).toBeTruthy();
+    press("x");
+    expect(view.queryByRole("list", { name: "Problems of checkout-api" })).toBeNull();
+  });
+
+  it("opens the help dialog with ?, which then owns the keyboard", async () => {
+    const view = await renderQueue({ data: threeSystems });
+    press("?");
+    expect(await view.findByRole("dialog", { name: "Keyboard shortcuts" })).toBeTruthy();
+    // With a dialog open j does nothing.
+    press("j");
+    expect(document.activeElement).not.toBe(rowOf(view, "a"));
+  });
+
+  it("is inactive while typing in an input and with a modifier held", async () => {
+    const view = await renderQueue({ data: threeSystems });
+    const input = document.createElement("input");
+    document.body.append(input);
+    input.focus();
+    act(() => {
+      input.dispatchEvent(new KeyboardEvent("keydown", { key: "j", bubbles: true }));
+    });
+    expect(document.activeElement).toBe(input);
+    input.remove();
+    press("j", { metaKey: true });
+    press("k", { ctrlKey: true });
+    expect(document.activeElement).not.toBe(rowOf(view, "a"));
+    expect(document.activeElement).not.toBe(rowOf(view, "c"));
   });
 });

@@ -12,7 +12,7 @@ Extension points keep dependencies pointing from the specific plugin to the gene
 | Layer | Package | Owns |
 | --- | --- | --- |
 | Platform | `@checkstack/triage-backend` | `triageWallViewExtensionPoint`: a provider per wall-link view (`dashboard`). Triage owns the token, expiry, rate limits and the anonymous endpoint, and imports no domain plugin. |
-| Platform | `@checkstack/dashboards-backend` | `dashboardBlockExtensionPoint`: one `register` call per data source or widget, with its optional `snapshot` reader. Registers the `dashboard` view provider with triage. |
+| Domain | `@checkstack/dashboards-backend` (the contract lives in `@checkstack/dashboards-backend-api`) | `dashboardBlockExtensionPoint`: one `register` call per data source or widget, with its optional `snapshot` reader. Registers the `dashboard` view provider with triage. |
 | Domain | `healthcheck-backend`, `slo-backend`, `metricstream-backend`, `logstream-backend`, `tracestream-backend` | One reader per data source, registered next to the data source spec. |
 | Domain | `maintenance-backend`, `announcement-backend` | One reader per widget they own (`maintenance.dashboard.upcoming`, `announcement.dashboard.cards`). |
 
@@ -24,7 +24,7 @@ The frame mapping (query plus API response to a `DataFrame`) lives in the data s
 import {
   dashboardBlockExtensionPoint,
   type DashboardSnapshotReader,
-} from "@checkstack/dashboards-backend";
+} from "@checkstack/dashboards-backend-api";
 import {
   MyApi,
   myAccess,
@@ -107,7 +107,7 @@ A widget panel (a `DashboardSlot` section) fetches in the browser as the viewing
 import {
   dashboardBlockExtensionPoint,
   type DashboardWidgetSnapshotReader,
-} from "@checkstack/dashboards-backend";
+} from "@checkstack/dashboards-backend-api";
 
 export const myWidgetReader: DashboardWidgetSnapshotReader = {
   async read({ gate, readableSystemIds, readIssues, rpcClient }) {

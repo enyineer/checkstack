@@ -5,8 +5,8 @@ import { test, expect } from "@checkstack/test-utils-frontend/playwright";
  * Navigation, sidebar & access (cross-cutting).
  *
  * Exercises the authenticated app shell: the left SIDEBAR (`navigation
- * "Main"`) lists the six IA roots (Home, Systems, Monitors, Incidents, Explore,
- * Automations), each with an expand toggle for its children, plus Settings at
+ * "Main"`) lists the seven IA roots (Home, Systems, Monitors, Problems,
+ * Incidents, Explore, Automations), each with an expand toggle for its children, plus Settings at
  * the bottom; its entries navigate to the right SPA routes (rendering the
  * destination `<h2>` from `PageLayout`, never the catch-all "Route not
  * found"); the account menu is ACCOUNT-ONLY (no feature nav); the global search
@@ -79,11 +79,12 @@ test.describe("navigation, sidebar & access", () => {
     const sidebar = sidebarNav(page);
     await expect(sidebar).toBeVisible({ timeout: 15_000 });
 
-    // The six IA roots are links directly in the rail.
+    // The seven IA roots are links directly in the rail.
     for (const name of [
       "Home",
       "Systems",
       "Monitors",
+      "Problems",
       "Incidents",
       "Explore",
       "Automations",
@@ -142,7 +143,7 @@ test.describe("navigation, sidebar & access", () => {
     // account items could never be mistaken for a root.
     await expect(
       menu.getByRole("menuitem", {
-        name: /^(Home|Systems|Monitors|Incidents|Explore|Automations)$/,
+        name: /^(Home|Systems|Monitors|Problems|Incidents|Explore|Automations)$/,
       }),
     ).toHaveCount(0);
     // And the menu is not empty by accident: it has several account entries.
@@ -225,6 +226,24 @@ test.describe("navigation, sidebar & access", () => {
     // root row precedes its children in the DOM) to be current.
     await expect(
       sidebarNav(page).locator('a[href="/incidents"]').first(),
+    ).toHaveAttribute("aria-current", "page");
+  });
+
+  test("Problems is its own sidebar entry, not a child of Incidents", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    const sidebar = sidebarNav(page);
+    await expect(rootLink(page, "Problems")).toBeVisible();
+    // It is a root of its own, so expanding Incidents adds no second link to
+    // /problems (a child entry would).
+    await expandRoot(page, "Incidents");
+    await expect(sidebar.locator('a[href="/problems"]')).toHaveCount(1);
+
+    await rootLink(page, "Problems").click();
+    await expect(page).toHaveURL(/\/problems$/, { timeout: 15_000 });
+    await expect(
+      sidebarNav(page).locator('a[href="/problems"]').first(),
     ).toHaveAttribute("aria-current", "page");
   });
 
