@@ -1,12 +1,15 @@
 import { test, expect } from "@checkstack/test-utils-frontend/playwright";
 import { pickResource } from "./support/pickers";
+import { createSystemViaEditor } from "./support/catalog";
 
 /**
  * Authenticated E2E coverage for the SLO app area.
  *
  * Routes under test (the SLO plugin mounts every route under `/slos`):
- *   - `/slos`        SLOs index (view, create, edit, delete)
- *   - `/slos/:id`     objective detail
+ *   - `/slos`           SLOs index (view, delete; New and Edit open the editor)
+ *   - `/slos/new`       the full-page SLO editor (create)
+ *   - `/slos/:id`       objective detail
+ *   - `/slos/:id/edit`  the full-page SLO editor (edit)
  *
  * Boot-once variant: the backend boots and the DB is reset ONCE, then all
  * specs run in PARALLEL against that single shared DB. The DB is therefore
@@ -36,102 +39,101 @@ test.describe("SLOs", () => {
     // The "Add your first system" CTA only renders on an empty catalog; on a
     // shared, non-empty DB other specs may have already seeded systems, so use
     // the always-present "Add system" header link instead.
-    await page.getByRole("link", { name: "Add system", exact: true }).click();
+    await createSystemViaEditor({ page, name: SYSTEM_NAME });
 
-    const systemDialog = page.getByRole("dialog");
-    await expect(
-      systemDialog.getByRole("heading", { name: "Add system" }),
-    ).toBeVisible();
-    await systemDialog.getByLabel("Name").fill(SYSTEM_NAME);
-    await systemDialog
-      .getByRole("button", { name: "Add system" })
-      .click();
-
-    // Toast confirms creation and the dialog closes.
-    await expect(systemDialog).toBeHidden({ timeout: 30_000 });
-
-    // --- Open the SLO editor on the SLOs index ----------------------------
+    // --- Open the SLO editor from the SLOs index ---------------------------
     await page.goto("/slos", { waitUntil: "domcontentloaded" });
     await expect(page.getByRole("heading", { name: "SLOs" })).toBeVisible({
       timeout: 30_000,
     });
 
-    // The "New SLO" CTA only renders on an empty objectives list;
-    // on a shared DB other specs may have created objectives, so use the
-    // always-present "New SLO" header button instead.
+    // The empty-state "New SLO" only renders on an empty objectives list; on
+    // a shared DB other specs may have created objectives, so use the
+    // always-present header button. It opens the full-page editor.
     await page.getByRole("button", { name: "New SLO", exact: true }).first().click();
-
-    const dialog = page.getByRole("dialog");
+    await expect(page).toHaveURL(/\/slos\/new/);
     await expect(
-      dialog.getByRole("heading", { name: "New SLO" }),
+      page.getByRole("heading", { name: "New SLO", level: 1 }),
     ).toBeVisible();
 
-    // One error model: Save is never disabled. Saving an incomplete form
-    // keeps the dialog open, lists every problem in a summary on top and
-    // marks each field inline; the errors then follow the edits live.
-    const createButton = dialog.getByRole("button", { name: "Create SLO" });
-    const problems = dialog.getByRole("alert", { name: /to save$/ });
-    const systemField = dialog.getByRole("combobox", { name: /^System/ });
+    // One error model: Save is never disabled. Saving an incomplete draft
+    // stays on the page, lists every blocker in the save bar (each a jump
+    // link) and marks each field inline; the errors then follow the edits.
+    const createButton = page.getByRole("button", { name: "Create SLO" });
+    const scope = page.getByRole("region", { name: "What to measure" });
+    const systemField = scope.getByRole("combobox", { name: /^System/ });
 
     // EDGE: no system picked.
     await createButton.click();
-    await expect(problems).toContainText("System is required.");
-    await expect(systemField).toHaveAttribute("aria-invalid", "true");
     await expect(
-      dialog.getByRole("heading", { name: "New SLO" }),
+      page.getByRole("button", { name: "System is required." }),
     ).toBeVisible();
+    await expect(systemField).toHaveAttribute("aria-invalid", "true");
+    await expect(page).toHaveURL(/\/slos\/new/);
 
     // Pick the seeded system: the system problem clears.
     await pickResource({
       page,
-      scope: dialog,
+      scope,
       label: /^System/,
       name: SYSTEM_NAME,
     });
-    await expect(dialog.getByText("System is required.")).toHaveCount(0);
+    await expect(page.getByText("System is required.")).toHaveCount(0);
 
     // EDGE: a target above 100 is rejected (range is 0-100).
-    const targetInput = dialog.getByRole("spinbutton", { name: /^Target/ });
+    const targetInput = page.getByRole("spinbutton", { name: /^Target/ });
     await targetInput.fill("150");
     await targetInput.blur();
-    await expect(problems).toContainText("Must be at most 100%.");
+    await expect(
+      page.getByRole("button", { name: "Must be at most 100%." }),
+    ).toBeVisible();
     await expect(targetInput).toHaveAttribute("aria-invalid", "true");
 
     // EDGE: a negative target is rejected too.
     await targetInput.fill("-5");
     await targetInput.blur();
-    await expect(problems).toContainText("Must be at least 0%.");
+    await expect(
+      page.getByRole("button", { name: "Must be at least 0%." }),
+    ).toBeVisible();
     await expect(targetInput).toHaveAttribute("aria-invalid", "true");
 
     // EDGE: a window below 1 day is rejected with its own error.
     await targetInput.fill("99.9");
-    const windowInput = dialog.getByRole("spinbutton", {
+    const windowInput = page.getByRole("spinbutton", {
       name: /^Rolling window/,
     });
     await windowInput.fill("0");
     await windowInput.blur();
-    await expect(problems).toContainText("Must be at least 1 day.");
+    await expect(
+      page.getByRole("button", { name: "Must be at least 1 day." }),
+    ).toBeVisible();
     await expect(windowInput).toHaveAttribute("aria-invalid", "true");
 
-    // Saving while it is still invalid keeps the dialog open.
+    // Saving while it is still invalid stays on the editor.
     await createButton.click();
-    await expect(
-      dialog.getByRole("heading", { name: "New SLO" }),
-    ).toBeVisible();
+    await expect(page).toHaveURL(/\/slos\/new/);
 
     // --- Happy path: a valid target + window clears every problem and saves.
     await windowInput.fill("30");
-    await expect(problems).toHaveCount(0);
+    await expect(page.getByText("Fix before saving:")).toHaveCount(0);
+    // The target preview says what the target allows.
+    await expect(
+      page.getByText(/about 43 minutes of downtime allowed/).first(),
+    ).toBeVisible();
     await createButton.click();
 
-    await expect(dialog).toBeHidden();
+    // Saving opens the new SLO's detail page.
+    await expect(
+      page.getByRole("heading", { name: "99.9% / 30d SLO" }),
+    ).toBeVisible({ timeout: 30_000 });
 
     // The new objective shows up in the objectives table. Scope to OUR
     // namespaced system's row only - the shared DB may hold other specs'
     // objectives, so we never assert on global table contents. The target and
     // window values are not unique per run, so we assert them within our row.
+    await page.goto("/slos", { waitUntil: "domcontentloaded" });
     const objectiveRow = page.getByRole("row", { name: new RegExp(SYSTEM_NAME) });
-    await expect(objectiveRow).toBeVisible();
+    await expect(objectiveRow).toBeVisible({ timeout: 30_000 });
     await expect(objectiveRow).toContainText("99.9%");
     await expect(objectiveRow).toContainText("30d");
   });
@@ -165,5 +167,31 @@ test.describe("SLOs", () => {
     ).toBeVisible();
     await expect(page.getByText("Error budget", { exact: true })).toBeVisible();
     await expect(page.getByText("Burn rate", { exact: true })).toBeVisible();
+  });
+
+  test("edits the SLO from its detail page", async ({ page }) => {
+    await page.goto("/slos", { waitUntil: "domcontentloaded" });
+    const row = page.getByRole("row", { name: new RegExp(SYSTEM_NAME) });
+    await expect(row).toBeVisible({ timeout: 30_000 });
+    await row.getByRole("link", { name: "99.9% over 30d" }).click();
+
+    await page.getByRole("button", { name: "Edit SLO" }).click();
+    await expect(page).toHaveURL(/\/slos\/[^/]+\/edit$/);
+    await expect(
+      page.getByRole("heading", { name: "Edit SLO", level: 1 }),
+    ).toBeVisible();
+    // The scope is fixed: shown, not editable.
+    await expect(
+      page.getByRole("region", { name: "What to measure" }).getByText(SYSTEM_NAME),
+    ).toBeVisible();
+    await expect(page.getByRole("button", { name: "No changes" })).toBeDisabled();
+
+    await page.getByRole("button", { name: "7d", exact: true }).click();
+    await page.getByRole("button", { name: "Save changes" }).click();
+
+    // Saving returns to the detail page with the new window.
+    await expect(
+      page.getByRole("heading", { name: "99.9% / 7d SLO" }),
+    ).toBeVisible({ timeout: 30_000 });
   });
 });

@@ -37,29 +37,16 @@ function isOpaqueColor(color: string): boolean {
 }
 
 /**
- * A dialog animates its opacity 0 -> 1 as it opens
- * (`data-[state=open]:fade-in-0`), so a screenshot taken mid-animation shows
- * the page through a see-through dialog. Wait for the computed opacity to
- * reach 1, then assert the surface is BOTH fully opaque AND painted with an
- * opaque background (the "Opaque surfaces" rule): a transparent dialog surface
- * can never pass unnoticed, and the capture is never taken mid-animation.
+ * The role editor's capability section is a card on a page with a backdrop:
+ * it must paint its own opaque background (the "Opaque surfaces" rule), so
+ * the capture never shows the page through it.
  */
-async function expectSettledOpaqueDialog(page: Page) {
-  const dialog = page.getByRole("dialog");
-  await expect(dialog).toBeVisible({ timeout: NAV_TIMEOUT });
-  await page.waitForFunction(
-    () => {
-      const node = document.querySelector('[role="dialog"]');
-      return node !== null && getComputedStyle(node).opacity === "1";
-    },
-    undefined,
-    { timeout: NAV_TIMEOUT },
+async function expectOpaqueSection(page: Page, sectionId: string) {
+  const section = page.locator(`#${sectionId}`);
+  await expect(section).toBeVisible({ timeout: NAV_TIMEOUT });
+  const backgroundColor = await section.evaluate(
+    (node) => getComputedStyle(node).backgroundColor,
   );
-  const { opacity, backgroundColor } = await dialog.evaluate((node) => {
-    const style = getComputedStyle(node);
-    return { opacity: style.opacity, backgroundColor: style.backgroundColor };
-  });
-  expect(opacity).toBe("1");
   expect(isOpaqueColor(backgroundColor)).toBe(true);
 }
 
@@ -74,11 +61,18 @@ test.describe("triage capability wording", () => {
     await page.getByRole("tab", { name: "Roles", exact: true }).click();
 
     // A built-in preset is read-only, so duplicate it to open the full
-    // capability matrix (the same dialog an admin edits a custom role in).
+    // capability matrix (the same role editor page an admin edits a custom
+    // role on).
     await page.getByRole("button", { name: "Duplicate as custom Viewer" }).click();
+    await expect(page).toHaveURL(/\/settings\/access\/role\/new\?from=viewer$/, {
+      timeout: NAV_TIMEOUT,
+    });
+    await expect(
+      page.getByRole("heading", { name: "Duplicate Viewer", level: 1 }),
+    ).toBeVisible({ timeout: NAV_TIMEOUT });
 
-    // The dialog is fully open and opaque before anything is read or captured.
-    await expectSettledOpaqueDialog(page);
+    // The capability section is opaque before anything is read or captured.
+    await expectOpaqueSection(page, "role-section-capabilities");
 
     const search = page.getByPlaceholder("Search by task, e.g. acknowledge");
     await expect(search).toBeVisible({ timeout: NAV_TIMEOUT });

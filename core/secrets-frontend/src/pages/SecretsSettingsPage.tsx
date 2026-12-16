@@ -128,8 +128,9 @@ const SettingsContent: React.FC = () => {
       setAddError(extractErrorMessage(error));
     },
   });
+  // Rotate and policy failures show inline in their dialog, not as a toast.
   const setMutation = client.setSecret.useMutation({
-    toast: { ok: ({ name }) => `Rotated ${name}`, fail: "Failed to rotate secret" },
+    toast: { ok: ({ name }) => `Rotated ${name}` },
     onSuccess: () => {
       setRotateName(null);
     },
@@ -138,7 +139,6 @@ const SettingsContent: React.FC = () => {
     toast: { ok: "Marked as rotated", fail: "Failed to mark rotated" },
   });
   const policyMutation = client.updateSecretPolicy.useMutation({
-    toast: { fail: "Failed to save policy" },
     onSuccess: () => setPolicyTarget(null),
   });
   const deleteMutation = client.deleteSecret.useMutation({
@@ -339,7 +339,11 @@ const SettingsContent: React.FC = () => {
           usageFor({ grouped, name: rotateName ?? "" }).hidden
         }
         saving={setMutation.isPending}
-        onClose={() => setRotateName(null)}
+        error={setMutation.error ? extractErrorMessage(setMutation.error) : null}
+        onClose={() => {
+          setRotateName(null);
+          setMutation.reset();
+        }}
         onSubmit={(value) => {
           if (rotateName) setMutation.mutate({ name: rotateName, value });
         }}
@@ -348,7 +352,13 @@ const SettingsContent: React.FC = () => {
         name={policyTarget?.name ?? null}
         current={policyTarget?.rotateEveryDays ?? null}
         saving={policyMutation.isPending}
-        onClose={() => setPolicyTarget(null)}
+        error={
+          policyMutation.error ? extractErrorMessage(policyMutation.error) : null
+        }
+        onClose={() => {
+          setPolicyTarget(null);
+          policyMutation.reset();
+        }}
         onSubmit={(rotateEveryDays) => {
           if (policyTarget) {
             policyMutation.mutate({ name: policyTarget.name, rotateEveryDays });

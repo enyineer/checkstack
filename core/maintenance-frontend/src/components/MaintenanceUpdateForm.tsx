@@ -39,7 +39,7 @@ interface MaintenanceUpdateFormProps {
 
 /**
  * Reusable form for adding (or editing) status updates on a maintenance.
- * Used in both MaintenanceDetailPage and MaintenanceEditor.
+ * Used by the updates section on MaintenanceDetailPage.
  */
 export const MaintenanceUpdateForm: React.FC<MaintenanceUpdateFormProps> = ({
   maintenanceId,

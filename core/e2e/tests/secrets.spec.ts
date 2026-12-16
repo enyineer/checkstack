@@ -62,21 +62,21 @@ test.describe("admin secrets", () => {
     // backend is writable).
     const dialog = await openAddDialog(page);
     const addButton = dialog.getByRole("button", { name: "Add secret" });
-    // Required-field validation: both name AND value are required.
-    await expect(addButton).toBeDisabled();
-
-    // Name only -> still disabled.
-    await dialog.getByLabel("Name", { exact: true }).fill(SECRET_NAME);
-    await expect(addButton).toBeDisabled();
-
-    // Value only -> still disabled.
-    await dialog.getByLabel("Name", { exact: true }).fill("");
-    await dialog.getByLabel("Value", { exact: true }).fill(SECRET_VALUE);
-    await expect(addButton).toBeDisabled();
-
-    // Both present -> enabled.
-    await dialog.getByLabel("Name", { exact: true }).fill(SECRET_NAME);
+    // Required-field validation: both name AND value are required. The button
+    // stays enabled; submitting shows what is missing inline.
     await expect(addButton).toBeEnabled();
+    await addButton.click();
+    await expect(dialog.getByText("Enter a name.")).toBeVisible();
+    await expect(dialog.getByText("Enter the secret value.")).toBeVisible();
+
+    // Name only -> the value is still missing.
+    await dialog.getByLabel(/^Name/).fill(SECRET_NAME);
+    await expect(dialog.getByText("Enter a name.")).toBeHidden();
+    await expect(dialog.getByText("Enter the secret value.")).toBeVisible();
+
+    // Both present -> nothing missing.
+    await dialog.getByLabel(/^Value/).fill(SECRET_VALUE);
+    await expect(dialog.getByText("Enter the secret value.")).toBeHidden();
 
     // Close without creating anything.
     await dialog.getByRole("button", { name: "Cancel" }).click();
@@ -89,8 +89,8 @@ test.describe("admin secrets", () => {
     await page.goto("/settings/secrets", { waitUntil: "domcontentloaded" });
 
     const dialog = await openAddDialog(page);
-    await dialog.getByLabel("Name", { exact: true }).fill(SECRET_NAME);
-    const valueInput = dialog.getByLabel("Value", { exact: true });
+    await dialog.getByLabel(/^Name/).fill(SECRET_NAME);
+    const valueInput = dialog.getByLabel(/^Value/);
     await valueInput.fill(SECRET_VALUE);
     // The value field is a password input - it is never rendered as plain text.
     await expect(valueInput).toHaveAttribute("type", "password");
@@ -153,9 +153,9 @@ test.describe("admin secrets", () => {
     // Create does not overwrite: an existing name is a conflict and the user
     // is pointed at Rotate.
     const dialog = await openAddDialog(page);
-    await dialog.getByLabel("Name", { exact: true }).fill(SECRET_NAME);
+    await dialog.getByLabel(/^Name/).fill(SECRET_NAME);
     await dialog
-      .getByLabel("Value", { exact: true })
+      .getByLabel(/^Value/)
       .fill(`dup-${ROTATED_VALUE}`);
     await dialog.getByRole("button", { name: "Add secret" }).click();
 
@@ -190,18 +190,19 @@ test.describe("admin secrets", () => {
       dialog.getByRole("heading", { name: `Rotate ${SECRET_NAME}` }),
     ).toBeVisible();
 
-    // The Rotate confirm button is disabled until a new value is entered.
+    // The Rotate confirm button stays enabled; without a value it explains
+    // what is missing instead of rotating.
     const confirmRotate = dialog.getByRole("button", {
       name: "Rotate",
       exact: true,
     });
-    await expect(confirmRotate).toBeDisabled();
+    await confirmRotate.click();
+    await expect(dialog.getByText("Enter the new value.")).toBeVisible();
 
     const newValueInput = dialog.getByLabel("New value", { exact: true });
     await expect(newValueInput).toHaveAttribute("type", "password");
     await newValueInput.fill(ROTATED_VALUE);
 
-    await expect(confirmRotate).toBeEnabled();
     await confirmRotate.click();
 
     // Dialog closes after a successful rotation.

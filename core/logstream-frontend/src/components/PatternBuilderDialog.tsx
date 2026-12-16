@@ -85,6 +85,8 @@ export function PatternBuilderDialog({
   const [pasteError, setPasteError] = useState<string | null>(null);
   const [pasting, setPasting] = useState(false);
   const [conflictError, setConflictError] = useState<string | null>(null);
+  // Why Create did nothing (no pattern yet, or only wildcards), shown inline.
+  const [blockedReason, setBlockedReason] = useState<string | null>(null);
 
   // Seed (and re-seed) the builder whenever it opens or its seed template
   // changes. Chips carry the masked tokens; advanced mode is the fallback when
@@ -103,6 +105,7 @@ export function PatternBuilderDialog({
     setPasteError(null);
     setPasting(false);
     setConflictError(null);
+    setBlockedReason(null);
   }, [open, initialTemplate, canMask]);
 
   const template = advanced ? rawTemplate : chipsToTemplate(chips);
@@ -118,14 +121,15 @@ export function PatternBuilderDialog({
       onOpenChange(false);
     },
     onError: (error) => {
-      // A duplicate template is a friendly 409 - surface the server's message
-      // inline rather than as a toast, right under the Save button.
-      setConflictError(extractErrorMessage(error));
+      // A failure (a duplicate template is a friendly 409) shows the server's
+      // message inline rather than as a toast, right above the buttons.
+      setConflictError(extractErrorMessage(error, "Could not create the pattern."));
     },
   });
 
   const handleToggleChip = (index: number) => {
     setConflictError(null);
+    setBlockedReason(null);
     setChips((current) => toggleChip(current, index));
   };
 
@@ -158,23 +162,46 @@ export function PatternBuilderDialog({
     setAdvanced(false);
   };
 
+  const showPasteBox = !advanced && chips.length === 0 && Boolean(maskLine);
+
   const handleSave = () => {
-    if (!canSave) return;
+    if (createMutation.isPending) return;
+    if (!canSave) {
+      // Create stays enabled; pressing it says what is missing.
+      setBlockedReason(
+        showPasteBox
+          ? "Paste a log line and turn it into a pattern first."
+          : template.trim() === ""
+            ? "Enter a template first."
+            : "Keep at least one fixed word: a pattern of only wildcards matches every line.",
+      );
+      return;
+    }
+    setBlockedReason(null);
     setConflictError(null);
     createMutation.mutate({ streamId, template: template.trim() });
   };
 
-  const showPasteBox = !advanced && chips.length === 0 && Boolean(maskLine);
+  /** Enter submits a single-line entry; Shift+Enter still adds a new line. */
+  const submitOnEnter =
+    (action: () => void) => (event: React.KeyboardEvent<HTMLTextAreaElement>) => {
+      if (event.key === "Enter" && !event.shiftKey) {
+        event.preventDefault();
+        action();
+      }
+    };
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent size="lg">
+      {/* Top-anchored: the chips, the live preview and inline errors change
+          the height while the dialog is open. */}
+      <DialogContent size="lg" anchor="top">
         <DialogHeader>
           <DialogTitle>New pattern</DialogTitle>
           <DialogDescription>
-            Click the parts of the line that vary between log lines - each one
-            becomes a wildcard that matches any value. Saving classifies new
-            lines from now on; existing lines are not reclassified.
+            Click the parts of the line that vary between log lines: each one
+            becomes a wildcard that matches any value. A new pattern classifies
+            new lines from now on; existing lines are not reclassified.
           </DialogDescription>
         </DialogHeader>
 
@@ -188,7 +215,9 @@ export function PatternBuilderDialog({
                 onChange={(e) => {
                   setRawTemplate(e.target.value);
                   setConflictError(null);
+                  setBlockedReason(null);
                 }}
+                onKeyDown={submitOnEnter(handleSave)}
                 rows={3}
                 placeholder="user <*> logged in from <*>"
                 className="font-mono text-xs"
@@ -209,7 +238,9 @@ export function PatternBuilderDialog({
                 onChange={(e) => {
                   setPasteInput(e.target.value);
                   if (pasteError) setPasteError(null);
+                  setBlockedReason(null);
                 }}
+                onKeyDown={submitOnEnter(() => void handlePaste())}
                 rows={2}
                 maxLength={MAX_PASTE_CHARS}
                 placeholder="user 42 logged in from 10.0.0.1"
@@ -222,7 +253,7 @@ export function PatternBuilderDialog({
                   type="button"
                   size="sm"
                   onClick={() => void handlePaste()}
-                  disabled={pasting || pasteInput.trim().length === 0}
+                  disabled={pasting}
                 >
                   <Wand2 className="size-4" />
                   {pasting ? "Reading line..." : "Turn into a pattern"}
@@ -245,7 +276,7 @@ export function PatternBuilderDialog({
             />
           )}
 
-          {conflictError && <FormError>{conflictError}</FormError>}
+          <FormError>{blockedReason ?? conflictError}</FormError>
         </div>
 
         <DialogFooter className="sm:justify-between">
@@ -260,7 +291,7 @@ export function PatternBuilderDialog({
           <div className="flex gap-2">
             <Button
               type="button"
-              variant="secondary"
+              variant="ghost"
               onClick={() => onOpenChange(false)}
               disabled={createMutation.isPending}
             >
@@ -269,9 +300,9 @@ export function PatternBuilderDialog({
             <Button
               type="button"
               onClick={handleSave}
-              disabled={!canSave || createMutation.isPending}
+              disabled={createMutation.isPending}
             >
-              {createMutation.isPending ? "Saving..." : "Save pattern"}
+              {createMutation.isPending ? "Creating..." : "Create pattern"}
             </Button>
           </div>
         </DialogFooter>

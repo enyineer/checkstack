@@ -347,6 +347,17 @@ export const authPlugin = createFrontendPlugin({
         sectionLayout: "tabs",
         load: async () => ({ default: AccessSettingsPage }),
         sectionLoads: { teams: async () => ({ default: AccessSettingsPage }) },
+        // The full-page role editor (create, duplicate, edit).
+        subRouteLoads: {
+          "/role/new": () =>
+            import("./components/RoleEditorPage").then((m) => ({
+              default: m.RoleEditorPage,
+            })),
+          "/role/:roleId": () =>
+            import("./components/RoleEditorPage").then((m) => ({
+              default: m.RoleEditorPage,
+            })),
+        },
       },
       {
         descriptor: signInSettingsPage,

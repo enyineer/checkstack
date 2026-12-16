@@ -70,8 +70,8 @@ async function createServiceAccount(page: Page, name: string): Promise<void> {
   await expect(
     dialog.getByRole("heading", { name: "New application" }),
   ).toBeVisible();
-  await dialog.getByPlaceholder("My application").fill(name);
-  await dialog.getByRole("button", { name: "Create", exact: true }).click();
+  await dialog.getByLabel("Name").fill(name);
+  await dialog.getByRole("button", { name: "Create application", exact: true }).click();
   // The one-time secret is shown in a follow-up dialog; dismiss it.
   await page.getByRole("button", { name: "Done" }).click();
   // The name appears in several cells/aria-labels of the row; assert the first.

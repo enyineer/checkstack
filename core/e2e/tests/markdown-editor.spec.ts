@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 import { test, expect } from "@checkstack/test-utils-frontend/playwright";
 import { pickResource } from "./support/pickers";
+import { createSystemViaEditor } from "./support/catalog";
 
 /**
  * Authenticated E2E for the markdown authoring surface: the Write/Preview
@@ -60,16 +61,8 @@ test.describe("markdown editor", () => {
       page.getByRole("heading", { name: "Systems", exact: true }),
     ).toBeVisible({ timeout: NAV });
 
-    // The page header's "Add system" is the one create entry point.
-    await page.getByRole("link", { name: "Add system", exact: true }).click();
-
-    const dialog = page.getByRole("dialog");
-    await expect(
-      dialog.getByRole("heading", { name: "Add system" }),
-    ).toBeVisible();
-    await dialog.getByLabel("Name").fill(SYSTEM_NAME);
-    await dialog.getByRole("button", { name: "Add system" }).click();
-    await expect(dialog).toBeHidden({ timeout: NAV });
+    // The page header's "Add system" opens the full-page "New system" editor.
+    await createSystemViaEditor({ page, name: SYSTEM_NAME });
 
     // Resolve the system's id from the browse view.
     await page.goto("/systems", { waitUntil: "commit" });
@@ -92,12 +85,11 @@ test.describe("markdown editor", () => {
   test("the description field offers a Preview tab that renders markdown", async ({
     page,
   }) => {
-    await page.goto("/maintenance", { timeout: NAV });
-
-    await page.getByRole("button", { name: "Schedule maintenance" }).click();
-    const dialog = page.getByRole("dialog");
+    // The full-page maintenance editor (it replaced the dialog).
+    await page.goto("/maintenance/new", { timeout: NAV });
+    const dialog = page.locator("#main-content");
     await expect(
-      dialog.getByRole("heading", { name: "Schedule maintenance" }),
+      dialog.getByRole("heading", { name: "Schedule maintenance", level: 1 }),
     ).toBeVisible({ timeout: NAV });
 
     await dialog.getByLabel("Title").fill(MAINTENANCE_TITLE);
@@ -105,7 +97,7 @@ test.describe("markdown editor", () => {
     await pickResource({
       page,
       scope: dialog,
-      label: "Affected systems",
+      label: "Systems",
       name: SYSTEM_NAME,
     });
 
@@ -139,25 +131,24 @@ test.describe("markdown editor", () => {
     await dialog
       .getByRole("button", { name: "Schedule maintenance", exact: true })
       .click();
-    await expect(dialog).toBeHidden({ timeout: NAV });
+    // The new window opens on its own page.
+    await expect(page).toHaveURL(/\/maintenance\/(?!new)[^/?]+(\?|$)/, {
+      timeout: NAV,
+    });
   });
 
   test("an empty editor says there is nothing to preview", async ({ page }) => {
-    await page.goto("/incidents", { timeout: NAV });
-    await page
-      .getByRole("button", { name: "Report incident", exact: true })
-      .click();
-
-    const dialog = page.getByRole("dialog");
+    // The full-page create editor (it replaced the dialog).
+    await page.goto("/incidents/new", { timeout: NAV });
+    const editor = page.getByRole("main");
     await expect(
-      dialog.getByRole("heading", { name: "Report incident" }),
+      page.getByRole("heading", { name: "Report incident", level: 1 }),
     ).toBeVisible({ timeout: NAV });
 
-    // Retry the switch: clicking a tab while the dialog is still running its
-    // open animation can land before the handler is live, so a single click is
-    // flaky here (it passed one run and failed the next). Retrying proves the
-    // behaviour without pinning the test to animation timing.
-    const previewTab = dialog
+    // Retry the switch: a click right after navigation can land before the
+    // handler is live. Retrying proves the behaviour without pinning the test
+    // to timing.
+    const previewTab = editor
       .getByRole("tablist", { name: "Editor mode" })
       .getByRole("tab", { name: "preview" });
     await expect(async () => {
@@ -168,16 +159,7 @@ test.describe("markdown editor", () => {
       });
     }).toPass({ timeout: NAV });
 
-    await expect(dialog.getByText("Nothing to preview.")).toBeVisible();
-
-    await dialog.getByRole("button", { name: "Cancel" }).click();
-    const discard = page.getByRole("dialog", { name: "Discard changes?" });
-    if (await discard.isVisible().catch(() => false)) {
-      await discard.getByRole("button", { name: "Discard" }).click();
-    }
-    await expect(
-      page.getByRole("dialog", { name: "Report incident" }),
-    ).toBeHidden();
+    await expect(editor.getByText("Nothing to preview.")).toBeVisible();
   });
 
   test("the DESCRIPTION field offers mentions too, not just update messages", async ({
@@ -192,25 +174,22 @@ test.describe("markdown editor", () => {
     // handled it (the description is one of the documents fed to
     // `useMentionResolution`), so a reference WOULD have resolved on the detail
     // page - there was simply no way to author one.
-    await page.goto("/incidents", { timeout: NAV });
-    await page
-      .getByRole("button", { name: "Report incident", exact: true })
-      .click();
-
-    const dialog = page.getByRole("dialog");
+    // The full-page create editor (it replaced the dialog).
+    await page.goto("/incidents/new", { timeout: NAV });
+    const editor = page.getByRole("main");
     await expect(
-      dialog.getByRole("heading", { name: "Report incident" }),
+      page.getByRole("heading", { name: "Report incident", level: 1 }),
     ).toBeVisible({ timeout: NAV });
 
-    const description = dialog.getByLabel("Description");
+    const description = editor.getByLabel("Description");
     await description.fill("Follow-up to ");
     await description.press("#");
     // Human-paced: the trigger state is synced from key events, so
     // machine-speed input can leave it behind and insert over a stale range.
     await description.pressSequentially(MAINTENANCE_QUERY, { delay: 25 });
 
-    // The picker is a portal, so it is NOT inside the dialog's subtree in the
-    // accessibility tree sense - query it from the page, not from `dialog`.
+    // The picker is a portal, so it is NOT inside the editor's subtree in the
+    // accessibility tree sense - query it from the page, not from `editor`.
     const suggestions = page.getByRole("listbox", {
       name: "Mention suggestions",
     });
@@ -228,39 +207,29 @@ test.describe("markdown editor", () => {
       ),
     );
 
-    // Leave the DB as we found it - this spec's chain creates its incident in
-    // the next test, and a stray extra one would confuse its row lookup.
-    await dialog.getByRole("button", { name: "Cancel" }).click();
-    const discard = page.getByRole("dialog", { name: "Discard changes?" });
-    if (await discard.isVisible().catch(() => false)) {
-      await discard.getByRole("button", { name: "Discard" }).click();
-    }
-    await expect(
-      page.getByRole("dialog", { name: "Report incident" }),
-    ).toBeHidden();
+    // Nothing is saved: this spec's chain creates its incident in the next
+    // test, and a stray extra one would confuse its row lookup.
   });
 
   test("creates an incident to author updates against", async ({ page }) => {
-    await page.goto("/incidents", { timeout: NAV });
-    await page
-      .getByRole("button", { name: "Report incident", exact: true })
-      .click();
-
-    const dialog = page.getByRole("dialog");
+    // The full-page create editor (it replaced the dialog).
+    await page.goto("/incidents/new", { timeout: NAV });
+    const editor = page.getByRole("main");
     await expect(
-      dialog.getByRole("heading", { name: "Report incident" }),
+      page.getByRole("heading", { name: "Report incident", level: 1 }),
     ).toBeVisible({ timeout: NAV });
 
-    await dialog.getByLabel("Title").fill(INCIDENT_TITLE);
+    await editor.getByLabel("Title").fill(INCIDENT_TITLE);
     // Search the affected-systems picker for the seeded system.
     await pickResource({
       page,
-      scope: dialog,
+      scope: editor,
       label: "Affected systems",
       name: SYSTEM_NAME,
     });
-    await dialog.getByRole("button", { name: "Report incident", exact: true }).click();
-    await expect(dialog).toBeHidden({ timeout: NAV });
+    await editor.getByRole("button", { name: "Report incident", exact: true }).click();
+    // A new incident opens on its own page.
+    await expect(page).toHaveURL(/\/incidents\/(?!new)[^/?]+(\?|$)/, { timeout: NAV });
 
     await expect(page.getByText(INCIDENT_TITLE).first()).toBeVisible({
       timeout: NAV,

@@ -3,8 +3,8 @@
   "hasExportsMap": true,
   "entryPoints": {
     ".": {
-      "CreateStreamForm": "function",
-      "CreateStreamFormProps": "interface",
+      "CreateStreamDialog": "function",
+      "CreateStreamDialogProps": "interface",
       "CreateStreamInput": "interface",
       "CreateTelemetrySource": "type",
       "SampleRateInput": "function",

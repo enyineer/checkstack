@@ -67,17 +67,54 @@ describe("CreateUserDialog", () => {
     renderDialog(async (data) => {
       submitted.push(data);
     });
-    typeInto(screen().getByLabelText("Name"), "Ana");
-    typeInto(screen().getByLabelText("Email"), "ana@example.com");
+    typeInto(screen().getByLabelText(/^Name/), "Ana");
+    typeInto(screen().getByLabelText(/^Email/), "ana@example.com");
     // Built at runtime so no credential-shaped literal sits in the source:
     // a random value that satisfies passwordSchema (upper, lower, digit, 8+).
     const testPassword = `Aa1-${crypto.randomUUID()}`;
-    typeInto(screen().getByLabelText("Password"), testPassword);
+    typeInto(screen().getByLabelText(/^Password/), testPassword);
     await waitFor(() =>
       expectEnabled(screen().getByRole("button", { name: "Add user" })),
     );
     fireEvent.submit(document.body.querySelector("form") as HTMLFormElement);
     await waitFor(() => expect(submitted).toHaveLength(1));
     expect(submitted[0]).toMatchObject({ roleIds: ["viewer"] });
+  });
+
+  it("keeps Add user enabled and shows what is missing inline on submit", async () => {
+    const submitted: unknown[] = [];
+    renderDialog(async (data) => {
+      submitted.push(data);
+    });
+    expectEnabled(screen().getByRole("button", { name: "Add user" }));
+    fireEvent.submit(document.body.querySelector("form") as HTMLFormElement);
+    await waitFor(() => expectPresent(screen().getByText("Enter a name.")));
+    expectPresent(screen().getByText("Enter an email address."));
+    expectPresent(screen().getByText("Enter a password."));
+    expect(submitted).toHaveLength(0);
+  });
+
+  it("shows a server failure inline and stays open", async () => {
+    let closed = false;
+    render(
+      <CreateUserDialog
+        open
+        onOpenChange={(next) => {
+          if (!next) closed = true;
+        }}
+        assignableRoles={roles}
+        onSubmit={async () => {
+          throw new Error("A user with this email already exists");
+        }}
+      />,
+    );
+    typeInto(screen().getByLabelText(/^Name/), "Ana");
+    typeInto(screen().getByLabelText(/^Email/), "ana@example.com");
+    typeInto(screen().getByLabelText(/^Password/), `Aa1-${crypto.randomUUID()}`);
+    fireEvent.submit(document.body.querySelector("form") as HTMLFormElement);
+    await waitFor(() =>
+      expectPresent(screen().getByText("A user with this email already exists")),
+    );
+    expect(closed).toBe(false);
   });
 });

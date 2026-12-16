@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { useNavigate } from "react-router";
 import { STATUS_WORD } from "@checkstack/common";
 import {
   accessApiRef,
@@ -40,15 +41,14 @@ import { indexSourceTypes } from "../lib/sources-section.logic";
 import { isPushType, isWebhookType } from "../lib/source-form.logic";
 import { deriveSourceHealth } from "../lib/source-health.logic";
 import { SourceBindingsSummary } from "../components/SourceBindingsSummary";
-import { AddSourceDialog } from "../components/AddSourceDialog";
-import { EditSourceDialog } from "../components/EditSourceDialog";
+import { sourceCreateHref, sourceEditHref } from "../lib/source-editor.logic";
 import { RotateSecretDialog } from "../components/RotateSecretDialog";
 
 /**
  * Global Sources page: every telemetry source instance the caller may read,
- * across all streams and signals, in one table. "Add source" opens the full
- * catalog with no preset binding, so the multi-signal binding editor drives
- * routing. Per-row management (enable, edit, rotate, delete) is gated on the
+ * across all streams and signals, in one table. "Add source" opens the source
+ * editor page with no preset binding, so the multi-signal binding editor drives
+ * routing; a row's edit action opens that source in the editor. Per-row management (enable, edit, rotate, delete) is gated on the
  * caller's manage grant for that instance.
  *
  * Read filtering, per-row manage verdicts and query invalidation all mirror the
@@ -58,11 +58,7 @@ export function SourcesPage() {
   const client = usePluginClient(TelemetryApi);
   const accessApi = useApi(accessApiRef);
 
-  const [addOpen, setAddOpen] = useState(false);
-  const [editState, setEditState] = useState<{
-    source: TelemetrySource;
-    descriptor: SourceTypeDescriptor;
-  } | null>(null);
+  const navigate = useNavigate();
   const [rotateState, setRotateState] = useState<{
     source: TelemetrySource;
     descriptor: SourceTypeDescriptor;
@@ -112,7 +108,7 @@ export function SourcesPage() {
   };
 
   const createButton = canCreate ? (
-    <Button onClick={() => setAddOpen(true)}>
+    <Button onClick={() => void navigate(sourceCreateHref())}>
       <Plus className="h-4 w-4" />
       Add source
     </Button>
@@ -242,7 +238,7 @@ export function SourcesPage() {
               variant="ghost"
               size="sm"
               aria-label="Edit source"
-              onClick={() => setEditState({ source: s, descriptor })}
+              onClick={() => void navigate(sourceEditHref({ sourceId: s.id }))}
             >
               <Pencil className="size-4" />
             </Button>
@@ -325,21 +321,6 @@ export function SourcesPage() {
         />
         )}
       </QueryBoundary>
-
-      <AddSourceDialog
-        sourceTypes={sourceTypes}
-        open={addOpen}
-        onOpenChange={setAddOpen}
-      />
-
-      {editState && (
-        <EditSourceDialog
-          descriptor={editState.descriptor}
-          source={editState.source}
-          open={editState !== null}
-          onOpenChange={(open) => !open && setEditState(null)}
-        />
-      )}
 
       {rotateState && (
         <RotateSecretDialog

@@ -1,5 +1,5 @@
-import React, { useState } from "react";
-import { Link } from "react-router";
+import React from "react";
+import { Link, useNavigate } from "react-router";
 import { Copy, Edit, Lock, Plus, Trash2 } from "lucide-react";
 import {
   Badge,
@@ -29,15 +29,12 @@ import {
   type CapabilityCatalog,
   type RoleDto,
 } from "@checkstack/auth-common";
-import type { AccessRuleEntry } from "../api";
-import { useAccessRules } from "../hooks/useAccessRules";
 import { useCapabilityCatalog } from "../hooks/useCapabilityCatalog";
-import { RoleDialog, type RoleDialogMode } from "./RoleDialog";
+import { duplicateRolePath } from "./role-editor-routes";
 import { plural } from "../lib/capability-registry";
 
 export interface RolesTabProps {
   roles: RoleDto[];
-  accessRulesList: AccessRuleEntry[];
   userRoleIds: string[];
   canReadRoles: boolean;
 }
@@ -50,13 +47,11 @@ export interface RolesTabProps {
  */
 export const RolesTab: React.FC<RolesTabProps> = ({
   roles,
-  accessRulesList,
   userRoleIds,
   canReadRoles,
 }) => {
   const authClient = usePluginClient(AuthApi);
   const accessApi = useApi(accessApiRef);
-  const { accessRules, loading: rulesLoading } = useAccessRules();
   const catalogRead = useCapabilityCatalog({ enabled: canReadRoles });
   // Without the catalog the role editors stay disabled; a failure is shown
   // above the roles.
@@ -81,18 +76,18 @@ export const RolesTab: React.FC<RolesTabProps> = ({
     });
     if (confirmed) deleteRole.mutate({ id });
   };
-  const [dialog, setDialog] = useState<{
-    open: boolean;
-    role?: RoleDto;
-    mode: RoleDialogMode;
-  }>({ open: false, mode: "create" });
+  const navigate = useNavigate();
 
   const presets = roles.filter((role) => role.kind === "preset");
   const customRoles = roles.filter((role) => role.kind === "custom");
   const anonymous = roles.find((role) => role.kind === "anonymous");
 
-  const open = (mode: RoleDialogMode, role?: RoleDto) =>
-    setDialog({ open: true, mode, role });
+  // The role editor is a page of its own (create, duplicate, edit).
+  const openCreate = () => void navigate(resolveRoute(authRoutes.routes.roleCreate));
+  const openDuplicate = (role: RoleDto) =>
+    void navigate(duplicateRolePath({ roleId: role.id }));
+  const openEdit = (role: RoleDto) =>
+    void navigate(resolveRoute(authRoutes.routes.roleEdit, { roleId: role.id }));
 
   const columns: DataTableColumn<RoleDto>[] = [
     {
@@ -154,13 +149,13 @@ export const RolesTab: React.FC<RolesTabProps> = ({
             icon={Edit}
             label={`Edit ${role.name}`}
             disabled={!canUpdate.allowed || catalog === undefined}
-            onClick={() => open("edit", role)}
+            onClick={() => openEdit(role)}
           />
           <RowAction
             icon={Copy}
             label={`Duplicate ${role.name}`}
             disabled={!canCreate.allowed || catalog === undefined}
-            onClick={() => open("clone", role)}
+            onClick={() => openDuplicate(role)}
           />
           <RowAction
             icon={Trash2}
@@ -238,7 +233,7 @@ export const RolesTab: React.FC<RolesTabProps> = ({
                     variant="secondary"
                     size="sm"
                     disabled={!canCreate.allowed || catalog === undefined}
-                    onClick={() => open("clone", role)}
+                    onClick={() => openDuplicate(role)}
                   >
                     <Copy className="mr-2 h-3.5 w-3.5" />
                     Duplicate as custom
@@ -259,7 +254,7 @@ export const RolesTab: React.FC<RolesTabProps> = ({
               <Button
                 size="sm"
                 disabled={catalog === undefined}
-                onClick={() => open("create")}
+                onClick={openCreate}
               >
                 <Plus className="mr-2 h-4 w-4" />
                 New role
@@ -308,7 +303,7 @@ export const RolesTab: React.FC<RolesTabProps> = ({
                       icon={Edit}
                       label={`Edit ${role.name}`}
                       disabled={!canUpdate.allowed || catalog === undefined}
-                      onClick={() => open("edit", role)}
+                      onClick={() => openEdit(role)}
                     />
                     <RowAction
                       icon={Trash2}
@@ -359,22 +354,6 @@ export const RolesTab: React.FC<RolesTabProps> = ({
         </Card>
       )}
 
-      {catalog && (
-        <RoleDialog
-          open={dialog.open}
-          onOpenChange={(next) => setDialog((d) => ({ ...d, open: next }))}
-          role={dialog.role}
-          mode={dialog.mode}
-          catalog={catalog}
-          accessRulesList={accessRulesList}
-          heldRules={rulesLoading ? undefined : accessRules}
-          isUserRole={
-            dialog.mode === "edit" && dialog.role
-              ? userRoleIds.includes(dialog.role.id)
-              : false
-          }
-        />
-      )}
     </div>
   );
 };

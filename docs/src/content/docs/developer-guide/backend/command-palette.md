@@ -186,7 +186,7 @@ Users with the `"*"` (wildcard) access see all commands regardless of requiremen
 
 ## URL Action Parameters
 
-To support deep-linking from commands (e.g., "Create incident" → opens create dialog), handle URL parameters in your frontend:
+When the create flow is a full-page editor with its own route (the incident plugin's `/incidents/new`), point the command at that route and skip the query parameter. To deep-link into a create dialog instead, handle a URL parameter in your frontend:
 
 ```tsx
 import { useSearchParams } from "react-router";
@@ -240,7 +240,8 @@ export default createBackendPlugin({
               subtitle: "Report a new incident affecting systems",
               iconName: "AlertCircle",
               shortcuts: ["meta+shift+i", "ctrl+shift+i"],
-              route: resolveRoute(incidentRoutes.routes.overview) + "?action=create",
+              // The full-page "Report incident" editor.
+              route: resolveRoute(incidentRoutes.routes.create),
               requiredAccessRules: [access.incidentManage],
             },
           ],

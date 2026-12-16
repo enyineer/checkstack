@@ -1,4 +1,6 @@
 import React, { useState } from "react";
+import { useNavigate } from "react-router";
+import { resolveRoute } from "@checkstack/common";
 import {
   accessApiRef,
   readyData,
@@ -9,6 +11,7 @@ import {
 import {
   AnnouncementApi,
   announcementAccess,
+  announcementRoutes,
   announcementSeverityToKind,
   pluginMetadata as announcementPluginMetadata,
   type Announcement,
@@ -43,23 +46,8 @@ import {
   type DataTableColumn,
   RowActions,
   RowAction,
-  Select,
-  SelectTrigger,
-  SelectValue,
-  SelectContent,
-  SelectItem,
   useDataTableFilters,
   useConfirm,
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-  DialogFooter,
-  Input,
-  Label,
-  MarkdownEditor,
-  useSeedFormOnOpen,
   QueryBoundary,
 } from "@checkstack/ui";
 import {
@@ -76,274 +64,8 @@ import {
   ArrowUp,
   ArrowDown,
 } from "lucide-react";
-import { formatDistanceToNow, format } from "date-fns";
+import { formatDistanceToNow } from "date-fns";
 import { announcementContract } from "@checkstack/announcement-common";
-
-// ---------------------------------------------------------------------------
-// Editor Dialog
-// ---------------------------------------------------------------------------
-
-interface AnnouncementEditorProps {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  announcement?: Announcement;
-  onSave: () => void;
-}
-
-const AnnouncementEditor: React.FC<AnnouncementEditorProps> = ({
-  open,
-  onOpenChange,
-  announcement,
-  onSave,
-}) => {
-  const announcementClient = usePluginClient(AnnouncementApi);
-  const isEdit = !!announcement;
-
-  const [title, setTitle] = useState(announcement?.title ?? "");
-  const [message, setMessage] = useState(announcement?.message ?? "");
-  const [severity, setSeverity] = useState<AnnouncementSeverity>(
-    announcement?.severity ?? "info",
-  );
-  const [visibility, setVisibility] = useState<AnnouncementVisibility>(
-    announcement?.visibility ?? "all",
-  );
-  const [displayMode, setDisplayMode] = useState<AnnouncementDisplayMode>(
-    announcement?.displayMode ?? "both",
-  );
-  const [active, setActive] = useState(announcement?.active ?? true);
-  const [startsAt, setStartsAt] = useState(
-    announcement?.startsAt
-      ? format(new Date(announcement.startsAt), "yyyy-MM-dd'T'HH:mm")
-      : "",
-  );
-  const [expiresAt, setExpiresAt] = useState(
-    announcement?.expiresAt
-      ? format(new Date(announcement.expiresAt), "yyyy-MM-dd'T'HH:mm")
-      : "",
-  );
-
-  // Reset form once each time the dialog transitions closed -> open, so a
-  // background refetch of `announcement` while the dialog stays open doesn't
-  // wipe in-progress edits.
-  useSeedFormOnOpen(open, () => {
-    setTitle(announcement?.title ?? "");
-    setMessage(announcement?.message ?? "");
-    setSeverity(announcement?.severity ?? "info");
-    setVisibility(announcement?.visibility ?? "all");
-    setDisplayMode(announcement?.displayMode ?? "both");
-    setActive(announcement?.active ?? true);
-    setStartsAt(
-      announcement?.startsAt
-        ? format(new Date(announcement.startsAt), "yyyy-MM-dd'T'HH:mm")
-        : "",
-    );
-    setExpiresAt(
-      announcement?.expiresAt
-        ? format(new Date(announcement.expiresAt), "yyyy-MM-dd'T'HH:mm")
-        : "",
-    );
-  });
-
-  const createMutation = announcementClient.createAnnouncement.useMutation({
-    toast: { ok: "Announcement created", fail: "Failed to create announcement" },
-    onSuccess: () => {
-      onOpenChange(false);
-      onSave();
-    },
-  });
-
-  const updateMutation = announcementClient.updateAnnouncement.useMutation({
-    toast: { ok: "Announcement updated", fail: "Failed to update announcement" },
-    onSuccess: () => {
-      onOpenChange(false);
-      onSave();
-    },
-  });
-
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-
-    const data = {
-      title,
-      message,
-      severity,
-      visibility,
-      displayMode,
-      active,
-      startsAt: startsAt ? new Date(startsAt) : undefined,
-      expiresAt: expiresAt ? new Date(expiresAt) : undefined,
-    };
-
-    if (isEdit && announcement) {
-      updateMutation.mutate({ id: announcement.id, ...data });
-    } else {
-      createMutation.mutate(data);
-    }
-  };
-
-  const isPending = createMutation.isPending || updateMutation.isPending;
-
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent size="lg">
-        <DialogHeader>
-          <DialogTitle>
-            {isEdit ? "Edit announcement" : "New announcement"}
-          </DialogTitle>
-          <DialogDescription>
-            {isEdit
-              ? "Update the announcement details below."
-              : "Create a new announcement to display in the portal."}
-          </DialogDescription>
-        </DialogHeader>
-
-        <form onSubmit={handleSubmit} className="space-y-4">
-          {/* Title */}
-          <div className="space-y-2">
-            <Label htmlFor="ann-title">Title</Label>
-            <Input
-              id="ann-title"
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              placeholder="Announcement title"
-              required
-            />
-          </div>
-
-          {/* Message (Markdown) */}
-          <div className="space-y-2">
-            <Label htmlFor="ann-message">Message (Markdown)</Label>
-            <MarkdownEditor
-              id="ann-message"
-              value={message}
-              onChange={setMessage}
-              placeholder="Write your announcement message in Markdown..."
-              rows={6}
-            />
-          </div>
-
-          {/* Severity + Visibility + Display mode row */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div className="space-y-2">
-              <Label>Severity</Label>
-              <Select
-                value={severity}
-                onValueChange={(v) => setSeverity(v as AnnouncementSeverity)}
-              >
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="info">Info</SelectItem>
-                  <SelectItem value="warning">Warning</SelectItem>
-                  <SelectItem value="critical">Critical</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-
-            <div className="space-y-2">
-              <Label>Visibility</Label>
-              <Select
-                value={visibility}
-                onValueChange={(v) =>
-                  setVisibility(v as AnnouncementVisibility)
-                }
-              >
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">Everyone</SelectItem>
-                  <SelectItem value="authenticated">
-                    Authenticated only
-                  </SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-
-            <div className="space-y-2">
-              <Label>Display mode</Label>
-              <Select
-                value={displayMode}
-                onValueChange={(v) =>
-                  setDisplayMode(v as AnnouncementDisplayMode)
-                }
-              >
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="banner">Banner only</SelectItem>
-                  <SelectItem value="dashboard">Dashboard only</SelectItem>
-                  <SelectItem value="both">Both</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
-
-          {/* Active toggle + date scheduling */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div className="space-y-2">
-              <Label>Status</Label>
-              <Select
-                value={active ? "active" : "inactive"}
-                onValueChange={(v) => setActive(v === "active")}
-              >
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="active">Active</SelectItem>
-                  <SelectItem value="inactive">Inactive</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="ann-starts">Starts at (optional)</Label>
-              <Input
-                id="ann-starts"
-                type="datetime-local"
-                value={startsAt}
-                onChange={(e) => setStartsAt(e.target.value)}
-              />
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="ann-expires">Expires at (optional)</Label>
-              <Input
-                id="ann-expires"
-                type="datetime-local"
-                value={expiresAt}
-                onChange={(e) => setExpiresAt(e.target.value)}
-              />
-            </div>
-          </div>
-
-          <DialogFooter>
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={() => onOpenChange(false)}
-            >
-              Cancel
-            </Button>
-            {/* The message is a MarkdownEditor, which is not a native form
-                control and so cannot carry `required`. Gate submission here
-                instead, or a blank announcement would save silently. */}
-            <Button type="submit" disabled={isPending || !message.trim()}>
-              {isPending
-                ? "Saving..."
-                : isEdit
-                  ? "Update"
-                  : "Create"}
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
-  );
-};
 
 // ---------------------------------------------------------------------------
 // Status / severity badges
@@ -498,11 +220,8 @@ const AnnouncementManageContent: React.FC = () => {
     announcementAccess.manage,
   );
 
-  const [editorOpen, setEditorOpen] = useState(false);
-  const [editingAnnouncement, setEditingAnnouncement] = useState<
-    Announcement | undefined
-  >();
   const confirm = useConfirm();
+  const navigate = useNavigate();
 
   const announcementsQuery = announcementClient.listAllAnnouncements.useGatedQuery();
   const { refetch } = announcementsQuery;
@@ -561,15 +280,14 @@ const AnnouncementManageContent: React.FC = () => {
   // Same rule as the catalog's Groups tab.
   const reorderDisabled = reorderMutation.isPending || filters.active;
 
-  const handleCreate = () => {
-    setEditingAnnouncement(undefined);
-    setEditorOpen(true);
-  };
+  // Create and edit open the full-page editor.
+  const handleCreate = () =>
+    void navigate(resolveRoute(announcementRoutes.routes.create));
 
-  const handleEdit = (a: Announcement) => {
-    setEditingAnnouncement(a);
-    setEditorOpen(true);
-  };
+  const handleEdit = (a: Announcement) =>
+    void navigate(
+      resolveRoute(announcementRoutes.routes.edit, { announcementId: a.id }),
+    );
 
   const handleDelete = async (id: string) => {
     const confirmed = await confirm({
@@ -580,10 +298,6 @@ const AnnouncementManageContent: React.FC = () => {
       variant: "danger",
     });
     if (confirmed) deleteMutation.mutate({ id });
-  };
-
-  const handleSave = () => {
-    void refetch();
   };
 
   // Announcement order is operator-controlled (the up/down arrows), and that
@@ -840,13 +554,6 @@ const AnnouncementManageContent: React.FC = () => {
           />)}
         </QueryBoundary>
       </SettingsSection>
-
-      <AnnouncementEditor
-        open={editorOpen}
-        onOpenChange={setEditorOpen}
-        announcement={editingAnnouncement}
-        onSave={handleSave}
-      />
     </SettingsPageLayout>
   );
 };

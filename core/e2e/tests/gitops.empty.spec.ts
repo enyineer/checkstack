@@ -59,6 +59,34 @@ test.describe("GitOps & kind registry", () => {
     ).toBeVisible();
   });
 
+  test("Add Git provider opens the full-page provider editor", async ({
+    page,
+  }) => {
+    await page.goto("/settings/gitops");
+    await page
+      .getByRole("button", { name: "Add Git provider" })
+      .click({ timeout: 15_000 });
+
+    // The editor is its own page, not a dialog.
+    await expect(page).toHaveURL(/\/settings\/gitops\/provider\/new$/);
+    await expect(
+      page.getByRole("heading", { name: "Add provider" }),
+    ).toBeVisible();
+    await expect(page.getByRole("radio", { name: /GitHub/ })).toBeVisible();
+    // The type's form sections each get a card.
+    for (const section of ["Provider type", "Repository", "Access", "Sync"]) {
+      await expect(page.getByRole("heading", { name: section })).toBeVisible();
+    }
+    // A blank target blocks the save: Save jumps to it instead of saving.
+    await expect(page.getByText("Fix before saving:")).toBeVisible();
+    await page.getByRole("button", { name: "Add provider", exact: true }).click();
+    await expect(page.locator("#gp-field-target")).toBeFocused();
+
+    // Cancel (nothing typed) returns to the providers list without asking.
+    await page.getByRole("button", { name: "Cancel" }).click();
+    await expect(page).toHaveURL(/\/settings\/gitops\/providers$/);
+  });
+
   test("providers page exposes Providers and Sync status tabs; secrets moved to Settings > Secrets", async ({
     page,
   }) => {

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useLocation, useNavigate } from "react-router";
 import { usePluginClient, useApi, accessApiRef } from "@checkstack/frontend-api";
 import {
   Badge,
@@ -25,7 +26,7 @@ import {
   derivePushLiveness,
   deriveSourceHealth,
 } from "../lib/source-health.logic";
-import { EditSourceDialog } from "./EditSourceDialog";
+import { sourceEditHref } from "../lib/source-editor.logic";
 import { RotateSecretDialog } from "./RotateSecretDialog";
 import { TestConnectionButton } from "./TestConnectionButton";
 
@@ -66,10 +67,8 @@ export function SourceInstanceList({
     TelemetryApi.contract.rotateWebhookSecret,
   );
 
-  const [editState, setEditState] = useState<{
-    source: TelemetrySource;
-    descriptor: SourceTypeDescriptor;
-  } | null>(null);
+  const navigate = useNavigate();
+  const location = useLocation();
   const [rotateState, setRotateState] = useState<{
     source: TelemetrySource;
     descriptor: SourceTypeDescriptor;
@@ -212,7 +211,14 @@ export function SourceInstanceList({
                     variant="ghost"
                     size="sm"
                     aria-label="Edit source"
-                    onClick={() => setEditState({ source, descriptor })}
+                    onClick={() =>
+                      void navigate(
+                        sourceEditHref({
+                          sourceId: source.id,
+                          returnTo: `${location.pathname}${location.search}`,
+                        }),
+                      )
+                    }
                   >
                     <Pencil className="size-4" />
                   </Button>
@@ -256,15 +262,6 @@ export function SourceInstanceList({
           </li>
         );
       })}
-
-      {editState && (
-        <EditSourceDialog
-          descriptor={editState.descriptor}
-          source={editState.source}
-          open={editState !== null}
-          onOpenChange={(open) => !open && setEditState(null)}
-        />
-      )}
 
       {rotateState && (
         <RotateSecretDialog

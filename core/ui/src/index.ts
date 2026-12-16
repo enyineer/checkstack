@@ -40,6 +40,7 @@ export * from "./components/Alert";
 export * from "./components/InstanceScopeBanner";
 export * from "./components/DynamicForm";
 export * from "./components/PageLayout";
+export * from "./components/EditorPage";
 export * from "./components/SettingsPageLayout";
 export * from "./components/SettingsForm";
 export * from "./components/PluginConfigForm";

@@ -1,0 +1,360 @@
+import { addDays, format, isSameDay } from "date-fns";
+import { formatDuration, countLabel } from "@checkstack/common";
+import type { EditorIssue } from "@checkstack/ui";
+
+/**
+ * Pure logic of the maintenance editor page (`MaintenanceEditorPage`).
+ *
+ * The page derives a per-field error map that drives both the inline
+ * {@link FormError} messages and the save bar's blockers: the form is valid iff
+ * the map is empty, so what the user sees inline and what Save reports can
+ * never disagree. The window helpers (defaults, duration, the friendly
+ * summary) live here too so they are unit-tested without rendering.
+ */
+
+/** The fields of the maintenance editor that can carry a validation error. */
+export type MaintenanceFormField = "title" | "systems" | "startAt" | "endAt";
+
+/** Per-field error messages, keyed by {@link MaintenanceFormField}. */
+export type MaintenanceFieldErrors = Partial<
+  Record<MaintenanceFormField, string>
+>;
+
+/** Inputs needed to validate the maintenance editor fields. */
+export interface MaintenanceFormValues {
+  title: string;
+  selectedSystemCount: number;
+  startAt: Date | undefined;
+  endAt: Date | undefined;
+}
+
+/**
+ * Derive the per-field error map for the maintenance editor:
+ * - `title`: a non-empty (trimmed) title is required;
+ * - `systems`: at least one affected system must be selected;
+ * - `startAt` / `endAt`: both timestamps must be present, and the end must be
+ *   strictly after the start (surfaced on the `endAt` field).
+ *
+ * Every failing field is reported independently so the user sees all problems
+ * at once rather than one-at-a-time. An empty map means the form is valid.
+ */
+export function deriveMaintenanceFieldErrors({
+  title,
+  selectedSystemCount,
+  startAt,
+  endAt,
+}: MaintenanceFormValues): MaintenanceFieldErrors {
+  const errors: MaintenanceFieldErrors = {};
+
+  if (!title.trim()) {
+    errors.title = "Title is required";
+  }
+  if (selectedSystemCount === 0) {
+    errors.systems = "At least one system must be selected";
+  }
+  if (!startAt) {
+    errors.startAt = "Start date is required";
+  }
+  if (!endAt) {
+    errors.endAt = "End date is required";
+  } else if (startAt && endAt <= startAt) {
+    errors.endAt = "End date must be after start date";
+  }
+
+  return errors;
+}
+
+/** Whether the derived error map represents a valid (submittable) form. */
+export function isMaintenanceFormValid(
+  errors: MaintenanceFieldErrors,
+): boolean {
+  return Object.keys(errors).length === 0;
+}
+
+/**
+ * Length of the window in milliseconds, for the editor's duration field.
+ * `undefined` while a date is missing or the end is not after the start (the
+ * end field already shows that error).
+ */
+export function windowDurationMs({
+  startAt,
+  endAt,
+}: {
+  startAt: Date | undefined;
+  endAt: Date | undefined;
+}): number | undefined {
+  if (!startAt || !endAt) return undefined;
+  const ms = endAt.getTime() - startAt.getTime();
+  return ms > 0 ? ms : undefined;
+}
+
+/** The end of a window that starts at `startAt` and lasts `durationMs`. */
+export function endAtForDuration({
+  startAt,
+  durationMs,
+}: {
+  startAt: Date | undefined;
+  durationMs: number | undefined;
+}): Date | undefined {
+  if (!startAt || durationMs === undefined || durationMs <= 0) return undefined;
+  return new Date(startAt.getTime() + durationMs);
+}
+
+/**
+ * The window after moving its start: the end moves along so the window keeps
+ * its length (rescheduling a 2-hour window keeps it 2 hours). Without a valid
+ * length the end stays where it is.
+ */
+export function moveWindowStart({
+  startAt,
+  endAt,
+  nextStart,
+}: {
+  startAt: Date | undefined;
+  endAt: Date | undefined;
+  nextStart: Date | undefined;
+}): { startAt: Date | undefined; endAt: Date | undefined } {
+  const durationMs = windowDurationMs({ startAt, endAt });
+  const movedEnd = endAtForDuration({ startAt: nextStart, durationMs });
+  return { startAt: nextStart, endAt: movedEnd ?? endAt };
+}
+
+// --- Page structure ------------------------------------------------------------
+
+/** The sections of the editor page, in page order. */
+export type MaintenanceSectionId =
+  | "what"
+  | "when"
+  | "systems"
+  | "notifications"
+  | "ownership";
+
+/** DOM ids of the fields a save blocker jumps to. */
+export const maintenanceFieldAnchors: Record<MaintenanceFormField, string> = {
+  title: "mt-title",
+  startAt: "mt-start",
+  endAt: "mt-end",
+  systems: "mt-systems",
+};
+
+const FIELD_SECTION: Record<MaintenanceFormField, MaintenanceSectionId> = {
+  title: "what",
+  startAt: "when",
+  endAt: "when",
+  systems: "systems",
+};
+
+/** Page order of the fields, so blockers are listed top to bottom. */
+const FIELD_ORDER: MaintenanceFormField[] = ["title", "startAt", "endAt", "systems"];
+
+/**
+ * The save bar's blockers: one per field error, in page order, each anchored on
+ * its field so "Fix before saving" jumps straight to it.
+ */
+export function maintenanceEditorIssues({
+  errors,
+}: {
+  errors: MaintenanceFieldErrors;
+}): EditorIssue<MaintenanceSectionId>[] {
+  return FIELD_ORDER.flatMap((field) => {
+    const message = errors[field];
+    return message
+      ? [
+          {
+            section: FIELD_SECTION[field],
+            anchor: maintenanceFieldAnchors[field],
+            message,
+          },
+        ]
+      : [];
+  });
+}
+
+// --- Draft -----------------------------------------------------------------------
+
+/** Everything the editor saves. */
+export interface MaintenanceDraft {
+  title: string;
+  description: string;
+  startAt: Date | undefined;
+  endAt: Date | undefined;
+  systemIds: string[];
+  suppressNotifications: boolean;
+  /** Owning team picked on create (never sent on update). */
+  ownerTeamId: string | null;
+}
+
+const QUARTER_HOUR_MS = 15 * 60 * 1000;
+const HOUR_MS = 60 * 60 * 1000;
+
+/**
+ * The window a new maintenance starts with: one hour long, starting at the
+ * first quarter hour at least an hour from now (10:07 -> 11:15 to 12:15), so
+ * the times read cleanly and leave room to announce it.
+ */
+export function defaultMaintenanceWindow({ now }: { now: Date }): {
+  startAt: Date;
+  endAt: Date;
+} {
+  const earliest = now.getTime() + HOUR_MS;
+  const start = Math.ceil(earliest / QUARTER_HOUR_MS) * QUARTER_HOUR_MS;
+  return { startAt: new Date(start), endAt: new Date(start + HOUR_MS) };
+}
+
+/** A new maintenance's draft, pre-scoped to `systemIds` (e.g. from a system page). */
+export function newMaintenanceDraft({
+  now,
+  systemIds = [],
+}: {
+  now: Date;
+  systemIds?: string[];
+}): MaintenanceDraft {
+  return {
+    title: "",
+    description: "",
+    ...defaultMaintenanceWindow({ now }),
+    systemIds: [...systemIds],
+    suppressNotifications: false,
+    ownerTeamId: null,
+  };
+}
+
+/** The draft of an existing maintenance, as saved. */
+export function draftFromMaintenance({
+  maintenance,
+}: {
+  maintenance: {
+    title: string;
+    description?: string | null;
+    startAt: string | Date;
+    endAt: string | Date;
+    systemIds: string[];
+    suppressNotifications: boolean;
+  };
+}): MaintenanceDraft {
+  return {
+    title: maintenance.title,
+    description: maintenance.description ?? "",
+    startAt: new Date(maintenance.startAt),
+    endAt: new Date(maintenance.endAt),
+    systemIds: [...maintenance.systemIds],
+    suppressNotifications: maintenance.suppressNotifications,
+    ownerTeamId: null,
+  };
+}
+
+const sameInstant = (a: Date | undefined, b: Date | undefined) =>
+  a?.getTime() === b?.getTime();
+
+const sameIds = (a: string[], b: string[]) => {
+  const left = a.toSorted();
+  const right = b.toSorted();
+  return left.length === right.length && left.every((id, i) => id === right[i]);
+};
+
+/** Whether the draft differs from what it started as (unsaved changes). */
+export function isMaintenanceDraftDirty({
+  draft,
+  baseline,
+}: {
+  draft: MaintenanceDraft;
+  baseline: MaintenanceDraft;
+}): boolean {
+  return (
+    draft.title !== baseline.title ||
+    draft.description !== baseline.description ||
+    !sameInstant(draft.startAt, baseline.startAt) ||
+    !sameInstant(draft.endAt, baseline.endAt) ||
+    !sameIds(draft.systemIds, baseline.systemIds) ||
+    draft.suppressNotifications !== baseline.suppressNotifications ||
+    draft.ownerTeamId !== baseline.ownerTeamId
+  );
+}
+
+// --- Window summary ------------------------------------------------------------
+
+/** "Today", "Tomorrow", "Yesterday" or "Mon, Mar 4" (with the year when not this year). */
+function dayLabel({ date, now }: { date: Date; now: Date }): string {
+  if (isSameDay(date, now)) return "Today";
+  if (isSameDay(date, addDays(now, 1))) return "Tomorrow";
+  if (isSameDay(date, addDays(now, -1))) return "Yesterday";
+  return format(
+    date,
+    date.getFullYear() === now.getFullYear() ? "EEE, MMM d" : "EEE, MMM d yyyy",
+  );
+}
+
+/**
+ * The window in words, e.g. "Today 04:21 to 05:21 (1 hour)" or
+ * "Today 22:00 to tomorrow 02:00 (4 hours)". `undefined` while a date is
+ * missing or the end is not after the start.
+ */
+export function describeMaintenanceWindow({
+  startAt,
+  endAt,
+  now,
+}: {
+  startAt: Date | undefined;
+  endAt: Date | undefined;
+  now: Date;
+}): string | undefined {
+  const durationMs = windowDurationMs({ startAt, endAt });
+  if (!startAt || !endAt || durationMs === undefined) return undefined;
+  const start = `${dayLabel({ date: startAt, now })} ${format(startAt, "HH:mm")}`;
+  const endDay = isSameDay(startAt, endAt)
+    ? ""
+    : `${dayLabel({ date: endAt, now }).replace(/^(Today|Tomorrow|Yesterday)/, (word) => word.toLowerCase())} `;
+  const length = formatDuration({ ms: durationMs, style: "words", smallest: "min" });
+  return `${start} to ${endDay}${format(endAt, "HH:mm")} (${length})`;
+}
+
+/** Where the window sits relative to now. */
+export type MaintenanceWindowTiming = "upcoming" | "running" | "ended";
+
+export function maintenanceWindowTiming({
+  startAt,
+  endAt,
+  now,
+}: {
+  startAt: Date | undefined;
+  endAt: Date | undefined;
+  now: Date;
+}): MaintenanceWindowTiming | undefined {
+  if (!startAt || !endAt || endAt <= startAt) return undefined;
+  if (endAt <= now) return "ended";
+  if (startAt <= now) return "running";
+  return "upcoming";
+}
+
+/**
+ * What Save will do, one line each, for the save bar: the first line names
+ * the window and how many systems it covers; the rest are the side effects.
+ */
+export function maintenanceSaveSummary({
+  mode,
+  draft,
+  now,
+}: {
+  mode: "create" | "edit";
+  draft: MaintenanceDraft;
+  now: Date;
+}): string[] {
+  const title = draft.title.trim() || "untitled maintenance";
+  const window = describeMaintenanceWindow({
+    startAt: draft.startAt,
+    endAt: draft.endAt,
+    now,
+  });
+  const count = draft.systemIds.length;
+  const systems = countLabel({ count, singular: "system" });
+  const verb = mode === "create" ? "Schedules" : "Saves";
+  return [
+    `${verb} "${title}"${window ? ` for ${window}` : ""} on ${systems}.`,
+    draft.suppressNotifications
+      ? "Health notifications for these systems are held back while it runs."
+      : "Health notifications are sent as usual while it runs.",
+    mode === "create"
+      ? "Followers are notified when you save."
+      : "Followers are not notified of an edit: post a status update to tell them.",
+  ];
+}

@@ -56,7 +56,7 @@ The old sidebar had the groups **Workspace**, **Reliability**, **Automation**, *
 /catalog/config, /systems/config                             ->  /systems?configure=1
 /catalog/config?tab=groups                                   ->  /systems/groups
 /catalog/config?tab=environments                             ->  /systems/environments
-/catalog/config?action=create                                ->  /systems?configure=1&action=create
+/catalog/config?action=create                                ->  /systems/new
 /catalog/system/<id>                                         ->  /systems/<id>
 /incident/system/<id>/incidents                              ->  /systems/<id>/incidents
 /maintenance/system/<id>/history, /systems/<id>/maintenance  ->  /systems/<id>/incidents?kind=maintenance

@@ -63,7 +63,7 @@ import {
   ExternalLink,
 } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
-import { IncidentEditor } from "../components/IncidentEditor";
+import { incidentCreateHref } from "./incidentEditor.logic";
 import {
   incidentSeverityRank,
   presentIncidentSeverity,
@@ -186,10 +186,6 @@ const IncidentsPageContent: React.FC = () => {
   const [showResolved, setShowResolved] = useState(false);
   const systemFilter = readSystemFilter({ searchParams });
 
-  const [editorOpen, setEditorOpen] = useState(false);
-  const [editingIncident, setEditingIncident] = useState<
-    IncidentWithSystems | undefined
-  >();
   const confirm = useConfirm();
 
   // Multi-select for the mass actions. Only ids the user can MANAGE ever
@@ -282,23 +278,17 @@ const IncidentsPageContent: React.FC = () => {
     setSelectedIds(allSelected ? new Set() : new Set(selectableIds));
   };
 
-  // Systems to pre-select when the create editor opens by deep link.
-  const [presetSystemIds, setPresetSystemIds] = useState<string[]>([]);
-  const editorPreset = useMemo(() => ({ systemIds: presetSystemIds }), [presetSystemIds]);
-
-  // ?action=create (command palette, a system's "Report incident"), optionally
-  // carrying ?system= (or the legacy ?systemId=) to pre-select that system.
+  // Legacy `?action=create` links (old bookmarks, `/incidents/config`),
+  // optionally carrying ?system= (or ?systemId=): forward to the full-page
+  // editor with that system pre-selected.
   useEffect(() => {
     if (searchParams.get("action") === "create" && canCreate) {
       const systemId = readSystemFilter({ searchParams });
-      setPresetSystemIds(systemId ? [systemId] : []);
-      setEditingIncident(undefined);
-      setEditorOpen(true);
-      const next = withoutSystemFilter({ searchParams });
-      next.delete("action");
-      setSearchParams(next, { replace: true });
+      void navigate(incidentCreateHref({ systemIds: systemId ? [systemId] : [] }), {
+        replace: true,
+      });
     }
-  }, [searchParams, canCreate, setSearchParams]);
+  }, [searchParams, canCreate, navigate]);
 
   const deleteMutation = incidentClient.deleteIncident.useMutation({
     toast: { ok: "Incident deleted", fail: "Failed to delete" },
@@ -387,15 +377,13 @@ const IncidentsPageContent: React.FC = () => {
     bulkResolveMutation.mutate({ ids: resolvableSelected });
   };
 
+  // A list narrowed to one system reports an incident for that system.
   const handleCreate = () => {
-    setPresetSystemIds(systemFilter ? [systemFilter] : []);
-    setEditingIncident(undefined);
-    setEditorOpen(true);
+    void navigate(incidentCreateHref({ systemIds: systemFilter ? [systemFilter] : [] }));
   };
 
   const handleEdit = (incident: IncidentWithSystems) => {
-    setEditingIncident(incident);
-    setEditorOpen(true);
+    void navigate(resolveRoute(incidentRoutes.routes.edit, { incidentId: incident.id }));
   };
 
   const getSystemNames = (systemIds: string[]): string => {
@@ -824,20 +812,6 @@ const IncidentsPageContent: React.FC = () => {
         )}
       </QueryBoundary>
 
-      <IncidentEditor
-        preset={editorPreset}
-        open={editorOpen}
-        onOpenChange={setEditorOpen}
-        incident={editingIncident}
-        onSave={() => setEditorOpen(false)}
-        // Follow-through (UX critic M16): updates are posted on the incident
-        // itself, so a new incident opens there.
-        onCreated={(created) =>
-          navigate(
-            resolveRoute(incidentRoutes.routes.detail, { incidentId: created.id }),
-          )
-        }
-      />
     </PageLayout>
   );
 };

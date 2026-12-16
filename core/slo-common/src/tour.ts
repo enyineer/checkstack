@@ -48,7 +48,7 @@ export const sloTourContribution = defineTourContribution({
         text: "Choose the system, the availability you promise and the rolling window to measure it over.",
         anchor: navAnchor(sloRoutes.routes.overview),
         route: sloRoutes.routes.overview,
-        action: { label: "Open SLOs", gate: sloContract.createObjective, href: resolveRoute(sloRoutes.routes.overview) },
+        action: { label: "New SLO", gate: sloContract.createObjective, href: resolveRoute(sloRoutes.routes.create) },
       },
 ],
     },

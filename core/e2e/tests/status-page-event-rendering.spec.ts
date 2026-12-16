@@ -1,6 +1,7 @@
 import { test, expect, type Page } from "@checkstack/test-utils-frontend/playwright";
 import { seedPublishedStatusPage } from "./support/status-page-seed";
 import { fillDateTime, pickResource } from "./support/pickers";
+import { createSystemViaEditor } from "./support/catalog";
 
 /**
  * Public status-page rendering of incident / maintenance event feeds, reported by
@@ -102,16 +103,7 @@ test.describe("status page - event feed rendering (#3/#4/#5/#6)", () => {
     await expect(
       page.getByRole("heading", { name: "Systems", exact: true }),
     ).toBeVisible({ timeout: NAV_TIMEOUT });
-    await page.getByRole("link", { name: "Add system", exact: true }).click();
-    const dialog = page.getByRole("dialog");
-    await expect(
-      dialog.getByRole("heading", { name: "Add system" }),
-    ).toBeVisible();
-    await dialog.getByLabel("Name").fill(SYSTEM_NAME);
-    await dialog.getByRole("button", { name: "Add system" }).click();
-    // Covers the create round-trip; the 15s global is not enough under
-    // parallel workers against the one shared backend.
-    await expect(dialog).toBeHidden({ timeout: NAV_TIMEOUT });
+    await createSystemViaEditor({ page, name: SYSTEM_NAME });
 
     await page.goto("/systems", { waitUntil: "commit" });
     // The Systems landing is a flat table (worst status first); wait for
@@ -336,13 +328,7 @@ test.describe("status page - event feed rendering (#3/#4/#5/#6)", () => {
     await expect(
       page.getByRole("heading", { name: "Systems", exact: true }),
     ).toBeVisible({ timeout: NAV_TIMEOUT });
-    await page.getByRole("link", { name: "Add system", exact: true }).click();
-    const systemDialog = page.getByRole("dialog");
-    await systemDialog.getByLabel("Name").fill(OFFPAGE_SYSTEM);
-    await systemDialog
-      .getByRole("button", { name: "Add system" })
-      .click();
-    await expect(systemDialog).toBeHidden({ timeout: NAV_TIMEOUT });
+    await createSystemViaEditor({ page, name: OFFPAGE_SYSTEM });
 
     await page.goto("/maintenance", { waitUntil: "commit" });
     await page.getByRole("button", { name: "Schedule maintenance" }).click();

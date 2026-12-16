@@ -4,7 +4,9 @@
   "entryPoints": {
     ".": {
       "CATALOG_CHANGED": "const",
+      "CATALOG_CLONE_FROM_PARAM": "const",
       "CATALOG_CONFIGURE_PARAM": "const",
+      "CATALOG_CREATED_PARAM": "const",
       "CatalogAccessAuth": "interface",
       "CatalogAccessCaller": "type",
       "CatalogApi": "const",
@@ -102,6 +104,10 @@
       "catalogCapabilities": "const",
       "catalogConfigureHref": "function",
       "catalogContract": "const",
+      "catalogCreateEnvironmentHref": "function",
+      "catalogCreateSystemHref": "function",
+      "catalogEditEnvironmentHref": "function",
+      "catalogEditSystemHref": "function",
       "catalogEnvironmentExists": "function",
       "catalogEnvironmentResource": "const",
       "catalogGroupResource": "const",

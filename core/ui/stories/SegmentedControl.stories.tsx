@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react";
 import { useState } from "react";
 import { SegmentedControl } from "../src/components/SegmentedControl";
+import { SettingsSection } from "../src/components/SettingsPageLayout";
 
 const meta: Meta<typeof SegmentedControl> = {
   title: "Components/Inputs/SegmentedControl",
@@ -81,4 +82,45 @@ export const WithDisabledOption: Story = {
       ]}
     />
   ),
+};
+
+type LinkTab = "claims" | "suggestions" | "ignored";
+
+const HeaderSwitch = () => {
+  const [tab, setTab] = useState<LinkTab>("claims");
+  return (
+    <div className="max-w-3xl">
+      <SettingsSection
+        id="links"
+        title="Links"
+        description="Component-to-system links, scoped to the systems you can read. Suggestions are never applied automatically."
+        actions={
+          <SegmentedControl<LinkTab>
+            ariaLabel="Link category"
+            size="sm"
+            value={tab}
+            onValueChange={setTab}
+            options={[
+              { value: "claims", label: "Claimed by annotation" },
+              { value: "suggestions", label: "Suggested" },
+              { value: "ignored", label: "Rejected" },
+            ]}
+          />
+        }
+      >
+        <p className="text-sm text-muted-foreground">Showing: {tab}</p>
+      </SettingsSection>
+    </div>
+  );
+};
+
+/**
+ * In a section header's actions slot. Switching options never moves the
+ * control: every segment keeps the same weight, padding and border in both
+ * states (selection is the ink fill alone), so the group's width is fixed, and
+ * the header's title block has a fixed flex basis so the wrap point depends
+ * only on the card width.
+ */
+export const InSectionHeader: Story = {
+  render: () => <HeaderSwitch />,
 };

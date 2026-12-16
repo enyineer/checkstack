@@ -17,7 +17,7 @@ import { MaintenanceApi } from "./api";
 import {
   maintenanceSectionState,
   pickActiveMaintenance,
-  scheduleMaintenanceHref,
+  scheduleMaintenancePath,
   systemMaintenancesQueryInput,
 } from "./system-hub.logic";
 
@@ -53,7 +53,7 @@ function useScheduleMaintenanceAction({
   return {
     visible: allowed,
     label: "Schedule maintenance",
-    href: scheduleMaintenanceHref({ systemId: system.id }),
+    href: scheduleMaintenancePath({ systemId: system.id }),
   };
 }
 

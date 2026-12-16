@@ -41,13 +41,14 @@ Four presets and the Anonymous role are built in. The presets are computed from 
 
 Create more roles under **Settings > Organization > Teams and access > Roles** (`/settings/access/roles`). The Roles page lists the built-in presets (read-only, with a **Duplicate as custom** action), your custom roles, and a pointer to guest access, which is managed separately.
 
-The role editor works in three steps:
+The role editor is a full page: **New role** opens `/settings/access/role/new`, **Duplicate** opens the same page with a copy (`/settings/access/role/new?from=<role id>`), and **Edit** opens `/settings/access/role/<role id>`. Built-in presets are never edited there: opening one offers to duplicate it, and the Anonymous role points you to Guest access. The page has four sections, in the order you decide them (the index beside them jumps between sections on a wide screen):
 
-1. Pick a **base preset**: none, Viewer, Responder or Editor. Presets you cannot hand out yourself are disabled.
-2. Tick capabilities in the **capability matrix**, grouped by feature. Each row shows a title, a one-line description and a level badge (view, operate, edit or admin). A capability another ticked capability needs is ticked and locked, with the reason ("Included because Respond to incidents needs it"). Admin-level capabilities carry a warning so you grant them deliberately.
-3. Optionally open **Advanced** to add a raw access rule no capability covers.
+1. **Basics**: the role's name and description.
+2. **Starting point**: a base preset, none, Viewer, Responder or Editor. The section shows what the chosen preset is for and how many capabilities it includes. Presets you cannot hand out yourself are disabled.
+3. **Capabilities**: tick capabilities in the capability matrix, grouped by feature and searchable by task. Each row shows a title, a one-line description and a level badge (view, operate, edit or admin). A capability another ticked capability needs is ticked and locked, with the reason ("Included because Respond to incidents needs it"). Admin-level capabilities carry a warning so you grant them deliberately.
+4. **Extra access rules**: rarely needed raw access rules for access no capability covers. The section starts collapsed unless the role already has some.
 
-Choose **Review changes** to see a diff before anything is saved: the capabilities the role gains and loses, how many users and applications are affected, warnings, and every validation problem with its fix. You can only save a role the preview accepts. The assistant can draft the same role for you: ask it to design a role and confirm the proposal on the card.
+The sticky save bar says what the save does (for example "Creates On-call with 12 capabilities") and lists anything that blocks it, such as a missing name, with a link that jumps to the field. Choose **Review and create** (or **Review changes** on an existing role, also Ctrl or Cmd + S) to see a diff before anything is saved: the capabilities the role gains and loses, how many users and applications are affected, warnings, and every validation problem with its fix. You can only save a role the preview accepts; after saving you return to the roles list. Leaving the page with unsaved changes asks first. The assistant can draft the same role for you: ask it to design a role and confirm the proposal on the card.
 
 You can only give out access you hold yourself. A capability you do not hold is disabled in the matrix with the reason. A role manager who cannot manage incidents cannot create a role that can. Custom roles are deletable and assignable. The built-in Anonymous role is filtered out of the role-assignment UI so admins do not hand it to a person. You cannot change the access of a role you hold yourself, and the last admin cannot be removed.
 
@@ -207,7 +208,7 @@ A few patterns that show up often:
 | Where to go | What you do there |
 |-------------|-------------------|
 | **Settings > Organization > Teams and access > Users** (`/settings/access/users`) | Add users (credential auth, Viewer preselected), assign roles, deactivate, and open a person's access summary. (Admin.) |
-| **Settings > Organization > Teams and access > Roles** (`/settings/access/roles`) | Duplicate presets, create and edit custom roles with the capability matrix and a diff review. (Admin.) |
+| **Settings > Organization > Teams and access > Roles** (`/settings/access/roles`) | Duplicate presets, create and edit custom roles on the full-page role editor (`/settings/access/role/new`, `/settings/access/role/<role id>`) with the capability matrix and a diff review. (Admin.) |
 | **Settings > Organization > Teams and access > Guest access** (`/settings/access/guests`) | Apply a guest preset or choose guest-safe capabilities, with a diff review. (Admin.) |
 | **Settings > Organization > Teams and access > Access checker** (`/settings/access/checker`) | Ask why a user, application, team, role or guest can or cannot do something. |
 | **Settings > Organization > Teams and access > Teams** (`/settings/access/teams`) | The first tab of Teams and access, shown to people who can change teams: `auth.teams.manage` holders and managers of at least one team. A plain team member does not see the page; **Settings > Personal > Profile** lists their teams and their role in each instead. The tab lists the teams you can see - every team with `auth.teams.read`, otherwise just the ones you manage - with the number of members and of systems each one looks after (sortable). Create teams (admin) and open one to see its page (see [The team page](#the-team-page)). |

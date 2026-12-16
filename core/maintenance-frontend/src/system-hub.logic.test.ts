@@ -3,7 +3,7 @@ import type { SystemSituation } from "@checkstack/catalog-common";
 import {
   maintenanceSectionState,
   pickActiveMaintenance,
-  scheduleMaintenanceHref,
+  scheduleMaintenancePath,
   systemMaintenancesQueryInput,
 } from "./system-hub.logic";
 
@@ -53,9 +53,10 @@ describe("pickActiveMaintenance", () => {
 
 describe("hrefs and inputs", () => {
   it("builds the scoped create link and the shared query input", () => {
-    expect(scheduleMaintenanceHref({ systemId: "s1" })).toBe(
-      "/maintenance?action=create&system=s1",
+    expect(scheduleMaintenancePath({ systemId: "s1" })).toBe(
+      "/maintenance/new?system=s1",
     );
+    expect(scheduleMaintenancePath({})).toBe("/maintenance/new");
     expect(systemMaintenancesQueryInput({ systemId: "s1" })).toEqual({
       systemId: "s1",
       includeCompleted: true,

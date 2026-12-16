@@ -32,7 +32,7 @@ import {
 } from "../utils/badges";
 import { MaintenanceScheduleHero } from "./MaintenanceScheduleHero";
 import {
-  scheduleMaintenanceHref,
+  scheduleMaintenancePath,
   systemMaintenancesQueryInput,
 } from "../system-hub.logic";
 
@@ -143,7 +143,7 @@ export const SystemMaintenanceSection: React.FC<Props> = ({ system }) => {
       {canSchedule && (
         <div className="flex justify-end">
           <Button variant="secondary" size="sm" asChild>
-            <Link to={scheduleMaintenanceHref({ systemId })}>
+            <Link to={scheduleMaintenancePath({ systemId })}>
               <Plus className="mr-1 h-3.5 w-3.5" />
               Schedule maintenance
             </Link>

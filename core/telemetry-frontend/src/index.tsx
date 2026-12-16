@@ -29,7 +29,8 @@ const ext = extensionScope(pluginMetadata);
  * source (`telemetry.manage` or a team owner/editor/creator grant; the gate is
  * the `createSource` procedure). Create/edit/rotate/delete are still gated
  * per-action inside the page via `useProcedureAccess` / `useResourceAccess` /
- * `useGatedMutation`. A caller who can only read sources sees no settings page.
+ * `useGatedMutation`. Creating and editing a source happen on the full-page
+ * source editor (settings sub-routes `sourceCreate` / `sourceEdit`). A caller who can only read sources sees no settings page.
  *
  * `signals` registers the source-changed signal so its `resourceKey` scopes
  * cache invalidation to the changed instance; list queries opt back into
@@ -38,6 +39,16 @@ const ext = extensionScope(pluginMetadata);
 const loadSources = () =>
   import("./pages/SourcesPage").then((m) => ({
     default: m.SourcesPage,
+  }));
+
+// The full-page source editor (Settings > Telemetry > New source / a source).
+const loadSourceCreate = () =>
+  import("./pages/SourceEditorPage").then((m) => ({
+    default: m.SourceCreatePage,
+  }));
+const loadSourceEdit = () =>
+  import("./pages/SourceEditorPage").then((m) => ({
+    default: m.SourceEditPage,
   }));
 
 const loadSignalsPage = () =>
@@ -55,6 +66,13 @@ export default createFrontendPlugin({
         // Sources section. The stream sections are contributed by the stream
         // plugins on their own routes.
         load: loadSources,
+        // Gated by the descriptor: create on `createSource`, edit on
+        // `updateSource` (both team-scopable, so a team creator / editor
+        // reaches the editor without the global manage rule).
+        subRouteLoads: {
+          "/source/new": loadSourceCreate,
+          "/source/:sourceId": loadSourceEdit,
+        },
       },
     ],
   },
@@ -96,8 +114,9 @@ export * from "./api";
 // The shared settings form of the log, metric and trace streams.
 export { StreamSettingsSchemaForm } from "./components/StreamSettingsSchemaForm";
 export type { StreamSettingsSchemaFormProps } from "./components/StreamSettingsSchemaForm";
-export { CreateStreamForm } from "./components/CreateStreamForm";
-export type { CreateStreamFormProps, CreateStreamInput } from "./components/CreateStreamForm";
+// The create dialog shared by the log, metric and trace streams.
+export { CreateStreamDialog } from "./components/CreateStreamDialog";
+export type { CreateStreamDialogProps, CreateStreamInput } from "./components/CreateStreamDialog";
 // Sample rate input (fraction stored, percent shown) for bespoke stream editors.
 export { SampleRateInput } from "./components/SampleRateField";
 export type { SampleRateInputProps } from "./components/SampleRateField";

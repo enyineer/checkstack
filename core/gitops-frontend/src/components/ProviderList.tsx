@@ -1,4 +1,6 @@
-import { useState, type ReactNode } from "react";
+import { type ReactNode } from "react";
+import { useNavigate } from "react-router";
+import { resolveRoute } from "@checkstack/common";
 import {
   accessApiRef,
   readyData,
@@ -8,6 +10,7 @@ import {
 import {
   GitOpsApi,
   gitopsContract,
+  gitopsRoutes,
   pluginMetadata as gitopsPluginMetadata,
 } from "@checkstack/gitops-common";
 import { Tip } from "@checkstack/tips-frontend";
@@ -24,31 +27,18 @@ import {
   EmptyState,
   formatDateTime,
   GithubIcon as Github,
-  GitlabIcon,
   QueryErrorState,
   RowAction,
   RowActions,
   StatusBadge,
   useConfirm,
 } from "@checkstack/ui";
-import { GitBranch, Plus, RefreshCw, Trash2, Pencil } from "lucide-react";
-import { ProviderEditor } from "./ProviderEditor";
-import type { EditableProvider } from "./providerEditor.logic";
+import { Plus, RefreshCw, Trash2, Pencil } from "lucide-react";
+import { ProviderTypeIcon } from "./ProviderTypeIcon";
+import { formatSeconds } from "./providerEditor.logic";
 import { classifySyncHealth } from "./providerSyncHealth.logic";
 
-/** The host's logo for the built-in types, a generic branch for any other. */
-const ProviderTypeIcon = ({ type }: { type: string }) => {
-  const className = "w-5 h-5 text-muted-foreground shrink-0";
-  if (type === "github") return <Github className={className} />;
-  if (type === "gitlab") return <GitlabIcon className={className} />;
-  return <GitBranch className={className} />;
-};
 
-const formatInterval = (seconds: number) => {
-  if (seconds < 60) return `${seconds}s`;
-  if (seconds < 3600) return `${Math.floor(seconds / 60)}m`;
-  return `${Math.floor(seconds / 3600)}h`;
-};
 
 const formatLastSync = (date: Date | null) => {
   if (!date) return "Never";
@@ -63,8 +53,12 @@ export const ProviderList = () => {
     gitopsContract.createProvider,
   );
 
-  const [isEditorOpen, setIsEditorOpen] = useState(false);
-  const [editingProvider, setEditingProvider] = useState<EditableProvider>();
+  // The editor is a page of its own (Settings > GitOps > New provider /
+  // the provider), not a dialog.
+  const navigate = useNavigate();
+  const openCreate = () => void navigate(resolveRoute(gitopsRoutes.routes.providerCreate));
+  const openEdit = (providerId: string) =>
+    void navigate(resolveRoute(gitopsRoutes.routes.providerEdit, { providerId }));
   const confirm = useConfirm();
 
   const providersRead = client.listProviders.useGatedQuery({});
@@ -119,10 +113,7 @@ export const ProviderList = () => {
           <RowAction
             icon={Pencil}
             label="Edit provider"
-            onClick={() => {
-              setEditingProvider(provider);
-              setIsEditorOpen(true);
-            }}
+            onClick={() => openEdit(provider.id)}
           />
         )}
         {canManage && (
@@ -173,7 +164,7 @@ export const ProviderList = () => {
       header: "Interval",
       cell: ({ provider }) => (
         <span className="tabular-nums text-muted-foreground">
-          every {formatInterval(provider.syncInterval)}
+          every {formatSeconds(provider.syncInterval)}
         </span>
       ),
     },
@@ -225,7 +216,6 @@ export const ProviderList = () => {
   ];
 
   return (
-    <>
       <Card>
         <CardHeader>
           <CardHeaderRow>
@@ -240,7 +230,7 @@ export const ProviderList = () => {
                 side="bottom"
                 align="end"
               >
-                <Button size="sm" onClick={() => setIsEditorOpen(true)}>
+                <Button size="sm" onClick={openCreate}>
                   <Plus className="w-4 h-4 mr-2" />
                   Add provider
                 </Button>
@@ -271,7 +261,7 @@ export const ProviderList = () => {
               ]}
               actions={
                 canManage ? (
-                  <Button onClick={() => setIsEditorOpen(true)}>
+                  <Button onClick={openCreate}>
                     <Plus className="w-4 h-4 mr-2" />
                     Add Git provider
                   </Button>
@@ -302,7 +292,7 @@ export const ProviderList = () => {
                       <div className="truncate">{provider.pathPattern}</div>
                       <div className="flex items-center gap-2">
                         <span className="tabular-nums">
-                          every {formatInterval(provider.syncInterval)}
+                          every {formatSeconds(provider.syncInterval)}
                         </span>
                         <span>·</span>
                         <Badge
@@ -336,15 +326,5 @@ export const ProviderList = () => {
           )}
         </CardContent>
       </Card>
-
-      <ProviderEditor
-        open={isEditorOpen}
-        onClose={() => {
-          setIsEditorOpen(false);
-          setEditingProvider(undefined);
-        }}
-        provider={editingProvider}
-      />
-    </>
   );
 };

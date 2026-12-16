@@ -1,0 +1,408 @@
+import React, { useMemo, useState } from "react";
+import { useNavigate, useParams } from "react-router";
+import { TestTube2 } from "lucide-react";
+import { extractErrorMessage, resolveRoute, simpleTestEnvelope } from "@checkstack/common";
+import {
+  accessApiRef,
+  readyData,
+  useApi,
+  useBreadcrumbLabel,
+  usePluginClient,
+} from "@checkstack/frontend-api";
+import {
+  IntegrationApi,
+  integrationContract,
+  integrationRoutes,
+  type IntegrationProviderInfo,
+  type ProviderConnectionRedacted,
+} from "@checkstack/integration-common";
+import {
+  Button,
+  DynamicForm,
+  EditorBody,
+  EditorSaveBar,
+  EditorSection,
+  EmptyState,
+  type FieldErrorMap,
+  type JsonSchema,
+  FormError,
+  Input,
+  Label,
+  LoadingSpinner,
+  PageLayout,
+  QueryErrorState,
+  ResultVerdictLine,
+  Spinner,
+  StatusBadge,
+  applySchemaDefaults,
+  configSaveErrors,
+  listSecretFieldKeys,
+  prepareConfigSubmit,
+  useEditorSections,
+  useSaveShortcut,
+  useUnsavedChangesGuard,
+} from "@checkstack/ui";
+import { presentConnectionStatus } from "../components/connectionStatus.logic";
+import {
+  CONNECTION_EDITOR_PREFIX,
+  CONNECTION_FIELD_PREFIX,
+  CONNECTION_NAME_ANCHOR,
+  connectionEditorDirty,
+  connectionEditorIssues,
+  connectionSaveSummary,
+  connectionSettingsSummary,
+  connectionTestPlan,
+  type ConnectionSectionId,
+} from "./connectionEditor.logic";
+
+/** The provider's connection list, where the editor returns to. */
+const connectionsPath = (providerId: string) =>
+  resolveRoute(integrationRoutes.routes.connections, { providerId });
+
+/**
+ * Create or edit one provider connection on its own page
+ * (`/settings/integrations/:providerId/new`, `.../:providerId/:connectionId`),
+ * below the provider's connection list in the breadcrumbs. Name first, then
+ * the provider's own settings form, then a test you can run before relying
+ * on it.
+ */
+export const ConnectionEditorPage: React.FC = () => {
+  const { providerId = "", connectionId } = useParams<{ providerId: string; connectionId: string }>();
+  const mode: "create" | "edit" = connectionId ? "edit" : "create";
+  const client = usePluginClient(IntegrationApi);
+
+  const providersRead = client.listProviders.useGatedQuery({});
+  const providers = readyData(providersRead);
+  const provider = providers?.find((entry) => entry.qualifiedId === providerId);
+  // `gcTime: 0`: the editor seeds its draft from this read once, so a cached
+  // pre-save copy must never race that seed when the page is reopened.
+  const connectionRead = client.getConnection.useGatedQuery(
+    { id: connectionId ?? "" },
+    { enabled: mode === "edit", gcTime: 0 },
+  );
+  const connection = readyData(connectionRead);
+
+  // The page's gate: the procedure this page saves with.
+  const accessApi = useApi(accessApiRef);
+  const createAccess = accessApi.useProcedureAccess(integrationContract.createConnection);
+  const updateAccess = accessApi.useProcedureAccess(integrationContract.updateConnection);
+  const gate = mode === "create" ? createAccess : updateAccess;
+
+  // The breadcrumbs name the provider (Integrations / Jira / Prod Jira).
+  useBreadcrumbLabel({ routeId: "integration.connections", label: provider?.displayName });
+  useBreadcrumbLabel({ routeId: "integration.connectionEdit", label: connection?.name });
+
+  const title = mode === "create" ? "New connection" : "Edit connection";
+  const failedRead =
+    providersRead.state === "error"
+      ? providersRead
+      : mode === "edit" && connectionRead.state === "error"
+        ? connectionRead
+        : undefined;
+  if (failedRead?.state === "error") {
+    return (
+      <PageLayout title={title} allowed={gate.allowed}>
+        <QueryErrorState
+          error={failedRead.error}
+          resource={failedRead === providersRead ? "integration providers" : "connection"}
+          onRetry={() => void failedRead.refetch()}
+        />
+      </PageLayout>
+    );
+  }
+  if (
+    gate.loading ||
+    providers === undefined ||
+    (mode === "edit" && connection === undefined && connectionRead.state !== "denied")
+  ) {
+    return (
+      <PageLayout title={title} loading allowed={gate.allowed}>
+        <LoadingSpinner />
+      </PageLayout>
+    );
+  }
+  if (!provider?.hasConnectionSchema || !provider.connectionSchema) {
+    return (
+      <PageLayout title={title} allowed={gate.allowed}>
+        <EmptyState
+          title={provider ? "No connection management" : "Provider not found"}
+          description={
+            provider
+              ? "This provider does not support site-wide connections."
+              : `No provider found with ID: ${providerId}`
+          }
+        />
+      </PageLayout>
+    );
+  }
+  if (mode === "edit" && connection?.providerId !== providerId) {
+    return (
+      <PageLayout title="Connection not found" subtitle="The requested connection could not be found." allowed={gate.allowed}>
+        <p className="py-12 text-center text-muted-foreground">It may have been deleted.</p>
+      </PageLayout>
+    );
+  }
+
+  return (
+    <ConnectionEditorForm
+      mode={mode}
+      provider={provider}
+      schema={provider.connectionSchema}
+      connection={connection}
+      allowed={gate.allowed}
+    />
+  );
+};
+
+type TestOutcome = { success: boolean; message?: string };
+
+/** The editor itself, mounted once its data is ready (so it seeds once). */
+const ConnectionEditorForm: React.FC<{
+  mode: "create" | "edit";
+  provider: IntegrationProviderInfo;
+  /** The provider's connection form. */
+  schema: JsonSchema;
+  connection: ProviderConnectionRedacted | undefined;
+  allowed: boolean;
+}> = ({ mode, provider, schema, connection, allowed }) => {
+  const navigate = useNavigate();
+  const client = usePluginClient(IntegrationApi);
+  const providerName = provider.displayName;
+
+  // Edit: every secret may be stored (secrets are redacted from the preview),
+  // so a blank input keeps it. Create: blank required secrets stay invalid.
+  const keepExistingSecretFields = useMemo(
+    () => (mode === "edit" ? listSecretFieldKeys(schema) : []),
+    [mode, schema],
+  );
+  // The draft starts from the stored values (or empty) with the provider
+  // form's defaults filled in, so an untouched page is not dirty.
+  const [initial] = useState(() => ({
+    name: connection?.name ?? "",
+    config: applySchemaDefaults({ schema, value: connection?.configPreview ?? {} }).value,
+  }));
+  const [name, setName] = useState(initial.name);
+  const [config, setConfig] = useState<Record<string, unknown>>(initial.config);
+  const [fieldErrors, setFieldErrors] = useState<FieldErrorMap>({});
+  const [formError, setFormError] = useState<string>();
+  const [formKey, setFormKey] = useState(0);
+  const [testResult, setTestResult] = useState<TestOutcome>();
+
+  const sections = useMemo(
+    () =>
+      [
+        { id: "connection", title: "Connection" },
+        { id: "settings", title: `${providerName} settings` },
+        { id: "test", title: "Test" },
+      ] as const satisfies ReadonlyArray<{ id: ConnectionSectionId; title: string }>,
+    [providerName],
+  );
+  const issues = connectionEditorIssues({ name, schema, value: config, keepExistingSecretFields });
+  const editor = useEditorSections<ConnectionSectionId>({ prefix: CONNECTION_EDITOR_PREFIX, sections, issues });
+
+  const dirty = connectionEditorDirty({ initial, value: { name, config } });
+  const configDirty = connectionEditorDirty({
+    initial: { name: "", config: initial.config },
+    value: { name: "", config },
+  });
+  const guard = useUnsavedChangesGuard({
+    dirty,
+    prompt: {
+      title: "Discard unsaved changes?",
+      description: "You have unsaved changes to this connection. Leaving now discards them.",
+      confirmLabel: "Discard changes",
+    },
+  });
+
+  const backToList = () => void navigate(connectionsPath(provider.qualifiedId));
+  const onSaved = () => {
+    guard.markSaved();
+    backToList();
+  };
+  // Field issues of a rejected save go inline; anything else is the form message.
+  const onFailed = (error: unknown) => {
+    const { fieldErrors: mapped, message } = configSaveErrors({
+      schema,
+      error,
+      fallback: "Saving the connection failed.",
+    });
+    setFieldErrors(mapped);
+    setFormError(message);
+  };
+  const createMutation = client.createConnection.useGatedMutation({
+    toast: { ok: "Connection created" },
+    onSuccess: onSaved,
+    onError: onFailed,
+  });
+  const updateMutation = client.updateConnection.useGatedMutation({
+    toast: { ok: "Connection updated" },
+    onSuccess: onSaved,
+    onError: onFailed,
+  });
+  const saving = createMutation.isPending || updateMutation.isPending;
+
+  // Test: a draft (nothing saved) or, while a stored secret is kept, the saved connection.
+  const testPlan = connectionTestPlan({ mode, value: config, keepExistingSecretFields, configDirty });
+  const onTested = (result: TestOutcome) => setTestResult(result);
+  const onTestFailed = (error: unknown) =>
+    setTestResult({ success: false, message: extractErrorMessage(error, "Test failed") });
+  const testDraft = client.testProviderConnection.useGatedMutation({ onSuccess: onTested, onError: onTestFailed });
+  const testSaved = client.testConnection.useGatedMutation({
+    ...(connection ? { gateInput: { id: connection.id } } : {}),
+    onSuccess: onTested,
+    onError: onTestFailed,
+  });
+  const testMutation = testPlan.kind === "draft" ? testDraft : testSaved;
+  const settingsIssues = issues.filter((issue) => issue.section === "settings");
+  const runTest = () => {
+    setTestResult(undefined);
+    if (testPlan.kind === "saved") {
+      if (connection) testSaved.mutate({ id: connection.id });
+      return;
+    }
+    if (settingsIssues.length > 0) {
+      editor.jumpTo(settingsIssues[0]!.anchor);
+      return;
+    }
+    const prepared = prepareConfigSubmit({ schema, value: config, keepExistingSecretFields });
+    if (prepared.ok) testDraft.mutate({ providerId: provider.qualifiedId, config: prepared.config });
+  };
+
+  const save = () => {
+    setFormError(undefined);
+    if (issues.length > 0) {
+      editor.jumpTo(issues[0]!.anchor);
+      return;
+    }
+    const prepared = prepareConfigSubmit({ schema, value: config, keepExistingSecretFields });
+    if (!prepared.ok) {
+      setFieldErrors(prepared.errors);
+      return;
+    }
+    setFieldErrors({});
+    if (connection) {
+      updateMutation.mutate({ id: connection.id, updates: { name: name.trim(), config: prepared.config } });
+    } else {
+      createMutation.mutate({ providerId: provider.qualifiedId, name: name.trim(), config: prepared.config });
+    }
+  };
+  useSaveShortcut({ onSave: save, enabled: allowed });
+
+  const leave = async () => {
+    if (await guard.confirmDiscard()) backToList();
+  };
+  const discard = () => {
+    setName(initial.name);
+    setConfig(initial.config);
+    setFieldErrors({});
+    setFormError(undefined);
+    setFormKey((key) => key + 1);
+  };
+
+  const status = presentConnectionStatus({ testResult });
+  return (
+    <PageLayout
+      title={mode === "create" ? `New ${providerName} connection` : (connection?.name ?? "Edit connection")}
+      subtitle={
+        mode === "create"
+          ? `Credentials and base settings Checkstack uses to talk to ${providerName}.`
+          : `Change how Checkstack talks to ${providerName}. Automations that use this connection pick up the change.`
+      }
+      maxWidth="full"
+      allowed={allowed}
+    >
+      <EditorBody index={editor.indexProps}>
+        <EditorSection
+          {...editor.sectionProps("connection")}
+          description="Automations and subscriptions pick a connection by this name."
+          summary={name.trim() || "No name yet"}
+        >
+          <div className="max-w-md space-y-2">
+            <Label htmlFor={CONNECTION_NAME_ANCHOR}>Name</Label>
+            <Input
+              id={CONNECTION_NAME_ANCHOR}
+              placeholder={`e.g. Prod ${providerName}`}
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+            />
+            <p className="text-xs text-muted-foreground">
+              Say where it points, so two connections are easy to tell apart (for example Prod and Sandbox).
+            </p>
+          </div>
+        </EditorSection>
+
+        <EditorSection
+          {...editor.sectionProps("settings")}
+          description="Secrets are stored encrypted and never shown again; leave a stored one blank to keep it."
+          summary={connectionSettingsSummary({ schema, value: config, keepExistingSecretFields })}
+        >
+          <DynamicForm
+            key={formKey}
+            schema={schema}
+            value={config}
+            onChange={setConfig}
+            showInlineErrors
+            fieldErrors={fieldErrors}
+            keepExistingSecretFields={keepExistingSecretFields}
+            idPrefix={CONNECTION_FIELD_PREFIX}
+          />
+        </EditorSection>
+
+        <EditorSection
+          {...editor.sectionProps("test")}
+          description={
+            testPlan.kind === "draft"
+              ? `Try these settings against ${providerName} without saving them.`
+              : `Try the saved connection against ${providerName}.`
+          }
+          summary={testResult ? status.label : "Not tested yet"}
+        >
+          <div className="flex flex-wrap items-center gap-3">
+            {testMutation.allowed && (
+              <Button variant="secondary" onClick={runTest} disabled={testMutation.isPending}>
+                {testMutation.isPending ? (
+                  <Spinner size="sm" className="mr-2" />
+                ) : (
+                  <TestTube2 className="mr-2 h-4 w-4" aria-hidden />
+                )}
+                Test connection
+              </Button>
+            )}
+            <StatusBadge size="sm" status={status.status} label={status.label} />
+          </div>
+          {testPlan.kind === "saved" && testPlan.stale && (
+            <p className="text-xs text-muted-foreground">
+              The test uses the saved settings, because a stored secret is never sent back to the browser. Save first
+              to test your changes, or enter every secret again.
+            </p>
+          )}
+          {testResult && !testResult.success && testResult.message && (
+            <ResultVerdictLine
+              subject="Connection test"
+              className="text-xs"
+              result={simpleTestEnvelope({ success: false, message: testResult.message })}
+            />
+          )}
+          {testResult?.success && testResult.message && (
+            <p className="text-xs text-muted-foreground">{testResult.message}</p>
+          )}
+        </EditorSection>
+
+        <FormError>{formError}</FormError>
+
+        <EditorSaveBar
+          mode={mode}
+          createLabel="Create connection"
+          summary={[connectionSaveSummary({ mode, providerName, name })]}
+          issues={issues}
+          dirty={dirty}
+          saving={saving}
+          onSave={save}
+          onDiscard={discard}
+          onCancel={() => void leave()}
+          onJump={editor.jumpTo}
+        />
+      </EditorBody>
+    </PageLayout>
+  );
+};

@@ -8,12 +8,11 @@ import {
 /**
  * What a "jump into catalog management" link should do:
  * - `browse`: open the Systems page in Configure mode.
- * - `create`: open it with the "Add system" editor already open (Configure
- *   mode consumes `?action=create` once and clears it).
+ * - `create`: open the "New system" page (`/systems/new`).
  */
 export type CatalogManageIntent = "browse" | "create";
 
-/** Href of the Systems Configure mode, optionally opening the create editor. */
+/** Href of the Systems Configure mode, or of the "New system" page. */
 export const catalogManageHref = ({
   intent = "browse",
 }: { intent?: CatalogManageIntent } = {}): string =>

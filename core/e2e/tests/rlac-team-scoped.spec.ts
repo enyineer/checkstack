@@ -1,6 +1,7 @@
 import { test, expect } from "@checkstack/test-utils-frontend/playwright";
 import type { Page } from "@playwright/test";
 import { addMemberToOpenTeam, createTeamAndOpen } from "./support/teams";
+import { createSystemViaEditor } from "./support/catalog";
 
 /**
  * RLAC / team-scoped access, end to end through the UI.
@@ -51,18 +52,8 @@ async function createSystem(page: Page, name: string): Promise<void> {
     page.getByRole("heading", { name: "Systems", exact: true }),
   ).toBeVisible({ timeout: NAV });
 
-  // The page header's "Add system" is the one create entry point.
-  await page.getByRole("link", { name: "Add system", exact: true }).click();
-
-  const dialog = page.getByRole("dialog");
-  await expect(
-    dialog.getByRole("heading", { name: "Add system" }),
-  ).toBeVisible();
-  await dialog.getByLabel("Name").fill(name);
-  await dialog.getByRole("button", { name: "Add system" }).click();
-  await expect(page.getByRole("table").getByText(name)).toBeVisible({
-    timeout: NAV,
-  });
+  // The page header's "Add system" opens the full-page "New system" editor.
+  await createSystemViaEditor({ page, name });
 }
 
 /** Self-register a fresh, non-admin member and land logged in. */

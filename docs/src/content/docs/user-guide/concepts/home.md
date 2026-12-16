@@ -84,7 +84,7 @@ Checkstack has no "assigned to you" concept. Triage does not assign problems to 
 
 The strip is hidden when there is nothing to do. Each row also names the system's owning team in the **Owner** column.
 
-Announcements shown as a banner (display mode **Banner only** or **Both**) appear once, in the banner at the top of every page. Home's own **Announcements** cards list only the **Dashboard only** ones, so an announcement is never shown twice. A dashboard's Announcements widget still shows **Both** announcements.
+Announcements shown as a banner (placement **Banner only** or **Banner and Home**) appear once, in the banner at the top of every page. Home's own **Announcements** cards list only the **Home only** ones, so an announcement is never shown twice. A dashboard's Announcements widget still shows **Banner and Home** announcements.
 
 ## The badge and the tab icon
 

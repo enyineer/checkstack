@@ -47,6 +47,9 @@ import {
   DialogHeader,
   DialogTitle,
   DynamicForm,
+  EditorSaveBar,
+  EditorSection,
+  EditorSectionIndex,
   FormHostProvider,
   MarkdownBlock,
   PageLayout,
@@ -60,8 +63,11 @@ import {
   createReferenceCompletionProvider,
   isDeepEqual,
   listSecretFieldKeys,
+  scrollToEditorAnchor,
+  useActiveSection,
   useConfirm,
   useEditorForm,
+  useSaveShortcut,
   useToast,
   useUnsavedChangesGuard,
   type FormPart,
@@ -81,8 +87,6 @@ import { CheckItemCard } from "../components/editor/CheckItemCard";
 import { MoreOptionsDisclosure } from "../components/editor/MoreOptionsDisclosure";
 import { moreOptionsState } from "../components/editor/more-options.logic";
 import { AlertingSection, RetentionDefault } from "../components/editor/CheckDefaultsSections";
-import { EditorSection, SectionIndex, useActiveSection } from "../components/editor/EditorSection";
-import { SaveFooter } from "../components/editor/SaveFooter";
 import {
   DockedTestPanel,
   useTestDrawerSize,
@@ -114,10 +118,11 @@ import {
 } from "../components/editor/editor-draft.logic";
 import {
   EDITOR_SECTIONS,
-  anchorScrollBlock,
+  SECTION_TITLES,
+  createSaveLabel,
   editorIssues,
-  editorShortcut,
   initialExpandedSections,
+  isTestShortcut,
   issuesBySection,
   resolveEditorDeepLink,
   sectionAnchor,
@@ -170,26 +175,15 @@ interface TestRun {
 
 
 /**
- * Scroll an editor anchor into view and move focus there. A section scrolls
- * to its top (its `scroll-margin` keeps it clear of the header) and focuses
- * its heading; any other anchor scrolls to its block and focuses its first
- * control. Called AFTER the commit that expanded the section (see
- * `pendingJump`), so the layout it measures is the expanded one.
+ * Scroll an editor anchor into view and move focus there (the kit's
+ * `scrollToEditorAnchor`). Called AFTER the commit that expanded the section
+ * (see `pendingJump`), so the layout it measures is the expanded one.
  */
 function scrollToAnchor(anchor: string): void {
-  const element = document.querySelector<HTMLElement>(`#${CSS.escape(anchor)}`);
-  if (!element) return;
-  const isSection = EDITOR_SECTIONS.some((section) => sectionAnchor(section) === anchor);
-  element.scrollIntoView({ block: isSection ? "start" : anchorScrollBlock({
-    elementHeight: element.getBoundingClientRect().height,
-    viewportHeight: window.innerHeight,
-  }), behavior: "smooth" });
-  const focusable = isSection
-    ? element.querySelector<HTMLElement>(`#${CSS.escape(`${anchor}-title`)}`)
-    : element.matches("input, textarea, button, [tabindex]")
-      ? element
-      : element.querySelector<HTMLElement>("input, textarea, button, [tabindex]");
-  focusable?.focus({ preventScroll: true });
+  scrollToEditorAnchor({
+    anchor,
+    isSection: EDITOR_SECTIONS.some((section) => sectionAnchor(section) === anchor),
+  });
 }
 
 /**
@@ -862,22 +856,19 @@ const HealthCheckEditorPageContent = () => {
     setDiscardKey((key) => key + 1);
   };
 
-  // Keyboard: Ctrl/Cmd+S saves, Ctrl/Cmd+Enter tests.
-  const saveRef = React.useRef(save);
-  saveRef.current = save;
+  // Keyboard: Ctrl/Cmd+S saves (the kit's shortcut), Ctrl/Cmd+Enter tests.
+  useSaveShortcut({ onSave: () => void save() });
   const runTestRef = React.useRef(runTest);
   runTestRef.current = runTest;
   React.useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      const shortcut = editorShortcut(event);
-      if (!shortcut) return;
+      if (!isTestShortcut(event)) return;
       // Capture phase + stopPropagation: the focused control must not ALSO
       // act on the key (a focused Radix Select opens on Enter whatever the
       // modifiers, so Cmd+Enter in the Test drawer used to pop its picker).
       event.preventDefault();
       event.stopPropagation();
-      if (shortcut === "save") void saveRef.current();
-      else runTestRef.current();
+      runTestRef.current();
     };
     globalThis.addEventListener("keydown", onKey, { capture: true });
     return () => globalThis.removeEventListener("keydown", onKey, { capture: true });
@@ -906,7 +897,16 @@ const HealthCheckEditorPageContent = () => {
   });
 
   const codeFocused = useCodeEditorFocused();
-  const activeSection = useActiveSection(draft.strategyId ? EDITOR_SECTIONS : ["what"]);
+  const indexSections = React.useMemo(
+    () =>
+      (draft.strategyId ? EDITOR_SECTIONS : (["what"] as const)).map((id) => ({
+        id,
+        title: SECTION_TITLES[id],
+        anchor: sectionAnchor(id),
+      })),
+    [draft.strategyId],
+  );
+  const activeSection = useActiveSection(indexSections);
 
   // --- Slots --------------------------------------------------------------------------
   const sectionSlotContext = React.useMemo(
@@ -946,7 +946,6 @@ const HealthCheckEditorPageContent = () => {
   }
 
   const typePicked = !!draft.strategyId;
-  const visibleSections: EditorSectionId[] = typePicked ? [...EDITOR_SECTIONS] : ["what"];
   const isExpanded = (section: EditorSectionId) => expanded.includes(section) || (section === "what" && !typePicked);
   const setSectionExpanded = (section: EditorSectionId) => (open: boolean) =>
     setExpanded((current) => (open ? [...new Set([...current, section])] : current.filter((id) => id !== section)));
@@ -1002,6 +1001,7 @@ const HealthCheckEditorPageContent = () => {
   /** The docked panel steps aside while a code editor has focus (the code gets the column). */
   const showDocked = docked && typePicked && !codeFocused;
   const systemManagerOnly = mode === "edit" && !configAccessLoading && !configPlaneReader;
+  const enabledSystemCount = rowViews.filter((view) => view.row.enabled).length;
   const footerReadOnly =
     mode === "create" && createBlocked && !configPlaneReader
       ? "You cannot create health checks."
@@ -1218,18 +1218,19 @@ const HealthCheckEditorPageContent = () => {
 
         <div className="flex gap-6">
           {typePicked && (
-            <SectionIndex
-              visible={visibleSections}
+            <EditorSectionIndex
+              sections={indexSections}
               issues={issueCounts}
               {...(activeSection ? { active: activeSection } : {})}
-              onJump={(section) => jumpTo(sectionAnchor(section))}
+              onJump={jumpTo}
             />
           )}
           <div className="min-w-0 flex-1 space-y-4">
             <FormHostProvider value={formHost}>
               {/* 1. What to check */}
               <EditorSection
-                id="what"
+                anchor={sectionAnchor("what")}
+                title={SECTION_TITLES.what}
                 collapsible={typePicked}
                 expanded={isExpanded("what")}
                 onExpandedChange={setSectionExpanded("what")}
@@ -1336,7 +1337,9 @@ const HealthCheckEditorPageContent = () => {
               <>
                 {/* 2. Rules */}
                 <EditorSection
-                  id="rules"
+                  anchor={sectionAnchor("rules")}
+                  title={SECTION_TITLES.rules}
+                  collapsible
                   expanded={isExpanded("rules")}
                   onExpandedChange={setSectionExpanded("rules")}
                   issueCount={issueCounts.rules}
@@ -1385,7 +1388,9 @@ const HealthCheckEditorPageContent = () => {
 
                 {/* 3. Where it runs */}
                 <EditorSection
-                  id="where"
+                  anchor={sectionAnchor("where")}
+                  title={SECTION_TITLES.where}
+                  collapsible
                   expanded={isExpanded("where")}
                   onExpandedChange={setSectionExpanded("where")}
                   issueCount={issueCounts.where}
@@ -1417,7 +1422,9 @@ const HealthCheckEditorPageContent = () => {
 
                 {/* 4. Alerting */}
                 <EditorSection
-                  id="alerting"
+                  anchor={sectionAnchor("alerting")}
+                  title={SECTION_TITLES.alerting}
+                  collapsible
                   expanded={isExpanded("alerting")}
                   onExpandedChange={setSectionExpanded("alerting")}
                   issueCount={issueCounts.alerting}
@@ -1434,7 +1441,9 @@ const HealthCheckEditorPageContent = () => {
 
                 {/* 5. More */}
                 <EditorSection
-                  id="more"
+                  anchor={sectionAnchor("more")}
+                  title={SECTION_TITLES.more}
+                  collapsible
                   expanded={isExpanded("more")}
                   onExpandedChange={setSectionExpanded("more")}
                   issueCount={issueCounts.more}
@@ -1474,12 +1483,15 @@ const HealthCheckEditorPageContent = () => {
             )}
 
             {typePicked && (
-              <SaveFooter
+              <EditorSaveBar
                 mode={mode}
                 summary={summary}
-                {...(verdictLine ? { verdictLine } : {})}
+                {...(verdictLine ? { detail: verdictLine } : {})}
+                {...(mode === "create" && enabledSystemCount === 0
+                  ? { warning: "This check will not run until you assign a system." }
+                  : {})}
+                createLabel={createSaveLabel({ systemCount: enabledSystemCount })}
                 issues={showAllIssues ? displayIssues : []}
-                systemCount={rowViews.filter((view) => view.row.enabled).length}
                 dirty={dirty}
                 saving={saving}
                 results={results}
@@ -1491,7 +1503,7 @@ const HealthCheckEditorPageContent = () => {
                 {...(docked
                   ? {}
                   : {
-                      testToggle: (
+                      extra: (
                         <Button
                           variant="secondary"
                           aria-expanded={drawerOpen}

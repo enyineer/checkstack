@@ -55,6 +55,22 @@ You never hand-write a `RouteSpec` for a settings page. The descriptor produces 
 | Dedicated section page | `/settings/<id>/<section id>` | `section.route.key` |
 | Sub-page | the page path plus the sub-route's `path`, e.g. `/settings/secrets/:name` | `subRoutes[].key` |
 
+A sub-page sits below the page in the breadcrumbs. Set `parent` to the key of another sub-route declared before it to nest it there instead, for example a full-page editor below the list it edits. Set `gate` when the sub-page needs a stricter rule than the page, typically the procedure the page saves with:
+
+```ts
+// integration-common/src/settings.ts (excerpt)
+subRoutes: [
+  { path: "/:providerId", label: "Connections", key: "connections" },
+  {
+    path: "/:providerId/new",
+    label: "New connection",
+    key: "connectionCreate",
+    parent: "connections", // Integrations / Jira / New connection
+    gate: { procedure: integrationContract.createConnection },
+  },
+],
+```
+
 Route ids are stored (starred pages, findability counters), so a page that already shipped keeps its keys through `routes`, `section.route` and `subRoutes[].key`; a new page needs none. `legacy` on `routes`, `section.route` and each sub-route lists the old absolute paths that redirect there.
 
 ```ts

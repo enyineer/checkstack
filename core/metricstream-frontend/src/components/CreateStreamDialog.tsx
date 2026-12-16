@@ -1,15 +1,8 @@
-import { resolveRoute } from "@checkstack/common";
+import { extractErrorMessage, resolveRoute } from "@checkstack/common";
 import { useState } from "react";
 import { useApi, usePluginClient, accessApiRef } from "@checkstack/frontend-api";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-} from "@checkstack/ui";
 import { teamCreateErrorMessage } from "@checkstack/auth-frontend";
-import { CreateStreamForm } from "@checkstack/telemetry-frontend";
+import { CreateStreamDialog as SharedCreateStreamDialog } from "@checkstack/telemetry-frontend";
 import {
   MetricstreamApi,
   metricstreamAccess,
@@ -24,10 +17,10 @@ export interface CreateStreamDialogProps {
 }
 
 /**
- * Create-stream dialog, rendered from `metricStreamCreateForm`. The submit is gated on
- * the contract-derived create verdict via `useGatedMutation(createStream)` so
- * the button can never drift from the call it guards, and a team-scoped
- * creator picks the owning team.
+ * Create-metric-stream dialog: the shared telemetry create dialog rendered from
+ * `metricStreamCreateForm`. The submit is gated on the contract-derived create verdict
+ * via `useGatedMutation(createStream)`, and a team-scoped creator picks the
+ * owning team. A failed create stays open with the reason inline.
  */
 export function CreateStreamDialog({
   open,
@@ -37,12 +30,13 @@ export function CreateStreamDialog({
   const accessApi = useApi(accessApiRef);
   const navigate = useNavigate();
   const [ownerTeamError, setOwnerTeamError] = useState<string | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
 
   // Global manage verdict drives whether the creator may make a global stream.
   const { allowed: allowGlobal } = accessApi.useAccess(metricstreamAccess.manage);
 
   const createMutation = client.createStream.useGatedMutation({
-    toast: { ok: (stream) => `Created ${stream.name}`, fail: "Failed to create stream" },
+    toast: { ok: (stream) => `Created ${stream.name}` },
     onSuccess: (stream) => {
       onOpenChange(false);
       navigate(resolveRoute(metricstreamRoutes.routes.detail, { streamId: stream.id }));
@@ -50,36 +44,35 @@ export function CreateStreamDialog({
     onError: (error) => {
       const inline = teamCreateErrorMessage(error);
       if (inline) setOwnerTeamError(inline);
+      else setFormError(extractErrorMessage(error, "Could not create the stream."));
     },
   });
 
-  const handleClose = (next: boolean) => {
-    if (!next) setOwnerTeamError(null);
-    onOpenChange(next);
+  const clearErrors = () => {
+    setOwnerTeamError(null);
+    setFormError(null);
   };
 
   return (
-    <Dialog open={open} onOpenChange={handleClose}>
-      <DialogContent size="default">
-        <DialogHeader>
-          <DialogTitle>New metric stream</DialogTitle>
-          <DialogDescription>
-            A stream receives your metrics over OTLP, native JSON or Prometheus scraping. Mint a source token or add a scrape target after creating it to start ingesting.
-          </DialogDescription>
-        </DialogHeader>
-
-        {/* Mounted only while open, so every open starts empty. */}
-        {open && (
-          <CreateStreamForm
-            form={metricStreamCreateForm}
-            idPrefix="metricstream-create"
-            allowGlobal={allowGlobal}
-            teamError={ownerTeamError}
-            onTeamChange={() => setOwnerTeamError(null)}
-            onCreate={(input) => createMutation.mutateAsync(input)}
-          />
-        )}
-      </DialogContent>
-    </Dialog>
+    <SharedCreateStreamDialog
+      open={open}
+      onOpenChange={(next) => {
+        if (!next) clearErrors();
+        onOpenChange(next);
+      }}
+      kind="metric"
+      description="Receives your metrics over OTLP, native JSON or Prometheus scraping. Mint a source token or add a scrape target after creating it to start ingesting."
+      form={metricStreamCreateForm}
+      idPrefix="metricstream-create"
+      allowGlobal={allowGlobal}
+      creating={createMutation.isPending}
+      teamError={ownerTeamError}
+      formError={formError}
+      onTeamChange={clearErrors}
+      onCreate={(input) => {
+        setFormError(null);
+        return createMutation.mutateAsync(input);
+      }}
+    />
   );
 }

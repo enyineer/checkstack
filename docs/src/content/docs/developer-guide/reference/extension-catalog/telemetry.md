@@ -57,7 +57,7 @@ order: number;
 supportedFilters: readonly SignalsFilterKey[];
 /** Read gate of the tab: `{ procedure }` of the tab's main multi-stream read. The tab shows when the user holds its rule globally OR any team grant on the stream type (the multi-stream reads are `listFilter` scoped, so a team grant on one stream is enough). */
 gate: Gate;
-/** Optional hook returning the count shown on the tab: what the tab shows in the selected time range (`total`, plus `problems` for the red "1/4" look). It must be ONE cheap, set-based read over the covered streams (a plugin's `count*AcrossStreams`). The shell mounts it for the active tab and, once that count is in, for the others; it passes `enabled: false` for a tab it does not want counted yet, so the hook MUST forward that to its query. Return `undefined` while loading or disabled. */
+/** Optional hook returning the count shown on the tab: what the tab shows in the selected time range (`total`, plus `problems` for the red "1/4" look). It must be ONE cheap, set-based read over the covered streams (a plugin's `count*AcrossStreams`). The shell calls it for EVERY readable tab on page load, not only the open one, so each tab shows its number up front: keep it a COUNT, never a row read. Return `undefined` while loading. */
 useTabCount?: (args: SignalsTabCountArgs) => SignalsTabCount | undefined;
 ```
 

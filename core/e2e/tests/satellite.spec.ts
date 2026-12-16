@@ -82,7 +82,7 @@ test.describe("satellites", () => {
     ).toBeVisible();
     await expect(
       dialog.getByText(
-        "Deploy a satellite node to run health checks from a remote location.",
+        /Register a satellite to run health checks from a remote location\./,
       ),
     ).toBeVisible();
 

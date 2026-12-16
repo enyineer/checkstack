@@ -6,6 +6,7 @@ import { test, expect } from "@checkstack/test-utils-frontend/playwright";
  * Covers the integration plugin surface:
  *  - `/settings/integrations` landing page listing every registered provider.
  *  - `/settings/integrations/:providerId` per-provider connection management.
+ *  - `/settings/integrations/:providerId/new` the full-page connection editor.
  *
  * Boot-once variant: the backend boots and the DB is reset ONCE, then all
  * `*.spec.ts` files run in PARALLEL against that single shared DB. The DB is
@@ -24,8 +25,8 @@ import { test, expect } from "@checkstack/test-utils-frontend/playwright";
  * lives at `/settings/integrations` and a provider's page at
  * `/settings/integrations/<qualifiedId>` (e.g. `integration-webex.webex`).
  *
- * We deliberately exercise FORM VALIDATION (required fields gate the submit
- * button) rather than a live connection - no real external credentials are
+ * We deliberately exercise FORM VALIDATION (required fields block the save)
+ * rather than a live connection - no real external credentials are
  * used or needed.
  */
 test.describe.configure({ mode: "serial" });
@@ -63,7 +64,7 @@ test.describe("integrations & connections", () => {
     await expect(webexCard).toBeVisible();
   });
 
-  test("the add-connection form renders with name and config fields", async ({
+  test("New connection opens the full-page editor with name and config fields", async ({
     page,
   }) => {
     await page.goto(`/settings/integrations/${WEBEX_PROVIDER_ID}`, {
@@ -73,67 +74,68 @@ test.describe("integrations & connections", () => {
       page.getByRole("heading", { name: "Webex connections" }),
     ).toBeVisible({ timeout: 30_000 });
 
-    await page.getByRole("button", { name: /^(New connection|Create connection)$/ }).click();
+    await page.getByRole("button", { name: "New connection" }).first().click();
 
-    // The create dialog opens.
-    const dialog = page.getByRole("dialog");
+    // The editor is its own page below the provider's list, not a dialog.
+    await expect(page).toHaveURL(
+      (url) => url.pathname === `/settings/integrations/${WEBEX_PROVIDER_ID}/new`,
+    );
     await expect(
-      dialog.getByRole("heading", { name: "New connection" }),
+      page.getByRole("heading", { name: "New Webex connection" }),
     ).toBeVisible();
-
-    // The connection-name input (placeholder from the page source).
-    await expect(
-      dialog.getByPlaceholder("e.g., Production Server"),
-    ).toBeVisible();
+    for (const section of ["Connection", "Webex settings", "Test"]) {
+      await expect(page.getByRole("heading", { name: section, exact: true })).toBeVisible();
+    }
+    await expect(page.locator("#ic-name")).toBeVisible();
 
     // The provider's DynamicForm renders its schema field. Without a schema
     // `title`, the label is the humanized field key (`botToken` -> "Bot token")
     // with a required marker.
-    await expect(dialog.getByLabel(/Bot token/)).toBeVisible();
+    await expect(page.getByLabel(/Bot token/)).toBeVisible();
 
-    // Cancel closes the dialog without creating anything.
-    await dialog.getByRole("button", { name: "Cancel" }).click();
-    await expect(dialog).toBeHidden();
+    // Cancel (nothing typed) returns to the list without creating anything.
+    await page.getByRole("button", { name: "Cancel" }).click();
+    await expect(
+      page.getByRole("heading", { name: "Webex connections" }),
+    ).toBeVisible();
   });
 
   test("create is blocked until required fields are filled (validation)", async ({
     page,
   }) => {
-    await page.goto(`/settings/integrations/${WEBEX_PROVIDER_ID}`, {
+    await page.goto(`/settings/integrations/${WEBEX_PROVIDER_ID}/new`, {
       waitUntil: "domcontentloaded",
     });
     await expect(
-      page.getByRole("heading", { name: "Webex connections" }),
+      page.getByRole("heading", { name: "New Webex connection" }),
     ).toBeVisible({ timeout: 30_000 });
 
-    await page.getByRole("button", { name: /^(New connection|Create connection)$/ }).click();
-    const dialog = page.getByRole("dialog");
-    await expect(
-      dialog.getByRole("heading", { name: "New connection" }),
-    ).toBeVisible();
+    // Save is never disabled: the save bar lists what blocks it instead.
+    const blockers = page.getByRole("status").filter({ hasText: "Fix before saving:" });
+    await expect(blockers).toContainText("Enter a connection name");
+    await expect(blockers).toContainText(/Bot token/);
 
-    const submit = dialog.getByRole("button", { name: "Create", exact: true });
+    // Pressing Create with blockers jumps to the first one (the name) and
+    // creates nothing.
+    await page.getByRole("button", { name: "Create connection" }).click();
+    await expect(page.locator("#ic-name")).toBeFocused();
+    await expect(page).toHaveURL(/\/new$/);
 
-    // Empty name + empty required config => submit disabled.
-    await expect(submit).toBeDisabled();
+    // Name only: the required botToken still blocks. The name is namespaced
+    // so it never collides with parallel specs.
+    await page.locator("#ic-name").fill(CONNECTION_NAME);
+    await expect(blockers).not.toContainText("Enter a connection name");
+    await expect(blockers).toContainText(/Bot token/);
 
-    // Name only, still missing the required botToken => submit stays disabled.
-    // The name is namespaced so it never collides with parallel specs.
-    await dialog
-      .getByPlaceholder("e.g., Production Server")
-      .fill(CONNECTION_NAME);
-    await expect(submit).toBeDisabled();
+    // Fill the required secret field => nothing blocks the save any more. We
+    // do NOT submit (that would attempt a real connection); the point is that
+    // client-side validation gates the action.
+    await page.getByLabel(/Bot token/).fill("test-bot-token");
+    await expect(page.getByText("Fix before saving:")).toBeHidden();
 
-    // Fill the required secret field => the form becomes valid and submit
-    // enables. We do NOT submit (that would attempt a real connection); the
-    // point is that client-side validation gates the action.
-    await dialog.getByLabel(/Bot token/).fill("test-bot-token");
-    await expect(submit).toBeEnabled();
-
-    // Clearing the required field again re-disables submit and surfaces the
-    // inline required error (the field has now been touched).
-    await dialog.getByLabel(/Bot token/).fill("");
-    await expect(submit).toBeDisabled();
+    // Clearing the required field again brings its blocker back.
+    await page.getByLabel(/Bot token/).fill("");
+    await expect(page.getByText("Fix before saving:")).toBeVisible();
   });
 
   test("a provider with no connection schema is not linked from the landing", async ({

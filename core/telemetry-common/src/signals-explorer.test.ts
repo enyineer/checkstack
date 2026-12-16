@@ -3,7 +3,6 @@ import { evaluateGate } from "@checkstack/common";
 import {
   SIGNALS_EXPLORER_GATE,
   buildSignalsStreamScope,
-  tabsToCount,
   toSignalsTabCount,
   mergeStreamOptions,
   needsFilterOptions,
@@ -222,54 +221,6 @@ describe("toSignalsTabCount", () => {
 
   it("omits problems for a kind without them, and keeps a zero total", () => {
     expect(toSignalsTabCount({ result: { total: 0 } })).toEqual({ total: 0 });
-  });
-});
-
-describe("tabsToCount", () => {
-  const tabIds = ["logs", "metrics", "traces"];
-
-  it("counts only the active tab until its count is in", () => {
-    expect([
-      ...tabsToCount({
-        tabIds,
-        activeId: "metrics",
-        activeCounted: false,
-        isLowPower: false,
-      }),
-    ]).toEqual(["metrics"]);
-  });
-
-  it("then counts every tab", () => {
-    expect(
-      tabsToCount({
-        tabIds,
-        activeId: "metrics",
-        activeCounted: true,
-        isLowPower: false,
-      }).size,
-    ).toBe(3);
-  });
-
-  it("counts the active tab only on a low-power device", () => {
-    expect([
-      ...tabsToCount({
-        tabIds,
-        activeId: "logs",
-        activeCounted: true,
-        isLowPower: true,
-      }),
-    ]).toEqual(["logs"]);
-  });
-
-  it("counts nothing without an active tab on a low-power device", () => {
-    expect(
-      tabsToCount({
-        tabIds,
-        activeId: undefined,
-        activeCounted: false,
-        isLowPower: true,
-      }).size,
-    ).toBe(0);
   });
 });
 

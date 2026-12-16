@@ -2,8 +2,18 @@ import { describe, expect, test } from "bun:test";
 import { sloObjectiveEditForm, sloObjectiveForm, type SloObjective } from "@checkstack/slo-common";
 import {
   NEW_SLO_DEFAULTS,
+  allowedDowntimeText,
+  sloBudgetForm,
+  sloBudgetSummary,
   sloEditorInitialValue,
   sloEditorIsDirty,
+  sloEditorIssues,
+  sloEditorSections,
+  sloFieldErrors,
+  sloScopeForm,
+  sloScopeSummary,
+  sloTargetForm,
+  sloTargetSummary,
 } from "./sloEditor.logic";
 
 const objective: SloObjective = {
@@ -71,5 +81,118 @@ describe("sloEditorIsDirty", () => {
         initialValue,
       }),
     ).toBe(true);
+  });
+});
+
+describe("sloEditorSections", () => {
+  test("create asks what to measure first and ends with ownership", () => {
+    expect(sloEditorSections({ mode: "create" }).map((section) => section.id)).toEqual([
+      "scope",
+      "objective",
+      "budget",
+      "ownership",
+    ]);
+  });
+
+  test("edit has no ownership section (the owner is set at create)", () => {
+    expect(sloEditorSections({ mode: "edit" }).map((section) => section.id)).toEqual([
+      "scope",
+      "objective",
+      "budget",
+    ]);
+  });
+});
+
+describe("the per-section forms", () => {
+  test("together hold every field of the SLO form exactly once", () => {
+    const keys = [sloScopeForm, sloTargetForm, sloBudgetForm].flatMap((form) =>
+      Object.keys(form.schema.shape),
+    );
+    expect(keys.toSorted()).toEqual(Object.keys(sloObjectiveForm.schema.shape).toSorted());
+  });
+});
+
+describe("sloEditorIssues", () => {
+  test("a new SLO without a system is blocked in What to measure, on the system field", () => {
+    const issues = sloEditorIssues({ mode: "create", value: sloEditorInitialValue({}) });
+    expect(issues).toEqual([
+      {
+        section: "scope",
+        anchor: "slo-systemId",
+        message: "System is required.",
+        path: "systemId",
+      },
+    ]);
+  });
+
+  test("a valid new SLO has no blockers", () => {
+    expect(
+      sloEditorIssues({ mode: "create", value: sloEditorInitialValue({ initialSystemId: "sys-1" }) }),
+    ).toEqual([]);
+  });
+
+  test("an out-of-range target and window are blocked in Target, in page order", () => {
+    const issues = sloEditorIssues({
+      mode: "create",
+      value: { ...sloEditorInitialValue({}), target: 150, windowDays: 0 },
+    });
+    expect(issues.map((issue) => [issue.section, issue.anchor])).toEqual([
+      ["scope", "slo-systemId"],
+      ["objective", "slo-target"],
+      ["objective", "slo-windowDays"],
+    ]);
+    expect(issues[1]?.message).toBe("Must be at most 100%.");
+  });
+
+  test("edit validates without the fixed scope", () => {
+    expect(sloEditorIssues({ mode: "edit", value: sloEditorInitialValue({ objective }) })).toEqual([]);
+    const issues = sloEditorIssues({
+      mode: "edit",
+      value: { ...sloEditorInitialValue({ objective }), target: -5 },
+    });
+    expect(issues.map((issue) => issue.anchor)).toEqual(["slo-target"]);
+  });
+
+  test("sloFieldErrors keys the messages by field path", () => {
+    const issues = sloEditorIssues({ mode: "create", value: sloEditorInitialValue({}) });
+    expect(sloFieldErrors({ problems: issues })).toEqual({ systemId: "System is required." });
+  });
+});
+
+describe("summaries", () => {
+  test("allowedDowntimeText puts the error budget into words", () => {
+    expect(allowedDowntimeText({ target: 99.9, windowDays: 30 })).toBe("about 43 minutes");
+    expect(allowedDowntimeText({ target: 99, windowDays: 30 })).toBe("about 7.2 hours");
+    expect(allowedDowntimeText({ target: 90, windowDays: 30 })).toBe("about 3 days");
+    expect(allowedDowntimeText({ target: 100, windowDays: 30 })).toBe("no downtime");
+    expect(allowedDowntimeText({ target: 99.9999, windowDays: 7 })).toBe("under a minute");
+    expect(allowedDowntimeText({ target: 150, windowDays: 30 })).toBeUndefined();
+    expect(allowedDowntimeText({ target: "x", windowDays: 30 })).toBeUndefined();
+  });
+
+  test("sloTargetSummary states the promise and what it allows", () => {
+    expect(sloTargetSummary({ value: { target: 99.9, windowDays: 30 } })).toBe(
+      "99.9% of checks healthy over 30 days, about 43 minutes of downtime allowed",
+    );
+    expect(sloTargetSummary({ value: {} })).toBe("No target set");
+  });
+
+  test("sloScopeSummary names the system and what is measured", () => {
+    expect(sloScopeSummary({ systemName: "Checkout", hasHealthCheck: false })).toBe(
+      "Checkout, overall availability",
+    );
+    expect(sloScopeSummary({ systemName: "Checkout", hasHealthCheck: true })).toBe(
+      "Checkout, one health check",
+    );
+    expect(sloScopeSummary({ systemName: undefined, hasHealthCheck: false })).toBe("No system chosen");
+  });
+
+  test("sloBudgetSummary says how downtime counts", () => {
+    expect(sloBudgetSummary({ value: NEW_SLO_DEFAULTS })).toBe(
+      "Counts all downtime, planned maintenance included",
+    );
+    expect(
+      sloBudgetSummary({ value: { dependencyExclusion: "self-only", excludeMaintenanceWindows: true } }),
+    ).toBe("Ignores upstream outages, planned maintenance excluded");
   });
 });

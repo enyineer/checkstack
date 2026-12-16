@@ -60,6 +60,7 @@ export function useRoleReviewFlow({
   });
   const saving = create.isPending || update.isPending;
   const allowed = create.allowed && update.allowed;
+  const accessLoading = create.accessLoading || update.accessLoading;
 
   const review = async (next: RoleReviewRequest): Promise<void> => {
     if (!catalog || !allowed) return;
@@ -114,6 +115,8 @@ export function useRoleReviewFlow({
   return {
     review,
     allowed,
+    /** The access verdict is still being resolved. */
+    accessLoading,
     saving,
     dialogProps: {
       open,

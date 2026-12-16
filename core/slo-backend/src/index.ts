@@ -463,7 +463,7 @@ export default createBackendPlugin({
               title: "New SLO",
               subtitle: "Define a new Service Level Objective",
               iconName: "Target",
-              route: resolveRoute(sloRoutes.routes.overview) + "?action=create",
+              route: resolveRoute(sloRoutes.routes.create),
               requiredAccessRules: [sloAccess.slo.manage],
             },
             {

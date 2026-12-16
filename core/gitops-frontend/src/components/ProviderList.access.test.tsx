@@ -1,6 +1,7 @@
 import "@checkstack/test-utils-frontend/setup";
 import { afterEach, describe, expect, it } from "bun:test";
 import { fireEvent, waitFor } from "@testing-library/react";
+import { Route, Routes } from "react-router";
 import { createApiRef } from "@checkstack/frontend-api";
 import {
   cleanup,
@@ -141,5 +142,34 @@ describe("ProviderList: no false all-clear", () => {
     expect(view.calls.filter((call) => call.procedure === "listProviders")).toEqual([]);
     expect(view.queryByText("No providers configured")).toBeNull();
     expect(view.queryByText("Could not load providers")).toBeNull();
+  });
+});
+
+describe("ProviderList: the editor is a page", () => {
+  const routed = (
+    <Routes>
+      <Route path="/" element={<ProviderList />} />
+      <Route path="/settings/gitops/provider/new" element={<p>New provider page</p>} />
+      <Route path="/settings/gitops/provider/:providerId" element={<p>Edit provider page</p>} />
+    </Routes>
+  );
+  const render = () =>
+    renderPlugin({
+      ui: routed,
+      as: userPersona({ rules: [READ, MANAGE] }),
+      overrides: [signedOutSession],
+      apis: [mockApi(GitOpsApi, { listProviders: async () => [provider] })],
+    });
+
+  it("opens the create page from Add provider", async () => {
+    const view = await render();
+    fireEvent.click(await view.findByRole("button", { name: /Add provider/ }));
+    expect(await view.findByText("New provider page")).toBeTruthy();
+  });
+
+  it("opens the provider's page from Edit provider", async () => {
+    const view = await render();
+    fireEvent.click((await view.findAllByLabelText("Edit provider"))[0]!);
+    expect(await view.findByText("Edit provider page")).toBeTruthy();
   });
 });

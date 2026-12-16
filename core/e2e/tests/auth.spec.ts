@@ -122,20 +122,16 @@ test.describe("auth admin: settings tabs, applications & teams", () => {
       createDialog.getByRole("heading", { name: "New application" }),
     ).toBeVisible();
 
-    // The create dialog's inputs are plain <input>s whose <label>s are NOT
-    // associated (no htmlFor/id), so getByLabel can't reach them; target them
-    // by their (exact) placeholders instead.
-    await createDialog
-      .getByPlaceholder("My application", { exact: true })
-      .fill(APP_NAME);
-    await createDialog
-      .getByPlaceholder("What does this application do?", { exact: true })
-      .fill(APP_DESCRIPTION);
+    // The create dialog's labels point at their inputs (htmlFor/id).
+    await createDialog.getByLabel("Name").fill(APP_NAME);
+    await createDialog.getByLabel("Description").fill(APP_DESCRIPTION);
 
-    // The dialog's submit button is "Create" (becomes "Creating..." while
-    // pending). Scope to the dialog so we don't hit the card's
-    // "New application" trigger behind the modal.
-    await createDialog.getByRole("button", { name: "Create" }).click();
+    // The dialog's submit button is "Create application" (becomes
+    // "Creating..." while pending). Scope to the dialog so we don't hit the
+    // card's "New application" trigger behind the modal.
+    await createDialog
+      .getByRole("button", { name: "Create application", exact: true })
+      .click();
 
     // On success the create dialog closes and the one-time SECRET dialog opens,
     // titled with the application name and warning that the secret is shown

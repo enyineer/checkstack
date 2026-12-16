@@ -16,8 +16,20 @@ const definedRoutes = createRoutes(
           order: 0,
         },
         // The former management page folded into the index (the query is
-        // kept, so `?action=create&systemId=` still opens the editor).
+        // kept, so `?action=create&systemId=` still reaches the editor: the
+        // index forwards it to `create`).
         legacy: ["/incident", "/incident/config", "/incidents/config"],
+      },
+      // The full-page editors. "Report incident" sits under the list; editing
+      // sits under the incident it changes, so the breadcrumbs read
+      // Incidents > INC title > Edit. `/new` outranks `/:incidentId`.
+      create: {
+        path: "/new",
+        ia: { parentRoute: "overview", label: incidentMessages.reportIncident },
+      },
+      edit: {
+        path: "/:incidentId/edit",
+        ia: { parentRoute: "detail", label: incidentMessages.editIncident },
       },
       detail: {
         path: "/:incidentId",

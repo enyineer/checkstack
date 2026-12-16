@@ -85,14 +85,15 @@ function saveLocalDismissedId(id: string) {
 }
 
 /**
- * A single banner strip for one announcement.
+ * A single banner strip for one announcement. Without `onDismiss` (the
+ * editor's preview) it has no dismiss button.
  */
-function BannerItem({
+export function AnnouncementBannerStrip({
   announcement,
   onDismiss,
 }: {
   announcement: Announcement;
-  onDismiss: (id: string) => void;
+  onDismiss?: (id: string) => void;
 }) {
   const { isLowPower } = usePerformance();
   const [expanded, setExpanded] = useState(false);
@@ -138,17 +139,19 @@ function BannerItem({
           </button>
         )}
 
-        <button
-          type="button"
-          onClick={() => onDismiss(announcement.id)}
-          className={cn(
+        {onDismiss && (
+          <button
+            type="button"
+            onClick={() => onDismiss(announcement.id)}
+            className={cn(
               "p-1 rounded text-muted-foreground hover:bg-hover hover:text-foreground",
               !isLowPower && "transition-colors",
             )}
-          aria-label={`Dismiss ${announcement.title}`}
-        >
-          <X className="h-4 w-4" />
-        </button>
+            aria-label={`Dismiss ${announcement.title}`}
+          >
+            <X className="h-4 w-4" />
+          </button>
+        )}
       </div>
 
       {expanded && hasExpandableContent && (
@@ -220,7 +223,7 @@ export const AnnouncementBanner: React.FC = () => {
   return (
     <div className="w-full">
       {bannerAnnouncements.map((announcement) => (
-        <BannerItem
+        <AnnouncementBannerStrip
           key={announcement.id}
           announcement={announcement}
           onDismiss={handleDismiss}

@@ -197,7 +197,15 @@ function FacetPills({
             disabled={facet.disabled}
             title={facet.disabled ? facet.disabledReason : undefined}
             onClick={() => onSelect(option.value)}
-            className={cn("h-7 px-2 text-xs", toned?.text)}
+            // Every pill carries a 1px border: the selected `secondary` pill
+            // has a visible one, so an unselected `ghost` pill gets a
+            // transparent one of the same width. Without it selecting a pill
+            // widens it by 2px and the row shifts.
+            className={cn(
+              "h-7 border px-2 text-xs",
+              !(active && !toned) && "border-transparent",
+              toned?.text,
+            )}
           >
             {option.label}
           </Button>

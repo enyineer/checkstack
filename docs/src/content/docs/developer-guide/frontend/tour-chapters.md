@@ -192,7 +192,7 @@ export const catalogTourContribution = defineTourContribution({
         action: {
           label: "Add a system",
           gate: catalogContract.createSystem,
-          href: catalogConfigureHref({ create: true }),
+          href: catalogCreateSystemHref(),
         },
       },
     }),

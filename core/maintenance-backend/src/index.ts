@@ -336,9 +336,7 @@ export default createBackendPlugin({
               title: "Schedule maintenance",
               subtitle: "Plan a maintenance window",
               iconName: "Wrench",
-              route:
-                resolveRoute(maintenanceRoutes.routes.overview) +
-                "?action=create",
+              route: resolveRoute(maintenanceRoutes.routes.create),
               requiredAccessRules: [maintenanceAccess.maintenance.manage],
               // Team-scoped: a team that may create/manage maintenances sees this
               // even without the global rule (see command-common filterByAccessRules).

@@ -1,7 +1,7 @@
 import "@checkstack/test-utils-frontend/setup";
 import { afterAll, beforeEach, describe, expect, it, mock } from "bun:test";
-import { fireEvent, render, waitFor, within } from "@testing-library/react";
-import { MemoryRouter } from "react-router";
+import { cleanup, fireEvent, render, within } from "@testing-library/react";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router";
 import { createGateHarness } from "@checkstack/test-utils-frontend";
 import * as realFrontendApi from "@checkstack/frontend-api";
 import { ConfirmProvider, ToastProvider } from "@checkstack/ui";
@@ -29,6 +29,12 @@ afterAll(() => {
 });
 
 const { RolesTab } = await import("./RolesTab");
+
+/** Where a click navigated to (path and query), as a test id. */
+function Landed() {
+  const location = useLocation();
+  return <div data-testid={`at:${location.pathname}${location.search}`} />;
+}
 
 // `screen` is bound before the DOM exists in this runner; query the body instead.
 const screen = () => within(document.body);
@@ -76,17 +82,20 @@ function renderTab(rules: string[]) {
     "auth.getMyAccessRules": { accessRules: rules, isInAnyTeam: false },
   });
   return render(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={["/settings/access/roles"]}>
       <ToastProvider>
-<ConfirmProvider>
-        <RolesTab
-          roles={roles}
-          accessRulesList={[]}
-          userRoleIds={["admin"]}
-          canReadRoles
-        />
-      </ConfirmProvider>
-</ToastProvider>
+        <ConfirmProvider>
+          <Routes>
+            <Route
+              path="/settings/access/roles"
+              element={
+                <RolesTab roles={roles} userRoleIds={["admin"]} canReadRoles />
+              }
+            />
+            <Route path="*" element={<Landed />} />
+          </Routes>
+        </ConfirmProvider>
+      </ToastProvider>
     </MemoryRouter>,
   );
 }
@@ -137,41 +146,25 @@ describe("RolesTab", () => {
     }
   });
 
-  it("opens the editor on a duplicate of a preset and reviews before saving", async () => {
-    renderTab([READ_ROLES, MANAGE_ROLES, "*"]);
-    harness.setQueryData({
-      "auth.getCapabilities": TEST_CATALOG,
-      "auth.getMyAccessRules": { accessRules: ["*"], isInAnyTeam: false },
-      "auth.previewRoleChange": {
-        valid: true,
-        issues: [],
-        summary: "Create role.",
-        diff: {
-          gainedCapabilities: ["incident.view", "catalog.viewSystems"],
-          lostCapabilities: [],
-          gainedRules: [],
-          lostRules: [],
-          adminLevelGained: [],
-        },
-        effectiveCapabilities: [],
-        affected: { users: 0, applications: 0, guests: false },
-        warnings: [],
-      },
-    });
+  it("opens the role editor page for new, duplicate and edit", async () => {
+    renderTab([READ_ROLES, MANAGE_ROLES]);
+    fireEvent.click(screen().getByRole("button", { name: /New role/ }));
+    expectPresent(await screen().findByTestId("at:/settings/access/role/new"));
+
+    cleanup();
+    renderTab([READ_ROLES, MANAGE_ROLES]);
     fireEvent.click(
       screen().getAllByRole("button", { name: /Duplicate as custom/ })[0]!,
     );
-    const name = await screen().findByLabelText(/^Name/);
-    expect((name as HTMLInputElement).value).toBe("Viewer (copy)");
-    fireEvent.click(screen().getByRole("button", { name: "Review changes" }));
-    // The diff dialog is shown before anything is written.
-    expectPresent(await screen().findByText(/Create "Viewer \(copy\)"\?/));
+    expectPresent(
+      await screen().findByTestId("at:/settings/access/role/new?from=viewer"),
+    );
+
+    cleanup();
+    renderTab([READ_ROLES, MANAGE_ROLES]);
+    fireEvent.click(screen().getAllByLabelText("Edit On-call")[0]!);
+    expectPresent(await screen().findByTestId("at:/settings/access/role/oncall"));
+    // Nothing is written from the list itself.
     expect(harness.calls).toHaveLength(0);
-    fireEvent.click(screen().getByRole("button", { name: "Create role" }));
-    await waitFor(() => expect(harness.calls).toHaveLength(1));
-    expect(harness.calls[0]).toMatchObject({
-      procedure: "createCustomRole",
-      input: { name: "Viewer (copy)", basePreset: "viewer" },
-    });
   });
 });

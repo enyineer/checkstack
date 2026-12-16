@@ -29,7 +29,7 @@ On a page with several sections, the sections appear as tabs at the top; each ta
 | --- | --- | --- |
 | Teams and access | `/settings/access` | Teams, users, roles, guest access, applications (API keys) and an access checker |
 | Sign-in | `/settings/sign-in` | Sign-in strategies, registration and the MCP server |
-| Announcements | `/settings/announcements` | Banners shown to every signed-in user |
+| Announcements | `/settings/announcements` | Banners shown to every signed-in user. **New announcement** (`/settings/announcements/new`) and each row's edit action (`/settings/announcements/<id>/edit`) open the announcement editor: the message and severity, where it shows and for whom, the schedule, and a live preview of the banner and the Home card |
 | Secrets | `/settings/secrets` | Every secret with its owner, last rotation and where it is used, filter chips with counts, and a one-line storage status with a Change storage drawer |
 | Integrations | `/settings/integrations` | Connections to Jira, Slack, webhooks and other providers |
 | GitOps | `/settings/gitops` | Git providers and the sync status of GitOps-managed objects |

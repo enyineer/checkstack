@@ -11,9 +11,9 @@ A wall link is a read-only address that opens a wall screen **without signing in
 2. Give the link a name, for example the screen it runs on. The name and expiry are kept when you switch between **Home** and **Dashboard**.
 3. Under **Wall screen**, choose **Home** or **Dashboard**. The choice only appears when dashboards are available on your instance.
 4. For **Home**, choose the systems you can see, or the systems owned by your teams. Optionally pick an **Environment** so the wall shows each system's status in that environment only. Leave it on **All environments** to show every environment.
-5. For **Dashboard**, pick one of the dashboards you can open. If you can see none, the picker shows a link to create one and **Create link** stays disabled.
+5. For **Dashboard**, pick one of the dashboards you can open. If you can see none, the picker shows a link to create one, and **Create wall link** asks you to pick a dashboard first.
 6. Optionally set an expiry (7 to 365 days). Without one, the link works until it is revoked.
-7. Copy the link. It is shown only once.
+7. Click **Create wall link** (or press Enter in the name field) and copy the link. It is shown only once.
 
 A link looks like this. The part after `#` is the secret and never reaches server logs:
 

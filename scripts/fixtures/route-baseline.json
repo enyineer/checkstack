@@ -50,6 +50,26 @@
       }
     },
     {
+      "id": "announcement.create",
+      "path": "/settings/announcements/new",
+      "legacy": [],
+      "chrome": "app",
+      "listed": false,
+      "placement": {
+        "parentRoute": "announcement.manage"
+      }
+    },
+    {
+      "id": "announcement.edit",
+      "path": "/settings/announcements/:announcementId/edit",
+      "legacy": [],
+      "chrome": "app",
+      "listed": false,
+      "placement": {
+        "parentRoute": "announcement.manage"
+      }
+    },
+    {
       "id": "announcement.manage",
       "path": "/settings/announcements",
       "legacy": [
@@ -245,6 +265,26 @@
       "listed": false,
       "placement": {
         "exempt": "auth-flow"
+      }
+    },
+    {
+      "id": "auth.roleCreate",
+      "path": "/settings/access/role/new",
+      "legacy": [],
+      "chrome": "app",
+      "listed": false,
+      "placement": {
+        "parentRoute": "auth.settings"
+      }
+    },
+    {
+      "id": "auth.roleEdit",
+      "path": "/settings/access/role/:roleId",
+      "legacy": [],
+      "chrome": "app",
+      "listed": false,
+      "placement": {
+        "parentRoute": "auth.settings"
       }
     },
     {
@@ -455,6 +495,36 @@
       }
     },
     {
+      "id": "catalog.createEnvironment",
+      "path": "/systems/environments/new",
+      "legacy": [],
+      "chrome": "app",
+      "listed": false,
+      "placement": {
+        "parentRoute": "catalog.environments"
+      }
+    },
+    {
+      "id": "catalog.createSystem",
+      "path": "/systems/new",
+      "legacy": [],
+      "chrome": "app",
+      "listed": false,
+      "placement": {
+        "parentRoute": "catalog.home"
+      }
+    },
+    {
+      "id": "catalog.editEnvironment",
+      "path": "/systems/environments/:environmentId",
+      "legacy": [],
+      "chrome": "app",
+      "listed": false,
+      "placement": {
+        "parentRoute": "catalog.environments"
+      }
+    },
+    {
       "id": "catalog.environments",
       "path": "/systems/environments",
       "legacy": [],
@@ -606,6 +676,26 @@
       }
     },
     {
+      "id": "gitops.providerCreate",
+      "path": "/settings/gitops/provider/new",
+      "legacy": [],
+      "chrome": "app",
+      "listed": false,
+      "placement": {
+        "parentRoute": "gitops.home"
+      }
+    },
+    {
+      "id": "gitops.providerEdit",
+      "path": "/settings/gitops/provider/:providerId",
+      "legacy": [],
+      "chrome": "app",
+      "listed": false,
+      "placement": {
+        "parentRoute": "gitops.home"
+      }
+    },
+    {
       "id": "gitops.section",
       "path": "/settings/gitops/:section",
       "legacy": [],
@@ -714,6 +804,16 @@
       }
     },
     {
+      "id": "incident.create",
+      "path": "/incidents/new",
+      "legacy": [],
+      "chrome": "app",
+      "listed": false,
+      "placement": {
+        "parentRoute": "incident.overview"
+      }
+    },
+    {
       "id": "incident.detail",
       "path": "/incidents/:incidentId",
       "legacy": [
@@ -723,6 +823,16 @@
       "listed": false,
       "placement": {
         "parentRoute": "incident.overview"
+      }
+    },
+    {
+      "id": "incident.edit",
+      "path": "/incidents/:incidentId/edit",
+      "legacy": [],
+      "chrome": "app",
+      "listed": false,
+      "placement": {
+        "parentRoute": "incident.detail"
       }
     },
     {
@@ -737,6 +847,26 @@
       "listed": true,
       "placement": {
         "parent": "incidents"
+      }
+    },
+    {
+      "id": "integration.connectionCreate",
+      "path": "/settings/integrations/:providerId/new",
+      "legacy": [],
+      "chrome": "app",
+      "listed": false,
+      "placement": {
+        "parentRoute": "integration.connections"
+      }
+    },
+    {
+      "id": "integration.connectionEdit",
+      "path": "/settings/integrations/:providerId/:connectionId",
+      "legacy": [],
+      "chrome": "app",
+      "listed": false,
+      "placement": {
+        "parentRoute": "integration.connections"
       }
     },
     {
@@ -789,6 +919,16 @@
       }
     },
     {
+      "id": "maintenance.create",
+      "path": "/maintenance/new",
+      "legacy": [],
+      "chrome": "app",
+      "listed": false,
+      "placement": {
+        "parentRoute": "maintenance.overview"
+      }
+    },
+    {
       "id": "maintenance.detail",
       "path": "/maintenance/:maintenanceId",
       "legacy": [],
@@ -796,6 +936,16 @@
       "listed": false,
       "placement": {
         "parentRoute": "maintenance.overview"
+      }
+    },
+    {
+      "id": "maintenance.edit",
+      "path": "/maintenance/:maintenanceId/edit",
+      "legacy": [],
+      "chrome": "app",
+      "listed": false,
+      "placement": {
+        "parentRoute": "maintenance.detail"
       }
     },
     {
@@ -1138,6 +1288,16 @@
       }
     },
     {
+      "id": "slo.create",
+      "path": "/slos/new",
+      "legacy": [],
+      "chrome": "app",
+      "listed": false,
+      "placement": {
+        "parentRoute": "slo.overview"
+      }
+    },
+    {
       "id": "slo.detail",
       "path": "/slos/:sloId",
       "legacy": [
@@ -1148,6 +1308,16 @@
       "listed": false,
       "placement": {
         "parentRoute": "slo.overview"
+      }
+    },
+    {
+      "id": "slo.edit",
+      "path": "/slos/:sloId/edit",
+      "legacy": [],
+      "chrome": "app",
+      "listed": false,
+      "placement": {
+        "parentRoute": "slo.detail"
       }
     },
     {
@@ -1170,6 +1340,16 @@
       "legacy": [
         "/statuspage/:id"
       ],
+      "chrome": "app",
+      "listed": false,
+      "placement": {
+        "parentRoute": "statuspage.list"
+      }
+    },
+    {
+      "id": "statuspage.create",
+      "path": "/status-pages/new",
+      "legacy": [],
       "chrome": "app",
       "listed": false,
       "placement": {
@@ -1246,6 +1426,26 @@
       "listed": false,
       "placement": {
         "parentRoute": "telemetry.signals"
+      }
+    },
+    {
+      "id": "telemetry.sourceCreate",
+      "path": "/settings/telemetry/source/new",
+      "legacy": [],
+      "chrome": "app",
+      "listed": false,
+      "placement": {
+        "parentRoute": "telemetry.sources"
+      }
+    },
+    {
+      "id": "telemetry.sourceEdit",
+      "path": "/settings/telemetry/source/:sourceId",
+      "legacy": [],
+      "chrome": "app",
+      "listed": false,
+      "placement": {
+        "parentRoute": "telemetry.sources"
       }
     },
     {

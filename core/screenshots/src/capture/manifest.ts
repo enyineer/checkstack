@@ -186,7 +186,7 @@ export function buildShots(refs: SeedRefs): Shot[] {
     // ── SLO ───────────────────────────────────────────────────────────────
     { name: "slo-dashboard", route: "/slos", settleMs: 1200 },
     { name: "slo-detail", route: `/slos/${refs.sloId}`, settleMs: 1200 },
-    { name: "slo-editor", route: "/slos?action=create" },
+    { name: "slo-editor", route: "/slos/new" },
 
     // ── Dependencies ──────────────────────────────────────────────────────
     {
@@ -332,8 +332,8 @@ export function buildShots(refs: SeedRefs): Shot[] {
     // were folded into their landing pages (a Configure mode or a create
     // dialog), so the *-management shots show that mode.
     { name: "catalog-management", route: "/systems?configure=1", settleMs: 1200 },
-    { name: "incident-management", route: "/incidents?action=create", settleMs: 800 },
-    { name: "maintenance-management", route: "/maintenance?action=create", settleMs: 800 },
+    { name: "incident-management", route: "/incidents/new", settleMs: 800 },
+    { name: "maintenance-management", route: "/maintenance/new", settleMs: 800 },
     // The *-details names are the detail pages (their old URLs were renamed).
     { name: "incident-details", route: `/incidents/${refs.incidentId}` },
     { name: "maintenance-details", route: `/maintenance/${refs.maintenanceId}` },

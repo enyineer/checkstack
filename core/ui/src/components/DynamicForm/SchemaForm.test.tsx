@@ -115,4 +115,67 @@ describe("SchemaForm", () => {
     await waitFor(() => expect(toggle.getAttribute("aria-expanded")).toBe("true"));
     expect(utils.getAllByText("Must be at most 5.").length).toBeGreaterThan(0);
   });
+
+  it("sets formId as the form id so an outside submit button submits it", async () => {
+    const submitted: unknown[] = [];
+    function External() {
+      const [value, setValue] = useState<Record<string, unknown>>({
+        name: "Shop",
+        url: "https://shop.example",
+      });
+      return (
+        <>
+          <SchemaForm
+            form={form}
+            value={value}
+            onChange={setValue}
+            onSubmit={(parsed) => {
+              submitted.push(parsed);
+            }}
+            saveBar="none"
+            formId="external-form"
+          />
+          <button type="submit" form="external-form">
+            Create
+          </button>
+        </>
+      );
+    }
+    const utils = render(<External />);
+    expect(utils.container.querySelector("form")?.id).toBe("external-form");
+    expect(utils.queryByRole("button", { name: "Save" })).toBeNull();
+
+    fireEvent.click(utils.getByRole("button", { name: "Create" }));
+    await waitFor(() => expect(submitted).toHaveLength(1));
+    expect(submitted[0]).toEqual({ name: "Shop", url: "https://shop.example", retries: 1 });
+  });
+
+  it("runs validation when the outside button submits an invalid form", async () => {
+    const submitted: unknown[] = [];
+    const utils = render(
+      <>
+        <SchemaForm
+          form={form}
+          value={{}}
+          onChange={() => {}}
+          onSubmit={(parsed) => {
+            submitted.push(parsed);
+          }}
+          saveBar="none"
+          formId="external-invalid"
+        />
+        <button type="submit" form="external-invalid">
+          Create
+        </button>
+      </>,
+    );
+    fireEvent.click(utils.getByRole("button", { name: "Create" }));
+    await waitFor(() => expect(utils.getByText("Fix 2 problems to save")).toBeTruthy());
+    expect(submitted).toEqual([]);
+  });
+
+  it("renders no form id without formId", () => {
+    const utils = render(<Harness initial={{}} onSubmit={() => {}} />);
+    expect(utils.container.querySelector("form")?.hasAttribute("id")).toBe(false);
+  });
 });

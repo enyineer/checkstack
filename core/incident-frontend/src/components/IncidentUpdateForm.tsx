@@ -39,7 +39,7 @@ interface IncidentUpdateFormProps {
 
 /**
  * Reusable form for adding (or editing) status updates on an incident.
- * Used in both IncidentDetailPage and IncidentEditor.
+ * Used on the IncidentDetailPage.
  */
 export const IncidentUpdateForm: React.FC<IncidentUpdateFormProps> = ({
   incidentId,

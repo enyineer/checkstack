@@ -4,7 +4,8 @@ import { createRoutes, IaNodes } from "@checkstack/common";
  * Admin builder routes (authenticated). The id MUST equal the plugin's
  * `pluginId` ("statuspage") - the frontend route registry validates that every
  * registered route belongs to its plugin. URLs: `/status-pages`,
- * `/status-pages/:id`.
+ * `/status-pages/new` (the create editor) and `/status-pages/:id` (the
+ * builder, where a created page lands).
  */
 export const statusPageRoutes = createRoutes(
   "statuspage",
@@ -19,6 +20,10 @@ export const statusPageRoutes = createRoutes(
         keywords: ["public status", "subscribers"],
       },
       legacy: ["/statuspage"],
+    },
+    create: {
+      path: "/new",
+      ia: { parentRoute: "list", label: "New status page" },
     },
     builder: {
       path: "/:id",

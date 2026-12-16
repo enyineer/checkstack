@@ -18,7 +18,8 @@ core/telemetry-backend   → telemetrySourceExtensionPoint + telemetrySinkExtens
                            source instance storage/service/router, pull reconciler,
                            webhook mounting, config-secret channel, guarded fetch
 core/telemetry-frontend  → StreamSourcesSection (embedded by stream frontends),
-                           source catalog + schema-driven config dialogs
+                           the full-page source editor (type catalog +
+                           schema-driven config), the Sources list
 ```
 
 Dependency direction is doubly inverted, so the platform imports no stream plugin:
@@ -347,11 +348,32 @@ inputStreamId: field
   .max(100),
 ```
 
-The dialogs validate before saving and show each problem at its field (`validateSourceEditor`): the name, the config form (its fields show their own messages), the poll interval (a duration input in seconds, at least the type's `minIntervalSeconds`) and the signal routing.
+### The source editor
 
-The add/edit dialogs drive routing through a **multi-signal binding editor**: one stream picker per signal the selected type emits, each fed by `listBindableStreams({ signal })` (the streams the caller may manage). A signal can be left unrouted as long as one binding remains. When opened from a stream section, the embedding stream presets the matching signal; a single-signal type opened this way collapses to that preset with no extra interaction. Editing keeps a bound-but-no-longer-listable stream visible as a synthetic option so a save never silently drops it.
+Creating and editing a source happen on one full-page editor, a sub-route of the Telemetry settings page built with the [editor page kit](/checkstack/developer-guide/frontend/editor-pages/):
 
-A global **Sources page** (`telemetryRoutes.routes.sources`, **Settings > Organization > Telemetry**, `/settings/telemetry`) lists every source instance the caller may read, across all streams and signals, with per-row enable/edit/delete gated on the caller's manage grant, "Test connection" gated on `telemetry.source.operate` (a team grant gives it at manage level), and rotating a push token or webhook secret gated on the admin rule `telemetry.source-credential.manage` (global; a team grant alone does not rotate a credential). Its "Add source" opens the full catalog with no preset binding. The read DTO carries `bindingStreamNames` - the target stream's display name per signal, resolved by the owning sinks in one batched `describeStreams` lookup per signal (a sink without the batch method falls back to grouped per-id `describeStream`). The routing column shows that name next to each signal badge, falling back to the stream id in the tooltip when a stream no longer resolves.
+| Route | Path | Gate |
+| --- | --- | --- |
+| `telemetryRoutes.routes.sourceCreate` | `/settings/telemetry/source/new` | `{ procedure: createSource }` |
+| `telemetryRoutes.routes.sourceEdit` | `/settings/telemetry/source/:sourceId` | `{ procedure: updateSource }` |
+
+The create route reads an optional prefill from its query string: `signal` and `stream` preset that signal's binding (and narrow the type catalog to the signal), `type` preselects a source type, and `returnTo` (a same-origin path) is where the editor goes after saving or cancelling; without it, it returns to the Sources list. Build the links with `sourceCreateHref` / `sourceEditHref` rather than by hand:
+
+```ts
+import { sourceCreateHref } from "../lib/source-editor.logic";
+
+// From a stream's Sources section: preset the binding, come back here.
+navigate(sourceCreateHref({ signal: "metrics", streamId, returnTo: location.pathname }));
+// -> /settings/telemetry/source/new?signal=metrics&stream=<id>&returnTo=%2F...
+```
+
+The editor's sections follow the order you decide them in: **Source type** (create only; a source keeps its type), **Name**, **Connection** (the type's config form, where a pull source runs, and "Test connection"), **Streams** (the binding editor), **Schedule** (pull types only) and **Ownership** (create only). Until a type is picked only the type and name sections show. The pure rules (sections, blockers, summaries, links) live in `source-editor.logic.ts`.
+
+Save is never disabled for a blocker: it jumps to the first one, anchored at the field that fixes it (`sourceEditorIssues`, built on `validateSourceEditor`): a missing type or name, an invalid config form (its fields show their own messages), no routed signal, a poll interval below the type's `minIntervalSeconds`, and a missing owning team when the caller may not create an un-owned source. The edit route seeds its draft once from `getSource` with `gcTime: 0`. For webhook and push types the secret or token is revealed once, in place, right after creating.
+
+Routing uses a **multi-signal binding editor**: one stream picker per signal the selected type emits, each fed by `listBindableStreams({ signal })` (the streams the caller may manage). A signal can be left unrouted as long as one binding remains. Opened from a stream section, the embedding stream presets the matching signal; for a single-signal type the Streams section then starts collapsed with that preset. Editing keeps a bound-but-no-longer-listable stream visible as a synthetic option so a save never silently drops it.
+
+A global **Sources page** (`telemetryRoutes.routes.sources`, **Settings > Organization > Telemetry**, `/settings/telemetry`) lists every source instance the caller may read, across all streams and signals, with per-row enable/edit/delete gated on the caller's manage grant, "Test connection" gated on `telemetry.source.operate` (a team grant gives it at manage level), and rotating a push token or webhook secret gated on the admin rule `telemetry.source-credential.manage` (global; a team grant alone does not rotate a credential). Its **Add source** opens the editor with the full catalog and no preset binding. The read DTO carries `bindingStreamNames` - the target stream's display name per signal, resolved by the owning sinks in one batched `describeStreams` lookup per signal (a sink without the batch method falls back to grouped per-id `describeStream`). The routing column shows that name next to each signal badge, falling back to the stream id in the tooltip when a stream no longer resolves.
 
 ## Satellite execution
 

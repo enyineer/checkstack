@@ -3,6 +3,7 @@ import { useState } from "react";
 import { z } from "zod";
 import { defineForm, field } from "@checkstack/common";
 
+import { Button } from "../src/components/Button";
 import { FormHostProvider, SchemaForm } from "../src/components/DynamicForm";
 
 const meta: Meta = {
@@ -77,6 +78,38 @@ export const Editing: Story = {
   render: () => (
     <Demo initial={{ url: "https://shop.example/health", method: "HEAD", intervalSeconds: 300, timeoutMs: 30_000 }} />
   ),
+};
+
+/**
+ * A dialog-style footer outside the form: `saveBar="none"` plus `formId`, and
+ * the footer button submits with `type="submit" form={formId}`. Enter in a
+ * single-line field submits too.
+ */
+export const ExternalSubmit: Story = {
+  render: function Render() {
+    const [value, setValue] = useState<Record<string, unknown>>({});
+    const [saved, setSaved] = useState<unknown>();
+    return (
+      <div className="max-w-2xl space-y-4 rounded-md border bg-card p-4">
+        <SchemaForm
+          form={httpCheckForm}
+          value={value}
+          onChange={setValue}
+          onSubmit={(parsed) => setSaved(parsed)}
+          saveBar="none"
+          formId="story-external-submit"
+        />
+        <div className="flex justify-end gap-2 border-t border-border pt-3">
+          <Button type="submit" form="story-external-submit">
+            Create check
+          </Button>
+        </div>
+        {saved !== undefined && (
+          <pre className="rounded-md border bg-card p-3 text-xs">{JSON.stringify(saved, undefined, 2)}</pre>
+        )}
+      </div>
+    );
+  },
 };
 
 const webhookForm = defineForm(

@@ -1,5 +1,6 @@
 import { test, expect } from "@checkstack/test-utils-frontend/playwright";
 import { pickResource } from "./support/pickers";
+import { createSystemViaEditor } from "./support/catalog";
 
 /**
  * Dependencies & map area.
@@ -21,8 +22,7 @@ import { pickResource } from "./support/pickers";
  *
  * Source of selectors:
  *   - DependencyMapPage.tsx  → heading "Dependency map", graph toolbar buttons
- *   - CatalogConfigPage.tsx / SystemEditor.tsx → "Add System", "Add system",
- *     the editor's "system page" wayfinding link
+ *   - SystemsPage.tsx / SystemCreatePage.tsx → "Add system" (support/catalog.ts)
  *   - SystemDetailPage.tsx   → the "Manage dependencies" pencil + dialog
  *   - DependencyEditor.tsx   → "Add", "Create", "Depends On (1)" inside it
  */
@@ -62,24 +62,8 @@ async function createSystem({
   ).toBeVisible({ timeout: 30_000 });
 
   // The "Add system" header link is always present once the page renders;
-  // the empty-state CTA shares the dialog, so target the stable header link.
-  await page.getByRole("link", { name: "Add system", exact: true }).click();
-
-  const dialog = page.getByRole("dialog");
-  await expect(
-    dialog.getByRole("heading", { name: "Add system" }),
-  ).toBeVisible();
-
-  await dialog.getByLabel("Name").fill(name);
-  await dialog.getByRole("button", { name: "Add system" }).click();
-
-  // Dialog closes on success; the new system row appears in the management
-  // table. Scope to the desktop table: the ResponsiveTable's display:none
-  // MobileCardList duplicates the name, which would trip strict mode.
-  await expect(dialog).toBeHidden();
-  await expect(
-    page.getByRole("table").getByText(name, { exact: true }),
-  ).toBeVisible();
+  // it opens the full-page "New system" editor, which returns to the list.
+  await createSystemViaEditor({ page, name });
 }
 
 test.describe("dependency map", () => {
@@ -117,27 +101,16 @@ test.describe("dependency map", () => {
     await createSystem({ page, name: SOURCE_SYSTEM });
     await createSystem({ page, name: TARGET_SYSTEM });
 
-    // Dependencies are managed from the system DETAIL page's focused
-    // "Manage dependencies" dialog (the dependency editor slot moved there
-    // when the Edit System dialog was slimmed down). Reach the detail page
-    // through the slimmed editor's wayfinding link - the real user path from
-    // the management table.
+    // Dependencies are managed on the system hub's Dependencies tab. Reach
+    // the hub from the management table: "Edit" opens the system's Settings
+    // tab (where a system is edited) - the real user path.
     await page.goto("/systems?configure=1");
     await expect(
       page.getByRole("heading", { name: "Systems", exact: true }),
     ).toBeVisible({ timeout: 30_000 });
 
     await page.getByRole("button", { name: `Edit ${SOURCE_SYSTEM}` }).click();
-
-    const editDialog = page.getByRole("dialog");
-    await expect(
-      editDialog.getByRole("heading", { name: "Edit system" }),
-    ).toBeVisible();
-
-    // The slimmed editor links to the detail page for the living data
-    // (contacts, links, dependencies, team access); it closes the dialog.
-    await editDialog.getByRole("link", { name: "system page" }).click();
-    await expect(page).toHaveURL(/\/systems\/(?!config|map)/, { timeout: 30_000 });
+    await expect(page).toHaveURL(/\/systems\/[^/]+\/settings$/, { timeout: 30_000 });
     await expect(
       page.getByRole("heading", { name: SOURCE_SYSTEM }),
     ).toBeVisible({ timeout: 30_000 });

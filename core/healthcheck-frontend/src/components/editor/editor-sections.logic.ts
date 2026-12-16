@@ -5,6 +5,7 @@
  */
 import { thresholdCountsValid } from "../assignments/assignment-editor.logic";
 import type { AssignmentDefaults } from "@checkstack/healthcheck-common";
+import { editorSectionAnchor, type EditorIssue as KitEditorIssue } from "@checkstack/ui";
 import type { EditorDraft } from "./editor-draft.logic";
 
 export const EDITOR_SECTIONS = ["what", "rules", "where", "alerting", "more"] as const;
@@ -18,9 +19,12 @@ export const SECTION_TITLES: Record<EditorSectionId, string> = {
   more: "More",
 };
 
-/** DOM id of a section anchor. */
+/** Anchor prefix of the editor's sections: ids stay `hc-section-<id>` (deep links, e2e). */
+export const EDITOR_ANCHOR_PREFIX = "hc";
+
+/** DOM id of a section anchor (`hc-section-<id>`). */
 export function sectionAnchor(section: EditorSectionId): string {
-  return `hc-section-${section}`;
+  return editorSectionAnchor({ prefix: EDITOR_ANCHOR_PREFIX, section });
 }
 
 function hasAlertingDefaults(defaults: AssignmentDefaults): boolean {
@@ -70,12 +74,7 @@ export function initialExpandedSections({
 }
 
 /** A reason Save cannot write the page yet, anchored where it is fixed. */
-export interface EditorIssue {
-  section: EditorSectionId;
-  /** DOM id to jump to (a field, or the section). */
-  anchor: string;
-  message: string;
-}
+export type EditorIssue = KitEditorIssue<EditorSectionId>;
 
 export interface EditorIssueInput {
   mode: "create" | "edit";
@@ -169,7 +168,6 @@ export function editorIssues({
   return issues;
 }
 
-/** Issues per section (counts on the section index, after the first attempt). */
 /**
  * Blocker counts per section. Counts stay hidden (all 0) until `revealed`
  * (the first Save attempt): a fresh form never shows "1 to fix" badges
@@ -247,8 +245,11 @@ export function resolveEditorDeepLink({
   }
 }
 
-/** The editor's keyboard shortcuts: Ctrl/Cmd+S saves, Ctrl/Cmd+Enter tests. */
-export function editorShortcut({
+/**
+ * Ctrl/Cmd+Enter: run the test. (Ctrl/Cmd+S saves through the kit's
+ * `useSaveShortcut`.)
+ */
+export function isTestShortcut({
   key,
   metaKey,
   ctrlKey,
@@ -256,81 +257,11 @@ export function editorShortcut({
   key: string;
   metaKey: boolean;
   ctrlKey: boolean;
-}): "save" | "test" | undefined {
-  if (!(metaKey || ctrlKey)) return undefined;
-  if (key === "s" || key === "S") return "save";
-  if (key === "Enter") return "test";
-  return undefined;
+}): boolean {
+  return (metaKey || ctrlKey) && key === "Enter";
 }
 
-/**
- * Where a scrolled-to anchor lands. A field is centred; an element taller than
- * about half the visible area (a whole section) aligns its top, so its heading
- * stays in view instead of being scrolled past.
- */
-export function anchorScrollBlock({
-  elementHeight,
-  viewportHeight,
-}: {
-  elementHeight: number;
-  viewportHeight: number;
-}): "center" | "start" {
-  return elementHeight > viewportHeight / 2 ? "start" : "center";
-}
-
-/**
- * The footer's Save button: "Save" / "Retry" in edit ("No changes", disabled,
- * when nothing changed and nothing failed); "Save and start" / "Save without
- * running" in create.
- */
-export function saveButtonState({
-  mode,
-  dirty,
-  failedCount,
-  systemCount,
-}: {
-  mode: "create" | "edit";
-  dirty: boolean;
-  failedCount: number;
-  systemCount: number;
-}): { label: string; enabled: boolean } {
-  if (mode === "edit") {
-    if (failedCount > 0) return { label: "Retry", enabled: true };
-    return dirty ? { label: "Save", enabled: true } : { label: "No changes", enabled: false };
-  }
-  return { label: systemCount === 0 ? "Save without running" : "Save and start", enabled: true };
-}
-
-/** `text` cut at a word boundary to at most `max` characters, with an ellipsis. */
-export function shortenAtWord({ text, max }: { text: string; max: number }): string {
-  if (text.length <= max) return text;
-  const cut = text.slice(0, max - 3);
-  // A cut right before a space ends on a whole word already.
-  const space = text.charAt(cut.length) === " " ? cut.length : cut.lastIndexOf(" ");
-  let head = space > max / 2 ? cut.slice(0, space) : cut;
-  // Drop trailing punctuation and spaces before the ellipsis.
-  while (head.length > 0 && " ,;:.(-".includes(head.at(-1) ?? "")) head = head.slice(0, -1);
-  return `${head}...`;
-}
-
-/**
- * The section being read: the last one (in page order) whose top is at or
- * above `offset` from the top of the viewport; the first when none is. When
- * the page is scrolled to its end the last section is the one being read,
- * even if it is too short for its top to reach the offset.
- */
-export function activeSectionAt<Id extends string>({
-  tops,
-  offset,
-  atBottom = false,
-}: {
-  /** Each section's top, relative to the viewport, in page order. */
-  tops: ReadonlyArray<{ id: Id; top: number }>;
-  offset: number;
-  atBottom?: boolean;
-}): Id | undefined {
-  if (atBottom && tops.length > 0) return tops.at(-1)?.id;
-  let active = tops[0]?.id;
-  for (const { id, top } of tops) if (top <= offset) active = id;
-  return active;
+/** The create-mode Save label: a check without a system does not run yet. */
+export function createSaveLabel({ systemCount }: { systemCount: number }): string {
+  return systemCount === 0 ? "Save without running" : "Save and start";
 }

@@ -158,9 +158,9 @@ export const DurationInput: React.FC<DurationInputProps> = (props) => {
                 }}
                 className={cn(
                   focusRing,
-                  "rounded border px-2 py-0.5 text-xs disabled:pointer-events-none disabled:opacity-50",
+                  "rounded border px-2 py-0.5 text-xs font-medium disabled:pointer-events-none disabled:opacity-50",
                   selected
-                    ? "border-primary bg-primary font-semibold text-primary-foreground"
+                    ? "border-primary bg-primary text-primary-foreground"
                     : "border-border-strong bg-card text-foreground hover:bg-hover",
                 )}
               >

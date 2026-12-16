@@ -56,7 +56,7 @@ describe("announcement filter options", () => {
     // "Any visibility" option reads as a second way of saying "no filter".
     expect(VISIBILITY_FILTER_OPTIONS).toEqual([
       { value: "all", label: "Everyone" },
-      { value: "authenticated", label: "Authenticated only" },
+      { value: "authenticated", label: "Signed-in users" },
     ]);
   });
 

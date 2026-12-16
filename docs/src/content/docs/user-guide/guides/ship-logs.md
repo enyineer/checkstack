@@ -11,7 +11,7 @@ Sign in as a user who can manage log streams (the `logstream.stream.manage` acce
 
 ## 2. Add a push source
 
-Open the stream, go to its **Sources** tab, click **Add source**, and pick **Push (OTLP / native)**. Give the source a name and create it. On success the source token is shown **once** and starts with `ckls_`. Copy it now and store it wherever your shipper reads secrets; Checkstack keeps only a hash and cannot show it again. The same panel shows ready-to-paste shipper snippets with the token already filled in.
+Open the stream, go to its **Sources** tab, click **Add source**, and pick **Push (OTLP / native)** in the source editor. Give the source a name and click **Create source**. The token is then shown **once** and starts with `ckls_`. Copy it now and store it wherever your shipper reads secrets; Checkstack keeps only a hash and cannot show it again. The same panel shows ready-to-paste shipper snippets with the token already filled in.
 
 If you lose the token, rotate it from the source's **rotate** action (the key icon on the source row) and update your shipper with the new value. To revoke access entirely, disable or delete the source.
 

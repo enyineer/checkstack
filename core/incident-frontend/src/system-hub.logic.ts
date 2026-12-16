@@ -1,5 +1,4 @@
-import { systemFilterHref } from "@checkstack/common";
-import { incidentRoutes } from "@checkstack/incident-common";
+import { incidentCreateHref } from "./pages/incidentEditor.logic";
 import type {
   SystemSituation,
   SystemSituationIncident,
@@ -66,11 +65,7 @@ export function shouldOfferDeclare({
   return failing && situation.response.incidents.length === 0;
 }
 
-/** Href of the incident editor, pre-scoped to one system. */
+/** Href of the full-page "Report incident" editor, with the system pre-selected. */
 export function declareIncidentHref({ systemId }: { systemId: string }): string {
-  return systemFilterHref({
-    route: incidentRoutes.routes.overview,
-    systemId,
-    query: { action: "create" },
-  });
+  return incidentCreateHref({ systemIds: [systemId] });
 }

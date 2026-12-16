@@ -22,17 +22,23 @@ export const SEVERITY_LABELS: Record<Announcement["severity"], string> = {
   info: "Info",
 };
 
-/** Labels shown in the Visibility facet and the icon's tooltip. */
+/**
+ * Labels shown in the Visibility facet, the icon's tooltip and the editor's
+ * Audience choice (one wording everywhere).
+ */
 export const VISIBILITY_LABELS: Record<Announcement["visibility"], string> = {
   all: "Everyone",
-  authenticated: "Authenticated only",
+  authenticated: "Signed-in users",
 };
 
-/** Labels shown in the Display column's icon tooltip (and its sort key). */
+/**
+ * Labels shown in the Display column's icon tooltip (and its sort key) and the
+ * editor's Placement choice. "Home" is where a dashboard-mode card shows.
+ */
 export const DISPLAY_MODE_LABELS: Record<Announcement["displayMode"], string> = {
-  banner: "Banner",
-  both: "Both",
-  dashboard: "Dashboard",
+  banner: "Banner only",
+  both: "Banner and Home",
+  dashboard: "Home only",
 };
 
 /**

@@ -6,10 +6,12 @@ import {
 } from "@checkstack/healthcheck-common";
 import { TypeChips } from "../src/components/editor/TypeChips";
 import { typeChoices } from "../src/components/editor/type-choices.logic";
-import { EditorSection, SectionIndex } from "../src/components/editor/EditorSection";
-import { SaveFooter } from "../src/components/editor/SaveFooter";
+import { EditorSaveBar, EditorSection, EditorSectionIndex } from "@checkstack/ui";
 import {
   EDITOR_SECTIONS,
+  SECTION_TITLES,
+  createSaveLabel,
+  sectionAnchor,
   type EditorSectionId,
 } from "../src/components/editor/editor-sections.logic";
 import { SystemsTable } from "../src/components/assignments/SystemsTable";
@@ -19,7 +21,9 @@ import type { AssignmentRow, SystemRowView } from "../src/components/assignments
  * The page-level parts of the one-page health check editor
  * (`/health-checks/new`, `/health-checks/:configId`): the type chips of
  * "What to check", a collapsible section with the section index, the
- * "Where it runs" systems table and the sticky save footer.
+ * "Where it runs" systems table and the sticky save bar, all on the shared
+ * editor kit of `@checkstack/ui` (see its "EditorPage" stories) with the
+ * health check's own sections, anchors (`hc-section-<id>`) and labels.
  */
 const meta: Meta = {
   title: "Health checks/Editor",
@@ -78,14 +82,19 @@ function SectionsDemo() {
     setExpanded((current) => (open ? [...current, section] : current.filter((id) => id !== section)));
   return (
     <div className="flex gap-6">
-      <SectionIndex
-        visible={[...EDITOR_SECTIONS]}
+      <EditorSectionIndex
+        sections={EDITOR_SECTIONS.map((id) => ({ id, title: SECTION_TITLES[id], anchor: sectionAnchor(id) }))}
         issues={{ what: 0, rules: 1, where: 0, alerting: 0, more: 0 }}
-        onJump={(section) => setExpanded((current) => [...current, section])}
+        onJump={(anchor) => {
+          const section = EDITOR_SECTIONS.find((id) => sectionAnchor(id) === anchor);
+          if (section) setExpanded((current) => [...current, section]);
+        }}
       />
       <div className="min-w-0 flex-1 space-y-4">
         <EditorSection
-          id="what"
+          anchor={sectionAnchor("what")}
+          title={SECTION_TITLES.what}
+          collapsible
           expanded={expanded.includes("what")}
           onExpandedChange={toggle("what")}
           issueCount={0}
@@ -94,7 +103,9 @@ function SectionsDemo() {
           <p className="text-sm">The type, its settings and the check items.</p>
         </EditorSection>
         <EditorSection
-          id="rules"
+          anchor={sectionAnchor("rules")}
+          title={SECTION_TITLES.rules}
+          collapsible
           expanded={expanded.includes("rules")}
           onExpandedChange={toggle("rules")}
           issueCount={1}
@@ -165,17 +176,34 @@ export const SystemsTableStory: Story = {
 export const SaveFooterWithBlockers: Story = {
   name: "Save footer with blockers",
   render: () => (
-    <SaveFooter
+    <EditorSaveBar
       mode="create"
+      createLabel={createSaveLabel({ systemCount: 1 })}
       summary={["HTTP check on api.example.com every minute", "Runs on Payments API"]}
       issues={[
         { section: "what", anchor: "hc-name-name", message: "Enter a name" },
         { section: "rules", anchor: "hc-rules-1", message: "Fix the rules of HTTP request" },
       ]}
-      systemCount={1}
       dirty
       saving={false}
-      results={[]}
+      onSave={() => {}}
+      onDiscard={() => {}}
+      onJump={() => {}}
+    />
+  ),
+};
+
+export const SaveFooterWithoutSystem: Story = {
+  name: "Save footer of a check without a system",
+  render: () => (
+    <EditorSaveBar
+      mode="create"
+      createLabel={createSaveLabel({ systemCount: 0 })}
+      summary={["HTTP check on api.example.com every minute"]}
+      warning="This check will not run until you assign a system."
+      issues={[]}
+      dirty
+      saving={false}
       onSave={() => {}}
       onDiscard={() => {}}
       onJump={() => {}}
@@ -186,12 +214,11 @@ export const SaveFooterWithBlockers: Story = {
 export const SaveFooterPartFailed: Story = {
   name: "Save footer after a failed part",
   render: () => (
-    <SaveFooter
+    <EditorSaveBar
       mode="edit"
       summary={["HTTP check on api.example.com every minute"]}
-      verdictLine="Last test passed."
+      detail="Last test passed."
       issues={[]}
-      systemCount={2}
       dirty
       saving={false}
       results={[

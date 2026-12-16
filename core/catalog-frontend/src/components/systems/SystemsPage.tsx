@@ -9,7 +9,7 @@ import {
 import { TriageApi } from "@checkstack/triage-common";
 import {
   CatalogApi,
-  catalogConfigureHref,
+  catalogCreateSystemHref,
   type CatalogHealthStatuses,
 } from "@checkstack/catalog-common";
 import {
@@ -164,7 +164,7 @@ const SystemsBrowse: React.FC<{
           actions={
             showCreate ? (
               <Button asChild>
-                <Link to={catalogConfigureHref({ create: true })}>
+                <Link to={catalogCreateSystemHref()}>
                   Add your first system
                 </Link>
               </Button>
@@ -274,7 +274,7 @@ const SystemsBrowse: React.FC<{
  * Systems (`/systems`): every system in one table (or grouped), with a
  * preview drawer. Managers switch to Configure mode (`?configure=1`), which
  * replaced the separate management page: bulk actions, edit, clone, delete
- * and "Add system" (`?configure=1&action=create`).
+ * and "Add system" (the `/systems/new` page).
  */
 const SystemsPageContent: React.FC = () => {
   const { showManage, showCreate } = useCatalogEntryActions();
@@ -304,7 +304,7 @@ const SystemsPageContent: React.FC = () => {
         )}
         {showCreate && (
           <Button asChild>
-            <Link to={catalogConfigureHref({ create: true })}>Add system</Link>
+            <Link to={catalogCreateSystemHref()}>Add system</Link>
           </Button>
         )}
       </div>

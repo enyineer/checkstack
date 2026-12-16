@@ -5,7 +5,7 @@ import {
   usePluginClient,
   useSlotExtensions,
 } from "@checkstack/frontend-api";
-import { resolveRoute } from "@checkstack/common";
+import { extractErrorMessage, resolveRoute } from "@checkstack/common";
 import { AuthApi } from "@checkstack/auth-common";
 import {
   TriageApi,
@@ -26,6 +26,7 @@ import {
   DialogHeader,
   DialogTitle,
   EmptyState,
+  FormError,
   Input,
   Label,
   QueryBoundary,
@@ -154,8 +155,8 @@ function CreateWallLinkDialog({
     [environmentId],
   );
 
+  // A failed create is shown inline in the dialog, not as a toast.
   const createMutation = client.createWallLink.useMutation({
-    toast: { fail: "Could not create the wall link" },
     onSuccess: (result) =>
       setCreatedUrl(
         wallLinkUrl({
@@ -180,16 +181,20 @@ function CreateWallLinkDialog({
       setSubmitted(false);
       setTargetAvailable(true);
       setCreatedUrl(undefined);
+      createMutation.reset();
     }
     onOpenChange(next);
   };
+  const createError = createMutation.error
+    ? extractErrorMessage(createMutation.error, "Could not create the wall link.")
+    : undefined;
 
   return (
     <Dialog open={open} onOpenChange={close}>
       {/* Top-anchored: the system list and environment picker load after the
           dialog opens, and a centred dialog would re-centre under the pointer
           mid-click (the Home/Dashboard segment click was swallowed). */}
-      <DialogContent anchor="top">
+      <DialogContent size="default" anchor="top">
         <DialogHeader>
           <DialogTitle>
             {createdUrl ? "Copy your wall link" : "New wall link"}
@@ -211,6 +216,7 @@ function CreateWallLinkDialog({
             onSubmit={(event) => {
               event.preventDefault();
               setSubmitted(true);
+              if (createMutation.isPending) return;
               const problems = validateWallLinkDraft({ name, selectedIds, kind: scopeKind });
               if (problems.name || problems.scope || noTargets) return;
               const expiry = days > 0 ? { expiresInDays: days } : {};
@@ -244,6 +250,7 @@ function CreateWallLinkDialog({
                 onChange={(event) => setName(event.target.value)}
                 onBlur={() => setNameTouched(true)}
                 aria-invalid={errors.name !== undefined}
+                autoFocus
                 aria-describedby={errors.name ? "wall-link-name-error" : undefined}
               />
               {/* In flow with one line always reserved: the message never
@@ -328,9 +335,7 @@ function CreateWallLinkDialog({
                     ? "Only systems you can see are offered. The link keeps showing exactly these systems."
                     : "The link shows the systems these teams own or edit, as they change over time."}
               </p>
-              {errors.scope && (
-                <p className="text-sm text-destructive">{errors.scope}</p>
-              )}
+              <FormError>{errors.scope}</FormError>
             </div>
             {!viewExtension && (
               <div className="space-y-2" id="field-environment">
@@ -342,6 +347,9 @@ function CreateWallLinkDialog({
             )}
             <div className="space-y-2" id="field-expires-in-days">
               <Label htmlFor="wall-link-expiry">Expires in</Label>
+              <p className="text-xs text-muted-foreground">
+                The link stops working after this. You can revoke it at any time.
+              </p>
               <Select
                 value={String(days)}
                 onValueChange={(value) => setDays(Number(value))}
@@ -358,6 +366,7 @@ function CreateWallLinkDialog({
                 </SelectContent>
               </Select>
             </div>
+            <FormError>{createError}</FormError>
           </form>
         )}
         <DialogFooter>
@@ -365,15 +374,20 @@ function CreateWallLinkDialog({
             <Button onClick={() => close(false)}>Done</Button>
           ) : (
             <>
-              <Button variant="secondary" onClick={() => close(false)}>
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={() => close(false)}
+                disabled={createMutation.isPending}
+              >
                 Cancel
               </Button>
               <Button
                 type="submit"
                 form="create-wall-link"
-                disabled={createMutation.isPending || noTargets}
+                disabled={createMutation.isPending}
               >
-                {createMutation.isPending ? "Creating..." : "Create link"}
+                {createMutation.isPending ? "Creating..." : "Create wall link"}
               </Button>
             </>
           )}

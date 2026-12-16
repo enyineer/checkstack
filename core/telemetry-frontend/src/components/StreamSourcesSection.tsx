@@ -1,4 +1,5 @@
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
+import { useLocation, useNavigate } from "react-router";
 import {
   accessApiRef,
   emptyStateTitle,
@@ -29,7 +30,7 @@ import {
   shouldHideSourcesSection,
 } from "../lib/sources-section.logic";
 import { SourceInstanceList } from "./SourceInstanceList";
-import { AddSourceDialog } from "./AddSourceDialog";
+import { sourceCreateHref } from "../lib/source-editor.logic";
 
 export interface StreamSourcesSectionProps {
   /** The telemetry signal this stream owns (logs / metrics / traces). */
@@ -53,7 +54,18 @@ export function StreamSourcesSection({
 }: StreamSourcesSectionProps) {
   const client = usePluginClient(TelemetryApi);
   const accessApi = useApi(accessApiRef);
-  const [addOpen, setAddOpen] = useState(false);
+  const navigate = useNavigate();
+  const location = useLocation();
+  // The editor presets this stream's binding (and narrows the catalog to its
+  // signal), then returns here.
+  const openCreate = () =>
+    void navigate(
+      sourceCreateHref({
+        signal,
+        streamId,
+        returnTo: `${location.pathname}${location.search}`,
+      }),
+    );
 
   const typesRead = client.listSourceTypes.useGatedQuery({ signal });
   const sourcesRead = client.listSources.useGatedQuery({ streamId, signal });
@@ -131,7 +143,7 @@ export function StreamSourcesSection({
             </CardDescription>
           </div>
           {canCreate && sourceTypes.length > 0 && (
-            <Button onClick={() => setAddOpen(true)}>
+            <Button onClick={openCreate}>
               <Plus className="size-4" />
               Add source
             </Button>
@@ -146,7 +158,7 @@ export function StreamSourcesSection({
             description="Add a source to push, pull, or receive telemetry into this stream."
             actions={
               canCreate && sourceTypes.length > 0 ? (
-                <Button onClick={() => setAddOpen(true)}>
+                <Button onClick={openCreate}>
                   <Plus className="size-4" />
                   Add source
                 </Button>
@@ -162,14 +174,6 @@ export function StreamSourcesSection({
           />
         )}
       </CardContent>
-
-      <AddSourceDialog
-        signal={signal}
-        streamId={streamId}
-        sourceTypes={sourceTypes}
-        open={addOpen}
-        onOpenChange={setAddOpen}
-      />
     </Card>
   );
 }

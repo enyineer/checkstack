@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link, useSearchParams } from "react-router";
+import { Link, useNavigate, useSearchParams } from "react-router";
 import {
   useApi,
   accessApiRef,
@@ -7,9 +7,14 @@ import {
   readyData,
   usePluginClient,
 } from "@checkstack/frontend-api";
-import { System, Environment, Group, CatalogApi } from "../../api";
+import { Group, CatalogApi } from "../../api";
 import {
+  CATALOG_CREATED_PARAM,
   catalogAccess,
+  catalogCreateEnvironmentHref,
+  catalogCreateSystemHref,
+  catalogEditEnvironmentHref,
+  catalogEditSystemHref,
   catalogResourceTypes,
   pluginMetadata as catalogPluginMetadata,
 } from "@checkstack/catalog-common";
@@ -48,11 +53,8 @@ const CatalogLearnMore = () => (
     <ExternalLink className="h-3 w-3" />
   </a>
 );
-import { SystemEditor } from "../SystemEditor";
 import { newSystemNextStepHref } from "../../catalog-entry-points.logic";
-import type { CatalogEditorMode } from "../catalog-clone.logic";
 import { GroupEditor } from "../GroupEditor";
-import { EnvironmentEditor } from "../EnvironmentEditor";
 import { useCatalogBrowseState } from "../../hooks/useCatalogBrowseState";
 import { CatalogBrowseToolbar } from "../browse/CatalogBrowseToolbar";
 import { CatalogBrowseHealth } from "../browse/CatalogBrowseHealth";
@@ -83,10 +85,12 @@ export const CatalogManagement = ({
   const catalogClient = usePluginClient(CatalogApi);
   const accessApi = useApi(accessApiRef);
   const [searchParams, setSearchParams] = useSearchParams();
-  // Create capability: gates the "Add System" action and the ?action=create
-  // deep-link. A team-scoped user needs a `creator` grant to create systems.
-  const { allowed: canManage, loading: accessLoading } =
-    accessApi.useProcedureAccess(CatalogApi.contract.createSystem);
+  const navigate = useNavigate();
+  // Create capability (loading only): the "Add system" page itself is gated by
+  // its route. A team-scoped user needs a `creator` grant to create systems.
+  const { loading: accessLoading } = accessApi.useProcedureAccess(
+    CatalogApi.contract.createSystem,
+  );
   // Surface access: gates reaching this management page at all. A user who can
   // MANAGE an existing system (via a team) should be able to open it to edit
   // that system, even without create capability - matching the route guard.
@@ -98,22 +102,10 @@ export const CatalogManagement = ({
   // Environment create/manage gating now lives in EnvironmentsTab (create verdict
   // for the Add button, per-instance manage for row actions), matching GroupsTab.
 
-  // Dialog state
-  const [isSystemEditorOpen, setIsSystemEditorOpen] = useState(false);
-  const [editingSystem, setEditingSystem] = useState<System | undefined>();
-  // `editingSystem` alone cannot distinguish an edit from a clone - both carry a
-  // source record - so the mode is tracked explicitly and decides which
-  // mutation the save handler runs.
-  const [systemEditorMode, setSystemEditorMode] =
-    useState<CatalogEditorMode>("create");
+  // Systems and environments have full-page editors (their own routes); the
+  // small name-only group editor stays a dialog.
   const [isGroupEditorOpen, setIsGroupEditorOpen] = useState(false);
   const [editingGroup, setEditingGroup] = useState<Group | undefined>();
-  const [isEnvironmentEditorOpen, setIsEnvironmentEditorOpen] = useState(false);
-  const [environmentEditorMode, setEnvironmentEditorMode] =
-    useState<CatalogEditorMode>("create");
-  const [editingEnvironment, setEditingEnvironment] = useState<
-    Environment | undefined
-  >();
 
   const confirm = useConfirm();
   /** Ask for confirmation, then run `onConfirm` (every delete here is "danger"). */
@@ -226,40 +218,33 @@ export const CatalogManagement = ({
     return map;
   }, [environments]);
 
-  // Handle ?action=create URL parameter (from command palette)
+  // `?action=create` (old bookmarks and links) opens the "New system" page.
   useEffect(() => {
-    if (searchParams.get("action") === "create" && canManage) {
-      setIsSystemEditorOpen(true);
-      // Clear the URL param after opening
-      searchParams.delete("action");
-      setSearchParams(searchParams, { replace: true });
+    if (searchParams.get("action") === "create") {
+      void navigate(catalogCreateSystemHref(), { replace: true });
     }
-  }, [searchParams, canManage, setSearchParams]);
+  }, [searchParams, navigate]);
+
+  // The system the "New system" page just created (`?created=<id>`), for the
+  // "add a health check" next step. Named from the list once it has it.
+  const createdId = searchParams.get(CATALOG_CREATED_PARAM);
+  const justCreated = createdId
+    ? {
+        id: createdId,
+        name: systems.find((s) => s.id === createdId)?.name ?? "System",
+      }
+    : undefined;
+  const dismissJustCreated = () =>
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        next.delete(CATALOG_CREATED_PARAM);
+        return next;
+      },
+      { replace: true },
+    );
 
   // Mutations
-  // The system created last, for the "add a health check" next step.
-  const [justCreated, setJustCreated] = useState<
-    { id: string; name: string } | undefined
-  >();
-  const createSystemMutation = catalogClient.createSystem.useMutation({
-    onSuccess: (created) => {
-      setIsSystemEditorOpen(false);
-      setJustCreated({ id: created.id, name: created.name });
-    },
-    // Error is handled in SystemEditor's catch block (inline for team-create
-    // errors, generic toast for everything else). No onError here to avoid
-    // double-reporting when mutateAsync throws.
-  });
-
-  const updateSystemMutation = catalogClient.updateSystem.useMutation({
-    // A failed update is shown inline in the SystemEditor (mutateAsync below).
-    toast: { ok: "System updated successfully" },
-    onSuccess: () => {
-      setIsSystemEditorOpen(false);
-      setEditingSystem(undefined);
-    },
-  });
-
   const deleteSystemMutation = catalogClient.deleteSystem.useMutation({
     toast: { ok: "System deleted successfully", fail: "Failed to delete system" },
   });
@@ -301,26 +286,6 @@ export const CatalogManagement = ({
       toast: { ok: "System removed from group successfully", fail: "Failed to remove system from group" },
     });
 
-  const createEnvironmentMutation = catalogClient.createEnvironment.useMutation({
-    toast: { ok: "Environment created successfully" },
-    onSuccess: () => {
-      setIsEnvironmentEditorOpen(false);
-      setEditingEnvironment(undefined);
-    },
-    // Error handled in EnvironmentEditor's catch (inline for team-create errors,
-    // generic toast otherwise). No onError here to avoid double-reporting when
-    // mutateAsync throws.
-  });
-
-  const updateEnvironmentMutation = catalogClient.updateEnvironment.useMutation({
-    // A failed update is shown inline in the EnvironmentEditor (mutateAsync below).
-    toast: { ok: "Environment updated successfully" },
-    onSuccess: () => {
-      setIsEnvironmentEditorOpen(false);
-      setEditingEnvironment(undefined);
-    },
-  });
-
   const deleteEnvironmentMutation = catalogClient.deleteEnvironment.useMutation({
     toast: { ok: "Environment deleted successfully", fail: "Failed to delete environment" },
   });
@@ -333,27 +298,6 @@ export const CatalogManagement = ({
     });
 
   // Handlers
-  const handleSaveSystem = async (data: {
-    name: string;
-    description?: string;
-    teamId?: string;
-    metadata?: Record<string, string>;
-  }) => {
-    // A clone has an `editingSystem` (its source) but must CREATE.
-    // mutateAsync so a failure propagates to SystemEditor's catch block, which
-    // shows it inline (team-create errors at the TeamOwnershipPicker).
-    await (systemEditorMode === "edit" && editingSystem
-      ? updateSystemMutation.mutateAsync({
-          id: editingSystem.id,
-          data: {
-            name: data.name,
-            description: data.description,
-            metadata: data.metadata,
-          },
-        })
-      : createSystemMutation.mutateAsync(data));
-  };
-
   const handleSaveGroup = async (data: { name: string; teamId?: string }) => {
     if (editingGroup) {
       // Edit never carries teamId (create-only); strip it defensively.
@@ -426,26 +370,6 @@ export const CatalogManagement = ({
 
   const handleRemoveSystemFromGroup = (groupId: string, systemId: string) => {
     removeSystemFromGroupMutation.mutate({ groupId, systemId });
-  };
-
-  const handleSaveEnvironment = async (data: {
-    name: string;
-    description?: string;
-    teamId?: string;
-    metadata?: Record<string, string>;
-  }) => {
-    // A clone has an `editingEnvironment` (its source) but must CREATE.
-    if (environmentEditorMode === "edit" && editingEnvironment) {
-      // Edit never carries teamId (create-only); strip it defensively.
-      const { teamId: _teamId, ...updateData } = data;
-      await updateEnvironmentMutation.mutateAsync({
-        environmentId: editingEnvironment.id,
-        data: updateData,
-      });
-    } else {
-      // mutateAsync so team-create errors propagate to EnvironmentEditor's catch.
-      await createEnvironmentMutation.mutateAsync(data);
-    }
   };
 
   const handleDeleteEnvironment = (id: string) => {
@@ -592,7 +516,7 @@ export const CatalogManagement = ({
           <Button
             variant="ghost"
             size="sm"
-            onClick={() => setJustCreated(undefined)}
+            onClick={dismissJustCreated}
           >
             Dismiss
           </Button>
@@ -632,16 +556,12 @@ export const CatalogManagement = ({
           systemEnvMap={systemEnvMap}
           onAddToEnvironment={handleAddSystemEnvironment}
           onRemoveFromEnvironment={handleRemoveSystemEnvironment}
-          onEditSystem={(s) => {
-            setEditingSystem(s);
-            setSystemEditorMode("edit");
-            setIsSystemEditorOpen(true);
-          }}
-          onCloneSystem={(s) => {
-            setEditingSystem(s);
-            setSystemEditorMode("clone");
-            setIsSystemEditorOpen(true);
-          }}
+          onEditSystem={(s) =>
+            void navigate(catalogEditSystemHref({ systemId: s.id }))
+          }
+          onCloneSystem={(s) =>
+            void navigate(catalogCreateSystemHref({ cloneFrom: s.id }))
+          }
           onDeleteSystem={handleDeleteSystem}
           onBulkDeleteSystems={handleBulkDeleteSystems}
           onAddToGroup={handleAddSystemToGroup}
@@ -684,53 +604,20 @@ export const CatalogManagement = ({
           onAddSystemToEnvironment={handleAddSystemEnvironment}
           onRemoveSystemFromEnvironment={handleRemoveSystemEnvironment}
           onAttachSystemToEnvironments={handleAttachSystemToEnvironments}
-          onAddEnvironment={() => {
-            setEditingEnvironment(undefined);
-            setEnvironmentEditorMode("create");
-            setIsEnvironmentEditorOpen(true);
-          }}
-          onEditEnvironment={(env) => {
-            setEditingEnvironment(env);
-            setEnvironmentEditorMode("edit");
-            setIsEnvironmentEditorOpen(true);
-          }}
-          onCloneEnvironment={(env) => {
-            setEditingEnvironment(env);
-            setEnvironmentEditorMode("clone");
-            setIsEnvironmentEditorOpen(true);
-          }}
+          onAddEnvironment={() => void navigate(catalogCreateEnvironmentHref())}
+          onEditEnvironment={(env) =>
+            void navigate(catalogEditEnvironmentHref({ environmentId: env.id }))
+          }
+          onCloneEnvironment={(env) =>
+            void navigate(catalogCreateEnvironmentHref({ cloneFrom: env.id }))
+          }
           onDeleteEnvironment={handleDeleteEnvironment}
           onBulkDeleteEnvironments={handleBulkDeleteEnvironments}
           onClearFilters={browse.filters.clear}
         />
       )}
 
-      {/* Dialogs */}
-      <SystemEditor
-        open={isSystemEditorOpen}
-        onClose={() => {
-          setIsSystemEditorOpen(false);
-          setEditingSystem(undefined);
-          // Reset the mode too. Every open path sets it today, so a stale
-          // "clone" is currently unreachable - but leaving it set means a
-          // future open path that forgets would silently render a Clone dialog
-          // with no source record.
-          setSystemEditorMode("create");
-        }}
-        onSave={handleSaveSystem}
-        mode={systemEditorMode}
-        initialData={
-          editingSystem
-            ? {
-                id: editingSystem.id,
-                name: editingSystem.name,
-                description: editingSystem.description ?? undefined,
-                metadata: editingSystem.metadata,
-              }
-            : undefined
-        }
-      />
-
+      {/* The small name-only group editor stays a dialog. */}
       <GroupEditor
         open={isGroupEditorOpen}
         onClose={() => {
@@ -745,26 +632,6 @@ export const CatalogManagement = ({
         }
       />
 
-      <EnvironmentEditor
-        open={isEnvironmentEditorOpen}
-        onClose={() => {
-          setIsEnvironmentEditorOpen(false);
-          setEditingEnvironment(undefined);
-          setEnvironmentEditorMode("create");
-        }}
-        onSave={handleSaveEnvironment}
-        mode={environmentEditorMode}
-        initialData={
-          editingEnvironment
-            ? {
-                id: editingEnvironment.id,
-                name: editingEnvironment.name,
-                description: editingEnvironment.description ?? undefined,
-                metadata: editingEnvironment.metadata,
-              }
-            : undefined
-        }
-      />
     </>
   );
 };

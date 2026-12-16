@@ -57,11 +57,15 @@ export function SegmentedControl<TValue extends string>({
               if (!selected) onValueChange(option.value);
             }}
             className={cn(
-              focusRing, "whitespace-nowrap transition-colors focus-visible:ring-inset disabled:pointer-events-none disabled:opacity-50",
+              // font-medium in EVERY state: selection is the ink fill alone.
+              // A bolder selected label is wider, so the group's width (and
+              // any wrapping header around it) would change with the choice.
+              // Guarded by selection-stable-size.test.tsx.
+              focusRing, "whitespace-nowrap font-medium transition-colors focus-visible:ring-inset disabled:pointer-events-none disabled:opacity-50",
               size === "sm" ? "h-7 px-2.5 text-xs" : "h-8 px-3 text-sm",
               index > 0 && "border-l border-border-strong",
               selected
-                ? "bg-primary font-semibold text-primary-foreground"
+                ? "bg-primary text-primary-foreground"
                 : "text-foreground hover:bg-hover",
             )}
           >

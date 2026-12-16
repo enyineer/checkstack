@@ -77,8 +77,8 @@ function saveMutationSuccessBodies({ text }: { text: string }): Array<{ name: st
 describe("unsaved-changes guard after a save", () => {
   it("finds the guarded editors (the guard is wired up)", () => {
     const files = sources.map(({ rel }) => rel);
-    expect(files).toContain("core/incident-frontend/src/components/IncidentEditor.tsx");
-    expect(files).toContain("core/maintenance-frontend/src/components/MaintenanceEditor.tsx");
+    expect(files).toContain("core/incident-frontend/src/pages/IncidentEditorPage.tsx");
+    expect(files).toContain("core/maintenance-frontend/src/pages/MaintenanceEditorPage.tsx");
   });
 
   it("keeps the guard so the editor can mark a save", () => {

@@ -4,6 +4,11 @@ import {
   integrationSettingsPage,
 } from "@checkstack/integration-common";
 
+const loadConnectionEditor = () =>
+  import("./pages/ConnectionEditorPage").then((m) => ({
+    default: m.ConnectionEditorPage,
+  }));
+
 /**
  * Integration frontend — now scoped to connection management. The
  * legacy subscription / delivery-log pages were removed when the
@@ -28,6 +33,10 @@ export const integrationPlugin = createFrontendPlugin({
             import("./pages/ProviderConnectionsPage").then((m) => ({
               default: m.ProviderConnectionsPage,
             })),
+          // Create / edit one connection on a full page (gated on the
+          // create / update procedure).
+          "/:providerId/new": loadConnectionEditor,
+          "/:providerId/:connectionId": loadConnectionEditor,
         },
       },
     ],

@@ -41,9 +41,10 @@ export interface BindingEditorProps {
  * Multi-signal binding editor: one stream picker per signal the type emits.
  * Each picker is fed by `listBindableStreams` for its signal (the streams the
  * caller may manage) and offers a "Not routed" option, so a signal can be left
- * unbound as long as one remains bound overall (the dialog enforces the
- * at-least-one rule before submit). A currently-selected stream that is no
- * longer listable is kept visible as a synthetic option.
+ * unbound as long as one remains bound overall (the editor blocks the save
+ * until one is). A currently-selected stream that is no longer listable is
+ * kept visible as a synthetic option. The editor's Streams section carries the
+ * heading.
  */
 export function BindingEditor({
   descriptor,
@@ -54,27 +55,18 @@ export function BindingEditor({
 }: BindingEditorProps) {
   return (
     <div className="space-y-3">
-      <div>
-        <Label>Stream routing</Label>
-        <p className="text-xs text-muted-foreground">
-          Route each signal this source emits into a stream you manage. Leave a
-          signal unrouted to drop it; at least one must be routed.
-        </p>
-      </div>
-      <div className="space-y-3">
-        {descriptor.signals.map((signal) => (
-          <SignalBindingRow
-            key={signal}
-            signal={signal}
-            selectedId={selection[signal] ?? null}
-            selectedName={bindingStreamNames?.[signal] ?? null}
-            onSelect={(streamId) =>
-              onChange({ ...selection, [signal]: streamId })
-            }
-            disabled={disabled}
-          />
-        ))}
-      </div>
+      {descriptor.signals.map((signal) => (
+        <SignalBindingRow
+          key={signal}
+          signal={signal}
+          selectedId={selection[signal] ?? null}
+          selectedName={bindingStreamNames?.[signal] ?? null}
+          onSelect={(streamId) =>
+            onChange({ ...selection, [signal]: streamId })
+          }
+          disabled={disabled}
+        />
+      ))}
     </div>
   );
 }

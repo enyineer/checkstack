@@ -1,9 +1,12 @@
 import "@checkstack/test-utils-frontend/setup";
 import { describe, expect, it } from "bun:test";
+import { Route, Routes, useLocation } from "react-router";
+import { fireEvent } from "@testing-library/react";
 import {
   mockApi,
   renderPlugin,
   userPersona,
+  waitFor,
 } from "@checkstack/test-utils-frontend";
 import {
   TelemetryApi,
@@ -152,5 +155,45 @@ describe("StreamSourcesSection: test and rotate controls", () => {
       rules: [ruleId(telemetryAccess.read), CREDENTIAL],
     });
     expect(queryByLabelText("Rotate webhook secret")).not.toBeNull();
+  });
+});
+
+function WhereAmI() {
+  const location = useLocation();
+  return <p data-testid="location">{`${location.pathname}${location.search}`}</p>;
+}
+
+describe("StreamSourcesSection: add and edit open the source editor page", () => {
+  const section = (
+    <Routes>
+      <Route path="/" element={<StreamSourcesSection signal="metrics" streamId="stream-1" />} />
+      <Route path="*" element={<WhereAmI />} />
+    </Routes>
+  );
+  const apis = [
+    mockApi(TelemetryApi, {
+      listSourceTypes: async () => ({ sourceTypes: [descriptor] }),
+      listSources: async () => ({ sources: [source] }),
+    }),
+  ];
+
+  it("presets this stream's binding and returns here", async () => {
+    const view = await renderPlugin({ ui: section, as: userPersona({ rules: [MANAGE] }), apis });
+    fireEvent.click(await view.findByRole("button", { name: /Add source/ }));
+    await waitFor(() =>
+      expect(view.getByTestId("location").textContent).toBe(
+        "/settings/telemetry/source/new?signal=metrics&stream=stream-1&returnTo=%2F",
+      ),
+    );
+  });
+
+  it("opens a row's edit page and returns here", async () => {
+    const view = await renderPlugin({ ui: section, as: userPersona({ rules: [MANAGE] }), apis });
+    fireEvent.click(await view.findByLabelText("Edit source"));
+    await waitFor(() =>
+      expect(view.getByTestId("location").textContent).toBe(
+        "/settings/telemetry/source/src-1?returnTo=%2F",
+      ),
+    );
   });
 });

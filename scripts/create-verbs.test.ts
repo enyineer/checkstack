@@ -79,7 +79,7 @@ const FLOWS: ReadonlyArray<{ verb: string; files: string[]; never: RegExp }> = [
     verb: "Report incident",
     files: [
       "core/incident-frontend/src/pages/IncidentsPage.tsx",
-      "core/incident-frontend/src/components/IncidentEditor.tsx",
+      "core/incident-frontend/src/pages/IncidentEditorPage.tsx",
     ],
     never: /"Create incident"|: "Create"\}/,
   },
@@ -87,7 +87,7 @@ const FLOWS: ReadonlyArray<{ verb: string; files: string[]; never: RegExp }> = [
     verb: "Schedule maintenance",
     files: [
       "core/maintenance-frontend/src/pages/MaintenancesPage.tsx",
-      "core/maintenance-frontend/src/components/MaintenanceEditor.tsx",
+      "core/maintenance-frontend/src/pages/MaintenanceEditorPage.tsx",
       "core/maintenance-backend/src/index.ts",
     ],
     never: /"Create maintenance"|Create maintenance\n|: "Create"\}/,
@@ -96,7 +96,7 @@ const FLOWS: ReadonlyArray<{ verb: string; files: string[]; never: RegExp }> = [
     verb: "Add system",
     files: [
       "core/catalog-frontend/src/components/systems/SystemsPage.tsx",
-      "core/catalog-frontend/src/components/SystemEditor.tsx",
+      "core/catalog-frontend/src/pages/SystemCreatePage.tsx",
     ],
     never: /"Create system"/,
   },
@@ -109,7 +109,7 @@ const FLOWS: ReadonlyArray<{ verb: string; files: string[]; never: RegExp }> = [
     verb: "New SLO",
     files: [
       "core/slo-frontend/src/pages/SlosPage.tsx",
-      "core/slo-frontend/src/components/SloEditor.tsx",
+      "core/slo-frontend/src/pages/SloEditorPage.tsx",
       "core/slo-backend/src/index.ts",
     ],
     // The dialog's submit may say "Create SLO": "New" opens, "Create" saves.

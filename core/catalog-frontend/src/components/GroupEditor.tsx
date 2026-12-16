@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import {
   Button,
   Input,
-  Label,
+  FormRow,
   Dialog,
   DialogContent,
   DialogDescription,
@@ -85,54 +85,49 @@ export const GroupEditor: React.FC<GroupEditorProps> = ({
       const failure = catalogSaveError({ error, fallback: "Failed to save group." });
       if ("team" in failure) setOwnerTeamError(failure.team);
       else setSaveError(failure.form);
+    } finally {
+      setLoading(false);
     }
-    setLoading(false);
   };
 
   return (
     <Dialog open={open} onOpenChange={(isOpen) => !isOpen && onClose()}>
-      <DialogContent size="default">
-        <form onSubmit={handleSubmit}>
-          <DialogHeader>
-            <DialogTitle>
-              {initialData ? "Edit group" : "Add group"}
-            </DialogTitle>
-            <DialogDescription className="sr-only">
-              {initialData
-                ? "Modify the settings for this group"
-                : "Create a new group to organize your systems"}
-            </DialogDescription>
-          </DialogHeader>
+      {/* Top-anchored: inline errors, the team picker and (when editing) the
+          team access list change the height while the dialog is open. */}
+      <DialogContent size="default" anchor="top">
+        <DialogHeader>
+          <DialogTitle>{initialData ? "Edit group" : "Add group"}</DialogTitle>
+          <DialogDescription>
+            {initialData
+              ? "Rename the group and choose which teams can see or manage it."
+              : "A group collects related systems, such as the parts of one user flow, so you can follow and filter them together."}
+          </DialogDescription>
+        </DialogHeader>
 
-          <div className="space-y-4 py-4">
-            <div className="space-y-2">
-              <Label htmlFor="group-name" required>
-                Name
-              </Label>
+        <form noValidate onSubmit={(e) => void handleSubmit(e)}>
+          <div className="space-y-4">
+            <FormRow label="Name" htmlFor="group-name" required error={nameError}>
               <Input
                 id="group-name"
                 placeholder="e.g. Payment flow"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 aria-invalid={nameError ? true : undefined}
-                aria-describedby={nameError ? "group-name-error" : undefined}
+                autoFocus
               />
-              <FormError id="group-name-error">{nameError}</FormError>
-            </div>
+            </FormRow>
 
             {/* Owning team picker - only when creating a new group. */}
             {!initialData && (
-              <div className="space-y-2">
-                <TeamOwnershipPicker
-                  value={ownerTeamId}
-                  onChange={(id) => {
-                    setOwnerTeamId(id);
-                    setOwnerTeamError(null);
-                  }}
-                  allowGlobal={allowGlobal}
-                  error={ownerTeamError}
-                />
-              </div>
+              <TeamOwnershipPicker
+                value={ownerTeamId}
+                onChange={(id) => {
+                  setOwnerTeamId(id);
+                  setOwnerTeamError(null);
+                }}
+                allowGlobal={allowGlobal}
+                error={ownerTeamError}
+              />
             )}
 
             {/* Full team-access management - only when editing an existing
@@ -148,11 +143,11 @@ export const GroupEditor: React.FC<GroupEditorProps> = ({
                 expanded
               />
             )}
-          </div>
 
-          <FormError>{saveError}</FormError>
+            <FormError>{saveError}</FormError>
+          </div>
           <DialogFooter>
-            <Button type="button" variant="secondary" onClick={onClose}>
+            <Button type="button" variant="ghost" onClick={onClose} disabled={loading}>
               Cancel
             </Button>
             <Button type="submit" disabled={loading}>

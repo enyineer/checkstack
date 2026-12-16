@@ -1,5 +1,5 @@
 import React, { useMemo } from "react";
-import { useParams } from "react-router";
+import { useNavigate, useParams } from "react-router";
 import {
   readyData,
   useApi,
@@ -12,7 +12,8 @@ import {
   MissingAccessNotice,
   ResourceManagedBy,
 } from "@checkstack/auth-frontend";
-import { sloAccess, sloResourceTypes } from "@checkstack/slo-common";
+import { sloAccess, sloResourceTypes, sloRoutes } from "@checkstack/slo-common";
+import { resolveRoute } from "@checkstack/common";
 import { SloApi } from "../api";
 import { CatalogApi, catalogResourceTypes } from "@checkstack/catalog-common";
 import { ErrorBudgetBar } from "../components/ErrorBudgetBar";
@@ -26,6 +27,7 @@ import {
   NoAchievements,
 } from "../components/AchievementBadge";
 import {
+  Button,
   Card,
   CardContent,
   CardHeader,
@@ -49,6 +51,7 @@ import {
   Flame,
   Award,
   BarChart3,
+  Edit2,
   LineChart,
 } from "lucide-react";
 import { subDays } from "date-fns";
@@ -98,6 +101,7 @@ const SloDetailPageContent: React.FC = () => {
   const sloClient = usePluginClient(SloApi);
   const catalogClient = usePluginClient(CatalogApi);
   const accessApi = useApi(accessApiRef);
+  const navigate = useNavigate();
 
   const objectiveQuery = sloClient.getObjective.useGatedQuery(
     { id: sloId ?? "" },
@@ -204,6 +208,21 @@ const SloDetailPageContent: React.FC = () => {
     <PageLayout
       title={`${objective.target}% / ${objective.windowDays}d SLO`}
       subtitle={`System: ${systemName}`}
+      actions={
+        !manageLoading && canManageSlo(objective.id) ? (
+          <Button
+            variant="secondary"
+            onClick={() =>
+              void navigate(
+                resolveRoute(sloRoutes.routes.edit, { sloId: objective.id }),
+              )
+            }
+          >
+            <Edit2 className="mr-2 h-4 w-4" />
+            Edit SLO
+          </Button>
+        ) : undefined
+      }
     >
       {!manageLoading && !canManageSlo(objective.id) && (
         <div className="mb-4">

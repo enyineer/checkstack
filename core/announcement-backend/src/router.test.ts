@@ -384,6 +384,52 @@ describe("Announcement Router", () => {
       expect(result.title).toBe("Updated Title");
     });
 
+    it("clears a saved start and end time when they are sent as null", async () => {
+      const context = createMockRpcContext({ user: adminUser });
+      let capturedSet: Record<string, unknown> | undefined;
+      mockDb.update.mockReturnValueOnce({
+        set: mock((v: Record<string, unknown>) => {
+          capturedSet = v;
+          return {
+            where: mock(() => ({
+              returning: mock(() =>
+                Promise.resolve([{ ...sampleAnnouncement, startsAt: null, expiresAt: null }]),
+              ),
+            })),
+          };
+        }),
+      } as never);
+
+      await call(
+        router.updateAnnouncement,
+        { id: "ann-1", startsAt: null, expiresAt: null },
+        { context },
+      );
+
+      expect(capturedSet?.startsAt).toBeNull();
+      expect(capturedSet?.expiresAt).toBeNull();
+    });
+
+    it("keeps saved times when they are omitted", async () => {
+      const context = createMockRpcContext({ user: adminUser });
+      let capturedSet: Record<string, unknown> | undefined;
+      mockDb.update.mockReturnValueOnce({
+        set: mock((v: Record<string, unknown>) => {
+          capturedSet = v;
+          return {
+            where: mock(() => ({
+              returning: mock(() => Promise.resolve([sampleAnnouncement])),
+            })),
+          };
+        }),
+      } as never);
+
+      await call(router.updateAnnouncement, { id: "ann-1", title: "T" }, { context });
+
+      expect(capturedSet && "startsAt" in capturedSet).toBe(false);
+      expect(capturedSet && "expiresAt" in capturedSet).toBe(false);
+    });
+
     it("never changes sort order on update (position stays stable)", async () => {
       const context = createMockRpcContext({ user: adminUser });
 

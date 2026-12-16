@@ -316,10 +316,9 @@ export interface SignalsExplorerTabMetadata {
    * Optional hook returning the count shown on the tab: what the tab shows in
    * the selected time range (`total`, plus `problems` for the red "1/4" look).
    * It must be ONE cheap, set-based read over the covered streams (a plugin's
-   * `count*AcrossStreams`). The shell mounts it for the active tab and, once
-   * that count is in, for the others; it passes `enabled: false` for a tab it
-   * does not want counted yet, so the hook MUST forward that to its query.
-   * Return `undefined` while loading or disabled.
+   * `count*AcrossStreams`). The shell calls it for EVERY readable tab on page
+   * load, not only the open one, so each tab shows its number up front: keep
+   * it a COUNT, never a row read. Return `undefined` while loading.
    */
   useTabCount?: (args: SignalsTabCountArgs) => SignalsTabCount | undefined;
 }
@@ -334,8 +333,6 @@ export interface SignalsTabCountArgs {
   to: string;
   /** The top-bar environment; streams without an environment always count. */
   environmentId: string | undefined;
-  /** False until the shell wants this tab's count (lazy per tab). */
-  enabled: boolean;
 }
 
 /** The count a tab shows after its label. */
@@ -378,29 +375,6 @@ export function toSignalsTabCount({
     : { total: result.total, problems: result.problems };
 }
 
-/**
- * Which tabs the shell counts now (lazy per tab): the active tab always, the
- * others only once the active tab's count is in and the device is not
- * low-power. A low-power device counts the active tab only.
- */
-export function tabsToCount({
-  tabIds,
-  activeId,
-  activeCounted,
-  isLowPower,
-}: {
-  tabIds: readonly string[];
-  activeId: string | undefined;
-  activeCounted: boolean;
-  isLowPower: boolean;
-}): Set<string> {
-  const enabled = new Set<string>();
-  if (activeId !== undefined) enabled.add(activeId);
-  if (!isLowPower && activeCounted) {
-    for (const id of tabIds) enabled.add(id);
-  }
-  return enabled;
-}
 
 /**
  * Whether a tab must load the choices / labels for a filter key: only while

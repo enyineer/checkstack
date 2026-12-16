@@ -22,7 +22,6 @@ import {
   authApiRef,
   AuthUser,
   AuthStrategy,
-  AccessRuleEntry,
 } from "../api";
 import { useAccessRules } from "../hooks/useAccessRules";
 import { UsersTab } from "./UsersTab";
@@ -84,10 +83,6 @@ export const AccessSettingsPage: React.FC = () => {
     {},
     { enabled: canReadRoles.allowed && needsRoles },
   );
-  const accessRulesRead = authClient.getAccessRules.useGatedQuery(
-    {},
-    { enabled: canReadRoles.allowed && active === "roles" },
-  );
   // Users show their sign-in method; only strategy managers can read them.
   const strategiesRead = authClient.getStrategies.useGatedQuery(
     {},
@@ -101,14 +96,12 @@ export const AccessSettingsPage: React.FC = () => {
   const sectionReads: GatedRead<unknown>[] = [
     ...(needsUsers ? [usersRead, strategiesRead] : []),
     ...(needsRoles ? [rolesRead] : []),
-    ...(active === "roles" ? [accessRulesRead] : []),
   ];
   const failedRead = sectionReads.find((read) => read.state === "error");
   const sectionLoading = sectionReads.some((read) => read.state === "loading");
 
   const users = readyData(usersRead) ?? [];
   const roles = readyData(rolesRead) ?? [];
-  const accessRuleEntries = readyData(accessRulesRead) ?? [];
   const strategies = readyData(strategiesRead) ?? [];
 
   const typedUsers = users as (AuthUser & { roles: string[] })[];
@@ -150,7 +143,6 @@ export const AccessSettingsPage: React.FC = () => {
         {active === "roles" && (
           <RolesTab
             roles={roles}
-            accessRulesList={accessRuleEntries as AccessRuleEntry[]}
             userRoleIds={currentUserRoleIds}
             canReadRoles={canReadRoles.allowed}
           />

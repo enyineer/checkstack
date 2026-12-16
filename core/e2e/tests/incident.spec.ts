@@ -1,6 +1,7 @@
 import { test, expect } from "@checkstack/test-utils-frontend/playwright";
 import type { Page } from "@playwright/test";
 import { pickResource } from "./support/pickers";
+import { createSystemViaEditor } from "./support/catalog";
 
 /**
  * Authenticated E2E for the Incidents area.
@@ -22,7 +23,7 @@ import { pickResource } from "./support/pickers";
  *   OUR namespaced incident only)
  *
  * Selectors are derived from the real component source (IncidentConfigPage,
- * IncidentEditor, IncidentDetailPage, SystemIncidentHistoryPage, CatalogConfigPage,
+ * IncidentEditorPage, IncidentDetailPage, SystemIncidentHistoryPage, CatalogConfigPage,
  * SystemEditor) - no invented strings.
  */
 test.describe.configure({ mode: "serial" });
@@ -90,10 +91,11 @@ test.describe("incidents", () => {
 
     await page.getByRole("button", { name: "Report incident", exact: true }).click();
 
-    // The create dialog opens.
-    const dialog = page.getByRole("dialog");
+    // The full-page create editor opens.
+    await expect(page).toHaveURL(/\/incidents\/new(\?|$)/, { timeout: NAV_TIMEOUT });
+    const editor = page.getByRole("main");
     await expect(
-      dialog.getByRole("heading", { name: "Report incident" }),
+      page.getByRole("heading", { name: "Report incident", level: 1 }),
     ).toBeVisible();
 
     // Provide a title but select NO system, then attempt to create. (We do not
@@ -101,29 +103,22 @@ test.describe("incidents", () => {
     // systems created by other parallel specs. The validation under test fires
     // purely from having zero systems *selected*, independent of how many
     // exist.)
-    await dialog.getByLabel("Title").fill(`Premature incident-${NS}`);
-    await dialog.getByRole("button", { name: "Report incident" }).click();
+    await editor.getByLabel("Title").fill(`Premature incident-${NS}`);
+    await editor.getByRole("button", { name: "Report incident", exact: true }).click();
 
-    // Validation now surfaces as an inline error and the dialog stays open.
+    // Save names the blocker (inline and in the save bar) and stays on the page.
     await expect(
-      page.getByText("At least one system must be selected"),
+      page.getByText("At least one system must be selected").first(),
     ).toBeVisible();
-    await expect(
-      dialog.getByRole("heading", { name: "Report incident" }),
-    ).toBeVisible();
+    await expect(page).toHaveURL(/\/incidents\/new(\?|$)/);
 
-    // The form is dirty (title filled), so Cancel opens the discard-confirm
-    // modal instead of closing immediately. Confirm the discard, then the
-    // editor dialog closes. Scope to the discard modal (title "Discard
-    // changes?", confirm button "Discard") to avoid the two-dialog strict-mode
-    // ambiguity while both are mounted.
-    await dialog.getByRole("button", { name: "Cancel" }).click();
+    // The form is dirty (title filled), so Cancel asks before discarding.
+    // Confirm, then the editor is left.
+    await editor.getByRole("button", { name: "Cancel" }).click();
     const discard = page.getByRole("dialog", { name: "Discard changes?" });
     await expect(discard).toBeVisible();
     await discard.getByRole("button", { name: "Discard" }).click();
-    await expect(
-      page.getByRole("dialog", { name: "Report incident" }),
-    ).toBeHidden();
+    await expect(page).not.toHaveURL(/\/incidents\/new/, { timeout: NAV_TIMEOUT });
   });
 
   test("creates a system via the catalog so incidents can target it", async ({
@@ -135,21 +130,9 @@ test.describe("incidents", () => {
       page.getByRole("heading", { name: "Systems", exact: true }),
     ).toBeVisible();
 
-    // The page header's "Add system" is the one create entry point.
-    await page.getByRole("link", { name: "Add system", exact: true }).click();
-
-    const dialog = page.getByRole("dialog");
-    await expect(
-      dialog.getByRole("heading", { name: "Add system" }),
-    ).toBeVisible();
-
-    await dialog.getByLabel("Name").fill(SYSTEM_NAME);
-    await dialog.getByRole("button", { name: "Add system" }).click();
-
-    await expect(dialog).toBeHidden();
-    // The new system appears in the management list. Scope to the desktop table:
-    // the ResponsiveTable's display:none MobileCardList duplicates the name.
-    await expect(page.getByRole("table").getByText(SYSTEM_NAME)).toBeVisible();
+    // The full-page "New system" editor; the new system appears in the
+    // management list it returns to.
+    await createSystemViaEditor({ page, name: SYSTEM_NAME });
   });
 
   test("creates an incident against the system", async ({ page }) => {
@@ -157,28 +140,28 @@ test.describe("incidents", () => {
 
     await page.getByRole("button", { name: "Report incident", exact: true }).click();
 
-    const dialog = page.getByRole("dialog");
+    await expect(page).toHaveURL(/\/incidents\/new(\?|$)/, { timeout: NAV_TIMEOUT });
+    const editor = page.getByRole("main");
     await expect(
-      dialog.getByRole("heading", { name: "Report incident" }),
+      page.getByRole("heading", { name: "Report incident", level: 1 }),
     ).toBeVisible();
 
-    await dialog.getByLabel("Title").fill(INCIDENT_TITLE);
-    await dialog.getByLabel("Description").fill(INCIDENT_DESCRIPTION);
+    await editor.getByLabel("Title").fill(INCIDENT_TITLE);
+    await editor.getByLabel("Description").fill(INCIDENT_DESCRIPTION);
 
     // Select the system we created by searching the picker for it.
     await pickResource({
       page,
-      scope: dialog,
+      scope: editor,
       label: "Affected systems",
       name: SYSTEM_NAME,
     });
 
-    await dialog.getByRole("button", { name: "Report incident" }).click();
-    await expect(dialog).toBeHidden();
+    await editor.getByRole("button", { name: "Report incident", exact: true }).click();
 
     // A new incident opens on its own page, where updates are posted, with
     // no "Discard changes?" prompt in the way (UX re-check N2).
-    await expect(page).toHaveURL(/\/incidents\/(?!config)[^/]+(\?|$)/, {
+    await expect(page).toHaveURL(/\/incidents\/(?!config|new)[^/]+(\?|$)/, {
       timeout: NAV_TIMEOUT,
     });
     await expect(
@@ -228,7 +211,7 @@ test.describe("incidents", () => {
 
     // Click the incident entry to open its detail page.
     await page.getByRole("row", { name: new RegExp(INCIDENT_TITLE) }).click();
-    await expect(page).toHaveURL(/\/incidents\/(?!config)[^/]+(\?|$)/, {
+    await expect(page).toHaveURL(/\/incidents\/(?!config|new)[^/]+(\?|$)/, {
       timeout: NAV_TIMEOUT,
     });
 

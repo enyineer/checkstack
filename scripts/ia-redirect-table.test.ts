@@ -169,7 +169,7 @@ const TABLE: ReadonlyArray<readonly [string, string]> = [
   ["/catalog/config", "/systems?configure=1"],
   ["/catalog/config?tab=groups", "/systems/groups"],
   ["/catalog/config?tab=environments", "/systems/environments"],
-  ["/catalog/config?action=create", "/systems?configure=1&action=create"],
+  ["/catalog/config?action=create", "/systems/new"],
   ["/systems/config", "/systems?configure=1"],
   ["/systems/config?tab=groups", "/systems/groups"],
   ["/catalog/system/s1", "/systems/s1"],

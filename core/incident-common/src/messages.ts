@@ -9,5 +9,7 @@ import { pluginMetadata } from "./plugin-metadata";
 export const incidentMessages = defineMessages(pluginMetadata, {
   incidents: "Incidents",
   incident: "Incident",
+  reportIncident: "Report incident",
+  editIncident: "Edit",
   tourTitle: "Incidents",
 });

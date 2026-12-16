@@ -59,7 +59,7 @@ const SEVERITY_LABELS: Record<Announcement["severity"], string> = {
  * A single compact announcement card with expand/collapse. Severity reads from
  * the leading icon (in its status colour) and a `StatusBadge` (glyph + word).
  */
-function AnnouncementCard({ announcement }: { announcement: Announcement }) {
+export function AnnouncementCard({ announcement }: { announcement: Announcement }) {
   const { isLowPower } = usePerformance();
   const [expanded, setExpanded] = useState(false);
   const kind = announcementSeverityToKind({ severity: announcement.severity });

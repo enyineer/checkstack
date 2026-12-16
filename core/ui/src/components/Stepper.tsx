@@ -33,14 +33,17 @@ const indicatorBase =
 
 const indicatorStatusClass: Record<StepStatus, string> = {
   completed: "border-primary bg-primary text-primary-foreground",
-  current: "border-link bg-card text-foreground font-bold",
+  current: "border-link bg-card text-foreground",
   upcoming: "border-border bg-card text-muted-foreground",
 };
 
+// Status is colour only - the weight (font-medium, on the title span) is the
+// same for every status, so a long title never re-wraps (and the stepper never
+// changes height) as the active step moves. See selection-stable-size.test.tsx.
 const titleStatusClass: Record<StepStatus, string> = {
-  completed: "text-foreground font-medium",
-  current: "text-foreground font-semibold",
-  upcoming: "text-muted-foreground font-medium",
+  completed: "text-foreground",
+  current: "text-foreground",
+  upcoming: "text-muted-foreground",
 };
 
 /**
@@ -141,7 +144,7 @@ export function Stepper({
                 />
               </div>
               <div className="mt-2 flex min-w-0 flex-col items-center gap-0.5 px-2 text-center">
-                <span className={cn("text-sm break-words", titleStatusClass[status])}>
+                <span className={cn("text-sm font-medium break-words", titleStatusClass[status])}>
                   {step.title}
                 </span>
                 {step.optional && (

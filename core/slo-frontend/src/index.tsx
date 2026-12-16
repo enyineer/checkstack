@@ -39,6 +39,27 @@ export default createFrontendPlugin({
       gate: slosIndexGate,
     },
     {
+      route: sloRoutes.routes.create,
+      // The full-page editor for a new SLO (`?system=<id>` preselects the
+      // system). Gated on the create procedure: a team-scoped manager of a
+      // system (the `create.parent` gate) reaches it without a global rule.
+      load: () =>
+        import("./pages/SloEditorPage").then((m) => ({
+          default: m.SloEditorPage,
+        })),
+      gate: { procedure: sloContract.createObjective },
+    },
+    {
+      route: sloRoutes.routes.edit,
+      // The same editor for an existing SLO, gated on its update procedure
+      // (the objective's manage grant, global or inherited from its system).
+      load: () =>
+        import("./pages/SloEditorPage").then((m) => ({
+          default: m.SloEditorPage,
+        })),
+      gate: { procedure: sloContract.updateObjective },
+    },
+    {
       route: sloRoutes.routes.detail,
       load: () =>
         import("./pages/SloDetailPage").then((m) => ({

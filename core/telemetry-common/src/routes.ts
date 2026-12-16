@@ -9,7 +9,9 @@ import { telemetrySettingsPage } from "./settings";
 /**
  * Settings > Organization > Telemetry, derived from the settings page
  * descriptor: `sources` is `/settings/telemetry` (opens on the Sources
- * section), `telemetrySection` its `/settings/telemetry/:section`. The log,
+ * section), `telemetrySection` its `/settings/telemetry/:section`. The source
+ * editor is a sub-route: `sourceCreate` (`/settings/telemetry/source/new`) and
+ * `sourceEdit` (`/settings/telemetry/source/:sourceId`). The log,
  * metric and trace stream lists are sections contributed by the stream
  * plugins, each on its own route (`/settings/telemetry/<kind>-streams`).
  */

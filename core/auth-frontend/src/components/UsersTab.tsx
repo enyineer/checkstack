@@ -122,12 +122,9 @@ export const UsersTab: React.FC<UsersTabProps> = ({
     );
   };
 
-  const createUserMutation = authClient.createCredentialUser.useGatedMutation({
-    toast: { fail: "Failed to create user" },
-    onError: (error) => {
-      throw error;
-    },
-  });
+  // No fail toast: CreateUserDialog shows a failed create inline, next to the
+  // form the person is still looking at.
+  const createUserMutation = authClient.createCredentialUser.useGatedMutation();
 
   // Each control reads the verdict of the very call it makes.
   const canCreateUsers = createUserMutation.allowed;

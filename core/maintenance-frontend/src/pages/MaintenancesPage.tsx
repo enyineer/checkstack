@@ -51,7 +51,6 @@ import {
   QueryBoundary,
 } from "@checkstack/ui";
 import { Plus, Wrench, Trash2, Edit2, CheckCircle2 } from "lucide-react";
-import { MaintenanceEditor } from "../components/MaintenanceEditor";
 import {
   maintenanceStatusRank,
   presentMaintenanceStatus,
@@ -70,6 +69,7 @@ import {
   formatWindowRange,
 } from "./maintenancesIndex.logic";
 import { maintenanceContract } from "@checkstack/maintenance-common";
+import { scheduleMaintenancePath } from "../system-hub.logic";
 
 /**
  * Lifecycle status facet. Labels come from the same presenter the detail page
@@ -130,10 +130,6 @@ const MaintenancesPageContent: React.FC = () => {
   const [showCompleted, setShowCompleted] = useState(false);
   const systemFilter = readSystemFilter({ searchParams });
 
-  const [editorOpen, setEditorOpen] = useState(false);
-  const [editingMaintenance, setEditingMaintenance] = useState<
-    MaintenanceWithSystems | undefined
-  >();
   const confirm = useConfirm();
 
   // Multi-select for the mass actions; only manageable ids ever enter it.
@@ -227,21 +223,16 @@ const MaintenancesPageContent: React.FC = () => {
     setSelectedIds(allSelected ? new Set() : new Set(selectableIds));
   };
 
-  const [presetSystemIds, setPresetSystemIds] = useState<string[]>([]);
-
-  // ?action=create (command palette, a system's "Schedule maintenance"),
-  // optionally carrying ?system= (or the legacy ?systemId=).
+  // The editor is its own page: `?action=create` (the command palette, old
+  // links), optionally carrying ?system= (or the legacy ?systemId=), forwards
+  // to it with the system pre-selected.
   useEffect(() => {
-    if (searchParams.get("action") === "create" && canCreate) {
-      const systemId = readSystemFilter({ searchParams });
-      setPresetSystemIds(systemId ? [systemId] : []);
-      setEditingMaintenance(undefined);
-      setEditorOpen(true);
-      const next = withoutSystemFilter({ searchParams });
-      next.delete("action");
-      setSearchParams(next, { replace: true });
-    }
-  }, [searchParams, canCreate, setSearchParams]);
+    if (searchParams.get("action") !== "create") return;
+    void navigate(
+      scheduleMaintenancePath({ systemId: readSystemFilter({ searchParams }) }),
+      { replace: true },
+    );
+  }, [searchParams, navigate]);
 
   const deleteMutation = maintenanceClient.deleteMaintenance.useMutation({
     toast: { ok: "Maintenance deleted", fail: "Failed to delete" },
@@ -324,15 +315,17 @@ const MaintenancesPageContent: React.FC = () => {
     bulkCompleteMutation.mutate({ ids: completableSelected });
   };
 
+  // A list narrowed to one system schedules for that system.
   const handleCreate = () => {
-    setPresetSystemIds(systemFilter ? [systemFilter] : []);
-    setEditingMaintenance(undefined);
-    setEditorOpen(true);
+    void navigate(scheduleMaintenancePath({ systemId: systemFilter }));
   };
 
   const handleEdit = (maintenance: MaintenanceWithSystems) => {
-    setEditingMaintenance(maintenance);
-    setEditorOpen(true);
+    void navigate(
+      resolveRoute(maintenanceRoutes.routes.edit, {
+        maintenanceId: maintenance.id,
+      }),
+    );
   };
 
   const detailHref = (maintenance: MaintenanceWithSystems) =>
@@ -704,15 +697,6 @@ const MaintenancesPageContent: React.FC = () => {
         </>
         )}
       </QueryBoundary>
-
-      <MaintenanceEditor
-        presetSystemIds={presetSystemIds}
-        open={editorOpen}
-        onOpenChange={setEditorOpen}
-        maintenance={editingMaintenance}
-        onSave={() => setEditorOpen(false)}
-        onCreated={(created) => void navigate(detailHref(created))}
-      />
     </PageLayout>
   );
 };

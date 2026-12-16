@@ -1,0 +1,97 @@
+---
+title: "Editor pages"
+description: "Build create and edit forms as full-page editors with the EditorPage kit from @checkstack/ui: sections, a section index and one sticky Save."
+---
+
+A rich create or edit form is a full page with its own route, not a dialog. The `EditorPage` kit in `@checkstack/ui` gives every such editor the same shape as the health-check editor: fields grouped into section cards, a sticky index that jumps between them on wide screens, and one sticky save bar that lists what blocks the save.
+
+## When to use a page, when a dialog
+
+Use an editor page when the form has more than a handful of fields, long text (markdown), pickers that load lists, or a schedule. Examples: maintenance windows, incidents, SLOs, systems, environments, roles, telemetry sources, GitOps providers and integration connections.
+
+Keep a [dialog](/checkstack/developer-guide/frontend/dialogs/) for a quick form of one to three fields that belongs to the page you are on, such as a new group, a secret value, or a status update on an incident.
+
+## Routes
+
+Give the editor a create route and an edit route in your plugin's `*-common` routes, and register both with a lazy `load` in the frontend plugin. Every button that used to open the dialog navigates instead, with `resolveRoute`. Pass any prefill (a preselected system) as search params.
+
+```ts
+// *-common/src/routes.ts
+export const fooRoutes = createRoutes("foo", {
+  list: { path: "/", ia: { parent: IaNodes.incidents, label: "Foos" } },
+  create: { path: "/new", ia: { parentRoute: "list", label: "New foo" } },
+  edit: { path: "/:fooId/edit", ia: { parentRoute: "list", label: "Edit foo" } },
+});
+```
+
+## The kit
+
+| Export | What it does |
+| --- | --- |
+| `useEditorSections({ prefix, sections, issues, initialExpanded? })` | Expanded state, the section being read, blocker counts per section and `jumpTo(anchor)`, which expands the section that holds the anchor and scrolls to it. |
+| `EditorBody` | The page body: the section index beside the editor column. `index` (the `indexProps` of `useEditorSections`) is required, so every editor shows the same section sidebar. |
+| `EditorSection` | One opaque section card. Collapsible, with a one-line `summary` when collapsed. Collapsed content stays mounted. |
+| `EditorSectionIndex` | The sticky index of sections with blocker counts, drawn by `EditorBody`. Shown from 1440px. |
+| `EditorSaveBar` | The sticky bar: what the save does, the blockers as jump links, Cancel, Discard and the one Save. |
+| `useSaveShortcut({ onSave })` | Ctrl or Cmd + S saves. |
+| `editorSaveState`, `issueCountsBySection`, `editorSectionAnchor` | The pure rules behind the components. |
+
+```tsx
+import {
+  EditorBody,
+  EditorSaveBar,
+  EditorSection,
+  PageLayout,
+  useEditorSections,
+  useSaveShortcut,
+  type EditorIssue,
+} from "@checkstack/ui";
+
+const SECTIONS = [
+  { id: "what", title: "What" },
+  { id: "when", title: "When" },
+] as const;
+
+export function FooEditorPage() {
+  const issues: EditorIssue<"what" | "when">[] = draft.title.trim()
+    ? []
+    : [{ section: "what", anchor: "foo-title", message: "Enter a title" }];
+  const editor = useEditorSections({ prefix: "foo", sections: SECTIONS, issues });
+  const save = () => {
+    if (issues.length > 0) return editor.jumpTo(issues[0].anchor);
+    createFoo.mutate(draft);
+  };
+  useSaveShortcut({ onSave: save });
+
+  return (
+    <PageLayout title="New foo" maxWidth="full">
+      <EditorBody index={editor.indexProps}>
+        <EditorSection {...editor.sectionProps("what")} summary={draft.title}>
+          <Input id="foo-title" value={draft.title} onChange={...} />
+        </EditorSection>
+        <EditorSection {...editor.sectionProps("when")} summary="Today, 1 hour">
+          ...
+        </EditorSection>
+        <EditorSaveBar
+          mode="create"
+          createLabel="Create foo"
+          issues={issues}
+          dirty={dirty}
+          saving={createFoo.isPending}
+          onSave={save}
+          onCancel={() => navigate(listHref)}
+          onJump={editor.jumpTo}
+        />
+      </EditorBody>
+    </PageLayout>
+  );
+}
+```
+
+## Rules
+
+- Save is never disabled for a blocker. Pressing it jumps to the first blocker, so the user learns what to fix.
+- Compute blockers in a pure function and unit-test it. Each blocker's `anchor` is the DOM id of the field that fixes it.
+- Guard unsaved changes with `useUnsavedChangesGuard`; Cancel asks before it discards.
+- An edit page that seeds its draft once from a query sets `gcTime: 0` on that query (see [query invalidation](/checkstack/developer-guide/frontend/query-invalidation/)).
+- Gate the save with the contract, as any write surface: `useGatedMutation` or `useProcedureAccess`, and pass `allowed` to `PageLayout` (see [access gating](/checkstack/developer-guide/frontend/access-gating/)).

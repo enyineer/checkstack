@@ -1,5 +1,5 @@
-import React, { useEffect, useMemo, useState } from "react";
-import { Link, useSearchParams } from "react-router";
+import React, { useEffect, useMemo } from "react";
+import { Link, useNavigate, useSearchParams } from "react-router";
 import {
   accessApiRef,
   readyData,
@@ -23,6 +23,7 @@ import {
   APP_DOC_SLUGS,
   docsPath,
   readSystemFilter,
+  systemFilterHref,
   withoutSystemFilter,
   resolveRoute,
 } from "@checkstack/common";
@@ -45,7 +46,6 @@ import {
   QueryBoundary,
 } from "@checkstack/ui";
 import { Edit2, Plus, Trash2 } from "lucide-react";
-import { SloEditor } from "../components/SloEditor";
 import { MilestoneFeed } from "../components/MilestoneFeed";
 import {
   compareSloRows,
@@ -66,7 +66,9 @@ interface SloRow {
  * error budget ruler and the burn rate. Create, edit and delete render only
  * for callers the contract authorizes (create via `createObjective`'s gate,
  * edit/delete per row via the objective's manage grant). `?system=<id>`
- * narrows to one system; `?action=create` opens the editor.
+ * narrows to one system. New and Edit open the full-page editor
+ * (`/slos/new`, `/slos/:sloId/edit`); the old `?action=create` link
+ * (bookmarks, `/slos/config` redirects) forwards to `/slos/new`.
  */
 const SlosPageContent: React.FC = () => {
   const sloClient = usePluginClient(SloApi);
@@ -119,20 +121,20 @@ const SlosPageContent: React.FC = () => {
       .toSorted((a, b) => compareSloRows({ a, b }));
   }, [objectives, systems, systemFilter]);
 
-  const [editorOpen, setEditorOpen] = useState(false);
-  const [editing, setEditing] = useState<SloObjective | undefined>();
   const confirm = useConfirm();
+  const navigate = useNavigate();
 
-  // ?action=create (command palette, old /slos/config links).
+  /** The new-SLO editor, with the page's system filter preselected. */
+  const createHref = systemFilter
+    ? systemFilterHref({ route: sloRoutes.routes.create, systemId: systemFilter })
+    : resolveRoute(sloRoutes.routes.create);
+
+  // ?action=create (old /slos/config links and bookmarks): the editor is a
+  // page now, so forward there.
+  const wantsCreate = searchParams.get("action") === "create";
   useEffect(() => {
-    if (searchParams.get("action") === "create" && canCreate) {
-      setEditing(undefined);
-      setEditorOpen(true);
-      const next = new URLSearchParams(searchParams);
-      next.delete("action");
-      setSearchParams(next, { replace: true });
-    }
-  }, [searchParams, canCreate, setSearchParams]);
+    if (wantsCreate) void navigate(createHref, { replace: true });
+  }, [wantsCreate, createHref, navigate]);
 
   const deleteMutation = sloClient.deleteObjective.useMutation({
     toast: { ok: "SLO deleted", fail: "Failed to delete SLO" },
@@ -148,10 +150,7 @@ const SlosPageContent: React.FC = () => {
     if (confirmed) deleteMutation.mutate({ id });
   };
 
-  const openCreate = () => {
-    setEditing(undefined);
-    setEditorOpen(true);
-  };
+  const openCreate = () => void navigate(createHref);
 
   const rowActions = (row: SloRow) =>
     canAccess(row.objective.id) ? (
@@ -159,10 +158,11 @@ const SlosPageContent: React.FC = () => {
         <RowAction
           icon={Edit2}
           label={`Edit SLO for ${row.systemName}`}
-          onClick={() => {
-            setEditing(row.objective);
-            setEditorOpen(true);
-          }}
+          onClick={() =>
+            void navigate(
+              resolveRoute(sloRoutes.routes.edit, { sloId: row.objective.id }),
+            )
+          }
         />
         <RowAction
           icon={Trash2}
@@ -382,14 +382,6 @@ const SlosPageContent: React.FC = () => {
       </QueryBoundary>
 
       {objectives.length > 0 && <MilestoneFeed />}
-
-      <SloEditor
-        open={editorOpen}
-        onOpenChange={setEditorOpen}
-        objective={editing}
-        initialSystemId={systemFilter}
-        onSave={() => setEditorOpen(false)}
-      />
     </PageLayout>
   );
 };

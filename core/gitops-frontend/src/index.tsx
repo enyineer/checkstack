@@ -10,6 +10,8 @@ import { gitopsSyncFailingEvidence } from "./problem-evidence";
 
 const loadGitOpsPage = () =>
   import("./pages/GitOpsPage").then((m) => ({ default: m.GitOpsPage }));
+const loadProviderEditor = () =>
+  import("./pages/ProviderEditorPage").then((m) => ({ default: m.ProviderEditorPage }));
 
 export const gitopsPlugin = createFrontendPlugin({
   metadata: pluginMetadata,
@@ -22,6 +24,11 @@ export const gitopsPlugin = createFrontendPlugin({
         descriptor: gitopsSettingsPage,
         sectionLayout: "tabs",
         load: loadGitOpsPage,
+        // Add and edit a provider on a full page (gated on create / update).
+        subRouteLoads: {
+          "/provider/new": loadProviderEditor,
+          "/provider/:providerId": loadProviderEditor,
+        },
       },
     ],
     sections: [

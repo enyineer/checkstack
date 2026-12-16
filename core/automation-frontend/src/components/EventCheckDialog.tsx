@@ -9,6 +9,7 @@ import {
   DialogDescription,
   DialogHeader,
   DialogTitle,
+  FormError,
   Label,
   LoadingSpinner,
   QueryErrorState,
@@ -56,6 +57,20 @@ export const EventCheckDialog: React.FC<{
   const [payloadText, setPayloadText] = React.useState("");
   const [subject, setSubject] = React.useState<EventCheckSubject>({ kind: "default" });
   const parsed = payloadText.trim() ? parseEventPayloadText({ text: payloadText }) : undefined;
+  // "Check this payload" with nothing entered says so instead of being dead.
+  const [emptyPayload, setEmptyPayload] = React.useState(false);
+  const payloadError = emptyPayload
+    ? "Enter a JSON payload first."
+    : parsed && !parsed.ok
+      ? parsed.error
+      : undefined;
+  const checkPayload = () => {
+    if (!parsed) {
+      setEmptyPayload(true);
+      return;
+    }
+    if (parsed.ok) setSubject({ kind: "payload", payload: parsed.payload });
+  };
   const memberTriggers = React.useMemo(() => memberCheckTriggers(triggers), [triggers]);
 
   const result = client.checkEvent.useGatedQuery(
@@ -65,11 +80,14 @@ export const EventCheckDialog: React.FC<{
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl">
+      {/* Top-anchored: the result loads after opening and changes with every
+          check. */}
+      <DialogContent size="lg" anchor="top">
         <DialogHeader>
-          <DialogTitle>Check an event against this automation</DialogTitle>
+          <DialogTitle>Check an event</DialogTitle>
           <DialogDescription>
-            Nothing runs. Edit the payload to try another event.
+            Shows which trigger and condition of this automation accepts or
+            rejects an event, and why. Nothing runs.
           </DialogDescription>
         </DialogHeader>
         {result.state === "loading" ? (
@@ -117,23 +135,36 @@ export const EventCheckDialog: React.FC<{
               <Label htmlFor="event-check-payload" className="text-xs">
                 Try another payload (JSON)
               </Label>
+              <p id="event-check-payload-hint" className="text-xs text-muted-foreground">
+                Ctrl or Cmd + Enter checks it.
+              </p>
               <Textarea
                 id="event-check-payload"
                 value={payloadText}
-                onChange={(event) => setPayloadText(event.target.value)}
+                onChange={(event) => {
+                  setPayloadText(event.target.value);
+                  setEmptyPayload(false);
+                }}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
+                    event.preventDefault();
+                    checkPayload();
+                  }
+                }}
                 placeholder='e.g. {"severity": "high"}'
                 className="min-h-24 font-mono text-xs"
                 spellCheck={false}
+                aria-invalid={payloadError ? true : undefined}
+                aria-describedby={
+                  payloadError
+                    ? "event-check-payload-hint event-check-payload-error"
+                    : "event-check-payload-hint"
+                }
               />
-              {parsed && !parsed.ok && (
-                <p className="text-xs text-destructive">{parsed.error}</p>
-              )}
-              <Button
-                size="sm"
-                variant="secondary"
-                disabled={!parsed || !parsed.ok}
-                onClick={() => parsed?.ok && setSubject({ kind: "payload", payload: parsed.payload })}
-              >
+              <FormError id="event-check-payload-error" className="text-xs">
+                {payloadError}
+              </FormError>
+              <Button size="sm" variant="secondary" onClick={checkPayload}>
                 Check this payload
               </Button>
             </div>
@@ -169,6 +200,7 @@ const MemberCheckPicker: React.FC<{
   const previewData = preview.state === "ready" ? preview.data : undefined;
   const systems = previewData?.systems ?? [];
   const systemSelectId = React.useId();
+  const triggerSelectId = React.useId();
   if (!trigger) return null;
   return (
     <div className="space-y-2 rounded border border-border bg-card p-2">
@@ -180,7 +212,9 @@ const MemberCheckPicker: React.FC<{
       <div className="flex flex-wrap items-end gap-2">
         {triggers.length > 1 && (
           <div className="space-y-1">
-            <Label className="text-xs">Trigger</Label>
+            <Label htmlFor={triggerSelectId} className="text-xs">
+              Trigger
+            </Label>
             <Select
               value={trigger.triggerId}
               onValueChange={(next) => {
@@ -188,7 +222,7 @@ const MemberCheckPicker: React.FC<{
                 setSystemId("");
               }}
             >
-              <SelectTrigger className="h-8 w-48 text-xs" aria-label="Trigger">
+              <SelectTrigger id={triggerSelectId} className="h-8 w-48 text-xs">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>

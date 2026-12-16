@@ -1,11 +1,13 @@
 import { defineSettingsPage } from "@checkstack/common";
 import { pluginMetadata } from "./plugin-metadata";
 import { integrationAccess } from "./access";
+import { integrationContract } from "./rpc-contract";
 
 /**
  * Settings > Organization > Integrations (`/settings/integrations`): the
  * available providers and their connections. A provider's connections open on
- * the `:providerId` sub-route.
+ * the `:providerId` sub-route; a connection is created and edited on its own
+ * full page below that list (`/:providerId/new`, `/:providerId/:connectionId`).
  */
 export const integrationSettingsPage = defineSettingsPage({
   pluginId: pluginMetadata.pluginId,
@@ -41,6 +43,20 @@ export const integrationSettingsPage = defineSettingsPage({
       label: "Connections",
       key: "connections",
       legacy: ["/integration/connections/:providerId"],
+    },
+    {
+      path: "/:providerId/new",
+      label: "New connection",
+      key: "connectionCreate",
+      parent: "connections",
+      gate: { procedure: integrationContract.createConnection },
+    },
+    {
+      path: "/:providerId/:connectionId",
+      label: "Connection",
+      key: "connectionEdit",
+      parent: "connections",
+      gate: { procedure: integrationContract.updateConnection },
     },
   ],
 });

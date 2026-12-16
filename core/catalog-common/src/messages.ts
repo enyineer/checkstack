@@ -11,4 +11,7 @@ export const catalogMessages = defineMessages(pluginMetadata, {
   groups: "Groups",
   environments: "Environments",
   system: "System",
+  newSystem: "New system",
+  environment: "Environment",
+  newEnvironment: "New environment",
 });

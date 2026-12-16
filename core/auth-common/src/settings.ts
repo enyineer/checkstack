@@ -147,6 +147,24 @@ export const accessSettingsPage = defineSettingsPage({
     "Teams and what they own, users and their roles, and applications (service accounts) that call the API.",
   icon: "Users",
   routes: { page: "settings", section: "accessSection" },
+  // The full-page role editor, reached from the Roles section. `/role/new`
+  // creates a custom role (`?from=<roleId>` duplicates one); `/role/:roleId`
+  // edits a custom role. Each is gated by the procedure its save calls. (Not
+  // `/roles/...`: sections and sub-routes share one URL namespace.)
+  subRoutes: [
+    {
+      path: "/role/new",
+      label: "New role",
+      key: "roleCreate",
+      gate: { procedure: authContract.createCustomRole },
+    },
+    {
+      path: "/role/:roleId",
+      label: "Edit role",
+      key: "roleEdit",
+      gate: { procedure: authContract.updateCustomRole },
+    },
+  ],
   keywords: ["permissions", "rbac", "members", "grants", "ownership"],
   order: 0,
   sections: [

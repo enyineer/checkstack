@@ -85,6 +85,6 @@ export const UpdateAnnouncementInputSchema = z.object({
   visibility: AnnouncementVisibilityEnum.optional().describe("New audience."),
   displayMode: AnnouncementDisplayModeEnum.optional().describe("New display location."),
   active: z.boolean().optional().describe("Show or hide the announcement."),
-  startsAt: z.date().optional().describe("Show from this time (ISO 8601). Omit to show immediately."),
-  expiresAt: z.date().optional().describe("Hide after this time (ISO 8601). Omit to never expire."),
+  startsAt: z.date().nullable().optional().describe("Show from this time (ISO 8601). Omit to keep the saved time; null to show immediately."),
+  expiresAt: z.date().nullable().optional().describe("Hide after this time (ISO 8601). Omit to keep the saved time; null to never expire."),
 });

@@ -1,4 +1,4 @@
-import { systemFilterHref } from "@checkstack/common";
+import { resolveRoute, systemFilterHref } from "@checkstack/common";
 import { maintenanceRoutes } from "@checkstack/maintenance-common";
 import type {
   SystemSituation,
@@ -33,17 +33,18 @@ export function maintenanceSectionState({
   return { visible: count > 0, count, loading };
 }
 
-/** Href of the maintenance editor, pre-scoped to one system. */
-export function scheduleMaintenanceHref({
+/**
+ * Path of the "Schedule maintenance" editor page, with `systemId` (when given)
+ * pre-selected as an affected system.
+ */
+export function scheduleMaintenancePath({
   systemId,
 }: {
-  systemId: string;
+  systemId?: string;
 }): string {
-  return systemFilterHref({
-    route: maintenanceRoutes.routes.overview,
-    systemId,
-    query: { action: "create" },
-  });
+  return systemId
+    ? systemFilterHref({ route: maintenanceRoutes.routes.create, systemId })
+    : resolveRoute(maintenanceRoutes.routes.create);
 }
 
 /** The running maintenance window the banner's primary action opens. */

@@ -29,6 +29,10 @@ import { incidentTourContribution } from "@checkstack/incident-common";
 
 const ext = extensionScope(pluginMetadata);
 
+/** One loader for the create and edit routes, so switching between them keeps the page mounted. */
+const loadIncidentEditorPage = () =>
+  import("./pages/IncidentEditorPage").then((m) => ({ default: m.IncidentEditorPage }));
+
 export default createFrontendPlugin({
   metadata: pluginMetadata,
   // Routing half of the mention provider; the search half installs from
@@ -47,6 +51,21 @@ export default createFrontendPlugin({
           default: m.IncidentsPage,
         })),
       gate: incidentsIndexGate,
+    },
+    {
+      // Full-page "Report incident" editor. Gated on the create procedure, so
+      // a team-scoped system manager (the `catalog.system` parent gate) or a
+      // creator grant reaches it without the global rule.
+      route: incidentRoutes.routes.create,
+      load: loadIncidentEditorPage,
+      gate: { procedure: incidentContract.createIncident },
+    },
+    {
+      // Full-page edit of one incident: Manage on THIS incident (global rule
+      // or a team grant); the page re-checks the instance verdict.
+      route: incidentRoutes.routes.edit,
+      load: loadIncidentEditorPage,
+      gate: { procedure: incidentContract.updateIncident },
     },
     {
       route: incidentRoutes.routes.detail,

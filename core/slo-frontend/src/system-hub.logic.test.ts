@@ -22,9 +22,9 @@ describe("slosTabState", () => {
 });
 
 describe("addSloHref", () => {
-  it("opens the editor narrowed to the system", () => {
+  it("opens the new-SLO editor with the system preselected", () => {
     expect(addSloHref({ systemId: "s1" })).toBe(
-      "/slos?action=create&system=s1",
+      "/slos/new?system=s1",
     );
   });
 });

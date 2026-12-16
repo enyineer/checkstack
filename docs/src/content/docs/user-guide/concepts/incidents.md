@@ -204,9 +204,9 @@ qualified (already resolved, deleted, or not yours to manage).
 | Where to go | What you do there |
 |-------------|-------------------|
 | **Incidents** (`/incidents`) | One list for everyone: severity, title, status, systems and start time. Filter by status or severity, show resolved incidents, or add `?system=<id>` to list one system's incidents. If you may manage incidents (globally, or through a team that manages the incident or its system) you also get **Report incident**, the row actions and the checkboxes for mass resolve / mass delete. The old `/incidents/config` URL redirects here. |
-| **Report incident** | Create a new incident. Set title, description, severity, attach systems, optionally override system health. |
-| **Incident page** (`/incidents/<id>`) | Post updates, change status, manage hotlinks, and restrict team access - all self-persisting. Use the edit dialog for the deferred-save fields (title, severity, affected systems, health override). |
-| **System page, Incidents tab** (`/systems/<id>/incidents`) | Every incident reported against this system, with its maintenance windows in the same tab. **Declare incident** in the system's header menu opens the create dialog with the system preselected. |
+| **Report incident** (`/incidents/new`) | A full-page editor: what happened (title, severity, description), affected systems and their health while the incident is open, notification suppression and the owning team. One **Report incident** button saves it and opens the new incident. Links can pre-fill it: `?system=<id>` (repeatable), `?title=`, `?severity=minor\|major\|critical`. |
+| **Incident page** (`/incidents/<id>`) | Post updates, change status, manage hotlinks, and restrict team access - all self-persisting. **Edit** opens the editor (`/incidents/<id>/edit`) for the fields that save together (title, severity, description, affected systems, health override, suppression). |
+| **System page, Incidents tab** (`/systems/<id>/incidents`) | Every incident reported against this system, with its maintenance windows in the same tab. **Declare incident** in the system's header menu opens the incident editor with the system preselected. |
 | **Home** | Open incidents show up as rows on the affected system's card, with the incident as the card's main action. |
 
 The **Incidents** entry in the sidebar shows how many incidents are open.

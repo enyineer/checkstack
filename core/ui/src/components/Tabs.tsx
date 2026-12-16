@@ -325,15 +325,17 @@ export const Tabs: React.FC<TabsProps> = ({
               onKeyDown={(e) => handleKeyDown(e, index)}
               // Porcelain underline tabs: the active tab is ink 700 with a
               // 2px cobalt underline (cobalt = selection), inactive tabs are
-              // muted. No pill, no fill, no shadow.
+              // muted. No pill, no fill, no shadow. The weight is the SAME in
+              // both states: a bold active tab is wider, so the strip would
+              // shift as you switch (selection-stable-size.test.tsx).
               className={cn(
-                "relative flex shrink-0 items-center justify-start gap-2 whitespace-nowrap border-b-2 px-1 py-2 text-sm transition-colors",
+                "relative flex shrink-0 items-center justify-start gap-2 whitespace-nowrap border-b-2 px-1 py-2 text-sm font-medium transition-colors",
                 "[-webkit-tap-highlight-color:transparent]",
                 focusRing,
                 "focus-visible:ring-offset-0",
                 isActive
-                  ? "border-link font-bold text-foreground"
-                  : "border-transparent font-medium text-muted-foreground hover:text-foreground",
+                  ? "border-link text-foreground"
+                  : "border-transparent text-muted-foreground hover:text-foreground",
                 item.align === "end" && "ml-auto",
                 flashId === item.id && "ring-2 ring-ring/40",
               )}

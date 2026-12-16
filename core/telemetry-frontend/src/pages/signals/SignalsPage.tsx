@@ -17,7 +17,6 @@ import {
   PageLayout,
   Skeleton,
   Tabs,
-  usePerformance,
 } from "@checkstack/ui";
 import {
   applySignalsFiltersPatch,
@@ -25,7 +24,6 @@ import {
   readSignalsFilters,
   resolveSignalsTab,
   SignalsExplorerTabSlot,
-  tabsToCount,
   writeSignalsFilters,
   type SignalsExplorerTabContext,
   type SignalsFilterKey,
@@ -68,9 +66,9 @@ function useNoTabCount(
 
 /**
  * Mounts one tab's count hook (a single set-based read the stream plugin owns)
- * and reports it up. Rendered only for tabs that declare `useTabCount`; the
- * hook's own `enabled` flag keeps a tab the shell does not want counted yet
- * from reading anything.
+ * and reports it up. Rendered for every readable tab that declares
+ * `useTabCount`, all at once: each count is one cheap backend COUNT, so every
+ * tab shows its number on load, not only after it is opened.
  */
 function TabCountProbe({
   entry,
@@ -108,7 +106,6 @@ export function SignalsPage(): React.ReactElement {
   const scope = useGlobalScope();
   const crossAreaLink = useCrossAreaLink();
   const entries = useSlotExtensions(SignalsExplorerTabSlot);
-  const { isLowPower } = usePerformance();
 
   const [access, setAccess] = useState<
     Record<string, { loading: boolean; allowed: boolean }>
@@ -205,19 +202,6 @@ export function SignalsPage(): React.ReactElement {
   const from = scope.resolved.start.toISOString();
   const to = scope.resolved.end.toISOString();
   const live = scope.paused === undefined && scope.refreshSeconds > 0;
-  // Counts load lazily per tab: the active tab first, the others once it is in
-  // (and never on a low-power device).
-  const countedTabs = useMemo(
-    () =>
-      tabsToCount({
-        tabIds: visible.map((tab) => tab.entry.id),
-        activeId: active?.entry.id,
-        activeCounted:
-          active !== undefined && counts[active.entry.id] !== undefined,
-        isLowPower,
-      }),
-    [visible, active, counts, isLowPower],
-  );
   const context = useMemo<SignalsExplorerTabContext | undefined>(
     () =>
       activeKind === undefined
@@ -286,7 +270,6 @@ export function SignalsPage(): React.ReactElement {
               from,
               to,
               environmentId: scope.environmentId,
-              enabled: countedTabs.has(tab.entry.id),
             }}
             onResult={onCount}
           />

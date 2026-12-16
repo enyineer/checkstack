@@ -11,15 +11,14 @@ import { toTraceStreamScope } from "./signals-tab.logic";
 /**
  * Count for the Signals tab: what the tab shows in the selected time range,
  * from ONE set-based `countTracesAcrossStreams` read over the readable streams in scope
- * (the stream and system chips and the top-bar environment). Lazy: the shell
- * passes `enabled: false` until it wants this tab counted.
+ * (the stream and system chips and the top-bar environment). The shell
+ * counts every readable tab on load, so this read runs up front.
  */
 export function useTracesTabCount({
   filters,
   from,
   to,
   environmentId,
-  enabled,
 }: SignalsTabCountArgs): SignalsTabCount | undefined {
   const client = usePluginClient(TracestreamApi);
   const input = useMemo(
@@ -31,7 +30,6 @@ export function useTracesTabCount({
     [filters, environmentId, from, to],
   );
   const read = client.countTracesAcrossStreams.useGatedQuery(input, {
-    enabled,
     placeholderData: (previous) => previous,
   });
   // A badge count, not an empty state: an unread count shows no badge.

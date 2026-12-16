@@ -15,29 +15,34 @@ In the sidebar, open **Incidents** (`/incidents`). The page lists every incident
 
 ## 2. Create a new incident
 
-1. Click **Report incident** in the page header. To start from one system instead, open the system's page and pick **Declare incident** from its header menu (or from the status banner while the system is failing); the system is then preselected. To start from a [problem](/checkstack/user-guide/concepts/problems/), open it (every alert links to it) and click **Open incident**: the title, severity and system are filled in and the problem is linked to the incident.
-2. Fill in the dialog:
-   - **Title** - short, descriptive, present tense. For example `Payments API returning 502s`.
-   - **Description** - the long-form context: what is broken, who reported it, anything reproducible.
-   - **Severity** - pick one of Informational (stored as `minor`), Major, or Critical. Severity is informational; it does not change Checkstack's behaviour.
-   - **Affected systems** - tick every system this incident touches. At least one is required. The list is scoped to systems you can read.
-3. Click **Report incident**.
+1. Click **Report incident** in the page header. The editor opens as its own page (`/incidents/new`). To start from one system instead, open the system's page and pick **Declare incident** from its header menu (or from the status banner while the system is failing); the system is then preselected. To start from a [problem](/checkstack/user-guide/concepts/problems/), open it (every alert links to it) and click **Open incident**: the title, severity and system are filled in and the problem is linked to the incident.
+2. Fill in the editor's sections, top to bottom:
+   - **What happened**
+     - **Title** - short, descriptive, present tense. For example `Payments API returning 502s`.
+     - **Severity** - Informational (stored as `minor`), Major (the default) or Critical. Severity ranks and colors the incident; it does not change how Checkstack alerts.
+     - **Description** - optional long-form context: what is broken, who reported it, anything reproducible. Markdown works, and `#` links another incident or maintenance.
+   - **Affected systems**
+     - **Affected systems** - every system this incident touches. At least one is required. Without the global incident rule, the picker offers only the systems you manage.
+     - **System health while open** - leave it **As measured**, or force the systems to **Degraded** or **Down** until the incident is resolved (for issues no health check can detect). A check reporting a worse status still wins.
+   - **Notifications** - see step 3.
+   - **Ownership** - the team that owns the incident. Required when you can create incidents only through a team.
+3. Click **Report incident** in the save bar at the bottom (or press Ctrl+S / Cmd+S). If something is missing, the save bar lists it and jumps to the field instead of saving.
 
-The incident lands with status `investigating` and appears in the list.
+The incident lands with status `investigating` and its page opens.
 
 ## 3. Decide whether to suppress notifications
 
 While the incident is open, new problems on the affected systems keep sending alerts by default.
 
-In the incident editor, tick **Suppress notifications** if you do not want followers to hear about new problems on the affected systems while the incident is open. Problems that start during the incident are silent for their whole life and are listed under **Linked problems** on the incident page; one still going when you resolve the incident sends one "still open" message.
+In the incident editor's **Notifications** section, tick **Suppress notifications** if you do not want followers to hear about new problems on the affected systems while the incident is open. Problems that start during the incident are silent for their whole life and are listed under **Linked problems** on the incident page; one still going when you resolve the incident sends one "still open" message.
 
 > [!NOTE]
 > Suppression applies to problems and dependency-cascade notifications for the affected systems. It does NOT suppress the incident's own update timeline - status changes and notes you post are intentionally always sent so on-call channels see your progress. See [Silence alerts](/checkstack/user-guide/guides/silence-alerts/) for the full silencing contract.
 
-Click **Update** to save.
+To change an open incident, click **Edit** on its page (`/incidents/<id>/edit`), or **Edit** in its row on the Incidents list, then **Save changes**. Saving takes you back to the incident.
 
 > [!NOTE]
-> The create/edit dialog carries only the deferred-save fields (title, description, severity, affected systems, health override, and notification suppression). Status updates, hotlinks, and team access are living data that you manage on the incident's page (`/incidents/<id>`) - each change there saves immediately. The dialog links you to that page when you are editing an existing incident.
+> The editor holds only the fields that save together (title, severity, description, affected systems, health override and notification suppression). Status updates, hotlinks and team access are living data that you manage on the incident's page (`/incidents/<id>`) - each change there saves immediately.
 
 ## 4. Post a status update with the first transition
 

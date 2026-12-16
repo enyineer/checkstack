@@ -163,15 +163,16 @@ test("a system-creator team may also create & manage its own groups and environm
       ? addEnvFirst
       : memberPage.getByRole("button", { name: "Add environment" })
     ).click();
-    const envDialog = memberPage.getByRole("dialog");
+    // The full-page environment editor; saving returns to the list.
+    const envEditor = memberPage.getByRole("main");
     await expect(
-      envDialog.getByRole("heading", { name: "Add environment" }),
-    ).toBeVisible();
-    await envDialog.getByLabel("Name").fill(MEMBER_ENV);
-    await envDialog
+      envEditor.getByRole("heading", { name: "New environment" }),
+    ).toBeVisible({ timeout: NAV });
+    await envEditor.locator("#environment-name").fill(MEMBER_ENV);
+    await envEditor
       .getByRole("button", { name: "Add environment" })
       .click();
-    await expect(memberPage.getByRole("dialog")).toHaveCount(0, {
+    await expect(memberPage).toHaveURL(/\/systems\/environments$/, {
       timeout: NAV,
     });
     // The member's environment lands and is theirs to manage (delete offered).

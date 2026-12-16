@@ -88,7 +88,7 @@ Systems are the catalog units that everything else attaches to. In the sidebar:
 1. Open **Systems** (`/systems`).
 2. Click **Add system** (on an empty install, **Add your first system**).
 3. Give it a name (for example, `Payments API`) and an optional description.
-4. Click **Add system**.
+4. Click **Add system** in the save bar at the bottom of the **New system** page.
 
 The system appears in the Systems table. You can add contacts and links now or later on the system page's **Settings** tab.
 

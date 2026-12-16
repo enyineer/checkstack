@@ -18,6 +18,10 @@ import { maintenanceTourContribution } from "@checkstack/maintenance-common";
 
 const ext = extensionScope(pluginMetadata);
 
+/** One loader for the create and edit routes, so switching between them keeps the page mounted. */
+const loadMaintenanceEditorPage = () =>
+  import("./pages/MaintenanceEditorPage").then((m) => ({ default: m.MaintenanceEditorPage }));
+
 export default createFrontendPlugin({
   metadata: pluginMetadata,
   // Routing half of the mention provider; the search half installs from
@@ -42,6 +46,22 @@ export default createFrontendPlugin({
           { procedure: maintenanceContract.getBulkMaintenancesForSystems },
         ],
       },
+    },
+    {
+      // The full-page editor for a new window. Contract-gated: a global
+      // maintenance manager, a team with a maintenance create grant, or a
+      // manager of any system (the backend authorizes create by MANAGE on the
+      // referenced systems) reaches it.
+      route: maintenanceRoutes.routes.create,
+      load: loadMaintenanceEditorPage,
+      gate: { procedure: maintenanceContract.createMaintenance },
+    },
+    {
+      // The full-page editor of one window: a team grant on THIS window opens
+      // it without the global manage rule.
+      route: maintenanceRoutes.routes.edit,
+      load: loadMaintenanceEditorPage,
+      gate: { procedure: maintenanceContract.updateMaintenance },
     },
     {
       route: maintenanceRoutes.routes.detail,

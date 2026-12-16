@@ -1,10 +1,8 @@
-import React, { useState } from "react";
+import React from "react";
 import { Link, useNavigate } from "react-router";
 import {
   PageLayout,
   Button,
-  Input,
-  Label,
   EmptyState,
   DataTable,
   type DataTableColumn,
@@ -13,11 +11,6 @@ import {
   RowAction,
   LoadingSpinner,
   QueryBoundary,
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogFooter,
   useConfirm,
 } from "@checkstack/ui";
 import { Plus, ExternalLink, Trash2, Pencil } from "lucide-react";
@@ -28,7 +21,7 @@ import {
   useApi,
   accessApiRef,
 } from "@checkstack/frontend-api";
-import { resolveRoute, extractErrorMessage } from "@checkstack/common";
+import { resolveRoute } from "@checkstack/common";
 import {
   StatusPageApi,
   statusPageAccess,
@@ -37,18 +30,11 @@ import {
   statusPageResourceTypes,
   type StatusPageSummary,
 } from "@checkstack/status-page-common";
-import { TeamOwnershipPicker } from "@checkstack/auth-frontend";
-import { slugify } from "../utils/slugify";
 
 export const StatusPagesListPage: React.FC = () => {
   const client = usePluginClient(StatusPageApi);
   const navigate = useNavigate();
   const accessApi = useApi(accessApiRef);
-  // `allowGlobal` on the ownership picker needs the true global-manage grant,
-  // so keep the raw access check for it.
-  const { allowed: canCreateGlobal } = accessApi.useAccess(
-    statusPageAccess.page.manage,
-  );
   // Gate the create button on the platform create primitive (global-manage
   // holders and team-scoped creators both pass automatically).
   const { allowed: canCreate } = accessApi.useProcedureAccess(
@@ -69,25 +55,8 @@ export const StatusPagesListPage: React.FC = () => {
     resourceIds: pages.map((p) => p.id),
   });
 
-  const [creating, setCreating] = useState(false);
-  const [title, setTitle] = useState("");
-  const [slug, setSlug] = useState("");
-  // The slug auto-follows the title UNTIL the user edits the slug themselves.
-  const [slugEdited, setSlugEdited] = useState(false);
-  const [teamId, setTeamId] = useState<string | null>(null);
-  const [createError, setCreateError] = useState<string | null>(null);
   const confirm = useConfirm();
 
-  const createMutation = client.createStatusPage.useMutation({
-    onSuccess: (page) => {
-      setCreating(false);
-      setTitle("");
-      setSlug("");
-      setSlugEdited(false);
-      navigate(resolveRoute(statusPageRoutes.routes.builder, { id: page.id }));
-    },
-    onError: (e) => setCreateError(extractErrorMessage(e, "Couldn't create page")),
-  });
   const deleteMutation = client.deleteStatusPage.useMutation({
     toast: { ok: "Status page deleted", fail: "Couldn't delete status page" },
   });
@@ -188,14 +157,7 @@ export const StatusPagesListPage: React.FC = () => {
       actions={
         canCreate ? (
           <Button
-            onClick={() => {
-              setTitle("");
-              setSlug("");
-              setSlugEdited(false);
-              setTeamId(null);
-              setCreateError(null);
-              setCreating(true);
-            }}
+            onClick={() => navigate(resolveRoute(statusPageRoutes.routes.create))}
           >
             <Plus className="mr-1.5 h-4 w-4" /> New status page
           </Button>
@@ -250,67 +212,6 @@ export const StatusPagesListPage: React.FC = () => {
         />
         )}
       </QueryBoundary>
-
-      <Dialog open={creating} onOpenChange={setCreating}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>New status page</DialogTitle>
-          </DialogHeader>
-          <div className="space-y-4 py-2">
-            <div className="space-y-1.5">
-              <Label>Title</Label>
-              <Input
-                value={title}
-                onChange={(e) => {
-                  setTitle(e.target.value);
-                  if (!slugEdited) setSlug(slugify(e.target.value));
-                }}
-                placeholder="Acme Status"
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label>Slug</Label>
-              <Input
-                value={slug}
-                onChange={(e) => {
-                  setSlugEdited(true);
-                  setSlug(slugify(e.target.value));
-                }}
-                placeholder="acme"
-              />
-              <p className="text-xs text-muted-foreground">
-                Public URL: /statuspage/view/{slug || "your-slug"}
-              </p>
-            </div>
-            <TeamOwnershipPicker
-              value={teamId}
-              onChange={setTeamId}
-              allowGlobal={canCreateGlobal}
-            />
-            {createError && (
-              <p className="text-sm text-destructive">{createError}</p>
-            )}
-          </div>
-          <DialogFooter>
-            <Button variant="secondary" onClick={() => setCreating(false)}>
-              Cancel
-            </Button>
-            <Button
-              disabled={!title || !slug || createMutation.isPending}
-              onClick={() => {
-                setCreateError(null);
-                createMutation.mutate({
-                  title,
-                  slug,
-                  ...(teamId ? { teamId } : {}),
-                });
-              }}
-            >
-              Create
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
     </PageLayout>
   );
 };

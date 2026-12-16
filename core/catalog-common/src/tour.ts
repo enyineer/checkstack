@@ -7,7 +7,7 @@ import {
 } from "@checkstack/tips-common";
 import { pluginMetadata } from "./plugin-metadata";
 import { catalogContract } from "./rpc-contract";
-import { catalogRoutes, catalogConfigureHref } from "./routes";
+import { catalogRoutes, catalogCreateSystemHref } from "./routes";
 
 
 /** Tour chapters this plugin owns (see `@checkstack/tips-common` `defineTourChapter`). */
@@ -54,7 +54,7 @@ export const catalogTourContribution = defineTourContribution({
         text: "Register a service you want to monitor. A name is enough to start; owners, links and contacts can come later.",
         anchor: navAnchor(IaNodes.systems),
         route: catalogRoutes.routes.home,
-        action: { label: "Add a system", gate: catalogContract.createSystem, href: catalogConfigureHref({ create: true }) },
+        action: { label: "Add a system", gate: catalogContract.createSystem, href: catalogCreateSystemHref() },
       },
 {
         id: "environments",
@@ -81,7 +81,7 @@ export const catalogTourContribution = defineTourContribution({
         action: {
           label: "Add a system",
           gate: catalogContract.createSystem,
-          href: catalogConfigureHref({ create: true }),
+          href: catalogCreateSystemHref(),
         },
       },
     }),

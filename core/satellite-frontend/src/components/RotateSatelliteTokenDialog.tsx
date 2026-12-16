@@ -12,10 +12,12 @@ import {
   DialogTitle,
   DialogFooter,
   Button,
+  FormError,
   Input,
   Label,
   useToast,
 } from "@checkstack/ui";
+import { extractErrorMessage } from "@checkstack/common";
 import { Copy, AlertTriangle, RefreshCw } from "lucide-react";
 
 interface Props {
@@ -48,7 +50,8 @@ export const RotateSatelliteTokenDialog: React.FC<Props> = ({
   }, [satellite]);
 
   const rotateMutation = satelliteClient.rotateSatelliteToken.useMutation({
-    toast: { ok: "Satellite token rotated", fail: "Failed to rotate token" },
+    // A failed rotation is shown inline in the dialog.
+    toast: { ok: "Satellite token rotated" },
     onSuccess: (data) => {
       setCredentials({
         clientId: data.satellite.id,
@@ -69,24 +72,29 @@ export const RotateSatelliteTokenDialog: React.FC<Props> = ({
 
   const handleClose = () => {
     setCredentials(undefined);
+    rotateMutation.reset();
     onClose();
   };
+
+  const rotateError = rotateMutation.error
+    ? extractErrorMessage(rotateMutation.error, "Could not rotate the token.")
+    : undefined;
 
   if (!satellite) return null;
 
   if (credentials) {
     return (
       <Dialog open onOpenChange={handleClose}>
-        <DialogContent>
+        <DialogContent size="lg">
           <DialogHeader>
             <DialogTitle>New token issued</DialogTitle>
             <DialogDescription>
-              Save the new token securely - the previous token has been
-              invalidated and the new one will not be shown again.
+              Save the new token securely. The previous token no longer works,
+              and the new one will not be shown again.
             </DialogDescription>
           </DialogHeader>
 
-          <div className="grid gap-4 py-4">
+          <div className="grid gap-4">
             <div className="rounded-md border border-warning/50 bg-warning/10 p-3 flex items-start gap-2">
               <AlertTriangle className="h-4 w-4 text-warning mt-0.5 shrink-0" />
               <p className="text-sm text-warning">
@@ -108,6 +116,7 @@ export const RotateSatelliteTokenDialog: React.FC<Props> = ({
                 <Button
                   variant="secondary"
                   size="icon"
+                  aria-label="Copy client ID"
                   onClick={() =>
                     void copyToClipboard(credentials.clientId, "Client ID")
                   }
@@ -129,6 +138,7 @@ export const RotateSatelliteTokenDialog: React.FC<Props> = ({
                 <Button
                   variant="secondary"
                   size="icon"
+                  aria-label="Copy token"
                   onClick={() =>
                     void copyToClipboard(credentials.token, "Token")
                   }
@@ -139,8 +149,11 @@ export const RotateSatelliteTokenDialog: React.FC<Props> = ({
             </div>
 
             <div className="grid gap-2 mt-2">
-              <Label>Environment variables</Label>
-              <pre className="rounded-md bg-surface-inset p-3 text-xs font-mono overflow-x-auto">
+              <Label id="rotated-env-label">Environment variables</Label>
+              <pre
+                aria-labelledby="rotated-env-label"
+                className="rounded-md bg-surface-inset p-3 text-xs font-mono overflow-x-auto"
+              >
                 {`CHECKSTACK_CORE_URL=<your-core-url>\nCHECKSTACK_SATELLITE_CLIENT_ID=${credentials.clientId}\nCHECKSTACK_SATELLITE_TOKEN=${credentials.token}`}
               </pre>
             </div>
@@ -156,16 +169,16 @@ export const RotateSatelliteTokenDialog: React.FC<Props> = ({
 
   return (
     <Dialog open onOpenChange={handleClose}>
-      <DialogContent>
+      <DialogContent size="default">
         <DialogHeader>
-          <DialogTitle>Reset satellite token</DialogTitle>
+          <DialogTitle>Rotate satellite token</DialogTitle>
           <DialogDescription>
-            Issue a new token for satellite &ldquo;{satellite.name}&rdquo;. The
-            existing token will stop working immediately.
+            Issue a new token for &ldquo;{satellite.name}&rdquo;. The current
+            token stops working immediately.
           </DialogDescription>
         </DialogHeader>
 
-        <div className="rounded-md border border-warning/50 bg-warning/10 p-3 flex items-start gap-2 my-2">
+        <div className="rounded-md border border-warning/50 bg-warning/10 p-3 flex items-start gap-2">
           <AlertTriangle className="h-4 w-4 text-warning mt-0.5 shrink-0" />
           <p className="text-sm text-warning">
             Any running satellite using the previous token will be disconnected
@@ -173,13 +186,21 @@ export const RotateSatelliteTokenDialog: React.FC<Props> = ({
           </p>
         </div>
 
+        <FormError>{rotateError}</FormError>
         <DialogFooter>
-          <Button variant="secondary" onClick={handleClose}>
+          <Button
+            type="button"
+            variant="ghost"
+            onClick={handleClose}
+            disabled={rotateMutation.isPending}
+          >
             Cancel
           </Button>
           <Button
+            type="button"
             onClick={() => rotateMutation.mutate({ id: satellite.id })}
             disabled={rotateMutation.isPending}
+            autoFocus
           >
             <RefreshCw className="h-4 w-4 mr-2" />
             {rotateMutation.isPending ? "Rotating..." : "Rotate token"}

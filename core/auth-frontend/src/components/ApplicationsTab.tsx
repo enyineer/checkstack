@@ -12,7 +12,6 @@ import {
   Button,
   Checkbox,
   Input,
-  Label,
   LoadingSpinner,
   Alert,
   AlertDescription,
@@ -24,6 +23,7 @@ import {
   DialogTitle,
   DialogFooter,
   FormError,
+  FormRow,
   useToast,
   formatDate,
   QueryErrorState,
@@ -111,6 +111,15 @@ export const ApplicationsTab: React.FC<ApplicationsTabProps> = ({
         "Could not create the application.",
       )
     : undefined;
+
+  const closeCreateDialog = () => {
+    setCreateAppDialogOpen(false);
+    setCreateAttempted(false);
+    setNewAppName("");
+    setNewAppDescription("");
+    // A reopened dialog must not show the last attempt's server error.
+    createApplicationMutation.reset();
+  };
 
   const handleCreateApplication = (e: React.FormEvent) => {
     e.preventDefault();
@@ -360,46 +369,41 @@ export const ApplicationsTab: React.FC<ApplicationsTabProps> = ({
       <Dialog
         open={createAppDialogOpen}
         onOpenChange={(open) => {
-          if (!open) {
-            setCreateAppDialogOpen(false);
-            setNewAppName("");
-            setNewAppDescription("");
-          }
+          if (!open) closeCreateDialog();
         }}
       >
-        <DialogContent>
-          <form onSubmit={handleCreateApplication}>
-            <DialogHeader>
-              <DialogTitle>New application</DialogTitle>
-              <DialogDescription className="sr-only">
-                Create a new external application with API key access
-              </DialogDescription>
-            </DialogHeader>
+        {/* Top-anchored: inline errors appear while the dialog is open. */}
+        <DialogContent size="default" anchor="top">
+          <DialogHeader>
+            <DialogTitle>New application</DialogTitle>
+            <DialogDescription>
+              An application calls the API with its own key instead of a
+              person&apos;s session. Its secret is shown once, after creating.
+            </DialogDescription>
+          </DialogHeader>
+          <form noValidate onSubmit={handleCreateApplication}>
             <div className="space-y-4">
-              <div className="space-y-2">
-                <Label htmlFor="create-application-name" required>
-                  Name
-                </Label>
+              <FormRow
+                label="Name"
+                htmlFor="create-application-name"
+                required
+                error={appNameError}
+              >
                 <Input
                   id="create-application-name"
                   type="text"
                   value={newAppName}
                   onChange={(e) => setNewAppName(e.target.value)}
-                  placeholder="My application"
+                  placeholder="e.g. Deploy pipeline"
                   aria-invalid={appNameError ? true : undefined}
-                  aria-describedby={
-                    appNameError ? "create-application-name-error" : undefined
-                  }
                   autoFocus
                 />
-                <FormError id="create-application-name-error">
-                  {appNameError}
-                </FormError>
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="create-application-description">
-                  Description (optional)
-                </Label>
+              </FormRow>
+              <FormRow
+                label="Description"
+                htmlFor="create-application-description"
+                hint="Optional. What the application does, so others know why it has access."
+              >
                 <Input
                   id="create-application-description"
                   type="text"
@@ -407,11 +411,11 @@ export const ApplicationsTab: React.FC<ApplicationsTabProps> = ({
                   onChange={(e) => setNewAppDescription(e.target.value)}
                   placeholder="What does this application do?"
                 />
-              </div>
+              </FormRow>
               <Alert variant="info">
                 <AlertDescription>
-                  New applications are assigned the "Applications" role by
-                  default. You can manage roles after creation.
+                  New applications get the &quot;Applications&quot; role. You
+                  can change their roles after creating them.
                 </AlertDescription>
               </Alert>
               <FormError>{createError}</FormError>
@@ -420,11 +424,8 @@ export const ApplicationsTab: React.FC<ApplicationsTabProps> = ({
               <Button
                 type="button"
                 variant="ghost"
-                onClick={() => {
-                  setCreateAppDialogOpen(false);
-                  setNewAppName("");
-                  setNewAppDescription("");
-                }}
+                onClick={closeCreateDialog}
+                disabled={createApplicationMutation.isPending}
               >
                 Cancel
               </Button>
@@ -432,7 +433,9 @@ export const ApplicationsTab: React.FC<ApplicationsTabProps> = ({
                 type="submit"
                 disabled={createApplicationMutation.isPending}
               >
-                {createApplicationMutation.isPending ? "Creating..." : "Create"}
+                {createApplicationMutation.isPending
+                  ? "Creating..."
+                  : "Create application"}
               </Button>
             </DialogFooter>
           </form>

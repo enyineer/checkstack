@@ -102,7 +102,7 @@ function resolveInterval<TNull extends null | undefined>({
 }
 
 /**
- * The mutable editor state shared by the create and edit dialogs. `config` is
+ * The mutable state of the source editor (create and edit). `config` is
  * whatever DynamicForm (or a source-config slot) currently holds; secret values
  * a stored instance reads back OMITTED, so a blank secret input means "keep".
  */

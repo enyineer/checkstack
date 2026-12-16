@@ -15,11 +15,7 @@ export function slosTabState({
   return { visible: list.length > 0, count: list.length, problemCount, loading };
 }
 
-/** Href of the SLO editor, narrowed to one system. */
+/** Href of the new-SLO editor with the system preselected. */
 export function addSloHref({ systemId }: { systemId: string }): string {
-  return systemFilterHref({
-    route: sloRoutes.routes.overview,
-    systemId,
-    query: { action: "create" },
-  });
+  return systemFilterHref({ route: sloRoutes.routes.create, systemId });
 }

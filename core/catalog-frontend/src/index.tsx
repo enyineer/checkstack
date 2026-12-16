@@ -52,6 +52,12 @@ const loadSystemHub = () =>
     default: m.SystemHubPage,
   }));
 
+/** One editor page for creating, cloning and editing an environment. */
+const loadEnvironmentEditor = () =>
+  import("./pages/EnvironmentEditorPage").then((m) => ({
+    default: m.EnvironmentEditorPage,
+  }));
+
 export const catalogPlugin = createFrontendPlugin({
   metadata: pluginMetadata,
   routes: [
@@ -82,6 +88,30 @@ export const catalogPlugin = createFrontendPlugin({
           default: m.EnvironmentsPage,
         })),
       gate: { anyRule: [catalogAccess.environment.read] },
+    },
+    {
+      // "New system": the full-page create editor (`?cloneFrom=` clones). A
+      // system is EDITED on its hub's Settings tab.
+      route: catalogRoutes.routes.createSystem,
+      load: () =>
+        import("./pages/SystemCreatePage").then((m) => ({
+          default: m.SystemCreatePage,
+        })),
+      // Contract-derived: the global manage rule or a team `creator` grant.
+      gate: { procedure: catalogContract.createSystem },
+    },
+    {
+      route: catalogRoutes.routes.createEnvironment,
+      load: loadEnvironmentEditor,
+      // Environment creators, and system creators (`alsoAcceptCreatorOf`).
+      gate: { procedure: catalogContract.createEnvironment },
+    },
+    {
+      route: catalogRoutes.routes.editEnvironment,
+      load: loadEnvironmentEditor,
+      // The global rule or a team grant on some environment; the page then
+      // checks THIS environment (`updateEnvironment`'s per-instance verdict).
+      gate: { procedure: catalogContract.updateEnvironment },
     },
     {
       route: catalogRoutes.routes.systemDetail,

@@ -59,6 +59,17 @@ export default createFrontendPlugin({
       gate: { procedure: statusPageContract.listStatusPages },
     },
     {
+      // The one-page "New status page" editor; saving lands in the builder.
+      route: statusPageRoutes.routes.create,
+      load: () =>
+        import("./pages/StatusPageCreatePage").then((m) => ({
+          default: m.StatusPageCreatePage,
+        })),
+      // Create-capability gate: global manage holders and team-scoped
+      // creators both reach it.
+      gate: { procedure: statusPageContract.createStatusPage },
+    },
+    {
       route: statusPageRoutes.routes.builder,
       load: () =>
         import("./pages/StatusPageBuilderPage").then((m) => ({

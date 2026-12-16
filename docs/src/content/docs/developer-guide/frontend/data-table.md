@@ -190,7 +190,7 @@ This colocates the DECLARATION, not the rendering. Every filter - column-derived
 
 `filterOptions` is optional. Omit it and the options are **derived from the distinct values present in `data`**, sorted and labelled by the raw value. Declare it when:
 
-- the raw values are not what a person should read (`authenticated` -> "Authenticated only"),
+- the raw values are not what a person should read (`authenticated` -> "Signed-in users"),
 - the order carries meaning (severity by impact - deriving sorts alphabetically into critical / info / warning), or
 - an option must stay on offer even when no row currently has it.
 

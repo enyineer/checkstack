@@ -5,7 +5,7 @@
  * Uses the provider's connectionSchema with DynamicForm for the configuration UI.
  */
 import { useState } from "react";
-import { useParams } from "react-router";
+import { useNavigate, useParams } from "react-router";
 import {
   Plus,
   Settings2,
@@ -20,12 +20,6 @@ import {
   StatusBadge,
   ResultVerdictLine,
   Button,
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-  DialogFooter,
   DynamicIcon,
   EmptyState,
   ListEmptyState,
@@ -33,30 +27,25 @@ import {
   type DataTableColumn,
   RowActions,
   RowAction,
-  DynamicForm,
-  Input,
-  Label,
   useToast,
   useConfirm,
-  toastError,
   Spinner,
-  deriveServerFieldErrors,
-  parseServerValidationData,
-  omitKeepExistingSecrets,
-  listSecretFieldKeys,
-  type FieldErrorMap,
   type LucideIconName,
   formatDate,
 } from "@checkstack/ui";
-import { simpleTestEnvelope } from "@checkstack/common";
+import { resolveRoute, simpleTestEnvelope } from "@checkstack/common";
 import {
+  accessApiRef,
   mergeReads,
   readyData,
+  useApi,
   usePluginClient,
   useBreadcrumbLabel,
 } from "@checkstack/frontend-api";
 import {
   IntegrationApi,
+  integrationContract,
+  integrationRoutes,
   type ProviderConnectionRedacted,
 } from "@checkstack/integration-common";
 import { presentConnectionStatus } from "../components/connectionStatus.logic";
@@ -66,30 +55,25 @@ export const ProviderConnectionsPage = () => {
 
   const client = usePluginClient(IntegrationApi);
   const toast = useToast();
-
-  // Dialog states
-  const [createDialogOpen, setCreateDialogOpen] = useState(false);
-  const [editDialogOpen, setEditDialogOpen] = useState(false);
   const confirm = useConfirm();
-  const [selectedConnection, setSelectedConnection] = useState<
-    ProviderConnectionRedacted | undefined
-  >();
-
-  // Form state
-  const [formName, setFormName] = useState("");
-  const [formConfig, setFormConfig] = useState<Record<string, unknown>>({});
-  const [saving, setSaving] = useState(false);
+  // Creating and editing a connection happen on their own page below this list.
+  const navigate = useNavigate();
+  const openCreate = () => {
+    if (providerId) void navigate(resolveRoute(integrationRoutes.routes.connectionCreate, { providerId }));
+  };
+  const openEdit = (connection: ProviderConnectionRedacted) =>
+    void navigate(
+      resolveRoute(integrationRoutes.routes.connectionEdit, {
+        providerId: connection.providerId,
+        connectionId: connection.id,
+      }),
+    );
 
   // Test state
   const [testingId, setTestingId] = useState<string | undefined>();
   const [testResults, setTestResults] = useState<
     Record<string, { success: boolean; message?: string }>
   >({});
-
-  // Form validation state
-  const [configValid, setConfigValid] = useState(false);
-  // Server validation errors mapped to form fields (cleared on each submit).
-  const [serverFieldErrors, setServerFieldErrors] = useState<FieldErrorMap>({});
 
   // Queries using hooks
   const providersRead = client.listProviders.useGatedQuery({});
@@ -118,69 +102,10 @@ export const ProviderConnectionsPage = () => {
   const providerIcon: LucideIconName =
     (provider?.icon as LucideIconName | undefined) ?? "Settings2";
 
-  // Try to surface a mutation error INLINE on the offending form fields. The
-  // backend attaches structured zod issues (field path + message) to the
-  // error `data` for connection-config validation failures; parse that
-  // payload (typed, via the shared schema) and map each issue to its field.
-  // Anything not field-mappable (generic / unknown errors, or issues whose
-  // root is not a rendered field) falls back to the existing toast so nothing
-  // is swallowed.
-  const handleMutationError = (action: string, error: unknown): void => {
-    const schema = provider?.connectionSchema;
-    const data =
-      error && typeof error === "object" && "data" in error
-        ? error.data
-        : undefined;
-    const parsed = schema ? parseServerValidationData(data) : undefined;
-
-    if (schema && parsed) {
-      const { mapped, unmapped } = deriveServerFieldErrors({
-        issues: parsed.issues,
-        schema,
-      });
-      if (Object.keys(mapped).length > 0) {
-        setServerFieldErrors(mapped);
-      }
-      // Surface any non-mappable issues (and a fully-unmappable payload) via
-      // the toast so they are never silently dropped.
-      if (unmapped.length > 0 || Object.keys(mapped).length === 0) {
-        toastError(toast, action, error);
-      }
-      return;
-    }
-
-    toastError(toast, action, error);
-  };
-
-  // Mutations
-  // Gate-fused mutations: each verdict comes from the procedure's own contract,
-  // so a viewer (read) sees the list without any edit control.
-  const createMutation = client.createConnection.useGatedMutation({
-    toast: { ok: "Connection created successfully" },
-    onSuccess: () => {
-      setCreateDialogOpen(false);
-      setFormName("");
-      setFormConfig({});
-      setSaving(false);
-    },
-    onError: (error) => {
-      handleMutationError("Failed to create connection", error);
-      setSaving(false);
-    },
-  });
-
-  const updateMutation = client.updateConnection.useGatedMutation({
-    toast: { ok: "Connection updated successfully" },
-    onSuccess: () => {
-      setEditDialogOpen(false);
-      setSelectedConnection(undefined);
-      setSaving(false);
-    },
-    onError: (error) => {
-      handleMutationError("Failed to update connection", error);
-      setSaving(false);
-    },
-  });
+  // The editor page saves; the list only needs its gates for the buttons.
+  const accessApi = useApi(accessApiRef);
+  const createAccess = accessApi.useProcedureAccess(integrationContract.createConnection);
+  const updateAccess = accessApi.useProcedureAccess(integrationContract.updateConnection);
 
   const deleteMutation = client.deleteConnection.useGatedMutation({
     toast: { ok: "Connection deleted", fail: "Failed to delete connection" },
@@ -209,68 +134,9 @@ export const ProviderConnectionsPage = () => {
     },
   });
 
-  // In EDIT mode every `x-secret` field defined by the provider schema may
-  // already hold a stored value (secrets are redacted out of the loaded
-  // preview), so a blank input means "keep existing" and is valid. In CREATE
-  // mode no secret is stored yet, so this is empty and blank secrets stay
-  // required.
-  const keepExistingSecretFields = provider?.connectionSchema
-    ? listSecretFieldKeys(provider.connectionSchema)
-    : [];
-
-  const handleCreate = () => {
-    if (!providerId || !formName.trim()) return;
-    setServerFieldErrors({});
-    setSaving(true);
-    createMutation.mutate({
-      providerId,
-      name: formName.trim(),
-      config: formConfig,
-    });
-  };
-
-  // Reset form when creating
-  const openCreateDialog = () => {
-    setFormName("");
-    setFormConfig({});
-    setConfigValid(false);
-    setServerFieldErrors({});
-    setCreateDialogOpen(true);
-  };
-
-  const handleUpdate = () => {
-    if (!selectedConnection || !provider?.connectionSchema) return;
-    setServerFieldErrors({});
-    setSaving(true);
-    // Drop blank keep-existing secrets so an empty input does not clear the
-    // stored secret on update.
-    const config = omitKeepExistingSecrets({
-      schema: provider.connectionSchema,
-      value: formConfig,
-      keepExistingSecretFields,
-    });
-    updateMutation.mutate({
-      id: selectedConnection.id,
-      updates: {
-        name: formName.trim() || selectedConnection.name,
-        config,
-      },
-    });
-  };
-
-
   const handleTest = (connectionId: string) => {
     setTestingId(connectionId);
     testMutation.mutate({ id: connectionId });
-  };
-
-  const openEditDialog = (connection: ProviderConnectionRedacted) => {
-    setSelectedConnection(connection);
-    setFormName(connection.name);
-    setFormConfig(connection.configPreview);
-    setConfigValid(true); // Existing connections should have valid config
-    setServerFieldErrors({});
-    setEditDialogOpen(true);
   };
 
   const openDeleteConfirm = async (connection: ProviderConnectionRedacted) => {
@@ -285,10 +151,10 @@ export const ProviderConnectionsPage = () => {
 
   const connectionActionGates: ConnectionActionGates = {
     test: testMutation.allowed,
-    edit: updateMutation.allowed,
+    edit: updateAccess.allowed,
     delete: deleteMutation.allowed,
   };
-  const canCreate = createMutation.allowed;
+  const canCreate = createAccess.allowed;
 
   const columns: DataTableColumn<ProviderConnectionRedacted>[] = [
     {
@@ -328,7 +194,7 @@ export const ProviderConnectionsPage = () => {
           isTesting={testingId === conn.id}
           can={connectionActionGates}
           onTest={handleTest}
-          onEdit={openEditDialog}
+          onEdit={openEdit}
           onDelete={(connection) => void openDeleteConfirm(connection)}
         />
       ),
@@ -393,7 +259,7 @@ export const ProviderConnectionsPage = () => {
       loading={loading}
       actions={
         canCreate ? (
-          <Button onClick={openCreateDialog}>
+          <Button onClick={openCreate}>
             <Plus className="h-4 w-4 mr-2" />
             New connection
           </Button>
@@ -429,7 +295,7 @@ export const ProviderConnectionsPage = () => {
           }
           actions={
             canCreate ? (
-              <Button onClick={openCreateDialog}>
+              <Button onClick={openCreate}>
                 <Plus className="h-4 w-4 mr-2" />
                 New connection
               </Button>
@@ -478,7 +344,7 @@ export const ProviderConnectionsPage = () => {
                     isTesting={isTesting}
                     can={connectionActionGates}
                     onTest={handleTest}
-                    onEdit={openEditDialog}
+                    onEdit={openEdit}
                     onDelete={(connection) => void openDeleteConfirm(connection)}
                   />
                 </div>
@@ -490,93 +356,7 @@ export const ProviderConnectionsPage = () => {
 
       </SettingsSection>
 
-      {/* Create dialog */}
-      <Dialog open={createDialogOpen} onOpenChange={setCreateDialogOpen}>
-        <DialogContent className="max-w-lg">
-          <DialogHeader>
-            <DialogTitle>New connection</DialogTitle>
-            <DialogDescription>
-              Create a new {provider?.displayName} connection
-            </DialogDescription>
-          </DialogHeader>
-          <div className="space-y-4 py-4">
-            <div className="space-y-2">
-              <Label htmlFor="connection-name">Connection name</Label>
-              <Input
-                id="connection-name"
-                placeholder="e.g., Production Server"
-                value={formName}
-                onChange={(e) => setFormName(e.target.value)}
-              />
-            </div>
-            {provider?.connectionSchema && (
-              <DynamicForm
-                schema={provider.connectionSchema}
-                value={formConfig}
-                onChange={setFormConfig}
-                onValidChange={setConfigValid}
-                showInlineErrors
-                fieldErrors={serverFieldErrors}
-              />
-            )}
-          </div>
-          <DialogFooter>
-            <Button
-              variant="secondary"
-              onClick={() => setCreateDialogOpen(false)}
-            >
-              Cancel
-            </Button>
-            <Button
-              onClick={handleCreate}
-              disabled={!formName.trim() || !configValid || saving}
-            >
-              {saving && <Spinner size="sm" className="mr-2" />}
-              Create
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
 
-      {/* Edit dialog */}
-      <Dialog open={editDialogOpen} onOpenChange={setEditDialogOpen}>
-        <DialogContent className="max-w-lg">
-          <DialogHeader>
-            <DialogTitle>Edit connection</DialogTitle>
-            <DialogDescription>Update connection settings</DialogDescription>
-          </DialogHeader>
-          <div className="space-y-4 py-4">
-            <div className="space-y-2">
-              <Label htmlFor="edit-connection-name">Connection name</Label>
-              <Input
-                id="edit-connection-name"
-                value={formName}
-                onChange={(e) => setFormName(e.target.value)}
-              />
-            </div>
-            {provider?.connectionSchema && (
-              <DynamicForm
-                schema={provider.connectionSchema}
-                value={formConfig}
-                onChange={setFormConfig}
-                onValidChange={setConfigValid}
-                showInlineErrors
-                fieldErrors={serverFieldErrors}
-                keepExistingSecretFields={keepExistingSecretFields}
-              />
-            )}
-          </div>
-          <DialogFooter>
-            <Button variant="secondary" onClick={() => setEditDialogOpen(false)}>
-              Cancel
-            </Button>
-            <Button onClick={handleUpdate} disabled={!configValid || saving}>
-              {saving && <Spinner size="sm" className="mr-2" />}
-              Save changes
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
     </SettingsPageLayout>
   );
 };

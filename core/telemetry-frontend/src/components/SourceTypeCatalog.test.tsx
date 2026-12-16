@@ -62,4 +62,21 @@ describe("SourceTypeCatalog", () => {
     expect(onSelect).toHaveBeenCalledTimes(1);
     expect(onSelect.mock.calls[0]?.[0]?.id).toBe("demo.hook");
   });
+
+  it("marks the picked type as pressed", () => {
+    const { container } = render(
+      <SourceTypeCatalog
+        sourceTypes={[
+          descriptor({ id: "demo.a", displayName: "Alpha" }),
+          descriptor({ id: "demo.hook", displayName: "Hook" }),
+        ]}
+        selectedId="demo.hook"
+        onSelect={() => {}}
+      />,
+    );
+    const pressed = Array.from(container.querySelectorAll("button")).map((b) =>
+      b.getAttribute("aria-pressed"),
+    );
+    expect(pressed).toEqual(["false", "true"]);
+  });
 });

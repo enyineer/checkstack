@@ -6,13 +6,11 @@ import {
   usePluginClient,
   useQueryClient,
 } from "@checkstack/frontend-api";
-import { resolveRoute } from "@checkstack/common";
 import { catalogResourceTypes } from "@checkstack/catalog-common";
 import { useResourceNames } from "@checkstack/auth-frontend";
 import {
   incidentDraftFromProblem,
   incidentProblemLink,
-  incidentRoutes,
 } from "@checkstack/incident-common";
 import type { ProblemActionsContext } from "@checkstack/problems-common";
 import {
@@ -31,18 +29,19 @@ import {
   SelectValue,
 } from "@checkstack/ui";
 import { IncidentApi } from "../api";
-import { IncidentEditor, type IncidentEditorPreset } from "./IncidentEditor";
+import { incidentCreateHref } from "../pages/incidentEditor.logic";
 
 /**
- * "Open incident" and "Link to incident" in the problem page header. Opening
- * pre-fills a system-level draft (title, severity, systems) and links the
- * problem; the problem itself is named only in an internal update.
+ * "Open incident" and "Link to incident" in the problem page header. "Open
+ * incident" goes to the full-page editor pre-filled (via its URL) with a
+ * system-level draft (title, severity, systems) that links the problem on
+ * create; the problem itself is named only in an internal update.
  */
 export function ProblemIncidentActions({ problem }: ProblemActionsContext) {
   const accessApi = useApi(accessApiRef);
   const canCreate = accessApi.useProcedureAccess(IncidentApi.contract.createIncident).allowed;
   const canLink = accessApi.useProcedureAccess(IncidentApi.contract.linkProblems).allowed;
-  const [editorOpen, setEditorOpen] = useState(false);
+  const navigate = useNavigate();
   const [linkOpen, setLinkOpen] = useState(false);
   const linkedIncidentIds = useMemo(
     () =>
@@ -61,14 +60,7 @@ export function ProblemIncidentActions({ problem }: ProblemActionsContext) {
           Link to incident
         </Button>
       )}
-      {canCreate && (
-        <Button size="sm" onClick={() => setEditorOpen(true)}>
-          Open incident
-        </Button>
-      )}
-      {canCreate && editorOpen && (
-        <OpenIncidentDialog problem={problem} open={editorOpen} onOpenChange={setEditorOpen} />
-      )}
+      {canCreate && <OpenIncidentButton problem={problem} onOpen={(href) => void navigate(href)} />}
       {canLink && linkOpen && (
         <LinkIncidentDialog
           problemId={problem.id}
@@ -81,12 +73,10 @@ export function ProblemIncidentActions({ problem }: ProblemActionsContext) {
   );
 }
 
-function OpenIncidentDialog({
+function OpenIncidentButton({
   problem,
-  open,
-  onOpenChange,
-}: ProblemActionsContext & { open: boolean; onOpenChange: (open: boolean) => void }) {
-  const navigate = useNavigate();
+  onOpen,
+}: ProblemActionsContext & { onOpen: (href: string) => void }) {
   // Name the problem's system for the draft title, caller-scoped (no load-all).
   const systemIds = useMemo(
     () => (problem.systemId ? [problem.systemId] : []),
@@ -97,23 +87,17 @@ function OpenIncidentDialog({
     ids: systemIds,
   });
   const systemName = problem.systemId ? names.get(problem.systemId) : undefined;
-  const preset = useMemo<IncidentEditorPreset>(
-    () => ({
-      ...incidentDraftFromProblem({ problem, systemName }),
-      fromProblemIds: [problem.id],
-    }),
-    [problem, systemName],
-  );
+  const open = () =>
+    onOpen(
+      incidentCreateHref({
+        ...incidentDraftFromProblem({ problem, systemName }),
+        fromProblemIds: [problem.id],
+      }),
+    );
   return (
-    <IncidentEditor
-      open={open}
-      onOpenChange={onOpenChange}
-      preset={preset}
-      onSave={() => onOpenChange(false)}
-      onCreated={(incident) =>
-        navigate(resolveRoute(incidentRoutes.routes.detail, { incidentId: incident.id }))
-      }
-    />
+    <Button size="sm" onClick={open}>
+      Open incident
+    </Button>
   );
 }
 

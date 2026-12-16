@@ -82,10 +82,23 @@ you can tell them apart in the downtime history.
 | Where to go | What you do there |
 |-------------|-------------------|
 | **Monitors > SLOs** (`/slos`) | One table of every objective: status, system, target, error budget left and burn rate, worst first. **New SLO** and the row actions (edit, delete) appear when you hold the SLO manage permission or manage the system through a team. Add `?system=<id>` to the URL to list one system's objectives. |
-| **An objective's page** (`/slos/<id>`) | Drill into one objective: trend, downtime timeline, attribution, streaks. |
-| **System page, SLOs tab** (`/systems/<id>/slos`) | The system's objectives and their error budgets. **Add SLO** in the system's header menu creates one for the system. |
+| **New SLO** (`/slos/new`) | The SLO editor for a new objective. Add `?system=<id>` to preselect the system. |
+| **An objective's page** (`/slos/<id>`) | Drill into one objective: trend, downtime timeline, attribution, streaks. **Edit SLO** in the header opens the editor. |
+| **Edit SLO** (`/slos/<id>/edit`) | The SLO editor for an existing objective. |
+| **System page, SLOs tab** (`/systems/<id>/slos`) | The system's objectives and their error budgets. **Add SLO** in the system's header menu opens the editor with the system preselected. |
 
-The **Monitors** landing page shows how many SLOs are breaching. The old management URL, `/slos/config`, redirects to `/slos`.
+The **Monitors** landing page shows how many SLOs are breaching. The old management URL, `/slos/config`, redirects to `/slos`, and `/slos?action=create` opens `/slos/new`.
+
+### The SLO editor
+
+The editor is one page with one **Save** bar at the bottom. Its sections follow the order you decide in:
+
+1. **What to measure**: the system, and optionally one of its health checks. You cannot change these after you create the SLO, so the edit page shows them read-only.
+2. **Target**: the target percentage and the rolling window. The editor states the downtime the target allows, for example "about 43 minutes" for 99.9% over 30 days.
+3. **Error budget**: whether upstream outages and planned maintenance count against the budget, which upstream systems never count, and the burn rate alert thresholds.
+4. **Ownership** (new SLOs only): an optional owning team. Without one, the SLO follows its system.
+
+Collapse a section to see a one-line summary of it. Save is never disabled: if something is missing, the save bar lists it and pressing **Create SLO** or **Save changes** jumps to the field to fix. Ctrl or Cmd + S saves. A new SLO opens its own page after saving; an edit returns to the objective's page.
 
 SLOs can also be declared in Git as a `SLO` entity kind, so you can manage them alongside the rest of your platform configuration. See the [GitOps entity kinds reference](/checkstack/user-guide/reference/gitops-kinds/).
 

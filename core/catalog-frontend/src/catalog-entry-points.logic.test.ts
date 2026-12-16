@@ -17,10 +17,8 @@ describe("catalogManageHref", () => {
     expect(catalogManageHref({ intent: "browse" })).toBe("/systems?configure=1");
   });
 
-  test("create intent opens the add-system editor via ?action=create", () => {
-    expect(catalogManageHref({ intent: "create" })).toBe(
-      "/systems?configure=1&action=create",
-    );
+  test("create intent opens the New system page", () => {
+    expect(catalogManageHref({ intent: "create" })).toBe("/systems/new");
   });
 });
 

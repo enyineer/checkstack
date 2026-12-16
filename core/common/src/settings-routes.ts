@@ -126,15 +126,24 @@ export function settingsRoutes(page: SettingsPageDescriptor): SettingsRouteSet {
     });
   }
   const subRoutes: Record<string, RouteDefinition> = {};
+  const subByKey = new Map<string, RouteDefinition>();
   for (const sub of page.subRoutes ?? []) {
-    subRoutes[sub.path] = build({
+    const parent = sub.parent === undefined ? pageRoute : subByKey.get(sub.parent);
+    if (parent === undefined) {
+      throw new Error(
+        `Settings page "${page.id}": sub-route "${sub.path}" names the parent "${sub.parent}", which is not a sub-route declared before it.`,
+      );
+    }
+    const route = build({
       key: sub.key,
       spec: {
         path: relativePath(page.id, sub.path),
         legacy: sub.legacy,
-        ia: { parentRoute: pageRoute, label: sub.label },
+        ia: { parentRoute: parent, label: sub.label },
       },
     });
+    subRoutes[sub.path] = route;
+    subByKey.set(sub.key, route);
   }
   return {
     page: pageRoute,

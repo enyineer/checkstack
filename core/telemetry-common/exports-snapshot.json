@@ -188,7 +188,6 @@
       "streamDetailsShape": "function",
       "streamMatchesEnvironment": "function",
       "streamToSettingsValue": "function",
-      "tabsToCount": "function",
       "telemetryAccess": "const",
       "telemetryCapabilities": "const",
       "telemetryContract": "const",

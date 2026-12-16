@@ -9,6 +9,16 @@ A status page tells the people who depend on your systems whether those systems 
 
 Status pages live under **Incidents > Status pages** (`/status-pages`). The list shows every page you may see with its state (**Published** or **Draft**), who can view it (**Public**, or **Signed-in users** for an internal page) and its address. Click a page's name to open its builder; the row actions open the public page, edit it or delete it. **New status page** and the edit actions appear when you may manage status pages, globally or through a team that owns the page.
 
+## Creating a page
+
+**New status page** opens a full-page editor at `/status-pages/new`. It asks only for what a page needs to exist:
+
+- **Basics**: the title and the URL slug. The slug fills in from the title until you change it, and the editor shows the full public address the page will have once published.
+- **Environments**: optionally limit the page to some environments. Leave it empty to show all of them.
+- **Ownership**: the team that owns the page. You must pick one when you create pages through a team rather than with the global manage permission.
+
+**Create status page** saves the page as an unpublished draft and opens its builder, where you add widgets, set who can view it and publish it. If something is missing, the save bar lists it and jumps to the field. Press Ctrl+S (Cmd+S on macOS) to create from the keyboard.
+
 ## Building a page
 
 The builder lists the page's blocks in order. Add a block from **Add a block**, give it an optional heading and set it up:

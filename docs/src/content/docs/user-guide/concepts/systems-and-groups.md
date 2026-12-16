@@ -165,19 +165,21 @@ Every part of the view lives in the URL, so a filtered view is a shareable link:
 
 Systems has no separate management page: management is a mode of the landing page. If you can edit at least one system, through a global rule or a team grant, Checkstack shows you these entry points:
 
-- **Systems page header.** **Configure** switches the page to configure mode, with bulk actions, edit, clone and delete per row and the environment chips; **Done** switches back. If you can also create systems, **Add system** opens the create dialog directly. After you create a system, the page confirms it and offers **Add a health check**, which opens the new system where you attach its first check. The custom-field template syntax sits behind **How custom fields are used** in the dialog.
-- **System health widget.** On any dashboard, the **System health** widget links to the same configure mode. On an empty install, **Add your first system** takes you straight to the create dialog.
-- **System page.** If you can edit the system, its **Settings** tab edits the name, description and custom fields (**Edit system**), contacts, links, team access and notifications. Systems managed by GitOps show a lock banner instead, because they are edited in Git.
+- **Systems page header.** **Configure** switches the page to configure mode, with bulk actions, edit, clone and delete per row and the environment chips; **Done** switches back. If you can also create systems, **Add system** opens the **New system** page (`/systems/new`): one page with **Basics** (name, description), **Custom fields** (with a preview of the `{{ system.metadata.<key> }}` expression each field is read as) and **Ownership** (the owning team), and one **Add system** button in the save bar. A row's **Clone** opens the same page seeded from that system (`/systems/new?cloneFrom=<id>`). After you create a system, the page returns to configure mode, confirms it and offers **Add a health check**, which opens the new system where you attach its first check.
+- **System health widget.** On any dashboard, the **System health** widget links to the same configure mode. On an empty install, **Add your first system** takes you straight to the **New system** page.
+- **System page.** If you can edit the system, its **Settings** tab is where you edit it: the **About** section holds the name, description and custom fields, saved together with **Save changes** in the bar that appears once you change something; contacts, links, team access and notifications apply at once. A row's **Edit** in configure mode opens this tab. Systems managed by GitOps show a lock banner instead, because they are edited in Git.
 
 Read-only viewers see none of these buttons. To get edit access to a team's systems, ask a team admin for a grant (see [Teams and access](/checkstack/user-guide/concepts/teams-and-access/)).
 
 ```text
-/systems?configure=1                # Configure systems
-/systems?configure=1&action=create  # Add system (create dialog opens on load)
+/systems?configure=1               # Configure systems
+/systems/new                       # New system page
+/systems/new?cloneFrom=<systemId>  # New system page, seeded from a system
+/systems/<systemId>/settings       # Edit a system (its Settings tab)
 ```
 
 > [!NOTE]
-> Old links keep working: `/catalog/config` and `/systems/config` redirect to configure mode (`?tab=groups` and `?tab=environments` go to the Groups and Environments pages), and the old per-system history pages `/systems/<id>/maintenance` and `/incident/system/<id>/incidents` open the system's **Incidents** tab.
+> Old links keep working: `/catalog/config` and `/systems/config` redirect to configure mode (with `?action=create` they open the **New system** page, as does `/systems?configure=1&action=create`) (`?tab=groups` and `?tab=environments` go to the Groups and Environments pages), and the old per-system history pages `/systems/<id>/maintenance` and `/incident/system/<id>/incidents` open the system's **Incidents** tab.
 
 ## UI tour
 

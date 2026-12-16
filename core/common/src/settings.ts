@@ -151,6 +151,12 @@ export interface SettingsSubRoute {
   key: string;
   legacy?: readonly string[];
   /**
+   * Key of another sub-route of the same page that is this sub-page's parent
+   * in the breadcrumbs (e.g. a connection editor below its provider's
+   * connection list). Declare the parent first. Default: the page itself.
+   */
+  parent?: string;
+  /**
    * Who may open the sub-page. Default: whoever may open the page (any
    * section's gate). Set it when the sub-page needs a stricter or different
    * rule than the page itself.
@@ -265,7 +271,14 @@ export function defineSettingsPage<const P extends SettingsPageDescriptor>(
     }
     segments.add(section.id);
   }
+  const subKeys = new Set<string>();
   for (const sub of page.subRoutes ?? []) {
+    if (sub.parent !== undefined && !subKeys.has(sub.parent)) {
+      throw new Error(
+        `Settings page "${page.id}": sub-route "${sub.path}" names the parent "${sub.parent}", which is not a sub-route declared before it.`,
+      );
+    }
+    subKeys.add(sub.key);
     const head = sub.path.replace(/^\//, "").split("/")[0] ?? "";
     if (!head.startsWith(":") && segments.has(head)) {
       throw new Error(

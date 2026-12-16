@@ -46,10 +46,10 @@ async function createServiceAccount({
   await expect(
     dialog.getByRole("heading", { name: "New application" }),
   ).toBeVisible();
-  await dialog.getByPlaceholder("My application").fill(name);
-  // The dialog's confirm button is the only "Create" (the page's opener button
-  // reads "New application").
-  await dialog.getByRole("button", { name: "Create", exact: true }).click();
+  await dialog.getByLabel("Name").fill(name);
+  // The dialog's confirm button reads "Create application" (the page's opener
+  // button reads "New application").
+  await dialog.getByRole("button", { name: "Create application", exact: true }).click();
 
   // On success the one-time secret dialog appears; dismiss it.
   await expect(

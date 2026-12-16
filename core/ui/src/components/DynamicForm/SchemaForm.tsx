@@ -55,6 +55,13 @@ export interface SchemaFormProps<
    * `onSubmit`.
    */
   saving?: boolean;
+  /**
+   * The `id` of the `<form>`. Set it when the submit button sits outside the
+   * form (a dialog footer with `saveBar="none"`): give that button
+   * `type="submit" form={formId}` and it submits this form, with its
+   * validation, and Enter in a single-line field submits too.
+   */
+  formId?: string;
   className?: string;
 }
 
@@ -86,6 +93,7 @@ export function SchemaForm<S extends z.ZodObject>({
   saveBar = "sticky",
   idPrefix = "field",
   saving = false,
+  formId,
   className,
   optionsResolvers,
   ...shared
@@ -197,6 +205,7 @@ export function SchemaForm<S extends z.ZodObject>({
 
   return (
     <form
+      id={formId}
       noValidate
       onSubmit={(event) => void handleSubmit(event)}
       className={cn("space-y-6", className)}

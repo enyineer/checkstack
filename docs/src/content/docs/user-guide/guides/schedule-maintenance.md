@@ -15,13 +15,12 @@ In the sidebar, open **Incidents**, then **Maintenance** (`/maintenance`). The p
 
 ## 2. Create the maintenance
 
-1. Click **Schedule maintenance** in the page header. To start from one system instead, open the system's page and pick **Schedule maintenance** from its header menu; the system is then preselected.
-2. Fill in the dialog:
-   - **Title** - short, descriptive. For example `Weekly DB backup window`.
-   - **Description** - context for on-call: what is happening, what to expect, who is responsible.
-   - **Start date & time** - the planned start. The picker defaults to one hour from now.
-   - **End date & time** - the planned end. Must be after start.
-   - **Affected systems** - tick every system this window touches. At least one is required.
+1. Click **Schedule maintenance** in the page header. The editor opens as its own page (`/maintenance/new`). To start from one system instead, open the system's page and pick **Schedule maintenance** from its header menu; the system is then preselected (`/maintenance/new?system=<id>`).
+2. Fill in the sections, top to bottom:
+   - **What** - a short, descriptive **Title** (for example `Weekly DB backup window`) and an optional **Description** with context for on-call: what is happening, what to expect, who is responsible. Type `#` in the description to link another incident or maintenance.
+   - **When** - the **Start** and the **Duration** (chips for 30 minutes, 1 hour, 2 hours, 4 hours and 1 day, or any value). The **End** follows from the duration, or pick an exact end; it must be after the start. Moving the start keeps the duration. **Start now** starts the window right away. A new window starts at the first quarter hour at least one hour from now and lasts one hour. A preview line reads the window back in words, for example `Tomorrow 02:00 to 04:00 (2 hours)`.
+   - **Affected systems** - every system this window touches. At least one is required. You are offered the systems you may schedule maintenance for.
+   - **Ownership** - an optional owning team. Teams that manage the affected systems manage the window anyway.
 
 For the worked example:
 
@@ -34,19 +33,19 @@ For the worked example:
 
 While the maintenance is `in_progress` (between the start and end times), the affected systems are likely to flip into `degraded` or `unhealthy`. Each flip would normally fire a notification.
 
-Tick **Suppress notifications** if you do not want followers to receive a separate alert for every flip during the window.
+In the **Notifications** section, turn on **Suppress notifications** if you do not want followers to receive a separate alert for every flip during the window.
 
 > [!NOTE]
 > Suppression kicks in only when the maintenance is `in_progress`. Maintenances in `scheduled` (waiting to start) or `completed` (already ended) do not silence anything. See [Silence alerts](/checkstack/user-guide/guides/silence-alerts/) for the full silencing contract.
 
 ## 4. Save
 
-Click **Schedule maintenance**. The maintenance lands with status `scheduled`. It will transition to `in_progress` automatically at the start time and to `completed` at the end time.
+Click **Schedule maintenance** in the save bar at the bottom of the page (or press Ctrl or Cmd + S). If something is missing, the save bar lists it under **Fix before saving** and Save jumps to the first field to fix instead. The save bar also reads back what the save will do. Once saved, the maintenance's page opens. The maintenance lands with status `scheduled`. It will transition to `in_progress` automatically at the start time and to `completed` at the end time.
 
 Each affected system's page now lists the window on its **Incidents** tab (`/systems/<id>/incidents?kind=maintenance`). On Home, the window appears under **Your tasks** for people whose systems it touches once it starts within a day.
 
 > [!NOTE]
-> The create/edit dialog carries only the deferred-save fields (title, description, schedule, affected systems, and notification suppression). Status updates, hotlinks, and team access are living data that you manage on the maintenance's page (`/maintenance/<id>`) - each change there saves immediately. The dialog links you to that page when you are editing an existing maintenance.
+> The editor carries only the fields that save together (title, description, schedule, affected systems, and notification suppression). To change them later, click **Edit** on the maintenance's page (or the row's edit action in the list), which opens `/maintenance/<id>/edit`. Status updates, hotlinks, and team access are living data that you manage on the maintenance's page (`/maintenance/<id>`); each change there saves immediately.
 
 ## 5. Recurring vs one-off windows
 

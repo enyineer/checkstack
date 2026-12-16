@@ -3,7 +3,8 @@ import { afterEach, describe, expect, it } from "bun:test";
 import React from "react";
 import { act, cleanup, render } from "@checkstack/test-utils-frontend";
 import { KeptMounted } from "./KeptMounted";
-import { EditorSection } from "../editor/EditorSection";
+import { EditorSection } from "@checkstack/ui";
+import { sectionAnchor } from "../editor/editor-sections.logic";
 
 afterEach(() => cleanup());
 
@@ -73,7 +74,15 @@ describe("plugin parts survive the editor's disclosure", () => {
     function Page() {
       const [expanded, setExpanded] = React.useState(true);
       return (
-        <EditorSection id="more" expanded={expanded} onExpandedChange={setExpanded} issueCount={0} summary="More">
+        <EditorSection
+          anchor={sectionAnchor("more")}
+          title="More"
+          collapsible
+          expanded={expanded}
+          onExpandedChange={setExpanded}
+          issueCount={0}
+          summary="More"
+        >
           <UnsavedPart id="anomaly.defaults" parts={parts} />
         </EditorSection>
       );

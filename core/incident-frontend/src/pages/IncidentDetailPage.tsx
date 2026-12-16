@@ -53,6 +53,7 @@ import {
   Calendar,
   CheckCircle2,
   Server,
+  Edit2,
   ExternalLink,
   HeartPulse,
 } from "lucide-react";
@@ -240,6 +241,20 @@ const IncidentDetailPageContent: React.FC = () => {
               followRef(catalogSystemTarget, id),
             )}
           />
+          {/* The incident's own fields (title, severity, systems, health
+              override) are edited on the full-page editor. */}
+          {canAdminister && (
+            <Button variant="secondary" asChild>
+              <Link
+                to={resolveRoute(incidentRoutes.routes.edit, {
+                  incidentId: incident.id,
+                })}
+              >
+                <Edit2 className="mr-2 h-4 w-4" aria-hidden />
+                Edit
+              </Link>
+            </Button>
+          )}
           {sourceSystemId && (
             <BackLink
               onClick={() =>

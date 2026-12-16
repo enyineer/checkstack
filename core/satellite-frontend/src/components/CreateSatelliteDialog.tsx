@@ -10,6 +10,7 @@ import {
   DialogFooter,
   Button,
   FormError,
+  FormRow,
   Input,
   Label,
   useToast,
@@ -121,7 +122,8 @@ export const CreateSatelliteDialog: React.FC<Props> = ({
     ].join("\n");
     return (
       <Dialog open={open} onOpenChange={handleClose}>
-        <DialogContent>
+        {/* Wide: the deploy command is long and must stay readable. */}
+        <DialogContent size="lg">
           <DialogHeader>
             <DialogTitle>Satellite created</DialogTitle>
             <DialogDescription>
@@ -129,7 +131,7 @@ export const CreateSatelliteDialog: React.FC<Props> = ({
             </DialogDescription>
           </DialogHeader>
 
-          <div className="grid gap-4 py-4">
+          <div className="grid gap-4">
             <div className="rounded-md border border-warning/50 bg-warning/10 p-3 flex items-start gap-2">
               <AlertTriangle className="h-4 w-4 text-warning mt-0.5 shrink-0" />
               <p className="text-sm text-warning">
@@ -150,6 +152,7 @@ export const CreateSatelliteDialog: React.FC<Props> = ({
                 <Button
                   variant="secondary"
                   size="icon"
+                  aria-label="Copy client ID"
                   onClick={() =>
                     void copyToClipboard(credentials.clientId, "Client ID")
                   }
@@ -171,6 +174,7 @@ export const CreateSatelliteDialog: React.FC<Props> = ({
                 <Button
                   variant="secondary"
                   size="icon"
+                  aria-label="Copy token"
                   onClick={() =>
                     void copyToClipboard(credentials.token, "Token")
                   }
@@ -182,10 +186,11 @@ export const CreateSatelliteDialog: React.FC<Props> = ({
 
             <div className="grid gap-2 mt-2">
               <div className="flex items-center justify-between">
-                <Label>Deploy command</Label>
+                <Label id="sat-deploy-command-label">Deploy command</Label>
                 <Button
                   variant="ghost"
                   size="sm"
+                  aria-label="Copy deploy command"
                   onClick={() =>
                     void copyToClipboard(deployCommand, "Deploy command")
                   }
@@ -194,7 +199,10 @@ export const CreateSatelliteDialog: React.FC<Props> = ({
                   Copy
                 </Button>
               </div>
-              <pre className="rounded-md bg-surface-inset p-3 text-xs font-mono overflow-x-auto whitespace-pre">
+              <pre
+                aria-labelledby="sat-deploy-command-label"
+                className="rounded-md bg-surface-inset p-3 text-xs font-mono overflow-x-auto whitespace-pre"
+              >
                 {deployCommand}
               </pre>
               <div className="rounded-md border border-warning/50 bg-warning/10 p-3 flex items-start gap-2">
@@ -230,60 +238,61 @@ export const CreateSatelliteDialog: React.FC<Props> = ({
   // Creation form
   return (
     <Dialog open={open} onOpenChange={handleClose}>
-      <DialogContent>
+      {/* Top-anchored: inline errors appear while the dialog is open. */}
+      <DialogContent size="default" anchor="top">
         <DialogHeader>
           <DialogTitle>Add satellite</DialogTitle>
           <DialogDescription>
-            Deploy a satellite node to run health checks from a remote location.
+            Register a satellite to run health checks from a remote location.
+            You get its credentials and a deploy command next.
           </DialogDescription>
         </DialogHeader>
 
-        <div className="grid gap-4 py-4">
-          <div className="grid gap-2">
-            <Label htmlFor="sat-name" required>
-              Name
-            </Label>
-            <Input
-              id="sat-name"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="EU West Production"
-              aria-invalid={nameError ? true : undefined}
-              aria-describedby={nameError ? "sat-name-error" : undefined}
-            />
-            <FormError id="sat-name-error">{nameError}</FormError>
-          </div>
+        <form noValidate onSubmit={handleSubmit}>
+          <div className="grid gap-4">
+            <FormRow label="Name" htmlFor="sat-name" required error={nameError}>
+              <Input
+                id="sat-name"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="EU West Production"
+                aria-invalid={nameError ? true : undefined}
+                autoFocus
+              />
+            </FormRow>
 
-          <div className="grid gap-2">
-            <Label htmlFor="sat-region" required>
-              Region
-            </Label>
-            <Input
-              id="sat-region"
-              value={region}
-              onChange={(e) => setRegion(e.target.value)}
-              placeholder="eu-west-1"
-              aria-invalid={regionError ? true : undefined}
-              aria-describedby={regionError ? "sat-region-error" : undefined}
-            />
-            <FormError id="sat-region-error">{regionError}</FormError>
-            <p className="text-xs text-muted-foreground">
-              A descriptive identifier for the geographic location, e.g.
-              &quot;eu-west-1&quot;, &quot;us-east-2&quot;, or
-              &quot;datacenter-fra&quot;.
-            </p>
-          </div>
-        </div>
+            <FormRow
+              label="Region"
+              htmlFor="sat-region"
+              required
+              hint="Where the satellite runs, e.g. eu-west-1, us-east-2 or datacenter-fra."
+              error={regionError}
+            >
+              <Input
+                id="sat-region"
+                value={region}
+                onChange={(e) => setRegion(e.target.value)}
+                placeholder="eu-west-1"
+                aria-invalid={regionError ? true : undefined}
+              />
+            </FormRow>
 
-        <FormError>{saveError}</FormError>
-        <DialogFooter>
-          <Button variant="secondary" onClick={handleClose}>
-            Cancel
-          </Button>
-          <Button onClick={() => handleSubmit()} disabled={createMutation.isPending}>
-            {createMutation.isPending ? "Adding..." : "Add satellite"}
-          </Button>
-        </DialogFooter>
+            <FormError>{saveError}</FormError>
+          </div>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={handleClose}
+              disabled={createMutation.isPending}
+            >
+              Cancel
+            </Button>
+            <Button type="submit" disabled={createMutation.isPending}>
+              {createMutation.isPending ? "Adding..." : "Add satellite"}
+            </Button>
+          </DialogFooter>
+        </form>
       </DialogContent>
     </Dialog>
   );

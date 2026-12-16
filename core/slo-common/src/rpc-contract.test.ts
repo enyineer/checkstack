@@ -7,7 +7,7 @@ import { sloContract } from "./rpc-contract";
 // =============================================================================
 //
 // Grants are keyed as (resourceType="slo.slo", resourceId=objective.id).
-// The frontend SloEditor writes grants at the objective level when a
+// The frontend SloEditorPage writes grants at the objective level when a
 // TeamAccessEditor is present. These tests assert that every proc that targets
 // a single objective carries the correct instanceAccess so autoAuthMiddleware
 // enforces per-objective team scope.

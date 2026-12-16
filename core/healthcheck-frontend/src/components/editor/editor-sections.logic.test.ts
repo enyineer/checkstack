@@ -1,16 +1,14 @@
 import { describe, expect, it } from "bun:test";
 import { emptyDraft } from "./editor-draft.logic";
 import {
-  activeSectionAt,
-  anchorScrollBlock,
+  createSaveLabel,
   editorIssues,
-  editorShortcut,
   initialExpandedSections,
+  isTestShortcut,
   issuesBySection,
   type EditorIssueInput,
   resolveEditorDeepLink,
-  saveButtonState,
-  shortenAtWord,
+  sectionAnchor,
 } from "./editor-sections.logic";
 
 const base: EditorIssueInput = {
@@ -140,66 +138,25 @@ describe("resolveEditorDeepLink", () => {
   });
 });
 
-describe("editorShortcut", () => {
-  it("maps Ctrl/Cmd+S to save and Ctrl/Cmd+Enter to test, nothing without a modifier", () => {
-    expect(editorShortcut({ key: "s", metaKey: true, ctrlKey: false })).toBe("save");
-    expect(editorShortcut({ key: "S", metaKey: false, ctrlKey: true })).toBe("save");
-    expect(editorShortcut({ key: "Enter", metaKey: true, ctrlKey: false })).toBe("test");
-    expect(editorShortcut({ key: "Enter", metaKey: false, ctrlKey: false })).toBeUndefined();
-    expect(editorShortcut({ key: "a", metaKey: true, ctrlKey: false })).toBeUndefined();
+describe("isTestShortcut", () => {
+  it("is Ctrl/Cmd+Enter only (Ctrl/Cmd+S saves through the kit)", () => {
+    expect(isTestShortcut({ key: "Enter", metaKey: true, ctrlKey: false })).toBe(true);
+    expect(isTestShortcut({ key: "Enter", metaKey: false, ctrlKey: true })).toBe(true);
+    expect(isTestShortcut({ key: "Enter", metaKey: false, ctrlKey: false })).toBe(false);
+    expect(isTestShortcut({ key: "s", metaKey: true, ctrlKey: false })).toBe(false);
   });
 });
 
-describe("anchorScrollBlock", () => {
-  it("centres a field but aligns a tall section's top so its heading stays visible", () => {
-    expect(anchorScrollBlock({ elementHeight: 40, viewportHeight: 900 })).toBe("center");
-    expect(anchorScrollBlock({ elementHeight: 1400, viewportHeight: 900 })).toBe("start");
-  });
-});
-
-describe("saveButtonState", () => {
-  it("says No changes and disables Save on a clean edit", () => {
-    expect(saveButtonState({ mode: "edit", dirty: false, failedCount: 0, systemCount: 1 })).toEqual({
-      label: "No changes",
-      enabled: false,
-    });
-    expect(saveButtonState({ mode: "edit", dirty: true, failedCount: 0, systemCount: 1 })).toEqual({
-      label: "Save",
-      enabled: true,
-    });
-    expect(saveButtonState({ mode: "edit", dirty: false, failedCount: 1, systemCount: 1 }).label).toBe("Retry");
-  });
-
+describe("createSaveLabel", () => {
   it("names what a create save does", () => {
-    expect(saveButtonState({ mode: "create", dirty: true, failedCount: 0, systemCount: 0 }).label).toBe(
-      "Save without running",
-    );
-    expect(saveButtonState({ mode: "create", dirty: true, failedCount: 0, systemCount: 2 }).label).toBe("Save and start");
+    expect(createSaveLabel({ systemCount: 0 })).toBe("Save without running");
+    expect(createSaveLabel({ systemCount: 2 })).toBe("Save and start");
   });
 });
 
-describe("shortenAtWord", () => {
-  it("keeps short text and cuts long text at a word boundary", () => {
-    expect(shortenAtWord({ text: "Short line.", max: 40 })).toBe("Short line.");
-    expect(shortenAtWord({ text: "Shop runs an HTTP or HTTPS check every minute", max: 20 })).toBe("Shop runs an HTTP...");
-  });
-});
-
-describe("activeSectionAt", () => {
-  const tops = (what: number, rules: number, more: number) => [
-    { id: "what", top: what },
-    { id: "rules", top: rules },
-    { id: "more", top: more },
-  ];
-  it("marks the last section that scrolled past the offset", () => {
-    expect(activeSectionAt({ tops: tops(-800, 40, 900), offset: 120 })).toBe("rules");
-    expect(activeSectionAt({ tops: tops(-2000, -900, 100), offset: 120 })).toBe("more");
-  });
-  it("marks the first section at the top of the page", () => {
-    expect(activeSectionAt({ tops: tops(300, 900, 1500), offset: 120 })).toBe("what");
-    expect(activeSectionAt({ tops: [], offset: 120 })).toBeUndefined();
-  });
-  it("marks the last section once the page is scrolled to its end", () => {
-    expect(activeSectionAt({ tops: tops(-1500, -300, 400), offset: 120, atBottom: true })).toBe("more");
+describe("sectionAnchor", () => {
+  it("keeps the hc-section-<id> ids deep links and e2e rely on", () => {
+    expect(sectionAnchor("what")).toBe("hc-section-what");
+    expect(sectionAnchor("more")).toBe("hc-section-more");
   });
 });

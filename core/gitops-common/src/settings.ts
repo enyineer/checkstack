@@ -50,6 +50,23 @@ export const gitopsSettingsPage = defineSettingsPage({
       order: 1,
     },
   ],
+  // A provider is added and edited on its own full page (under GitOps in the
+  // breadcrumbs). `provider`, not `providers`: sections and sub-routes share
+  // one namespace.
+  subRoutes: [
+    {
+      path: "/provider/new",
+      label: "New provider",
+      key: "providerCreate",
+      gate: { procedure: gitopsContract.createProvider },
+    },
+    {
+      path: "/provider/:providerId",
+      label: "Provider",
+      key: "providerEdit",
+      gate: { procedure: gitopsContract.updateProvider },
+    },
+  ],
 });
 
 /**

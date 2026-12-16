@@ -9,8 +9,8 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  FormRow,
   Input,
-  Label,
   Textarea,
   useToast,
   toastSuccess,
@@ -68,6 +68,9 @@ const SettingsForm: React.FC<Omit<DashboardSettingsDialogProps, "open">> = ({
     timeRangeKey({ range: dashboard.settings.timeRange }),
   );
   const [refresh, setRefresh] = useState(String(dashboard.settings.refreshSeconds));
+  const [submitAttempted, setSubmitAttempted] = useState(false);
+  const titleError =
+    submitAttempted && title.trim() === "" ? "Enter a title." : undefined;
   const [sharing, setSharing] = useState({
     visibility: dashboard.visibility,
     visibleRoleIds: dashboard.visibleRoleIds,
@@ -80,12 +83,15 @@ const SettingsForm: React.FC<Omit<DashboardSettingsDialogProps, "open">> = ({
 
   return (
     <form
+      noValidate
       className="space-y-5"
       onSubmit={(e) => {
         e.preventDefault();
+        setSubmitAttempted(true);
+        if (title.trim() === "") return;
         const { from, to } = parseTimeRangeKey({ key: rangeKey });
         onApply({
-          title: title.trim() || dashboard.title,
+          title: title.trim(),
           description: description.trim() === "" ? null : description.trim(),
           tags: parseTags(tags),
           settings: { timeRange: { from, to }, refreshSeconds: Number(refresh) },
@@ -96,36 +102,42 @@ const SettingsForm: React.FC<Omit<DashboardSettingsDialogProps, "open">> = ({
     >
       <DialogHeader>
         <DialogTitle>Dashboard settings</DialogTitle>
-        <DialogDescription>Changes apply to the draft; save the dashboard to keep them.</DialogDescription>
+        <DialogDescription>
+          Title, defaults and sharing. Changes apply to the draft; save the
+          dashboard to keep them.
+        </DialogDescription>
       </DialogHeader>
 
-      <div className="grid gap-2">
-        <Label htmlFor={`${ids}-title`}>Title</Label>
+      <FormRow label="Title" htmlFor={`${ids}-title`} required error={titleError}>
         <Input
           id={`${ids}-title`}
           value={title}
           maxLength={200}
           onChange={(e) => setTitle(e.target.value)}
+          aria-invalid={titleError ? true : undefined}
+          autoFocus
         />
-      </div>
-      <div className="grid gap-2">
-        <Label htmlFor={`${ids}-description`}>Description</Label>
+      </FormRow>
+      <FormRow label="Description" htmlFor={`${ids}-description`} hint="Optional.">
         <Textarea
           id={`${ids}-description`}
           rows={3}
           value={description}
           onChange={(e) => setDescription(e.target.value)}
         />
-      </div>
-      <div className="grid gap-2">
-        <Label htmlFor={`${ids}-tags`}>Tags</Label>
+      </FormRow>
+      <FormRow
+        label="Tags"
+        htmlFor={`${ids}-tags`}
+        hint="Separate tags with commas. Up to 20."
+      >
         <Input
           id={`${ids}-tags`}
           value={tags}
           placeholder="prod, api"
           onChange={(e) => setTags(e.target.value)}
         />
-      </div>
+      </FormRow>
       <div className="grid gap-4 sm:grid-cols-2">
         <SelectField
           label="Default time range"
@@ -166,7 +178,7 @@ const SettingsForm: React.FC<Omit<DashboardSettingsDialogProps, "open">> = ({
               });
             }}
           >
-            <Copy className="h-4 w-4" />
+            <Copy className="h-4 w-4" aria-hidden />
             Copy JSON
           </Button>
           <Button
@@ -208,7 +220,7 @@ const SettingsForm: React.FC<Omit<DashboardSettingsDialogProps, "open">> = ({
           <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
             Cancel
           </Button>
-          <Button type="submit">Apply</Button>
+          <Button type="submit">Apply settings</Button>
         </div>
       </DialogFooter>
     </form>
@@ -220,6 +232,10 @@ export const DashboardSettingsDialog: React.FC<DashboardSettingsDialogProps> = (
   ...rest
 }) => (
   <Dialog open={open} onOpenChange={rest.onOpenChange}>
-    <DialogContent size="lg" className="max-h-[90dvh] overflow-y-auto">{open && <SettingsForm {...rest} />}</DialogContent>
+    {/* Top-anchored: the sharing section loads and inline errors appear while
+        the dialog is open. */}
+    <DialogContent size="lg" anchor="top">
+      {open && <SettingsForm {...rest} />}
+    </DialogContent>
   </Dialog>
 );

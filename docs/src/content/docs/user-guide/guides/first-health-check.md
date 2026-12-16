@@ -16,13 +16,13 @@ You land on [Home](/checkstack/user-guide/concepts/home/), which lists what need
 A system is the unit of organisation in Checkstack: it groups one or more health checks, tracks an overall health status, and is the thing notifications and incidents reference. Read [Systems and groups](/checkstack/user-guide/concepts/systems-and-groups/) for the full mental model.
 
 1. Open **Systems** in the sidebar (`/systems`).
-2. Click **Add system** in the page header (or **Add your first system** on an empty install). The **Add system** dialog opens.
-3. Fill in the form:
+2. Click **Add system** in the page header (or **Add your first system** on an empty install). The **New system** page opens.
+3. Under **Basics**, fill in:
    - **Name** - for example `Payments API`.
    - **Description** - optional, one or two sentences describing what the system does.
-4. Click **Add system**.
+4. Click **Add system** in the save bar at the bottom of the page.
 
-The new system appears in the Systems table with the status **No data**. It stays there until the first health check returns a result.
+You return to the Systems table, where the new system appears with the status **No data**. It stays there until the first health check returns a result.
 
 > [!TIP]
 > Need prod **and** staging? Do not clone the system. Attach

@@ -36,6 +36,17 @@ export default createFrontendPlugin({
           import("./pages/AnnouncementManagePage").then((m) => ({
             default: m.AnnouncementManagePage,
           })),
+        // The full-page editor (create and edit), same gate as the page.
+        subRouteLoads: {
+          "/new": () =>
+            import("./pages/AnnouncementEditorPage").then((m) => ({
+              default: m.AnnouncementEditorPage,
+            })),
+          "/:announcementId/edit": () =>
+            import("./pages/AnnouncementEditorPage").then((m) => ({
+              default: m.AnnouncementEditorPage,
+            })),
+        },
       },
     ],
   },

@@ -131,7 +131,13 @@ export function SettingsSection({
     >
       {(title || actions) && (
         <header className="flex flex-wrap items-start justify-between gap-3 border-b border-border px-4 py-3">
-          <div className="min-w-0 space-y-0.5">
+          {/* basis-64 + flex-1: the title block's flex basis is a fixed 16rem,
+              not its max-content width, so the actions share the title's row
+              whenever 16rem + actions fit, and the long description wraps
+              instead of pushing them down. The wrap point depends only on the
+              container width - never on the description length or on what
+              the actions currently show. */}
+          <div className="min-w-0 flex-1 basis-64 space-y-0.5">
             {title && (
               <h2 id={headingId} className="text-base font-bold text-foreground">
                 {title}

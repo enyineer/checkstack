@@ -36,7 +36,7 @@ curl -X POST https://<your-checkstack>/api/metricstream/ingest \
 
 ## Pull with a Prometheus scrape source
 
-For anything that already exposes a Prometheus endpoint, add a **Prometheus scrape** source on the Sources tab. In the Sources section, click **Add source**, pick **Prometheus scrape**, and configure the exporter URL, the scrape interval, an optional timeout, and an optional bearer token (stored encrypted). Opened from a metric stream's Sources tab, the source is bound to that stream automatically. Checkstack polls it on the interval, parses the exposition format (counters, gauges, histograms and summaries as sum/count), and routes the series into the stream; the source row shows the last run result, and persistent failures surface on the source.
+For anything that already exposes a Prometheus endpoint, add a **Prometheus scrape** source on the Sources tab. In the Sources section, click **Add source** to open the source editor, pick **Prometheus scrape**, and configure the exporter URL, an optional timeout and an optional bearer token (stored encrypted) under **Connection**, and the scrape interval under **Schedule**. Opened from a metric stream's Sources tab, the source is bound to that stream automatically and the editor brings you back to the stream after you save. Checkstack polls it on the interval, parses the exposition format (counters, gauges, histograms and summaries as sum/count), and routes the series into the stream; the source row shows the last run result, and persistent failures surface on the source.
 
 > [!NOTE]
 > Scrape URLs are fetched by the Checkstack backend, so an operator who can manage a stream chooses where it connects. Requests to cloud metadata and link-local addresses are always refused; reaching internal exporters on private networks is allowed by design, so grant stream-manage accordingly.
@@ -56,7 +56,8 @@ core.
 Add a Prometheus scrape source on the **Sources** tab as above, then bind it to a
 satellite instead of leaving it on the core:
 
-1. In the source dialog, choose the satellite that can reach the exporter. The
+1. In the source editor's **Connection** section, choose the satellite that can
+   reach the exporter under **Run from**. The
    picker only offers satellites you have read access to that advertise the
    `telemetry-pull` capability.
 2. Save the source. The core pushes the source config to the satellite, and the

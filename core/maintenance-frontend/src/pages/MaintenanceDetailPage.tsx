@@ -64,6 +64,7 @@ import {
   Server,
   CheckCircle2,
   ExternalLink,
+  Pencil,
 } from "lucide-react";
 import { format } from "date-fns";
 import { MaintenanceUpdatesSection } from "../components/MaintenanceUpdatesSection";
@@ -240,6 +241,21 @@ const MaintenanceDetailPageContent: React.FC = () => {
               followRef(catalogSystemTarget, id),
             )}
           />
+          {canAdminister && (
+            <Button
+              variant="secondary"
+              onClick={() =>
+                void navigate(
+                  resolveRoute(maintenanceRoutes.routes.edit, {
+                    maintenanceId: maintenance.id,
+                  }),
+                )
+              }
+            >
+              <Pencil className="mr-2 h-4 w-4" />
+              Edit
+            </Button>
+          )}
           {sourceSystemId && (
             <BackLink
               onClick={() =>
@@ -418,7 +434,7 @@ const MaintenanceDetailPageContent: React.FC = () => {
           </CardContent>
         </Card>
 
-        {/* Status Updates - shared with the maintenance editor dialog. */}
+        {/* Status updates (the shared updates section). */}
         <Card>
           <CardContent className="p-6">
             <MaintenanceUpdatesSection

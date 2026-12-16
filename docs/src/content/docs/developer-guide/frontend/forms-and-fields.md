@@ -91,6 +91,7 @@ Fields with `advanced: true` go under **More options**. The form lists the advan
 - **Inline errors after the first submit, then live.** Nothing turns red while you type a new form; after the first submit every change re-validates.
 - **Format errors on blur.** A malformed URL or e-mail is flagged when you leave the field.
 - **Sticky save bar** with the form summary, an "Unsaved changes" note and Discard while the form is dirty, and Save (`saveBar="static"` for dialogs).
+- **Submit from outside the form.** In a dialog whose buttons sit in the footer, pass `saveBar="none"` and a `formId`, and give the footer button `type="submit" form={formId}`. The button runs the form's validation, and Enter in a single-line field submits.
 - **Low-power friendly.** The form uses no blur and no infinite animation, so it needs no `isLowPower` fallback; controls inside it follow `usePerformance()`.
 
 ```tsx

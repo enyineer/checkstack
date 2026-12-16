@@ -5,15 +5,17 @@ import { test, expect } from "@checkstack/test-utils-frontend/playwright";
  *
  * The clone is deliberately SHALLOW - name (suffixed), description and custom
  * fields only - so these tests assert both halves of that contract: the seeded
- * fields ARE carried over, and the dialog states plainly that memberships,
- * links, team access and health checks are not.
+ * fields ARE carried over, and the full-page editor states plainly that
+ * memberships, links, team access and health checks are not. "Clone" opens
+ * the create page seeded from the source (`/systems/new?cloneFrom=<id>`,
+ * `/systems/environments/new?cloneFrom=<id>`).
  *
  * Boot-once variant: the DB is shared and non-empty, so every entity is
  * namespaced (`NS`) and no test asserts on global table state. Serial, because
  * each clone depends on the record the previous test created.
  *
  * Selectors come from the real component source (`SystemsTab`,
- * `EnvironmentsTab`, `SystemEditor`, `EnvironmentEditor`, `RowAction` - whose
+ * `EnvironmentsTab`, `SystemCreatePage`, `EnvironmentEditorPage`, `RowAction` - whose
  * `label` becomes the button's aria-label, e.g. "Clone <name>").
  */
 test.describe.configure({ mode: "serial" });
@@ -38,22 +40,26 @@ test.describe("catalog cloning", () => {
 
     await page.getByRole("link", { name: "Add system", exact: true }).click();
 
-    const dialog = page.getByRole("dialog");
+    const editor = page.getByRole("main");
     await expect(
-      dialog.getByRole("heading", { name: "Add system" }),
-    ).toBeVisible();
+      editor.getByRole("heading", { name: "New system" }),
+    ).toBeVisible({ timeout: NAV });
 
-    await dialog.getByLabel("Name").fill(SYSTEM_NAME);
-    await dialog.getByLabel(/Description/).fill(SYSTEM_DESCRIPTION);
+    await editor.locator("#system-name").fill(SYSTEM_NAME);
+    await editor.locator("#system-description").fill(SYSTEM_DESCRIPTION);
 
     // Add one custom field - the thing the reporter actually wanted carried
     // across, and the reason cloning exists.
-    await dialog.getByRole("button", { name: /Add (custom )?field/i }).click();
-    await dialog.getByPlaceholder(/key/i).last().fill(FIELD_KEY);
-    await dialog.getByPlaceholder(/value/i).last().fill(FIELD_VALUE);
+    await editor.getByRole("button", { name: /Add (custom )?field/i }).click();
+    await editor.getByPlaceholder(/key/i).last().fill(FIELD_KEY);
+    await editor.getByPlaceholder(/value/i).last().fill(FIELD_VALUE);
+    // The inline preview shows how checks read the field.
+    await expect(
+      editor.getByText(`{{ system.metadata.${FIELD_KEY} }}`),
+    ).toBeVisible();
 
-    await dialog.getByRole("button", { name: "Add system" }).click();
-    await expect(dialog).toBeHidden({ timeout: NAV });
+    await editor.getByRole("button", { name: "Add system" }).click();
+    await expect(page).toHaveURL(/\/systems\?configure=1&created=/, { timeout: NAV });
     await expect(page.getByText(SYSTEM_NAME).first()).toBeVisible({
       timeout: NAV,
     });
@@ -71,32 +77,33 @@ test.describe("catalog cloning", () => {
       .getByRole("button", { name: `Clone ${SYSTEM_NAME}` })
       .click();
 
-    const dialog = page.getByRole("dialog");
+    await expect(page).toHaveURL(/\/systems\/new\?cloneFrom=/, { timeout: NAV });
+    const editor = page.getByRole("main");
     // A clone opens as a CREATE, titled distinctly so it cannot be mistaken for
     // editing the original.
     await expect(
-      dialog.getByRole("heading", { name: "Clone system" }),
+      editor.getByRole("heading", { name: "Clone system" }),
     ).toBeVisible({ timeout: NAV });
 
     // Suffixed so the copy cannot be confused with - or saved over - its source.
-    await expect(dialog.getByLabel("Name")).toHaveValue(`${SYSTEM_NAME} (copy)`);
-    await expect(dialog.getByLabel(/Description/)).toHaveValue(
+    await expect(editor.locator("#system-name")).toHaveValue(`${SYSTEM_NAME} (copy)`);
+    await expect(editor.locator("#system-description")).toHaveValue(
       SYSTEM_DESCRIPTION,
     );
     // The custom field row round-tripped: its key and value inputs hold the
     // source's values.
-    await expect(dialog.locator(`input[value="${FIELD_KEY}"]`)).toBeVisible();
-    await expect(dialog.locator(`input[value="${FIELD_VALUE}"]`)).toBeVisible();
+    await expect(editor.locator(`input[value="${FIELD_KEY}"]`)).toBeVisible();
+    await expect(editor.locator(`input[value="${FIELD_VALUE}"]`)).toBeVisible();
 
-    // The dialog states what did NOT come along, so nobody assumes the copy
+    // The editor states what did NOT come along, so nobody assumes the copy
     // inherited the source's checks or memberships.
-    await expect(dialog.getByText(/Cloned from/)).toBeVisible();
+    await expect(editor.getByText(/Cloned from/)).toBeVisible();
     await expect(
-      dialog.getByText(/health checks are not copied/i),
+      editor.getByText(/health checks are not copied/i),
     ).toBeVisible();
 
-    await dialog.getByRole("button", { name: "Add system" }).click();
-    await expect(dialog).toBeHidden({ timeout: NAV });
+    await editor.getByRole("button", { name: "Add system" }).click();
+    await expect(page).toHaveURL(/\/systems\?configure=1&created=/, { timeout: NAV });
 
     // Both the original and the copy now exist, independently.
     await expect(page.getByText(SYSTEM_NAME, { exact: true }).first()).toBeVisible();
@@ -116,22 +123,22 @@ test.describe("catalog cloning", () => {
       .first()
       .click();
 
-    const dialog = page.getByRole("dialog");
+    const editor = page.getByRole("main");
     await expect(
-      dialog.getByRole("heading", { name: "Add environment" }),
+      editor.getByRole("heading", { name: "New environment" }),
     ).toBeVisible({ timeout: NAV });
-    await dialog.getByLabel("Name").fill(ENV_NAME);
-    await dialog.getByRole("button", { name: "Add environment" }).click();
-    await expect(dialog).toBeHidden({ timeout: NAV });
+    await editor.locator("#environment-name").fill(ENV_NAME);
+    await editor.getByRole("button", { name: "Add environment" }).click();
+    await expect(page).toHaveURL(/\/systems\/environments$/, { timeout: NAV });
 
     await page.getByRole("button", { name: `Clone ${ENV_NAME}` }).click();
     await expect(
-      dialog.getByRole("heading", { name: "Clone environment" }),
+      editor.getByRole("heading", { name: "Clone environment" }),
     ).toBeVisible({ timeout: NAV });
-    await expect(dialog.getByLabel("Name")).toHaveValue(`${ENV_NAME} (copy)`);
+    await expect(editor.locator("#environment-name")).toHaveValue(`${ENV_NAME} (copy)`);
 
-    await dialog.getByRole("button", { name: "Add environment" }).click();
-    await expect(dialog).toBeHidden({ timeout: NAV });
+    await editor.getByRole("button", { name: "Add environment" }).click();
+    await expect(page).toHaveURL(/\/systems\/environments$/, { timeout: NAV });
     await expect(
       page.getByText(`${ENV_NAME} (copy)`, { exact: true }).first(),
     ).toBeVisible({ timeout: NAV });

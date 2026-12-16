@@ -41,4 +41,21 @@ export const telemetrySettingsPage = defineSettingsPage({
       ],
     },
   ],
+  // The full-page source editor, below the Sources list in the breadcrumbs.
+  // `source/...` rather than `sources/...`: a sub-route may not start with a
+  // section id (`sources`), they share one namespace.
+  subRoutes: [
+    {
+      path: "/source/new",
+      label: "New source",
+      key: "sourceCreate",
+      gate: { procedure: telemetryContract.createSource },
+    },
+    {
+      path: "/source/:sourceId",
+      label: "Source",
+      key: "sourceEdit",
+      gate: { procedure: telemetryContract.updateSource },
+    },
+  ],
 });
