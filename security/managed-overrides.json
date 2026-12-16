@@ -88,6 +88,14 @@
       "reason": "svgo 4.1.0 (via astro, docs build only) pins css-what ^7 directly and through css-select 6. 8.x keeps the same API and is ESM-only, which Node's require(esm) loads for css-select's CommonJS build.",
       "addedAt": "2026-12-10",
       "removeWhen": "svgo (and css-select) resolve css-what 8.1.0 or later without this override."
+    },
+    "semver": {
+      "safeFloor": "7.8.6",
+      "severity": "MEDIUM",
+      "advisory": "Security audit 2026-12: semver 7.8.5 (MEDIUM, CVE-2026-137201), fixed in 7.8.6",
+      "reason": "bullmq 5.x pins semver to exactly 7.8.5; the 7.8.6 fix is a patch release and the 6.x consumers (@babel) work with the 7.x API.",
+      "addedAt": "2026-12-16",
+      "removeWhen": "bullmq 5.x (or its replacement) depends on semver >= 7.8.6 and no other consumer resolves a vulnerable version."
     }
   },
   "intentional": {

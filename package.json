@@ -93,7 +93,7 @@
     "eslint-plugin-regexp": "3.3.3",
     "eslint-plugin-unicorn": "^62.0.0",
     "js-yaml": "^4.3.2",
-    "semver": "^7.8.5",
+    "semver": "^7.8.6",
     "syncpack": "^15.3.3",
     "typescript": "^5.9.3",
     "typescript-eslint": "^8.72.0",
@@ -127,7 +127,8 @@
     "@orpc/standard-server": "1.15.0",
     "@orpc/standard-server-fetch": "1.15.0",
     "@orpc/standard-server-peer": "1.15.0",
-    "@better-auth/oauth-provider": "1.7.29"
+    "@better-auth/oauth-provider": "1.7.29",
+    "semver": "^7.8.6"
   },
   "resolutions": {
     "css-what": "^8.1.0",
@@ -154,6 +155,7 @@
     "@orpc/standard-server": "1.15.0",
     "@orpc/standard-server-fetch": "1.15.0",
     "@orpc/standard-server-peer": "1.15.0",
-    "@better-auth/oauth-provider": "1.7.29"
+    "@better-auth/oauth-provider": "1.7.29",
+    "semver": "^7.8.6"
   }
 }
