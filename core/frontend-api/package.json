@@ -31,7 +31,7 @@
     "react": "19.2.7",
     "@module-federation/vite": "1.16.15",
     "@vitejs/plugin-react": "^6.0.2",
-    "vite": "^8.3.7"
+    "vite": "~8.3.7"
   },
   "dependencies": {
     "@checkstack/common": "workspace:*",

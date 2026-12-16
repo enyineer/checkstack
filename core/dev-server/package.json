@@ -28,7 +28,7 @@
     "@checkstack/common": "workspace:*",
     "@vitejs/plugin-react": "^6.0.2",
     "embedded-postgres": "16.16.0-beta.19",
-    "vite": "^8.3.7"
+    "vite": "~8.3.7"
   },
   "peerDependencies": {
     "@checkstack/auth-backend": "*",

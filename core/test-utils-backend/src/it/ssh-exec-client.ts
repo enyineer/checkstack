@@ -50,7 +50,9 @@ export function connectSshExecClient({
                   stream.on("data", (chunk: Buffer) => (stdout += chunk.toString()));
                   stream.stderr.on("data", (chunk: Buffer) => (stderr += chunk.toString()));
                   stream.on("close", (code: number | null) => {
-                    done({ exitCode: code ?? 0, stdout, stderr });
+                    // Trim like the production client (healthcheck-ssh-backend ssh2-client.ts),
+                    // so collectors parse the same output here as in a real run.
+                    done({ exitCode: code ?? 0, stdout: stdout.trim(), stderr: stderr.trim() });
                   });
                 });
               }),
