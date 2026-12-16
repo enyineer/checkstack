@@ -72,7 +72,11 @@ test.describe("GitOps & kind registry", () => {
     await expect(
       page.getByRole("heading", { name: "Add provider" }),
     ).toBeVisible();
-    await expect(page.getByRole("radio", { name: /GitHub/ })).toBeVisible();
+    // Pick GitHub explicitly: the first installed type (e.g. Backstage) is
+    // preselected, so the default depends on which plugins are loaded.
+    const github = page.getByRole("radio", { name: /GitHub/ });
+    await github.click();
+    await expect(github).toHaveAttribute("aria-checked", "true");
     // The type's form sections each get a card.
     for (const section of ["Provider type", "Repository", "Access", "Sync"]) {
       await expect(page.getByRole("heading", { name: section })).toBeVisible();
