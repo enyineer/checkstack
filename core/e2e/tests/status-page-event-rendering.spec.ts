@@ -128,22 +128,26 @@ test.describe("status page - event feed rendering (#3/#4/#5/#6)", () => {
     await page
       .getByRole("button", { name: "Report incident", exact: true })
       .click();
-    const dialog = page.getByRole("dialog");
+    // The full-page editor opens.
+    await expect(page).toHaveURL(/\/incidents\/new(\?|$)/, { timeout: NAV_TIMEOUT });
+    const editor = page.locator("#main-content");
     await expect(
-      dialog.getByRole("heading", { name: "Report incident" }),
-    ).toBeVisible();
-    await dialog.getByLabel("Title").fill(INCIDENT_TITLE);
-    await dialog.getByLabel("Description").fill(INCIDENT_DESCRIPTION);
+      editor.getByRole("heading", { name: "Report incident", level: 1 }),
+    ).toBeVisible({ timeout: NAV_TIMEOUT });
+    await editor.getByLabel("Title").fill(INCIDENT_TITLE);
+    await editor.getByLabel("Description").fill(INCIDENT_DESCRIPTION);
     await pickResource({
       page,
-      scope: dialog,
+      scope: editor,
       label: "Affected systems",
       name: SYSTEM_NAME,
     });
-    await dialog.getByRole("button", { name: "Report incident" }).click();
-    // Covers the create round-trip; the 15s global is not enough under
-    // parallel workers against the one shared backend.
-    await expect(dialog).toBeHidden({ timeout: NAV_TIMEOUT });
+    await editor.getByRole("button", { name: "Report incident", exact: true }).click();
+    // The new incident opens on its own page. Generous: the create round-trip
+    // under parallel workers against the one shared backend.
+    await expect(page).toHaveURL(/\/incidents\/(?!new)[^/?#]+(\?|$)/, {
+      timeout: NAV_TIMEOUT,
+    });
 
     // Open the incident detail via its system history, then post two updates.
     await page.goto(`/systems/${systemId}/incidents`, {
@@ -163,16 +167,17 @@ test.describe("status page - event feed rendering (#3/#4/#5/#6)", () => {
   }) => {
     await page.goto("/maintenance", { waitUntil: "commit" });
     await page.getByRole("button", { name: "Schedule maintenance" }).click();
-    const dialog = page.getByRole("dialog");
+    await expect(page).toHaveURL(/\/maintenance\/new(\?|$)/, { timeout: NAV_TIMEOUT });
+    const editor = page.locator("#main-content");
     await expect(
-      dialog.getByRole("heading", { name: "Schedule maintenance" }),
-    ).toBeVisible();
-    await dialog.getByLabel("Title").fill(WINDOW_TITLE);
-    await dialog.getByLabel("Description").fill(WINDOW_DESCRIPTION);
+      editor.getByRole("heading", { name: "Schedule maintenance", level: 1 }),
+    ).toBeVisible({ timeout: NAV_TIMEOUT });
+    await editor.getByLabel("Title").fill(WINDOW_TITLE);
+    await editor.getByLabel("Description").fill(WINDOW_DESCRIPTION);
     await pickResource({
       page,
-      scope: dialog,
-      label: "Affected systems",
+      scope: editor,
+      label: "Systems",
       name: SYSTEM_NAME,
     });
     await fillDateTime({
@@ -185,9 +190,14 @@ test.describe("status page - event feed rendering (#3/#4/#5/#6)", () => {
       label: "End",
       date: new Date(Date.now() + 2 * 60 * 60 * 1000),
     });
-    await dialog.getByRole("button", { name: "Schedule maintenance" }).click();
-    // Navigating before the dialog closes can abort the create request.
-    await expect(dialog).toBeHidden({ timeout: NAV_TIMEOUT });
+    await editor
+      .getByRole("button", { name: "Schedule maintenance", exact: true })
+      .click();
+    // The new window opens on its own page; navigating before that can abort
+    // the create request.
+    await expect(page).toHaveURL(/\/maintenance\/(?!new)[^/?#]+(\?|$)/, {
+      timeout: NAV_TIMEOUT,
+    });
     await page.goto(`/systems/${systemId}/incidents?kind=maintenance`, {
       waitUntil: "commit",
     });
@@ -332,15 +342,16 @@ test.describe("status page - event feed rendering (#3/#4/#5/#6)", () => {
 
     await page.goto("/maintenance", { waitUntil: "commit" });
     await page.getByRole("button", { name: "Schedule maintenance" }).click();
-    const dialog = page.getByRole("dialog");
+    await expect(page).toHaveURL(/\/maintenance\/new(\?|$)/, { timeout: NAV_TIMEOUT });
+    const editor = page.locator("#main-content");
     await expect(
-      dialog.getByRole("heading", { name: "Schedule maintenance" }),
-    ).toBeVisible();
-    await dialog.getByLabel("Title").fill(OFFPAGE_WINDOW);
+      editor.getByRole("heading", { name: "Schedule maintenance", level: 1 }),
+    ).toBeVisible({ timeout: NAV_TIMEOUT });
+    await editor.getByLabel("Title").fill(OFFPAGE_WINDOW);
     await pickResource({
       page,
-      scope: dialog,
-      label: "Affected systems",
+      scope: editor,
+      label: "Systems",
       name: OFFPAGE_SYSTEM,
     });
     await fillDateTime({
@@ -353,8 +364,14 @@ test.describe("status page - event feed rendering (#3/#4/#5/#6)", () => {
       label: "End",
       date: new Date(Date.now() + 2 * 60 * 60 * 1000),
     });
-    await dialog.getByRole("button", { name: "Schedule maintenance" }).click();
-    await expect(dialog).toBeHidden({ timeout: NAV_TIMEOUT });
+    await editor
+      .getByRole("button", { name: "Schedule maintenance", exact: true })
+      .click();
+    // The new window opens on its own page; navigating before that can abort
+    // the create request.
+    await expect(page).toHaveURL(/\/maintenance\/(?!new)[^/?#]+(\?|$)/, {
+      timeout: NAV_TIMEOUT,
+    });
   });
 
   test("post incident updates mentioning each window", async ({ page }) => {

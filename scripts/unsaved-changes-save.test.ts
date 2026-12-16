@@ -10,7 +10,9 @@
  * - the guard's return value is kept (`const guard = useUnsavedChangesGuard(`),
  *   so `markSaved` is reachable;
  * - a module with the guard and a mutation `onSuccess` calls `.markSaved()`
- *   in every such `onSuccess` of a save/create/update mutation.
+ *   in every such `onSuccess` of a save/create/update mutation;
+ * - a module with the guard that goes back in history (`navigate(-1)`) asks
+ *   `guard.confirmDiscard()` first, since the blocker misses a history POP.
  */
 import { describe, expect, it } from "bun:test";
 import { readdirSync, readFileSync, statSync } from "node:fs";
@@ -89,6 +91,16 @@ describe("unsaved-changes guard after a save", () => {
           text.match(/const \w+ = useUnsavedChangesGuard\(/g)?.length,
       )
       .map(({ rel }) => `${rel}: keep the result, const guard = useUnsavedChangesGuard(...)`);
+    expect(offenders).toEqual([]);
+  });
+
+  // The guard's navigation blocker does not see a history POP, so an editor
+  // whose Cancel goes back (`navigate(-1)`) dropped unsaved changes without
+  // asking (the incident editor shipped this way). It must ask itself first.
+  it("asks before going back in history from a guarded editor", () => {
+    const offenders = sources
+      .filter(({ text }) => /navigate\(\s*-1\s*\)/.test(text) && !/\.confirmDiscard\(\)/.test(text))
+      .map(({ rel }) => `${rel}: call await guard.confirmDiscard() before navigate(-1)`);
     expect(offenders).toEqual([]);
   });
 

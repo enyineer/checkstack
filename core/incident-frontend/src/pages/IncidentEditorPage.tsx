@@ -284,9 +284,12 @@ function IncidentEditorForm(props: IncidentEditorFormProps) {
   };
 
   // Back where the user came from (the list, a system, a problem); a direct
-  // visit falls back to the incident or the list. The navigation guard asks
-  // before unsaved changes are dropped.
-  const leave = () => {
+  // visit falls back to the incident or the list. Ask before dropping unsaved
+  // changes here: the navigation guard does not see a history POP.
+  const leave = async () => {
+    if (!(await guard.confirmDiscard())) return;
+    // Already confirmed: the navigation must not ask again.
+    guard.markSaved();
     if (location.key !== "default") {
       void navigate(-1);
       return;
@@ -501,7 +504,7 @@ function IncidentEditorForm(props: IncidentEditorFormProps) {
           saving={mutation.isPending}
           onSave={save}
           onDiscard={() => void discard()}
-          onCancel={leave}
+          onCancel={() => void leave()}
           onJump={editor.jumpTo}
         />
       </EditorBody>

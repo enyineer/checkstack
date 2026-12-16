@@ -106,7 +106,10 @@ test.describe("Systems & Catalog", () => {
     await expect(page).toHaveURL(/\/systems\?configure=1&created=/, {
       timeout: NAV_TIMEOUT,
     });
-    await expect(page.getByRole("link", { name: "Add a health check" })).toBeVisible();
+    // `exact`: every system row also has an "Add a health check to <name>" link.
+    await expect(
+      page.getByRole("link", { name: "Add a health check", exact: true }),
+    ).toBeVisible();
 
     // The new system appears in the management systems list. Scope to the
     // desktop `<table>`: the ResponsiveTable also renders a display:none
@@ -218,7 +221,10 @@ test.describe("Systems & Catalog", () => {
     await expect(nameField).toHaveValue(SYSTEM_NAME, { timeout: NAV_TIMEOUT });
     await nameField.fill(SYSTEM_NAME_UPDATED);
     await page.getByRole("button", { name: "Save changes" }).click();
-    await expect(page.getByRole("button", { name: "Save changes" })).toHaveCount(0, {
+    // Wait for the save to land before leaving: while it is in flight the
+    // button reads "Saving...", so "Save changes" being gone proves nothing and
+    // navigating away would cancel the request.
+    await expect(page.getByText("System updated").first()).toBeVisible({
       timeout: NAV_TIMEOUT,
     });
 

@@ -161,15 +161,16 @@ test("a team member manages only the systems their team is granted", async ({
 
     // The "Affected systems" picker offers ONLY the managed system.
     await reportButton.click();
-    const incidentDialog = memberPage.getByRole("dialog");
+    await expect(memberPage).toHaveURL(/\/incidents\/new(\?|$)/, { timeout: NAV });
+    const incidentEditor = memberPage.locator("#main-content");
     await expect(
-      incidentDialog.getByRole("heading", { name: "Report incident" }),
-    ).toBeVisible();
+      incidentEditor.getByRole("heading", { name: "Report incident", level: 1 }),
+    ).toBeVisible({ timeout: NAV });
     // The picker searches on the server, scoped to what the caller may use:
     // searching this run's namespace (both systems match it) offers the
     // managed system and never the other one. The option list is a portaled
     // popover, so its options are located on the page.
-    const systemsField = incidentDialog.getByRole("combobox", {
+    const systemsField = incidentEditor.getByRole("combobox", {
       name: /Affected systems/,
     });
     await systemsField.fill(NS);
@@ -185,16 +186,18 @@ test("a team member manages only the systems their team is granted", async ({
     // accepts it.
     await managedOption.click();
     await expect(
-      incidentDialog
+      incidentEditor
         .getByRole("list", { name: "Selected systems" })
         .getByText(SYS_MANAGED, { exact: true }),
     ).toBeVisible();
     await systemsField.press("Tab");
-    await incidentDialog.getByLabel("Title").fill(INCIDENT_TITLE);
-    await incidentDialog
+    await incidentEditor.getByLabel("Title").fill(INCIDENT_TITLE);
+    await incidentEditor
       .getByRole("button", { name: "Report incident", exact: true })
       .click();
-    await expect(incidentDialog).toBeHidden({ timeout: NAV });
+    await expect(memberPage).toHaveURL(/\/incidents\/(?!new)[^/?#]+(\?|$)/, {
+      timeout: NAV,
+    });
     // The new incident opens on its own page.
     await expect(
       memberPage.getByRole("heading", { name: INCIDENT_TITLE }),
