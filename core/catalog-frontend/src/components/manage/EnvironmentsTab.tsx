@@ -26,7 +26,7 @@ import {
   catalogAccess,
   catalogResourceTypes,
 } from "@checkstack/catalog-common";
-import { Plus, Boxes, Pencil, Copy, Trash2, Trash, Eye } from "lucide-react";
+import { Plus, Boxes, Pencil, Copy, Trash, Eye } from "lucide-react";
 import type { Environment, System } from "../../api";
 import { AssignMenu } from "./AssignMenu";
 import { MembershipChips } from "./MembershipChips";
@@ -584,7 +584,7 @@ function EnvironmentActions({
       )}
       {canManage && (
         <RowAction
-          icon={Trash2}
+          icon={Trash}
           tone="destructive"
           label={`Delete ${environment.name}`}
           disabled={isLocked}

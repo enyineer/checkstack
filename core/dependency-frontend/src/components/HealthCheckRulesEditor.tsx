@@ -17,7 +17,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@checkstack/ui";
-import { Plus, Trash2, ChevronDown, ChevronUp, Filter } from "lucide-react";
+import { Plus, Trash, ChevronDown, ChevronUp, Filter } from "lucide-react";
 import {
   ANY_SCOPE,
   scopeAxisId,
@@ -252,7 +252,7 @@ function ScopeCellRow({
           aria-label="Remove scope row"
           onClick={onRemove}
         >
-          <Trash2 className="h-3 w-3 text-destructive" />
+          <Trash className="h-3 w-3 text-destructive" />
         </Button>
       </div>
       <FormError id={errorId} className="text-xs">

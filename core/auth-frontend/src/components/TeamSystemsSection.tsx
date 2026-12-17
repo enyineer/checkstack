@@ -9,7 +9,7 @@ import {
   useConfirm,
   LoadingSpinner,
 } from "@checkstack/ui";
-import { Server, Trash2 } from "lucide-react";
+import { Server, Trash} from "lucide-react";
 import {
   accessApiRef,
   readyData,
@@ -156,7 +156,7 @@ export const TeamSystemsSection: React.FC<TeamSystemsSectionProps> = ({
                           }
                           aria-label="Remove the grant on a deleted system"
                         >
-                          <Trash2 className="h-4 w-4 text-destructive" />
+                          <Trash className="h-4 w-4 text-destructive" />
                         </Button>
                       )}
                     </div>
@@ -195,7 +195,7 @@ export const TeamSystemsSection: React.FC<TeamSystemsSectionProps> = ({
                         }
                         aria-label={`Remove ${row.name} from this team`}
                       >
-                        <Trash2 className="h-4 w-4 text-destructive" />
+                        <Trash className="h-4 w-4 text-destructive" />
                       </Button>
                     </div>
                   ) : (

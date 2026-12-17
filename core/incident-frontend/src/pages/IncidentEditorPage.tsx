@@ -46,7 +46,7 @@ import {
   TeamOwnershipPicker,
   teamCreateErrorMessage,
 } from "@checkstack/auth-frontend";
-import { Link2 } from "lucide-react";
+import { LinkHorizontal} from "lucide-react";
 import { IncidentApi } from "../api";
 import { incidentSeverityRank } from "../utils/badges";
 import { presentIncidentHealthOverride } from "../utils/badges.logic";
@@ -320,7 +320,7 @@ function IncidentEditorForm(props: IncidentEditorFormProps) {
         {fromProblemIds.length > 0 && (
           <Alert variant="info">
             <AlertIcon>
-              <Link2 className="h-4 w-4" aria-hidden />
+              <LinkHorizontal className="h-4 w-4" aria-hidden />
             </AlertIcon>
             <AlertContent>
               <AlertTitle>Opened from a problem</AlertTitle>

@@ -18,7 +18,7 @@ import {
 } from "@checkstack/frontend-api";
 import { CatalogApi, type SystemContact } from "@checkstack/catalog-common";
 import { AuthApi, authAccess } from "@checkstack/auth-common";
-import { User, Mail, Trash2, Plus } from "lucide-react";
+import { User, Mail, Trash, Plus } from "lucide-react";
 import { extractErrorMessage } from "@checkstack/common";
 import {
   contactFormErrors,
@@ -214,7 +214,7 @@ export const ContactsEditor: React.FC<ContactsEditorProps> = ({ systemId }) => {
                 onClick={() => handleRemoveContact(contact.id)}
                 disabled={removeContactMutation.isPending}
               >
-                <Trash2 className="h-4 w-4" />
+                <Trash className="h-4 w-4" />
               </Button>
             </div>
           ))}

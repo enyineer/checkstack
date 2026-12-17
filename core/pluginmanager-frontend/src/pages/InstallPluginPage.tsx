@@ -24,7 +24,7 @@ import {
   type PluginSource,
   type InstallPreview,
 } from "@checkstack/pluginmanager-common";
-import { ShieldAlert } from "lucide-react";
+import { ShieldExclamationPoint} from "lucide-react";
 import { SourceForm } from "../components/SourceForm";
 
 const InstallPluginPageContent: React.FC = () => {
@@ -91,7 +91,7 @@ const InstallPluginPageContent: React.FC = () => {
     >
       <Alert variant="warning">
         <AlertIcon>
-          <ShieldAlert className="h-5 w-5" aria-hidden />
+          <ShieldExclamationPoint className="h-5 w-5" aria-hidden />
         </AlertIcon>
         <AlertContent className="text-sm text-foreground">
           <strong>Plugins run with full platform access.</strong> They can read

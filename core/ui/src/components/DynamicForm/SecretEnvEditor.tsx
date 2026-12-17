@@ -1,5 +1,5 @@
 import React from "react";
-import { Plus, Trash2, KeyRound, Search, AlertTriangle } from "lucide-react";
+import { Plus, Trash, KeyRound, Search, AlertTriangle } from "lucide-react";
 import { Button } from "../Button";
 import { Input } from "../Input";
 import { Popover, PopoverAnchor, PopoverContent } from "../Popover";
@@ -127,7 +127,7 @@ export const SecretEnvEditor: React.FC<SecretEnvEditorProps> = ({
                 aria-label={`Remove secret mapping ${index + 1}`}
                 className="h-8 w-8 shrink-0 text-destructive hover:bg-destructive/10 hover:text-destructive/90"
               >
-                <Trash2 className="h-4 w-4" />
+                <Trash className="h-4 w-4" />
               </Button>
             </div>
             {isUnknown && (

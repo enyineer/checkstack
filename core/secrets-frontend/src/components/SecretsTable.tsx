@@ -1,6 +1,6 @@
 import React from "react";
 import { Link } from "react-router";
-import { CalendarClock, CheckCheck, RefreshCw, Trash2 } from "lucide-react";
+import { CalendarClock, CheckCheck, RefreshCw, Trash} from "lucide-react";
 import {
   Popover,
   PopoverContent,
@@ -169,7 +169,7 @@ export function SecretsTable({
                     />
                     {writable && (
                       <RowAction
-                        icon={Trash2}
+                        icon={Trash}
                         tone="destructive"
                         label={`Delete ${secret.name}`}
                         onClick={() => actions.onDelete(secret.name)}

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { ReactNode } from "react";
-import { ExternalLink, Plus, Trash2, Pencil } from "lucide-react";
+import { ExternalLink, Plus, Trash, Pencil } from "lucide-react";
 import { Button } from "./Button";
 import { Input } from "./Input";
 import { Label } from "./Label";
@@ -340,7 +340,7 @@ export function LinksEditor<T extends HotLink>({
                     disabled={busy}
                     aria-label="Remove link"
                   >
-                    <Trash2 className="h-4 w-4" />
+                    <Trash className="h-4 w-4" />
                   </Button>
                 )}
               </div>

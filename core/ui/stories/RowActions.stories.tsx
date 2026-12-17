@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react";
-import { Pencil, RotateCcw, Trash2 } from "lucide-react";
+import { Pencil, RotateCcw, Trash} from "lucide-react";
 import { RowAction, RowActions } from "../src/components/RowActions";
 
 const meta: Meta = {
@@ -14,7 +14,7 @@ export const Default: Story = {
   render: () => (
     <RowActions>
       <RowAction icon={Pencil} label="Edit" onClick={() => {}} />
-      <RowAction icon={Trash2} label="Delete" tone="destructive" onClick={() => {}} />
+      <RowAction icon={Trash} label="Delete" tone="destructive" onClick={() => {}} />
     </RowActions>
   ),
 };
@@ -30,7 +30,7 @@ export const WithDisabledAndTooltip: Story = {
         title="Managed by GitOps"
         onClick={() => {}}
       />
-      <RowAction icon={Trash2} label="Delete" tone="destructive" onClick={() => {}} />
+      <RowAction icon={Trash} label="Delete" tone="destructive" onClick={() => {}} />
     </RowActions>
   ),
 };

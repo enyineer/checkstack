@@ -43,7 +43,7 @@ describe("deriveIncidentSignals", () => {
       href: "/incidents/inc-1",
       accessRule: incidentAccess.incident.read,
       since: "2026-06-01T10:00:00.000Z",
-      iconName: "TriangleAlert",
+      iconName: "TriangleExclamationPoint",
     });
   });
 

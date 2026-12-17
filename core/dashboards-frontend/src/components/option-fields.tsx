@@ -1,5 +1,5 @@
 import React from "react";
-import { Plus, Trash2 } from "lucide-react";
+import { Plus, Trash} from "lucide-react";
 import {
   Button,
   FormRow,
@@ -253,7 +253,7 @@ export const ThresholdsField: React.FC<{
                     onChange({ ...value, steps: value.steps.filter((_, i) => i !== index) })
                   }
                 >
-                  <Trash2 className="h-3.5 w-3.5" />
+                  <Trash className="h-3.5 w-3.5" />
                 </Button>
               </div>
             );

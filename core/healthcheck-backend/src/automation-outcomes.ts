@@ -269,7 +269,7 @@ export function createSystemBecomesDegradedOutcome(
     description:
       "Fires when a system's health checks report it degraded but not fully down.",
     keywords: ["partially failing", "slow", "flaky"],
-    icon: "TriangleAlert",
+    icon: "TriangleExclamationPoint",
     holds: ({ state }) => state.status === "degraded",
     heldSince: ({ entityId, state }) =>
       heldSinceStatus({ deps, entityId, holds: state.status === "degraded" }),

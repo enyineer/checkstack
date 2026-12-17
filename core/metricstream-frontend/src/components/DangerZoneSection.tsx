@@ -6,7 +6,7 @@ import {
   useConfirm,
   SettingsSection,
 } from "@checkstack/ui";
-import { Trash2 } from "lucide-react";
+import { Trash} from "lucide-react";
 import {
   MetricstreamApi,
   type MetricStream,
@@ -82,7 +82,7 @@ export function DangerZoneSection({ stream }: DangerZoneSectionProps) {
           onClick={() => void requestDelete()}
           disabled={deleteMutation.isPending}
         >
-          <Trash2 className="size-4" />
+          <Trash className="size-4" />
           Delete stream
         </Button>
       </div>

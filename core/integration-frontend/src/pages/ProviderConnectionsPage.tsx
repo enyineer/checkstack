@@ -9,7 +9,7 @@ import { useNavigate, useParams } from "react-router";
 import {
   Plus,
   Settings2,
-  Trash2,
+  Trash,
   TestTube2,
 } from "lucide-react";
 import {
@@ -437,7 +437,7 @@ const ConnectionActions = ({
       )}
       {can.delete && (
         <RowAction
-          icon={Trash2}
+          icon={Trash}
           label={`Delete ${connection.name}`}
           tone="destructive"
           onClick={() => onDelete(connection)}

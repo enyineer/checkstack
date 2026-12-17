@@ -48,7 +48,7 @@ import {
 import {
   Maximize2,
   RefreshCw,
-  Trash2,
+  Trash,
   Network,
   Crosshair,
 } from "lucide-react";
@@ -799,7 +799,7 @@ function DependencyMapContent() {
                   disabled={deleteMutation.isPending || edgeSourceLocked}
                   title={edgeSourceLocked ? "Managed by GitOps" : undefined}
                 >
-                  <Trash2 className="h-3.5 w-3.5 mr-1" />
+                  <Trash className="h-3.5 w-3.5 mr-1" />
                   Delete
                 </Button>
                 <div className="flex gap-2">

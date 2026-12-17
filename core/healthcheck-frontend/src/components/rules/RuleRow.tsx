@@ -21,7 +21,7 @@ import {
   RESULT_VERDICT_WORD,
 } from "@checkstack/common";
 import { describeRule } from "@checkstack/healthcheck-common";
-import { ArrowDown, ArrowUp, Copy, MoreHorizontal, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Copy, MoreHorizontal, Trash} from "lucide-react";
 import { JsonPathInput, RuleValueInput, VerdictChip, inlineInput, inlineTrigger, type ControlA11y } from "./RuleControls";
 import {
   changeRuleField,
@@ -117,7 +117,7 @@ export function RowButtons({
         <MoreHorizontal className="h-3.5 w-3.5" />
       </Button>
       <RowAction icon={Copy} label={`Duplicate ${noun}`} disabled={!canDuplicate} onClick={frame.onDuplicate} />
-      <RowAction icon={Trash2} label={`Delete ${noun}`} tone="destructive" onClick={frame.onDelete} />
+      <RowAction icon={Trash} label={`Delete ${noun}`} tone="destructive" onClick={frame.onDelete} />
     </span>
   );
 }

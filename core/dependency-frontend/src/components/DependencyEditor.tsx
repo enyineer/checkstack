@@ -43,7 +43,7 @@ import {
   ArrowUpRight,
   ArrowDownRight,
   Plus,
-  Trash2,
+  Trash,
   Settings2,
   Check,
   X,
@@ -638,7 +638,7 @@ function DependencyRow({
             onDelete();
           }}
         >
-          <Trash2 className="h-3.5 w-3.5 text-muted-foreground hover:text-destructive" />
+          <Trash className="h-3.5 w-3.5 text-muted-foreground hover:text-destructive" />
         </Button>
       </div>
     </div>

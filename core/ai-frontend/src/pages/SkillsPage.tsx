@@ -1,5 +1,5 @@
 import React from "react";
-import { Lightbulb, Plus, Pencil, Trash2 } from "lucide-react";
+import { Lightbulb, Plus, Pencil, Trash} from "lucide-react";
 import { extractErrorMessage } from "@checkstack/common";
 import {
   usePluginClient,
@@ -491,7 +491,7 @@ const SkillsContent: React.FC = () => {
                       setViewing(undefined);
                     }}
                   >
-                    <Trash2 className="mr-1 h-4 w-4" />
+                    <Trash className="mr-1 h-4 w-4" />
                     Delete
                   </Button>
                 </DialogFooter>

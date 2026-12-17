@@ -1,5 +1,5 @@
 import React from "react";
-import { CheckCircle2, ChevronDown, ChevronRight, CircleAlert, Hourglass, Loader2, Play } from "lucide-react";
+import { CheckCircle2, ChevronDown, ChevronRight, CircleExclamationPoint, Hourglass, Loader2, Play } from "lucide-react";
 import { cn } from "../../utils";
 import { Alert, AlertContent, AlertDescription, AlertIcon, AlertTitle } from "../Alert";
 import { Button } from "../Button";
@@ -147,7 +147,7 @@ export function ConnectionTestPanel({
       {state.phase === "done" && !state.result.ok && (
         <Alert variant="error">
           <AlertIcon>
-            <CircleAlert className="size-4" aria-hidden />
+            <CircleExclamationPoint className="size-4" aria-hidden />
           </AlertIcon>
           <AlertContent>
             <AlertTitle>Connection failed</AlertTitle>

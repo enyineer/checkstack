@@ -359,7 +359,7 @@ export function createJiraIssueTriggers(): DefinedTrigger[] {
     label: "Jira issue deleted",
     description:
       "Fires when an issue that matched the filter was deleted (or the connection's account can no longer see it). Detected within about 10 minutes.",
-    icon: "Trash2",
+    icon: "Trash",
     config: new Versioned({ version: 1, schema: issueFilterConfigSchema }),
     evaluateConfig: isIssueDeleted,
   });

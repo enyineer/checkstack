@@ -1,5 +1,5 @@
 import { Link } from "react-router";
-import { Unlink } from "lucide-react";
+import { LinkBroken} from "lucide-react";
 import {
   usePluginClient,
   useQueryClient,
@@ -117,7 +117,7 @@ function LinkedProblemRow({
           onClick={() => unlink.mutate({ incidentId, problemId: problem.id })}
           aria-label={`Unlink ${problem.title}`}
         >
-          <Unlink className="h-4 w-4" />
+          <LinkBroken className="h-4 w-4" />
         </Button>
       )}
     </div>

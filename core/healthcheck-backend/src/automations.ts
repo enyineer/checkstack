@@ -231,7 +231,7 @@ export const checkFailedTrigger = defineTrigger({
   description:
     "Fires when an individual check run completes with a non-`healthy` status",
   category: "Health",
-  icon: "TriangleAlert",
+  icon: "TriangleExclamationPoint",
   payloadSchema: checkFailedPayloadSchema,
   hook: healthCheckHooks.checkFailed,
   contextKey: (p) => p.systemId,

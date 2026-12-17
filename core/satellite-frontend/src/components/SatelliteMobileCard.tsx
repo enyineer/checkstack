@@ -5,7 +5,7 @@ import {
   type SatelliteWithStatus,
 } from "@checkstack/satellite-common";
 import { FollowButton } from "@checkstack/notification-frontend";
-import { KeyRound, MapPin, Pencil, Trash2 } from "lucide-react";
+import { KeyRound, MapPin, Pencil, Trash} from "lucide-react";
 import { GitOpsSourceBadge } from "@checkstack/gitops-frontend";
 import type { ProvenanceLock } from "@checkstack/gitops-frontend";
 import { SatelliteStatusBadge } from "./SatelliteStatusBadge";
@@ -98,7 +98,7 @@ export const SatelliteMobileCard: React.FC<SatelliteMobileCardProps> = ({
           onClick={() => onRotate(satellite)}
         />
         <RowAction
-          icon={Trash2}
+          icon={Trash}
           tone="destructive"
           label={`Delete ${satellite.name}`}
           disabled={lock.isLocked}

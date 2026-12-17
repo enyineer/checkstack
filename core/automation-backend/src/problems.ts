@@ -344,7 +344,7 @@ export function createOpenProblemAction({ handle, loadAutomationName, now = () =
     description:
       "Open a problem (or update the open one) with a title, severity, optional system and environment, and facts. Produces a problem artifact with its id and link.",
     category: "Problems",
-    icon: "CircleAlert",
+    icon: "CircleExclamationPoint",
     config: new Versioned({ version: 1, schema: openProblemConfigSchema }),
     produces: problemArtifactType,
     dryRun: async ({ config, automationId }) => {

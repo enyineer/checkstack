@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router";
-import { BellOff, Hash, Pencil, Plus, Trash2 } from "lucide-react";
+import { BellOff, Hash, Pencil, Plus, Trash} from "lucide-react";
 import { lucideIconSchema, resolveRoute } from "@checkstack/common";
 import {
   Badge,
@@ -202,7 +202,7 @@ function TeamChannelRow({
               aria-label={`Remove ${channel.name}`}
               onClick={() => setConfirmDelete(true)}
             >
-              <Trash2 className="h-4 w-4" aria-hidden />
+              <Trash className="h-4 w-4" aria-hidden />
             </Button>
           </>
         )}

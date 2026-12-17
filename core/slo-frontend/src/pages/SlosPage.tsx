@@ -45,7 +45,7 @@ import {
   resolveSystemLabel,
   QueryBoundary,
 } from "@checkstack/ui";
-import { Edit2, Plus, Trash2 } from "lucide-react";
+import { Edit2, Plus, Trash} from "lucide-react";
 import { MilestoneFeed } from "../components/MilestoneFeed";
 import {
   compareSloRows,
@@ -165,7 +165,7 @@ const SlosPageContent: React.FC = () => {
           }
         />
         <RowAction
-          icon={Trash2}
+          icon={Trash}
           label={`Delete SLO for ${row.systemName}`}
           tone="destructive"
           onClick={() => void requestDelete(row.objective.id)}

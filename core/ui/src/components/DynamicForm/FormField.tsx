@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Braces, Plus, Trash2 } from "lucide-react";
+import { Braces, Plus, Trash} from "lucide-react";
 import { renderTemplatePreview } from "@checkstack/template-engine";
 import {
   SECRET_CLEAR_SENTINEL,
@@ -1178,7 +1178,7 @@ const ArrayItemRow: React.FC<{
           onClick={handleRemoveClick}
           className="absolute -top-2 -right-2 h-7 w-7 rounded-md bg-background border text-destructive hover:text-destructive/90 hover:bg-destructive/10"
         >
-          <Trash2 className="h-3.5 w-3.5" />
+          <Trash className="h-3.5 w-3.5" />
         </Button>
         {children}
       </div>

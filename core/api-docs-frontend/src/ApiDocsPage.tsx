@@ -33,7 +33,7 @@ import {
   type ApiOverview,
   type EndpointSummary,
 } from "@checkstack/api-docs-common";
-import { ChevronDown, Link2, Check } from "lucide-react";
+import { ChevronDown, LinkHorizontal, Check } from "lucide-react";
 import { EndpointDetailPanel } from "./EndpointDetailPanel";
 import {
   DEFAULT_FILTERS,
@@ -161,7 +161,7 @@ function OpenEndpoint({
           {data.path}
         </code>
         <Button variant="ghost" size="sm" onClick={copyLink} aria-label="Copy link to this endpoint">
-          {copied ? <Check className="mr-1 size-3.5" /> : <Link2 className="mr-1 size-3.5" />}
+          {copied ? <Check className="mr-1 size-3.5" /> : <LinkHorizontal className="mr-1 size-3.5" />}
           {copied ? "Copied" : "Copy link"}
         </Button>
       </div>

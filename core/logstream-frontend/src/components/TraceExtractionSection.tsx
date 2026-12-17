@@ -12,7 +12,7 @@ import {
   MAX_TRACE_EXTRACTION_PATHS,
   type LogStream,
 } from "@checkstack/logstream-common";
-import { Plus, Trash2 } from "lucide-react";
+import { Plus, Trash} from "lucide-react";
 import {
   formToTraceExtraction,
   traceExtractionToForm,
@@ -103,7 +103,7 @@ function FieldRuleEditor({
                   setPaths(form.attributePaths.filter((r) => r.id !== row.id))
                 }
               >
-                <Trash2 className="size-4" />
+                <Trash className="size-4" />
               </Button>
             </div>
           ))}

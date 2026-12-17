@@ -13,7 +13,7 @@ import {
   QueryBoundary,
   useConfirm,
 } from "@checkstack/ui";
-import { Plus, ExternalLink, Trash2, Pencil } from "lucide-react";
+import { Plus, ExternalLink, Trash, Pencil } from "lucide-react";
 import {
   emptyStateTitle,
   readyData,
@@ -93,7 +93,7 @@ export const StatusPagesListPage: React.FC = () => {
       )}
       {canAccess(page.id) && (
         <RowAction
-          icon={Trash2}
+          icon={Trash}
           label={`Delete ${page.title}`}
           tone="destructive"
           onClick={() => void requestDelete(page.id)}

@@ -40,7 +40,7 @@ import {
   ArrowUp,
   ArrowDown,
   ArrowLeft,
-  Trash2,
+  Trash,
   Plus,
   Save,
   Send,
@@ -527,7 +527,7 @@ const SubscribersSection: React.FC<{
                 disabled={removeMutation.isPending}
                 aria-label={`Remove ${s.email}`}
               >
-                <Trash2 className="h-4 w-4 text-destructive" />
+                <Trash className="h-4 w-4 text-destructive" />
               </Button>
             </li>
           ))}
@@ -1121,7 +1121,7 @@ export const StatusPageBuilderPage: React.FC = () => {
                         }
                         aria-label="Remove"
                       >
-                        <Trash2 className="h-4 w-4 text-destructive" />
+                        <Trash className="h-4 w-4 text-destructive" />
                       </Button>
                     </div>
                   </div>

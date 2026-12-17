@@ -34,7 +34,7 @@ import {
   StatusBadge,
   useConfirm,
 } from "@checkstack/ui";
-import { Plus, RefreshCw, Trash2, Pencil } from "lucide-react";
+import { Plus, RefreshCw, Trash, Pencil } from "lucide-react";
 import { ProviderTypeIcon } from "./ProviderTypeIcon";
 import { classifySyncHealth } from "./providerSyncHealth.logic";
 
@@ -118,7 +118,7 @@ export const ProviderList = () => {
         )}
         {canManage && (
           <RowAction
-            icon={Trash2}
+            icon={Trash}
             label="Delete provider"
             tone="destructive"
             onClick={() =>

@@ -24,7 +24,7 @@ export const scriptPackageVulnerabilityProblem = defineProblemKind(pluginMetadat
   label: "Script package vulnerability",
   description:
     "The vulnerability audit found a security advisory in an installed script package.",
-  icon: "ShieldAlert",
+  icon: "ShieldExclamationPoint",
   key: z.object({ packageName: z.string(), advisoryId: z.string() }),
   evidence: z.object({
     packageName: z.string(),
@@ -82,7 +82,7 @@ export const scriptPackageVulnerabilityAlertType = defineAlertType({
   display: {
     title: "Script package vulnerabilities",
     description: "A security advisory found in, or gone from, the installed script packages.",
-    iconName: "ShieldAlert",
+    iconName: "ShieldExclamationPoint",
   },
 });
 

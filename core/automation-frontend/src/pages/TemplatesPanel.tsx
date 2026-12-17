@@ -1,6 +1,6 @@
 import React from "react";
 import { Link, useNavigate } from "react-router";
-import { FilePlus2, ArrowRight, CircleAlert, CircleCheck } from "lucide-react";
+import { FilePlus2, ArrowRight, CircleExclamationPoint, CircleCheck } from "lucide-react";
 import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import {
   AutomationApi,
@@ -143,7 +143,7 @@ const TemplateCard: React.FC<{
             {template.ready ? (
               <CircleCheck className="h-3.5 w-3.5 shrink-0 text-success" aria-hidden />
             ) : (
-              <CircleAlert className="h-3.5 w-3.5 shrink-0 text-warning" aria-hidden />
+              <CircleExclamationPoint className="h-3.5 w-3.5 shrink-0 text-warning" aria-hidden />
             )}
             <span>{needs}</span>
           </p>

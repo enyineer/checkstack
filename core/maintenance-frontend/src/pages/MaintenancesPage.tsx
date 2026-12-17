@@ -50,7 +50,7 @@ import {
   resolveSystemLabel,
   QueryBoundary,
 } from "@checkstack/ui";
-import { Plus, Wrench, Trash2, Edit2, CheckCircle2 } from "lucide-react";
+import { Plus, Wrench, Trash, Edit2, CheckCircle2 } from "lucide-react";
 import {
   maintenanceStatusRank,
   presentMaintenanceStatus,
@@ -380,7 +380,7 @@ const MaintenancesPageContent: React.FC = () => {
         )}
         {canManageMaintenance(maintenance.id) && (
           <RowAction
-            icon={Trash2}
+            icon={Trash}
             label={`Delete ${maintenance.title}`}
             tone="destructive"
             onClick={() => void handleDelete(maintenance.id)}
@@ -564,7 +564,7 @@ const MaintenancesPageContent: React.FC = () => {
                     disabled={deletableSelected.length === 0}
                     className="text-destructive hover:bg-destructive/10 hover:text-destructive/90"
                   >
-                    <Trash2 className="mr-2 h-4 w-4" />
+                    <Trash className="mr-2 h-4 w-4" />
                     Delete
                   </Button>
                   <Button

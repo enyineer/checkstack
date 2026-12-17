@@ -1,5 +1,5 @@
 import React from "react";
-import { Plus, Trash2 } from "lucide-react";
+import { Plus, Trash} from "lucide-react";
 import { Button } from "../Button";
 import { Input } from "../Input";
 import type { TemplateProperty } from "../CodeEditor";
@@ -150,7 +150,7 @@ export const KeyValueEditor: React.FC<KeyValueEditorProps> = ({
             aria-label={`Remove item ${index + 1}`}
             className="h-8 w-8 text-destructive hover:text-destructive/90 hover:bg-destructive/10 shrink-0"
           >
-            <Trash2 className="h-4 w-4" />
+            <Trash className="h-4 w-4" />
           </Button>
         </div>
           <FormError id={`${id}-key-${index}-error`} className="text-xs">

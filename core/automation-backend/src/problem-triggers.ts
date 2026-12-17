@@ -75,7 +75,7 @@ function problemTrigger(event: ProblemTriggerEvent) {
     // A problem opening or closing is an outcome users care about, so the
     // editor lists these next to the outcomes, not under the advanced events.
     pickerGroup: "outcomes",
-    icon: "TriangleAlert",
+    icon: "TriangleExclamationPoint",
     payloadSchema: problemTriggerPayloadSchema,
     hook: problemHooks[event],
     // Per problem: windows count per problem, and `wait_for_trigger` on

@@ -25,7 +25,7 @@ import {
   LoadingSpinner,
   QueryErrorState,
 } from "@checkstack/ui";
-import { Plus, Edit, Trash2, Users2, Crown } from "lucide-react";
+import { Plus, Edit, Trash, Users2, Crown } from "lucide-react";
 import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import { AuthApi } from "@checkstack/auth-common";
 import { extractErrorMessage } from "@checkstack/common";
@@ -474,7 +474,7 @@ const TeamActions: React.FC<TeamActionsProps> = ({
       }
     />
     <RowAction
-      icon={Trash2}
+      icon={Trash}
       label={`Delete ${team.name}`}
       tone="destructive"
       onClick={() => onDelete(team.id)}

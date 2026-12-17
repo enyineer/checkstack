@@ -1,6 +1,6 @@
 import React from "react";
 import { HelpButton, HelpLabel } from "./HelpLabel";
-import { Check, Plus, Trash2, X } from "lucide-react";
+import { Check, Plus, Trash, X } from "lucide-react";
 import {
   Badge,
   Button,
@@ -638,7 +638,7 @@ const FilterConditionRow: React.FC<{
           aria-label="Remove condition"
           onClick={onRemove}
         >
-          <Trash2 className="h-4 w-4" />
+          <Trash className="h-4 w-4" />
         </Button>
       )}
     </div>

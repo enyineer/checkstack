@@ -1,6 +1,6 @@
 import React from "react";
 import { HelpLabel } from "./HelpLabel";
-import { Plus, Trash2 } from "lucide-react";
+import { Plus, Trash} from "lucide-react";
 import {
   Button,
   Card,
@@ -95,7 +95,7 @@ export const ChooseActionBody: React.FC<{
                   disabled={disabled}
                   aria-label="Remove branch"
                 >
-                  <Trash2 className="h-3 w-3" />
+                  <Trash className="h-3 w-3" />
                 </Button>
               </div>
               <ConditionEditor

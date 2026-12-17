@@ -64,7 +64,7 @@ export const openIncidentOnSustainedOutage = defineAutomationTemplate({
   description:
     "Opens an incident when a system you pick has been unhealthy or degraded for 10 minutes and resolves it once the system has been healthy for 10 minutes. Several failing checks share one incident, and systems in maintenance are skipped.",
   category: "Incident response",
-  icon: "CircleAlert",
+  icon: "CircleExclamationPoint",
   definition: {
     name: "Open an incident when a system stays down",
     description:

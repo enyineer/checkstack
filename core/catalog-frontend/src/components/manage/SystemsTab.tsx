@@ -28,7 +28,7 @@ import {
   GitOpsSourceBadge,
   type ProvenanceLock,
 } from "@checkstack/gitops-frontend";
-import { Server, Pencil, Copy, Trash2, Trash } from "lucide-react";
+import { Server, Pencil, Copy, Trash} from "lucide-react";
 import type { Environment, Group, System } from "../../api";
 import { CatalogApi } from "../../api";
 import { AssignMenu } from "./AssignMenu";
@@ -543,7 +543,7 @@ function SystemActions({
       )}
       {canManage && (
         <RowAction
-          icon={Trash2}
+          icon={Trash}
           tone="destructive"
           label={`Delete ${system.name}`}
           disabled={isLocked}

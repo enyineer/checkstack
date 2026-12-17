@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react";
-import { CircleAlert, CircleCheck, Info, AlertTriangle } from "lucide-react";
+import { CircleExclamationPoint, CircleCheck, Info, AlertTriangle } from "lucide-react";
 import {
   Alert,
   AlertContent,
@@ -77,7 +77,7 @@ export const Error: Story = {
   render: (args) => (
     <Alert {...args}>
       <AlertIcon>
-        <CircleAlert className="w-4 h-4" />
+        <CircleExclamationPoint className="w-4 h-4" />
       </AlertIcon>
       <AlertContent>
         <AlertTitle>Something went wrong</AlertTitle>

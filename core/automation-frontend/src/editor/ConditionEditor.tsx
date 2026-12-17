@@ -1,6 +1,6 @@
 import React from "react";
 import { HelpButton, HelpLabel } from "./HelpLabel";
-import { Plus, Trash2 } from "lucide-react";
+import { Plus, Trash} from "lucide-react";
 import {
   Button,
   Card,
@@ -538,7 +538,7 @@ const CombinatorList: React.FC<{
           onClick={() => onChange(items.filter((_, i) => i !== index))}
           aria-label="Remove condition"
         >
-          <Trash2 className="h-3 w-3" />
+          <Trash className="h-3 w-3" />
         </Button>
       </div>
     ))}

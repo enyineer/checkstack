@@ -10,7 +10,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@checkstack/ui";
-import { ShieldCheck, AlertCircle, Trash2 } from "lucide-react";
+import { ShieldCheck, AlertCircle, Trash} from "lucide-react";
 import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import { AuthApi } from "@checkstack/auth-common";
 import { extractErrorMessage, type TeamRole } from "@checkstack/common";
@@ -132,7 +132,7 @@ const GrantTypeGroup: React.FC<{
                     }
                     aria-label={`Revoke access to ${nameFor(g.resourceId)}`}
                   >
-                    <Trash2 className="h-4 w-4 text-destructive" />
+                    <Trash className="h-4 w-4 text-destructive" />
                   </Button>
                 </div>
               ) : (

@@ -47,7 +47,7 @@ import {
   Sparkles,
   Send,
   Plus,
-  Trash2,
+  Trash,
   AlertCircle,
   RefreshCw,
   X,
@@ -994,7 +994,7 @@ export function AssistantConversation({
             });
           }}
         >
-          <Trash2 className="h-4 w-4" />
+          <Trash className="h-4 w-4" />
         </Button>
       ) : null}
     </div>
@@ -1057,7 +1057,7 @@ export function AssistantConversation({
                       }
                       className="shrink-0 rounded p-1 text-muted-foreground opacity-0 hover:bg-surface-inset hover:text-destructive focus:opacity-100 group-hover:opacity-100"
                     >
-                      <Trash2 className="h-3.5 w-3.5" />
+                      <Trash className="h-3.5 w-3.5" />
                     </button>
                   </div>
                 );

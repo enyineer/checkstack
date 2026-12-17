@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { Link } from "react-router";
-import { Puzzle, Trash2, Plus, History } from "lucide-react";
+import { Puzzle, Trash, Plus, History } from "lucide-react";
 import {
   SettingsPageLayout,
   SettingsSection,
@@ -183,7 +183,7 @@ const InstalledPluginsPageContent: React.FC = () => {
         p.isUninstallable && manageAccess.allowed ? (
           <RowActions>
             <RowAction
-              icon={Trash2}
+              icon={Trash}
               tone="destructive"
               label={`Uninstall ${p.name}`}
               onClick={() => openUninstall(p)}
@@ -268,7 +268,7 @@ const InstalledPluginsPageContent: React.FC = () => {
                   <div className="mt-3 border-t border-border pt-3">
                     <RowActions>
                       <RowAction
-                        icon={Trash2}
+                        icon={Trash}
                         tone="destructive"
                         label={`Uninstall ${p.name}`}
                         onClick={() => openUninstall(p)}

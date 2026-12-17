@@ -15,7 +15,7 @@ export const problemsRoutes = mergeRoutes(
       ia: {
         parent: IaNodes.problems,
         label: "Problems",
-        icon: "CircleAlert",
+        icon: "CircleExclamationPoint",
         order: 0,
         keywords: ["open problems", "failing", "alerts", "flapping", "recovering"],
       },

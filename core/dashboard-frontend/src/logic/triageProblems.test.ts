@@ -79,7 +79,7 @@ describe("signalFromIssue", () => {
       }),
     });
     expect(signal.label).toBe("INC-208 · Elevated 5xx");
-    expect(signal.iconName).toBe("TriangleAlert");
+    expect(signal.iconName).toBe("TriangleExclamationPoint");
   });
 
   it("leaves a neutral issue without a status", () => {

@@ -3,12 +3,12 @@ import type { ImportantEventType } from "@checkstack/logstream-common";
 import type { StatusOrNeutral } from "@checkstack/common";
 import {
   Bug,
-  CircleAlert,
+  CircleExclamationPoint,
   Info,
-  OctagonAlert,
+  OctagonExclamationPoint,
   Sparkles,
   TrendingUp,
-  TriangleAlert,
+  TriangleExclamationPoint,
   Volume2,
   VolumeX,
   Waypoints,
@@ -50,13 +50,13 @@ export function severityBandToTone(band: SeverityBand): SeverityBandTone {
 export function severityBandIcon(band: SeverityBand): LucideIcon {
   switch (band) {
     case "fatal": {
-      return OctagonAlert;
+      return OctagonExclamationPoint;
     }
     case "error": {
-      return CircleAlert;
+      return CircleExclamationPoint;
     }
     case "warn": {
-      return TriangleAlert;
+      return TriangleExclamationPoint;
     }
     case "info": {
       return Info;

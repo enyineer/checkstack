@@ -1,7 +1,7 @@
 import { useState } from "react";
 import {
-  Link2,
-  Link2Off,
+  LinkHorizontal,
+  LinkHorizontalOff,
   Check,
   X,
   ChevronDown,
@@ -232,7 +232,7 @@ export function UserChannelCard({
                 {connecting ? (
                   <Spinner size="sm" />
                 ) : (
-                  <Link2Off className="h-4 w-4 mr-1" />
+                  <LinkHorizontalOff className="h-4 w-4 mr-1" />
                 )}
                 Disconnect
               </Button>
@@ -246,7 +246,7 @@ export function UserChannelCard({
                 {connecting ? (
                   <Spinner size="sm" />
                 ) : (
-                  <Link2 className="h-4 w-4 mr-1" />
+                  <LinkHorizontal className="h-4 w-4 mr-1" />
                 )}
                 Connect
               </Button>

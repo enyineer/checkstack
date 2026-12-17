@@ -38,7 +38,6 @@ import {
   Plus,
   LayoutGrid,
   Pencil,
-  Trash2,
   Trash,
   ChevronUp,
   ChevronDown,
@@ -648,7 +647,7 @@ function GroupActions({
       )}
       {canManage && (
         <RowAction
-          icon={Trash2}
+          icon={Trash}
           tone="destructive"
           label={`Delete ${group.name}`}
           disabled={isLocked}

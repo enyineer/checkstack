@@ -274,7 +274,7 @@ export function rowToSummary({ row, labels }: { row: ProblemRow; labels: Summary
     id: row.id,
     kindId: row.kindId,
     kindLabel: kind?.label ?? row.kindId,
-    icon: kind?.icon ?? "CircleAlert",
+    icon: kind?.icon ?? "CircleExclamationPoint",
     title: row.title,
     // Rows written before summaries were stored plain may still hold markdown.
     summary: plainProblemSummary({ summary: row.summary }),

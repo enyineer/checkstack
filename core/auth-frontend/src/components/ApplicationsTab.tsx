@@ -29,7 +29,7 @@ import {
   QueryErrorState,
 } from "@checkstack/ui";
 import { extractErrorMessage } from "@checkstack/common";
-import { Plus, Trash2, RotateCcw, Copy } from "lucide-react";
+import { Plus, Trash, RotateCcw, Copy } from "lucide-react";
 import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import { AuthApi } from "@checkstack/auth-common";
 import type { Role } from "../api";
@@ -511,7 +511,7 @@ const ApplicationActions: React.FC<{
       onClick={() => onRegenerate({ id: app.id, name: app.name })}
     />
     <RowAction
-      icon={Trash2}
+      icon={Trash}
       label={`Delete ${app.name}`}
       tone="destructive"
       onClick={() => onDelete(app.id)}

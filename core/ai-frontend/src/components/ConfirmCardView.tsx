@@ -3,7 +3,7 @@ import { Button, cn, StatusPill } from "@checkstack/ui";
 import { usePluginClient } from "@checkstack/frontend-api";
 import { AiApi } from "@checkstack/ai-common";
 import { extractErrorMessage } from "@checkstack/common";
-import { ShieldAlert, Check, X } from "lucide-react";
+import { ShieldExclamationPoint, Check, X } from "lucide-react";
 import type { ConfirmCard } from "../lib/stream-parser";
 import { ProposalPreview } from "./ProposalPreview";
 import {
@@ -69,7 +69,7 @@ export function ConfirmCardView({
       <div className="space-y-3 pl-2">
         <div className="flex items-start justify-between gap-3">
           <div className="flex min-w-0 items-start gap-2">
-            <ShieldAlert className={cn("mt-0.5 h-4 w-4 shrink-0", styles.text)} />
+            <ShieldExclamationPoint className={cn("mt-0.5 h-4 w-4 shrink-0", styles.text)} />
             <div className="min-w-0">
               <p className="text-sm font-medium text-foreground">
                 {card.summary}

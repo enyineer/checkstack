@@ -35,7 +35,7 @@ import {
   formatRelativeTime,
   QueryBoundary,
 } from "@checkstack/ui";
-import { Plus, Satellite, Trash2, MapPin, KeyRound, Pencil } from "lucide-react";
+import { Plus, Satellite, Trash, MapPin, KeyRound, Pencil } from "lucide-react";
 import { SatelliteStatusBadge } from "../components/SatelliteStatusBadge";
 import { CapabilityBadges } from "../components/CapabilityBadges";
 import { FleetSummaryStrip } from "../components/FleetSummaryStrip";
@@ -212,7 +212,7 @@ const SatelliteListPageContent: React.FC = () => {
               onClick={() => setRotateTarget(sat)}
             />
             <RowAction
-              icon={Trash2}
+              icon={Trash}
               tone="destructive"
               label={`Delete ${sat.name}`}
               disabled={lock.isLocked}

@@ -89,7 +89,7 @@ const CollapsedSummaryDemo = () => {
           { label: "Duplicate", icon: "Copy", onClick: () => alert("Duplicate") },
           {
             label: "Delete",
-            icon: "Trash2",
+            icon: "Trash",
             onClick: () => alert("Delete"),
             variant: "destructive",
           },
@@ -107,7 +107,7 @@ const CollapsedSummaryDemo = () => {
           { label: "Duplicate", icon: "Copy", onClick: () => alert("Duplicate") },
           {
             label: "Delete",
-            icon: "Trash2",
+            icon: "Trash",
             onClick: () => alert("Delete"),
             variant: "destructive",
           },

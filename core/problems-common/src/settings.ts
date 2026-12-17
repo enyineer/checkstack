@@ -13,7 +13,7 @@ export const problemsSettingsPage = defineSettingsPage({
   group: "platform",
   label: "Problems",
   description: "How long closed problems, their timeline and their links are kept.",
-  icon: "CircleAlert",
+  icon: "CircleExclamationPoint",
   keywords: ["problems", "retention", "cleanup", "history", "delete old"],
   order: 20,
   sections: [

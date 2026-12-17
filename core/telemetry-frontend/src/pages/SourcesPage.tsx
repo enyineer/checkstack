@@ -27,7 +27,7 @@ import {
   Cable,
   Plus,
   Pencil,
-  Trash2,
+  Trash,
   KeyRound,
 } from "lucide-react";
 import {
@@ -262,7 +262,7 @@ export function SourcesPage() {
               aria-label="Delete source"
               onClick={() => void requestDelete(s)}
             >
-              <Trash2 className="size-4" />
+              <Trash className="size-4" />
             </Button>
           </div>
         );

@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Link2 } from "lucide-react";
+import { LinkHorizontal} from "lucide-react";
 import {
   Alert,
   AlertContent,
@@ -210,7 +210,7 @@ export const SignInMethodsCard: React.FC = () => {
                   disabled={connecting !== undefined}
                   onClick={() => void connect({ id: strategy.id, plan })}
                 >
-                  <Link2 className="mr-2 h-4 w-4" />
+                  <LinkHorizontal className="mr-2 h-4 w-4" />
                   {connecting === strategy.id ? "Connecting..." : "Connect"}
                 </Button>
               </li>

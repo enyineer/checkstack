@@ -11,7 +11,7 @@ const definedRoutes = createRoutes(
         path: "/",
         ia: {
           parent: IaNodes.incidents,
-          icon: "TriangleAlert",
+          icon: "TriangleExclamationPoint",
           label: incidentMessages.incidents,
           order: 0,
         },

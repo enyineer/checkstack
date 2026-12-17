@@ -31,7 +31,7 @@ import {
 import {
   ScrollText,
   Search,
-  Trash2,
+  Trash,
   Plus,
   Eye,
   EyeOff,
@@ -329,7 +329,7 @@ export function PatternsTab({
                 void requestDelete(p);
               }}
             >
-              <Trash2 className="h-4 w-4 text-destructive" />
+              <Trash className="h-4 w-4 text-destructive" />
             </Button>
           )}
         </div>

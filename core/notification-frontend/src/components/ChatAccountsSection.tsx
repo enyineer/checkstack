@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link2Off } from "lucide-react";
+import { LinkHorizontalOff} from "lucide-react";
 import { useSearchParams } from "react-router";
 import {
   Alert,
@@ -93,7 +93,7 @@ export function ChatAccountsSection() {
                     });
                   }}
                 >
-                  <Link2Off className="mr-1.5 h-3.5 w-3.5" />
+                  <LinkHorizontalOff className="mr-1.5 h-3.5 w-3.5" />
                   Unlink
                 </Button>
               </Card>

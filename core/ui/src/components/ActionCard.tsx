@@ -5,7 +5,7 @@ import {
   GripVertical,
   AlertTriangle,
   MoreVertical,
-  Trash2,
+  Trash,
 } from "lucide-react";
 import { Card, CardContent, CardHeader } from "./Card";
 import { Button } from "./Button";
@@ -296,7 +296,7 @@ export const ActionCard: React.FC<ActionCardProps> = ({
             className="w-8 h-8 text-destructive hover:text-destructive/90 hover:bg-destructive/10 shrink-0"
             aria-label="Delete action"
           >
-            <Trash2 className="w-4 h-4" />
+            <Trash className="w-4 h-4" />
           </Button>
         )}
       </CardHeader>

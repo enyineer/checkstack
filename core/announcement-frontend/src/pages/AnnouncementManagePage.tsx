@@ -53,7 +53,7 @@ import {
 import {
   Plus,
   Megaphone,
-  Trash2,
+  Trash,
   Edit2,
   Clock,
   Eye,
@@ -403,7 +403,7 @@ const AnnouncementManageContent: React.FC = () => {
             onClick={() => handleEdit(a)}
           />
           <RowAction
-            icon={Trash2}
+            icon={Trash}
             label="Delete announcement"
             tone="destructive"
             onClick={() => void handleDelete(a.id)}
@@ -541,7 +541,7 @@ const AnnouncementManageContent: React.FC = () => {
                         onClick={() => handleEdit(a)}
                       />
                       <RowAction
-                        icon={Trash2}
+                        icon={Trash}
                         label="Delete announcement"
                         tone="destructive"
                         onClick={() => void handleDelete(a.id)}

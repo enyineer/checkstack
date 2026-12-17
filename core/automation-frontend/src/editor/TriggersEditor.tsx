@@ -230,7 +230,7 @@ const TriggerCard: React.FC<{
         { label: "Duplicate", icon: "Copy", onClick: onDuplicate },
         {
           label: "Delete",
-          icon: "Trash2",
+          icon: "Trash",
           onClick: () => {
             panel.close();
             onRemove();

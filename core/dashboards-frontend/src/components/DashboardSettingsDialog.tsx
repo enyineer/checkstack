@@ -1,6 +1,6 @@
 import { REFRESH_INTERVALS } from "@checkstack/common";
 import React, { useId, useState } from "react";
-import { Copy, Download, Trash2 } from "lucide-react";
+import { Copy, Download, Trash} from "lucide-react";
 import {
   Button,
   Dialog,
@@ -210,7 +210,7 @@ const SettingsForm: React.FC<Omit<DashboardSettingsDialogProps, "open">> = ({
             className="gap-1.5 text-destructive hover:text-destructive"
             onClick={onDelete}
           >
-            <Trash2 className="h-4 w-4" />
+            <Trash className="h-4 w-4" />
             Delete dashboard
           </Button>
         ) : (

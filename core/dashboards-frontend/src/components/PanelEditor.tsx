@@ -8,7 +8,7 @@ import {
   Eye,
   EyeOff,
   Plus,
-  Trash2,
+  Trash,
 } from "lucide-react";
 import {
   Button,
@@ -216,7 +216,7 @@ export const QueryRow: React.FC<{
                 aria-label="Remove query"
                 onClick={onRemove}
               >
-                <Trash2 className="h-4 w-4" />
+                <Trash className="h-4 w-4" />
               </Button>
             </Tooltip>
           )}

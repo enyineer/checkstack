@@ -10,7 +10,7 @@ import {
 } from "@checkstack/ui";
 import { useScriptPackageTypeAcquisition, useSdkTypeInjection } from "@checkstack/script-packages-frontend";
 import { useSecretNames } from "@checkstack/secrets-frontend";
-import { Trash2 } from "lucide-react";
+import { Trash} from "lucide-react";
 
 export interface CheckItemCardProps {
   /**
@@ -144,7 +144,7 @@ export function CheckItemCard({
             onClick={onRemove}
             aria-label={`Remove ${label}`}
           >
-            <Trash2 className="h-4 w-4" />
+            <Trash className="h-4 w-4" />
           </Button>
         )}
       </header>

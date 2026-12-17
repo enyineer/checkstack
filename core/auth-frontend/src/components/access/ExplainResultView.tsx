@@ -1,5 +1,5 @@
 import React from "react";
-import { CheckCircle2, ShieldAlert } from "lucide-react";
+import { CheckCircle2, ShieldExclamationPoint} from "lucide-react";
 import {
   Alert,
   AlertContent,
@@ -24,7 +24,7 @@ export const ExplainResultView: React.FC<{ model: CheckerResultModel }> = ({
           {allowed ? (
             <CheckCircle2 className="h-4 w-4" />
           ) : (
-            <ShieldAlert className="h-4 w-4" />
+            <ShieldExclamationPoint className="h-4 w-4" />
           )}
         </AlertIcon>
         <AlertContent>

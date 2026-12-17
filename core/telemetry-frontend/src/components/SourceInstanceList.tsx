@@ -13,7 +13,7 @@ import {
 } from "@checkstack/ui";
 import {
   Pencil,
-  Trash2,
+  Trash,
   KeyRound,
 } from "lucide-react";
 import {
@@ -246,7 +246,7 @@ export function SourceInstanceList({
                     aria-label="Delete source"
                     onClick={() => void requestDelete(source)}
                   >
-                    <Trash2 className="size-4" />
+                    <Trash className="size-4" />
                   </Button>
                 )}
               </div>

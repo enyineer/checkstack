@@ -1,6 +1,6 @@
 import React from "react";
 import { Link, useNavigate } from "react-router";
-import { Copy, Edit, Lock, Plus, Trash2 } from "lucide-react";
+import { Copy, Edit, Lock, Plus, Trash} from "lucide-react";
 import {
   Badge,
   Button,
@@ -158,7 +158,7 @@ export const RolesTab: React.FC<RolesTabProps> = ({
             onClick={() => openDuplicate(role)}
           />
           <RowAction
-            icon={Trash2}
+            icon={Trash}
             label={`Delete ${role.name}`}
             tone="destructive"
             disabled={
@@ -306,7 +306,7 @@ export const RolesTab: React.FC<RolesTabProps> = ({
                       onClick={() => openEdit(role)}
                     />
                     <RowAction
-                      icon={Trash2}
+                      icon={Trash}
                       label={`Delete ${role.name}`}
                       tone="destructive"
                       disabled={

@@ -1,9 +1,9 @@
 import React, { useCallback, useEffect, useId, useRef, useState } from "react";
 import {
-  Bold,
+  LetterB,
   Code,
   Italic,
-  Link2,
+  LinkHorizontal,
   List,
   ListOrdered,
   Quote,
@@ -27,11 +27,11 @@ import {
 const TOOLBAR_ACTIONS: {
   action: MarkdownAction;
   label: string;
-  icon: typeof Bold;
+  icon: typeof LetterB;
 }[] = [
-  { action: "bold", label: "Bold", icon: Bold },
+  { action: "bold", label: "Bold", icon: LetterB },
   { action: "italic", label: "Italic", icon: Italic },
-  { action: "link", label: "Link", icon: Link2 },
+  { action: "link", label: "Link", icon: LinkHorizontal },
   { action: "code", label: "Code", icon: Code },
   { action: "bulletList", label: "Bulleted list", icon: List },
   { action: "numberedList", label: "Numbered list", icon: ListOrdered },

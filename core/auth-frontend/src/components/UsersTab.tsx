@@ -21,7 +21,7 @@ import {
   MonitorSmartphone,
   Plus,
   ShieldCheck,
-  Trash2,
+  Trash,
 } from "lucide-react";
 import { usePluginClient } from "@checkstack/frontend-api";
 import {
@@ -451,7 +451,7 @@ const UserRowActions: React.FC<{
       )}
       {canManageUsers && user.email !== "admin@checkstack.com" && (
         <RowAction
-          icon={Trash2}
+          icon={Trash}
           label={`Delete ${name}`}
           tone="destructive"
           onClick={() => onDelete(user.id)}

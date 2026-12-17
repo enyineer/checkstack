@@ -13,7 +13,7 @@ import {
   type DataTableColumn,
   QueryBoundary,
 } from "@checkstack/ui";
-import { Plug, Trash2 } from "lucide-react";
+import { Plug, Trash} from "lucide-react";
 import { usePluginClient } from "@checkstack/frontend-api";
 import { AuthApi, type OAuthClientSummary } from "@checkstack/auth-common";
 import { formatRelativeTime } from "./sessions.logic";
@@ -90,7 +90,7 @@ export const OAuthClientsCard: React.FC = () => {
       cell: (c) => (
         <RowActions>
           <RowAction
-            icon={Trash2}
+            icon={Trash}
             label={`Delete ${c.name ?? c.clientId}`}
             tone="destructive"
             onClick={() => void requestDelete(c)}

@@ -10,7 +10,7 @@ import {
   useConfirm,
   formatDate,
 } from "@checkstack/ui";
-import { Brain, Trash2 } from "lucide-react";
+import { Brain, Trash} from "lucide-react";
 
 /**
  * Lists the saved AI memories the user can see and lets them delete one.
@@ -101,7 +101,7 @@ export function MemoryList({
                   void requestDelete({ id: m.id, recallHint: m.recallHint })
                 }
               >
-                <Trash2 className="h-4 w-4" />
+                <Trash className="h-4 w-4" />
               </Button>
             </div>
             <p className="whitespace-pre-wrap text-sm text-muted-foreground">

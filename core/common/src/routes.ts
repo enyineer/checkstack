@@ -205,7 +205,7 @@ export function buildRouteDefinition({
  *   {
  *     overview: {
  *       path: "/",
- *       ia: { parent: IaNodes.incidents, label: "Incidents", icon: "CircleAlert" },
+ *       ia: { parent: IaNodes.incidents, label: "Incidents", icon: "CircleExclamationPoint" },
  *       legacy: ["/incident"],
  *     },
  *     detail: {

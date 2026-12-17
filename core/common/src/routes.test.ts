@@ -38,7 +38,7 @@ describe("createRoutes", () => {
       {
         overview: {
           path: "/",
-          ia: { parent: IaNodes.incidents, label: "Incidents", icon: "CircleAlert" },
+          ia: { parent: IaNodes.incidents, label: "Incidents", icon: "CircleExclamationPoint" },
           legacy: ["/incident"],
         },
         detail: {
@@ -53,7 +53,7 @@ describe("createRoutes", () => {
     expect(routes.routes.overview.ia).toEqual({
       parent: "incidents",
       label: "Incidents",
-      icon: "CircleAlert",
+      icon: "CircleExclamationPoint",
     });
     expect(routes.routes.detail.ia).toEqual({
       parentRoute: "incident.overview",

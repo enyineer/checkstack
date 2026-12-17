@@ -9,7 +9,7 @@ import {
   Maximize2,
   MoreVertical,
   Pencil,
-  Trash2,
+  Trash,
 } from "lucide-react";
 import {
   DropdownMenuItem,
@@ -107,7 +107,7 @@ export const PanelMenu: React.FC<PanelActions> = ({
             <>
               <DropdownMenuSeparator />
               <DropdownMenuItem
-                icon={<Trash2 className="h-4 w-4 text-destructive" />}
+                icon={<Trash className="h-4 w-4 text-destructive" />}
                 className="text-destructive"
                 onClick={onRemove}
               >

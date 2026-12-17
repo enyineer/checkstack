@@ -11,7 +11,7 @@ export type { IconName, LucideIconName } from "@checkstack/common";
  */
 export interface DynamicIconProps {
   /**
-   * Icon name. Lucide names are PascalCase (e.g. 'CircleAlert', 'HeartPulse');
+   * Icon name. Lucide names are PascalCase (e.g. 'CircleExclamationPoint', 'HeartPulse');
    * the few brand names lucide v1 dropped ('Github', 'Gitlab') resolve to
    * vendored marks.
    */
@@ -39,7 +39,7 @@ function isBrandIcon(name: string): name is BrandIconName {
  * Settings icon if no name is provided.
  *
  * @example
- * <DynamicIcon name="CircleAlert" />
+ * <DynamicIcon name="CircleExclamationPoint" />
  * <DynamicIcon name="Github" className="h-6 w-6" />
  */
 export function DynamicIcon({

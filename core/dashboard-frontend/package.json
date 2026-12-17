@@ -28,7 +28,7 @@
     "@checkstack/triage-common": "workspace:*",
     "@checkstack/ui": "workspace:*",
     "date-fns": "^4.4.0",
-    "lucide-react": "^1.17.0",
+    "lucide-react": "^1.91.0",
     "react": "19.2.7",
     "react-router": "^8.5.1"
   },

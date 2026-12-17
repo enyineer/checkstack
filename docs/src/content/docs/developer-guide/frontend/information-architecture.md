@@ -95,7 +95,7 @@ export const incidentMessages = defineMessages(pluginMetadata, {
 });
 
 // incident-common/src/routes.ts
-ia: { parent: IaNodes.incidents, icon: "TriangleAlert", label: incidentMessages.incidents }
+ia: { parent: IaNodes.incidents, icon: "TriangleExclamationPoint", label: incidentMessages.incidents }
 ```
 
 The host resolves a `Text` with the English default in 1.0, so a translation provider can be added later without changing any type. Read a label with `useText()` from `@checkstack/frontend-api` in components and with `resolveText()` from `@checkstack/common` in pure code and backends. Never print a `Text` directly or interpolate it into a template string. `bun run check:ia` checks the English default of a `MessageRef` for sentence case like any other label. Persisted values (route ids, rule ids, capability ids) never come from a label.

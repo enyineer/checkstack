@@ -23,7 +23,7 @@ import {
   useConfirm,
   VisibilityBadge,
 } from "@checkstack/ui";
-import { Plus, MessageSquare, Pencil, Trash2 } from "lucide-react";
+import { Plus, MessageSquare, Pencil, Trash} from "lucide-react";
 import { MaintenanceUpdateForm } from "./MaintenanceUpdateForm";
 import {
   getMaintenanceStatusBadge,
@@ -221,7 +221,7 @@ export const MaintenanceUpdatesSection: React.FC<Props> = ({
                         aria-label="Delete update"
                         onClick={() => void requestDeleteUpdate(u)}
                       >
-                        <Trash2 className="h-3.5 w-3.5" />
+                        <Trash className="h-3.5 w-3.5" />
                       </Button>
                     )}
                   </div>

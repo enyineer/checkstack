@@ -160,7 +160,7 @@ export function createIncidentOpenOutcome(
     description:
       "Condition: an unresolved incident affects the system, at or above a severity.",
     keywords: ["ongoing", "active"],
-    icon: "CircleAlert",
+    icon: "CircleExclamationPoint",
     params: new Versioned({ version: 1, schema: incidentSeverityParamsSchema }),
     holds: ({ state, params }) => isOpenIncident({ state, params }),
     instancesFor: ({ systemIds }) =>

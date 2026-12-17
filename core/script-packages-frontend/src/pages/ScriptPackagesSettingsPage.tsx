@@ -1,7 +1,7 @@
 import React from "react";
 import {
   Package,
-  Trash2,
+  Trash,
   Download,
   RefreshCw,
   Recycle,
@@ -704,7 +704,7 @@ const SettingsContent: React.FC = () => {
                           removeMutation.mutate({ name: pkg.name })
                         }
                       >
-                        <Trash2 className="h-4 w-4" />
+                        <Trash className="h-4 w-4" />
                       </Button>
                     )}
                   </div>

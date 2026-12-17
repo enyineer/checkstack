@@ -1,7 +1,7 @@
 import React from "react";
 import type { ResultViewerSlotContext } from "@checkstack/healthcheck-common";
 import { Badge, cn, TableScroller, usePerformance } from "@checkstack/ui";
-import { Lock, ShieldAlert, ShieldCheck } from "lucide-react";
+import { Lock, ShieldExclamationPoint, ShieldCheck } from "lucide-react";
 import {
   buildDnsRecordsModel,
   buildSqlGridModel,
@@ -79,7 +79,7 @@ export const TlsCertificateChainViewer: React.FC<ResultViewerSlotContext> = (
     >
       <header className="mb-3 flex flex-wrap items-center gap-2">
         {model.valid === false ? (
-          <ShieldAlert className="h-4 w-4 text-status-down-text" aria-hidden />
+          <ShieldExclamationPoint className="h-4 w-4 text-status-down-text" aria-hidden />
         ) : (
           <ShieldCheck className="h-4 w-4 text-status-up-text" aria-hidden />
         )}

@@ -57,7 +57,7 @@ import {
 import {
   Plus,
   AlertTriangle,
-  Trash2,
+  Trash,
   Edit2,
   CheckCircle2,
   ExternalLink,
@@ -446,7 +446,7 @@ const IncidentsPageContent: React.FC = () => {
         )}
         {canManageIncident(incident.id) && (
           <RowAction
-            icon={Trash2}
+            icon={Trash}
             label={`Delete ${incident.title}`}
             tone="destructive"
             onClick={() => void handleDelete(incident.id)}
@@ -667,7 +667,7 @@ const IncidentsPageContent: React.FC = () => {
                     disabled={deletableSelected.length === 0}
                     className="text-destructive hover:bg-destructive/10 hover:text-destructive/90"
                   >
-                    <Trash2 className="mr-2 h-4 w-4" />
+                    <Trash className="mr-2 h-4 w-4" />
                     Delete
                   </Button>
                   <Button

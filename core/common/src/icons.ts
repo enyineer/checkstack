@@ -3,14 +3,14 @@
  * This type is derived from the 'lucide-react' package icons export.
  * Uses type-only import to avoid React runtime dependency on the backend.
  *
- * Icon names are PascalCase (e.g., 'CircleAlert', 'HeartPulse', 'Users')
+ * Icon names are PascalCase (e.g., 'CircleExclamationPoint', 'HeartPulse', 'Users')
  */
 import type { icons } from "lucide-react";
 import { z } from "zod";
 
 /**
  * Valid Lucide icon names (PascalCase).
- * @example "CircleAlert", "Settings", "Users"
+ * @example "CircleExclamationPoint", "Settings", "Users"
  */
 export type LucideIconName = keyof typeof icons;
 
@@ -25,7 +25,7 @@ export type BrandIconName = "Github" | "Gitlab";
 /**
  * Any icon name accepted across the platform: a lucide icon or a vendored
  * brand icon.
- * @example "CircleAlert", "Settings", "Github"
+ * @example "CircleExclamationPoint", "Settings", "Github"
  */
 export type IconName = LucideIconName | BrandIconName;
 

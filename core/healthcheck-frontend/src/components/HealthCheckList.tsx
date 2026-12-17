@@ -34,7 +34,7 @@ import {
   Card,
   StatusGlyph,
 } from "@checkstack/ui";
-import { Trash2, Edit, Pause, Play } from "lucide-react";
+import { Trash, Edit, Pause, Play } from "lucide-react";
 import { useProvenanceLocks } from "@checkstack/gitops-frontend";
 import {
   HEALTHCHECK_SEARCH_PLACEHOLDER,
@@ -449,7 +449,7 @@ const HealthCheckActionButtons: React.FC<HealthCheckActionButtonsProps> = ({
     )}
     {canManage && (
       <RowAction
-        icon={Trash2}
+        icon={Trash}
         label="Delete configuration"
         tone="destructive"
         onClick={() => onDelete(config.id)}

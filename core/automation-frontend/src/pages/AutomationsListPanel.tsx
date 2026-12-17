@@ -3,7 +3,7 @@ import { AutomationsEmptyState } from "../components/AutomationsEmptyState";
 import { useRunNames } from "./use-run-names";
 import { RunStatusPill } from "./run-status-pill";
 import { useNavigate, useSearchParams } from "react-router";
-import { Trash2, History } from "lucide-react";
+import { Trash, History } from "lucide-react";
 import {
   usePluginClient,
   readyData,
@@ -395,7 +395,7 @@ const AutomationListContent: React.FC = () => {
             />
             {canAccess(automation.id) && (
               <RowAction
-                icon={Trash2}
+                icon={Trash}
                 label="Delete automation"
                 tone="destructive"
                 onClick={() => void requestDelete(automation.id)}
@@ -509,7 +509,7 @@ const AutomationListContent: React.FC = () => {
           />
           {canAccess(automation.id) && (
             <RowAction
-              icon={Trash2}
+              icon={Trash}
               label="Delete automation"
               tone="destructive"
               onClick={() => void requestDelete(automation.id)}

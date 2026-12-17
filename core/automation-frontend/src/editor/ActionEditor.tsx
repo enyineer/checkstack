@@ -212,7 +212,7 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({
           : []),
         {
           label: "Delete",
-          icon: "Trash2",
+          icon: "Trash",
           onClick: () => {
             panel.close();
             onDelete();

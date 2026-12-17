@@ -350,7 +350,7 @@ export default createBackendPlugin({
               id: "create",
               title: "Create incident",
               subtitle: "Report a new incident affecting systems",
-              iconName: "CircleAlert",
+              iconName: "CircleExclamationPoint",
               route: resolveRoute(incidentRoutes.routes.create),
               requiredAccessRules: [incidentAccess.incident.operate],
               // Team-scoped: a team that may create/manage incidents sees this
@@ -361,7 +361,7 @@ export default createBackendPlugin({
               id: "manage",
               title: "Manage incidents",
               subtitle: "Manage incidents affecting systems",
-              iconName: "CircleAlert",
+              iconName: "CircleExclamationPoint",
               shortcuts: ["meta+shift+i", "ctrl+shift+i"],
               route: resolveRoute(incidentRoutes.routes.overview),
               requiredAccessRules: [incidentAccess.incident.manage],

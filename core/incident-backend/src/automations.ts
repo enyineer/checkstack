@@ -116,7 +116,7 @@ export const incidentCreatedTrigger = defineEntityTrigger({
   label: "Incident created",
   description: "Fires when a new incident is created",
   category: "Incidents",
-  icon: "CircleAlert",
+  icon: "CircleExclamationPoint",
   payloadSchema: incidentCreatedPayloadSchema,
   toPayload: incidentChangeToPayload,
   contextKey: (p) => p.incidentId,
@@ -132,7 +132,7 @@ export const incidentUpdatedTrigger = defineEntityTrigger({
   description:
     "Fires when an incident's reactive state changes (status, severity, or affected systems). A comment-only update does not fire this trigger.",
   category: "Incidents",
-  icon: "CircleAlert",
+  icon: "CircleExclamationPoint",
   payloadSchema: incidentUpdatedPayloadSchema,
   toPayload: incidentChangeToPayload,
   contextKey: (p) => p.incidentId,
@@ -588,7 +588,7 @@ export function createIncidentActions(
     label: "Create incident",
     description: "Open a new incident affecting one or more systems",
     category: "Incidents",
-    icon: "CircleAlert",
+    icon: "CircleExclamationPoint",
     config: new Versioned({
       version: 1,
       schema: incidentCreateConfigSchema,

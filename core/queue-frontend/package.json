@@ -30,7 +30,7 @@
     "@checkstack/queue-common": "workspace:*",
     "@checkstack/signal-frontend": "workspace:*",
     "@checkstack/ui": "workspace:*",
-    "lucide-react": "^1.17.0",
+    "lucide-react": "^1.91.0",
     "react": "19.2.7"
   },
   "devDependencies": {

@@ -12,7 +12,7 @@ import {
 /** The icon of each issue kind on a problem card. */
 export const KIND_ICON: Readonly<Record<TriageIssueKind, IconName>> = {
   check: "HeartPulse",
-  incident: "TriangleAlert",
+  incident: "TriangleExclamationPoint",
   slo: "Target",
   anomaly: "ChartSpline",
   maintenance: "Wrench",
@@ -21,7 +21,7 @@ export const KIND_ICON: Readonly<Record<TriageIssueKind, IconName>> = {
   metric: "ChartLine",
   trace: "Waypoints",
   automation: "Workflow",
-  other: "CircleAlert",
+  other: "CircleExclamationPoint",
 };
 
 /** One row of a problem card: a triage issue, shaped for the card. */

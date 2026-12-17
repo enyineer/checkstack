@@ -20,7 +20,7 @@ import {
 } from "@checkstack/ui";
 import {
   Plus,
-  Trash2,
+  Trash,
   Users2,
   Shield,
   Lock,
@@ -528,7 +528,7 @@ export const TeamAccessEditor: React.FC<TeamAccessEditorProps> = ({
               onClick={() => handleRemoveAccess(access.teamId)}
               aria-label={`Remove ${access.teamName} access`}
             >
-              <Trash2 className="h-4 w-4 text-destructive" />
+              <Trash className="h-4 w-4 text-destructive" />
             </Button>
           </>
         ) : (

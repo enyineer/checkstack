@@ -1,6 +1,6 @@
 import { useState, useCallback, useMemo, useEffect } from "react";
 import { Link } from "react-router";
-import { Bell, Check, Trash2, ChevronDown, ChevronUp } from "lucide-react";
+import { Bell, Check, Trash, ChevronDown, ChevronUp } from "lucide-react";
 import {
   PageLayout,
   Badge,
@@ -411,7 +411,7 @@ export const NotificationsPage = () => {
                           title="Delete"
                           aria-label="Delete"
                         >
-                          <Trash2 className="h-4 w-4 text-destructive" />
+                          <Trash className="h-4 w-4 text-destructive" />
                         </Button>
                       </div>
                     </div>

@@ -1,6 +1,6 @@
 import React from "react";
 import { Button, TableScroller, Toggle, cn } from "@checkstack/ui";
-import { Lock, Trash2 } from "lucide-react";
+import { Lock, Trash} from "lucide-react";
 import { overrideLabel, type AssignmentRow, type SystemRowView } from "./staged-systems.logic";
 
 export interface SystemsTableProps {
@@ -151,7 +151,7 @@ export function SystemsTable({
                       aria-label={`Remove ${row.systemName}`}
                       onClick={() => onRemove(row.systemId)}
                     >
-                      <Trash2 className="h-4 w-4" />
+                      <Trash className="h-4 w-4" />
                     </Button>
                   )}
                 </td>

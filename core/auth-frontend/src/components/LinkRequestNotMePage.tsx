@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { Link, useParams } from "react-router";
-import { ShieldAlert, LogIn } from "lucide-react";
+import { ShieldExclamationPoint, LogIn } from "lucide-react";
 import {
   AuthApi,
   authRoutes,
@@ -113,7 +113,7 @@ export const LinkRequestNotMePage: React.FC = () => {
     <div className="min-h-[80vh] flex items-center justify-center">
       <Card className="w-full max-w-md">
         <CardHeader className="flex flex-col space-y-1 items-center">
-          <ShieldAlert className="h-6 w-6 text-warning" />
+          <ShieldExclamationPoint className="h-6 w-6 text-warning" />
           <CardTitle as="h1">This wasn't me</CardTitle>
           <CardDescription>
             Block a sign-in that tried to connect to your account

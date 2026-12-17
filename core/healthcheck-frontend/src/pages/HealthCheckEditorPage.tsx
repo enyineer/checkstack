@@ -78,7 +78,7 @@ import {
   type JsonSchema,
   type ResultPick,
 } from "@checkstack/ui";
-import { BookOpen, FlaskConical, Pause, Play, Plus, ShieldAlert, Unplug, Users } from "lucide-react";
+import { BookOpen, FlaskConical, Pause, Play, Plus, ShieldExclamationPoint, Unplug, Users } from "lucide-react";
 import type { AssertionItemInput } from "../components/rules/rule-tree.logic";
 import { HealthCheckApi } from "../api";
 import { HealthCheckEditorSectionSlot } from "@checkstack/healthcheck-common";
@@ -1142,7 +1142,7 @@ const HealthCheckEditorPageContent = () => {
         {systemManagerOnly && (
           <Alert variant="info">
             <AlertIcon>
-              <ShieldAlert className="h-4 w-4" />
+              <ShieldExclamationPoint className="h-4 w-4" />
             </AlertIcon>
             <AlertContent>
               <AlertTitle>You manage this check&apos;s systems</AlertTitle>

@@ -55,7 +55,7 @@ export const automationProblem = defineProblemKind(pluginMetadata, {
   localId: "problem",
   label: "Automation problem",
   description: "A problem an automation opened with the Open problem action.",
-  icon: "CircleAlert",
+  icon: "CircleExclamationPoint",
   key: z.object({
     automationId: z.string(),
     key: z.string().min(1).max(AUTOMATION_PROBLEM_KEY_MAX),

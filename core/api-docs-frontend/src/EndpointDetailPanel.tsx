@@ -26,7 +26,7 @@ import {
   type Availability,
   type EndpointDetail,
 } from "@checkstack/api-docs-common";
-import { Play, TriangleAlert } from "lucide-react";
+import { Play, TriangleExclamationPoint} from "lucide-react";
 import { parseInputText, planTryIt, tryItEnvelope, tryItErrorEnvelope } from "./tryit.logic";
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
@@ -281,7 +281,7 @@ export function EndpointDetailPanel({
       {detail.deprecated && (
         <Alert variant="warning">
           <AlertIcon>
-            <TriangleAlert className="size-4" />
+            <TriangleExclamationPoint className="size-4" />
           </AlertIcon>
           <AlertContent>
             <AlertTitle>Deprecated since {detail.deprecated.since}</AlertTitle>

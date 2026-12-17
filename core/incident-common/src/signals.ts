@@ -79,7 +79,7 @@ export function deriveIncidentSignals({
         // Detail page is read-gated; render as text for users without it.
         accessRule: incidentAccess.incident.read,
         since: new Date(incident.createdAt).toISOString(),
-        iconName: "TriangleAlert",
+        iconName: "TriangleExclamationPoint",
       };
       return signal;
     });

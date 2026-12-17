@@ -28,7 +28,7 @@ import {
 } from "@checkstack/ui";
 import { useEffect, useState } from "react";
 import { computePagerState, offsetAfterEmptyPage } from "./listPager.logic";
-import { CheckCircle, AlertTriangle, XCircle, Trash2, X } from "lucide-react";
+import { CheckCircle, AlertTriangle, XCircle, Trash, X } from "lucide-react";
 
 /**
  * A single number-led summary tile for the Sync Status grid: a hero count with
@@ -282,7 +282,7 @@ export const ProvenanceStatus = () => {
                   }
                   title="Confirm deletion"
                 >
-                  <Trash2 className="w-4 h-4" />
+                  <Trash className="w-4 h-4" />
                 </Button>
                 <Button
                   variant="ghost"
