@@ -102,10 +102,19 @@ jobs:
 
       # Reuse the amd64 buildcache release.yml publishes, READ-ONLY (no
       # cache-to), so PRs never write cache. A miss just builds cold.
+      # The runtime stage's `apk upgrade` layer is keyed on this date, so the
+      # registry build cache cannot hand back OS packages older than a day
+      # (a cached layer once shipped busybox fixes the scan then flagged).
+      - name: Date for the OS package upgrade layer
+        id: apkdate
+        run: echo "date=$(date -u +%F)" >> "$GITHUB_OUTPUT"
+
       - name: Build production image
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
+          build-args: |
+            APK_UPGRADE_DATE=${{ steps.apkdate.outputs.date }}
           file: Dockerfile
           load: true
           tags: checkstack-prod:latest

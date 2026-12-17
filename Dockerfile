@@ -125,7 +125,11 @@ WORKDIR /app
 # `systempaths=unconfined`. If NEITHER can be relaxed, set the global policy to
 # `degrade`. The tuned profile + unmask combination is VALIDATED in-container
 # against a real syscall trace of the full sandbox flow.
-RUN apk update && apk upgrade --no-cache && \
+# Changes daily in CI (see the workflows' APK_UPGRADE_DATE), so a cached
+# layer never keeps OS packages that have newer security fixes.
+ARG APK_UPGRADE_DATE=unset
+RUN echo "OS packages upgraded on ${APK_UPGRADE_DATE}" && \
+  apk update && apk upgrade --no-cache && \
   apk add --no-cache tini wget bubblewrap slirp4netns util-linux nftables
 
 # Copy from builder/production-deps
