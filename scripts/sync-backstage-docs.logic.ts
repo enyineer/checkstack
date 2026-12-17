@@ -214,9 +214,7 @@ export function validatePage({
   const frontmatter = parseFrontmatter({ content });
   if (frontmatter === undefined) {
     add("missing frontmatter block");
-  } else if (frontmatter.yamlError !== undefined) {
-    add(`frontmatter is not valid YAML: ${frontmatter.yamlError}`);
-  } else {
+  } else if (frontmatter.yamlError === undefined) {
     const title = frontmatter.fields.get("title");
     if (!title) add("frontmatter is missing `title`");
     const description = frontmatter.fields.get("description");
@@ -226,6 +224,8 @@ export function validatePage({
       add(`frontmatter \`description\` is ${description.length} characters (limit: under 160)`);
     }
     if (!frontmatter.hasSidebarOrder) add("frontmatter is missing `sidebar.order`");
+  } else {
+    add(`frontmatter is not valid YAML: ${frontmatter.yamlError}`);
   }
 
   const body = frontmatter?.body ?? content;
