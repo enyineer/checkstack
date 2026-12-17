@@ -1,6 +1,6 @@
 ---
 title: "Backstage"
-description: "Install the Checkstack plugins for Backstage: widgets on entity pages and the home page, catalog import, team sync, identity mapping and link review."
+description: "Install the Checkstack plugins for Backstage: composable entity cards, home page widgets, scaffolder actions, catalog import, team sync, identity mapping and link review."
 sidebar:
   order: 1
 ---
@@ -13,7 +13,9 @@ The plugins are open source at [github.com/enyineer/checkstack-backstage](https:
 
 | Surface | What it shows |
 | --- | --- |
-| Checkstack tab on an entity page | The linked system's health, health checks, open problems, incidents, maintenance and SLO budget, with an environment picker and an "Open in Checkstack" link. |
+| Checkstack tab on an entity page | The linked system's health and checks, open problems, incidents and maintenance, and SLO budget as four cards, with an environment picker and an "Open in Checkstack" link. |
+| Entity cards | The same four sections as separate cards you can place on the overview, reorder, disable or use as React components. See [Compose the entity page](#compose-the-entity-page). |
+| Scaffolder actions | `checkstack:*` actions for your own templates: look up or create a system, add a health check, link the generated component. See [Scaffolder actions](#scaffolder-actions). |
 | Status card on the entity overview | One toned badge for the linked system's health and its checks summary. |
 | Home page widgets | Problems in my systems, My systems, Upcoming maintenance, SLO budget, Recent health check runs and Your dashboards. |
 | Setup checker (`/checkstack/setup`) | Whether Checkstack is reachable, the widget schema matches, the client is registered and tokens are encrypted. |
@@ -32,13 +34,14 @@ The plugins read Checkstack over its API, so they do not need to be installed in
 
 ## Install the plugins
 
-There are four packages. The frontend and the backend plugin are required; the catalog module and the shared types come along.
+There are five packages. The frontend and the backend plugin are required; the catalog module and the shared types come along, and the scaffolder module is optional.
 
 | Package | Role |
 | --- | --- |
-| [`@checkstack/backstage-plugin`](https://www.npmjs.com/package/@checkstack/backstage-plugin) | Frontend: the entity tab, status card, home widgets, setup checker, Connect flow and link review. |
+| [`@checkstack/backstage-plugin`](https://www.npmjs.com/package/@checkstack/backstage-plugin) | Frontend: the entity tab and its section cards, status card, home widgets, setup checker, Connect flow and link review. |
 | [`@checkstack/backstage-plugin-backend`](https://www.npmjs.com/package/@checkstack/backstage-plugin-backend) | Backend: OAuth client registration, the per-user token store and the as-the-viewer proxy. |
 | [`@checkstack/backstage-plugin-catalog-backend-module`](https://www.npmjs.com/package/@checkstack/backstage-plugin-catalog-backend-module) | Catalog module that reads the Checkstack annotations without making external calls. |
+| [`@checkstack/backstage-plugin-scaffolder-backend-module`](https://www.npmjs.com/package/@checkstack/backstage-plugin-scaffolder-backend-module) | Scaffolder module with the `checkstack:*` actions (optional). |
 | [`@checkstack/backstage-plugin-common`](https://www.npmjs.com/package/@checkstack/backstage-plugin-common) | Shared schemas and constants. |
 
 ```bash
@@ -77,7 +80,8 @@ The connection asks for these scopes:
 | `openid`, `offline_access` | Identify the person and keep the connection alive. |
 | `checkstack:read` | Read widgets as the person. |
 | `checkstack:write:none` | An explicit read-only write level. The plugin never asks for a write level. |
-| `catalog.system.manage` | Only when you set `checkstack.allowLinkManagement` (see [Link review](#link-review)). |
+| `catalog.system.manage` | Only when you set `checkstack.allowLinkManagement` (see [Link review](#link-review)) or `checkstack.allowScaffolderActions`. |
+| `catalog.environment.manage`, `healthcheck.healthcheck.manage` | Only when you set `checkstack.allowScaffolderActions` (see [Scaffolder actions](#scaffolder-actions)). |
 
 > [!NOTE]
 > Dynamic registration accepts an `http` redirect URI only on a loopback host. In production run Backstage on `https`, which works everywhere. For local development keep `backend.baseUrl` at `http://localhost:7007`.
@@ -98,6 +102,9 @@ checkstack:
   # clientSecret: ${CHECKSTACK_CLIENT_SECRET}
   # Optional: let people who manage a system Link, Reject and Restore links.
   # allowLinkManagement: true
+  # Optional: let the scaffolder actions call Checkstack as the person who
+  # started the template.
+  # allowScaffolderActions: true
 ```
 
 Open `/checkstack/setup` in Backstage to check the wiring. It reports whether Checkstack answers, whether the widget schema it serves matches the one the plugin pins, which registration method is active and where the token secret comes from.
@@ -178,6 +185,57 @@ app:
 
 A home widget is not tied to an entity. It shows the systems your Checkstack account owns, edits or follows, so a person who follows nothing sees the empty state, which is the correct answer for them.
 
+## Compose the entity page
+
+The Checkstack tab is a default, not a fixed page. Its four sections (health, problems, incidents and maintenance, SLO budget) are separate `entity-card` extensions that attach to the tab, so you can disable the tab, place a card on the overview, reorder cards or attach your own section from `app-config.yaml`. Each card shows its own connect, not-linked, error and empty states, links to the linked system, and renders nothing for someone who may not read it.
+
+```yaml
+app:
+  extensions:
+    # Drop the tab and put two cards on the overview instead.
+    - entity-content:checkstack/checkstack: false
+    - entity-card:checkstack/health:
+        attachTo: { id: 'entity-content:catalog/overview', input: cards }
+    - entity-card:checkstack/problems:
+        attachTo: { id: 'entity-content:catalog/overview', input: cards }
+```
+
+The cards are also React components for apps that build pages in code. The extension ids, every config option, the exports and how to add your own section are in the plugin repository: [Entity page](https://github.com/enyineer/checkstack-backstage/blob/main/README.md#entity-page).
+
+> [!NOTE]
+> A card shows what the Checkstack widgets serve. There is no per-check history, anomaly widget or burn rate for an entity yet, so the health card shows each check's latest result, the problems card shows problems only and the SLO card shows the budget remaining.
+
+## Scaffolder actions
+
+The scaffolder module adds actions your own templates can use. It ships no templates.
+
+| Action | What it does |
+| --- | --- |
+| `checkstack:system:lookup` | Finds a system by name. |
+| `checkstack:system:create` | Creates a system, or reuses the one with that name, and places it in a group, environments and links. |
+| `checkstack:healthcheck:create` | Adds a health check to a system. |
+| `checkstack:system:link-entity` | Writes the `checkstack.dev/system-id` annotation into the generated `catalog-info.yaml`. |
+
+Every action runs as the person who started the template, with their own Checkstack connection, so Checkstack's access control applies to each call and a template can never do more than its runner. A run by someone who has not connected Checkstack, or with no signed-in person, fails with a message that says what to do; there is no service identity. Creating a system and a health check needs write rules, so the actions are off until you turn them on:
+
+```yaml
+checkstack:
+  allowScaffolderActions: true
+```
+
+People who connected earlier reconnect once to pick up the three rules (`catalog.system.manage`, `catalog.environment.manage`, `healthcheck.healthcheck.manage`). A step in a template looks like this:
+
+```yaml
+- id: system
+  name: Create the Checkstack system
+  action: checkstack:system:create
+  input:
+    name: ${{ parameters.name }}
+    team: Payments
+```
+
+Every input, output, permission, idempotency rule and error, and a complete template, are in the plugin repository: [Scaffolder actions](https://github.com/enyineer/checkstack-backstage/blob/main/README.md#scaffolder-actions).
+
 ## Link review
 
 `/checkstack/links` lists the components that claim your systems, the suggestions and the rejected links. By default the connection is read-only, so the page is a review: Link, Reject and Restore are hidden because Checkstack would deny them.
@@ -197,6 +255,9 @@ To let people who manage a system act on links, set `checkstack.allowLinkManagem
 | Home widgets are missing | Add them with **Add widget**, or set the `defaultConfig` layout above. |
 | The import cannot read the catalog | Checkstack refuses loopback addresses. Use a hostname or private IP that Checkstack reaches, and check the static token's `accessRestrictions`. |
 | Link, Reject and Restore are hidden | The connection is read-only. Set `checkstack.allowLinkManagement: true` and reconnect. |
+| A template step says the connection is read-only or that Checkstack is not connected | The person who started the template connects Checkstack (or reconnects after you set `checkstack.allowScaffolderActions: true`) from `/checkstack` in Backstage. |
+| The Checkstack cards are missing from the overview | They attach to the tab by default. Move them with `attachTo` (see [Compose the entity page](#compose-the-entity-page)). |
+| Status dots and badges are grey | Update `@checkstack/backstage-plugin` to a release that ships the tone stylesheet. |
 | Team sync adds no members | Members resolve through linked identities. Run the identity mapping first, then preview the team sync again. |
 
 ## Related
