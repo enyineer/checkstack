@@ -22,44 +22,44 @@ jobs:
   # require on main). They are not repeated here to avoid redundant CI time on
   # every merge.
 
-  release:
-    name: Release & Publish NPM
+  # Two jobs, so the Version Packages PR never waits for an approval:
+  #
+  # - `version` (no environment, no npm token) opens or updates the Version
+  #   Packages PR on every push to main while changesets are pending.
+  # - `release` runs in `npm-publish` (required reviewer, holds NPM_TOKEN) ONLY
+  #   when no changesets are pending and some package version is not on npm
+  #   yet, i.e. after the Version Packages PR is merged. The approval is asked
+  #   for exactly when there is something to publish.
+  version:
+    name: Version Packages pull request
     runs-on: ubuntu-latest
-    # NPM_TOKEN is an environment secret of `npm-publish`, which only `main` and
-    # `v*` tags may use, so a workflow on any other branch cannot read it.
-    environment: npm-publish
     permissions:
       # Push the Version Packages branch, open/edit its PR.
       contents: write
       pull-requests: write
-      # npm provenance.
-      id-token: write
     outputs:
-      published: ${{ steps.changesets.outputs.published }}
-      publishedPackages: ${{ steps.changesets.outputs.publishedPackages }}
+      hasChangesets: ${{ steps.changesets.outputs.hasChangesets }}
+      unpublished: ${{ steps.unpublished.outputs.unpublished }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0 # zizmor: ignore[artipacked] changesets/action pushes the Version Packages branch
         with:
           fetch-depth: 0
 
-      # No dependency cache in a publishing job: a cache entry written by a PR
-      # run must never be restored where the npm token lives.
       - name: Setup Bun and install dependencies
         uses: ./.github/actions/bun-install
         with:
           cache: "false"
 
-      - name: Create Release Pull Request or Publish to npm
+      # Without a `publish` command the action only versions: with pending
+      # changesets it opens/updates the PR, without them it does nothing.
+      - name: Create or update the Version Packages pull request
         id: changesets
         uses: changesets/action@a45c4d594aa4e2c509dc14a9f2b3b67ba3780d0d # v1.9.0
         with:
           version: bun run version-packages
-          publish: bun run scripts/publish-packages.ts
-          createGithubReleases: false
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          NPM_CONFIG_TOKEN: ${{ secrets.NPM_TOKEN }}
 
       # Best-effort: de-duplicate the Version Packages PR body.
       #
@@ -95,6 +95,61 @@ jobs:
 
           gh pr edit "${PR_NUMBER}" --body-file /tmp/pr-body.md
 
+      # Same decision the publish script makes (`--dry-run` compares every
+      # public package's version with npm), so the gated job only starts when
+      # it would publish something.
+      - name: Find package versions not yet on npm
+        id: unpublished
+        if: steps.changesets.outputs.hasChangesets == 'false'
+        run: |
+          set -euo pipefail
+          bun run scripts/publish-packages.ts --dry-run | tee /tmp/publish-dry-run.txt
+          count="$(sed -n 's/.*Would publish: \([0-9][0-9]*\).*/\1/p' /tmp/publish-dry-run.txt | tail -1)"
+          if [ -z "$count" ]; then
+            echo "::error::Could not read the 'Would publish' count from the dry run."
+            exit 1
+          fi
+          if [ "$count" -gt 0 ]; then unpublished=true; else unpublished=false; fi
+          echo "unpublished=$unpublished" >> "$GITHUB_OUTPUT"
+
+  release:
+    name: Release & Publish NPM
+    needs: version
+    if: needs.version.outputs.hasChangesets == 'false' && needs.version.outputs.unpublished == 'true'
+    runs-on: ubuntu-latest
+    # NPM_TOKEN is an environment secret of `npm-publish`, which only `main` and
+    # `v*` tags may use and which needs a reviewer, so nothing else can read it.
+    environment: npm-publish
+    permissions:
+      contents: write
+      # npm provenance.
+      id-token: write
+    outputs:
+      published: ${{ steps.changesets.outputs.published }}
+      publishedPackages: ${{ steps.changesets.outputs.publishedPackages }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0 # zizmor: ignore[artipacked] changesets/action pushes the release tags
+        with:
+          fetch-depth: 0
+
+      # No dependency cache in a publishing job: a cache entry written by a PR
+      # run must never be restored where the npm token lives.
+      - name: Setup Bun and install dependencies
+        uses: ./.github/actions/bun-install
+        with:
+          cache: "false"
+
+      - name: Publish to npm
+        id: changesets
+        uses: changesets/action@a45c4d594aa4e2c509dc14a9f2b3b67ba3780d0d # v1.9.0
+        with:
+          publish: bun run scripts/publish-packages.ts
+          createGithubReleases: false
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NPM_CONFIG_TOKEN: ${{ secrets.NPM_TOKEN }}
+
 
   # Multi-arch build by DIGEST: each platform builds on its OWN NATIVE runner
   # (amd64 on ubuntu-latest, arm64 on ubuntu-24.04-arm), then `docker-merge`
@@ -105,7 +160,7 @@ jobs:
   docker:
     name: Build ${{ matrix.image }} (${{ matrix.platform }})
     needs: release
-    if: needs.release.outputs.published == 'true' || github.event_name == 'workflow_dispatch'
+    if: ${{ !cancelled() && !failure() && (needs.release.outputs.published == 'true' || github.event_name == 'workflow_dispatch') }}
     runs-on: ${{ matrix.runner }}
     permissions:
       contents: read
@@ -204,7 +259,7 @@ jobs:
   docker-merge:
     name: Merge ${{ matrix.image }} manifest
     needs: [release, docker]
-    if: needs.release.outputs.published == 'true' || github.event_name == 'workflow_dispatch'
+    if: ${{ !cancelled() && !failure() && (needs.release.outputs.published == 'true' || github.event_name == 'workflow_dispatch') }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -270,7 +325,7 @@ jobs:
   create-github-release:
     name: Create GitHub Release
     needs: [release, docker-merge]
-    if: needs.release.outputs.published == 'true' || github.event_name == 'workflow_dispatch'
+    if: ${{ !cancelled() && !failure() && (needs.release.outputs.published == 'true' || github.event_name == 'workflow_dispatch') }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
