@@ -21,7 +21,7 @@ describe("app shell contains absolutely positioned content", () => {
   it("positions the fixed-height shell container", () => {
     const shells = classNamesOf({ pattern: /<div className="([^"]*)"/g }).filter((classes) => {
       const list = classes.split(/\s+/);
-      return list.includes("h-screen") && list.includes("overflow-hidden");
+      return list.includes("h-dvh") && list.includes("overflow-hidden");
     });
     expect(shells.length).toBeGreaterThan(0);
     for (const classes of shells) expect(classes.split(/\s+/)).toContain("relative");

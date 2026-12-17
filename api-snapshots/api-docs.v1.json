@@ -296,7 +296,7 @@
       }
     },
     "getOverview": {
-      "input": {},
+      "input": null,
       "operationType": "query",
       "output": {
         "additionalProperties": false,

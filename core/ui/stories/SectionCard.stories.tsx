@@ -1,0 +1,222 @@
+import type { Meta, StoryObj } from "@storybook/react";
+import { ArrowDown, ArrowUp, Gauge, Layers, PinOff } from "lucide-react";
+import { Badge } from "../src/components/Badge";
+import { CollapsedSectionRow } from "../src/components/CollapsedSectionRow";
+import {
+  SectionCard,
+  SectionCardAction,
+  SectionCardBlock,
+  SectionCardIconButton,
+  SectionCardList,
+  SectionCardMessage,
+  SectionCardRow,
+  SectionCardSkeleton,
+  SectionCardSkeletonRows,
+  SectionCardSubheading,
+  SectionFooterRow,
+} from "../src/components/SectionCard";
+
+const meta: Meta<typeof SectionCard> = {
+  title: "Components/Layout/SectionCard",
+  component: SectionCard,
+  tags: ["autodocs"],
+  parameters: {
+    docs: {
+      description: {
+        component:
+          "The shared frame of every Home section: one header (icon, title, badge, meta, ONE action), one row, one action style, one empty/error line, one skeleton and one collapsed form. Plugins that contribute a `HomeSectionSlot` filler render through it.",
+      },
+    },
+  },
+};
+
+export default meta;
+type Story = StoryObj<typeof SectionCard>;
+
+const Rows = () => (
+  <SectionCardList>
+    <SectionCardRow
+      to="/systems/payments"
+      status="down"
+      title="Payments API"
+      secondary="Port closed"
+      trailing="2m"
+    />
+    <SectionCardRow
+      to="/systems/checkout"
+      status="degraded"
+      title="Checkout web with a very long name that has to truncate on a phone"
+      secondary="Major incident"
+      trailing="14m"
+    />
+    <SectionCardRow status="up" title="Search index" trailing="healthy" />
+  </SectionCardList>
+);
+
+export const WithRows: Story = {
+  render: () => (
+    <div className="max-w-2xl">
+      <SectionCard
+        title="Platform problems"
+        icon={<Gauge />}
+        badge={<Badge variant="secondary">3</Badge>}
+        meta="Not tied to a system"
+        action={<SectionCardAction to="/problems">View all</SectionCardAction>}
+      >
+        <Rows />
+      </SectionCard>
+    </div>
+  ),
+};
+
+export const SubheadingsAndMessages: Story = {
+  render: () => (
+    <div className="max-w-2xl">
+      <SectionCard title="Reliability" meta="SLOs now, recurring problems over 7d">
+        <SectionCardBlock heading="SLOs by error budget left">
+          <SectionCardList>
+            <SectionCardRow to="/slos/1" title="Payments API" trailing="98%" />
+            <SectionCardRow to="/slos/2" title="Checkout web" trailing="61%" />
+          </SectionCardList>
+        </SectionCardBlock>
+        <SectionCardBlock heading="Recurring" count={0}>
+          <SectionCardMessage
+            action={<SectionCardAction to="/problems">All problems</SectionCardAction>}
+          >
+            Nothing keeps coming back.
+          </SectionCardMessage>
+        </SectionCardBlock>
+        <SectionCardBlock heading="Next maintenance">
+          <SectionCardMessage
+            tone="error"
+            action={<SectionCardAction onClick={() => {}}>Retry</SectionCardAction>}
+          >
+            Couldn&apos;t load maintenance
+          </SectionCardMessage>
+        </SectionCardBlock>
+      </SectionCard>
+    </div>
+  ),
+};
+
+export const RowActionsAndFooter: Story = {
+  render: () => (
+    <div className="max-w-2xl">
+      <SectionCard
+        title="Your dashboards"
+        icon={<Layers />}
+        meta="Pinned for everyone by your admins"
+        action={<SectionCardAction onClick={() => {}}>Pin for everyone…</SectionCardAction>}
+        footer={
+          <>
+            <SectionCardAction onClick={() => {}}>Reset to the default</SectionCardAction>
+            <SectionCardAction onClick={() => {}}>Add another dashboard</SectionCardAction>
+          </>
+        }
+      >
+        <SectionCardList>
+          <SectionCardRow
+            to="/dashboards/ops"
+            title="Operations"
+            actions={
+              <>
+                <SectionCardIconButton label="Move Operations up" icon={<ArrowUp />} disabled />
+                <SectionCardIconButton label="Move Operations down" icon={<ArrowDown />} />
+                <SectionCardIconButton label="Unpin Operations" icon={<PinOff />} />
+              </>
+            }
+          />
+        </SectionCardList>
+      </SectionCard>
+    </div>
+  ),
+};
+
+export const GroupVariant: Story = {
+  render: () => (
+    <div className="max-w-2xl">
+      <SectionCard title="Your dashboards" variant="group" action={<SectionCardAction to="/dashboards">Open</SectionCardAction>}>
+        <SectionCard title="Operations" headingLevel={3}>
+          <SectionCardMessage>A widget brings its own frame.</SectionCardMessage>
+        </SectionCard>
+      </SectionCard>
+    </div>
+  ),
+};
+
+export const WrapsOnAPhone: Story = {
+  parameters: { viewport: { defaultViewport: "mobile1" } },
+  render: () => (
+    <div className="w-[358px]">
+      <SectionCard
+        title="Your dashboards"
+        meta="Pinned for everyone by your admins"
+        action={<SectionCardAction onClick={() => {}}>Pin for everyone…</SectionCardAction>}
+      >
+        <Rows />
+      </SectionCard>
+    </div>
+  ),
+};
+
+export const Loading: Story = {
+  render: () => (
+    <div className="max-w-2xl">
+      <SectionCardSkeleton title="Reliability" icon={<Gauge />} rows={3} />
+    </div>
+  ),
+};
+
+export const Collapsed: Story = {
+  render: () => (
+    <div className="max-w-2xl">
+      <CollapsedSectionRow title="Reliability" summary="1 SLO at risk" onExpand={() => {}} />
+    </div>
+  ),
+};
+
+export const FooterRowAlone: Story = {
+  render: () => (
+    <div className="max-w-2xl">
+      <SectionFooterRow>
+        <SectionCardAction onClick={() => {}}>Customize home</SectionCardAction>
+      </SectionFooterRow>
+    </div>
+  ),
+};
+
+/** Both themes side by side (the toolbar switches the whole canvas too). */
+export const LightAndDark: Story = {
+  render: () => (
+    <div className="grid gap-4 md:grid-cols-2">
+      {(["light", "dark"] as const).map((theme) => (
+        <div key={theme} className={`${theme} space-y-3 rounded-lg bg-background p-4 text-foreground`}>
+          <SectionCard
+            title="Needs attention"
+            badge={<Badge variant="secondary">3</Badge>}
+            action={<SectionCardAction onClick={() => {}}>Keyboard shortcuts</SectionCardAction>}
+          >
+            <Rows />
+          </SectionCard>
+          <SectionCard title="Coverage gaps">
+            <SectionCardMessage>Every system has an owner.</SectionCardMessage>
+          </SectionCard>
+          <CollapsedSectionRow title="Changed" summary="1 new" onExpand={() => {}} />
+        </div>
+      ))}
+    </div>
+  ),
+};
+
+export const SubheadingAndSkeletonRows: Story = {
+  render: () => (
+    <div className="max-w-2xl">
+      <SectionCard title="Changed" meta="since your last visit">
+        <div>
+          <SectionCardSubheading count={2}>New</SectionCardSubheading>
+          <SectionCardSkeletonRows rows={2} label="Loading changes" />
+        </div>
+      </SectionCard>
+    </div>
+  ),
+};

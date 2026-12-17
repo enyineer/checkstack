@@ -110,7 +110,7 @@ export const LinkRequestNotMePage: React.FC = () => {
     signedIn && !!request && request.status === "pending" && !result;
 
   return (
-    <div className="min-h-[80vh] flex items-center justify-center">
+    <div className="min-h-[80dvh] flex items-center justify-center">
       <Card className="w-full max-w-md">
         <CardHeader className="flex flex-col space-y-1 items-center">
           <ShieldExclamationPoint className="h-6 w-6 text-warning" />

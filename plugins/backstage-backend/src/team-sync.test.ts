@@ -108,6 +108,30 @@ describe("team sync service", () => {
     expect(plan.teams[0]?.addMembers).toEqual(["u-bob", "u-jane"]);
   });
 
+  it("adds the members a catalog derives from User.spec.memberOf (hasMember relations)", async () => {
+    // A catalog whose users declare `memberOf` returns groups with no
+    // `spec.members`; the membership is only in the computed relations.
+    const memberOfGroup: BackstageGroupEntity = {
+      kind: "Group",
+      metadata: { name: "payments", namespace: "default", title: "Payments" },
+      spec: {},
+      relations: [
+        { type: "hasMember", targetRef: "user:default/jane" },
+        { type: "ownerOf", targetRef: "component:default/payments-api" },
+      ],
+    };
+    const { store } = fakeStore();
+    const { auth } = fakeAuth();
+    const plan = await previewTeamSync({
+      store,
+      auth,
+      catalog: catalog([memberOfGroup], { "user:default/jane": "u-jane" }),
+      providerId: "p1",
+      options: { createTeamPerGroup: true },
+    });
+    expect(plan.teams[0]?.addMembers).toEqual(["u-jane"]);
+  });
+
   it("applies the plan: creates the team, adds members and records them", async () => {
     const { store, managed, added } = fakeStore();
     const { auth, members } = fakeAuth();

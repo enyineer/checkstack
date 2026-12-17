@@ -1,7 +1,13 @@
 import React from "react";
-import { Link } from "react-router";
 import { Check, Circle } from "lucide-react";
-import { Button, CollapsedSectionRow, cn } from "@checkstack/ui";
+import {
+  CollapsedSectionRow,
+  SectionCard,
+  SectionCardAction,
+  SectionCardList,
+  SectionCardMessage,
+  SectionCardRow,
+} from "@checkstack/ui";
 import type { GetStartedView } from "./get-started.logic";
 
 export const GET_STARTED_TITLE = "Get started";
@@ -29,51 +35,33 @@ export const HomeGetStartedView: React.FC<{
   }
 
   return (
-    <section
-      aria-labelledby="home-get-started-title"
+    <SectionCard
+      title={GET_STARTED_TITLE}
       data-testid="home-get-started"
-      className="rounded-lg border border-border bg-card"
+      meta={view.total > 0 ? view.progress : undefined}
+      action={<SectionCardAction onClick={onDismiss}>Not now</SectionCardAction>}
     >
-      <header className="flex items-center justify-between gap-2 border-b border-border px-4 py-2.5">
-        <h2 id="home-get-started-title" className="text-sm font-semibold text-foreground">
-          {GET_STARTED_TITLE}
-          {view.total > 0 && (
-            <span className="ml-2 text-xs font-normal tabular-nums text-muted-foreground">
-              {view.progress}
-            </span>
-          )}
-        </h2>
-        <Button variant="ghost" size="sm" onClick={onDismiss}>
-          Not now
-        </Button>
-      </header>
-      <ul className="divide-y divide-border">
+      <SectionCardList>
         {view.steps.map((step) => (
-          <li key={step.id} className="flex items-center gap-2.5 px-4 py-2 text-sm">
-            {step.done === true ? (
-              <Check aria-label="Done" role="img" className="size-4 shrink-0 text-status-ok" />
-            ) : (
-              <Circle aria-label="Not done yet" role="img" className="size-4 shrink-0 text-muted-foreground" />
-            )}
-            {step.href ? (
-              <Link
-                to={step.href}
-                className={cn(
-                  "min-w-0 flex-1 truncate no-underline hover:underline",
-                  step.done === true ? "text-muted-foreground" : "text-foreground",
-                )}
-              >
+          <SectionCardRow
+            key={step.id}
+            to={step.href ?? undefined}
+            leading={
+              step.done === true ? (
+                <Check aria-label="Done" role="img" className="size-4 shrink-0 text-status-ok" />
+              ) : (
+                <Circle aria-label="Not done yet" role="img" className="size-4 shrink-0 text-muted-foreground" />
+              )
+            }
+            title={
+              <span className={step.done === true ? "font-normal text-muted-foreground" : "font-normal"}>
                 {step.title}
-              </Link>
-            ) : (
-              <span className="min-w-0 flex-1 truncate text-foreground">{step.title}</span>
-            )}
-          </li>
+              </span>
+            }
+          />
         ))}
-        {view.askAdmin && (
-          <li className="px-4 py-2 text-sm text-muted-foreground">{ASK_ADMIN_TEXT}</li>
-        )}
-      </ul>
-    </section>
+      </SectionCardList>
+      {view.askAdmin && <SectionCardMessage>{ASK_ADMIN_TEXT}</SectionCardMessage>}
+    </SectionCard>
   );
 };

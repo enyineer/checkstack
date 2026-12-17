@@ -41,7 +41,7 @@ export const ForgotPasswordPage = () => {
 
   if (submitted) {
     return (
-      <div className="min-h-[80vh] flex items-center justify-center">
+      <div className="min-h-[80dvh] flex items-center justify-center">
         <Card className="w-full max-w-md">
           <CardHeader className="space-y-1 text-center">
             <div className="mx-auto w-12 h-12 rounded-lg bg-surface-inset flex items-center justify-center mb-2">
@@ -83,7 +83,7 @@ export const ForgotPasswordPage = () => {
   }
 
   return (
-    <div className="min-h-[80vh] flex items-center justify-center">
+    <div className="min-h-[80dvh] flex items-center justify-center">
       <Card className="w-full max-w-md">
         <CardHeader className="space-y-1">
           <CardTitle as="h1" className="text-2xl font-bold">Forgot password</CardTitle>

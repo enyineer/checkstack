@@ -8,7 +8,6 @@ import {
   SearchEndpointsInputSchema,
   SearchEndpointsOutputSchema,
 } from "./schemas";
-import { z } from "zod";
 
 /**
  * Read-only contract over the platform's own API reference. The reference page
@@ -30,7 +29,6 @@ export const apiDocsContract = {
       notes: ["The same text the Developer tools overview shows."],
     },
   })
-    .input(z.void())
     .output(ApiOverviewSchema),
 
   searchEndpoints: proc({

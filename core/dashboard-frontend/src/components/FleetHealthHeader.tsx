@@ -1,17 +1,9 @@
 import React from "react";
 import { STATUS_WORD, type StatusOrNeutral } from "@checkstack/common";
 import type { SystemSignalTone } from "@checkstack/catalog-common";
-import {
-  Card,
-  CardContent,
-  DynamicIcon,
-  AnimatedCounter,
-  StatusGlyph,
-  cn,
-  statusKindStyles,
-} from "@checkstack/ui";
+import { StatusGlyph, cn, statusKindStyles } from "@checkstack/ui";
 import type { SeverityCounts } from "../logic/triageProblems";
-import { ALL_UP, fleetHealthCaption } from "../logic/fleetHealth.logic";
+import { fleetHealthCaption } from "../logic/fleetHealth.logic";
 import { resolveProblemToneStyle } from "./problemToneStyles";
 
 /** One segment of the composition bar (worst-first). */
@@ -42,13 +34,12 @@ interface FleetHealthHeaderProps {
 }
 
 /**
- * The dashboard's fleet-health overview. It leads with the actionable figure -
- * how many systems need attention (or an all-clear) - in the dominant
- * severity's tone, backed by a proportional composition bar showing the
- * healthy-vs-problem mix at a glance. Beneath the bar, a color-dot legend
- * (dots matching the bar segments) breaks down the counts and doubles as a
- * filter for the problem list; "Healthy" is informational only, since healthy
- * systems intentionally stay out of the problem view.
+ * The summary block at the top of the System health section: one headline
+ * line (how many systems need attention, in the dominant severity's tone),
+ * a proportional composition bar showing the healthy-vs-problem mix, and a
+ * glyph legend that breaks down the counts and doubles as a filter for the
+ * problem list ("Up" is informational: healthy systems stay out of the problem
+ * view). It is a block of the section frame, not a card of its own.
  */
 export const FleetHealthHeader: React.FC<FleetHealthHeaderProps> = ({
   systemsCount,
@@ -86,112 +77,89 @@ export const FleetHealthHeader: React.FC<FleetHealthHeaderProps> = ({
   );
 
   return (
-    // A size container: the header lays out for its own width, so it reads
-    // well as a narrow dashboard widget too.
-    <Card className="overflow-hidden @container">
-      <CardContent className="flex flex-col gap-3 p-4 @sm:gap-4 @sm:p-6">
-        {/* Headline: the actionable figure (or all-clear), severity-toned. */}
+    <div className="space-y-2 px-4 py-2.5">
+      <p className="flex flex-wrap items-center gap-x-2 text-sm">
         {problemsCount === 0 ? (
-          <div className="flex items-center gap-3">
-            <span className="hidden size-11 shrink-0 items-center justify-center rounded-lg bg-surface-inset text-status-up-text @[16rem]:flex">
-              <DynamicIcon name="ShieldCheck" className="h-6 w-6" />
-            </span>
-            <div className="min-w-0">
-              <p className="text-base font-semibold leading-tight text-foreground @sm:text-lg">
-                {ALL_UP}
-              </p>
-              <p className="text-xs text-muted-foreground">
-                <AnimatedCounter value={systemsCount} />{" "}
-                {systemsCount === 1 ? "system" : "systems"} monitored
-              </p>
-            </div>
-          </div>
+          <span className="text-muted-foreground">
+            {systemsCount} {systemsCount === 1 ? "system" : "systems"} monitored
+          </span>
         ) : (
-          <div className="flex items-baseline gap-3">
+          <>
+            <span className="font-semibold tabular-nums text-foreground">
+              {problemsCount} of {systemsCount}
+            </span>
+            <span className="text-muted-foreground">
+              {problemsCount === 1 ? "system needs" : "systems need"} attention
+            </span>
             <span
               className={cn(
-                "font-mono text-3xl font-bold leading-none numeric @sm:text-4xl",
+                "flex items-center gap-1.5 font-medium",
                 statusKindStyles[tone].text,
               )}
             >
-              <AnimatedCounter value={problemsCount} />
+              <StatusGlyph status={tone} />
+              {caption}
             </span>
-            <div className="min-w-0">
-              <p className="text-sm text-muted-foreground">
-                of {systemsCount}{" "}
-                {problemsCount === 1 ? "system needs" : "systems need"} attention
-              </p>
-              <p
-                className={cn(
-                  "flex items-center gap-1.5 text-sm font-medium",
-                  statusKindStyles[tone].text,
-                )}
-              >
-                <StatusGlyph status={tone} />
-                {caption}
-              </p>
-            </div>
-          </div>
+          </>
         )}
+      </p>
 
-        {/* Proportional composition bar: worst-first, colour only on signal;
-            the legend below names every segment with its glyph and word. */}
-        {barTotal > 0 && (
-          <div
-            className="flex h-2.5 w-full gap-px overflow-hidden rounded bg-surface-inset"
-            role="img"
-            aria-label={`Fleet composition: ${barLabel}`}
-          >
-            {segments
-              .filter((s) => s.count > 0)
-              .map((s) => (
-                <div
-                  key={s.key}
-                  className={statusKindStyles[s.status].fill}
-                  style={{ width: `${(s.count / barTotal) * 100}%` }}
-                />
-              ))}
-          </div>
-        )}
-
-        {/* Legend tied to the bar: status glyphs match the segments. The three
-            severities double as problem-list filters; Up is informational
-            (healthy systems stay out of the problem view). */}
-        <div className="flex flex-wrap items-center gap-1">
-          {filters.map((f) => {
-            const active = activeTone === f.tone;
-            return (
-              <button
-                key={f.tone}
-                type="button"
-                aria-pressed={active}
-                onClick={() => onToneSelect(active ? null : f.tone)}
-                className={cn(
-                  "inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-ring @sm:px-3",
-                  !isLowPower && "transition-colors",
-                  active
-                    ? "border-border-strong bg-selection text-foreground"
-                    : "border-transparent text-muted-foreground hover:bg-hover",
-                )}
-              >
-                <LegendMark status={f.status} />
-                <span className="font-semibold tabular-nums text-foreground">
-                  {f.count}
-                </span>
-                <span>{f.label}</span>
-              </button>
-            );
-          })}
-          <span className="inline-flex items-center gap-1.5 rounded-md border border-transparent px-2 py-1 text-sm text-muted-foreground @sm:px-3">
-            <LegendMark status="up" />
-            <span className="font-semibold tabular-nums text-foreground">
-              {healthyCount}
-            </span>
-            <span>{STATUS_WORD.up}</span>
-          </span>
+      {/* Proportional composition bar: worst-first, colour only on signal;
+          the legend below names every segment with its glyph and word. */}
+      {barTotal > 0 && (
+        <div
+          className="flex h-2 w-full gap-px overflow-hidden rounded bg-surface-inset"
+          role="img"
+          aria-label={`Fleet composition: ${barLabel}`}
+        >
+          {segments
+            .filter((s) => s.count > 0)
+            .map((s) => (
+              <div
+                key={s.key}
+                className={statusKindStyles[s.status].fill}
+                style={{ width: `${(s.count / barTotal) * 100}%` }}
+              />
+            ))}
         </div>
-      </CardContent>
-    </Card>
+      )}
+
+      {/* Legend tied to the bar: status glyphs match the segments. The three
+          severities double as problem-list filters; Up is informational. */}
+      <div className="-mx-2 flex flex-wrap items-center gap-1">
+        {filters.map((f) => {
+          const active = activeTone === f.tone;
+          return (
+            <button
+              key={f.tone}
+              type="button"
+              aria-pressed={active}
+              onClick={() => onToneSelect(active ? null : f.tone)}
+              className={cn(
+                "inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                !isLowPower && "transition-colors",
+                active
+                  ? "border-border-strong bg-selection text-foreground"
+                  : "border-transparent text-muted-foreground hover:bg-hover",
+              )}
+            >
+              <LegendMark status={f.status} />
+              <span className="font-semibold tabular-nums text-foreground">
+                {f.count}
+              </span>
+              <span>{f.label}</span>
+            </button>
+          );
+        })}
+        <span className="inline-flex items-center gap-1.5 rounded-md border border-transparent px-2 py-1 text-sm text-muted-foreground">
+          <LegendMark status="up" />
+          <span className="font-semibold tabular-nums text-foreground">
+            {healthyCount}
+          </span>
+          <span>{STATUS_WORD.up}</span>
+        </span>
+      </div>
+    </div>
   );
 };
 

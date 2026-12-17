@@ -111,7 +111,7 @@ export const ResetPasswordPage = () => {
   if (tokenInvalid) {
     const isExpired = tokenValidation?.reason === "expired";
     return (
-      <div className="min-h-[80vh] flex items-center justify-center">
+      <div className="min-h-[80dvh] flex items-center justify-center">
         <Card className="w-full max-w-md">
           <CardHeader className="space-y-1 text-center">
             <div className="mx-auto w-12 h-12 rounded-lg bg-surface-inset flex items-center justify-center mb-2">
@@ -153,7 +153,7 @@ export const ResetPasswordPage = () => {
   // password form before we know whether the link is valid.
   if (validatingToken) {
     return (
-      <div className="min-h-[80vh] flex items-center justify-center">
+      <div className="min-h-[80dvh] flex items-center justify-center">
         <LoadingSpinner />
       </div>
     );
@@ -162,7 +162,7 @@ export const ResetPasswordPage = () => {
   // Success state
   if (success) {
     return (
-      <div className="min-h-[80vh] flex items-center justify-center">
+      <div className="min-h-[80dvh] flex items-center justify-center">
         <Card className="w-full max-w-md">
           <CardHeader className="space-y-1 text-center">
             <div className="mx-auto w-12 h-12 rounded-lg bg-surface-inset flex items-center justify-center mb-2">
@@ -190,7 +190,7 @@ export const ResetPasswordPage = () => {
   }
 
   return (
-    <div className="min-h-[80vh] flex items-center justify-center">
+    <div className="min-h-[80dvh] flex items-center justify-center">
       <Card className="w-full max-w-md">
         <CardHeader className="space-y-1">
           <CardTitle as="h1" className="text-2xl font-bold">Reset password</CardTitle>

@@ -157,6 +157,8 @@ describe("Home reliability section", () => {
       }),
     });
     await view.findByText("Opened 5x · checkout-db latency");
+    // Rendered through the shared Home section frame.
+    expect(view.container.querySelector('[data-section-frame="card"]')).not.toBeNull();
     const rows = view.getAllByRole("listitem").map((li) => li.textContent ?? "");
     expect(rows[0]).toContain("api");
     expect(rows[0]).toContain("12%");

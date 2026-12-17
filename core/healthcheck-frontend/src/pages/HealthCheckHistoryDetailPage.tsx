@@ -479,7 +479,7 @@ const HealthCheckHistoryDetailPageContent = () => {
               isStale={isStale}
               environmentLabels={environmentLabels}
               emptyMessage={emptyMessage}
-              className="min-h-0 flex-1 max-md:h-[60vh]"
+              className="min-h-0 flex-1 max-md:h-[60dvh]"
             />
             )}
             {pagination.totalPages > 1 && (

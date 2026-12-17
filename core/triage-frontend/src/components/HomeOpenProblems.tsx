@@ -1,5 +1,4 @@
 import React from "react";
-import { Link } from "react-router";
 import { resolveRoute } from "@checkstack/common";
 import {
   ExtensionSlot,
@@ -12,7 +11,7 @@ import {
 import { triageContract } from "@checkstack/triage-common";
 import { problemsContract, problemsRoutes } from "@checkstack/problems-common";
 import { ProblemsList } from "@checkstack/problems-frontend";
-import { PageLayout } from "@checkstack/ui";
+import { PageLayout, SectionCard, SectionCardAction } from "@checkstack/ui";
 
 /** Open problems shown on Home; the rest are one click away. */
 export const HOME_PROBLEMS_LIMIT = 10;
@@ -35,27 +34,24 @@ export const HomeOpenProblems: React.FC<{
   );
   if (!allowed) return null;
   return (
-    <section aria-labelledby="home-open-problems" className="space-y-2">
-      <div className="flex items-center justify-between gap-2">
-        <h2 id="home-open-problems" className="text-base font-semibold">
-          Open problems
-        </h2>
-        <Link
-          to={resolveRoute(problemsRoutes.routes.list)}
-          className="text-sm text-link underline-offset-2 hover:underline"
-        >
+    <SectionCard
+      title="Open problems"
+      action={
+        <SectionCardAction to={resolveRoute(problemsRoutes.routes.list)}>
           All problems
-        </Link>
-      </div>
+        </SectionCardAction>
+      }
+    >
       <ProblemsList
         {...(environmentId ? { environmentId } : {})}
         limit={HOME_PROBLEMS_LIMIT}
         emptyTitle="No open problems"
         // Home already states the overall verdict once; a second large
-        // "nothing" box read as noise (UX critic M2).
-        emptyVariant="line"
+        // "nothing" box read as noise (UX critic M2). Embedded: the rows,
+        // empty line and error line of the section frame.
+        embedded
       />
-    </section>
+    </SectionCard>
   );
 };
 

@@ -151,7 +151,7 @@ function MoreTypesDialog({
             autoFocus
           />
         </div>
-        <div className="max-h-[60vh] space-y-5 overflow-y-auto pr-1">
+        <div className="max-h-[60dvh] space-y-5 overflow-y-auto pr-1">
           {groups.length === 0 && (
             <p className="py-8 text-center text-sm text-muted-foreground">No check type matches your search.</p>
           )}

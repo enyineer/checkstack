@@ -69,7 +69,7 @@ export function KioskLayout({
     <ThemeProvider forcedTheme="dark">
       <div
         className={cn(
-          "flex h-screen flex-col overflow-hidden bg-background font-sans text-foreground",
+          "flex h-dvh flex-col overflow-hidden bg-background pt-[env(safe-area-inset-top)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] font-sans text-foreground",
           idle && "cursor-none",
         )}
         data-kiosk
@@ -86,6 +86,13 @@ export function KioskLayout({
         </div>
         <main className="flex min-h-0 flex-1 flex-col overflow-y-auto p-4 md:p-6">
           {children}
+          {/* End-of-page spacer: a `shrink-0` item trails overflowing content
+              (bottom padding on a bounded flex scroller does not). */}
+          <div
+            aria-hidden
+            data-testid="shell-end-spacer"
+            className="h-[env(safe-area-inset-bottom)] shrink-0"
+          />
         </main>
       </div>
     </ThemeProvider>

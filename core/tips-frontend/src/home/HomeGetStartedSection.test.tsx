@@ -42,6 +42,8 @@ describe("HomeGetStartedView", () => {
       ),
     });
     expect(view.getByText("1/3")).toBeTruthy();
+    // Rendered through the shared Home section frame.
+    expect(view.container.querySelector('[data-section-frame="card"]')).not.toBeNull();
     expect(view.getByText("Do attach-check").closest("a")?.getAttribute("href")).toBe("/attach-check");
     expect(view.getAllByRole("img", { name: "Done" })).toHaveLength(1);
     fireEvent.click(view.getByText("Not now"));

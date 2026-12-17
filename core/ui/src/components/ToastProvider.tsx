@@ -145,7 +145,7 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({
         {children}
       </MutationFeedbackContext.Provider>
       <div
-        className="fixed inset-x-4 bottom-4 z-[500] flex flex-col gap-2 pointer-events-none sm:inset-x-auto sm:bottom-auto sm:top-4 sm:right-4 sm:max-w-md"
+        className="fixed inset-x-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-[500] flex flex-col gap-2 pointer-events-none sm:inset-x-auto sm:bottom-auto sm:top-[max(1rem,env(safe-area-inset-top))] sm:right-[max(1rem,env(safe-area-inset-right))] sm:max-w-md"
         aria-live="polite"
         aria-atomic="true"
       >

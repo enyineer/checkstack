@@ -105,7 +105,7 @@ export const RegisterPage = () => {
   // Loading state
   if (strategiesLoading || checkingRegistration) {
     return (
-      <div className="min-h-[80vh] flex items-center justify-center">
+      <div className="min-h-[80dvh] flex items-center justify-center">
         <Card className="w-full max-w-md">
           <CardContent className="pt-6">
             <div className="space-y-4">
@@ -143,7 +143,7 @@ export const RegisterPage = () => {
   // Registration is disabled
   if (!registrationAllowed) {
     return (
-      <div className="min-h-[80vh] flex items-center justify-center">
+      <div className="min-h-[80dvh] flex items-center justify-center">
         <Card className="w-full max-w-md">
           <CardHeader className="flex flex-col space-y-1 items-center">
             <CardTitle as="h1">Registration disabled</CardTitle>
@@ -183,7 +183,7 @@ export const RegisterPage = () => {
     (registrationRead.state === "error" ? registrationRead.error : undefined);
   if (loadError) {
     return (
-      <div className="min-h-[80vh] flex items-center justify-center">
+      <div className="min-h-[80dvh] flex items-center justify-center">
         <Card className="w-full max-w-md">
           <CardHeader className="flex flex-col space-y-1 items-center">
             <CardTitle as="h1">Sign up</CardTitle>
@@ -207,7 +207,7 @@ export const RegisterPage = () => {
   // No strategies enabled
   if (strategies.length === 0) {
     return (
-      <div className="min-h-[80vh] flex items-center justify-center">
+      <div className="min-h-[80dvh] flex items-center justify-center">
         <Card className="w-full max-w-md">
           <CardHeader className="flex flex-col space-y-1 items-center">
             <CardTitle as="h1">Registration unavailable</CardTitle>
@@ -241,7 +241,7 @@ export const RegisterPage = () => {
   // If no strategy requires manual registration, inform the user
   if (!requiresRegistration) {
     return (
-      <div className="min-h-[80vh] flex items-center justify-center">
+      <div className="min-h-[80dvh] flex items-center justify-center">
         <Card className="w-full max-w-md">
           <CardHeader className="flex flex-col space-y-1 items-center">
             <CardTitle as="h1">Registration not required</CardTitle>
@@ -273,7 +273,7 @@ export const RegisterPage = () => {
   }
 
   return (
-    <div className="min-h-[80vh] flex items-center justify-center">
+    <div className="min-h-[80dvh] flex items-center justify-center">
       <Card className="w-full max-w-md">
         <CardHeader className="flex flex-col space-y-1 items-center">
           <CardTitle as="h1">Sign up</CardTitle>

@@ -230,7 +230,7 @@ const ROUTE_ERROR_FALLBACK = (
 // in-admin navigation - must NOT flash the admin content skeleton. Direct loads
 // of these paths are served by the lean public bundle (see main.tsx); this
 // neutral themed screen only covers the brief lazy-chunk load during SPA nav.
-const STANDALONE_SUSPENSE_FALLBACK = <div className="min-h-screen bg-background" />;
+const STANDALONE_SUSPENSE_FALLBACK = <div className="min-h-dvh bg-background" />;
 
 /**
  * Top-level error boundary for the app shell. A render error OUTSIDE a plugin
@@ -258,7 +258,7 @@ class ShellErrorBoundary extends React.Component<
   render() {
     if (this.state.hasError) {
       return (
-        <div className="h-screen bg-surface">
+        <div className="h-dvh bg-surface">
           <ErrorFallback
             title="Something went wrong"
             description="The app hit an unexpected error. Reloading usually fixes it."
@@ -447,7 +447,7 @@ function AppChrome({ current }: { current: CurrentRoute }) {
         panels={rightPanels.panels}
         toggle={rightPanels.toggle}
       />
-      <div className="relative flex flex-col h-screen overflow-hidden">
+      <div className="relative flex flex-col h-dvh overflow-hidden pt-[env(safe-area-inset-top)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]">
         <InstanceNamespaceBanner />
         <AnnouncementBanner />
         <div className="flex flex-1 min-h-0">
@@ -480,7 +480,7 @@ function AppChrome({ current }: { current: CurrentRoute }) {
                     chain so a page can fill the viewport (PageLayout
                     `fillHeight`) and scroll an inner pane instead of the
                     whole page. */}
-                <div className="flex flex-1 min-h-0 flex-col px-3 py-4 md:px-8 md:py-5 w-full max-w-7xl mx-auto">
+                <div className="flex flex-1 min-h-0 flex-col px-3 pt-4 md:px-8 md:pt-5 w-full max-w-7xl mx-auto">
                   <ShellBreadcrumbs />
                   {current.isSettings ? (
                     <SettingsShellHost>
@@ -489,6 +489,19 @@ function AppChrome({ current }: { current: CurrentRoute }) {
                   ) : (
                     <Outlet />
                   )}
+                  {/* End-of-page spacer. This container is height-bounded
+                      (`flex-1 min-h-0`), so a tall page overflows it and
+                      bottom PADDING here (or on `<main>`) never lands after
+                      the content: the last row sat flush on the viewport edge
+                      and, on a phone, under the gesture bar. A `shrink-0`
+                      flex item is laid out after the last page element even
+                      when the page overflows, so it always trails the content.
+                      Desktop keeps only the (0) safe-area inset. */}
+                  <div
+                    aria-hidden
+                    data-testid="shell-end-spacer"
+                    className="h-[calc(1rem+env(safe-area-inset-bottom))] shrink-0 md:h-[env(safe-area-inset-bottom)]"
+                  />
                 </div>
               </main>
               <RightPanel
@@ -511,7 +524,7 @@ function AppChrome({ current }: { current: CurrentRoute }) {
  */
 function MinimalLayout() {
   return (
-    <div className="relative flex h-screen flex-col overflow-hidden bg-background font-sans text-foreground">
+    <div className="relative flex h-dvh flex-col overflow-hidden bg-background pt-[env(safe-area-inset-top)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] font-sans text-foreground">
       <InstanceNamespaceBanner />
       <header className="flex items-center px-4 py-3 md:px-8">
         <Link
@@ -526,11 +539,17 @@ function MinimalLayout() {
         </Link>
       </header>
       <main
-        className="relative flex min-h-0 flex-1 flex-col overflow-y-auto px-3 py-4 md:px-8 focus:outline-none"
+        className="relative flex min-h-0 flex-1 flex-col overflow-y-auto px-3 pt-4 md:px-8 focus:outline-none"
         id={MAIN_CONTENT_ID}
         tabIndex={-1}
       >
         <Outlet />
+        {/* End-of-page spacer: see the shell's `<main>`. */}
+        <div
+          aria-hidden
+          data-testid="shell-end-spacer"
+          className="h-[calc(1rem+env(safe-area-inset-bottom))] shrink-0"
+        />
       </main>
     </div>
   );
@@ -771,7 +790,7 @@ function AppWithApis() {
         : "http://localhost:3000";
 
     return (
-      <div className="h-screen flex items-center justify-center bg-surface p-8">
+      <div className="h-dvh flex items-center justify-center bg-surface p-8">
         <div className="max-w-lg w-full rounded-xl border border-destructive/50 bg-destructive/10 p-8 space-y-4 text-center">
           <div className="text-4xl">⚠️</div>
           <h1 className="text-xl font-bold text-destructive">

@@ -1,5 +1,4 @@
 import React, { useMemo, useState } from "react";
-import { Link } from "react-router";
 import { IaNodes, iaNodeLanding } from "@checkstack/common";
 import {
   ExtensionSlot,
@@ -22,8 +21,10 @@ import {
   type TriageTone,
 } from "@checkstack/triage-common";
 import {
-  Button,
   PageLayout,
+  SectionCard,
+  SectionCardAction,
+  SectionCardMessage,
   SegmentedControl,
   useNow,
   usePerformance,
@@ -58,9 +59,6 @@ const SYSTEMS_HREF = iaNodeLanding(IaNodes.systems);
 /** Safety refetch on top of the `TRIAGE_ISSUES_CHANGED` live updates. */
 const SAFETY_REFETCH_MS = 60_000;
 
-const SURFACE_ROW_CLASSES =
-  "flex flex-wrap items-center gap-x-2.5 gap-y-1 rounded-md border border-border bg-card px-3.5 py-2.5";
-
 /** "Updated 8s ago", live (a shared one-second ticker; slower on low power). */
 const UpdatedAgo: React.FC<{ generatedAt: string }> = ({ generatedAt }) => {
   const { isLowPower } = usePerformance();
@@ -74,23 +72,21 @@ const EmptyScopeRow: React.FC<{
   scope: TriageScope;
   onShowAll: () => void;
 }> = ({ text, scope, onShowAll }) => (
-  <div className={SURFACE_ROW_CLASSES}>
-    <span className="flex-1">{text}</span>
-    {scope === "all" ? (
-      SYSTEMS_HREF && (
-        <Link
-          to={SYSTEMS_HREF}
-          className="text-sm text-link underline-offset-2 hover:underline"
-        >
-          Go to Systems
-        </Link>
-      )
-    ) : (
-      <Button variant="link" size="sm" onClick={onShowAll}>
-        Show all systems
-      </Button>
-    )}
-  </div>
+  <SectionCard title="Scope" hideTitle>
+    <SectionCardMessage
+      action={
+        scope === "all" ? (
+          SYSTEMS_HREF && (
+            <SectionCardAction to={SYSTEMS_HREF}>Go to Systems</SectionCardAction>
+          )
+        ) : (
+          <SectionCardAction onClick={onShowAll}>Show all systems</SectionCardAction>
+        )
+      }
+    >
+      {text}
+    </SectionCardMessage>
+  </SectionCard>
 );
 
 /**
@@ -261,7 +257,7 @@ const HomeTriageQueue: React.FC = () => {
           onRetry={() => void issuesQuery.refetch()}
         />
       ) : issuesQuery.state === "ready" ? (
-        <div className="space-y-3.5">
+        <div className="space-y-4">
           <HomeVerdictBar
             state="ready"
             data={issuesQuery.data}
@@ -298,21 +294,21 @@ const HomeTriageQueue: React.FC = () => {
             tableSystemIds={tableSystemIds}
           />
           {(issuesQuery.data.snoozed > 0 || showSnoozed) && (
-            <p className="text-sm text-muted-foreground">
-              {showSnoozed
-                ? "Showing the systems you snoozed."
-                : `${issuesQuery.data.snoozed} snoozed ${
-                    issuesQuery.data.snoozed === 1 ? "system is" : "systems are"
-                  } hidden.`}{" "}
-              <Button
-                variant="link"
-                size="sm"
-                className="h-auto px-0"
-                onClick={() => setShowSnoozed((value) => !value)}
+            <SectionCard title="Snoozed systems" hideTitle>
+              <SectionCardMessage
+                action={
+                  <SectionCardAction onClick={() => setShowSnoozed((value) => !value)}>
+                    {showSnoozed ? "Hide snoozed" : "Show snoozed"}
+                  </SectionCardAction>
+                }
               >
-                {showSnoozed ? "Hide snoozed" : "Show snoozed"}
-              </Button>
-            </p>
+                {showSnoozed
+                  ? "Showing the systems you snoozed."
+                  : `${issuesQuery.data.snoozed} snoozed ${
+                      issuesQuery.data.snoozed === 1 ? "system is" : "systems are"
+                    } hidden.`}
+              </SectionCardMessage>
+            </SectionCard>
           )}
         </div>
       ) : (

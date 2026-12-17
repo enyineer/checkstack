@@ -134,7 +134,7 @@ export function TraceView({ streamId, traceId, onBack }: TraceViewProps) {
                 spans={waterfallSpans}
                 selectedSpanId={effectiveSelected}
                 onSpanClick={setSelectedSpanId}
-                heightClassName="h-full max-md:h-[55vh]"
+                heightClassName="h-full max-md:h-[55dvh]"
                 className="h-full"
               />
             }

@@ -348,7 +348,7 @@ export function TracesTab({
               items={traces}
               getKey={({ item }) => item.traceId}
               estimateSize={() => 56}
-              className="h-[60vh]"
+              className="h-[60dvh]"
               renderItem={({ item }) => (
                 <TraceSummaryRow
                   trace={item}

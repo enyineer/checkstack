@@ -474,7 +474,11 @@ export function EditorSaveBar({
     <div
       className={cn(
         "sticky bottom-0 z-10 -mx-1 mt-6 rounded-t-lg border border-border bg-card px-4",
-        compact ? "py-2" : "py-3",
+        // The bottom padding extends by the safe-area inset (0 on desktop) so
+        // the actions clear the system gesture bar.
+        compact
+          ? "pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))]"
+          : "pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]",
       )}
       style={bottomOffset ? { bottom: bottomOffset } : undefined}
     >

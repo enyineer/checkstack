@@ -1,6 +1,5 @@
 import React, { useState } from "react";
-import { Link } from "react-router";
-import { ArrowDown, ArrowUp, ExternalLink, PinOff, Plus, RotateCcw, Users } from "lucide-react";
+import { ArrowDown, ArrowUp, ExternalLink, PinOff } from "lucide-react";
 import {
   accessApiRef,
   useApi,
@@ -15,9 +14,14 @@ import {
   type DashboardSummary,
 } from "@checkstack/dashboards-common";
 import {
-  Button,
   CollapsedSectionRow,
   QueryErrorState,
+  SectionCard,
+  SectionCardAction,
+  SectionCardIconButton,
+  SectionCardMessage,
+  SectionCardSkeleton,
+  SectionCardSubheading,
   Skeleton,
   toastSuccess,
   useToast,
@@ -45,9 +49,9 @@ const PinnedDashboardBody: React.FC<{ id: string }> = ({ id }) => {
   const dashboard = read.state === "ready" ? read.data : undefined;
   if (!dashboard) {
     return (
-      <p className="rounded-md border border-border bg-card px-3 py-4 text-sm text-muted-foreground">
-        This dashboard is no longer available.
-      </p>
+      <SectionCard title="Dashboard" headingLevel={3} hideTitle>
+        <SectionCardMessage>This dashboard is no longer available.</SectionCardMessage>
+      </SectionCard>
     );
   }
   return (
@@ -61,7 +65,11 @@ const PinnedDashboardBody: React.FC<{ id: string }> = ({ id }) => {
   );
 };
 
-/** One pinned dashboard: its title, Open, reorder and Unpin, then its grid. */
+/**
+ * One pinned dashboard: its name as the sub-heading, Open and the compact
+ * reorder / unpin icon buttons on the same line, then its grid (whose widgets
+ * bring their own section frames).
+ */
 const PinnedDashboard: React.FC<{
   dashboard: DashboardSummary;
   index: number;
@@ -71,51 +79,40 @@ const PinnedDashboard: React.FC<{
   onMove: (delta: -1 | 1) => void;
   onUnpin: () => void;
 }> = ({ dashboard, index, count, editable, pending, onMove, onUnpin }) => (
-  <article className="space-y-3" aria-label={dashboard.title}>
-    <div className="flex flex-wrap items-center justify-between gap-2">
-      <h3 className="min-w-0 truncate text-base font-semibold text-foreground">
+  <article className="space-y-2" aria-label={dashboard.title}>
+    <div className="flex items-center gap-1">
+      <SectionCardSubheading className="min-w-0 flex-1 truncate px-1 py-0 text-sm text-foreground">
         {dashboard.title}
-      </h3>
-      <div className="flex items-center gap-1">
-        <Button variant="ghost" size="sm" className="gap-1.5" asChild>
-          <Link to={resolveRoute(dashboardsRoutes.routes.view, { dashboardId: dashboard.id })}>
-            <ExternalLink className="h-4 w-4" />
-            Open
-          </Link>
-        </Button>
-        {editable && (
-          <>
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-label={`Move ${dashboard.title} up`}
-              disabled={pending || index === 0}
-              onClick={() => onMove(-1)}
-            >
-              <ArrowUp className="h-4 w-4" />
-            </Button>
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-label={`Move ${dashboard.title} down`}
-              disabled={pending || index === count - 1}
-              onClick={() => onMove(1)}
-            >
-              <ArrowDown className="h-4 w-4" />
-            </Button>
-            <Button
-              variant="ghost"
-              size="sm"
-              className="gap-1.5"
-              disabled={pending}
-              onClick={onUnpin}
-            >
-              <PinOff className="h-4 w-4" />
-              Unpin
-            </Button>
-          </>
-        )}
-      </div>
+      </SectionCardSubheading>
+      <SectionCardAction
+        to={resolveRoute(dashboardsRoutes.routes.view, { dashboardId: dashboard.id })}
+        icon={<ExternalLink aria-hidden />}
+        aria-label={`Open ${dashboard.title}`}
+      >
+        Open
+      </SectionCardAction>
+      {editable && (
+        <>
+          <SectionCardIconButton
+            label={`Move ${dashboard.title} up`}
+            icon={<ArrowUp />}
+            disabled={pending || index === 0}
+            onClick={() => onMove(-1)}
+          />
+          <SectionCardIconButton
+            label={`Move ${dashboard.title} down`}
+            icon={<ArrowDown />}
+            disabled={pending || index === count - 1}
+            onClick={() => onMove(1)}
+          />
+          <SectionCardIconButton
+            label={`Unpin ${dashboard.title}`}
+            icon={<PinOff />}
+            disabled={pending}
+            onClick={onUnpin}
+          />
+        </>
+      )}
     </div>
     <PinnedDashboardBody id={dashboard.id} />
   </article>
@@ -153,31 +150,23 @@ export const PinnedDashboardsSection: React.FC<HomeSectionContext> = ({
 
   if (!home.signedIn) return null;
   if (home.loading) {
-    return (
-      <section className="max-w-5xl space-y-3">
-        <Skeleton className="h-7 w-48" />
-        {/* The height of the most common answer (the quiet "pin a dashboard"
-            invitation, 122px in all), so it resolving moves nothing. */}
-        <Skeleton className="h-[82px] w-full" />
-      </section>
-    );
+    // The frame of the most common answer (the quiet "pin a dashboard"
+    // invitation: a header and one message row), so it resolving moves nothing.
+    return <SectionCardSkeleton title="Your dashboards" rows={1} />;
   }
 
   if (home.error) {
     return (
-      <section className="max-w-5xl space-y-3" aria-labelledby="home-pinned-dashboards">
-        <h2
-          id="home-pinned-dashboards"
-          className="text-lg font-semibold tracking-tight text-foreground"
+      <SectionCard title="Your dashboards">
+        <SectionCardMessage
+          tone="error"
+          action={
+            <SectionCardAction onClick={() => void home.refetch()}>Retry</SectionCardAction>
+          }
         >
-          Your dashboards
-        </h2>
-        <QueryErrorState
-          error={home.error}
-          onRetry={() => void home.refetch()}
-          resource="your dashboards"
-        />
-      </section>
+          Could not load your dashboards
+        </SectionCardMessage>
+      </SectionCard>
     );
   }
 
@@ -216,117 +205,101 @@ export const PinnedDashboardsSection: React.FC<HomeSectionContext> = ({
     toastSuccess(toast, "Your Home shows the default dashboards again");
   };
 
-  return (
-    <section className="max-w-5xl space-y-4" aria-labelledby="home-pinned-dashboards">
-      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-        <div className="min-w-0">
-          <h2
-            id="home-pinned-dashboards"
-            className="text-lg font-semibold tracking-tight text-foreground"
+  const showAdd = editable && canBrowse && canAddPins({ ids });
+  const showReset = editable && source === "user" && home.globalIds.length > 0;
+  const showGlobal = editable && home.canSetGlobal && !noneExist;
+  const showAddAnother = showAdd && dashboards.length > 0;
+  const footer =
+    showAddAnother || showReset ? (
+      <>
+        {showReset && (
+          <SectionCardAction
+            disabled={home.pending}
+            onClick={() => void reset().catch(() => {})}
           >
-            Your dashboards
-          </h2>
-          {source === "global" && dashboards.length > 0 && (
-            <p className="text-sm text-muted-foreground">Pinned for everyone by your admins</p>
-          )}
-        </div>
-        {editable && (
-          <div className="flex flex-wrap items-center gap-2">
-            {source === "user" && home.globalIds.length > 0 && (
-              <Button
-                variant="ghost"
-                size="sm"
-                className="gap-1.5"
-                disabled={home.pending}
-                onClick={() => void reset().catch(() => {})}
-              >
-                <RotateCcw className="h-4 w-4" />
-                Reset to the default
-              </Button>
-            )}
-            {home.canSetGlobal && !noneExist && (
-              <Button
-                variant="secondary"
-                size="sm"
-                className="gap-1.5"
-                onClick={() => setGlobalOpen(true)}
-              >
-                <Users className="h-4 w-4" />
-                Pin for everyone…
-              </Button>
-            )}
-          </div>
+            Reset to the default
+          </SectionCardAction>
         )}
-      </div>
+        {showAddAnother && (
+          <SectionCardAction onClick={() => setPickerOpen(true)}>
+            Add another dashboard
+          </SectionCardAction>
+        )}
+      </>
+    ) : undefined;
 
+  return (
+    <SectionCard
+      title="Your dashboards"
+      variant={dashboards.length > 0 ? "group" : "card"}
+      meta={
+        source === "global" && dashboards.length > 0
+          ? "Pinned for everyone by your admins"
+          : undefined
+      }
+      action={
+        showGlobal && (
+          <SectionCardAction onClick={() => setGlobalOpen(true)}>
+            Pin for everyone…
+          </SectionCardAction>
+        )
+      }
+      footer={footer}
+    >
       {dashboards.length === 0 ? (
-        <div className="flex flex-col items-start gap-3 rounded-lg border border-dashed border-border bg-card p-5">
-          {available.state === "error" ? (
-            <p className="text-sm text-muted-foreground">
-              Dashboards could not be loaded.{" "}
-              <button
-                type="button"
-                className="text-link underline-offset-2 hover:underline"
-                onClick={() => void available.refetch()}
-              >
+        available.state === "error" ? (
+          <SectionCardMessage
+            tone="error"
+            action={
+              <SectionCardAction onClick={() => void available.refetch()}>
                 Retry
-              </button>
-            </p>
-          ) : noneExist ? (
-            <div>
-              <p className="font-medium text-foreground">No dashboards yet</p>
-              <p className="text-sm text-muted-foreground">
-                Build one under{" "}
-                <Link
-                  to={resolveRoute(dashboardsRoutes.routes.list)}
-                  className="text-link underline-offset-2 hover:underline"
-                >
-                  Dashboards
-                </Link>
-                , then pin it here.
-              </p>
-            </div>
-          ) : (
-            <div>
-              <p className="font-medium text-foreground">Add a dashboard to your home</p>
-              <p className="text-sm text-muted-foreground">
-                Pin any dashboard here, below what needs attention. Only you see this.
-              </p>
-            </div>
-          )}
-          {canBrowse && !noneExist && (
-            <Button size="sm" className="gap-1.5" onClick={() => setPickerOpen(true)}>
-              <Plus className="h-4 w-4" />
-              Add dashboard
-            </Button>
-          )}
-        </div>
+              </SectionCardAction>
+            }
+          >
+            Dashboards could not be loaded.
+          </SectionCardMessage>
+        ) : noneExist ? (
+          <SectionCardMessage
+            action={
+              <SectionCardAction to={resolveRoute(dashboardsRoutes.routes.list)}>
+                Dashboards
+              </SectionCardAction>
+            }
+          >
+            <span className="font-medium text-foreground">No dashboards yet</span>
+            {" · "}
+            Build one, then pin it here.
+          </SectionCardMessage>
+        ) : (
+          <SectionCardMessage
+            action={
+              canBrowse ? (
+                <SectionCardAction onClick={() => setPickerOpen(true)}>
+                  Add dashboard
+                </SectionCardAction>
+              ) : undefined
+            }
+          >
+            <span className="font-medium text-foreground">
+              Add a dashboard to your home
+            </span>
+            {" · "}
+            Pin any dashboard here, below what needs attention. Only you see this.
+          </SectionCardMessage>
+        )
       ) : (
-        <div className="space-y-8">
-          {dashboards.map((dashboard, index) => (
-            <PinnedDashboard
-              key={dashboard.id}
-              dashboard={dashboard}
-              index={index}
-              count={dashboards.length}
-              editable={editable}
-              pending={home.pending}
-              onMove={(delta) => void move(dashboard.id, delta).catch(() => {})}
-              onUnpin={() => void unpin(dashboard).catch(() => {})}
-            />
-          ))}
-          {editable && canBrowse && canAddPins({ ids }) && (
-            <Button
-              variant="secondary"
-              size="sm"
-              className="gap-1.5"
-              onClick={() => setPickerOpen(true)}
-            >
-              <Plus className="h-4 w-4" />
-              Add another dashboard
-            </Button>
-          )}
-        </div>
+        dashboards.map((dashboard, index) => (
+          <PinnedDashboard
+            key={dashboard.id}
+            dashboard={dashboard}
+            index={index}
+            count={dashboards.length}
+            editable={editable}
+            pending={home.pending}
+            onMove={(delta) => void move(dashboard.id, delta).catch(() => {})}
+            onUnpin={() => void unpin(dashboard).catch(() => {})}
+          />
+        ))
       )}
 
       <PinDashboardsDialog
@@ -354,6 +327,6 @@ export const PinnedDashboardsSection: React.FC<HomeSectionContext> = ({
           }}
         />
       )}
-    </section>
+    </SectionCard>
   );
 };

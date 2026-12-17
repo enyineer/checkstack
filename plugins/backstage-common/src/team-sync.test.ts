@@ -2,6 +2,7 @@ import { describe, expect, it } from "bun:test";
 
 import {
   buildTeamGroups,
+  groupMemberRefs,
   normalizeMemberRef,
   planTeamSync,
   type BackstageTeamGroup,
@@ -161,6 +162,34 @@ describe("buildTeamGroups (catalog to groups)", () => {
       memberUserIds: ["u-bob", "u-jane"],
       unresolvedMembers: ["user:default/ghost"],
     });
+  });
+
+  it("reads members a catalog derives from User.spec.memberOf (hasMember relations)", () => {
+    const entity = {
+      kind: "Group",
+      metadata: { name: "payments", namespace: "default" },
+      // A group whose users declare `memberOf` carries no `spec.members`.
+      spec: {},
+      relations: [
+        { type: "hasMember", targetRef: "user:default/jane" },
+        { type: "ownerOf", targetRef: "component:default/payments-api" },
+        { type: "hasMember", targetRef: "user:default/bob" },
+      ],
+    };
+    expect(groupMemberRefs({ entity })).toEqual(["user:default/jane", "user:default/bob"]);
+    const groups = buildTeamGroups({ resolveUserId: resolve, entities: [entity] });
+    expect(groups[0]).toMatchObject({ memberUserIds: ["u-bob", "u-jane"], unresolvedMembers: [] });
+  });
+
+  it("merges spec.members with hasMember relations without duplicates", () => {
+    const entity = {
+      kind: "Group",
+      metadata: { name: "payments", namespace: "default" },
+      spec: { members: ["jane"] },
+      relations: [{ type: "hasMember", targetRef: "user:default/jane" }, { type: "hasMember", targetRef: "user:default/bob" }],
+    };
+    expect(groupMemberRefs({ entity })).toEqual(["jane", "user:default/jane", "user:default/bob"]);
+    expect(buildTeamGroups({ resolveUserId: resolve, entities: [entity] })[0]?.memberUserIds).toEqual(["u-bob", "u-jane"]);
   });
 
   it("falls back to the group name when it has no title", () => {

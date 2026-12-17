@@ -9,6 +9,7 @@ export * from "./components/AccessDenied";
 export * from "./components/NotFound";
 export * from "./components/SectionHeader";
 export * from "./components/CollapsedSectionRow";
+export * from "./components/SectionCard";
 export * from "./components/EmptyState";
 export * from "./components/LoadingSpinner";
 export * from "./components/Spinner";

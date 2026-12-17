@@ -11,6 +11,11 @@ import {
   DynamicIcon,
   EmptyState,
   LoadingSpinner,
+  SectionCardAction,
+  SectionCardList,
+  SectionCardMessage,
+  SectionCardRow,
+  SectionCardSkeletonRows,
   StatusPill,
   formatRelativeTime,
 } from "@checkstack/ui";
@@ -46,6 +51,12 @@ export interface ProblemsListProps {
    * muted line where the page around it already says all is well (Home).
    */
   emptyVariant?: "state" | "line";
+  /**
+   * Render as the body of a surrounding `SectionCard` (Home): rows of the
+   * shared row pattern, one-line empty/error messages and skeleton rows, no
+   * frame of its own.
+   */
+  embedded?: boolean;
 }
 
 /**
@@ -66,6 +77,7 @@ export function ProblemsList({
   emptyTitle = "No problems",
   emptyDescription = "Nothing is failing here right now.",
   emptyVariant = "state",
+  embedded = false,
 }: ProblemsListProps) {
   const client = usePluginClient(ProblemsApi);
   const read = client.listProblems.useGatedQuery({
@@ -79,9 +91,29 @@ export function ProblemsList({
 
   // A caller who may not read problems (a guest) gets no list at all.
   if (read.state === "denied" || read.state === "idle") return null;
-  if (read.state === "loading") return <LoadingSpinner />;
+  if (read.state === "loading") {
+    return embedded ? (
+      <SectionCardSkeletonRows rows={2} label="Loading problems" />
+    ) : (
+      <LoadingSpinner />
+    );
+  }
   // A failed read is not "nothing is wrong": never render the empty state for it.
   if (read.state === "error") {
+    if (embedded) {
+      return (
+        <SectionCardMessage
+          tone="error"
+          action={
+            <SectionCardAction onClick={() => void read.refetch()}>
+              Retry
+            </SectionCardAction>
+          }
+        >
+          Problems could not be loaded.
+        </SectionCardMessage>
+      );
+    }
     return (
       <p className="text-sm text-muted-foreground" role="status">
         Problems could not be loaded.
@@ -92,10 +124,46 @@ export function ProblemsList({
   const problems = data.problems;
   if (problems.length === 0) {
     const title = scopedEmptyTitle({ title: emptyTitle, scope: read.scope });
+    if (embedded) return <SectionCardMessage>{title}.</SectionCardMessage>;
     if (emptyVariant === "line") {
       return <p className="text-sm text-muted-foreground">{title}.</p>;
     }
     return <EmptyState title={title} description={emptyDescription} />;
+  }
+  if (embedded) {
+    return (
+      <>
+        <SectionCardList data-testid="problems-list">
+          {problems.map((problem) => (
+            <SectionCardRow
+              key={problem.id}
+              to={problem.href}
+              leading={
+                <DynamicIcon
+                  name={problem.icon}
+                  className="size-4 shrink-0 text-muted-foreground"
+                />
+              }
+              title={problem.title}
+              secondary={`${problem.kindLabel} · ${problemSeverityLabel({ severity: problem.severity })}`}
+              trailing={
+                <StatusPill
+                  status={problemStateStatus({ state: problem.state })}
+                  size="sm"
+                >
+                  {problemStateLabel({ state: problem.state })}
+                </StatusPill>
+              }
+            />
+          ))}
+        </SectionCardList>
+        {data.total > problems.length && (
+          <SectionCardMessage>
+            Showing {problems.length} of {data.total}.
+          </SectionCardMessage>
+        )}
+      </>
+    );
   }
   return (
     <Card className="divide-y divide-border bg-card p-0" data-testid="problems-list">

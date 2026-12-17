@@ -206,7 +206,7 @@ export const DynamicOptionsField: React.FC<DynamicOptionsFieldProps> = ({
               <DialogTitle>Choose {label}</DialogTitle>
               {cleanDesc && <DialogDescription>{cleanDesc}</DialogDescription>}
             </DialogHeader>
-            <div className="max-h-[60vh] space-y-2 overflow-y-auto">
+            <div className="max-h-[60dvh] space-y-2 overflow-y-auto">
               {!isRequired && (
                 <button
                   type="button"

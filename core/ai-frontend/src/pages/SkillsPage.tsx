@@ -421,7 +421,7 @@ const SkillsContent: React.FC = () => {
                 </div>
                 <DialogDescription>{viewing.description}</DialogDescription>
               </DialogHeader>
-              <div className="max-h-[60vh] space-y-4 overflow-y-auto text-sm">
+              <div className="max-h-[60dvh] space-y-4 overflow-y-auto text-sm">
                 <div className="space-y-1">
                   <Label>Targets</Label>
                   <div className="flex gap-1">

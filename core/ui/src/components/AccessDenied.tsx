@@ -32,7 +32,7 @@ export const AccessDenied: React.FC<{
   return (
     <div
       className={cn(
-        "flex items-center justify-center min-h-[50vh] p-4",
+        "flex items-center justify-center min-h-[50dvh] p-4",
         className
       )}
     >

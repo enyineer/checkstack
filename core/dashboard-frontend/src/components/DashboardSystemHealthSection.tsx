@@ -9,21 +9,16 @@ import {
   type SystemSignalTone,
 } from "@checkstack/catalog-common";
 import {
-  SectionHeader,
-  EmptyState,
-  ErrorState,
-  Button,
-  Skeleton,
+  SectionCard,
+  SectionCardAction,
+  SectionCardList,
+  SectionCardMessage,
+  SectionCardSkeleton,
   usePerformance,
 } from "@checkstack/ui";
-import {
-  LayoutGrid,
-  Server,
-  Activity,
-  ShieldCheck,
-} from "lucide-react";
+import { Activity } from "lucide-react";
 import { FleetHealthHeader } from "./FleetHealthHeader";
-import { ProblemSystemCard } from "./ProblemSystemCard";
+import { ProblemSystemRows } from "./ProblemSystemCard";
 import { DashboardAllClear } from "./DashboardAllClear";
 import {
   countByTone,
@@ -106,129 +101,112 @@ export const DashboardSystemHealthSection: React.FC = () => {
   // no section at all rather than a "System health" header over nothing.
   if (issuesQuery.state === "denied") return null;
 
-  const renderOverview = () => {
-    if (issuesQuery.state === "loading" || issuesQuery.state === "idle") {
-      return (
-        <div className="space-y-[var(--d-gap)]">
-          <Skeleton variant="chart" />
-          <div className="grid gap-[var(--d-gap)] @2xl:grid-cols-2">
-            {Array.from({ length: 4 }).map((_, i) => (
-              <Skeleton key={i} variant="card" />
-            ))}
-          </div>
-        </div>
-      );
-    }
+  const title = "System health";
+  const frameProps = { title, icon: <Activity />, className: "@container" } as const;
 
-    if (issuesQuery.state === "error") {
-      return (
-        <ErrorState
-          title="Couldn't load system health"
-          description="The system health overview is temporarily unavailable. Retry in a moment."
-          onRetry={() => void issuesQuery.refetch()}
-        />
-      );
-    }
+  if (issuesQuery.state === "loading" || issuesQuery.state === "idle") {
+    return (
+      <SectionCardSkeleton title={title} icon={<Activity />} rows={3} className="@container" />
+    );
+  }
 
-    const issues = issuesQuery.data;
-    const complete = isCompleteCoverage({ data: issues });
-    const note = coverageNote({ data: issues });
+  if (issuesQuery.state === "error") {
+    return (
+      <SectionCard {...frameProps}>
+        <SectionCardMessage
+          tone="error"
+          action={
+            <SectionCardAction onClick={() => void issuesQuery.refetch()}>
+              Retry
+            </SectionCardAction>
+          }
+        >
+          Couldn&apos;t load system health
+        </SectionCardMessage>
+      </SectionCard>
+    );
+  }
 
-    // "Nothing here yet" only when the server KNOWS the caller's fleet is
-    // empty, every source answered and the caller sees every system.
-    if (knownSystemsCount === 0 && complete && issuesQuery.scope === "all") {
-      return (
-        <EmptyState
-          icon={<Server className="w-12 h-12" />}
-          title="Nothing to show on the dashboard yet"
-          description="Add the systems you want to monitor and attach health checks. Anything that needs attention will surface here automatically."
-          steps={[
-            "Open the Catalog and add the systems you want to monitor.",
-            "Group related systems together (e.g. one group per team).",
-            "Attach health checks so the dashboard surfaces problems the moment they appear.",
-          ]}
-          actions={
+  const issues = issuesQuery.data;
+  const complete = isCompleteCoverage({ data: issues });
+  const note = coverageNote({ data: issues });
+
+  // "Nothing here yet" only when the server KNOWS the caller's fleet is
+  // empty, every source answered and the caller sees every system.
+  if (knownSystemsCount === 0 && complete && issuesQuery.scope === "all") {
+    return (
+      <SectionCard {...frameProps}>
+        <SectionCardMessage
+          action={
             showCreate ? (
-              <Button
+              <SectionCardAction
                 onClick={() => navigate(catalogManageHref({ intent: "create" }))}
               >
-                <LayoutGrid className="w-4 h-4 mr-2" />
                 Add your first system
-              </Button>
+              </SectionCardAction>
             ) : undefined
           }
-        />
-      );
-    }
-
-    // A filtered result with nothing in it: nothing the caller can see, never
-    // a claim about the whole fleet.
-    if (knownSystemsCount === 0 && issuesQuery.scope === "visible") {
-      return (
-        <EmptyState
-          icon={<Server className="w-12 h-12" />}
-          title="No systems you can see"
-          description="Your teams have no systems with health data yet. Systems shared with your teams show up here."
-        />
-      );
-    }
-
-    return (
-      <div className="space-y-[var(--d-gap)]">
-        {problems.length > 0 && note && (
-          <p className="text-sm text-muted-foreground">{note}</p>
-        )}
-        <FleetHealthHeader
-          systemsCount={systemsCount}
-          problemsCount={problems.length}
-          counts={counts}
-          healthyCount={healthyCount}
-          activeTone={activeTone}
-          onToneSelect={setActiveTone}
-          isLowPower={isLowPower}
-        />
-        {problems.length === 0 ? (
-          <DashboardAllClear
-            systemsCount={knownSystemsCount}
-            complete={complete}
-            scope={issuesQuery.scope}
-            coverageNote={note}
-            isLowPower={isLowPower}
-          />
-        ) : activeTone && visibleProblems.length === 0 ? (
-          <EmptyState
-            icon={<ShieldCheck className="h-12 w-12 text-status-ok" />}
-            title={filterEmptyTitle(activeTone)}
-            description="Nothing matches this filter right now. Clear it to see everything that needs attention."
-            actions={
-              <Button variant="secondary" onClick={() => setActiveTone(null)}>
-                Show all
-              </Button>
-            }
-          />
-        ) : (
-          <div className="grid gap-[var(--d-gap)] @2xl:grid-cols-2">
-            {visibleProblems.map((problem) => (
-              <ProblemSystemCard
-                key={problem.systemId}
-                problem={problem}
-                grantedRules={accessRules}
-                isLowPower={isLowPower}
-              />
-            ))}
-          </div>
-        )}
-      </div>
+        >
+          Nothing to show on the dashboard yet. Add the systems you want to monitor
+          and attach health checks; anything that needs attention surfaces here.
+        </SectionCardMessage>
+      </SectionCard>
     );
-  };
+  }
+
+  // A filtered result with nothing in it: nothing the caller can see, never
+  // a claim about the whole fleet.
+  if (knownSystemsCount === 0 && issuesQuery.scope === "visible") {
+    return (
+      <SectionCard {...frameProps}>
+        <SectionCardMessage>
+          No systems you can see. Your teams have no systems with health data yet;
+          systems shared with your teams show up here.
+        </SectionCardMessage>
+      </SectionCard>
+    );
+  }
 
   return (
-    <section className="@container">
-      <SectionHeader
-        title="System health"
-        icon={<Activity className="h-5 w-5" />}
+    <SectionCard {...frameProps}>
+      {problems.length > 0 && note && <SectionCardMessage>{note}</SectionCardMessage>}
+      <FleetHealthHeader
+        systemsCount={systemsCount}
+        problemsCount={problems.length}
+        counts={counts}
+        healthyCount={healthyCount}
+        activeTone={activeTone}
+        onToneSelect={setActiveTone}
+        isLowPower={isLowPower}
       />
-      {renderOverview()}
-    </section>
+      {problems.length === 0 ? (
+        <DashboardAllClear
+          systemsCount={knownSystemsCount}
+          complete={complete}
+          scope={issuesQuery.scope}
+          coverageNote={note}
+        />
+      ) : activeTone && visibleProblems.length === 0 ? (
+        <SectionCardMessage
+          action={
+            <SectionCardAction onClick={() => setActiveTone(null)}>
+              Show all
+            </SectionCardAction>
+          }
+        >
+          {filterEmptyTitle(activeTone)}. Nothing matches this filter right now.
+        </SectionCardMessage>
+      ) : (
+        <SectionCardList>
+          {visibleProblems.map((problem) => (
+            <ProblemSystemRows
+              key={problem.systemId}
+              problem={problem}
+              grantedRules={accessRules}
+            />
+          ))}
+        </SectionCardList>
+      )}
+    </SectionCard>
   );
 };

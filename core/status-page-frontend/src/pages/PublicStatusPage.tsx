@@ -401,7 +401,7 @@ export const PublicStatusPageView: React.FC<{
 
   if (read.state === "loading") {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-background">
+      <div className="flex min-h-dvh items-center justify-center bg-background">
         <LoadingSpinner />
       </div>
     );
@@ -410,7 +410,7 @@ export const PublicStatusPageView: React.FC<{
   // A page that could not be loaded is never "not found" (nor an all-clear).
   if (read.state === "error") {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-background px-4">
+      <div className="flex min-h-dvh items-center justify-center bg-background px-4">
         <QueryErrorState
           error={read.error}
           onRetry={() => void read.refetch()}
@@ -422,7 +422,7 @@ export const PublicStatusPageView: React.FC<{
 
   if (!data) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-background px-4">
+      <div className="flex min-h-dvh items-center justify-center bg-background px-4">
         <EmptyState
           icon={<FileQuestion className="h-12 w-12" />}
           title="Status page not found"
@@ -439,7 +439,7 @@ export const PublicStatusPageView: React.FC<{
   });
 
   return (
-    <div style={style} className="min-h-screen bg-background text-foreground">
+    <div style={style} className="min-h-dvh bg-background text-foreground">
       {/* Brand accent + a soft wash behind the header for depth. */}
       <div className="relative">
         <div className="relative mx-auto w-full max-w-3xl px-4 pb-16 pt-14 sm:px-6">

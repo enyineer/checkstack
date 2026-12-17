@@ -142,6 +142,8 @@ Environment overrides:
 | `CHECKSTACK_EMBED_ADMIN_EMAIL` | `alex@acme.dev` | Checkstack admin signed in over the API for the one-click consent. |
 | `CHECKSTACK_EMBED_ADMIN_PASSWORD` | `Checkstack-Demo-2026` | Its password (never logged). |
 | `CHECKSTACK_EMBED_COMPONENT` | `checkout-api` | The annotated component under test. |
+| `CHECKSTACK_EMBED_LINK_MANAGEMENT` | unset | `1` when the smoke app sets `checkstack.allowLinkManagement: true`: the link review is then expected to OFFER Link / Reject / Restore, and a third test drives all three. |
+| `CHECKSTACK_EMBED_SUGGESTED_SYSTEM` | `Checkout API` | A Checkstack system named like the component, so Checkstack suggests linking it (needed by the link management test). |
 | `SHOTS_DIR` | unset | Where the screenshots are written (unset = none). |
 
 Unlike the sign-in spec, this one does **not** boot Checkstack: it expects a

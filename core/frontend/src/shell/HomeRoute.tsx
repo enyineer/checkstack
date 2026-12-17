@@ -17,12 +17,13 @@ import {
   type HomeSectionMetadata,
 } from "@checkstack/frontend-api";
 import {
-  Button,
   Checkbox,
   PageLayout,
   Popover,
   PopoverContent,
   PopoverTrigger,
+  SectionCardAction,
+  SectionFooterRow,
   Skeleton,
 } from "@checkstack/ui";
 import {
@@ -37,6 +38,12 @@ import {
 
 /** How long the lower band waits for the top band's data before showing anyway. */
 export const TOP_SETTLE_TIMEOUT_MS = 3000;
+
+/**
+ * The ONE vertical rhythm between Home's sections (top band, lower band and
+ * the footer row), so no section is followed by a larger gap than another.
+ */
+export const HOME_SECTION_GAP = "space-y-4";
 
 /** Home's title when no section renders one (see `pageTitle`). */
 const HOME_TITLE = "Home";
@@ -102,12 +109,11 @@ const CustomizeHomeMenu: React.FC<{
 }> = ({ customizable, hiddenSections, onChange }) => (
   <Popover>
     <PopoverTrigger asChild>
-      <Button variant="ghost" size="sm" className="text-muted-foreground">
-        <SlidersHorizontal aria-hidden className="size-3.5" />
+      <SectionCardAction icon={<SlidersHorizontal aria-hidden />}>
         Customize home
-      </Button>
+      </SectionCardAction>
     </PopoverTrigger>
-    <PopoverContent align="start" className="w-64 bg-card p-3">
+    <PopoverContent align="end" className="w-64 bg-card p-3">
       <p className="mb-2 text-xs text-muted-foreground">
         Show or hide sections below your problems. Your problems always show.
       </p>
@@ -317,16 +323,16 @@ export function HomeRoute({
   const setHidden = layout.setHiddenSections;
   const lowerBand = topBandSettled &&
     (bands.lower.length > 0 || bands.customizable.length > 0) && (
-    <div className="max-w-5xl space-y-3" data-home-lower-band>
+    <div className={`max-w-5xl ${HOME_SECTION_GAP}`} data-home-lower-band>
       {renderBand(bands.lower)}
       {setHidden && bands.customizable.length > 0 && (
-        <div className="flex justify-end">
+        <SectionFooterRow>
           <CustomizeHomeMenu
             customizable={bands.customizable}
             hiddenSections={layout.hiddenSections}
             onChange={setHidden}
           />
-        </div>
+        </SectionFooterRow>
       )}
     </div>
   );
@@ -335,8 +341,11 @@ export function HomeRoute({
 
   if (homeHeaderOwner({ sections }) === "section") {
     return (
-      <div className="space-y-10">
-        {stack}
+      <div className={HOME_SECTION_GAP}>
+        {/* The header section's PageLayout ends in its own bottom padding
+            (py-3 / md:py-6); cancel it so the gap below the top band is the
+            same as between every other pair of sections. */}
+        <div className="-mb-3 md:-mb-6">{stack}</div>
         {lowerBand}
       </div>
     );
@@ -344,7 +353,7 @@ export function HomeRoute({
   return (
     <PageLayout title={HOME_TITLE} maxWidth="5xl">
       <ExtensionSlot slot={HomeTopSlot} />
-      <div className="space-y-10">
+      <div className={HOME_SECTION_GAP}>
         {stack}
         {lowerBand}
       </div>

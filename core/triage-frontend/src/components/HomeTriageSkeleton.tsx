@@ -1,25 +1,34 @@
 import React from "react";
 import { ExtensionSlot, HomeTopSlot } from "@checkstack/frontend-api";
-import { PageLayout, Skeleton } from "@checkstack/ui";
+import { PageLayout, SectionCard, Skeleton, cn } from "@checkstack/ui";
 
 /**
- * The verdict bar's frame (opaque: the page may draw a backdrop; on a phone it
- * sticks to the top as one scrolling line). Shared by the real bar and its
- * loading state so the two can never differ in size.
+ * The verdict bar's frame: a {@link SectionCard} (opaque, bordered like every
+ * Home section) whose title is for assistive technology only, since the bar
+ * itself says it. On a phone it sticks to the top as one scrolling line.
+ * Shared by the real bar and its loading state so the two can never differ in
+ * size.
  */
-export const VERDICT_FRAME_CLASSES =
-  "rounded-md border border-border bg-card px-3 py-2 max-md:sticky max-md:top-0 max-md:z-20";
+export const VerdictFrame: React.FC<{
+  children: React.ReactNode;
+  className?: string;
+}> = ({ children, className }) => (
+  <SectionCard
+    title="Health"
+    hideTitle
+    className={cn("max-md:sticky max-md:top-0 max-md:z-20", className)}
+  >
+    <div className="px-3 py-2">{children}</div>
+  </SectionCard>
+);
 
 /** The verdict bar while the read is pending: its frame, never zeros. */
 export const HomeVerdictBarSkeleton: React.FC = () => (
-  <div
-    className={VERDICT_FRAME_CLASSES}
-    role="status"
-    aria-label="Checking health"
-    aria-busy="true"
-  >
-    <Skeleton className="h-7 w-72 max-w-full" />
-  </div>
+  <VerdictFrame>
+    <div role="status" aria-label="Checking health" aria-busy="true">
+      <Skeleton className="h-7 w-72 max-w-full" />
+    </div>
+  </VerdictFrame>
 );
 
 /**
@@ -40,7 +49,7 @@ export const HomeScopeSkeleton: React.FC = () => (
 
 /** The queue's body while the first answer is pending (verdict + table frame). */
 export const HomeQueueBodySkeleton: React.FC = () => (
-  <div className="space-y-3.5">
+  <div className="space-y-4">
     <HomeVerdictBarSkeleton />
     <Skeleton className="h-24 w-full" />
   </div>

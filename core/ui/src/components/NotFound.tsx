@@ -95,7 +95,7 @@ export const NotFound: React.FC<{
   return (
     <div
       className={cn(
-        "flex flex-col items-center justify-center min-h-[60vh] p-8 select-none overflow-hidden",
+        "flex flex-col items-center justify-center min-h-[60dvh] p-8 select-none overflow-hidden",
         className,
       )}
     >

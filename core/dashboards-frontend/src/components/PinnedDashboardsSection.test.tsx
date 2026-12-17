@@ -122,7 +122,7 @@ describe("PinnedDashboardsSection", () => {
     expect(
       (await view.findByRole("button", { name: /^Expand Your dashboards/ })).textContent,
     ).toContain("2 pinned");
-    expect(view.queryByText("Unpin")).toBeNull();
+    expect(view.queryByRole("button", { name: /^Unpin/ })).toBeNull();
   });
 
   it("says nothing while Home is red when nothing is pinned", async () => {
@@ -186,8 +186,7 @@ describe("PinnedDashboardsSection", () => {
     expect(view.getByRole("button", { name: "Move API up" }).hasAttribute("disabled")).toBe(true);
     fireEvent.click(view.getByRole("button", { name: "Move Edge up" }));
     await waitFor(() => expect(pinCalls(view.calls)).toHaveLength(1));
-    const [unpinTarget] = view.getAllByRole("button", { name: "Unpin" });
-    fireEvent.click(unpinTarget!);
+    fireEvent.click(view.getByRole("button", { name: "Unpin API" }));
     await waitFor(() =>
       expect(pinCalls(view.calls)).toEqual([
         ["setMyHomePins", { dashboardIds: ["a", "c", "b"] }],
@@ -205,7 +204,7 @@ describe("PinnedDashboardsSection", () => {
     // Nothing of their own to reset yet, and no rule to edit the default.
     expect(view.queryByRole("button", { name: "Reset to the default" })).toBeNull();
     expect(view.queryByRole("button", { name: /Pin for everyone/ })).toBeNull();
-    fireEvent.click(view.getAllByRole("button", { name: "Unpin" })[1]!);
+    fireEvent.click(view.getByRole("button", { name: "Unpin Database" }));
     await waitFor(() =>
       expect(pinCalls(view.calls)).toEqual([["setMyHomePins", { dashboardIds: ["a"] }]]),
     );

@@ -366,7 +366,7 @@ export function ExploreTab({
               estimateSize={({ item }) =>
                 expandedId === item.id ? 240 : 34
               }
-              className="h-[60vh]"
+              className="h-[60dvh]"
               renderItem={({ item }) => (
                 <LogEventRow
                   event={item}

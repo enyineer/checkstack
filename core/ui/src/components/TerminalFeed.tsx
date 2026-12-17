@@ -14,9 +14,15 @@ export interface TerminalEntry {
 interface TerminalFeedProps {
   entries: TerminalEntry[];
   maxEntries?: number;
-  /** Maximum height for the terminal content area (e.g., "300px", "50vh") */
+  /** Maximum height for the terminal content area (e.g., "300px", "50dvh") */
   maxHeight?: string;
   title?: string;
+  /**
+   * `window` (default): a bordered well with a `$ title` bar. `bare`: only the
+   * monospace log on the inset background, for use as the body of a
+   * `SectionCard` (the frame brings the border and the header).
+   */
+  variant?: "window" | "bare";
   className?: string;
 }
 
@@ -56,8 +62,10 @@ export const TerminalFeed: React.FC<TerminalFeedProps> = ({
   maxEntries = 8,
   maxHeight,
   title = "terminal",
+  variant = "window",
   className,
 }) => {
+  const bare = variant === "bare";
   const { isLowPower } = usePerformance();
   const contentRef = useRef<HTMLDivElement>(null);
   const [isHovering, setIsHovering] = useState(false);
@@ -77,18 +85,21 @@ export const TerminalFeed: React.FC<TerminalFeedProps> = ({
       className={cn(
         // Porcelain: a flat inset well that follows the light/dark theme, no
         // faux-window chrome or drop shadow.
-        "rounded-lg overflow-hidden border border-border @container",
+        "overflow-hidden @container",
+        !bare && "rounded-lg border border-border",
         "bg-surface-inset text-foreground",
         className
       )}
     >
       {/* Terminal header */}
-      <div className="flex items-center gap-2 px-4 py-2 bg-surface border-b border-border">
-        {/* Title */}
-        <span className="min-w-0 truncate text-xs text-muted-foreground font-mono" title={title}>
-          $ {title}
-        </span>
-      </div>
+      {!bare && (
+        <div className="flex items-center gap-2 px-4 py-2 bg-surface border-b border-border">
+          {/* Title */}
+          <span className="min-w-0 truncate text-xs text-muted-foreground font-mono" title={title}>
+            $ {title}
+          </span>
+        </div>
+      )}
 
       {/* Terminal content */}
       <div

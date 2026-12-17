@@ -13,16 +13,13 @@ import {
   type TriageTone,
 } from "@checkstack/triage-common";
 import {
-  Button,
+  SectionCardAction,
   StatusGlyph,
   cn,
   statusKindStyles,
   usePerformance,
 } from "@checkstack/ui";
-import {
-  HomeVerdictBarSkeleton,
-  VERDICT_FRAME_CLASSES,
-} from "./HomeTriageSkeleton";
+import { HomeVerdictBarSkeleton, VerdictFrame } from "./HomeTriageSkeleton";
 import { summaryCounts } from "../logic/home-table.logic";
 import {
   VERDICT_WORDS,
@@ -58,8 +55,6 @@ export type HomeVerdictBarProps =
       onRetry: () => void;
     };
 
-const FRAME_CLASSES = VERDICT_FRAME_CLASSES;
-
 /**
  * Home's verdict (A): "1 Down · 1 Degraded · 0 Watch · 11 Up", the
  * acknowledged count, warning chips other plugins contribute (queue lag), and
@@ -71,20 +66,17 @@ export const HomeVerdictBar: React.FC<HomeVerdictBarProps> = (props) => {
   if (props.state === "loading") return <HomeVerdictBarSkeleton />;
   if (props.state === "error") {
     return (
-      <div
-        className={cn(FRAME_CLASSES, "flex flex-wrap items-center gap-2 text-sm")}
-        role="alert"
-      >
-        <AlertTriangle aria-hidden className="size-4 shrink-0 text-warning" />
-        <span className="font-medium">Couldn&apos;t check</span>
-        <span aria-hidden className="text-muted-foreground">
-          ·
-        </span>
-        <Button variant="link" size="sm" className="h-auto px-0" onClick={props.onRetry}>
-          Retry
-        </Button>
-        <ExtensionSlot slot={HomeVerdictWarningSlot} />
-      </div>
+      <VerdictFrame>
+        <div className="flex flex-wrap items-center gap-2 text-sm" role="alert">
+          <AlertTriangle aria-hidden className="size-4 shrink-0 text-warning" />
+          <span className="font-medium">Couldn&apos;t check</span>
+          <span aria-hidden className="text-muted-foreground">
+            ·
+          </span>
+          <SectionCardAction onClick={props.onRetry}>Retry</SectionCardAction>
+          <ExtensionSlot slot={HomeVerdictWarningSlot} />
+        </div>
+      </VerdictFrame>
     );
   }
 
@@ -100,7 +92,8 @@ export const HomeVerdictBar: React.FC<HomeVerdictBarProps> = (props) => {
         ? statusKindStyles.degraded.text
         : "text-muted-foreground";
   return (
-    <div className={cn(FRAME_CLASSES, "space-y-1")}>
+    <VerdictFrame>
+      <div className="space-y-1">
       <div
         role="group"
         aria-label="Health verdict"
@@ -188,14 +181,13 @@ export const HomeVerdictBar: React.FC<HomeVerdictBarProps> = (props) => {
           <span>{note.text}</span>
           <span aria-hidden>·</span>
           {note.action === "retry" ? (
-            <Button variant="link" size="sm" className="h-auto px-0" onClick={onRetry}>
-              Retry
-            </Button>
+            <SectionCardAction onClick={onRetry}>Retry</SectionCardAction>
           ) : (
             <span>ask an admin</span>
           )}
         </p>
       ))}
-    </div>
+      </div>
+    </VerdictFrame>
   );
 };

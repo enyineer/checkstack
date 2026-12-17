@@ -210,8 +210,41 @@ export const backstageGroupEntitySchema = z.object({
   spec: z
     .object({ members: z.array(z.string().min(1).max(512)).max(10_000).optional() })
     .optional(),
+  /**
+   * The catalog's computed relations. Backstage derives a Group's `hasMember`
+   * relations from each User's `spec.memberOf` AND from the group's own
+   * `spec.members`, so this is the one place every kind of membership shows up
+   * (a catalog whose users declare `memberOf` has no `spec.members` at all).
+   */
+  relations: z
+    .array(
+      z.object({
+        type: z.string().max(64),
+        targetRef: z.string().min(1).max(512),
+      }),
+    )
+    .max(100_000)
+    .optional(),
 });
 export type BackstageGroupEntity = z.infer<typeof backstageGroupEntitySchema>;
+
+/**
+ * Every member ref of a Group entity: the union of the group's own
+ * `spec.members` and the catalog's `hasMember` relations (users that declare
+ * `spec.memberOf`), in first-seen order and without duplicates.
+ */
+export function groupMemberRefs({
+  entity,
+}: {
+  entity: BackstageGroupEntity;
+}): string[] {
+  const refs = new Set<string>();
+  for (const member of entity.spec?.members ?? []) refs.add(member);
+  for (const relation of entity.relations ?? []) {
+    if (relation.type === "hasMember") refs.add(relation.targetRef);
+  }
+  return [...refs];
+}
 
 /** Canonicalize a group member ref: a bare name is `user:default/<name>`. */
 export function normalizeMemberRef({ ref }: { ref: string }): string {
@@ -243,7 +276,7 @@ export function buildTeamGroups({
     const groupRef = `group:${entity.metadata.namespace}/${entity.metadata.name}`;
     const memberUserIds: string[] = [];
     const unresolvedMembers: string[] = [];
-    for (const member of entity.spec?.members ?? []) {
+    for (const member of groupMemberRefs({ entity })) {
       const userRef = normalizeMemberRef({ ref: member });
       const userId = resolveUserId(userRef);
       if (userId === undefined) unresolvedMembers.push(userRef);

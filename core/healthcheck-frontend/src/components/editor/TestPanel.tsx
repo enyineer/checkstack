@@ -457,7 +457,7 @@ export function TestDrawer({
     <section
       aria-label="Test"
       style={{ height }}
-      className="fixed inset-x-0 bottom-0 z-30 flex flex-col border-t border-border bg-card px-4 pb-3"
+      className="fixed inset-x-0 bottom-0 z-30 flex flex-col border-t border-border bg-card px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))]"
     >
       <div
         role="separator"

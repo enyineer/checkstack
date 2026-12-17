@@ -3,6 +3,7 @@ import {
   normalizeMemberRef,
   planTeamSync,
   type BackstageGroupEntity,
+  groupMemberRefs,
   type CheckstackTeam,
   type TeamSyncOptions,
   type TeamSyncPlan,
@@ -107,7 +108,7 @@ export async function loadCheckstackTeams({
 function memberRefsOf(groups: readonly BackstageGroupEntity[]): string[] {
   const refs = new Set<string>();
   for (const group of groups) {
-    for (const member of group.spec?.members ?? []) refs.add(normalizeMemberRef({ ref: member }));
+    for (const member of groupMemberRefs({ entity: group })) refs.add(normalizeMemberRef({ ref: member }));
   }
   return [...refs];
 }

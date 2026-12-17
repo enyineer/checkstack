@@ -1079,7 +1079,7 @@ export function AssistantConversation({
               Pick one to apply its guidance; you can turn it off any time.
             </DialogDescription>
           </DialogHeader>
-          <div className="max-h-[60vh] space-y-2 overflow-y-auto">
+          <div className="max-h-[60dvh] space-y-2 overflow-y-auto">
             {activeSkill && (
               <Button
                 variant="secondary"

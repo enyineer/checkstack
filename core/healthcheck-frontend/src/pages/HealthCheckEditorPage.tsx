@@ -1536,7 +1536,7 @@ const HealthCheckEditorPageContent = () => {
           <DialogHeader>
             <DialogTitle>Also check</DialogTitle>
           </DialogHeader>
-          <div className="max-h-[65vh] overflow-y-auto">
+          <div className="max-h-[65dvh] overflow-y-auto">
             <CollectorPicker
               availableCollectors={availableCollectors}
               configuredCollectors={draft.collectors}

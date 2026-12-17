@@ -190,7 +190,7 @@ export const LoginPage = () => {
   // Loading state
   if (strategiesLoading) {
     return (
-      <div className="min-h-[80vh] flex items-center justify-center">
+      <div className="min-h-[80dvh] flex items-center justify-center">
         <AuthLandingCard>
           <CardContent className="pt-6">
             <div className="space-y-4">
@@ -228,7 +228,7 @@ export const LoginPage = () => {
   // The sign-in methods could not be read: never claim none are enabled.
   if (strategiesError) {
     return (
-      <div className="min-h-[80vh] flex items-center justify-center">
+      <div className="min-h-[80dvh] flex items-center justify-center">
         <AuthLandingCard>
           <CardHeader className="flex flex-col space-y-1 items-center">
             <div className="grid size-12 place-items-center rounded-lg bg-surface-inset">
@@ -255,7 +255,7 @@ export const LoginPage = () => {
   // No strategies enabled
   if (strategies.length === 0) {
     return (
-      <div className="min-h-[80vh] flex items-center justify-center">
+      <div className="min-h-[80dvh] flex items-center justify-center">
         <AuthLandingCard>
           <CardHeader className="flex flex-col space-y-1 items-center">
             <div className="grid size-12 place-items-center rounded-lg bg-surface-inset">
@@ -283,7 +283,7 @@ export const LoginPage = () => {
   }
 
   return (
-    <div className="min-h-[80vh] flex items-center justify-center">
+    <div className="min-h-[80dvh] flex items-center justify-center">
       <AuthLandingCard>
         <CardHeader className="flex flex-col space-y-1 items-center">
           <div className="grid size-12 place-items-center rounded-lg bg-surface-inset">

@@ -5,6 +5,22 @@
 @tailwind components;
 @tailwind utilities;
 
+/*
+ * Full-height surfaces use h-dvh / min-h-dvh (the dynamic viewport), never the
+ * screen-height utilities: on a phone 100vh is the viewport with the browser
+ * toolbars hidden, which pushes the bottom of the page under the toolbar.
+ * Browsers without dynamic-viewport units fall back to vh (the only allowed
+ * use, marked vh-fallback for scripts/viewport-units.test.ts).
+ */
+@supports not (height: 100dvh) {
+  .h-dvh {
+    height: 100vh; /* vh-fallback */
+  }
+  .min-h-dvh {
+    min-height: 100vh; /* vh-fallback */
+  }
+}
+
 /* Code blocks use the Porcelain mono face (Atkinson Hyperlegible Mono). */
 .editor pre,
 .editor code {

@@ -375,7 +375,7 @@ const PanelEditorBody: React.FC<
       <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[1fr_22rem]">
         {/* Left: live preview + queries */}
         <div className="flex min-h-0 flex-col gap-4 overflow-y-auto bg-surface-inset p-4">
-          <div className="h-[38vh] min-h-[220px] shrink-0">
+          <div className="h-[38dvh] min-h-[220px] shrink-0">
             <DashboardPanel
               panel={draft}
               systemId={systemId}

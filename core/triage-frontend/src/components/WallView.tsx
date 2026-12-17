@@ -172,7 +172,7 @@ export const WallMessage: React.FC<{ title: string; detail: string }> = ({
   title,
   detail,
 }) => (
-  <div className="flex min-h-[60vh] flex-col items-center justify-center gap-2 text-center">
+  <div className="flex min-h-[60dvh] flex-col items-center justify-center gap-2 text-center">
     <p className="text-2xl font-bold text-foreground">{title}</p>
     <p className="max-w-xl text-muted-foreground">{detail}</p>
   </div>

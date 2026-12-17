@@ -14,7 +14,9 @@
  *
  * The layout copies the real shell (Sidebar, TopBar and the page container in
  * `App.tsx`): a docked 224px or railed 88px sidebar with the brand row, a 56px
- * top bar, the page padding and `max-w-7xl`. The motion is the Checkstack mark
+ * top bar, the page padding and `max-w-7xl`. Like the shell it pads by the
+ * `env(safe-area-inset-*)` insets (0 on desktop), so the handoff does not shift
+ * on a notched or edge-to-edge phone. The motion is the Checkstack mark
  * drawing its check in a loop, over flat inset placeholder bars with a slow,
  * subtle pulse. Square shapes, no accent colour, no gradients (Porcelain).
  *
@@ -130,7 +132,7 @@ export function bootShellCss({ tokens }: { tokens: BootShellTokens }): string {
   const draw = `${BOOT_DRAW_DURATION_MS}ms`;
   const pulse = `${BOOT_PULSE_DURATION_MS}ms`;
   return `
-.boot-shell{${paletteVars({ p: tokens.light })}position:fixed;inset:0;z-index:9999;display:flex;overflow:hidden;background:var(--boot-ground);color:var(--boot-ink);font-family:"Atkinson Hyperlegible Next",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.boot-shell{${paletteVars({ p: tokens.light })}position:fixed;inset:0;z-index:9999;display:flex;overflow:hidden;box-sizing:border-box;padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);background:var(--boot-ground);color:var(--boot-ink);font-family:"Atkinson Hyperlegible Next",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 html.dark .boot-shell{${paletteVars({ p: tokens.dark })}}
 .boot-shell *{box-sizing:border-box}
 .boot-shell__sidebar{display:none;flex-direction:column;flex-shrink:0;width:224px;padding:14px 10px;background:var(--boot-surface);border-right:1px solid var(--boot-border)}

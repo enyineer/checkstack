@@ -1,5 +1,4 @@
 import React, { useMemo, useState } from "react";
-import { Link } from "react-router";
 import { ArrowDown, ArrowRight, ArrowUp } from "lucide-react";
 import {
   accessApiRef,
@@ -14,7 +13,16 @@ import { CatalogApi } from "@checkstack/catalog-common";
 import { MaintenanceApi, maintenanceRoutes } from "@checkstack/maintenance-common";
 import { ProblemsApi } from "@checkstack/problems-common";
 import { useHomeScopeSystemIds } from "@checkstack/triage-common";
-import { Button, CollapsedSectionRow, cn } from "@checkstack/ui";
+import {
+  CollapsedSectionRow,
+  SectionCard,
+  SectionCardAction,
+  SectionCardBlock,
+  SectionCardList,
+  SectionCardMessage,
+  SectionCardRow,
+  cn,
+} from "@checkstack/ui";
 import { SloApi, sloRoutes } from "@checkstack/slo-common";
 import {
   MAINTENANCE_LOOKAHEAD_DAYS,
@@ -49,13 +57,12 @@ const BURN: Record<BurnDirection, { Icon: typeof ArrowUp; label: string; classNa
 
 /** "Couldn't load X · Retry" on one line. */
 const LoadError: React.FC<{ what: string; onRetry: () => void }> = ({ what, onRetry }) => (
-  <div role="alert" className="flex items-center gap-2 text-sm text-muted-foreground">
-    <span>{`Couldn't load ${what}`}</span>
-    <span aria-hidden>·</span>
-    <Button variant="link" size="sm" onClick={onRetry}>
-      Retry
-    </Button>
-  </div>
+  <SectionCardMessage
+    tone="error"
+    action={<SectionCardAction onClick={onRetry}>Retry</SectionCardAction>}
+  >
+    {`Couldn't load ${what}`}
+  </SectionCardMessage>
 );
 
 /** One part is "shown" when it has content or an error to report. */
@@ -137,9 +144,9 @@ export const HomeReliabilitySection: React.FC<HomeSectionContext> = ({
   // The scope itself failed: nothing below can be trusted or asked.
   if (scope.state === "error") {
     return (
-      <div className="rounded-md border border-border bg-card px-3.5 py-2">
+      <SectionCard title={TITLE}>
         <LoadError what={TITLE} onRetry={() => void scope.refetch()} />
-      </div>
+      </SectionCard>
     );
   }
   // Denied, loading, or no systems in view: nothing to report on.
@@ -173,38 +180,26 @@ export const HomeReliabilitySection: React.FC<HomeSectionContext> = ({
   }
 
   return (
-    <section
-      aria-labelledby="home-reliability-title"
+    <SectionCard
+      title={TITLE}
       data-testid="home-reliability"
-      className="rounded-lg border border-border bg-card"
+      meta={`SLOs now, recurring problems over ${RECURRING_WINDOW_DAYS}d`}
     >
-      <header className="flex flex-wrap items-baseline justify-between gap-2 border-b border-border px-4 py-2.5">
-        <h2 id="home-reliability-title" className="text-sm font-semibold text-foreground">
-          {TITLE}
-        </h2>
-        <span className="text-xs text-muted-foreground">
-          {`SLOs now, recurring problems over ${RECURRING_WINDOW_DAYS}d`}
-        </span>
-      </header>
-      <div className="divide-y divide-border">
-        {slos.state === "error" && (
-          <div className="px-4 py-2.5">
-            <LoadError what="SLOs" onRetry={() => void slos.refetch()} />
-          </div>
-        )}
-        {sloView && sloView.total > 0 && (
-          <div className="px-4 py-2.5">
-            <h3 className="text-xs font-medium text-muted-foreground">SLOs by error budget left</h3>
-            <ul className="mt-1.5 space-y-1.5">
-              {sloView.rows.map((row) => {
-                const burn = row.direction ? BURN[row.direction] : undefined;
-                return (
-                  <li key={row.objectiveId}>
-                    <Link
-                      to={resolveRoute(sloRoutes.routes.detail, { sloId: row.objectiveId })}
-                      className="flex min-w-0 items-center gap-3 text-sm text-foreground no-underline hover:underline"
-                    >
-                      <span className="min-w-0 flex-1 truncate">{row.systemName}</span>
+      {slos.state === "error" && (
+        <LoadError what="SLOs" onRetry={() => void slos.refetch()} />
+      )}
+      {sloView && sloView.total > 0 && (
+        <SectionCardBlock heading="SLOs by error budget left">
+          <SectionCardList>
+            {sloView.rows.map((row) => {
+              const burn = row.direction ? BURN[row.direction] : undefined;
+              return (
+                <SectionCardRow
+                  key={row.objectiveId}
+                  to={resolveRoute(sloRoutes.routes.detail, { sloId: row.objectiveId })}
+                  title={row.systemName}
+                  trailing={
+                    <span className="flex items-center gap-2 sm:gap-3">
                       <span
                         role="img"
                         aria-label={
@@ -212,96 +207,86 @@ export const HomeReliabilitySection: React.FC<HomeSectionContext> = ({
                             ? "No data yet"
                             : `${Math.round(row.remainingPercent)}% of the error budget left`
                         }
-                        className="h-1.5 w-24 shrink-0 overflow-hidden rounded-sm bg-status-ok/15"
+                        className="h-1.5 w-14 shrink-0 overflow-hidden rounded-sm bg-status-ok/15 sm:w-24"
                       >
                         <span
                           className={cn("block h-full rounded-sm", BAR_CLASS[row.kind])}
                           style={{ width: `${row.remainingPercent ?? 0}%` }}
                         />
                       </span>
-                      <span className="w-10 shrink-0 text-right text-xs tabular-nums text-muted-foreground">
+                      <span className="w-9 text-right">
                         {row.remainingPercent === null ? "-" : `${Math.round(row.remainingPercent)}%`}
                       </span>
                       <span
-                        className={cn("flex w-14 shrink-0 items-center gap-0.5 text-xs tabular-nums", burn?.className)}
+                        className={cn("flex w-12 items-center gap-0.5", burn?.className)}
                         title={burn?.label}
                       >
                         {burn && <burn.Icon aria-label={burn.label} role="img" className="size-3.5" />}
                         {row.burnRateText}
                       </span>
-                    </Link>
-                  </li>
-                );
-              })}
-            </ul>
-            {sloView.more > 0 && (
-              <Link
-                to={resolveRoute(sloRoutes.routes.overview)}
-                className="mt-1.5 inline-block text-xs text-muted-foreground hover:text-foreground"
-              >
-                {sloView.more} more
-              </Link>
-            )}
-          </div>
-        )}
-        {showCreate && (
-          <div className="flex items-center gap-2 px-4 py-2.5 text-sm text-muted-foreground">
-            <span>No SLOs on your systems yet</span>
-            <span aria-hidden>·</span>
-            <Link
-              to={resolveRoute(sloRoutes.routes.create)}
-              className="text-link hover:underline"
+                    </span>
+                  }
+                />
+              );
+            })}
+          </SectionCardList>
+          {sloView.more > 0 && (
+            <SectionCardMessage
+              action={
+                <SectionCardAction to={resolveRoute(sloRoutes.routes.overview)}>
+                  View all
+                </SectionCardAction>
+              }
             >
+              {sloView.more} more
+            </SectionCardMessage>
+          )}
+        </SectionCardBlock>
+      )}
+      {showCreate && (
+        <SectionCardMessage
+          action={
+            <SectionCardAction to={resolveRoute(sloRoutes.routes.create)}>
               Create SLO
-            </Link>
-          </div>
-        )}
-        {recurring.state === "error" && (
-          <div className="px-4 py-2.5">
-            <LoadError what="recurring problems" onRetry={() => void recurring.refetch()} />
-          </div>
-        )}
-        {recurringItems.length > 0 && (
-          <div className="px-4 py-2.5">
-            <h3 className="text-xs font-medium text-muted-foreground">Recurring</h3>
-            <ul className="mt-1.5 space-y-1">
-              {recurringItems.map((item) => (
-                <li key={item.key}>
-                  <Link
-                    to={item.href}
-                    className="block truncate text-sm text-foreground no-underline hover:underline"
-                  >
-                    {recurringText({ item })}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
-        {maintenance.state === "error" && (
-          <div className="px-4 py-2.5">
-            <LoadError what="maintenance" onRetry={() => void maintenance.refetch()} />
-          </div>
-        )}
-        {nextWindows.length > 0 && (
-          <div className="px-4 py-2.5">
-            <h3 className="text-xs font-medium text-muted-foreground">Next maintenance</h3>
-            <ul className="mt-1.5 space-y-1">
-              {nextWindows.map((window) => (
-                <li key={window.id}>
-                  <Link
-                    to={resolveRoute(maintenanceRoutes.routes.detail, { maintenanceId: window.id })}
-                    className="flex min-w-0 items-center gap-2 text-sm text-foreground no-underline hover:underline"
-                  >
-                    <span className="min-w-0 flex-1 truncate">{window.title}</span>
-                    <span className="shrink-0 text-xs text-muted-foreground">{window.whenText}</span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
-      </div>
-    </section>
+            </SectionCardAction>
+          }
+        >
+          No SLOs on your systems yet
+        </SectionCardMessage>
+      )}
+      {recurring.state === "error" && (
+        <LoadError what="recurring problems" onRetry={() => void recurring.refetch()} />
+      )}
+      {recurringItems.length > 0 && (
+        <SectionCardBlock heading="Recurring">
+          <SectionCardList>
+            {recurringItems.map((item) => (
+              <SectionCardRow
+                key={item.key}
+                to={item.href}
+                title={recurringText({ item })}
+              />
+            ))}
+          </SectionCardList>
+        </SectionCardBlock>
+      )}
+      {maintenance.state === "error" && (
+        <LoadError what="maintenance" onRetry={() => void maintenance.refetch()} />
+      )}
+      {nextWindows.length > 0 && (
+        <SectionCardBlock heading="Next maintenance">
+          <SectionCardList>
+            {nextWindows.map((window) => (
+              <SectionCardRow
+                key={window.id}
+                to={resolveRoute(maintenanceRoutes.routes.detail, { maintenanceId: window.id })}
+                title={window.title}
+                trailing={window.whenText}
+              />
+            ))}
+          </SectionCardList>
+        </SectionCardBlock>
+      )}
+    </SectionCard>
   );
 };

@@ -422,7 +422,7 @@ const ItemPanelHost: React.FC<{
         "flex flex-col border border-border bg-card text-foreground shadow-float outline-none",
         docked
           ? "sticky top-4 h-[calc(100dvh-6rem)] shrink-0 rounded-lg"
-          : "fixed inset-x-0 bottom-0 z-40 rounded-t-lg",
+          : "fixed inset-x-0 bottom-0 z-40 rounded-t-lg pb-[env(safe-area-inset-bottom)]",
         !isLowPower &&
           (docked
             ? "animate-in fade-in-0 slide-in-from-right-4 duration-200"

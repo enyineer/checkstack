@@ -8,7 +8,7 @@ export interface HoverFlyoutProps {
   trigger: React.ReactNode;
   /** Optional heading drawn at the top of the flyout. */
   heading?: React.ReactNode;
-  /** Extra classes for the flyout panel (e.g. `max-h-[70vh] overflow-y-auto`). */
+  /** Extra classes for the flyout panel (e.g. `max-h-[70dvh] overflow-y-auto`). */
   menuClassName?: string;
   /** The flyout's links. With none, only the trigger renders. */
   children?: React.ReactNode;

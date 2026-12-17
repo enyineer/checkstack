@@ -1,5 +1,4 @@
 import React, { useMemo, useState } from "react";
-import { Link } from "react-router";
 import {
   useHomeLastVisit,
   usePluginClient,
@@ -8,9 +7,13 @@ import {
 import { ProblemsApi, problemsRoutes } from "@checkstack/problems-common";
 import { resolveRoute, type StatusKind } from "@checkstack/common";
 import {
-  Button,
   CollapsedSectionRow,
-  StatusGlyph,
+  SectionCard,
+  SectionCardAction,
+  SectionCardBlock,
+  SectionCardList,
+  SectionCardMessage,
+  SectionCardRow,
   formatRelativeTime,
 } from "@checkstack/ui";
 import {
@@ -70,16 +73,18 @@ export const HomeChangedSection: React.FC<HomeSectionContext> = ({
 
   if (read.state === "error") {
     return (
-      <div
-        role="alert"
-        className="flex items-center gap-2 rounded-md border border-border bg-card px-3.5 py-2 text-sm text-muted-foreground"
-      >
-        <span>{`Couldn't load ${TITLE}`}</span>
-        <span aria-hidden>·</span>
-        <Button variant="link" size="sm" onClick={() => void read.refetch()}>
-          Retry
-        </Button>
-      </div>
+      <SectionCard title={TITLE}>
+        <SectionCardMessage
+          tone="error"
+          action={
+            <SectionCardAction onClick={() => void read.refetch()}>
+              Retry
+            </SectionCardAction>
+          }
+        >
+          {`Couldn't load ${TITLE}`}
+        </SectionCardMessage>
+      </SectionCard>
     );
   }
   if (read.state !== "ready" || groups.length === 0) return null;
@@ -95,54 +100,37 @@ export const HomeChangedSection: React.FC<HomeSectionContext> = ({
   }
 
   return (
-    <section
-      aria-labelledby="home-changed-title"
-      data-testid="home-changed"
-      className="rounded-lg border border-border bg-card"
-    >
-      <header className="flex flex-wrap items-baseline justify-between gap-2 border-b border-border px-4 py-2.5">
-        <h2 id="home-changed-title" className="text-sm font-semibold text-foreground">
-          {TITLE}
-        </h2>
-        <span className="text-xs text-muted-foreground">{range.label}</span>
-      </header>
-      <div className="divide-y divide-border">
-        {groups.map((group) => (
-          <div key={group.kind} className="px-4 py-2.5">
-            <h3 className="text-xs font-medium text-muted-foreground">
-              {group.label} <span className="tabular-nums">{group.count}</span>
-            </h3>
-            <ul className="mt-1.5 space-y-1">
-              {group.items.map((problem) => (
-                <li key={problem.id}>
-                  <Link
-                    to={problem.href}
-                    className="flex min-w-0 items-center gap-2 rounded-sm text-sm text-foreground no-underline hover:underline"
-                  >
-                    <StatusGlyph status={KIND_STATUS[group.kind]} size={10} />
-                    <span className="min-w-0 flex-1 truncate">{problem.title}</span>
-                    <span className="shrink-0 text-xs text-muted-foreground">
-                      {formatRelativeTime(
-                        group.kind === "recovered" && problem.closedAt
-                          ? problem.closedAt
-                          : problem.openedAt,
-                      )}
-                    </span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-            {group.count > group.items.length && (
-              <Link
-                to={resolveRoute(problemsRoutes.routes.list)}
-                className="mt-1.5 inline-block text-xs text-muted-foreground hover:text-foreground"
-              >
-                {group.count - group.items.length} more
-              </Link>
-            )}
-          </div>
-        ))}
-      </div>
-    </section>
+    <SectionCard title={TITLE} data-testid="home-changed" meta={range.label}>
+      {groups.map((group) => (
+        <SectionCardBlock key={group.kind} heading={group.label} count={group.count}>
+          <SectionCardList>
+            {group.items.map((problem) => (
+              <SectionCardRow
+                key={problem.id}
+                to={problem.href}
+                status={KIND_STATUS[group.kind]}
+                title={problem.title}
+                trailing={formatRelativeTime(
+                  group.kind === "recovered" && problem.closedAt
+                    ? problem.closedAt
+                    : problem.openedAt,
+                )}
+              />
+            ))}
+          </SectionCardList>
+          {group.count > group.items.length && (
+            <SectionCardMessage
+              action={
+                <SectionCardAction to={resolveRoute(problemsRoutes.routes.list)}>
+                  View all
+                </SectionCardAction>
+              }
+            >
+              {group.count - group.items.length} more
+            </SectionCardMessage>
+          )}
+        </SectionCardBlock>
+      ))}
+    </SectionCard>
   );
 };

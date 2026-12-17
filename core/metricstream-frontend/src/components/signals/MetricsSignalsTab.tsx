@@ -233,7 +233,7 @@ export function MetricsSignalsTab({
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[18rem_1fr]">
         <section
           aria-label="Metrics"
-          className="max-h-[70vh] overflow-y-auto rounded-md border border-border bg-card"
+          className="max-h-[70dvh] overflow-y-auto rounded-md border border-border bg-card"
         >
           {names.state === "loading" ? (
             <div className="space-y-2 p-2" aria-busy="true">

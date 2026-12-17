@@ -64,7 +64,9 @@ const SheetContent = React.forwardRef<
           // so on mobile the drawer ends at the visible bottom instead of behind
           // the browser URL bar - otherwise its trailing content (e.g. the last
           // nav items) is unreachable. Top-anchored; `dvh` tracks the chrome.
-          "top-0 right-0 h-[100dvh] max-h-[100dvh]",
+          // The safe-area insets (0 on desktop) keep the drawer clear of a
+          // notch and the system gesture bar (viewport-fit=cover).
+          "top-[env(safe-area-inset-top)] right-[env(safe-area-inset-right)] h-[calc(100dvh-env(safe-area-inset-top)-env(safe-area-inset-bottom))] max-h-[calc(100dvh-env(safe-area-inset-top)-env(safe-area-inset-bottom))]",
           !isLowPower &&
             "duration-300 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:slide-out-to-right data-[state=open]:slide-in-from-right",
           className,

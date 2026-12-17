@@ -449,7 +449,15 @@ export function OnCallSection({ collapsed, expand }: HomeSectionContext) {
       />
     );
   }
-  return <RotaList rotas={read.data} />;
+  return (
+    <SectionCard title="On call" action={<SectionCardAction to="/on-call">Open</SectionCardAction>}>
+      <SectionCardList>
+        {read.data.map((rota) => (
+          <SectionCardRow key={rota.id} to={rota.href} title={rota.name} trailing={rota.who} />
+        ))}
+      </SectionCardList>
+    </SectionCard>
+  );
 }
 ```
 
@@ -465,7 +473,18 @@ Home exposes its state through hooks of `@checkstack/frontend-api`, so a section
 
 Two more slots: `HomeAttentionInsertSlot` is rendered by triage between the verdict bar and "Needs attention" (a filler renders one compact line, such as the open incidents line, or nothing); `HomeVerdictWarningSlot` holds warning chips inside the verdict bar (the queue plugin fills it with "Queue lag").
 
-A section renders its own heading (an `h2`) and returns `null` when it has nothing to show, so it takes no space. Declare the section's main content read in `reads` (see [Declaring what a contribution reads](#declaring-what-a-contribution-reads)): Home then leaves the section out for anyone who may not read it (an anonymous visitor is checked against the anonymous role's rules), so a guest never sees "No open problems" for a read they were refused. A FAILED read is different: the section shows and says the data could not be loaded. With no section installed, `/` renders the `DashboardSlot` sections stacked by priority.
+A section renders through the shared frame, `SectionCard` from `@checkstack/ui`, which owns the heading (an `h2`), and returns `null` when it has nothing to show, so it takes no space. The frame gives every section the same look: an opaque bordered card, one header (optional icon, the title at one size, an optional badge, an optional one-line `meta`, and ONE right-aligned `action`), then the body. Build the body from the frame's parts instead of your own markup:
+
+| Part | Use it for |
+| --- | --- |
+| `SectionCardList` + `SectionCardRow` | Every list. A row has a `title`, `secondary` text, `trailing` meta, an optional `status` dot or `leading` content, and becomes a link with `to` or a button with `onClick`. Controls such as move or unpin go in `actions` as `SectionCardIconButton`s (the `label` is required). |
+| `SectionCardBlock` / `SectionCardSubheading` | A sub-heading inside a section ("Recurring"). |
+| `SectionCardMessage` | One muted line for an empty part, or `tone="error"` for a failed read (with a "Retry" `SectionCardAction`). An error is never worded as empty. |
+| `SectionCardAction` | The one action style: a link-coloured text action. A router link with `to`, else a button. Use it in the header `action`, the `footer`, and messages. |
+| `SectionCardSkeleton` | The loading form: the same header over skeleton rows of the real row height, so the data arriving moves nothing. |
+| `CollapsedSectionRow` | The collapsed one-line form, with the same footprint as the header. |
+
+Use `variant="group"` when the content brings its own frames (a pinned dashboard of widgets): the same header over an unboxed body, so boxes never nest in boxes. Home spaces all sections with one gap and ends with one footer action row (`SectionFooterRow`). A repo guard (`scripts/home-section-frame.test.ts`) fails a Home section that renders a raw heading or hand-builds a bordered `bg-card` box, and fails when a registered section is not listed in it. Declare the section's main content read in `reads` (see [Declaring what a contribution reads](#declaring-what-a-contribution-reads)): Home then leaves the section out for anyone who may not read it (an anonymous visitor is checked against the anonymous role's rules), so a guest never sees "No open problems" for a read they were refused. A FAILED read is different: the section shows and says the data could not be loaded. With no section installed, `/` renders the `DashboardSlot` sections stacked by priority.
 
 Home's page title (its one `h1`) always comes first, above the `HomeTopSlot` cards. A section that renders the page title declares `pageTitle: true` and renders the cards as the first child under its header; the shell then renders neither itself. Triage's two sections do this: the queue (title "Home") and, for a caller the queue is hidden from, the open problems. A title section is always in the top band. When no visible section declares `pageTitle`, the shell renders a "Home" title with the cards under it.
 

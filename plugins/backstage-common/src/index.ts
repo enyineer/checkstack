@@ -83,6 +83,7 @@ export {
   buildTeamGroups,
   checkstackTeamMembershipSchema,
   checkstackTeamSchema,
+  groupMemberRefs,
   normalizeMemberRef,
   planTeamSync,
   teamMembershipSourceSchema,
@@ -153,4 +154,4 @@ export {
 } from "./review";
 export { backstageContract, BackstageApi } from "./rpc-contract";
 export { backstageLinksSettingsPage, backstageSetupSettingsPage } from "./settings";
-export { backstageRoutes } from "./routes";
+export { backstageRoutes, backstageSetupRoutes } from "./routes";

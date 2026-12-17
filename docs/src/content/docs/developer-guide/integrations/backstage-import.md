@@ -33,7 +33,7 @@ A system whose entity disappears is handled like any other provider: it is orpha
 
 ## Sync owner groups to teams
 
-When "Create a team per owner group" is on, Checkstack creates one team per Backstage owner group and keeps the group's membership in step. An admin can turn this off and map each group to an existing team, or send everyone to a fallback team.
+When "Create a team per owner group" is on, Checkstack creates one team per Backstage owner group and keeps the group's membership in step. A group's members are the union of its own `spec.members` and the members the catalog derives from each user's `spec.memberOf` (the group's `hasMember` relations), so a catalog that declares membership on its users syncs the same as one that lists members on the group. An admin can turn this off and map each group to an existing team, or send everyone to a fallback team.
 
 The sync is provenance-tracked: a team the import created is marked as managed by the Backstage import. It never removes a member a person added by hand, only members the import itself added. A team the import manages that no group maps to any more is reported as an orphan.
 

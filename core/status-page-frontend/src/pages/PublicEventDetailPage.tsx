@@ -60,7 +60,7 @@ const BackLink: React.FC<{ href: string }> = ({ href }) => (
 );
 
 const DetailShell: React.FC<{ children: React.ReactNode }> = ({ children }) => (
-  <div className="min-h-screen bg-background text-foreground">
+  <div className="min-h-dvh bg-background text-foreground">
     <div className="mx-auto w-full max-w-3xl px-4 pb-16 pt-14 sm:px-6">
       {children}
     </div>
@@ -90,7 +90,7 @@ const Description: React.FC<{
   ) : null;
 
 const LoadingShell: React.FC = () => (
-  <div className="flex min-h-screen items-center justify-center bg-background">
+  <div className="flex min-h-dvh items-center justify-center bg-background">
     <LoadingSpinner />
   </div>
 );

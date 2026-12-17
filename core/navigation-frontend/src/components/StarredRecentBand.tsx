@@ -325,7 +325,7 @@ export function StarredRecentBand({
     return (
       <HoverFlyout
         label="Starred and recent"
-        menuClassName="max-h-[70vh] min-w-[220px] overflow-y-auto"
+        menuClassName="max-h-[70dvh] min-w-[220px] overflow-y-auto"
         trigger={
           <button
             type="button"

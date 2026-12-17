@@ -94,6 +94,8 @@ describe("Home changed section", () => {
       ],
     });
     await view.findByText("New one");
+    // Rendered through the shared Home section frame.
+    expect(view.container.querySelector('[data-section-frame="card"]')).not.toBeNull();
     expect(view.getByText("since your last visit 3h ago")).toBeTruthy();
     expect(view.getByText("Gone now").closest("a")?.getAttribute("href")).toBe("/problems/b");
     for (const label of ["New", "Recovered", "Escalated"]) {

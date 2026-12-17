@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { accessApiRef, useApi, usePluginClient } from "@checkstack/frontend-api";
 import { CatalogApi } from "@checkstack/catalog-common";
-import { SectionHeader, TerminalFeed, type TerminalEntry } from "@checkstack/ui";
+import { SectionCard, TerminalFeed, type TerminalEntry } from "@checkstack/ui";
 import { Terminal } from "lucide-react";
 import {
   HEALTH_CHECK_RUN_COMPLETED,
@@ -95,17 +95,20 @@ export const DashboardRecentActivitySection: React.FC = () => {
   if (systemsCount === 0) return null;
 
   return (
-    <section>
-      <SectionHeader
-        title="Recent activity"
-        icon={<Terminal className="w-5 h-5" />}
-      />
+    <SectionCard
+      title="Recent activity"
+      icon={<Terminal />}
+      meta="Health-check runs as they complete"
+      className="@container"
+    >
+      {/* The terminal flavour stays, inside the standard frame: the header is
+          every section's header, only the log lines are monospace. */}
       <TerminalFeed
+        variant="bare"
         entries={terminalEntries}
         maxEntries={MAX_TERMINAL_ENTRIES}
         maxHeight="320px"
-        title="checkstack status --watch"
       />
-    </section>
+    </SectionCard>
   );
 };

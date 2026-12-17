@@ -15,6 +15,20 @@ The app shell is the chrome around every `chrome: "app"` page: the sidebar, the 
 
 The chrome starts with a **Skip to content** link to the focusable `<main>` (`MAIN_CONTENT_ID`). `PageHeader` renders the page title as the page's only `h1` (sections are `h2`, and Markdown demotes a content `#` heading to `h2`); a page outside `PageLayout`, such as a minimal-chrome auth card, passes `as="h1"` to `CardTitle`. `scripts/single-page-h1.test.ts` and `core/frontend/src/skip-link.test.ts` guard both.
 
+## Full-height surfaces and safe areas
+
+The shell is a fixed-height box with one inner scroller, so the document itself never scrolls. Size every full-height surface (a page backdrop, a drawer, a dialog or panel max height) with the dynamic viewport: `h-dvh`, `min-h-dvh` or `max-h-[60dvh]`. Never use `h-screen`, `min-h-screen`, `max-h-screen` or a raw `vh` value. On a phone `100vh` is the viewport with the browser toolbars hidden, so the bottom of the page sits under the toolbar and the gesture bar and cannot be reached. `scripts/viewport-units.test.ts` fails on any of them in frontend source.
+
+`index.html` sets `viewport-fit=cover`, so the page reaches under the system bars. The shell pads itself by `env(safe-area-inset-*)` (0 on desktop): the top and sides on the outer box, and the bottom through an end-of-page spacer after the routed page. A surface you pin to the bottom edge (a sticky save bar, a toast, a bottom sheet) must add the bottom inset too:
+
+```tsx
+<div className="sticky bottom-0 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
+  <SaveBar />
+</div>
+```
+
+`EditorPage`'s save footer, toasts, `SheetContent` and the Test drawer already do this.
+
 ## Shell slots
 
 | Slot | Context / metadata | Use it for |

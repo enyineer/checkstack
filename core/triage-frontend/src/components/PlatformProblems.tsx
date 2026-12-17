@@ -1,8 +1,16 @@
 import React from "react";
-import { Link } from "react-router";
 import { resolveRoute } from "@checkstack/common";
 import { usePluginClient } from "@checkstack/frontend-api";
 import { ProblemsApi, problemsRoutes } from "@checkstack/problems-common";
+import {
+  Badge,
+  SectionCard,
+  SectionCardAction,
+  SectionCardList,
+  SectionCardMessage,
+  SectionCardRow,
+  formatRelativeTime,
+} from "@checkstack/ui";
 import { dedupePlatformProblems } from "../logic/attention-rows.logic";
 
 /** Platform problems shown on Home; the rest are one click away. */
@@ -34,9 +42,18 @@ export const PlatformProblems: React.FC<{
   );
   if (read.state === "error") {
     return (
-      <p className="text-sm text-muted-foreground" role="status">
-        Platform problems couldn&apos;t be loaded.
-      </p>
+      <SectionCard title="Platform problems">
+        <SectionCardMessage
+          tone="error"
+          action={
+            <SectionCardAction onClick={() => void read.refetch()}>
+              Retry
+            </SectionCardAction>
+          }
+        >
+          Platform problems couldn&apos;t be loaded.
+        </SectionCardMessage>
+      </SectionCard>
     );
   }
   if (read.state !== "ready") return null;
@@ -49,32 +66,28 @@ export const PlatformProblems: React.FC<{
   const shown = all.slice(0, PLATFORM_PROBLEMS_LIMIT);
   const more = Math.max(0, read.data.total - shown.length);
   return (
-    <section aria-label="Platform problems" className="space-y-1.5">
-      <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-        <h2 className="text-sm font-semibold text-muted-foreground">
-          Platform problems
-        </h2>
-        <ul className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
-          {shown.map((problem) => (
-            <li key={problem.id} className="min-w-0 text-sm">
-              <Link
-                to={problem.href}
-                className="rounded-sm text-foreground underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                {problem.title}
-              </Link>
-            </li>
-          ))}
-        </ul>
-        {more > 0 && (
-          <Link
-            to={resolveRoute(problemsRoutes.routes.list)}
-            className="text-sm text-link underline-offset-2 hover:underline"
-          >
+    <SectionCard
+      title="Platform problems"
+      badge={<Badge variant="secondary">{read.data.total}</Badge>}
+      meta="Not tied to a system"
+      action={
+        more > 0 && (
+          <SectionCardAction to={resolveRoute(problemsRoutes.routes.list)}>
             +{more} more
-          </Link>
-        )}
-      </div>
-    </section>
+          </SectionCardAction>
+        )
+      }
+    >
+      <SectionCardList>
+        {shown.map((problem) => (
+          <SectionCardRow
+            key={problem.id}
+            to={problem.href}
+            title={problem.title}
+            trailing={formatRelativeTime(problem.openedAt)}
+          />
+        ))}
+      </SectionCardList>
+    </SectionCard>
   );
 };

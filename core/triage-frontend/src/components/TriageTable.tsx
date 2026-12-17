@@ -289,7 +289,7 @@ const TriageRowsTable: React.FC<TriageTableProps> = ({
   const minWidthStyle: React.CSSProperties = MIN_WIDTH ? { minWidth: MIN_WIDTH } : {};
   const ids = groups.map((group) => group.systemId);
   return (
-    <div className="overflow-clip rounded-lg border border-border bg-card">
+    <div className="overflow-clip">
       <Table
         className="table-fixed"
         style={minWidthStyle}
@@ -405,7 +405,7 @@ const TriageCards: React.FC<TriageTableProps> = ({
 }) => {
   const ids = groups.map((group) => group.systemId);
   return (
-    <ul className="flex flex-col gap-2" aria-label="Systems that need attention">
+    <ul className="divide-y divide-border" aria-label="Systems that need attention">
       {groups.map((group) => {
         const expanded = isExpanded(group.systemId);
         const acknowledged = group.acknowledgement !== null;
@@ -420,12 +420,12 @@ const TriageCards: React.FC<TriageTableProps> = ({
               if (event.target === event.currentTarget) onActivate(group.systemId);
             }}
             className={cn(
-              "overflow-hidden rounded-md border border-border bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              "overflow-hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
               acknowledged && "opacity-70",
             )}
           >
             <div
-              className="flex cursor-pointer items-start gap-2 px-3 py-2.5"
+              className="flex cursor-pointer items-start gap-2 px-4 py-2.5"
               onClick={(event) => {
                 onActivate(group.systemId);
                 if (!isOwnControl(event)) onToggle(group.systemId);

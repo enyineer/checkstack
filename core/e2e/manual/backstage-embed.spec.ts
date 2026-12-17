@@ -80,6 +80,13 @@ const ADMIN_EMAIL = process.env.CHECKSTACK_EMBED_ADMIN_EMAIL ?? "alex@acme.dev";
 const ADMIN_PASSWORD =
   process.env.CHECKSTACK_EMBED_ADMIN_PASSWORD ?? "Checkstack-Demo-2026";
 const COMPONENT = process.env.CHECKSTACK_EMBED_COMPONENT ?? "checkout-api";
+// Set to "1" when the smoke app runs with `checkstack.allowLinkManagement: true`:
+// the connection then carries `catalog.system.manage`, so the link review OFFERS
+// Link / Reject / Restore (and the read-only assertions flip).
+const LINK_MANAGEMENT = process.env.CHECKSTACK_EMBED_LINK_MANAGEMENT === "1";
+// A Checkstack system named like the component (`checkout-api` -> "Checkout API")
+// that the component is not linked to yet: Checkstack suggests it.
+const SUGGESTED_SYSTEM = process.env.CHECKSTACK_EMBED_SUGGESTED_SYSTEM ?? "Checkout API";
 
 const NAV = 30_000;
 const CONSENT = 60_000;
@@ -286,7 +293,8 @@ test("the annotated entity renders live Checkstack data after Connect", async ({
   // "Health" badge above a separate status line.
   const statusBadge = card.getByTestId("cs-badge");
   await expect(statusBadge).toBeVisible({ timeout: NAV });
-  await expect(statusBadge).toContainText("No data");
+  // "No data" on an unseeded system, "Up" once a health check has run.
+  await expect(statusBadge).toContainText(/No data|Up|Degraded|Down/);
   await shot({ page, name: "live-entity-card" });
 });
 
@@ -309,7 +317,7 @@ test("home widgets, setup checker, personal connection and link review render li
   // The Backstage home page: every Checkstack home widget renders live (the
   // viewer stayed connected from the entity-tab test), light and dark.
   await gotoBackstage({ page, path: "/home" });
-  for (const id of ["problems", "systems", "maintenance", "slo"]) {
+  for (const id of ["problems", "systems", "maintenance", "slo", "runs", "dashboards"]) {
     await expect(page.getByTestId(`cs-home-${id}`)).toBeVisible({
       timeout: NAV,
     });
@@ -338,12 +346,58 @@ test("home widgets, setup checker, personal connection and link review render li
 
   // The annotation claim lives on its own tab (the default tab is suggestions).
   await review.getByRole("tab", { name: /Claimed by annotation/ }).click();
-  const claimRow = review.getByRole("row", {
-    name: new RegExp(`component:default/${COMPONENT}`),
-  });
+  // `first()`: a suggestion accepted by an earlier run is a second claim.
+  const claimRow = review
+    .getByRole("row", { name: new RegExp(`component:default/${COMPONENT}`) })
+    .first();
   await expect(claimRow).toBeVisible({ timeout: NAV });
-  await expect(
-    claimRow.getByRole("button", { name: /Reject|Restore|Link/ }),
-  ).toBeHidden();
+  const manageActions = claimRow.getByRole("button", { name: /Reject|Restore|Link/ });
+  await (LINK_MANAGEMENT ? expect(manageActions.first()).toBeVisible() : expect(manageActions).toBeHidden());
   await shot({ page, name: "live-link-review" });
+});
+
+test("link review: Link, Reject and Restore with link management on", async ({
+  page,
+  context,
+}) => {
+  test.skip(!LINK_MANAGEMENT, "needs checkstack.allowLinkManagement (CHECKSTACK_EMBED_LINK_MANAGEMENT=1)");
+  await signInToCheckstack({ context });
+  await gotoBackstage({ page, path: "/checkstack/links" });
+  const review = page.getByTestId("cs-link-review");
+  await expect(review).toBeVisible({ timeout: NAV });
+  const row = ({ system }: { system: RegExp }) =>
+    review.getByRole("row", {
+      name: new RegExp(String.raw`component:default/${COMPONENT}\s+${system.source}`),
+    });
+
+  // Link: accept the name suggestion. A suggestion exists only until it is
+  // accepted, so a re-run against the same Checkstack skips this step.
+  await review.getByRole("tab", { name: /Suggested/ }).click();
+  const suggested = row({ system: new RegExp(String.raw`${SUGGESTED_SYSTEM}\b`) });
+  if (await suggested.isVisible({ timeout: 5000 }).catch(() => false)) {
+    await shot({ page, name: "live-link-review-suggested" });
+    await suggested.getByRole("button", { name: "Link" }).click();
+    await expect(suggested).toBeHidden({ timeout: NAV });
+  }
+
+  // Reject: the annotation claim moves to the Ignored tab.
+  await review.getByRole("tab", { name: /Claimed by annotation/ }).click();
+  // The original annotation claim, not the suggestion accepted above.
+  const claim = row({ system: new RegExp(String.raw`(?!${SUGGESTED_SYSTEM}\b)\S+.*\.yaml`) });
+  await expect(claim).toBeVisible({ timeout: NAV });
+  await claim.getByRole("button", { name: "Reject" }).click();
+  await expect(claim).toBeHidden({ timeout: NAV });
+
+  await review.getByRole("tab", { name: /Ignored/ }).click();
+  // The same claim, now on the rejected list.
+  const ignored = claim;
+  await expect(ignored).toBeVisible({ timeout: NAV });
+  await shot({ page, name: "live-link-review-ignored" });
+
+  // Restore: it returns to the claimed tab.
+  await ignored.getByRole("button", { name: "Restore" }).click();
+  await expect(ignored).toBeHidden({ timeout: NAV });
+  await review.getByRole("tab", { name: /Claimed by annotation/ }).click();
+  await expect(claim).toBeVisible({ timeout: NAV });
+  await shot({ page, name: "live-link-review-restored" });
 });

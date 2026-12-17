@@ -12,7 +12,10 @@ import {
   cn,
   CollapsedSectionRow,
   MarkdownBlock,
-  QueryErrorState,
+  SectionCard,
+  SectionCardAction,
+  SectionCardList,
+  SectionCardMessage,
   StatusBadge,
   statusKindStyles,
   usePerformance,
@@ -57,8 +60,9 @@ const SEVERITY_LABELS: Record<Announcement["severity"], string> = {
 };
 
 /**
- * A single compact announcement card with expand/collapse. Severity reads from
- * the leading icon (in its status colour) and a `StatusBadge` (glyph + word).
+ * One announcement as an expandable row of the section frame. Severity reads
+ * from the leading icon (in its status colour) and a `StatusBadge` (glyph +
+ * word).
  */
 export function AnnouncementCard({ announcement }: { announcement: Announcement }) {
   const { isLowPower } = usePerformance();
@@ -66,17 +70,13 @@ export function AnnouncementCard({ announcement }: { announcement: Announcement 
   const kind = announcementSeverityToKind({ severity: announcement.severity });
 
   return (
-    <div
-      className={cn(
-        "group relative overflow-hidden rounded-lg border border-border bg-card @container hover:border-border-strong",
-        !isLowPower && "transition-colors duration-200",
-      )}
-    >
+    <li className="@container">
       <button
         type="button"
         onClick={() => setExpanded(!expanded)}
+        aria-expanded={expanded}
         className={cn(
-          "flex w-full items-center gap-3 rounded-lg px-4 py-3 text-left hover:bg-surface-inset",
+          "flex min-h-10 w-full items-center gap-3 px-4 py-2 text-left text-sm hover:bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
           !isLowPower && "transition-colors",
         )}
       >
@@ -84,7 +84,7 @@ export function AnnouncementCard({ announcement }: { announcement: Announcement 
           severity={announcement.severity}
           className={cn("h-4 w-4 flex-shrink-0", statusKindStyles[kind].text)}
         />
-        <span className="flex-1 truncate text-sm font-medium text-foreground">
+        <span className="min-w-0 flex-1 truncate font-medium text-foreground">
           {announcement.title}
         </span>
         <StatusBadge
@@ -94,25 +94,18 @@ export function AnnouncementCard({ announcement }: { announcement: Announcement 
           className="hidden @sm:inline-flex"
         />
         {expanded ? (
-          <ChevronUp className="h-4 w-4 flex-shrink-0 text-muted-foreground" />
+          <ChevronUp aria-hidden className="h-4 w-4 flex-shrink-0 text-muted-foreground" />
         ) : (
-          <ChevronDown className="h-4 w-4 flex-shrink-0 text-muted-foreground" />
+          <ChevronDown aria-hidden className="h-4 w-4 flex-shrink-0 text-muted-foreground" />
         )}
       </button>
 
       {expanded && (
-        <div
-          className={cn(
-            "px-4 pb-3",
-            !isLowPower && "animate-in slide-in-from-top-1 duration-200",
-          )}
-        >
-          <div className="text-sm text-muted-foreground">
-            <MarkdownBlock size="sm">{announcement.message}</MarkdownBlock>
-          </div>
+        <div className="px-4 pb-3 pl-11 text-sm text-muted-foreground">
+          <MarkdownBlock size="sm">{announcement.message}</MarkdownBlock>
         </div>
       )}
-    </div>
+    </li>
   );
 }
 
@@ -175,11 +168,18 @@ export const DashboardAnnouncements: React.FC<{
   // posted a critical one, so say it could not be loaded.
   if (announcementsRead.state === "error") {
     return (
-      <QueryErrorState
-        error={announcementsRead.error}
-        resource="announcements"
-        onRetry={() => void announcementsRead.refetch()}
-      />
+      <SectionCard title="Announcements" icon={<Megaphone />}>
+        <SectionCardMessage
+          tone="error"
+          action={
+            <SectionCardAction onClick={() => void announcementsRead.refetch()}>
+              Retry
+            </SectionCardAction>
+          }
+        >
+          Could not load announcements
+        </SectionCardMessage>
+      </SectionCard>
     );
   }
 
@@ -199,23 +199,19 @@ export const DashboardAnnouncements: React.FC<{
   }
 
   return (
-    <section
+    <SectionCard
+      title="Announcements"
+      icon={<Megaphone />}
       className={cn(!isLowPower && "animate-in fade-in duration-300")}
     >
-      <div className="flex items-center gap-2 mb-3">
-        <Megaphone className="w-4 h-4 text-muted-foreground" />
-        <h3 className="text-sm font-medium text-muted-foreground">
-          Announcements
-        </h3>
-      </div>
-      <div className="space-y-2">
+      <SectionCardList>
         {dashboardAnnouncements.map((announcement) => (
           <AnnouncementCard
             key={announcement.id}
             announcement={announcement}
           />
         ))}
-      </div>
-    </section>
+      </SectionCardList>
+    </SectionCard>
   );
 };

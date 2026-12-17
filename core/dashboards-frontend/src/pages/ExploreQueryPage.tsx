@@ -137,7 +137,7 @@ export function ExploreQueryPage(): React.ReactElement {
         </div>
       ) : (
         <div className="space-y-4">
-          <div className="h-[40vh] min-h-[240px]">
+          <div className="h-[40dvh] min-h-[240px]">
             <DashboardPanel
               panel={panel}
               systemId={null}

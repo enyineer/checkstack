@@ -1,9 +1,11 @@
 import React, { useMemo, useState } from "react";
-import { Link } from "react-router";
-import { Keyboard } from "lucide-react";
 import { useEnvironmentDirectory } from "@checkstack/frontend-api";
 import type { GetIssuesOutput, TriageTone } from "@checkstack/triage-common";
-import { Button } from "@checkstack/ui";
+import {
+  SectionCard,
+  SectionCardAction,
+  SectionCardMessage,
+} from "@checkstack/ui";
 import { useHomeKeyboard } from "../hooks/useHomeKeyboard";
 import { orderRows } from "../logic/attention-rows.logic";
 import { systemNameMap } from "../logic/group.logic";
@@ -70,35 +72,32 @@ export const TriageQueue: React.FC<{
   if (data.groups.length === 0 && !early && !outside) return null;
 
   return (
-    <section aria-labelledby="home-needs-attention" className="space-y-2">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id="home-needs-attention" className="text-base font-semibold">
-          Needs attention
-        </h2>
-        {shownGroups.length > 0 && (
-          <Button
-            variant="ghost"
-            size="sm"
-            className="hidden text-muted-foreground md:inline-flex"
+    <SectionCard
+      title="Needs attention"
+      action={
+        shownGroups.length > 0 && (
+          <SectionCardAction
+            className="max-md:hidden"
             onClick={() => setHelpOpen(true)}
             aria-label="Keyboard shortcuts"
           >
-            <Keyboard aria-hidden className="size-3.5" />
-            <span className="text-xs">j/k · Enter · a ack · s snooze · ?</span>
-          </Button>
-        )}
-      </div>
+            j/k · Enter · a ack · s snooze · ?
+          </SectionCardAction>
+        )
+      }
+    >
       {toneFilter && (
-        <p className="text-sm text-muted-foreground">
+        <SectionCardMessage
+          action={
+            <SectionCardAction onClick={onClearFilter}>Show all</SectionCardAction>
+          }
+        >
           {filterNoteText({
             tone: toneFilter,
             shown: shownGroups.length,
             total: data.groups.length,
-          })}{" "}
-          <Button variant="link" size="sm" className="h-auto px-0" onClick={onClearFilter}>
-            Show all
-          </Button>
-        </p>
+          })}
+        </SectionCardMessage>
       )}
       {shownGroups.length > 0 && (
         <TriageTable
@@ -116,25 +115,20 @@ export const TriageQueue: React.FC<{
         />
       )}
       {early && (
-        <p className="text-sm text-muted-foreground">
-          {earlySignalsText({ systemCount: early.systemCount })} ·{" "}
-          <Link
-            to={early.href}
-            className="text-link underline-offset-2 hover:underline"
-          >
-            Review
-          </Link>
-        </p>
+        <SectionCardMessage
+          action={<SectionCardAction to={early.href}>Review</SectionCardAction>}
+        >
+          {earlySignalsText({ systemCount: early.systemCount })}
+        </SectionCardMessage>
       )}
       {outside && (
-        <p className="text-sm text-muted-foreground">
-          {outside} ·{" "}
-          <Button variant="link" size="sm" className="h-auto px-0" onClick={onShowAll}>
-            Show
-          </Button>
-        </p>
+        <SectionCardMessage
+          action={<SectionCardAction onClick={onShowAll}>Show</SectionCardAction>}
+        >
+          {outside}
+        </SectionCardMessage>
       )}
       <ShortcutHelpDialog open={helpOpen} onOpenChange={setHelpOpen} />
-    </section>
+    </SectionCard>
   );
 };
