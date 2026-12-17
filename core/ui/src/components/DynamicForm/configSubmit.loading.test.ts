@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { prepareConfigSubmit } from "./configSubmit.logic";
-import { loadAjv } from "./ajv-loader";
+import { loadAjv, resetAjvForTest } from "./ajv-loader";
 import type { JsonSchema } from "./types";
 
 const schema = {
@@ -11,7 +11,8 @@ const schema = {
 
 describe("prepareConfigSubmit while the validator loads", () => {
   it("blocks (never reports valid) before Ajv is ready, then validates", async () => {
-    // First call in this process: Ajv has not been loaded by anything yet.
+    // Another test file in the shared process may have loaded Ajv already.
+    resetAjvForTest();
     const early = prepareConfigSubmit({ schema, value: {} });
     expect(early.ok).toBe(false);
     expect("loading" in early && early.loading).toBe(true);

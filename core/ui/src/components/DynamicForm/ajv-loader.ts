@@ -45,6 +45,16 @@ export function loadAjv(): Promise<AjvInstance> {
   return strictOffLoading;
 }
 
+/**
+ * Forget the loaded instance so a test can observe the "still loading" state
+ * regardless of which other test file in the shared process loaded Ajv first.
+ * Test-only: not exported from the package barrel.
+ */
+export function resetAjvForTest(): void {
+  strictOff = undefined;
+  strictOffLoading = undefined;
+}
+
 /** The shared Ajv instance, or `undefined` while it is still loading. */
 export function getAjv(): AjvInstance | undefined {
   return strictOff;
