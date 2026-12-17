@@ -46,6 +46,9 @@ describe("buildVerdaccioConfig", () => {
     expect(yaml).toContain("max_body_size: 500mb");
     // Falls back to the public registry for third-party transitive deps.
     expect(yaml).toContain("proxy: npmjs");
+    // A transient npm error must not take the uplink offline for minutes.
+    expect(yaml).toContain("max_fails: 20");
+    expect(yaml).toContain("fail_timeout: 5s");
   });
 });
 

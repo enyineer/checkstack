@@ -78,6 +78,13 @@ export function buildVerdaccioConfig({
     "uplinks:",
     "  npmjs:",
     "    url: https://registry.npmjs.org/",
+    // Verdaccio marks an uplink offline for 5 minutes after 2 failed
+    // requests (its defaults), then answers 503 for every package not yet
+    // cached. One transient npm blip thus failed a whole install in CI.
+    // Tolerate blips: more failures before giving up, a short cool-down.
+    "    timeout: 60s",
+    "    max_fails: 20",
+    "    fail_timeout: 5s",
     "packages:",
     "  '@checkstack/*':",
     "    access: $all",

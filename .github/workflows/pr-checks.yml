@@ -576,6 +576,12 @@ jobs:
           uplinks:
             npmjs:
               url: https://registry.npmjs.org/
+              # Defaults (2 fails -> 5 min offline) turned one npm blip
+              # into 503s for a whole install. Keep in sync with
+              # core/create-checkstack-plugin/src/local-registry.ts.
+              timeout: 60s
+              max_fails: 20
+              fail_timeout: 5s
           packages:
             '@checkstack/*':
               access: $all
