@@ -10,6 +10,7 @@ import {
   changesetPackages,
   gitReader,
   globToRegex,
+  isVersionPackagesBranch,
   uncoveredPackages,
 } from "../.github/scripts/changeset-coverage.mjs";
 
@@ -21,9 +22,10 @@ const report = { buildReport } as {
     previousStreak: number;
   }) => { allPassed: boolean; body: string };
 };
-const coverage = { globToRegex, changesetPackages } as {
+const coverage = { globToRegex, changesetPackages, isVersionPackagesBranch } as {
   globToRegex: (glob: string) => RegExp;
   changesetPackages: (content: string) => string[];
+  isVersionPackagesBranch: (headRef: string | undefined) => boolean;
 };
 
 const JOBS = [
@@ -160,6 +162,13 @@ describe("pr-checks report", () => {
 });
 
 describe("changeset coverage helpers", () => {
+  it("exempts only the changesets Version Packages branch", () => {
+    expect(coverage.isVersionPackagesBranch("changeset-release/main")).toBe(true);
+    expect(coverage.isVersionPackagesBranch("feat/changeset-release")).toBe(false);
+    expect(coverage.isVersionPackagesBranch("main")).toBe(false);
+    expect(coverage.isVersionPackagesBranch(undefined)).toBe(false);
+  });
+
   it("matches single-segment and recursive globs", () => {
     expect(coverage.globToRegex("*.md").test("README.md")).toBe(true);
     expect(coverage.globToRegex("*.md").test("docs/a.md")).toBe(false);

@@ -151,19 +151,33 @@ export function uncoveredPackages({ reader, base, head, configRef, warn = () => 
 }
 
 /**
+ * The "Version Packages" PR that changesets/action opens consumes the pending
+ * changesets (it deletes them and bumps the versions), so by design every
+ * package it touches looks uncovered. It is exempt.
+ * @param {string | undefined} headRef
+ */
+export function isVersionPackagesBranch(headRef) {
+  return typeof headRef === "string" && headRef.startsWith("changeset-release/");
+}
+
+/**
  * @param {{ github: object, context: object, core: object }} props - the actions/github-script globals
  */
 export default async function changesetCoverage({ github, context, core }) {
   const { owner, repo } = context.repo;
   const pr = context.payload.pull_request;
   const canComment = pr.head.repo?.full_name === context.payload.repository.full_name;
-  const missing = uncoveredPackages({
-    reader: gitReader({ cwd: process.env.GITHUB_WORKSPACE }),
-    base: pr.base.sha,
-    head: pr.head.sha,
-    configRef: pr.base.sha,
-    warn: (message) => core.warning(message),
-  });
+  const versionPackages = isVersionPackagesBranch(pr.head.ref);
+  if (versionPackages) core.info("Version Packages PR: changesets are consumed here, coverage is not checked.");
+  const missing = versionPackages
+    ? []
+    : uncoveredPackages({
+        reader: gitReader({ cwd: process.env.GITHUB_WORKSPACE }),
+        base: pr.base.sha,
+        head: pr.head.sha,
+        configRef: pr.base.sha,
+        warn: (message) => core.warning(message),
+      });
 
   // 5. Keep one informational comment in sync.
   const issue = { owner, repo, issue_number: pr.number };
