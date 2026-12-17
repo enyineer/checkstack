@@ -97,8 +97,9 @@ function setup() {
   }) => {
     await maintenanceDb.pool.query(
       `INSERT INTO maintenances (id, title, status, suppress_notifications, start_at, end_at)
-       VALUES ($1, 'DB upgrade', $2, $3, now(), now() + interval '1 hour')`,
-      [id, status, suppress],
+       VALUES ($1, 'DB upgrade', $2, $3, now() + $4::interval, now() + $4::interval + interval '1 hour')`,
+      // A scheduled window has not started yet: reads derive status from the clock.
+      [id, status, suppress, status === "scheduled" ? "1 hour" : "0"],
     );
     await maintenanceDb.pool.query(
       `INSERT INTO maintenance_systems (maintenance_id, system_id) VALUES ($1, 'sys-1')`,

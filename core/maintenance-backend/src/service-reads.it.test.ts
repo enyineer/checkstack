@@ -38,8 +38,10 @@ const migrationsFolder = resolve(
   "drizzle",
 );
 
-const START = new Date("2026-06-02T00:00:00.000Z");
-const END = new Date("2026-06-02T02:00:00.000Z");
+// A window in the future, so each fixture's stored status is also its
+// effective status (reads derive in_progress/completed from the clock).
+const START = new Date(Date.now() + 60 * 60_000);
+const END = new Date(Date.now() + 3 * 60 * 60_000);
 
 let testDb: TestDb<typeof schema>;
 let pool: Pool;
