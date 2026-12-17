@@ -7,7 +7,7 @@ sidebar:
 
 The Checkstack plugins for Backstage show Checkstack health, problems, incidents, maintenance and SLOs inside your developer portal, as the signed-in person: their Checkstack account decides what they see, and someone without access sees nothing rather than an empty widget. On the Checkstack side the same integration imports Backstage catalog entities as systems, syncs owner groups to teams and links Backstage users to Checkstack accounts.
 
-The plugins are open source at [github.com/enyineer/checkstack-backstage](https://github.com/enyineer/checkstack-backstage) and published to npm. This page is the setup guide; the contracts they build against are on [Backstage interface](/checkstack/developer-guide/integrations/backstage-interface/) and the Checkstack-side import, team sync and identity features are on [Backstage import, teams and identity](/checkstack/developer-guide/integrations/backstage-import/).
+The plugins are open source at [github.com/enyineer/checkstack-backstage](https://github.com/enyineer/checkstack-backstage) and published to npm. This page is the setup guide, and the plugin documentation ([Backstage plugin](/checkstack/developer-guide/integrations/backstage-plugin/)) has the reference for the extension ids, config options and exports; the contracts they build against are on [Backstage interface](/checkstack/developer-guide/integrations/backstage-interface/) and the Checkstack-side import, team sync and identity features are on [Backstage import, teams and identity](/checkstack/developer-guide/integrations/backstage-import/).
 
 ## What you get
 
@@ -199,7 +199,7 @@ app:
           mineOnly: true
 ```
 
-The extension ids, config options and React exports are in the plugin repository: [Overview page](https://github.com/enyineer/checkstack-backstage/blob/main/README.md#overview-page). The widgets behind the sections are described on [Backstage interface](/checkstack/developer-guide/integrations/backstage-interface/).
+The extension ids, config options and React exports are in the plugin documentation: [Overview page](/checkstack/developer-guide/integrations/backstage-plugin/overview-page/). The widgets behind the sections are described on [Backstage interface](/checkstack/developer-guide/integrations/backstage-interface/).
 
 ## Compose the entity page
 
@@ -216,7 +216,7 @@ app:
         attachTo: { id: 'entity-content:catalog/overview', input: cards }
 ```
 
-The cards are also React components for apps that build pages in code. The extension ids, every config option, the exports and how to add your own section are in the plugin repository: [Entity page](https://github.com/enyineer/checkstack-backstage/blob/main/README.md#entity-page).
+The cards are also React components for apps that build pages in code. The extension ids, every config option, the exports and how to add your own section are in the plugin documentation: [Entity page](/checkstack/developer-guide/integrations/backstage-plugin/entity-page/).
 
 > [!NOTE]
 > A card shows what the Checkstack widgets serve. Checkstack 1.0.0-rc.12 also serves an anomaly widget (`anomaly.activeSection`), a per-check run history (`healthcheck.checkHistory`) and an SLO burn widget (`slo.burn`) for an entity. A Checkstack that predates them serves none of the three, and the cards fall back to the latest result of each check, problems only and the budget remaining.
@@ -250,7 +250,7 @@ People who connected earlier reconnect once to pick up the three rules (`catalog
     team: Payments
 ```
 
-Every input, output, permission, idempotency rule and error, and a complete template, are in the plugin repository: [Scaffolder actions](https://github.com/enyineer/checkstack-backstage/blob/main/README.md#scaffolder-actions).
+Every input, output, permission, idempotency rule and error, and a complete template, are in the plugin documentation: [Scaffolder actions](/checkstack/developer-guide/integrations/backstage-plugin/scaffolder-actions/).
 
 ## Link review
 

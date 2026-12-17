@@ -27,8 +27,9 @@
     "generate:sdk:check": "bun run scripts/generate-sdk.ts --check",
     "generate:extension-catalog": "bun run scripts/generate-extension-catalog.ts",
     "generate:extension-catalog:check": "bun run scripts/generate-extension-catalog.ts --check",
-    "generate:docs-index": "bun run scripts/generate-docs-index.ts",
-    "generate:docs-index:check": "bun run scripts/generate-docs-index.ts --check",
+    "docs:sync-backstage": "bun run scripts/sync-backstage-docs.ts",
+    "generate:docs-index": "bun run docs:sync-backstage && bun run scripts/generate-docs-index.ts",
+    "generate:docs-index:check": "bun run docs:sync-backstage && bun run scripts/generate-docs-index.ts --check",
     "generate:export-snapshots": "bun run scripts/generate-export-snapshots.ts",
     "generate:export-snapshots:check": "bun run scripts/generate-export-snapshots.ts --check",
     "generate:release-version": "bun run scripts/generate-release-version.ts",
@@ -75,7 +76,7 @@
     "changeset": "changeset",
     "check:changesets": "bun run scripts/check-changesets.ts",
     "version-release-candidate": "bun run scripts/version-release-candidate.ts",
-    "version-packages": "bun run scripts/inject-release.ts && changeset version && bun install --lockfile-only && bun run scripts/generate-sdk.ts && bun run scripts/generate-docs-index.ts && bun run scripts/generate-release-version.ts",
+    "version-packages": "bun run scripts/inject-release.ts && changeset version && bun install --lockfile-only && bun run scripts/generate-sdk.ts && bun run generate:docs-index && bun run scripts/generate-release-version.ts",
     "publish-packages": "bun run scripts/publish-packages.ts",
     "create": "bun run core/scripts/src/commands/create.ts"
   },
@@ -97,6 +98,7 @@
     "syncpack": "^15.3.3",
     "typescript": "^5.9.3",
     "typescript-eslint": "^8.72.0",
+    "yaml": "^2.9.0",
     "zod": "^4.6.7"
   },
   "dependencies": {

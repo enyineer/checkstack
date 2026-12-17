@@ -21,6 +21,12 @@ const ROOT = path.resolve(import.meta.dir, "..");
 const CONTENT = path.join(ROOT, "docs/src/content/docs");
 const PUBLIC = path.join(ROOT, "docs/public");
 const BASE = "/checkstack/";
+/**
+ * Generated at build time from the pinned commit of the Backstage plugin repo
+ * (scripts/sync-backstage-docs.ts, gitignored). When it has not been synced,
+ * links into it cannot be resolved here; the sync validates them when it runs.
+ */
+const GENERATED_PREFIX = "developer-guide/integrations/backstage-plugin";
 const DEPLOY_WORKFLOW = path.join(ROOT, ".github/workflows/deploy-docs.yml");
 
 /** Sub-sites the docs deploy copies into the Pages artifact (`./_site/<dir>`). */
@@ -106,9 +112,16 @@ describe("docs links", () => {
     const publicFileExists = (relative: string) =>
       existsSync(path.join(PUBLIC, relative));
     const subsites = deployedSubsites({ workflow: readFileSync(DEPLOY_WORKFLOW, "utf8") });
+    const generatedSynced = existsSync(path.join(CONTENT, GENERATED_PREFIX));
     const broken: string[] = [];
     for (const { file, source } of docs) {
       for (const target of extractLinkTargets({ source })) {
+        if (
+          !generatedSynced &&
+          target.toLowerCase().startsWith(`${BASE}${GENERATED_PREFIX}`)
+        ) {
+          continue;
+        }
         const problem = linkProblem({ target, slugs, publicFileExists, subsites });
         if (problem) broken.push(`${file}: ${target} (${problem})`);
       }

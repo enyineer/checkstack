@@ -36,6 +36,7 @@ import {
   type PhraseMention,
   type RouteModel,
 } from "./check-docs-ui-paths.logic.ts";
+import { DESTINATION_SLUG } from "./sync-backstage-docs.logic.ts";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 const DOCS_DIR = path.join(ROOT, "docs", "src", "content", "docs");
@@ -79,6 +80,9 @@ async function main(): Promise<void> {
   for await (const relative of new Glob("**/*.{md,mdx}").scan({
     cwd: DOCS_DIR,
   })) {
+    // Generated from the Backstage plugin repo (sync-backstage-docs.ts): its
+    // paths are Backstage app routes, not Checkstack ones.
+    if (relative.startsWith(`${DESTINATION_SLUG}/`)) continue;
     const absolute = path.join(DOCS_DIR, relative);
     const { paths, phrases } = extractMentions({
       file: path.relative(ROOT, absolute),
