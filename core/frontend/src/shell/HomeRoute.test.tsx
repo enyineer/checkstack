@@ -1,6 +1,6 @@
 import "@checkstack/test-utils-frontend/setup";
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
-import { useEffect } from "react";
+import React, { useEffect } from "react";
 import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import type { GatePrincipal } from "@checkstack/common";
@@ -16,6 +16,7 @@ import {
   pluginRegistry,
   useReportHomeAttention,
   useReportHomeLayout,
+  useReportHomeTopSettled,
   type AccessApi,
   type HomeSectionContext,
 } from "@checkstack/frontend-api";
@@ -198,6 +199,7 @@ const TriageStandIn = () => {
   useEffect(() => {
     report({ red: reportedRed, loaded: true });
   }, [report]);
+  useReportHomeTopSettled(true);
   return (
     <PageLayout title="Home" maxWidth="5xl">
       <p>verdict</p>
@@ -310,5 +312,182 @@ describe("Home bands", () => {
       fireEvent.click(await view.findByLabelText("Announcements"));
     });
     expect(saves).toEqual([["announcements"]]);
+  });
+});
+
+// ─── No jump while the title section's chunk loads ──────────────────────────
+
+/**
+ * Regression (throttled recording): "Get started" (an eager lower section)
+ * rendered FIRST, then the code-split triage section arrived and pushed it
+ * down, with the page heading appearing above it. Home must show its header
+ * frame in the title section's place while the chunk loads, and keep the lower
+ * band back until it is in.
+ */
+describe("Home does not shift while the title section's chunk loads", () => {
+  function registerLazyTitle({
+    load,
+    fallback,
+  }: {
+    load: () => Promise<{ default: React.ComponentType<HomeSectionContext> }>;
+    fallback?: React.ComponentType;
+  }) {
+    pluginRegistry.register(
+      createFrontendPlugin({
+        metadata: { pluginId: "home-lazy" },
+        extensions: [
+          createSlotExtension(HomeSectionSlot, {
+            id: "home-lazy.title",
+            metadata: { id: "title", order: 0, pageTitle: true, fallback },
+            load,
+          }),
+          createSlotExtension(HomeSectionSlot, {
+            id: "home-lazy.get-started",
+            metadata: { id: "get-started", order: 10, band: "lower", title: "Get started" },
+            component: () => <p>Get started</p>,
+          }),
+        ],
+      }),
+    );
+  }
+
+  function renderLazy() {
+    const registry = new ApiRegistryBuilder()
+      .register(accessApiRef, accessApi({ principal: guest }))
+      .build();
+    return render(
+      <ApiProvider registry={registry}>
+        <MemoryRouter>
+          <HomeRoute pluginsInitializing={false} />
+        </MemoryRouter>
+      </ApiProvider>,
+    );
+  }
+
+  it("shows the section's own header frame, and no lower section, until the chunk arrives", async () => {
+    // One promise, like a dynamic import (every call returns the same module).
+    let release: (module: { default: React.ComponentType<HomeSectionContext> }) => void = () => {};
+    const chunk = new Promise<{ default: React.ComponentType<HomeSectionContext> }>((resolve) => {
+      release = resolve;
+    });
+    registerLazyTitle({
+      load: () => chunk,
+      fallback: () => (
+        <PageLayout title="Home" maxWidth="5xl">
+          <p>header frame</p>
+        </PageLayout>
+      ),
+    });
+    const view = renderLazy();
+    // The heading and its frame are there from the first render ...
+    expect(view.getByRole("heading", { level: 1 }).textContent).toBe("Home");
+    expect(view.getByText("header frame")).toBeTruthy();
+    // ... and the eager lower section did not render ahead of them.
+    expect(view.queryByText("Get started")).toBeNull();
+
+    await act(async () => {
+      release({
+        default: () => {
+          useReportHomeTopSettled(true);
+          return (
+            <PageLayout title="Home" maxWidth="5xl">
+              <p>queue</p>
+            </PageLayout>
+          );
+        },
+      });
+    });
+    await view.findByText("queue");
+    expect(view.queryByText("header frame")).toBeNull();
+    expect(view.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+    // The lower band follows below, once the top band is in.
+    const queue = view.getByText("queue");
+    const started = await view.findByText("Get started");
+    expect(
+      queue.compareDocumentPosition(started) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it("falls back to a plain Home header frame when the section supplies none", () => {
+    registerLazyTitle({ load: () => new Promise(() => {}) });
+    const view = renderLazy();
+    expect(view.getByRole("heading", { level: 1 }).textContent).toBe("Home");
+    expect(view.queryByText("Get started")).toBeNull();
+  });
+});
+
+// ─── The lower band waits for the top band's data ───────────────────────────
+
+/**
+ * Regression (CLS 0.016 after the loader): the queue's skeleton frame is
+ * taller than its real, empty-database answer, so a lower band mounted while
+ * the queue loaded moved up when the answer landed. The lower band is held back
+ * until the top band reports it settled, and never forever (timeout).
+ */
+describe("Home's lower band waits for the top band's data", () => {
+  let settle: (value: boolean) => void = () => {};
+  const SettlingTitle = () => {
+    const [settled, setSettled] = React.useState(false);
+    settle = setSettled;
+    useReportHomeTopSettled(settled);
+    return (
+      <PageLayout title="Home" maxWidth="5xl">
+        <p>{settled ? "queue answered" : "queue loading"}</p>
+      </PageLayout>
+    );
+  };
+  function registerSettling() {
+    pluginRegistry.register(
+      createFrontendPlugin({
+        metadata: { pluginId: "home-settle" },
+        extensions: [
+          createSlotExtension(HomeSectionSlot, {
+            id: "home-settle.title",
+            metadata: { id: "title", order: 0, pageTitle: true },
+            // Code-split like the real section, so the shell tracks its chunk.
+            load: () => Promise.resolve({ default: SettlingTitle }),
+          }),
+          createSlotExtension(HomeSectionSlot, {
+            id: "home-settle.lower",
+            metadata: { id: "lower", order: 10, band: "lower", title: "Lower" },
+            component: () => <p>lower section</p>,
+          }),
+        ],
+      }),
+    );
+  }
+  function renderSettling({ settleTimeoutMs }: { settleTimeoutMs?: number }) {
+    const registry = new ApiRegistryBuilder()
+      .register(accessApiRef, accessApi({ principal: guest }))
+      .build();
+    return render(
+      <ApiProvider registry={registry}>
+        <MemoryRouter>
+          <HomeRoute pluginsInitializing={false} settleTimeoutMs={settleTimeoutMs} />
+        </MemoryRouter>
+      </ApiProvider>,
+    );
+  }
+
+  it("keeps the lower band out until the top band settles, then shows it", async () => {
+    registerSettling();
+    const view = renderSettling({ settleTimeoutMs: 60_000 });
+    await view.findByText("queue loading");
+    // Give the chunk-settled state a chance to land: still held back.
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 30));
+    });
+    expect(view.queryByText("lower section")).toBeNull();
+    await act(async () => {
+      settle(true);
+    });
+    expect(await view.findByText("lower section")).toBeTruthy();
+  });
+
+  it("shows the lower band after the timeout when the top band never reports", async () => {
+    registerSettling();
+    const view = renderSettling({ settleTimeoutMs: 40 });
+    await view.findByText("queue loading");
+    expect(await view.findByText("lower section")).toBeTruthy();
   });
 });

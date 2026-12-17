@@ -1,3 +1,4 @@
+import type { ComponentType } from "react";
 import {
   evaluateGate,
   type Gate,
@@ -25,6 +26,8 @@ export interface HomeSectionEntry {
   title: string;
   /** May the user hide it (lower band only; the top band never can). */
   hideable: boolean;
+  /** The section's own loading frame (see `HomeSectionMetadata.fallback`). */
+  fallback?: ComponentType;
 }
 
 export type HomeBand = "top" | "lower";
@@ -50,6 +53,7 @@ export function homeSections({
     band?: HomeBand;
     title?: string;
     hideable?: boolean;
+    fallback?: ComponentType;
   }>;
   principal: GatePrincipal;
 }): HomeSectionEntry[] {
@@ -77,6 +81,7 @@ export function homeSections({
       band,
       title: section.title ?? section.id,
       hideable: band === "lower" && section.hideable !== false,
+      fallback: section.fallback,
     });
   }
   return entries.toSorted((a, b) =>
@@ -176,4 +181,17 @@ export function toggleHiddenSection({
   return hiddenSections.includes(id)
     ? hiddenSections.filter((hidden) => hidden !== id)
     : [...hiddenSections, id];
+}
+
+/**
+ * The section that shows Home's loading frame in its place while its chunk
+ * downloads: the first (lowest `order`) visible section that declares
+ * `pageTitle`, i.e. the one that renders Home's header. Only it gets a frame:
+ * a second title section (open problems, which renders nothing for a caller
+ * who gets the queue) would otherwise stack a second header skeleton.
+ */
+export function homeHeaderSection<
+  T extends Pick<HomeSectionEntry, "pageTitle">,
+>({ sections }: { sections: readonly T[] }): T | undefined {
+  return sections.find((section) => section.pageTitle);
 }

@@ -1,4 +1,5 @@
-import { describe, expect, it } from "bun:test";
+import { beforeAll, describe, expect, it } from "bun:test";
+import { loadXmlCodec } from "./xml-codec";
 import {
   allContainerPaths,
   ancestorPaths,
@@ -10,6 +11,11 @@ import {
   TREE_MAX_BYTES,
   TREE_MAX_NODES,
 } from "./tree.logic";
+
+// Ajv / the XML parser load lazily in the app; the app primes them on mount.
+beforeAll(async () => {
+  await loadXmlCodec();
+});
 
 const value = { data: { status: "ok", items: [{ id: 1 }, { id: 2 }] }, count: 2 };
 

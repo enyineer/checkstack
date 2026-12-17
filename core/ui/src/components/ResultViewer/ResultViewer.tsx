@@ -31,6 +31,7 @@ import {
 import { resolveViewerShortcut, sectionItemId, sectionTabDomId, VIEWER_SHORTCUTS } from "./keyboard.logic";
 import { sectionTabLabel } from "./format.logic";
 import { diffResultEnvelopes } from "./diff.logic";
+import { useXmlCodecReady } from "./xml-codec";
 import type { RenderResultCustomView, ResultPick, ResultViewerMode } from "./types";
 import { PickDescribeContext, type DescribePick } from "./PickPopover";
 
@@ -128,9 +129,13 @@ export function ResultViewer({
   const highlights = useMemo(() => highlightsFromRules(result.rules), [result.rules]);
   const highlightIndex = useMemo(() => indexHighlights(highlights), [highlights]);
   const failing = useMemo(() => failingHighlights(highlights), [highlights]);
+  // Comparing diffs parsed bodies, XML ones included: load the lazy XML parser
+  // first so an XML body diffs structurally instead of as text.
+  const xmlReady = useXmlCodecReady({ enabled: compareTo !== undefined });
   const diff = useMemo(
     () => (compareTo ? diffResultEnvelopes({ before: compareTo, after: result }) : undefined),
-    [compareTo, result],
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- xmlReady re-runs the diff once the XML parser has loaded
+    [compareTo, result, xmlReady],
   );
   const assertableLabels = useMemo(() => {
     const map = new Map<string, { label?: string; unit?: string }>();

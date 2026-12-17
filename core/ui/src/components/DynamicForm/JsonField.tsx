@@ -1,14 +1,11 @@
 import React from "react";
-import Ajv from "ajv";
-import addFormats from "ajv-formats";
+import { getAjv, loadAjv } from "./ajv-loader";
 
 // Deep package specifier (not "../CodeEditor"): routes through the Module
 // Federation shared singleton so this never bundles its own Monaco copy.
 import { CodeEditor } from "@checkstack/ui/code-editor";
 import type { JsonFieldProps } from "./types";
 
-const ajv = new Ajv({ allErrors: true, strict: false });
-addFormats(ajv);
 
 /**
  * A JSON editor field with syntax highlighting and schema validation.
@@ -25,13 +22,20 @@ export const JsonField: React.FC<JsonFieldProps> = ({
   const [error, setError] = React.useState<string | undefined>();
   const lastPropValue = React.useRef(value);
 
+  // Ajv is loaded on demand (it is ~185 KB no first route needs).
+  const [ajv, setAjv] = React.useState(getAjv);
+  React.useEffect(() => {
+    if (!ajv) void loadAjv().then(setAjv);
+  }, [ajv]);
+
   const validateFn = React.useMemo(() => {
+    if (!ajv) return;
     try {
       return ajv.compile(propSchema);
     } catch {
       return;
     }
-  }, [propSchema]);
+  }, [ajv, propSchema]);
 
   // Sync internal value ONLY when external value changes from outside
   React.useEffect(() => {

@@ -39,6 +39,7 @@ import {
   BackLink,
   PageLayout,
   MarkdownBlock,
+  preloadMarkdownHtml,
   ReferencedItems,
   LinksEditor,
   resolveSystemLabel,
@@ -65,6 +66,10 @@ import {
   getIncidentSeverityBadge,
   getIncidentHealthOverrideBadge,
 } from "../utils/badges";
+
+// Updates and descriptions may embed HTML: fetch its parser while the page's
+// data loads, so the first render is already final.
+preloadMarkdownHtml();
 
 const IncidentDetailPageContent: React.FC = () => {
   const { incidentId } = useParams<{ incidentId: string }>();

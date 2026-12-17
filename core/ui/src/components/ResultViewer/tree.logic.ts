@@ -6,8 +6,8 @@
  * still announces correct positions to screen readers.
  */
 import { childJsonPath, extractErrorMessage } from "@checkstack/common";
-import { XMLParser } from "fast-xml-parser";
 import { sniffBodyFormat, type BodyFormat } from "./format.logic";
+import { getXmlCodec } from "./xml-codec";
 
 export type TreeValueType =
   | "object"
@@ -259,12 +259,25 @@ export const TREE_MAX_NODES = 20_000;
 /** Above this size, parsing runs in a Web Worker. */
 export const WORKER_THRESHOLD_BYTES = 200 * 1024;
 
-const xmlParser = new XMLParser({
-  ignoreAttributes: false,
-  attributeNamePrefix: "@",
-  textNodeName: "#text",
-  parseTagValue: false,
-});
+/**
+ * Whether `parseBody` would parse this body as XML but the (lazily loaded, see
+ * xml-codec.ts) parser is not ready yet. Callers that need the real result
+ * `await loadXmlCodec()` first.
+ */
+export function needsXmlCodec({
+  text,
+  contentType,
+  format: forced,
+}: {
+  text: string;
+  contentType?: string;
+  format?: BodyFormat;
+}): boolean {
+  return (
+    (forced ?? sniffBodyFormat({ contentType, text })) === "xml" &&
+    getXmlCodec() === undefined
+  );
+}
 
 /** Parse a body into a tree value (JSON or XML) or report it as text. */
 export function parseBody({
@@ -289,8 +302,11 @@ export function parseBody({
     }
   }
   if (format === "xml") {
+    const xml = getXmlCodec();
+    // Parser not loaded yet: show the body as text rather than guess.
+    if (!xml) return { format: "text" };
     try {
-      const value: unknown = xmlParser.parse(text, true);
+      const value: unknown = xml.parser.parse(text, true);
       return { format: "xml", value, nodeCount: countNodes({ value, cap: TREE_MAX_NODES }) };
     } catch (error) {
       return {

@@ -1,0 +1,66 @@
+import React from "react";
+import { ExtensionSlot, HomeTopSlot } from "@checkstack/frontend-api";
+import { PageLayout, Skeleton } from "@checkstack/ui";
+
+/**
+ * The verdict bar's frame (opaque: the page may draw a backdrop; on a phone it
+ * sticks to the top as one scrolling line). Shared by the real bar and its
+ * loading state so the two can never differ in size.
+ */
+export const VERDICT_FRAME_CLASSES =
+  "rounded-md border border-border bg-card px-3 py-2 max-md:sticky max-md:top-0 max-md:z-20";
+
+/** The verdict bar while the read is pending: its frame, never zeros. */
+export const HomeVerdictBarSkeleton: React.FC = () => (
+  <div
+    className={VERDICT_FRAME_CLASSES}
+    role="status"
+    aria-label="Checking health"
+    aria-busy="true"
+  >
+    <Skeleton className="h-7 w-72 max-w-full" />
+  </div>
+);
+
+/**
+ * The header's facts line ("Your starred systems · Updated 8s ago") while the
+ * first answer is pending, one text line tall like the real line, so filling
+ * it in never pushes the body down.
+ */
+export const HomeMetaSkeleton: React.FC = () => (
+  <div className="flex h-5 items-center">
+    <Skeleton className="h-3.5 w-64 max-w-full" />
+  </div>
+);
+
+/** The scope switch's frame; neutral until the first answer says which scopes exist. */
+export const HomeScopeSkeleton: React.FC = () => (
+  <Skeleton className="h-8 w-44" />
+);
+
+/** The queue's body while the first answer is pending (verdict + table frame). */
+export const HomeQueueBodySkeleton: React.FC = () => (
+  <div className="space-y-3.5">
+    <HomeVerdictBarSkeleton />
+    <Skeleton className="h-24 w-full" />
+  </div>
+);
+
+/**
+ * Home's whole triage section before its data (and, as the section's
+ * `fallback`, before its code) has arrived: the real header, with the
+ * scope switch and facts line as frames, the top cards, and the verdict and
+ * queue frames. The loaded page renders the SAME frames, so nothing moves when
+ * the chunk or the data lands.
+ */
+export const HomeTriageSkeleton: React.FC = () => (
+  <PageLayout
+    title="Home"
+    meta={<HomeMetaSkeleton />}
+    actions={<HomeScopeSkeleton />}
+    maxWidth="5xl"
+  >
+    <ExtensionSlot slot={HomeTopSlot} />
+    <HomeQueueBodySkeleton />
+  </PageLayout>
+);

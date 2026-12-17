@@ -1,4 +1,5 @@
-import { describe, expect, it } from "bun:test";
+import { beforeAll, describe, expect, it } from "bun:test";
+import { loadAjv } from "./ajv-loader";
 import { z } from "zod";
 import { defineForm, field, toJsonSchema } from "@checkstack/common";
 
@@ -8,6 +9,11 @@ import {
   validateWithZod,
   visibleProblems,
 } from "./schemaValidation.logic";
+
+// Ajv / the XML parser load lazily in the app; the app primes them on mount.
+beforeAll(async () => {
+  await loadAjv();
+});
 
 const form = defineForm(
   z.object({

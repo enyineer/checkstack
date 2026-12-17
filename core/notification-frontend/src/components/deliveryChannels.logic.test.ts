@@ -1,4 +1,5 @@
-import { describe, expect, it } from "bun:test";
+import { beforeAll, describe, expect, it } from "bun:test";
+import { loadAjv } from "@checkstack/ui";
 import type { JsonSchema } from "@checkstack/ui";
 import {
   channelDraftDirty,
@@ -15,6 +16,11 @@ import {
   statusBadgeOf,
   type DeliveryStrategy,
 } from "./deliveryChannels.logic";
+
+// Ajv loads lazily in the app (forms prime it on mount); prime it for sync calls.
+beforeAll(async () => {
+  await loadAjv();
+});
 
 const schema = {
   type: "object",

@@ -11,6 +11,7 @@ import {
   useKioskMode,
   usePluginClient,
   useReportHomeAttentionState,
+  useReportHomeTopSettled,
 } from "@checkstack/frontend-api";
 import { AuthApi } from "@checkstack/auth-common";
 import { useAccessRules } from "@checkstack/auth-frontend";
@@ -24,7 +25,6 @@ import {
   Button,
   PageLayout,
   SegmentedControl,
-  Skeleton,
   useNow,
   usePerformance,
 } from "@checkstack/ui";
@@ -40,6 +40,12 @@ import {
   updatedAgoText,
   verdictCounts,
 } from "../logic/verdict.logic";
+import {
+  HomeMetaSkeleton,
+  HomeQueueBodySkeleton,
+  HomeScopeSkeleton,
+  HomeTriageSkeleton,
+} from "../components/HomeTriageSkeleton";
 import { HomeVerdictBar } from "../components/HomeVerdictBar";
 import { MyTasksPanel } from "../components/MyTasksPanel";
 import { PlatformProblems } from "../components/PlatformProblems";
@@ -160,10 +166,21 @@ const HomeTriageQueue: React.FC = () => {
   // Report whether Home is red (any Down / Degraded system) to the shell.
   const red = data ? isRed({ counts: verdictCounts({ data }) }) : false;
   useReportHomeAttentionState({ red, loaded: data !== undefined });
+  // The queue's height is decided by its first answer; the shell keeps the
+  // lower band back until it has one. A failed or denied read is settled too
+  // (never hold the band back forever on an error).
+  useReportHomeTopSettled(
+    !issuesQuery.accessLoading &&
+      (issuesQuery.state === "ready" ||
+        issuesQuery.state === "error" ||
+        issuesQuery.state === "denied"),
+  );
 
   const environmentName = globalScope.environmentId
     ? environments.find((entry) => entry.id === globalScope.environmentId)?.name
     : undefined;
+  // Until the first answer the facts line is a one-line frame, so it filling in
+  // does not push the body down (it stays absent when the read FAILED).
   const meta =
     data && shownScope ? (
       <span className="flex flex-wrap items-center gap-x-3 gap-y-0.5">
@@ -180,7 +197,9 @@ const HomeTriageQueue: React.FC = () => {
         </span>
         <UpdatedAgo generatedAt={data.generatedAt} />
       </span>
-    ) : undefined;
+    ) : issuesQuery.state === "error" ? undefined : (
+      <HomeMetaSkeleton />
+    );
 
   const actions = (
     <div className="flex flex-wrap items-center gap-2">
@@ -194,7 +213,7 @@ const HomeTriageQueue: React.FC = () => {
       ) : (
         // Neutral until the first answer says which scopes exist (no flash
         // of every scope).
-        <Skeleton className="h-8 w-44" />
+        <HomeScopeSkeleton />
       )}
     </div>
   );
@@ -208,6 +227,9 @@ const HomeTriageQueue: React.FC = () => {
   // system. A caller with neither gets no section at all (Home then shows
   // `HomeOpenProblemsSection` instead), never an access-denied panel.
   if (issuesQuery.state === "denied") return null;
+  // Who may read the queue is not known yet: the page's own loading frame (the
+  // header and the queue's frames), never a spinner that is then replaced.
+  if (issuesQuery.accessLoading) return <HomeTriageSkeleton />;
 
   const emptyScope =
     data && data.groups.length === 0
@@ -228,7 +250,6 @@ const HomeTriageQueue: React.FC = () => {
       title="Home"
       meta={meta}
       actions={actions}
-      loading={issuesQuery.accessLoading}
       maxWidth="5xl"
     >
       {/* Home's top cards (the guest sign-in card, ...) sit right under this
@@ -295,10 +316,7 @@ const HomeTriageQueue: React.FC = () => {
           )}
         </div>
       ) : (
-        <div className="space-y-3.5">
-          <HomeVerdictBar state="loading" />
-          <Skeleton className="h-24 w-full" />
-        </div>
+        <HomeQueueBodySkeleton />
       )}
     </PageLayout>
   );

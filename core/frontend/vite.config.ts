@@ -4,7 +4,12 @@ import path from "node:path";
 import { visualizer } from "rollup-plugin-visualizer";
 import { emitPublicHtml } from "./src/build/emit-public-html";
 import { fontPreloadPlugin } from "./src/build/font-preload";
+import { bootHintsPlugin } from "./src/build/boot-hints";
 import { bootShellHtmlPlugin } from "./src/build/boot-shell-html";
+import {
+  INLINE_COMMON_CHUNKS_EXCLUDE,
+  chunkSingletonGuardPlugin,
+} from "./src/build/chunk-singleton-guard";
 // Relative (not the bare `@checkstack/ui/...` specifier): Vite's config loader
 // externalizes bare node_modules imports, which would leave this `.ts` file
 // un-transpiled at config-load time (ERR_UNKNOWN_FILE_EXTENSION). A relative
@@ -75,6 +80,10 @@ export default defineConfig(({ command }) => {
       bootShellHtmlPlugin({ tokens: porcelainTokens }),
       // Preload the two first-paint font faces (Atkinson Next 400 / 700).
       fontPreloadPlugin(),
+      // Fails the build if inlined common chunks duplicated a singleton module.
+      chunkSingletonGuardPlugin(),
+      // Admin-only: modulepreload the App chunk closure + session prefetch.
+      bootHintsPlugin(),
       emitPublicHtml({ fallbackDir: path.resolve(__dirname, "dist") }),
       // Module Federation 2.0 host. Runtime (installed) frontend plugins are
       // built as MF remotes and registered at runtime (see plugin-loader.ts),
@@ -158,6 +167,24 @@ export default defineConfig(({ command }) => {
       // here). Off by default; opt in locally with `VITE_SOURCEMAP=true` when
       // you need to debug the production bundle.
       sourcemap: process.env.VITE_SOURCEMAP === "true",
+      rolldownOptions: {
+        output: {
+          // Fewer, larger boot files. The ~40 local plugin entries pull ~370
+          // tiny shared chunks; on a high-latency link the request count, not
+          // the bytes, dominates (measured 573 -> 188 requests). Rolldown
+          // copies small (<30 KB) common chunks into each importer instead of
+          // emitting them as separate files. Modules that own state (React,
+          // contexts, registries, the MF runtime) are excluded so they stay
+          // single instances - and `chunkSingletonGuardPlugin` fails the build
+          // if one is ever duplicated anyway.
+          codeSplitting: {
+            experimentalInlineCommonChunks: {
+              maxSize: 30 * 1024,
+              exclude: [...INLINE_COMMON_CHUNKS_EXCLUDE],
+            },
+          },
+        },
+      },
       // Monaco stays off the initial load via the `React.lazy(CodeEditor)`
       // boundary (see CodeEditor.tsx) — verified preserved under Module
       // Federation's automatic code-splitting. We do NOT hand-group chunks:

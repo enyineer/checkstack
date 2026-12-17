@@ -1,6 +1,12 @@
-import { describe, expect, it } from "bun:test";
+import { beforeAll, describe, expect, it } from "bun:test";
+import { loadAjv } from "./ajv-loader";
 import { configSaveErrors, prepareConfigSubmit } from "./configSubmit.logic";
 import type { JsonSchema } from "./types";
+
+// Ajv / the XML parser load lazily in the app; the app primes them on mount.
+beforeAll(async () => {
+  await loadAjv();
+});
 
 const schema: JsonSchema = {
   type: "object",

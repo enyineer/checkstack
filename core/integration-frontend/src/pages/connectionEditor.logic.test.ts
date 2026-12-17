@@ -1,4 +1,5 @@
-import { describe, expect, it } from "bun:test";
+import { beforeAll, describe, expect, it } from "bun:test";
+import { loadAjv } from "@checkstack/ui";
 import type { JsonSchema } from "@checkstack/ui";
 import {
   connectionEditorDirty,
@@ -7,6 +8,11 @@ import {
   connectionSettingsSummary,
   connectionTestPlan,
 } from "./connectionEditor.logic";
+
+// Ajv loads lazily in the app (forms prime it on mount); prime it for sync calls.
+beforeAll(async () => {
+  await loadAjv();
+});
 
 const schema: JsonSchema = {
   type: "object",

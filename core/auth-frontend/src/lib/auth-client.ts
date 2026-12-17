@@ -1,6 +1,7 @@
 import { createAuthClient } from "better-auth/react";
 import { oauthProviderClient } from "@better-auth/oauth-provider/client";
 import { getCachedRuntimeConfig } from "@checkstack/frontend-api";
+import { prefetchAwareFetch } from "./session-prefetch";
 
 // Cache for lazy-initialized client
 let cachedClient: ReturnType<typeof createAuthClient> | undefined;
@@ -29,6 +30,10 @@ export function getAuthClientLazy(): ReturnType<typeof createAuthClient> {
     cachedClient = createAuthClient({
       baseURL: baseUrl,
       basePath: "/api/auth",
+      // The first `get-session` reuses the request the HTML started at parse
+      // time (see session-prefetch.ts), so it is not queued behind the plugin
+      // module burst. Every other request is a plain fetch.
+      fetchOptions: { customFetchImpl: prefetchAwareFetch() },
       // While the page carries a signed OAuth authorization query (login or
       // consent step of an MCP client's OAuth flow), attach it as
       // `oauth_query` to POSTs so the server resumes that authorization. A

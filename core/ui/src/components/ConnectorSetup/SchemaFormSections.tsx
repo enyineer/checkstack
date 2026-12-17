@@ -1,5 +1,6 @@
 import React from "react";
 import { DynamicForm } from "../DynamicForm/DynamicForm";
+import { useAjvReady } from "../DynamicForm/ajv-loader";
 import type { FieldErrorMap } from "../DynamicForm/validation.logic";
 import type { JsonSchema, OptionsResolver } from "../DynamicForm/types";
 import { EditorSection, type EditorSectionDef, type EditorSectionProps } from "../EditorPage";
@@ -31,6 +32,8 @@ export function useSchemaFormSections({
   /** The `idPrefix` the section forms get (field ids are `<idPrefix>-<key>`). */
   idPrefix: string;
 }) {
+  // `issues` below validate against the JSON Schema with lazily loaded Ajv.
+  useAjvReady();
   const sections = React.useMemo(() => (schema ? splitSchemaSections({ schema }) : []), [schema]);
   const sectionDefs = React.useMemo<EditorSectionDef[]>(
     () => sections.map((section) => ({ id: section.id, title: section.title })),

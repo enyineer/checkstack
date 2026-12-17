@@ -1,4 +1,5 @@
-import { describe, expect, it } from "bun:test";
+import { beforeAll, describe, expect, it } from "bun:test";
+import { loadAjv } from "@checkstack/ui";
 import { githubProviderForm } from "@checkstack/gitops-common";
 import { splitSchemaSections, type JsonSchema } from "@checkstack/ui";
 import {
@@ -11,6 +12,11 @@ import {
   providerSaveErrors,
   type EditableProvider,
 } from "./providerEditor.logic";
+
+// Ajv loads lazily in the app (forms prime it on mount); prime it for sync calls.
+beforeAll(async () => {
+  await loadAjv();
+});
 
 const schema: JsonSchema = githubProviderForm.toJsonSchema();
 

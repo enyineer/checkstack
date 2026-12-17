@@ -1,4 +1,9 @@
-import React, { Suspense, type ComponentType } from "react";
+import React, {
+  Suspense,
+  createContext,
+  useContext,
+  type ComponentType,
+} from "react";
 import { reportCaughtError } from "../caught-errors";
 
 /**
@@ -85,6 +90,27 @@ class PluginErrorBoundary extends React.Component<
   }
 }
 
+/**
+ * What a lazy contribution shows while its chunk loads. Lazy components are
+ * shared across call sites (cached by `load`), so the fallback cannot be baked
+ * into the component; the host that renders it provides one through this
+ * context (see `ExtensionComponent`'s `fallback`). Nothing by default.
+ */
+export const ContributionFallbackContext = createContext<React.ReactNode>(null);
+
+/**
+ * Clears the provided fallback for everything inside it: only the contribution
+ * the host asked about shows the host's fallback, never a lazy contribution
+ * nested in it (or in the fallback itself, which would recurse).
+ */
+const NoContributionFallback: React.FC<{ children: React.ReactNode }> = ({
+  children,
+}) => (
+  <ContributionFallbackContext.Provider value={null}>
+    {children}
+  </ContributionFallbackContext.Provider>
+);
+
 /** Props a plugin contribution component may receive (slot context, or none). */
 type ContributionProps = Record<string, unknown>;
 
@@ -94,7 +120,10 @@ interface GetLazyContributionArgs {
   /** Stable identity for caching (route path or extension id). */
   id: string;
   load: LazyLoader;
-  /** Shown while the chunk loads. Defaults to nothing (invisible). */
+  /**
+   * Shown while the chunk loads. Defaults to what the rendering host provides
+   * through {@link ContributionFallbackContext} (nothing when it provides none).
+   */
   suspenseFallback?: React.ReactNode;
   /**
    * Shown if the chunk fails to load/render. Defaults to a small, visible
@@ -132,7 +161,7 @@ const lazyComponentByLoad = new WeakMap<
 export function getLazyContribution({
   id,
   load,
-  suspenseFallback = null,
+  suspenseFallback,
   // Left undefined when the caller passes nothing, so `PluginErrorBoundary`
   // falls back to its visible default notice rather than rendering nothing.
   errorFallback,
@@ -148,13 +177,25 @@ export function getLazyContribution({
   }
 
   const Lazy = React.lazy(load);
-  const Wrapped: ComponentType<ContributionProps> = (props) => (
-    <PluginErrorBoundary label={id} fallback={errorFallback}>
-      <Suspense fallback={suspenseFallback}>
-        <Lazy {...props} />
-      </Suspense>
-    </PluginErrorBoundary>
-  );
+  const Wrapped: ComponentType<ContributionProps> = (props) => {
+    const hostFallback = useContext(ContributionFallbackContext);
+    const fallback = suspenseFallback ?? hostFallback;
+    return (
+      <PluginErrorBoundary label={id} fallback={errorFallback}>
+        <Suspense
+          fallback={
+            fallback === null ? null : (
+              <NoContributionFallback>{fallback}</NoContributionFallback>
+            )
+          }
+        >
+          <NoContributionFallback>
+            <Lazy {...props} />
+          </NoContributionFallback>
+        </Suspense>
+      </PluginErrorBoundary>
+    );
+  };
   Wrapped.displayName = `LazyContribution(${id})`;
 
   lazyComponentCache.set(id, { load, component: Wrapped });

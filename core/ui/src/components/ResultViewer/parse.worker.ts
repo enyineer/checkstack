@@ -4,6 +4,7 @@
  * `{ id, text, contentType? }`; message out: `{ id, parsed }`.
  */
 import { parseBody } from "./tree.logic";
+import { loadXmlCodec } from "./xml-codec";
 
 interface ParseRequest {
   id: number;
@@ -18,5 +19,8 @@ const scope = globalThis as unknown as {
 
 scope.addEventListener("message", (event) => {
   const { id, text, contentType } = event.data;
-  scope.postMessage({ id, parsed: parseBody({ text, contentType }) });
+  // The XML parser loads lazily; make sure it is ready before parsing.
+  void loadXmlCodec().then(() => {
+    scope.postMessage({ id, parsed: parseBody({ text, contentType }) });
+  });
 });

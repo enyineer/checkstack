@@ -14,12 +14,15 @@ import {
 } from "@checkstack/triage-common";
 import {
   Button,
-  Skeleton,
   StatusGlyph,
   cn,
   statusKindStyles,
   usePerformance,
 } from "@checkstack/ui";
+import {
+  HomeVerdictBarSkeleton,
+  VERDICT_FRAME_CLASSES,
+} from "./HomeTriageSkeleton";
 import { summaryCounts } from "../logic/home-table.logic";
 import {
   VERDICT_WORDS,
@@ -55,10 +58,7 @@ export type HomeVerdictBarProps =
       onRetry: () => void;
     };
 
-const FRAME_CLASSES =
-  // Opaque (the page may draw a backdrop); on a phone it sticks to the top as
-  // one scrolling line.
-  "rounded-md border border-border bg-card px-3 py-2 max-md:sticky max-md:top-0 max-md:z-20";
+const FRAME_CLASSES = VERDICT_FRAME_CLASSES;
 
 /**
  * Home's verdict (A): "1 Down · 1 Degraded · 0 Watch · 11 Up", the
@@ -68,18 +68,7 @@ const FRAME_CLASSES =
  */
 export const HomeVerdictBar: React.FC<HomeVerdictBarProps> = (props) => {
   const { isLowPower } = usePerformance();
-  if (props.state === "loading") {
-    return (
-      <div
-        className={FRAME_CLASSES}
-        role="status"
-        aria-label="Checking health"
-        aria-busy="true"
-      >
-        <Skeleton className="h-7 w-72 max-w-full" />
-      </div>
-    );
-  }
+  if (props.state === "loading") return <HomeVerdictBarSkeleton />;
   if (props.state === "error") {
     return (
       <div

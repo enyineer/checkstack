@@ -469,6 +469,8 @@ A section renders its own heading (an `h2`) and returns `null` when it has nothi
 
 Home's page title (its one `h1`) always comes first, above the `HomeTopSlot` cards. A section that renders the page title declares `pageTitle: true` and renders the cards as the first child under its header; the shell then renders neither itself. Triage's two sections do this: the queue (title "Home") and, for a caller the queue is hidden from, the open problems. A title section is always in the top band. When no visible section declares `pageTitle`, the shell renders a "Home" title with the cards under it.
 
+A title section is code-split, so Home must not move when its chunk arrives. Declare `fallback` (an eager component) in its metadata: Home renders it in the section's place while the chunk loads, and keeps the lower band back until the top band's chunks are in, so an eager lower section never renders first and gets pushed down. Make the fallback the section's own loading frame (header, facts line, verdict and queue skeletons at their final size) and render the same frame from the loaded page while its data is pending; triage does this with `HomeTriageSkeleton`.
+
 ```tsx
 ext.slot(HomeSectionSlot, {
   id: "home-section",

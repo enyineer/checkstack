@@ -1,9 +1,10 @@
-import React from "react";
+import React, { useEffect, useLayoutEffect, useRef } from "react";
 import { Button, cn } from "@checkstack/ui";
 import type { PluginMetadata } from "@checkstack/common";
 import { Lightbulb, X } from "lucide-react";
-import { TipsApi } from "@checkstack/tips-common";
+import { TipsApi, qualifyTipId } from "@checkstack/tips-common";
 import { useTipState } from "../hooks/useTipState";
+import { readTipHeightHint, writeTipHeightHint } from "../hooks/tipHeightHints";
 import { TipGateResolver, type TipGate } from "./TipGateResolver";
 
 export interface TipBannerProps {
@@ -48,6 +49,35 @@ export interface TipBannerProps {
   };
 }
 
+/** A typical banner's height (px), reserved on a first visit before any hint. */
+const TIP_BANNER_ESTIMATED_HEIGHT = 98;
+
+/**
+ * Holds the space the banner took last time while its answers (access, the
+ * dismissed list) load, so it landing moves nothing below it. A banner that
+ * was hidden last time reserves nothing.
+ */
+const ReservedSpace: React.FC<{ tipId: string; estimate?: number }> = ({
+  tipId,
+  estimate,
+}) => {
+  const remembered = readTipHeightHint({ tipId });
+  // A first visit on this device has no hint: a reader who may see the banner
+  // (the caller only passes `estimate` then) most likely will, so reserve a
+  // typical banner's height rather than push the page down when it lands.
+  const height = remembered ?? estimate;
+  if (!height) return <></>;
+  return <div aria-hidden="true" style={{ height }} />;
+};
+
+/** Remembers that the banner takes no space (dismissed, or not for this reader). */
+const RecordHidden: React.FC<{ tipId: string }> = ({ tipId }) => {
+  useEffect(() => {
+    writeTipHeightHint({ tipId, height: 0 });
+  }, [tipId]);
+  return <></>;
+};
+
 /**
  * Inline, dismissable callout for use at the top of a page or alongside
  * an empty state. Disappears entirely once dismissed (no anchor remains),
@@ -64,12 +94,28 @@ const TipBannerBody: React.FC<Omit<TipBannerProps, "gate" | "readOnly">> = ({
   icon,
   className,
 }) => {
-  const { isDismissed, isLoading, dismiss } = useTipState({ plugin, id });
+  const { isDismissed, isLoading, dismiss, tipId } = useTipState({ plugin, id });
+  const rootRef = useRef<HTMLDivElement>(null);
+  const shown = !isDismissed && !isLoading;
+  useLayoutEffect(() => {
+    const element = rootRef.current;
+    if (!shown || !element) return;
+    writeTipHeightHint({
+      tipId,
+      height: element.getBoundingClientRect().height,
+    });
+  }, [shown, tipId]);
 
-  if (isDismissed || isLoading) return null;
+  if (isLoading) {
+    return (
+      <ReservedSpace tipId={tipId} estimate={TIP_BANNER_ESTIMATED_HEIGHT} />
+    );
+  }
+  if (isDismissed) return <RecordHidden tipId={tipId} />;
 
   return (
     <div
+      ref={rootRef}
       className={cn(
         // Porcelain: a flat opaque card. A tip is not a health state, so it
         // carries no status hue or accent stripe, just the neutral lightbulb.
@@ -140,7 +186,8 @@ export const TipBanner: React.FC<TipBannerProps> = ({
 }) => (
   <TipGateResolver gate={gate}>
     {({ allowed, loading }) => {
-      if (loading) return <></>;
+      const tipId = qualifyTipId(rest.plugin, rest.id);
+      if (loading) return <ReservedSpace tipId={tipId} />;
       if (allowed) return <TipBannerBody {...rest} />;
       if (readOnly) {
         return (
@@ -153,7 +200,7 @@ export const TipBanner: React.FC<TipBannerProps> = ({
           />
         );
       }
-      return <></>;
+      return <RecordHidden tipId={tipId} />;
     }}
   </TipGateResolver>
 );

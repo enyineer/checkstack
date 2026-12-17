@@ -12,7 +12,7 @@ import type {
   ResultValueSection,
 } from "@checkstack/common";
 import { countLabel } from "@checkstack/common";
-import { XMLBuilder } from "fast-xml-parser";
+import { getXmlCodec } from "./xml-codec";
 import { cn } from "../../utils";
 import { VirtualList } from "../VirtualList";
 import { SegmentedControl } from "../SegmentedControl";
@@ -367,13 +367,6 @@ function TruncationBanner({ text }: { text: string }) {
 
 type BodyMode = "tree" | "pretty" | "raw";
 
-const xmlBuilder = new XMLBuilder({
-  ignoreAttributes: false,
-  attributeNamePrefix: "@",
-  textNodeName: "#text",
-  format: true,
-});
-
 export const BodySectionView = forwardRef<
   SectionViewHandle,
   {
@@ -516,7 +509,9 @@ function useMemoPretty({
     if (parsed.format === "json") return prettyText(parsed.value);
     if (parsed.format === "xml") {
       try {
-        return String(xmlBuilder.build(parsed.value));
+        // A parsed XML body implies the codec loaded (it built `parsed`).
+        const builder = getXmlCodec()?.builder;
+        return builder ? String(builder.build(parsed.value)) : text;
       } catch {
         return text;
       }

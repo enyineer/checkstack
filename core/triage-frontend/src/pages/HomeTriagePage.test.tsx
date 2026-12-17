@@ -15,6 +15,7 @@ import { TriageApi, triageAccess } from "@checkstack/triage-common";
 import {
   GlobalScopeContext,
   useHomeAttention,
+  useHomeTopSettled,
   type GlobalScopeController,
 } from "@checkstack/frontend-api";
 import { makeGroup, makeIssuesOutput } from "../testing/fixtures";
@@ -72,7 +73,13 @@ const scopeController: GlobalScopeController = {
 /** Home as the shell mounts it (inside the global scope). */
 const AttentionProbe = () => {
   const attention = useHomeAttention();
-  return <p data-testid="attention">{`${attention.red}/${attention.loaded}`}</p>;
+  const settled = useHomeTopSettled();
+  return (
+    <>
+      <p data-testid="attention">{`${attention.red}/${attention.loaded}`}</p>
+      <p data-testid="settled">{String(settled)}</p>
+    </>
+  );
 };
 
 const home = (
@@ -119,6 +126,38 @@ describe("Home triage queue", () => {
     expect(view.queryByText("No problems found")).toBeNull();
     // An unknown answer does not collapse the lower band.
     expect(view.getByTestId("attention").textContent).toBe("false/false");
+    // ... but a failed read IS settled: the lower band must not wait forever.
+    expect(view.getByTestId("settled").textContent).toBe("true");
+  });
+
+  it("keeps the header and the queue's frames, with no empty state or spinner, while the first answer is pending", async () => {
+    const view = await renderPlugin({
+      ui: home,
+      as: userPersona({ rules: [issuesRule] }),
+      overrides: [signedIn],
+      apis: [
+        problemsApi,
+        mockApi(TriageApi, {
+          getHomePreferences: async () => noPreferences,
+          getMyTasks: async () => noTasks,
+          // Never answers: the page stays in its loading state.
+          getIssues: () => new Promise(() => {}),
+        }),
+      ],
+    });
+    // The page title and the verdict frame are there before any data.
+    expect(view.getByRole("heading", { level: 1 }).textContent).toBe("Home");
+    expect(view.getByRole("status", { name: "Checking health" })).toBeTruthy();
+    // The facts line and the scope switch are frames, so filling them in
+    // does not push the queue down; nothing claims an answer.
+    expect(view.container.querySelector(".h-5 .h-3\\.5")).toBeTruthy();
+    expect(view.queryByText("No problems found")).toBeNull();
+    expect(view.queryByText(/systems you can see are up/)).toBeNull();
+    expect(view.queryByText("No systems yet")).toBeNull();
+    expect(view.queryByRole("progressbar")).toBeNull();
+    expect(view.getByTestId("attention").textContent).toBe("false/false");
+    // The shell keeps the lower band back while the first answer is pending.
+    expect(view.getByTestId("settled").textContent).toBe("false");
   });
 
   it("shows the all-clear only for a ready, complete, empty answer", async () => {
@@ -190,6 +229,7 @@ describe("Home triage queue", () => {
     expect(bar.textContent).toContain("1Down");
     expect(bar.textContent).toContain("11Up");
     expect(view.getByTestId("attention").textContent).toBe("true/true");
+    expect(view.getByTestId("settled").textContent).toBe("true");
     expect(view.getByRole("heading", { level: 1 }).textContent).toBe("Home");
     expect(view.getByText("Showing all systems (12)")).toBeTruthy();
     expect(view.getByText(/Updated/)).toBeTruthy();
@@ -228,5 +268,7 @@ describe("Home triage queue", () => {
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(view.queryByRole("heading", { name: "Home" })).toBeNull();
     expect(view.calls.filter((call) => call.procedure === "getIssues")).toEqual([]);
+    // A refused read is settled too (the open-problems section takes over).
+    expect(view.getByTestId("settled").textContent).toBe("true");
   });
 });

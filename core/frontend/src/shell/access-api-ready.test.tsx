@@ -63,6 +63,17 @@ function real(): AccessApi {
   };
 }
 
+/** The auth plugin's AccessApi while the caller's access rules are being fetched. */
+function realWithFacts({ loading }: { loading: boolean }): AccessApi {
+  return {
+    ...real(),
+    useGatePrincipal: () => {
+      const [loaded] = useState(principal);
+      return useMemo(() => ({ loading, principal: loaded }), [loading, loaded]);
+    },
+  };
+}
+
 /** Stands in for shell chrome with local state, like the command palette. */
 function Palette() {
   const [open, setOpen] = useState(false);
@@ -77,11 +88,14 @@ function Palette() {
 function Host({
   api,
   pluginsInitializing,
+  localPluginsLoading = pluginsInitializing,
   gated,
   children = <Palette />,
 }: {
   api: AccessApi;
   pluginsInitializing: boolean;
+  /** True until every bundled plugin has registered (default: as initializing). */
+  localPluginsLoading?: boolean;
   gated: boolean;
   children?: ReactNode;
 }) {
@@ -92,6 +106,7 @@ function Host({
       <PlaceholderApiBoundary>
         {gated ? (
           <AccessApiReady
+            localPluginsLoading={localPluginsLoading}
             pluginsInitializing={pluginsInitializing}
             fallback={<p>skeleton</p>}
           >
@@ -118,7 +133,14 @@ describe("shell chrome across the AccessApi swap and plugin registration", () =>
     const view = render(<Host api={placeholder()} pluginsInitializing gated />);
     // The auth plugin registers: the placeholder is replaced.
     act(() => {
-      view.rerender(<Host api={real()} pluginsInitializing gated />);
+      view.rerender(
+        <Host
+          api={real()}
+          pluginsInitializing
+          localPluginsLoading={false}
+          gated
+        />,
+      );
     });
     const trigger = view.getByText("Open search");
     fireEvent.click(trigger);
@@ -128,7 +150,14 @@ describe("shell chrome across the AccessApi swap and plugin registration", () =>
     // then loading finishes.
     for (let index = 0; index < 5; index++) {
       act(() => {
-        view.rerender(<Host api={real()} pluginsInitializing gated />);
+        view.rerender(
+          <Host
+            api={real()}
+            pluginsInitializing
+            localPluginsLoading={false}
+            gated
+          />,
+        );
       });
     }
     act(() => {
@@ -136,6 +165,69 @@ describe("shell chrome across the AccessApi swap and plugin registration", () =>
     });
     expect(view.getByRole("dialog")).toBeTruthy();
     expect(view.getByText("Open search")).toBe(trigger);
+  });
+
+  // The sidebar's entries come from the plugins: a shell mounted while some are
+  // still registering showed only "Home" and "Problems" and then grew.
+  it("keeps the loader until every bundled plugin has registered, even after the auth swap", () => {
+    const view = render(
+      <Host
+        api={real()}
+        pluginsInitializing
+        localPluginsLoading
+        gated
+      />,
+    );
+    expect(view.queryByText("Open search")).toBeNull();
+    expect(view.getByText("skeleton")).toBeTruthy();
+    act(() => {
+      view.rerender(
+        <Host
+          api={real()}
+          pluginsInitializing
+          localPluginsLoading={false}
+          gated
+        />,
+      );
+    });
+    // Runtime remotes still loading do not hold the shell back.
+    expect(view.getByText("Open search")).toBeTruthy();
+  });
+
+  // The sidebar filters by the caller's access: a shell mounted while the rules
+  // were still loading showed only the ungated entries (2 of 7) and grew.
+  it("keeps the loader until the caller's access facts have arrived, then latches open", () => {
+    const view = render(
+      <Host
+        api={realWithFacts({ loading: true })}
+        pluginsInitializing={false}
+        gated
+      />,
+    );
+    expect(view.queryByText("Open search")).toBeNull();
+    expect(view.getByText("skeleton")).toBeTruthy();
+    act(() => {
+      view.rerender(
+        <Host
+          api={realWithFacts({ loading: false })}
+          pluginsInitializing={false}
+          gated
+        />,
+      );
+    });
+    expect(view.getByText("Open search")).toBeTruthy();
+    // A later refetch of the facts must not put the loader over the shell.
+    act(() => {
+      view.rerender(
+        <Host
+          api={realWithFacts({ loading: true })}
+          pluginsInitializing={false}
+          gated
+        />,
+      );
+    });
+    expect(view.getByText("Open search")).toBeTruthy();
+    expect(view.queryByText("skeleton")).toBeNull();
   });
 
   it("opens once no auth plugin is coming (loading finished on the placeholder)", () => {

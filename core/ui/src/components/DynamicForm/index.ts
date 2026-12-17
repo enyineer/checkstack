@@ -1,5 +1,9 @@
 // Main components
 export { DynamicForm } from "./DynamicForm";
+// Ajv loads lazily; forms prime it on mount. Exposed so logic tests that call
+// `prepareConfigSubmit` synchronously can await it first; `useAjvReady` is for
+// components that derive validation problems during render.
+export { loadAjv, useAjvReady } from "./ajv-loader";
 export { applySchemaDefaults } from "./utils";
 export { SchemaForm, type SchemaFormProps } from "./SchemaForm";
 export {

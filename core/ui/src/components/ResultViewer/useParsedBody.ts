@@ -1,5 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
-import { parseBody, WORKER_THRESHOLD_BYTES, type ParsedBody } from "./tree.logic";
+import {
+  needsXmlCodec,
+  parseBody,
+  WORKER_THRESHOLD_BYTES,
+  type ParsedBody,
+} from "./tree.logic";
+import { loadXmlCodec } from "./xml-codec";
 
 export type ParsedBodyState =
   | { status: "parsing" }
@@ -25,10 +31,22 @@ export function useParsedBody({
   contentType?: string;
   enabled: boolean;
 }): ParsedBodyState {
-  const offThread = enabled && text.length > WORKER_THRESHOLD_BYTES && canUseWorker();
+  // An XML body needs the lazily loaded parser (xml-codec.ts): wait for it
+  // ("parsing" skeleton) instead of showing the XML as text.
+  const [, setCodecLoaded] = useState(false);
+  const waitingForXml = enabled && needsXmlCodec({ text, contentType });
+  useEffect(() => {
+    if (waitingForXml) void loadXmlCodec().then(() => setCodecLoaded(true));
+  }, [waitingForXml]);
+
+  const offThread =
+    enabled && !waitingForXml && text.length > WORKER_THRESHOLD_BYTES && canUseWorker();
   const inline = useMemo<ParsedBody | undefined>(
-    () => (enabled && !offThread ? parseBody({ text, contentType }) : undefined),
-    [enabled, offThread, text, contentType],
+    () =>
+      enabled && !offThread && !waitingForXml
+        ? parseBody({ text, contentType })
+        : undefined,
+    [enabled, offThread, waitingForXml, text, contentType],
   );
   const [workerResult, setWorkerResult] = useState<
     { text: string; parsed: ParsedBody } | undefined

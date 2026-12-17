@@ -47,6 +47,7 @@ import {
   BackLink,
   Button,
   MarkdownBlock,
+  preloadMarkdownHtml,
   ReferencedItems,
   LinksEditor,
   resolveSystemLabel,
@@ -72,6 +73,10 @@ import { MaintenanceWindowHero } from "../components/MaintenanceWindowHero";
 import {
   getMaintenanceStatusBadge,
 } from "../utils/badges";
+
+// Updates and descriptions may embed HTML: fetch its parser while the page's
+// data loads, so the first render is already final.
+preloadMarkdownHtml();
 
 const MaintenanceDetailPageContent: React.FC = () => {
   const { maintenanceId } = useParams<{ maintenanceId: string }>();

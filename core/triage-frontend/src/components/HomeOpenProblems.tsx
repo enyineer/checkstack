@@ -7,6 +7,7 @@ import {
   accessApiRef,
   useApi,
   useGlobalScopeOptional,
+  useReportHomeTopSettled,
 } from "@checkstack/frontend-api";
 import { triageContract } from "@checkstack/triage-common";
 import { problemsContract, problemsRoutes } from "@checkstack/problems-common";
@@ -80,6 +81,10 @@ export const HomeOpenProblemsSection: React.FC = () => {
   // declares the same read, so Home's shell renders the title for them.
   const problems = accessApi.useProcedureAccess(problemsContract.listProblems);
   const environmentId = useGlobalScopeOptional()?.environmentId;
+  // This section stands in for the queue: once it renders (the queue is
+  // refused), the top band is settled for the shell.
+  const rendersContent = !(queue.loading || queue.allowed || !problems.allowed);
+  useReportHomeTopSettled(rendersContent);
   if (queue.loading || queue.allowed || !problems.allowed) return null;
   return (
     <PageLayout title="Home" maxWidth="5xl">

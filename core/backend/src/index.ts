@@ -61,7 +61,20 @@ import { frontendSignalForHook } from "./services/frontend-lifecycle-signals";
 import { QueuePluginRegistryImpl } from "./services/queue-plugin-registry";
 import { QueueManagerImpl } from "./services/queue-manager";
 import { CachePluginRegistryImpl } from "./services/cache-plugin-registry";
+import { createScopedCache } from "@checkstack/cache-api";
 import { CacheManagerImpl } from "./services/cache-manager";
+import {
+  REVALIDATE_CACHE_CONTROL,
+  respondCacheable,
+  strongEtag,
+} from "./static/http-caching";
+import {
+  createCachedPluginAssetLookup,
+  createHostAssetHandler,
+  invalidatePluginAssetRecord,
+  servePluginAsset,
+  serveHostFile,
+} from "./static/frontend-static";
 import { PostgresPluginArtifactStore } from "./services/plugin-artifact-store";
 import { DefaultPluginInstallerRegistry } from "./services/plugin-installers/installer-registry";
 import { PluginEventRecorder } from "./services/plugin-event-recorder";
@@ -633,13 +646,13 @@ if (fs.existsSync(docsDistPath)) {
 const frontendDistPath = process.env.CHECKSTACK_FRONTEND_DIST;
 if (frontendDistPath && fs.existsSync(frontendDistPath)) {
   rootLogger.info(`📦 Serving frontend from: ${frontendDistPath}`);
-  /** Serve a static file via Hono's context to preserve headers through middleware. */
-  const serveFile = async (c: Context, filePath: string) => {
-    const file = Bun.file(filePath);
-    const content = await file.arrayBuffer();
-    c.header("Content-Type", file.type);
-    return c.body(content);
-  };
+  /**
+   * Serve a root-level static file (e.g. `/favicon.svg`) through Hono's context
+   * to preserve headers through middleware: `no-cache` + a content ETag (304 on
+   * a matching `If-None-Match`).
+   */
+  const serveFile = (c: Context, filePath: string) =>
+    serveHostFile({ c, filePath });
 
   /**
    * Serve a bundle's HTML entry with the frontend bootstrap blob inlined.
@@ -670,22 +683,25 @@ if (frontendDistPath && fs.existsSync(frontendDistPath)) {
     const enabledPlugins = publicMatch
       ? []
       : await getEnabledRemoteFrontendPlugins();
-    c.header("Cache-Control", "no-cache");
-    return c.html(injectBootstrap({ html, bootstrap: { config, enabledPlugins } }));
+    // ETag of the FINAL injected bytes (per-deployment plugin list included), so
+    // a revalidation is a 304 only while the page would be byte-identical.
+    const injected = injectBootstrap({
+      html,
+      bootstrap: { config, enabledPlugins },
+    });
+    return respondCacheable({
+      c,
+      body: injected,
+      contentType: "text/html; charset=UTF-8",
+      cacheControl: REVALIDATE_CACHE_CONTROL,
+      etag: strongEtag({ bytes: new TextEncoder().encode(injected) }),
+    });
   };
 
   // Serve static assets (JS, CSS, images, etc.)
   // Fall through to next() on miss so plugin-asset routes (registered later
   // during init at /assets/plugins/:pluginName/*) get a chance to match.
-  app.get("/assets/*", async (c, next) => {
-    const assetPath = c.req.path.replace("/assets/", "");
-    const filePath = path.join(frontendDistPath, "assets", assetPath);
-
-    if (fs.existsSync(filePath)) {
-      return serveFile(c, filePath);
-    }
-    return next();
-  });
+  app.get("/assets/*", createHostAssetHandler({ frontendDistPath }));
 
   // Serve root-level static files (e.g., /favicon.svg) from the dist directory
   // before the SPA fallback, so they don't get caught by the index.html handler
@@ -986,45 +1002,34 @@ const init = async () => {
   // name (two segments when it starts with `@`) from the asset path.
   // e.g. /assets/plugins/@acme/widget-frontend/mf-manifest.json ->
   //      runtime_plugins/node_modules/@acme/widget-frontend/dist/mf-manifest.json
-  const ASSET_CONTENT_TYPES: Record<string, string> = {
-    ".js": "text/javascript",
-    ".mjs": "text/javascript",
-    ".css": "text/css",
-    ".json": "application/json",
-    ".map": "application/json",
-    ".wasm": "application/wasm",
-  };
+  // The `plugins` row behind every asset request lives on the SHARED platform
+  // cache (never a pod-local map); install / update / uninstall delete it for
+  // every pod (see the lifecycle subscriptions below).
+  const pluginAssetCache = createScopedCache({
+    pluginId: "core.plugin-assets",
+    provider: cacheManager.getProvider(),
+  });
+  const lookupPluginAsset = createCachedPluginAssetLookup({
+    cache: pluginAssetCache,
+    load: async ({ name }) => {
+      const [row] = await db.select().from(plugins).where(eq(plugins.name, name));
+      return row
+        ? { type: row.type, version: row.version, path: row.path }
+        : undefined;
+    },
+  });
   app.use("/assets/plugins/*", async (c, next) => {
     // `/assets/plugins/<package>[/@<version>]/<file>`; see `pluginAssetBase`.
     const parsed = parsePluginAssetPath({ requestPath: c.req.path });
     if (!parsed) return next();
-    const { packageName: pluginName, version, assetPath } = parsed;
-
-    const results = await db
-      .select()
-      .from(plugins)
-      .where(eq(plugins.name, pluginName));
-    const plugin = results[0];
-    if (!plugin || !hasFrontendPart({ type: plugin.type })) {
-      return next();
-    }
-    // A page still holding an older version asks for that version's URLs:
-    // answer 404 rather than mix the new version's files into the old code.
-    if (version !== undefined && version !== plugin.version) {
-      return next();
-    }
-
-    const distDir = path.join(plugin.path, "dist");
-    const filePath = path.join(distDir, assetPath);
-    if (!filePath.startsWith(distDir + path.sep)) return next();
-    if (fs.existsSync(filePath)) {
-      const type =
-        ASSET_CONTENT_TYPES[path.extname(filePath)] ??
-        "application/octet-stream";
-      c.header("Content-Type", type);
-      return c.body(fs.readFileSync(filePath));
-    }
-    return next();
+    const response = await servePluginAsset({
+      c,
+      record: await lookupPluginAsset({ name: parsed.packageName }),
+      requestedVersion: parsed.version,
+      assetPath: parsed.assetPath,
+      hasFrontendPart,
+    });
+    return response ?? next();
   });
 
   // 2. Initialize Signal Service (before plugins so they can use it)
@@ -1289,6 +1294,10 @@ const init = async () => {
     "core",
     coreHooks.pluginInstalled,
     async ({ packageName, version, hasFrontendRemote }) => {
+      await invalidatePluginAssetRecord({
+        cache: pluginAssetCache,
+        name: packageName,
+      });
       const signal = frontendSignalForHook({
         kind: "installed",
         packageName,
@@ -1312,6 +1321,10 @@ const init = async () => {
     "core",
     coreHooks.pluginDeregistered,
     async ({ packageName, hasFrontendRemote }) => {
+      await invalidatePluginAssetRecord({
+        cache: pluginAssetCache,
+        name: packageName,
+      });
       const signal = frontendSignalForHook({
         kind: "deregistered",
         packageName,

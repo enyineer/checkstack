@@ -26,6 +26,7 @@ import {
   AlertDescription,
   AlertTitle,
   parseServerValidationData,
+  useAjvReady,
   validateAgainstJsonSchema,
   formatDateTime,
   ColorPicker,
@@ -694,6 +695,7 @@ export const StatusPageBuilderPage: React.FC = () => {
   }>({ byBlock: {}, unmapped: [] });
   const descriptorOf = (type: string): WidgetTypeDescriptor | undefined =>
     widgetTypes.find((w) => w.id === type);
+  const ajvReady = useAjvReady(); // block config problems use lazily loaded Ajv
   const clientErrors = useMemo(() => {
     const byBlock: Record<string, Record<string, string>> = {};
     if (!validateConfigs) return byBlock;
@@ -710,7 +712,8 @@ export const StatusPageBuilderPage: React.FC = () => {
       );
     }
     return byBlock;
-  }, [validateConfigs, blocks, widgetTypes]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- ajvReady re-derives the errors once Ajv has loaded
+  }, [validateConfigs, blocks, widgetTypes, ajvReady]);
   const blockErrors = (blockId: string): Record<string, string> => ({
     ...serverIssues.byBlock[blockId],
     ...clientErrors[blockId],

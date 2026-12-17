@@ -143,6 +143,51 @@ export function useReportHomeAttentionState(state: HomeAttentionState): void {
   }, [report, red, loaded]);
 }
 
+// ─── Top band settled (is the header's data answered?) ───────────────────────
+
+const SETTLED_EMPTY = false;
+
+/**
+ * Fold the "top band settled" reports: settled when ANY reporter says so. A
+ * section that is still loading reports `false` and contributes nothing, so
+ * one slow reporter never holds the band back once another has answered.
+ */
+export function combineHomeTopSettled({
+  states,
+}: {
+  states: readonly boolean[];
+}): boolean {
+  return states.some(Boolean);
+}
+
+const topSettledStore = createReportStore<boolean>({
+  combine: (states) => combineHomeTopSettled({ states }),
+  empty: SETTLED_EMPTY,
+});
+
+/**
+ * Has the top band's data settled (answered, failed or denied)? The shell
+ * keeps the lower band back until it has, because the top band's data decides
+ * its height (the queue is taller or shorter than its loading frame), and a
+ * lower band mounted earlier would be pushed around by that answer. Always
+ * pair it with a timeout: a top section that never reports (a failed chunk)
+ * must not hide the lower band forever.
+ */
+export function useHomeTopSettled(): boolean {
+  return useStoreState({ store: topSettledStore });
+}
+
+/**
+ * Report whether this top-band section's data has settled. Error and denial
+ * count as settled; only a pending first read does not.
+ */
+export function useReportHomeTopSettled(settled: boolean): void {
+  const report = useReporter({ store: topSettledStore });
+  useEffect(() => {
+    report(settled);
+  }, [report, settled]);
+}
+
 // ─── Last visit ──────────────────────────────────────────────────────────────
 
 /** The visit before this one, for "changed since your last visit". */

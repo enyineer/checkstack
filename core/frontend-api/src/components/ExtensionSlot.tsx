@@ -1,8 +1,11 @@
-import { memo, useRef, type ComponentType } from "react";
+import { memo, useRef, type ComponentType, type ReactNode } from "react";
 import type { Extension, SlotContext } from "../plugin";
 import type { SlotDefinition } from "../slots";
 import { useSlotExtensions } from "../use-slot-extensions";
-import { getLazyContribution } from "./LazyContribution";
+import {
+  ContributionFallbackContext,
+  getLazyContribution,
+} from "./LazyContribution";
 import {
   slotContextUnchanged,
   warnOnUnstableSlotContext,
@@ -23,9 +26,16 @@ export function ExtensionComponent<
 >({
   extension,
   context,
+  fallback,
 }: {
   extension: Extension<TSlot>;
   context?: SlotContext<TSlot>;
+  /**
+   * Shown in place of a lazy (`load`) extension while its chunk loads, so a
+   * host that must keep its layout stable can reserve the frame. Nothing by
+   * default. Ignored by eager extensions.
+   */
+  fallback?: ReactNode;
 }) {
   // The slot's context was type-checked against this extension at registration
   // time (createSlotExtension); it's erased to a props bag for rendering.
@@ -44,7 +54,13 @@ export function ExtensionComponent<
         default: ComponentType<Record<string, unknown>>;
       }>,
     });
-    return <Lazy {...props} />;
+    return fallback === undefined ? (
+      <Lazy {...props} />
+    ) : (
+      <ContributionFallbackContext.Provider value={fallback}>
+        <Lazy {...props} />
+      </ContributionFallbackContext.Provider>
+    );
   }
   return null;
 }

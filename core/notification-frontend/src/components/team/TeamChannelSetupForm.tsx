@@ -11,6 +11,7 @@ import {
   listSecretFieldKeys,
   prepareConfigSubmit,
   schemaSectionIssues,
+  useAjvReady,
   splitSchemaSections,
   useConnectorSetup,
   useUnsavedChangesGuard,
@@ -172,6 +173,7 @@ export function TeamChannelSetupForm({
   const draftDirty = patch !== undefined;
   const action = primaryAction({ progress, draftDirty, addressTouched });
 
+  const ajvReady = useAjvReady(); // issues validate with lazily loaded Ajv
   const addressIssues = useMemo(
     () =>
       schema
@@ -182,7 +184,8 @@ export function TeamChannelSetupForm({
             idPrefix: TEAM_CHANNEL_FIELD_PREFIX,
           }).map((issue) => ({ ...issue, section: "destination" as const }))
         : [],
-    [schema, address, keptSecrets],
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- ajvReady re-derives the issues once Ajv has loaded
+    [schema, address, keptSecrets, ajvReady],
   );
   const issues = setupIssues({
     progress,

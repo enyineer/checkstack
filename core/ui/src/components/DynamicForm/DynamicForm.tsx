@@ -10,6 +10,7 @@ import { deriveClientFieldErrors } from "./validation.logic";
 import { FormBody } from "./FormBody";
 import { errorForField } from "./formLayout.logic";
 import { useFormOptionsResolvers } from "./FormHost";
+import { useAjvReady } from "./ajv-loader";
 
 /**
  * DynamicForm generates a form from a JSON Schema: the controlled form
@@ -45,6 +46,10 @@ export const DynamicForm: React.FC<DynamicFormProps> = ({
   idPrefix,
   part,
 }) => {
+  // Ajv (JSON-Schema validation) loads lazily; start it now so it is ready long
+  // before the first submit.
+  useAjvReady();
+
   // Track previous validity to avoid redundant callbacks
   const prevValidRef = React.useRef<boolean | undefined>(undefined);
 

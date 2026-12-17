@@ -4,6 +4,7 @@ import {
   EmptyState,
   LoadingSpinner,
   MarkdownBlock,
+  preloadMarkdownHtml,
   QueryErrorState,
   StatusPill,
   statusKindStyles,
@@ -34,6 +35,10 @@ import {
   INCIDENT_STATUS_PRESENTER,
   MAINTENANCE_STATUS_PRESENTER,
 } from "../components/UpdatesTimeline";
+
+// Updates and descriptions may embed HTML: fetch its parser while the page's
+// data loads, so the first render is already final.
+preloadMarkdownHtml();
 
 /**
  * Public incident / maintenance DETAIL pages. Each renders ENTIRELY from a

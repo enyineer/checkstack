@@ -178,12 +178,12 @@ export interface HomeSectionMetadata {
   id: string;
   /** Position within the band (lower first). Triage is `0`; leave room between sections. */
   order?: number;
-  /** Gate (`evaluateGate`, team-aware) a visitor must pass; omit for everyone. */
+  /** Gate a visitor must pass (team-aware); omit for everyone. */
   gate?: Gate;
   /**
-   * The section renders Home's page header (the one h1) and, as its first
-   * child, `<ExtensionSlot slot={HomeTopSlot} />`; then the shell renders
-   * neither. Always top band. Without such a section the shell renders "Home".
+   * Renders Home's header (the one h1) and, first under it,
+   * `<ExtensionSlot slot={HomeTopSlot} />`; the shell then renders neither.
+   * Always top band. Without one the shell renders "Home".
    */
   pageTitle?: boolean;
   /** `"top"` (default, fixed) or `"lower"` (collapsible, hideable). */
@@ -192,6 +192,8 @@ export interface HomeSectionMetadata {
   title?: string;
   /** Lower band only: may the user hide it. Default `true`. */
   hideable?: boolean;
+  /** pageTitle: eager loading frame. */
+  fallback?: React.ComponentType;
 }
 
 /** Context of a {@link HomeSectionSlot} filler. */

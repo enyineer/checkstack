@@ -1,4 +1,5 @@
-import { describe, expect, it } from "bun:test";
+import { beforeAll, describe, expect, it } from "bun:test";
+import { loadAjv } from "../DynamicForm/ajv-loader";
 import type { JsonSchema } from "../DynamicForm/types";
 import {
   formatSecondsShort,
@@ -12,6 +13,11 @@ import {
   serverFieldIssues,
   splitSchemaSections,
 } from "./schema-sections.logic";
+
+// Ajv / the XML parser load lazily in the app; the app primes them on mount.
+beforeAll(async () => {
+  await loadAjv();
+});
 
 const schema = {
   type: "object",

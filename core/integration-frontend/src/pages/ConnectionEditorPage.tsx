@@ -38,6 +38,7 @@ import {
   configSaveErrors,
   listSecretFieldKeys,
   prepareConfigSubmit,
+  useAjvReady,
   useEditorSections,
   useSaveShortcut,
   useUnsavedChangesGuard,
@@ -197,6 +198,7 @@ const ConnectionEditorForm: React.FC<{
       ] as const satisfies ReadonlyArray<{ id: ConnectionSectionId; title: string }>,
     [providerName],
   );
+  useAjvReady(); // issues below validate with lazily loaded Ajv
   const issues = connectionEditorIssues({ name, schema, value: config, keepExistingSecretFields });
   const editor = useEditorSections<ConnectionSectionId>({ prefix: CONNECTION_EDITOR_PREFIX, sections, issues });
 

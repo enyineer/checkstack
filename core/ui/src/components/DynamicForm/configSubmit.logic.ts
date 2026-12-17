@@ -1,6 +1,7 @@
 import { extractErrorMessage } from "@checkstack/common";
 import type { JsonSchema } from "./types";
 import { validateAgainstJsonSchema } from "./schemaValidation.logic";
+import { getAjv, loadAjv } from "./ajv-loader";
 import {
   deriveServerFieldErrors,
   omitKeepExistingSecrets,
@@ -22,7 +23,15 @@ export function prepareConfigSubmit({
   schema: JsonSchema;
   value: Record<string, unknown>;
   keepExistingSecretFields?: string[];
-}): { ok: true; config: Record<string, unknown> } | { ok: false; errors: FieldErrorMap } {
+}):
+  | { ok: true; config: Record<string, unknown> }
+  | { ok: false; errors: FieldErrorMap; loading?: true } {
+  // The JSON-Schema validator loads lazily. Never report "valid" while it is
+  // still loading: block the submit (the caller can retry in a moment).
+  if (!getAjv()) {
+    void loadAjv();
+    return { ok: false, errors: {}, loading: true };
+  }
   const problems = validateAgainstJsonSchema({ schema, value, keepExistingSecretFields });
   if (problems.length > 0) {
     const errors: FieldErrorMap = {};

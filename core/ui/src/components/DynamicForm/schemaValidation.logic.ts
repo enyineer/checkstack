@@ -1,11 +1,11 @@
-import Ajv, { type ErrorObject, type ValidateFunction } from "ajv";
-import addFormats from "ajv-formats";
+import type { ErrorObject, ValidateFunction } from "ajv";
 import type { z } from "zod";
 import { formatDuration, storedDurationToMs, type FieldDurationHint } from "@checkstack/common";
 
 import type { JsonSchema, JsonSchemaProperty } from "./types";
 import { fieldLabel, isFieldHiddenByCondition } from "./utils";
 import type { FieldErrorMap } from "./validation.logic";
+import { getAjv } from "./ajv-loader";
 
 /**
  * Kinds of problems. `format` problems (a malformed URL, email or regular
@@ -21,13 +21,15 @@ export interface FieldProblem {
   kind: FieldProblemKind;
 }
 
-const ajv = new Ajv({ allErrors: true, strict: false, validateSchema: false });
-addFormats(ajv);
 const compiled = new WeakMap<object, ValidateFunction | null>();
 
 function compile(schema: JsonSchema): ValidateFunction | null {
   const cached = compiled.get(schema);
   if (cached !== undefined) return cached;
+  // Ajv loads lazily (see ajv-loader.ts); not ready yet means "not compiled",
+  // and is deliberately NOT cached so the next call compiles.
+  const ajv = getAjv();
+  if (!ajv) return null;
   let fn: ValidateFunction | null = null;
   try {
     // Zod emits a draft 2020-12 `$schema`; validate the content, not the dialect.

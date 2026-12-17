@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { SlidersHorizontal } from "lucide-react";
 import {
   DashboardSlot,
@@ -7,11 +7,14 @@ import {
   HomeSectionSlot,
   HomeTopSlot,
   accessApiRef,
+  pluginRegistry,
   useApi,
   useHomeAttention,
   useHomeLayout,
+  useHomeTopSettled,
   useSlotExtensions,
   type HomeSectionContext,
+  type HomeSectionMetadata,
 } from "@checkstack/frontend-api";
 import {
   Button,
@@ -20,19 +23,34 @@ import {
   Popover,
   PopoverContent,
   PopoverTrigger,
+  Skeleton,
 } from "@checkstack/ui";
-import { PageSkeleton } from "../components/AppSkeletons";
 import {
   homeBands,
   homeHeaderOwner,
+  homeHeaderSection,
   homeSections,
   isSectionCollapsed,
   toggleHiddenSection,
   type HomeSectionEntry,
 } from "./home-sections.logic";
 
+/** How long the lower band waits for the top band's data before showing anyway. */
+export const TOP_SETTLE_TIMEOUT_MS = 3000;
+
 /** Home's title when no section renders one (see `pageTitle`). */
 const HOME_TITLE = "Home";
+
+/**
+ * Home's loading frame when the section that renders the header supplies none
+ * (and before the caller's access is known): the real "Home" title and a body
+ * frame, never a different-looking page skeleton that is then replaced.
+ */
+const HomeLoadingFrame: React.FC = () => (
+  <PageLayout title={HOME_TITLE} maxWidth="5xl">
+    <Skeleton className="h-24 w-full" />
+  </PageLayout>
+);
 
 /** One extension as the route holds it (the slot's own type, narrowed). */
 type SectionExtension = ReturnType<
@@ -49,7 +67,9 @@ const HomeSectionHost: React.FC<{
   entry: HomeSectionEntry;
   collapsed: boolean;
   onExpand: (id: string) => void;
-}> = ({ extension, entry, collapsed, onExpand }) => {
+  /** Shown in the section's place while its chunk loads. */
+  fallback?: React.ReactNode;
+}> = ({ extension, entry, collapsed, onExpand, fallback }) => {
   const { id } = entry;
   const expand = useCallback(() => onExpand(id), [onExpand, id]);
   const context = useMemo<HomeSectionContext>(
@@ -61,7 +81,11 @@ const HomeSectionHost: React.FC<{
   // of stretching against the stack and pushing the next section away.
   return (
     <div data-home-section={id} data-home-band={entry.band}>
-      <ExtensionComponent extension={extension} context={context} />
+      <ExtensionComponent
+        extension={extension}
+        context={context}
+        fallback={fallback}
+      />
     </div>
   );
 };
@@ -138,8 +162,11 @@ const CustomizeHomeMenu: React.FC<{
  */
 export function HomeRoute({
   pluginsInitializing,
+  settleTimeoutMs = TOP_SETTLE_TIMEOUT_MS,
 }: {
   pluginsInitializing: boolean;
+  /** How long the lower band waits for the top band's data (tests shorten it). */
+  settleTimeoutMs?: number;
 }): React.ReactElement {
   const sectionExtensions = useSlotExtensions(HomeSectionSlot);
   const { principal, loading: accessLoading } =
@@ -165,6 +192,7 @@ export function HomeRoute({
           band: extension.metadata.band,
           title: extension.metadata.title,
           hideable: extension.metadata.hideable,
+          fallback: extension.metadata.fallback,
         })),
         principal,
       }),
@@ -175,11 +203,80 @@ export function HomeRoute({
     [sections, layout.hiddenSections],
   );
 
-  // Which sections are allowed is unknown until the caller's facts arrive,
-  // and the sections themselves until the plugins have registered.
-  if (accessLoading) return <PageSkeleton />;
+  // The top band's code-split sections: Home's header and verdict live in
+  // them. The lower band (below them) mounts only once their chunks are in, so
+  // an eager lower section ("Get started") can never render first and then be
+  // pushed down when the header section arrives.
+  const topLoaders = useMemo(
+    () =>
+      bands.top.flatMap((entry) => {
+        const load = sectionExtensions.find(
+          (candidate) => candidate.id === entry.extensionId,
+        )?.load;
+        return load ? [load] : [];
+      }),
+    [bands.top, sectionExtensions],
+  );
+  const [settledLoaders, setSettledLoaders] = useState<typeof topLoaders>();
+  useEffect(() => {
+    let cancelled = false;
+    // The same module promise React.lazy awaits (dynamic imports are cached),
+    // so this costs no second download. A failed chunk counts as settled: the
+    // section's own error boundary reports it, the rest of Home still shows.
+    void Promise.allSettled(topLoaders.map((load) => load())).then(() => {
+      if (!cancelled) setSettledLoaders(topLoaders);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [topLoaders]);
+  const topBandLoaded =
+    topLoaders.length === 0 || settledLoaders === topLoaders;
+
+  // The top band's DATA decides its height (the queue is shorter or taller than
+  // its loading frame), so the lower band also waits for the top band to report
+  // `settled` (error and denial count). A top band that never reports (a chunk
+  // that failed to load, a third-party section) must not hide the lower band
+  // forever: after TOP_SETTLE_TIMEOUT_MS it shows anyway.
+  const topReportedSettled = useHomeTopSettled();
+  const [settleTimedOut, setSettleTimedOut] = useState(false);
+  useEffect(() => {
+    if (!topBandLoaded || topLoaders.length === 0) return;
+    const timer = setTimeout(
+      () => setSettleTimedOut(true),
+      settleTimeoutMs,
+    );
+    return () => clearTimeout(timer);
+  }, [topBandLoaded, topLoaders.length, settleTimeoutMs]);
+  const topBandSettled =
+    topBandLoaded &&
+    (topLoaders.length === 0 || topReportedSettled || settleTimedOut);
+
+  // Which sections are allowed is unknown until the caller's facts arrive:
+  // show the loading frame of the section that will render the header (the
+  // lowest-order title section, however it is gated), so the page the access
+  // check resolves into has the same header and frames.
+  if (accessLoading) {
+    const owner = homeHeaderSection({
+      sections: pluginRegistry
+        .getExtensions(HomeSectionSlot.id)
+        .map((extension) => {
+          const metadata = extension.metadata as
+            | HomeSectionMetadata
+            | undefined;
+          return {
+            pageTitle: metadata?.pageTitle === true,
+            order: metadata?.order ?? 0,
+            fallback: metadata?.fallback,
+          };
+        })
+        .toSorted((a, b) => a.order - b.order),
+    });
+    const Frame = owner?.fallback ?? HomeLoadingFrame;
+    return <Frame />;
+  }
   if (sections.length === 0) {
-    if (pluginsInitializing) return <PageSkeleton />;
+    if (pluginsInitializing) return <HomeLoadingFrame />;
     return (
       <PageLayout title={HOME_TITLE}>
         <ExtensionSlot slot={HomeTopSlot} />
@@ -187,6 +284,13 @@ export function HomeRoute({
       </PageLayout>
     );
   }
+
+  const headerSection = homeHeaderSection({ sections: bands.top });
+  const frameFor = (entry: HomeSectionEntry): React.ReactNode => {
+    if (entry !== headerSection) return undefined;
+    const Frame = entry.fallback ?? HomeLoadingFrame;
+    return <Frame />;
+  };
 
   const renderBand = (entries: readonly HomeSectionEntry[]) =>
     entries.map((entry) => {
@@ -205,12 +309,14 @@ export function HomeRoute({
             id: entry.id,
           })}
           onExpand={expand}
+          fallback={frameFor(entry)}
         />
       ) : null;
     });
 
   const setHidden = layout.setHiddenSections;
-  const lowerBand = (bands.lower.length > 0 || bands.customizable.length > 0) && (
+  const lowerBand = topBandSettled &&
+    (bands.lower.length > 0 || bands.customizable.length > 0) && (
     <div className="max-w-5xl space-y-3" data-home-lower-band>
       {renderBand(bands.lower)}
       {setHidden && bands.customizable.length > 0 && (

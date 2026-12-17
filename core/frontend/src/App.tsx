@@ -162,12 +162,22 @@ const ROUTE_SUSPENSE_FALLBACK = <PageSkeleton />;
 // each StrictMode effect invocation still awaits the same promise (so the
 // surviving mount can flip `pluginsInitializing`). `readBootstrap()` is a pure
 // read of the inlined blob, so resolving it once is correct.
+let localPluginLoadPromise: Promise<void> | null = null;
 let pluginLoadPromise: Promise<void> | null = null;
+/**
+ * The bundled (core + `plugins/*-frontend`) plugins: every nav entry, route and
+ * Home section the product ships with. Settles before the runtime remotes, and
+ * is what the shell waits for (see `AccessApiReady`).
+ */
+function ensureLocalPluginsLoaded(): Promise<void> {
+  localPluginLoadPromise ??= loadLocalPlugins();
+  return localPluginLoadPromise;
+}
 function ensurePluginsLoaded(): Promise<void> {
   if (!pluginLoadPromise) {
     const boot = readBootstrap();
     pluginLoadPromise = (async () => {
-      await loadLocalPlugins();
+      await ensureLocalPluginsLoaded();
       await loadRemotePlugins({ enabledPlugins: boot?.enabledPlugins });
     })();
   }
@@ -540,16 +550,22 @@ function AppContent() {
   // Enable dynamic plugin loading/unloading via signals
   usePluginLifecycle();
 
-  // Load plugins AFTER first paint. The shell chrome mounts as soon as the auth
-  // plugin has replaced the placeholder AccessApi (see `AccessApiReady`: the
-  // swap remounts everything below the boundary, so no chrome may exist yet),
-  // and the remaining plugins register reactively, so nav entries and routes
-  // stream in. `pluginsInitializing` keeps
-  // an unmatched path on a skeleton instead of flashing "Not found" until the
-  // registry has filled.
+  // Load plugins AFTER first paint. The shell chrome mounts only once the
+  // bundled plugins have all registered AND the auth plugin has replaced the
+  // placeholder AccessApi (see `AccessApiReady`): the swap remounts everything
+  // below the boundary, and a shell mounted earlier showed a half-filled
+  // sidebar whose entries popped in as their plugins registered. The boot
+  // loader (same frame as the shell) covers that window, so the first real
+  // frame already has the final nav. Runtime remotes still register reactively
+  // after that. `pluginsInitializing` keeps an unmatched path on a skeleton
+  // instead of flashing "Not found" until the registry has filled.
+  const [localPluginsLoading, setLocalPluginsLoading] = useState(true);
   const [pluginsInitializing, setPluginsInitializing] = useState(true);
   useEffect(() => {
     let cancelled = false;
+    void ensureLocalPluginsLoaded().finally(() => {
+      if (!cancelled) setLocalPluginsLoading(false);
+    });
     // Memoized at module scope, so StrictMode's second dev invocation reuses the
     // same in-flight load instead of re-registering every plugin.
     void ensurePluginsLoaded().finally(() => {
@@ -575,6 +591,7 @@ function AppContent() {
 
   return (
     <AccessApiReady
+      localPluginsLoading={localPluginsLoading}
       pluginsInitializing={pluginsInitializing}
       fallback={<ShellSkeleton />}
     >

@@ -15,6 +15,7 @@ import {
 import { AuthApi } from "@checkstack/auth-common";
 import { problemsContract } from "@checkstack/problems-common";
 import { triageTourContribution } from "@checkstack/triage-common";
+import { HomeTriageSkeleton } from "./components/HomeTriageSkeleton";
 
 const ext = extensionScope(pluginMetadata);
 
@@ -80,6 +81,9 @@ export const triagePlugin = createFrontendPlugin({
         // Renders Home's title ("Home"), the verdict, "Needs attention" and the
         // top cards under it. Top band: it never collapses or hides.
         pageTitle: true,
+        // Home's loading frame while this chunk downloads: the real header and
+        // the queue's skeletons, so nothing moves when the page arrives.
+        fallback: HomeTriageSkeleton,
         // No `gate`: the queue gates itself on `triage.getIssues` (the issues
         // rule OR a team grant on a system) and shows the open problems to a
         // caller it is hidden from.

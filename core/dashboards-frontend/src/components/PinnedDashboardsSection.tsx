@@ -156,7 +156,9 @@ export const PinnedDashboardsSection: React.FC<HomeSectionContext> = ({
     return (
       <section className="max-w-5xl space-y-3">
         <Skeleton className="h-7 w-48" />
-        <Skeleton className="h-32 w-full" />
+        {/* The height of the most common answer (the quiet "pin a dashboard"
+            invitation, 122px in all), so it resolving moves nothing. */}
+        <Skeleton className="h-[82px] w-full" />
       </section>
     );
   }

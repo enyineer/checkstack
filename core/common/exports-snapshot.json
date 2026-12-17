@@ -541,6 +541,7 @@
       "isAccessRuleSatisfied": "function",
       "isAiExposureRequired": "function",
       "isAssertionGroup": "function",
+      "isContentHashedFileName": "function",
       "isContributedSettingsSection": "function",
       "isDestinationSchema": "function",
       "isEmptyReadScope": "function",
