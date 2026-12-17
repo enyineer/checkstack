@@ -17,12 +17,41 @@ Three procedures resolve a widget AS the viewer. They live in `embedContract` (`
 | Procedure | Input | Output |
 | --- | --- | --- |
 | `listWidgets` | `{ surface, entityRef?, environment }` | `WidgetDescriptor[]` |
-| `resolveWidgetData` | `{ widgetId, entityRef, environment }` | `WidgetDataEnvelope` |
+| `resolveWidgetData` | `{ widgetId, entityRef, environment, filter? }` | `WidgetDataEnvelope` |
 | `resolveEntityLinks` | `{ entityRefs, environment }` | `EntityLink[]` |
 
 `surface` is `entity-section`, `entity-card` or `home`. `environment` defaults to `production` and falls back to the worst environment when unknown. Every widget DTO carries `freshAt` (an ISO 8601 timestamp) and `openUrl` (a deep link back to Checkstack), so a host can always show "updated N ago" and "Open in Checkstack".
 
 A `home` widget is not entity-scoped. The Backstage host resolves it against the viewer's own Backstage user entity ref (`user:<namespace>/<name>`), but the Checkstack provider ignores that ref for the home surface and resolves "my systems" from the viewer's Checkstack identity: the systems their teams own or edit (a manage-level grant), plus the systems they follow (directly or through a followed group), intersected with what they can read. A viewer with no such system sees the widget's denied/empty state, never another user's data.
+
+## Instance-scope widgets
+
+A widget declares an optional `scope`. Absent (or `viewer`) means the semantics above: the systems an entity links to, or "my systems" on the home surface. `scope: "instance"` marks a widget that covers every system the viewer may read, which is what an overview page needs. Instance widgets live on the `home` surface, so a Checkstack release that predates them simply does not list them in `listWidgets`.
+
+`resolveWidgetData` takes an optional `filter` that only applies to instance-scope widgets and only narrows what the viewer may already read:
+
+| Field | Effect |
+| --- | --- |
+| `groupId` | Only the systems that belong to this catalog group. |
+| `mineOnly` | Only the viewer's own systems (their teams' and the ones they follow). |
+
+The provider answers an instance widget with two lists: `readableSystemIds` (everything the caller may read, read through the caller's own catalog access, so a global rule and a team grant both work) and `boundSystemIds` (the same list after the filter). The pure `decideInstanceWidgetAccess` function then decides:
+
+- A caller who may read no system at all is denied, never shown an empty widget. A service principal has no viewer scope, so it is denied too.
+- A filter that matches nothing is an honest empty result, not a denial.
+- The widget only ever resolves over the intersection of the filtered and readable ids, capped at `INSTANCE_SYSTEM_CAP` (2000) systems. When the cap or the widget's own row cap cuts the data, the envelope sets `truncated`.
+
+```ts
+import { decideInstanceWidgetAccess } from "@checkstack/embed-common";
+
+decideInstanceWidgetAccess({
+  readableSystemIds: ["sys_b"],
+  filteredSystemIds: ["sys_a", "sys_b"],
+});
+// { allowed: true, systemIds: ["sys_b"], truncatedSystems: false }
+```
+
+A widget author sets `scope: "instance"` in `defineEmbedWidget` and may pass `isTruncated(data)` to flag a capped list. Read every domain procedure with `context.systemIds` in chunks of the procedure's input maximum (`chunkIds` from `@checkstack/embed-backend`), never once per system.
 
 Authorization follows `.claude/rules/rlac.md`. `listWidgets` is gated by the `embed.widget.read` rule with the `type` mode; `resolveEntityLinks` uses the `listFilter` mode, so suggestions are scoped to what the caller can read before the result is capped. `resolveWidgetData` is handler-enforced: a Backstage entity ref is not a Checkstack system id, so no declarative mode can name the resolved system. The handler resolves the ref to systems and filters them through the pure `decideWidgetDataAccess` function, which is pinned per principal kind by a behavioral test.
 
@@ -39,6 +68,20 @@ const decision = decideWidgetDataAccess({
 });
 // { allowed: true, systemIds: ["sys_b"], hiddenCount: 1 }
 ```
+
+### Every widget reads as the viewer
+
+A widget's `resolve` receives two RPC clients in its context. `rpcClient` is the trusted SERVICE client; `userClient` is the viewer's own client, built from the request's auth headers. A service principal is exempt from every per-record read filter, so a widget that read record data with it showed a viewer things Checkstack's own UI hides from them. Every widget therefore reads through `context.userClient`, and passes `context.systemIds` only to narrow what that read already allows. The owning plugin's own filter then applies exactly as in the UI: a team-private incident or maintenance window, a problem kind the viewer may not read, a health check the viewer holds no grant on, a dashboard they cannot open. A viewer a plugin denies outright (for example one without the anomaly read rule) gets a 403 for that widget, never an empty one.
+
+The guard test `core/embed-backend/src/widget-clients.guard.test.ts` fails when any `embed-widget.ts` touches `context.rpcClient`. Names of systems come from `context.systemNames`, filled by the entity-link provider from the viewer's own catalog read, so a widget names systems without importing the catalog.
+
+### Environment
+
+`resolveWidgetData` takes the `environment` NAME (default `production`). For an instance widget the entity-link provider resolves it against the catalog: a system that is not attached to that environment is left out of every instance widget, and `context.environmentId` carries the id. Health status and the fleet counts then read the environment's own slice of the health matrix (a system with no run there reads as "No data"), problems and anomalies are narrowed to the environment, and incidents, maintenance windows and SLO objectives have no environment of their own, so they are narrowed only by which systems the environment holds. An instance with no environment of that name is not narrowed, and the health widgets then read the cross-environment rollup. The environment is combined with `groupId` and `mineOnly` as an intersection, and it can only narrow what the viewer may read.
+
+### Maintenance status
+
+A maintenance window's stored status is flipped by a background job, so a window whose start has passed can still read `scheduled`. The maintenance widgets derive the status from the window: in progress while `startAt <= now <= endAt` and the window was not completed or cancelled, scheduled before the start, and not listed after the end even if the job has not closed it yet.
 
 ## The widget layout schema
 
@@ -126,12 +169,22 @@ Domain plugins contribute a default widget per host surface through `widgetExten
 | `entity-section` | Incidents | incident |
 | `entity-section` | Maintenance | maintenance |
 | `entity-section` | SLO budget | slo |
+| `entity-section` | Check history: each check's recent runs, oldest first, at most 30 runs and 20 checks (`healthcheck.checkHistory`) | healthcheck |
+| `entity-section` | SLO burn: burn rate, trend and a plain label per objective, at most 10 (`slo.burn`) | slo |
 | `entity-card` | Health (the linked system's status and checks summary) | healthcheck |
 | `home` | Open problems | problems |
 | `home` | My systems | catalog |
 | `home` | Upcoming maintenance | maintenance |
 | `home` | SLO budget | slo |
 | `home` | Recent runs | healthcheck |
+| `home` (instance) | Fleet health: counts by status (`healthcheck.fleetHealth`) | healthcheck |
+| `home` (instance) | Systems with status, worst first (`healthcheck.systemsOverview`) | healthcheck |
+| `home` (instance) | Open problems with their system names, plus instance-level problems tied to no system (`problems.openOverview`) | problems |
+| `home` (instance) | Active anomalies (`anomaly.activeOverview`) | anomaly |
+| `home` (instance) | Active incidents (`incident.activeOverview`) | incident |
+| `home` (instance) | Maintenance in progress and planned (`maintenance.overview`) | maintenance |
+| `home` (instance) | SLO budgets, tightest first (`slo.budgetOverview`) | slo |
+| `entity-section` | Anomalies (`anomaly.activeSection`) | anomaly |
 
 Every widget DTO carries human labels, never a raw enum or boolean: an incident's lifecycle is "Investigating", a maintenance window's status is "In progress", an SLO budget is "Breaching" or "Within budget". The one time a widget shows is a machine instant the host formats (`relative-time`), never an ISO string rendered as text.
 
@@ -156,3 +209,5 @@ Reporting a link is idempotent and never un-rejects a rejected one. `listLinkRev
 The embed platform owns `embed.resolveEntityLinks` and stays ignorant of Backstage. A host contributes an `EntityLinkProvider` through `entityLinkProviderExtensionPoint` (`@checkstack/embed-backend`); `@checkstack/backstage-backend` is the Backstage provider. It reads the caller's readable systems AS the caller (a user-scoped RPC client, so the platform never imports `@checkstack/catalog-common`), then turns the stored links plus name suggestions into links scoped per viewer.
 
 The provider also answers the `boundSystemIds` versus `readableSystemIds` split `resolveWidgetData` needs: a ref that links to a system the caller cannot read is still "bound" (so the platform can tell "not linked" from "no readable system"), but only the readable systems appear in the widget data.
+
+For an instance-scope widget the provider resolves every system the caller may read from the catalog (the procedure filters by the caller's own global rule or team grants) and applies the `filter`: `groupId` intersects with the group's members, `mineOnly` intersects with the viewer's owned, edited and followed systems. A filter can only narrow; a group the caller cannot see matches nothing.

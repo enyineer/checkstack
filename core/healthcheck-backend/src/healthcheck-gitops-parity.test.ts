@@ -89,6 +89,14 @@ function createWorld({
       return config ? { ...config } : undefined;
     },
     redactConfiguration: (config: HealthCheckConfiguration) => config,
+    // Blank-keeps-secret restore for update validation: identity (no secrets here).
+    restoreSecretsForValidation: async ({
+      config,
+      collectors,
+    }: {
+      config: Record<string, unknown>;
+      collectors: unknown;
+    }) => ({ config, collectors }),
     updateConfigurationDetailed: async (
       id: string,
       body: UpdateHealthCheckConfiguration,

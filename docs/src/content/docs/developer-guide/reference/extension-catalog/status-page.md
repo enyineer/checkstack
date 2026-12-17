@@ -123,6 +123,30 @@ createSlotExtension(StatusWidgetRendererSlot, {
 
 ## Backend extension points
 
+### `status-page.systemDeletion`
+
+Supply the system deletions that strip a deleted system from email subscribers' filters, without status-page-backend importing the catalog.
+
+- Export: `statusPageSystemDeletionExtensionPoint` from `@checkstack/status-page-backend`
+- Defined in: `core/status-page-backend/src/system-deletion.ts`
+- Interface: `StatusPageSystemDeletionExtensionPoint`
+
+Interface (`StatusPageSystemDeletionExtensionPoint`):
+
+```ts
+provideSystemDeletions(subscribe: (listener: StatusPageSystemDeletedListener) => void): void;
+```
+
+Usage:
+
+```ts
+import { statusPageSystemDeletionExtensionPoint } from "@checkstack/status-page-backend";
+
+// in createBackendPlugin({ register(env) { env.registerInit({ init: async () => { ... } }) } })
+// (never in register() itself: getExtensionPoint is refused there)
+env.getExtensionPoint(statusPageSystemDeletionExtensionPoint).provideSystemDeletions(/* subscribe: (listener: StatusPageSystemDeletedListener) => void */);
+```
+
 ### `statuspage.widgetType`
 
 Register a status page widget type owned by a domain plugin.

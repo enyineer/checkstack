@@ -43,6 +43,12 @@ export interface AiMemoryStore {
     ownerId: string;
     manageableSystemIds: string[];
   }): Promise<boolean>;
+  /**
+   * Delete every `system`-scoped memory of a deleted system (a memory has at
+   * most one system, so none can survive with a narrower scope). Returns the
+   * number of rows removed. No authorization: the system no longer exists.
+   */
+  deleteForSystem(args: { systemId: string }): Promise<number>;
   /** Distinct system ids that have a `system`-scoped memory (to gate recall). */
   systemIdsWithMemories(): Promise<string[]>;
   /** Fetch one row by id with no scope check (caller enforces authority). */
@@ -336,6 +342,19 @@ export function createAiMemoryStore({ db }: { db: AiDatabase }): AiMemoryStore {
         )
         .returning({ id: schema.aiMemory.id });
       return updated.length > 0;
+    },
+
+    async deleteForSystem({ systemId }) {
+      const deleted = await db
+        .delete(schema.aiMemory)
+        .where(
+          and(
+            eq(schema.aiMemory.scope, "system"),
+            eq(schema.aiMemory.systemId, systemId),
+          ),
+        )
+        .returning({ id: schema.aiMemory.id });
+      return deleted.length;
     },
 
     async systemIdsWithMemories() {

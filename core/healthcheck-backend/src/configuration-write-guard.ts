@@ -149,3 +149,82 @@ export function assertUpdateReferencesRegistered({
     collectorRegistry,
   });
 }
+
+/**
+ * An UPDATE that changes the strategy config or the collector list: the new
+ * values pass the same migrate-then-strict schemas a create does, so an unknown
+ * key (a typo the schema would silently drop) or a wrong type is refused with
+ * a BAD_REQUEST instead of being stored.
+ *
+ * Edits that touch neither (a rename, a pause, an interval change) skip this,
+ * and so does a strategy or collector nothing is registered for (a stored check
+ * whose plugin was uninstalled must stay maintainable; a NEWLY referenced
+ * unregistered id is already refused by {@link assertUpdateReferencesRegistered}).
+ *
+ * `restoreSecrets` puts the stored secrets back into the incoming slice first:
+ * reads are redacted, so a kept secret arrives blank/absent and would otherwise
+ * fail a required-secret check even though the write preserves it. The restored
+ * values are used to validate only and are never returned.
+ */
+export async function assertUpdatedConfigurationValid({
+  body,
+  stored,
+  registry,
+  collectorRegistry,
+  restoreSecrets,
+}: {
+  body: {
+    strategyId?: string;
+    config?: Record<string, unknown>;
+    collectors?: ReadonlyArray<{ collectorId: string; config: Record<string, unknown> }>;
+  };
+  stored:
+    | { strategyId: string; config: Record<string, unknown> }
+    | undefined;
+  registry: HealthCheckRegistry;
+  collectorRegistry: CollectorRegistry;
+  restoreSecrets: (props: {
+    strategyId: string;
+    config: Record<string, unknown>;
+    collectors: ReadonlyArray<{ collectorId: string; config: Record<string, unknown> }> | undefined;
+  }) => Promise<{
+    config: Record<string, unknown>;
+    collectors: ReadonlyArray<{ collectorId: string; config: Record<string, unknown> }> | undefined;
+  }>;
+}): Promise<void> {
+  if (!stored || (body.config === undefined && body.collectors === undefined)) {
+    return;
+  }
+  const strategyId = body.strategyId ?? stored.strategyId;
+  const restored = await restoreSecrets({
+    strategyId,
+    config: body.config ?? stored.config,
+    collectors: body.collectors,
+  });
+
+  const issues: ConfigurationIssue[] = [];
+  const strategy = registry.getStrategy(strategyId);
+  if (strategy && body.config !== undefined) {
+    const result = await validateVersionedConfigStrict({
+      config: strategy.config,
+      value: restored.config,
+      basePath: ["config"],
+    });
+    if (!result.ok) issues.push(...result.issues);
+  }
+  for (const [index, entry] of (restored.collectors ?? []).entries()) {
+    const registered = collectorRegistry.getCollector(entry.collectorId);
+    if (!registered) continue;
+    const result = await validateVersionedConfigStrict({
+      config: registered.collector.config,
+      value: entry.config,
+      basePath: ["collectors", index, "config"],
+    });
+    if (!result.ok) issues.push(...result.issues);
+  }
+  if (issues.length > 0) {
+    throw badRequest({
+      message: `Invalid health-check configuration: ${issues.map((i) => formatIssue(i)).join("; ")}`,
+    });
+  }
+}

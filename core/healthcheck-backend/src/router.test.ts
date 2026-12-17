@@ -130,7 +130,7 @@ describe("HealthCheck Router", () => {
     expect(Array.isArray(result.configurations)).toBe(true);
   });
 
-  it("getConfiguration returns undefined for non-existent config", async () => {
+  it("getConfiguration returns null for non-existent config", async () => {
     const context = createMockRpcContext({
       user: mockUser,
     });
@@ -140,7 +140,7 @@ describe("HealthCheck Router", () => {
       { id: "non-existent" },
       { context },
     );
-    expect(result).toBeUndefined();
+    expect(result).toBeNull();
   });
 
   it("getCollectors returns collectors for strategy", async () => {

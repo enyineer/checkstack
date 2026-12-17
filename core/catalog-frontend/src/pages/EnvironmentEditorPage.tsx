@@ -216,7 +216,12 @@ const EnvironmentForm: React.FC<{
     const payload = catalogDraftPayload({ draft });
     try {
       if (editing) {
-        await updateEnvironment.mutateAsync({ environmentId: source.id, data: payload });
+        // An emptied description must CLEAR the stored one: omitting it
+        // means "leave unchanged", `null` means "clear".
+        await updateEnvironment.mutateAsync({
+          environmentId: source.id,
+          data: { ...payload, description: payload.description ?? null },
+        });
         setSavedBaseline(draft);
       } else {
         await createEnvironment.mutateAsync({

@@ -4,6 +4,8 @@
   "entryPoints": {
     ".": {
       "BoundResource": "interface",
+      "StatusPageSystemDeletedListener": "type",
+      "StatusPageSystemDeletionExtensionPoint": "interface",
       "StatusWidgetTypeExtensionPoint": "interface",
       "WidgetResolveContext": "interface",
       "WidgetTypeDefinition": "interface",
@@ -12,6 +14,7 @@
       "default": "const",
       "defineWidgetType": "function",
       "statusPageHooks": "const",
+      "statusPageSystemDeletionExtensionPoint": "const",
       "statusWidgetTypeExtensionPoint": "const"
     }
   },

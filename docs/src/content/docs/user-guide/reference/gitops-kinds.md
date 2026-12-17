@@ -27,6 +27,10 @@ spec:                                  # Kind-specific configuration.
   # ... fields defined by the kind's specSchema
 ```
 
+## Omitting a field clears it
+
+GitOps is declarative. On every sync the manifest is the whole truth, so removing an optional field from it clears the stored value instead of keeping the last one. This applies to `metadata.description` and `spec.fields` of `System` and `Environment`, to a health check's `assignmentDefaults`, to an Automation's description and group, and to every secret field of a health check. The one exception is an extension namespace under `spec` (for example `groups`, `environments` or `dependencies`): leaving the whole namespace out means "this manifest does not manage it" and leaves the current state alone, while writing it as an empty list (`groups: []`) means "none" and removes everything.
+
 ## Entity references
 
 Use Kubernetes-style structured references to create dependencies between entities:
@@ -74,7 +78,7 @@ spec:
     tier: "1"
 ```
 
-On reconcile the system is upserted by provenance entity ID, so renames preserve identity. `spec.fields` replaces the system's custom-field set on every reconcile. Omit `spec.fields` to clear all custom fields. Use environment `spec.fields` for values that differ per deployment stage and system `spec.fields` for values intrinsic to the system itself.
+On reconcile the system is upserted by provenance entity ID, so renames preserve identity. `spec.fields` replaces the system's custom-field set on every reconcile. Omit `spec.fields` to clear all custom fields, and omit `metadata.description` to clear the description: a sync is declarative, so the manifest is the whole truth and an absent optional field never leaves the previous value in place. Use environment `spec.fields` for values that differ per deployment stage and system `spec.fields` for values intrinsic to the system itself.
 
 ### `kind: Healthcheck` (healthcheck)
 
@@ -382,7 +386,7 @@ spec:
 
 ### `System.environments` (catalog)
 
-Attach a system to one or more environments. When the spec lists at least one ref, the reconciler resolves each ref to an environment, associates the system, then prunes any associations not in the spec (desired-set reconcile). An empty or omitted `environments: []` is a no-op that leaves the system's current membership untouched, never pruning to empty (the same shape as `System.groups`).
+Attach a system to one or more environments. When the spec lists at least one ref, the reconciler resolves each ref to an environment, associates the system, then prunes any associations not in the spec (desired-set reconcile). The list is the whole truth, so an explicit `environments: []` detaches the system from every environment (the same shape as `System.groups`). Omitting the namespace leaves the current membership untouched.
 
 ```yaml
 apiVersion: checkstack.io/v1
@@ -394,7 +398,7 @@ spec:
     - { kind: Environment, name: staging }
 ```
 
-A ref that does not resolve to an existing environment fails the reconcile. Omitting the `environments` namespace (or supplying an empty list) leaves the system's current membership untouched. A non-empty list is the desired set, so to detach a system from an environment, list the environments it should keep.
+A ref that does not resolve to an existing environment fails the reconcile. Omitting the `environments` namespace leaves the system's current membership untouched. Any list is the desired set, so to detach a system from an environment, list the environments it should keep (an empty list keeps none).
 
 ### `System.groups` (catalog)
 
@@ -409,7 +413,7 @@ spec:
     - { kind: Group, name: payments }
 ```
 
-A ref that does not resolve to an existing group fails the reconcile. An empty or omitted `groups` list leaves the system's memberships untouched, never detaching it from every group.
+A ref that does not resolve to an existing group fails the reconcile. Omitting the `groups` namespace leaves the system's memberships untouched. Any list is the desired set, so `groups: []` detaches the system from every group.
 
 ## Check your files
 

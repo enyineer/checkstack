@@ -32,7 +32,7 @@ describe("catalog mySystems embed widget", () => {
     } as unknown as RpcClient;
 
     const dto = (await widget().resolve({
-      context: { systemIds: ["sys1"], rpcClient: rpc, environment: "production" },
+      context: { systemIds: ["sys1"], rpcClient: rpc, userClient: rpc, systemNames: new Map(), environment: "production" },
     })) as { systems: Array<{ title: string; subtitle?: string }> };
 
     expect(dto.systems).toEqual([
@@ -48,8 +48,25 @@ describe("catalog mySystems embed widget", () => {
       }),
     } as unknown as RpcClient;
     const dto = (await widget().resolve({
-      context: { systemIds: [], rpcClient: rpc, environment: "production" },
+      context: { systemIds: [], rpcClient: rpc, userClient: rpc, systemNames: new Map(), environment: "production" },
     })) as { systems: unknown[] };
     expect(dto.systems).toEqual([]);
+  });
+});
+
+describe("catalog mySystems reads as the viewer", () => {
+  it("lists only the systems the viewer's catalog read returns, never one only the service client sees", async () => {
+    const service = {
+      forPlugin: () => {
+        throw new Error("the service client must not be used");
+      },
+    } as unknown as RpcClient;
+    const viewer = {
+      forPlugin: () => ({ listSystems: async () => ({ systems: [{ id: "sys1", name: "Mine", description: null }] }) }),
+    } as unknown as RpcClient;
+    const dto = (await widget().resolve({
+      context: { systemIds: ["sys1", "sys2"], rpcClient: service, userClient: viewer, systemNames: new Map(), environment: "production" },
+    })) as { systems: Array<{ title: string }> };
+    expect(dto.systems.map((s) => s.title)).toEqual(["Mine"]);
   });
 });

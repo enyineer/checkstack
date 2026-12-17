@@ -138,3 +138,4 @@ export {
   type EntityLinkResolution,
   type EntityLinkResolveArgs,
 } from "./entity-links";
+export { chunkIds } from "./chunk";

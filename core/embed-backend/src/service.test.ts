@@ -4,9 +4,11 @@ import { z } from "zod";
 import type { PluginMetadata } from "@checkstack/common";
 
 import {
+  buildWidgetContext,
   dedupeEntityLinks,
   entityRefKind,
   listWidgets,
+  resolveInstanceWidgetData,
   resolveWidgetData,
   widgetApplies,
 } from "./service";
@@ -160,7 +162,7 @@ describe("resolveWidgetData", () => {
       ...base,
       linkedSystemIds: ["sys_1", "sys_2"],
       readableSystemIds: ["sys_1", "sys_2"],
-      runResolve: ({ systemIds }) => widget.resolve({ context: { systemIds, rpcClient: undefined as never, environment: "production" } }),
+      runResolve: ({ systemIds }) => widget.resolve({ context: { systemIds, rpcClient: undefined as never, userClient: undefined as never, systemNames: new Map(), environment: "production" } }),
     });
     expect(result.ok).toBe(true);
     if (result.ok) {
@@ -176,7 +178,7 @@ describe("resolveWidgetData", () => {
       ...base,
       linkedSystemIds: ["sys_1", "sys_2", "sys_3"],
       readableSystemIds: ["sys_2"],
-      runResolve: ({ systemIds }) => widget.resolve({ context: { systemIds, rpcClient: undefined as never, environment: "production" } }),
+      runResolve: ({ systemIds }) => widget.resolve({ context: { systemIds, rpcClient: undefined as never, userClient: undefined as never, systemNames: new Map(), environment: "production" } }),
     });
     expect(result.ok).toBe(true);
     if (result.ok) {
@@ -228,5 +230,120 @@ describe("dedupeEntityLinks", () => {
     });
     expect(links).toHaveLength(2);
     expect(links[0]!.provenance).toBe("annotation");
+  });
+});
+
+describe("resolveInstanceWidgetData", () => {
+  const instance = defineEmbedWidget({
+    id: "demo.fleet",
+    surface: "home",
+    scope: "instance",
+    title: "Fleet",
+    appliesTo: {},
+    dataSource: { procedure: "catalog.listSystems", inputMapping: {} },
+    layout: { version: 1, root: { type: "text", markdown: "hi" } },
+    dtoSchema: z.object({ ids: z.array(z.string()), more: z.boolean() }),
+    async resolve({ context }) {
+      return { ids: [...context.systemIds], more: context.systemIds.length > 1 };
+    },
+    isTruncated: (data) => data.more,
+  });
+  const widget = registryWith(instance).get("demo.fleet") as RegisteredWidget;
+  const run = (systemIds: readonly string[]) => widget.resolve({ context: { systemIds, rpcClient: undefined as never, userClient: undefined as never, systemNames: new Map(), environment: "production" } });
+
+  it("publishes the scope on the public descriptor", () => {
+    const [descriptor] = listWidgets({
+      registry: registryWith(instance),
+      surface: "home",
+      environment: "production",
+      surfaceEnabled: true,
+      disabledWidgetIds: [],
+    });
+    expect(descriptor?.scope).toBe("instance");
+  });
+
+  it("global-rule holder: resolves over every readable system and lifts the widget's truncation", async () => {
+    const result = await resolveInstanceWidgetData({
+      widget,
+      readableSystemIds: ["a", "b"],
+      filteredSystemIds: ["a", "b"],
+      runResolve: ({ systemIds }) => run(systemIds),
+      openUrl: () => "/",
+    });
+    expect(result.ok && result.envelope.data).toEqual({ ids: ["a", "b"], more: true });
+    expect(result.ok && result.envelope.truncated).toBe(true);
+  });
+
+  it("team-grant holder: never resolves over a system outside their readable set", async () => {
+    const seen: string[][] = [];
+    const result = await resolveInstanceWidgetData({
+      widget,
+      readableSystemIds: ["b"],
+      filteredSystemIds: ["a", "b"],
+      runResolve: async ({ systemIds }) => {
+        seen.push([...systemIds]);
+        return run(systemIds);
+      },
+      openUrl: () => "/",
+    });
+    expect(seen).toEqual([["b"]]);
+    expect(result.ok && result.envelope.truncated).toBe(false);
+  });
+
+  it("neither / service caller: denied without running the resolver", async () => {
+    const result = await resolveInstanceWidgetData({
+      widget,
+      readableSystemIds: [],
+      filteredSystemIds: [],
+      runResolve: async () => {
+        throw new Error("must not run");
+      },
+      openUrl: () => "/",
+    });
+    expect(result).toEqual({ ok: false, reason: "no-readable-system" });
+  });
+
+  it("a filter matching nothing resolves over no systems (honest empty)", async () => {
+    const result = await resolveInstanceWidgetData({
+      widget,
+      readableSystemIds: ["a"],
+      filteredSystemIds: [],
+      runResolve: ({ systemIds }) => run(systemIds),
+      openUrl: () => "/",
+    });
+    expect(result.ok && result.envelope.data).toEqual({ ids: [], more: false });
+  });
+});
+
+describe("buildWidgetContext", () => {
+  const service = { id: "service" } as never;
+  const viewer = { id: "viewer" } as never;
+  const base = {
+    rpcClient: service,
+    userClient: viewer,
+    environment: "production",
+    environmentId: undefined,
+    systemNames: new Map([["s1", "One"]]),
+    instance: true,
+    filter: undefined,
+  };
+
+  it("carries the viewer's own client next to the service client, so widgets can read as the viewer", () => {
+    const context = buildWidgetContext({ systemIds: ["s1"], input: base });
+    expect(context.userClient).toBe(viewer);
+    expect(context.rpcClient).toBe(service);
+    expect(context.systemNames.get("s1")).toBe("One");
+  });
+
+  it("sets the environment id only when the provider resolved it", () => {
+    expect(buildWidgetContext({ systemIds: [], input: base })).not.toHaveProperty("environmentId");
+    expect(buildWidgetContext({ systemIds: [], input: { ...base, environmentId: "env-1" } }).environmentId).toBe("env-1");
+  });
+
+  it("passes the filter to an instance widget only", () => {
+    const filter = { groupId: "g" };
+    expect(buildWidgetContext({ systemIds: [], input: { ...base, filter } }).filter).toEqual(filter);
+    expect(buildWidgetContext({ systemIds: [], input: { ...base, instance: false, filter } })).not.toHaveProperty("filter");
+    expect(buildWidgetContext({ systemIds: [], input: base })).not.toHaveProperty("filter");
   });
 });

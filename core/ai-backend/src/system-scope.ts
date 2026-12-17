@@ -17,13 +17,24 @@ export interface AiSystemScope {
   manage: AccessRule;
 }
 
+/** Reaction to a system being deleted. */
+export type AiSystemDeletedListener = (args: { systemId: string }) => Promise<void>;
+
 export interface AiSystemScopeExtensionPoint {
   register(scope: AiSystemScope): void;
+  /**
+   * The plugin that owns systems contributes their deletions: `system`-scoped
+   * memories of a deleted system are deleted with it. `subscribe` is handed the
+   * listener once ai-backend is initialised; the owner calls it (once per
+   * cluster) whenever a system is deleted.
+   */
+  provideSystemDeletions(subscribe: (listener: AiSystemDeletedListener) => void): void;
 }
 
 /**
- * Supply the access rules that gate acting on a system, so system-scoped AI
- * memories can be authorized without ai-backend importing the catalog.
+ * Supply the access rules that gate acting on a system, and the system
+ * deletions that remove its memories, so system-scoped AI memories can be
+ * authorized and cleaned up without ai-backend importing the catalog.
  */
 export const aiSystemScopeExtensionPoint =
   createExtensionPoint<AiSystemScopeExtensionPoint>("ai.systemScope");
@@ -35,9 +46,23 @@ export const aiSystemScopeExtensionPoint =
  */
 export class AiSystemScopeRegistry implements AiSystemScopeExtensionPoint {
   private scope: AiSystemScope | undefined;
+  private readonly deletionSubscribers: Array<
+    (listener: AiSystemDeletedListener) => void
+  > = [];
 
   register(scope: AiSystemScope): void {
     this.scope = scope;
+  }
+
+  provideSystemDeletions(
+    subscribe: (listener: AiSystemDeletedListener) => void,
+  ): void {
+    this.deletionSubscribers.push(subscribe);
+  }
+
+  /** Hand `listener` to every contributed subscriber (called once, in init). */
+  connectSystemDeletions(listener: AiSystemDeletedListener): void {
+    for (const subscribe of this.deletionSubscribers) subscribe(listener);
   }
 
   /** The access rule gating `action` on a system. */

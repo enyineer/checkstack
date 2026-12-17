@@ -69,6 +69,7 @@ import {
   Button,
   cn,
   focusRing,
+  SHELL_MAIN_ID,
 } from "@checkstack/ui";
 import { SignalProvider } from "@checkstack/signal-frontend";
 import { SignalAutoInvalidator } from "./components/SignalAutoInvalidator";
@@ -88,6 +89,7 @@ import { GlobalScopeProvider } from "./shell/scope/GlobalScopeProvider";
 import { PageContextProvider } from "./shell/page-context/PageContextProvider";
 import { KioskLayout } from "./shell/KioskLayout";
 import { TopBar } from "./shell/TopBar";
+import { ShellScrollRestoration } from "./shell/ShellScrollRestoration";
 import { ShellBreadcrumbs } from "./shell/ShellBreadcrumbs";
 import {
   RightPanel,
@@ -410,6 +412,7 @@ function AppShellLayout() {
       <PageContextProvider current={current}>
         <KioskContext.Provider value={kiosk}>
           <GlobalShortcuts />
+          <ShellScrollRestoration />
           <WorstStatusFavicon />
           <ExtensionSlot slot={ShellHeadlessSlot} />
           {kioskActive ? (
@@ -426,7 +429,7 @@ function AppShellLayout() {
 }
 
 /** Target of the "Skip to content" link. */
-const MAIN_CONTENT_ID = "main-content";
+const MAIN_CONTENT_ID = SHELL_MAIN_ID;
 
 function AppChrome({ current }: { current: CurrentRoute }) {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
@@ -447,10 +450,22 @@ function AppChrome({ current }: { current: CurrentRoute }) {
         panels={rightPanels.panels}
         toggle={rightPanels.toggle}
       />
-      <div className="relative flex flex-col h-dvh overflow-hidden pt-[env(safe-area-inset-top)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]">
+      {/* Scrolling contract (core/ui `shell-scroll`): below lg the shell is
+          `min-h-dvh` and the DOCUMENT scrolls (the top bar is sticky, and from
+          md the sidebar is sticky beside the page); from lg up it is a
+          fixed-height frame and `<main>` scrolls. The root pads the top
+          safe-area inset exactly ONCE, whether or not a banner renders above
+          the top bar; the pinned bar then sticks at `top: inset` and the
+          fixed backdrop below fills the notch strip above it. */}
+      <div className="relative flex min-h-dvh flex-col lg:h-dvh lg:overflow-hidden pt-[env(safe-area-inset-top)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]">
+        <div
+          aria-hidden
+          data-testid="shell-inset-backdrop"
+          className="fixed inset-x-0 top-0 z-40 h-[env(safe-area-inset-top)] bg-surface lg:hidden"
+        />
         <InstanceNamespaceBanner />
         <AnnouncementBanner />
-        <div className="flex flex-1 min-h-0">
+        <div className="flex flex-1 lg:min-h-0">
           <Sidebar
             mobileOpen={mobileNavOpen}
             onMobileOpenChange={setMobileNavOpen}
@@ -464,23 +479,31 @@ function AppChrome({ current }: { current: CurrentRoute }) {
               onOpenMobileNav={() => setMobileNavOpen(true)}
               rightPanels={rightPanels}
             />
-            <div className="flex flex-1 min-h-0">
+            <div className="flex flex-1 lg:min-h-0">
               {/* `relative`: the page's absolutely positioned descendants
                   (every `sr-only` label) must be contained by the scroll
                   container. Without a positioned ancestor they escaped to
                   the document, made it scrollable, and `scrollIntoView`
                   then scrolled the whole shell, pushing the header and
-                  banners off screen (app-shell-containment.test.ts). */}
+                  banners off screen (app-shell-containment.test.ts).
+                  `data-shell-scroll` marks the md+ scroller for the
+                  shell-scroll helper; below lg `<main>` does not scroll
+                  (`overflow-x-clip` keeps wide content from widening the
+                  document) and the document does. */}
               <main
-                className="relative flex flex-1 min-w-0 flex-col overflow-y-auto focus:outline-none"
+                className="relative flex flex-1 min-w-0 flex-col max-lg:overflow-x-clip lg:overflow-y-auto focus:outline-none"
                 id={MAIN_CONTENT_ID}
                 tabIndex={-1}
+                data-shell-scroll=""
               >
                 {/* `flex-1 min-h-0 flex flex-col` establishes a bounded height
                     chain so a page can fill the viewport (PageLayout
                     `fillHeight`) and scroll an inner pane instead of the
-                    whole page. */}
-                <div className="flex flex-1 min-h-0 flex-col px-3 pt-4 md:px-8 md:pt-5 w-full max-w-7xl mx-auto">
+                    whole page. Below lg the chain is unbounded (the document
+                    scrolls); a page that marks itself `data-fill-height`
+                    gets a definite height here (viewport minus the sticky
+                    top bar) so its inner panes scroll instead. */}
+                <div className="flex flex-1 lg:min-h-0 flex-col px-3 pt-4 md:px-8 md:pt-5 w-full max-w-7xl mx-auto max-lg:[&:has([data-fill-height])]:h-[calc(100dvh-var(--shell-top-offset))]">
                   <ShellBreadcrumbs />
                   {current.isSettings ? (
                     <SettingsShellHost>
@@ -500,7 +523,7 @@ function AppChrome({ current }: { current: CurrentRoute }) {
                   <div
                     aria-hidden
                     data-testid="shell-end-spacer"
-                    className="h-[calc(1rem+env(safe-area-inset-bottom))] shrink-0 md:h-[env(safe-area-inset-bottom)]"
+                    className="h-[calc(1rem+env(safe-area-inset-bottom))] shrink-0 lg:h-[env(safe-area-inset-bottom)]"
                   />
                 </div>
               </main>
@@ -524,7 +547,7 @@ function AppChrome({ current }: { current: CurrentRoute }) {
  */
 function MinimalLayout() {
   return (
-    <div className="relative flex h-dvh flex-col overflow-hidden bg-background pt-[env(safe-area-inset-top)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] font-sans text-foreground">
+    <div className="relative flex min-h-dvh flex-col bg-background pt-[env(safe-area-inset-top)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] font-sans text-foreground lg:h-dvh lg:overflow-hidden">
       <InstanceNamespaceBanner />
       <header className="flex items-center px-4 py-3 md:px-8">
         <Link
@@ -539,9 +562,10 @@ function MinimalLayout() {
         </Link>
       </header>
       <main
-        className="relative flex min-h-0 flex-1 flex-col overflow-y-auto px-3 pt-4 md:px-8 focus:outline-none"
+        className="relative flex flex-1 flex-col px-3 pt-4 max-lg:overflow-x-clip lg:min-h-0 lg:overflow-y-auto md:px-8 focus:outline-none"
         id={MAIN_CONTENT_ID}
         tabIndex={-1}
+        data-shell-scroll=""
       >
         <Outlet />
         {/* End-of-page spacer: see the shell's `<main>`. */}

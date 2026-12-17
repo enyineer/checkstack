@@ -786,6 +786,19 @@ fixed delegation - there is no recursive resource hierarchy.
 > Both are enforced by the conformance test in
 > `core/backend/src/plugin-manager/instance-access-contract-conformance.test.ts`.
 
+> [!NOTE]
+> A `parent` / `parentRecord` gate proves the caller may read the SYSTEM, not
+> every child object attached to it. A system-gated read that names individual
+> health checks (`getSystemHealthStatus`, `getBulkSystemHealthStatus`,
+> `getBulkSystemHealthMatrix`, `getSystemHealthOverview`,
+> `getSystemCheckHeartbeats`, `getSystemAssociations`, and the embed widgets
+> built on them) narrows its per-check entries in the handler with
+> `statusVisibleCheckIds`: a team grant on the check, or the global
+> `healthcheck.status` rule for a check that is not team-private. The system
+> rollup `status` still covers every check on purpose (it names no check).
+> `per-check-visibility.guard.test.ts` fails when a new per-system procedure
+> names checks without that filter.
+
 A read whose parent id is OPTIONAL (a cross-cutting feed such as health check
 `getHistory` / `getRunStats`) fits no mode: `parent` cannot scope a call
 without the id, and `{ by: "global" }` refuses every team-grant holder. Enforce

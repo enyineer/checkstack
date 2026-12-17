@@ -63,7 +63,7 @@ const savedDashboardsWidget = defineEmbedWidget({
   },
   dtoSchema: dashboardsSchema,
   async resolve({ context }) {
-    return resolveDashboards(context.rpcClient);
+    return resolveDashboards(context.userClient);
   },
 });
 

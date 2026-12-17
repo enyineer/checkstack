@@ -35,6 +35,25 @@ const entityRefSchema = z
   .max(WIDGET_DATA_LIMITS.maxPathLength)
   .describe("Host entity reference, e.g. a Backstage ref `component:default/payments-api`.");
 
+/**
+ * The optional narrowing of an instance-scope widget (`scope: "instance"`).
+ * Ignored by viewer-scope widgets. It can only narrow what the caller may
+ * already read, never widen it.
+ */
+export const widgetFilterSchema = z.object({
+  groupId: z
+    .string()
+    .min(1)
+    .max(WIDGET_DATA_LIMITS.maxIdLength)
+    .optional()
+    .describe("Only the systems in this catalog group."),
+  mineOnly: z
+    .boolean()
+    .optional()
+    .describe("Only the viewer's own systems (their teams' and the ones they follow)."),
+});
+export type WidgetFilter = z.infer<typeof widgetFilterSchema>;
+
 /** How a component-to-system link was established. */
 export const ENTITY_LINK_PROVENANCE = ["annotation", "imported", "suggestion"] as const;
 export const entityLinkProvenanceSchema = z.enum(ENTITY_LINK_PROVENANCE);
@@ -108,7 +127,7 @@ export const embedContract = {
     access: [],
     accessNote: {
       summary:
-        "Resolved AS the viewer: the host entity ref is resolved to the Checkstack systems it links to, and the widget's data is returned only for the systems the viewer may read (the intersection, with the rest counted as hidden). A viewer who may read none of them is denied, never shown an empty widget. Pinned per principal kind by `decideWidgetDataAccess` + `widget-access.test.ts`.",
+        "Resolved AS the viewer: the host entity ref is resolved to the Checkstack systems it links to, and the widget's data is returned only for the systems the viewer may read (the intersection, with the rest counted as hidden). A viewer who may read none of them is denied, never shown an empty widget. An instance-scope widget (`scope: \"instance\"`) covers every system the viewer may read, narrowed by the optional `filter` (a group, or only their own systems), capped at `INSTANCE_SYSTEM_CAP` systems; a viewer who may read no system at all is denied, a filter that matches nothing is an honest empty result. Pinned per principal kind by `decideWidgetDataAccess` / `decideInstanceWidgetAccess` + `widget-access.test.ts`.",
     },
     docs: {
       summary: "Resolve one widget's data for the signed-in viewer.",
@@ -128,6 +147,9 @@ export const embedContract = {
           .describe("Widget id, from the surface's widget list."),
         entityRef: entityRefSchema,
         environment: widgetEnvironmentSchema,
+        filter: widgetFilterSchema
+          .optional()
+          .describe("Narrows an instance-scope widget (a group, or only the viewer's own systems)."),
       }),
     )
     .output(widgetDataEnvelopeSchema),

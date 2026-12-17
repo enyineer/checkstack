@@ -36,6 +36,7 @@ describe("embedContract", () => {
     expect(meta.access).toEqual([]);
     expect(meta.instanceAccess).toBeUndefined();
     expect(meta.accessNote?.summary).toContain("decideWidgetDataAccess");
+    expect(meta.accessNote?.summary).toContain("decideInstanceWidgetAccess");
   });
 
   it("exposes every read procedure to agents and the API docs", () => {

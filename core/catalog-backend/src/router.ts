@@ -4,6 +4,7 @@ import {
   type RpcContext,
   implementContract,
   notFound,
+  resolvePatchField,
 } from "@checkstack/backend-api";
 import {
   catalogContract,
@@ -309,21 +310,26 @@ export const createCatalogRouter = ({
   });
 
   const updateSystem = os.updateSystem.handler(async ({ input }) => {
-    // Convert null to undefined and keep only the fields that were sent.
+    // Partial update: `undefined` leaves a field unchanged, `null` clears it
+    // (description -> NULL, metadata -> the empty `{}` the column defaults to).
     const cleanData: Partial<{
       name: string;
-      description?: string;
-      metadata?: Record<string, unknown>;
+      description: string | null;
+      metadata: Record<string, unknown>;
     }> = {};
     if (input.data.name !== undefined) {
       cleanData.name = input.data.name;
     }
-    if (input.data.description !== undefined) {
-      cleanData.description = input.data.description ?? undefined;
-    }
-    if (input.data.metadata !== undefined) {
-      cleanData.metadata = input.data.metadata ?? undefined;
-    }
+    const description = resolvePatchField({
+      value: input.data.description,
+      cleared: null,
+    });
+    if (description !== undefined) cleanData.description = description;
+    const metadata = resolvePatchField({
+      value: input.data.metadata,
+      cleared: {},
+    });
+    if (metadata !== undefined) cleanData.metadata = metadata;
     return writes
       .updateSystem({ id: input.id, data: cleanData })
       .catch(rethrowAsRpcError);
@@ -344,8 +350,14 @@ export const createCatalogRouter = ({
     writes
       .updateGroup({
         id: input.id,
-        // Convert null to undefined for optional fields
-        data: { ...input.data, metadata: input.data.metadata ?? undefined },
+        // `null` clears the metadata, `undefined` leaves it unchanged.
+        data: {
+          ...input.data,
+          metadata: resolvePatchField({
+            value: input.data.metadata,
+            cleared: {},
+          }),
+        },
       })
       .catch(rethrowAsRpcError),
   );
@@ -593,18 +605,24 @@ export const createCatalogRouter = ({
   });
 
   const updateEnvironment = os.updateEnvironment.handler(async ({ input }) => {
+    // Partial update: `undefined` leaves a field unchanged, `null` clears it
+    // (description -> NULL, metadata -> the empty `{}` the column defaults to).
     const cleanData: Partial<{
       name: string;
-      description?: string;
-      metadata?: Record<string, unknown>;
+      description: string | null;
+      metadata: Record<string, unknown>;
     }> = {};
     if (input.data.name !== undefined) cleanData.name = input.data.name;
-    if (input.data.description !== undefined) {
-      cleanData.description = input.data.description;
-    }
-    if (input.data.metadata !== undefined) {
-      cleanData.metadata = input.data.metadata;
-    }
+    const description = resolvePatchField({
+      value: input.data.description,
+      cleared: null,
+    });
+    if (description !== undefined) cleanData.description = description;
+    const metadata = resolvePatchField({
+      value: input.data.metadata,
+      cleared: {},
+    });
+    if (metadata !== undefined) cleanData.metadata = metadata;
     return writes
       .updateEnvironment({ id: input.environmentId, data: cleanData })
       .catch(rethrowAsRpcError);

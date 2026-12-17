@@ -12,6 +12,8 @@ import {
   Skeleton,
   type RenderResultCustomView,
   type ResultPick,
+  getShellScrollElement,
+  getShellScrollMetrics,
 } from "@checkstack/ui";
 import { FlaskConical, Info, Maximize2, Minimize2, X } from "lucide-react";
 import { describeTestedFrom, dockedPanelMaxHeight, type TestContext } from "./test-panel.logic";
@@ -296,16 +298,6 @@ export function useDockedTestPanel(): boolean {
   );
 }
 
-function scrollParentOf(element: HTMLElement): HTMLElement | undefined {
-  let parent = element.parentElement;
-  while (parent) {
-    const { overflowY } = getComputedStyle(parent);
-    if (overflowY === "auto" || overflowY === "scroll") return parent;
-    parent = parent.parentElement;
-  }
-  return undefined;
-}
-
 const STICKY_TOP_PX = 16;
 const BOTTOM_GAP_PX = 16;
 
@@ -320,13 +312,15 @@ export function DockedTestPanel({ children }: { children: React.ReactNode }): Re
   React.useLayoutEffect(() => {
     const element = ref.current;
     if (!element) return;
-    const parent = scrollParentOf(element);
+    // What scrolls the page (the shell's `<main>` where this panel docks)
+    // comes from the shared shell-scroll helper.
+    const parent = getShellScrollElement();
     const measure = () => {
-      const scrollParentHeight = parent ? parent.clientHeight : globalThis.innerHeight;
+      const { clientHeight: scrollParentHeight } = getShellScrollMetrics();
       setMaxHeight(dockedPanelMaxHeight({ scrollParentHeight, stickyTop: STICKY_TOP_PX, bottomGap: BOTTOM_GAP_PX }));
     };
     measure();
-    if (!parent || typeof ResizeObserver === "undefined") {
+    if (typeof ResizeObserver === "undefined") {
       globalThis.addEventListener("resize", measure);
       return () => globalThis.removeEventListener("resize", measure);
     }
@@ -339,6 +333,7 @@ export function DockedTestPanel({ children }: { children: React.ReactNode }): Re
       ref={ref}
       aria-label="Test"
       style={maxHeight === undefined ? undefined : { maxHeight }}
+      // shell-sticky-ok: shown from 2xl only, where <main> scrolls (offset 0)
       className="sticky top-4 hidden w-[28rem] shrink-0 flex-col self-start overflow-hidden rounded-lg border border-border bg-card p-4 2xl:flex"
     >
       {children}

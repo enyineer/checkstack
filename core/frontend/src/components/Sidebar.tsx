@@ -450,6 +450,9 @@ export function Sidebar({
       <aside
         className={cn(
           "relative z-30 hidden shrink-0 flex-col border-r border-border bg-surface py-3.5 md:flex",
+          // From md to lg the DOCUMENT scrolls: the sidebar stays put beside
+          // it (sticky, one screen tall, scrolling its own list).
+          "max-lg:sticky max-lg:top-[env(safe-area-inset-top)] max-lg:h-[calc(100dvh-env(safe-area-inset-top))] max-lg:self-start",
           // The rail must not clip its flyouts, so only the docked list scrolls.
           rail
             ? "w-[88px] items-center overflow-visible px-1.5"

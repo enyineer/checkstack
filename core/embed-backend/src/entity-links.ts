@@ -1,5 +1,10 @@
 import { createExtensionPoint, type RpcClient } from "@checkstack/backend-api";
-import type { EntityLink, WidgetSurface } from "@checkstack/embed-common";
+import type {
+  EntityLink,
+  WidgetFilter,
+  WidgetScope,
+  WidgetSurface,
+} from "@checkstack/embed-common";
 
 /**
  * The entity-link provider extension point.
@@ -25,6 +30,15 @@ export interface EntityLinkResolveArgs {
    * `resolveEntityLinks`.
    */
   surface?: WidgetSurface;
+  /**
+   * `instance` for an instance-scope widget: the provider resolves EVERY system
+   * the caller may read into `readableSystemIds`, and the `filter`-narrowed
+   * subset into `boundSystemIds`. Absent or `viewer` keeps the entity / "my
+   * systems" semantics.
+   */
+  scope?: WidgetScope;
+  /** The optional narrowing of an instance-scope widget (never widens access). */
+  filter?: WidgetFilter;
   /** The catalog environment to resolve against. */
   environment: string;
   /** A user-scoped RPC client: reads as the caller, so its catalog reads are gated. */
@@ -47,6 +61,14 @@ export interface EntityLinkResolution {
   boundSystemIds: string[];
   /** The subset of `boundSystemIds` the caller may read. */
   readableSystemIds: string[];
+  /**
+   * The id of the catalog environment the request's `environment` name resolved
+   * to, when the provider could resolve it (instance scope). When set, the
+   * provider has ALREADY narrowed `boundSystemIds` to that environment's systems.
+   */
+  environmentId?: string;
+  /** Names of the readable systems by id, so widgets can name them. */
+  systemNames?: Record<string, string>;
 }
 
 /** One provider of host-entity-to-system links (annotations, imports, suggestions). */

@@ -28,17 +28,20 @@ function fakeUserClient({
   groups = [],
   manageable = [],
   systems = SYSTEMS,
+  environments = [],
 }: {
   follows?: Array<{ targetTypeId: string; resourceKey: string }>;
   groups?: Array<{ id: string; systemIds: string[] }>;
   manageable?: string[];
   systems?: Array<{ id: string; name: string }>;
+  environments?: Array<{ id: string; name: string; systemIds: string[] }>;
 }): RpcClient {
   return {
     forPlugin(def: unknown) {
       if (def === CatalogApi) {
         return {
           listSystems: async () => ({ systems }),
+          listEnvironments: async () => environments,
           listGroups: async () =>
             groups.map((group) => ({
               id: group.id,
@@ -77,6 +80,9 @@ function fakeStore(): BackstageLinkStore {
     },
     async setIgnored() {},
     async clearIgnored() {},
+    async removeForSystem() {
+      return 0;
+    },
   };
 }
 
@@ -127,5 +133,135 @@ describe("createBackstageEntityLinkProvider home surface", () => {
       rpcClient: fakeUserClient({}),
     });
     expect(resolution.boundSystemIds).toEqual([]);
+  });
+});
+
+describe("createBackstageEntityLinkProvider instance scope", () => {
+  const resolve = (args: {
+    userClient: RpcClient;
+    rpcClient?: RpcClient;
+    environment?: string;
+    filter?: { groupId?: string; mineOnly?: boolean };
+  }) =>
+    createBackstageEntityLinkProvider({ store: fakeStore() }).resolve({
+      entityRefs: ["user:development/guest"],
+      surface: "home",
+      scope: "instance",
+      environment: "production",
+      rpcClient: fakeUserClient({}),
+      ...args,
+    });
+
+  it("global-rule holder: every system the catalog returns is readable and bound", async () => {
+    const resolution = await resolve({ userClient: fakeUserClient({}) });
+    expect(resolution.readableSystemIds).toEqual(SYSTEMS.map((system) => system.id));
+    expect(resolution.boundSystemIds).toEqual(resolution.readableSystemIds);
+  });
+
+  it("team-grant holder: only the systems the catalog lets them read", async () => {
+    const resolution = await resolve({
+      userClient: fakeUserClient({ systems: [SYSTEMS[0]!] }),
+    });
+    expect(resolution.readableSystemIds).toEqual(["sys-owned"]);
+    expect(resolution.boundSystemIds).toEqual(["sys-owned"]);
+  });
+
+  it("neither: nothing is readable", async () => {
+    const resolution = await resolve({ userClient: fakeUserClient({ systems: [] }) });
+    expect(resolution.readableSystemIds).toEqual([]);
+    expect(resolution.boundSystemIds).toEqual([]);
+  });
+
+  it("a group filter narrows to the group's readable members only", async () => {
+    const resolution = await resolve({
+      userClient: fakeUserClient({
+        systems: SYSTEMS.filter((system) => system.id !== "sys-other"),
+        groups: [{ id: "grp-1", systemIds: ["sys-group", "sys-other"] }],
+      }),
+      filter: { groupId: "grp-1" },
+    });
+    expect(resolution.boundSystemIds).toEqual(["sys-group"]);
+    expect(resolution.readableSystemIds).not.toContain("sys-other");
+  });
+
+  it("a group the viewer cannot see matches nothing", async () => {
+    const resolution = await resolve({
+      userClient: fakeUserClient({}),
+      filter: { groupId: "missing" },
+    });
+    expect(resolution.boundSystemIds).toEqual([]);
+    expect(resolution.readableSystemIds.length).toBe(SYSTEMS.length);
+  });
+
+  it("mineOnly narrows to the viewer's own systems", async () => {
+    const resolution = await resolve({
+      userClient: fakeUserClient({
+        manageable: ["sys-owned"],
+        follows: [{ targetTypeId: "catalog.system", resourceKey: "sys-followed" }],
+      }),
+      filter: { mineOnly: true },
+    });
+    expect(resolution.boundSystemIds).toEqual(["sys-owned", "sys-followed"]);
+  });
+
+  it("names the readable systems, and only those", async () => {
+    const resolution = await resolve({
+      userClient: fakeUserClient({ systems: [SYSTEMS[0]!] }),
+    });
+    expect(resolution.systemNames).toEqual({ "sys-owned": "Owned" });
+  });
+
+  describe("environment", () => {
+    const environments = [
+      { id: "env-prod", name: "Production", systemIds: ["sys-owned", "sys-other", "sys-hidden"] },
+      { id: "env-stage", name: "staging", systemIds: ["sys-group"] },
+    ];
+
+    it("narrows to the systems attached to the named environment (case-insensitive) and reports its id", async () => {
+      const resolution = await resolve({
+        userClient: fakeUserClient({}),
+        rpcClient: fakeUserClient({ environments }),
+      });
+      expect(resolution.environmentId).toBe("env-prod");
+      expect(resolution.boundSystemIds).toEqual(["sys-owned", "sys-other"]);
+      // The readable set is untouched: it is the access decision.
+      expect(resolution.readableSystemIds).toEqual(SYSTEMS.map((system) => system.id));
+    });
+
+    it("never widens: a member system the viewer cannot read stays out", async () => {
+      const resolution = await resolve({
+        userClient: fakeUserClient({ systems: [SYSTEMS[0]!] }),
+        rpcClient: fakeUserClient({ environments }),
+      });
+      expect(resolution.boundSystemIds).toEqual(["sys-owned"]);
+      expect(resolution.boundSystemIds).not.toContain("sys-hidden");
+    });
+
+    it("is not narrowed when the instance has no environment of that name", async () => {
+      const resolution = await resolve({
+        userClient: fakeUserClient({}),
+        rpcClient: fakeUserClient({ environments }),
+        environment: "canary",
+      });
+      expect(resolution.environmentId).toBeUndefined();
+      expect(resolution.boundSystemIds).toEqual(SYSTEMS.map((system) => system.id));
+    });
+
+    it("combines with a group filter (the intersection)", async () => {
+      const resolution = await resolve({
+        userClient: fakeUserClient({ groups: [{ id: "grp-1", systemIds: ["sys-other", "sys-group"] }] }),
+        rpcClient: fakeUserClient({ environments }),
+        filter: { groupId: "grp-1" },
+      });
+      expect(resolution.boundSystemIds).toEqual(["sys-other"]);
+    });
+
+    it("reads the membership with the service client, not the viewer's (a team member may hold no environment rule)", async () => {
+      const resolution = await resolve({
+        userClient: fakeUserClient({ environments: [] }),
+        rpcClient: fakeUserClient({ environments }),
+      });
+      expect(resolution.environmentId).toBe("env-prod");
+    });
   });
 });

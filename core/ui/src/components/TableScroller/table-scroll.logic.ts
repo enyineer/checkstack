@@ -1,6 +1,8 @@
 /**
  * Pure state of a horizontally scrolling table. No DOM, unit-tested directly.
  */
+import { isScrollableOverflow } from "../../shell-scroll/shell-scroll";
+
 export interface HorizontalScrollState {
   /** The content is wider than the visible area. */
   overflowing: boolean;
@@ -66,10 +68,7 @@ export function findStickyBlocker({
 }): number {
   for (const [index, ancestor] of ancestors.entries()) {
     const { overflowX, overflowY, scrollsVertically } = ancestor;
-    if (
-      scrollsVertically &&
-      (overflowY === "auto" || overflowY === "scroll")
-    ) {
+    if (scrollsVertically && isScrollableOverflow({ overflowY })) {
       return -1;
     }
     if (CLIPS.has(overflowX) || CLIPS.has(overflowY)) return index;

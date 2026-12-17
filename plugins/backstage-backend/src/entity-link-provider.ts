@@ -62,18 +62,21 @@ async function manageableSystemIds({
   return out;
 }
 
+type ReadableSystem = { id: string; name: string };
+
 /**
- * Resolve a home surface to the viewer's "my systems": the systems their teams
- * own or edit, plus the systems they follow (directly or through a followed
- * group), all intersected with what they can read. Never another viewer's data.
+ * The viewer's "my systems" among `systems` (which the viewer can already
+ * read): the systems their teams own or edit plus the systems they follow
+ * (directly or through a followed group). Never another viewer's data.
  */
-async function resolveViewerSystems({
+async function mySystemIds({
   userClient,
+  systems,
 }: {
   userClient: RpcClient;
-}): Promise<EntityLinkResolution> {
+  systems: readonly ReadableSystem[];
+}): Promise<string[]> {
   const catalog = userClient.forPlugin(CatalogApi);
-  const { systems } = await catalog.listSystems();
   const readableIds = new Set(systems.map((system) => system.id));
 
   const follows = await userClient.forPlugin(NotificationApi).listMyFollows();
@@ -103,10 +106,81 @@ async function resolveViewerSystems({
     ...followedSystemIds,
     ...groupSystemIds,
   ]);
-  const systemIds = systems
+  return systems
     .filter((system) => myIds.has(system.id) && readableIds.has(system.id))
     .map((system) => system.id);
+}
+
+/**
+ * Resolve a home surface to the viewer's "my systems". Never another viewer's
+ * data.
+ */
+async function resolveViewerSystems({
+  userClient,
+}: {
+  userClient: RpcClient;
+}): Promise<EntityLinkResolution> {
+  const { systems } = await userClient.forPlugin(CatalogApi).listSystems();
+  const systemIds = await mySystemIds({ userClient, systems });
   return { links: [], boundSystemIds: systemIds, readableSystemIds: systemIds };
+}
+
+/**
+ * Resolve an instance-scope widget: EVERYTHING the viewer may read (the catalog
+ * list is filtered by the viewer's own access, global rule or team grants), and
+ * the optional filter applied on top. A filter can only narrow: the group's
+ * members and "mine" are intersected with the readable list, so a filter naming
+ * a group the viewer cannot see matches nothing instead of leaking it.
+ */
+async function resolveInstanceSystems({
+  userClient,
+  rpcClient,
+  filter,
+  environment,
+}: {
+  userClient: RpcClient;
+  rpcClient: RpcClient;
+  filter?: { groupId?: string; mineOnly?: boolean };
+  environment: string;
+}): Promise<EntityLinkResolution> {
+  const catalog = userClient.forPlugin(CatalogApi);
+  const { systems } = await catalog.listSystems();
+  const readableSystemIds = systems.map((system) => system.id);
+  let bound = new Set(readableSystemIds);
+  // The environment narrows like a filter: a system not attached to the named
+  // environment is out. The membership is read with the service client (an
+  // environment's name and member ids are not per-viewer secrets and a
+  // team-scoped viewer may hold no environment read rule), then INTERSECTED
+  // with what the viewer reads, so it never widens. An instance with no
+  // environment of that name is not narrowed (the entity cards' fallback).
+  const environments = await rpcClient.forPlugin(CatalogApi).listEnvironments();
+  const matched = environments.find(
+    (candidate) => candidate.name.toLowerCase() === environment.toLowerCase(),
+  );
+  if (matched) {
+    const members = new Set(matched.systemIds);
+    bound = new Set([...bound].filter((id) => members.has(id)));
+  }
+  if (filter?.groupId !== undefined) {
+    const groups = await catalog.listGroups();
+    const members = new Set(
+      groups
+        .filter((group) => group.id === filter.groupId)
+        .flatMap((group) => group.systemIds),
+    );
+    bound = new Set([...bound].filter((id) => members.has(id)));
+  }
+  if (filter?.mineOnly === true) {
+    const mine = new Set(await mySystemIds({ userClient, systems }));
+    bound = new Set([...bound].filter((id) => mine.has(id)));
+  }
+  return {
+    links: [],
+    boundSystemIds: readableSystemIds.filter((id) => bound.has(id)),
+    readableSystemIds,
+    ...(matched ? { environmentId: matched.id } : {}),
+    systemNames: Object.fromEntries(systems.map((system) => [system.id, system.name])),
+  };
 }
 
 export function createBackstageEntityLinkProvider({
@@ -121,7 +195,10 @@ export function createBackstageEntityLinkProvider({
         ? resolveRoute(catalogRoutes.routes.home)
         : resolveRoute(catalogRoutes.routes.systemDetail, { systemId });
     },
-    async resolve({ entityRefs, surface, userClient }) {
+    async resolve({ entityRefs, surface, scope, filter, userClient, rpcClient, environment }) {
+      if (scope === "instance") {
+        return resolveInstanceSystems({ userClient, rpcClient, filter, environment });
+      }
       if (surface === "home") {
         return resolveViewerSystems({ userClient });
       }

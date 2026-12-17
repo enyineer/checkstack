@@ -7,12 +7,16 @@ import {
 } from "@checkstack/triage-backend";
 import { createAnomalyTriageSource } from "./triage-source";
 import {
+  CATALOG_SYSTEM_ENTITY_KIND,
   situationRelay,
   systemHubExtensionPoint,
   withSystemSituationRelay,
 } from "@checkstack/catalog-backend-api";
+import { removeSystemAnomalyData } from "./system-deleted-cleanup";
 import { ANOMALY_HUB_SOURCE_ID, createAnomalyHubContributor } from "./system-hub";
 import { aiGuidanceExtensionPoint } from "@checkstack/ai-backend";
+import { widgetExtensionPoint } from "@checkstack/embed-backend";
+import { registerAnomalyEmbedWidgets } from "./embed-widget";
 import { buildAnomalyGuidance } from "./ai/guidance";
 import { healthCheckHooks } from "@checkstack/healthcheck-backend-api";
 import { createBaselineAnalyzerJob } from "./jobs/baseline-analyzer";
@@ -103,6 +107,8 @@ export const plugin = createBackendPlugin({
       init: async ({ clients: { healthCheck: healthCheckClient, catalog: catalogClient, notification: notificationClient }, db, logger, cacheManager, rpc, signalService: rawSignalService, collectorRegistry }) => {
         // Welcome-tour chapters (shown in the UI and listed by the assistant).
         env.getExtensionPoint(tourChapterExtensionPoint).register(anomalyTourContribution);
+        // Embed widgets (active anomalies for hosts), buffered behind the point.
+        registerAnomalyEmbedWidgets(env.getExtensionPoint(widgetExtensionPoint));
         // How to investigate and tune anomaly detection (discover -> read -> update).
         const aiGuidance = env.getExtensionPoint(aiGuidanceExtensionPoint);
         for (const section of buildAnomalyGuidance()) {
@@ -259,6 +265,7 @@ export const plugin = createBackendPlugin({
       },
       afterPluginsReady: async ({ clients: { catalog: catalogClient }, onHook, db, logger, cacheManager, collectorRegistry, signalService: rawSignalService, initResult }) => {
         const { routerCache, entityWriter, anomalyProblems } = initResult;
+        const entityPoint = env.getExtensionPoint(entityExtensionPoint);
         const kindRegistry = env.getExtensionPoint(entityKindExtensionPoint);
 
         const signalService = notifyingSignals(rawSignalService);
@@ -271,6 +278,24 @@ export const plugin = createBackendPlugin({
         registerAnomalyGitOpsDocumentation({
           kindRegistry,
           collectorRegistry,
+        });
+
+        // A deleted catalog system takes its anomalies, baselines, overrides
+        // and mutes with it (no FK into the catalog schema, so nothing
+        // cascades). The `catalog-system` tombstone, once per cluster.
+        entityPoint.onEntityChanged({
+          kind: CATALOG_SYSTEM_ENTITY_KIND,
+          handler: async (change) => {
+            if (change.next !== null) return; // tombstone only
+            logger.debug(`Removing anomaly data of deleted system: ${change.id}`);
+            await removeSystemAnomalyData({
+              db: typedDb,
+              entityWriter,
+              cache: routerCache,
+              systemId: change.id,
+            });
+          },
+          delivery: { mode: "work-queue", workerGroup: "anomaly-system-cleanup" },
         });
 
         onHook(healthCheckHooks.checkCompleted, async (payload) => {

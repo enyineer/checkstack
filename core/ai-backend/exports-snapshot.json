@@ -15,6 +15,7 @@
       "AiMessageRole": "type",
       "AiSkillExtensionPoint": "interface",
       "AiSkillResolver": "interface",
+      "AiSystemDeletedListener": "type",
       "AiSystemScope": "interface",
       "AiSystemScopeExtensionPoint": "interface",
       "AiToolCallStore": "interface",

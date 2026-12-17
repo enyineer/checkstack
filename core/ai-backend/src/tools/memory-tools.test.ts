@@ -39,6 +39,7 @@ function fakeStore(over: Partial<AiMemoryStore> = {}): AiMemoryStore {
     search: mock(async () => []),
     list: mock(async () => []),
     delete: mock(async () => true),
+    deleteForSystem: mock(async () => 0),
     systemIdsWithMemories: mock(async () => []),
     findById: mock(async () => undefined),
     listAlwaysInject: mock(async () => []),

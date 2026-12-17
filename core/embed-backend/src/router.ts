@@ -14,8 +14,10 @@ import {
 
 import type { EntityLinkProvider } from "./entity-links";
 import {
+  buildWidgetContext,
   dedupeEntityLinks,
   listWidgets,
+  resolveInstanceWidgetData,
   resolveWidgetData,
 } from "./service";
 import type { WidgetRegistry } from "./widget-registry";
@@ -108,29 +110,65 @@ export function createEmbedRouter({
       const providers = entityLinkProviders();
       let boundSystemIds: string[] = [];
       let readableSystemIds: string[] = [];
+      let environmentId: string | undefined;
+      const systemNames = new Map<string, string>();
+      const instance = widget.scope === "instance";
       for (const provider of providers) {
         const resolution = await provider.resolve({
           entityRefs: [input.entityRef],
           surface: widget.surface,
+          ...(instance
+            ? {
+                scope: "instance" as const,
+                ...(input.filter === undefined ? {} : { filter: input.filter }),
+              }
+            : {}),
           environment: input.environment,
           userClient,
           rpcClient: rpcClient,
         });
         boundSystemIds = [...boundSystemIds, ...resolution.boundSystemIds];
         readableSystemIds = [...readableSystemIds, ...resolution.readableSystemIds];
+        environmentId ??= resolution.environmentId;
+        for (const [id, name] of Object.entries(resolution.systemNames ?? {})) {
+          systemNames.set(id, name);
+        }
+      }
+      const runResolve = ({ systemIds }: { systemIds: readonly string[] }) =>
+        widget.resolve({
+          context: buildWidgetContext({
+            systemIds,
+            input: {
+              rpcClient,
+              userClient,
+              environment: input.environment,
+              environmentId,
+              systemNames,
+              instance,
+              filter: input.filter,
+            },
+          }),
+        });
+      if (instance) {
+        const instanceResult = await resolveInstanceWidgetData({
+          widget,
+          readableSystemIds: [...new Set(readableSystemIds)],
+          filteredSystemIds: [...new Set(boundSystemIds)],
+          runResolve,
+          openUrl: () => openUrlFor({ systemIds: [], providers }),
+        });
+        if (!instanceResult.ok) {
+          throw new ORPCError("FORBIDDEN", {
+            message: `Widget "${input.widgetId}" is not available: you may not read any system (${instanceResult.reason}).`,
+          });
+        }
+        return instanceResult.envelope;
       }
       const result = await resolveWidgetData({
         widget,
         linkedSystemIds: [...new Set(boundSystemIds)],
         readableSystemIds: [...new Set(readableSystemIds)],
-        runResolve: ({ systemIds }) =>
-          widget.resolve({
-            context: {
-              systemIds,
-              rpcClient: rpcClient,
-              environment: input.environment,
-            },
-          }),
+        runResolve,
         openUrl: ({ systemIds }) => openUrlFor({ systemIds, providers }),
       });
       if (!result.ok) {

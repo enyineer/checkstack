@@ -1,6 +1,6 @@
 ---
 title: "App shell"
-description: "The Porcelain app shell: sidebar, top bar, breadcrumbs, global scope, page context, kiosk mode, Starred and Recent, and the slots plugins fill."
+description: "The Porcelain app shell: sidebar, top bar, scrolling contract, breadcrumbs, global scope, page context, kiosk mode, Starred and Recent, and the slots plugins fill."
 ---
 
 The app shell is the chrome around every `chrome: "app"` page: the sidebar, the top bar, the breadcrumb row and an optional right-hand panel. It lives in `core/frontend` and knows no domain plugin. Plugins fill it through slots defined in `@checkstack/frontend-api`, and pages talk to it through a few hooks: `useGlobalScope()`, `useBreadcrumbLabel()`, `usePageContext()` and `useKioskMode()`.
@@ -15,9 +15,64 @@ The app shell is the chrome around every `chrome: "app"` page: the sidebar, the 
 
 The chrome starts with a **Skip to content** link to the focusable `<main>` (`MAIN_CONTENT_ID`). `PageHeader` renders the page title as the page's only `h1` (sections are `h2`, and Markdown demotes a content `#` heading to `h2`); a page outside `PageLayout`, such as a minimal-chrome auth card, passes `as="h1"` to `CardTitle`. `scripts/single-page-h1.test.ts` and `core/frontend/src/skip-link.test.ts` guard both.
 
+## Scrolling contract
+
+What scrolls the page depends on the width, and the CSS is the single source of truth for it:
+
+| Width | Shell | Scrolls the page | Top bar | Sidebar |
+| --- | --- | --- | --- | --- |
+| Below `md` (under 768px) | `min-h-dvh`, no clipping | the **document** | `position: sticky`, opaque, pinned under the top safe-area inset | drawer (a sheet) |
+| `md` to `lg` (768px to 1023px) | `min-h-dvh`, no clipping | the **document** | same | docked rail, `sticky`, one screen tall, scrolls its own list |
+| `lg` and up (1024px) | fixed frame (`lg:h-dvh lg:overflow-hidden`) | `<main>` (`lg:overflow-y-auto`) | above `<main>`, outside the scroller | docked, fixed |
+
+Mobile browsers only collapse their toolbars, support tap-the-status-bar-to-top, pull-to-refresh and reliable back/forward scroll restoration when the document scrolls, so phones and tablets (including iPad portrait, 768 to 834px) get document scrolling. Kiosk mode keeps a fixed frame with an inner scroller at every width (it is a wall display).
+
+The rest of the contract follows from that:
+
+- **`--shell-top-offset`** (`core/frontend/src/index.css`) is the pinned top bar's bottom edge below `lg` (the top safe-area inset plus 3.5rem) and `0px` from `lg` up. A sticky sub-header inside a page pins below the bar with `top-[var(--shell-top-offset,0px)]` (exported as `SHELL_STICKY_TOP_CLASS`); `html` carries the same value as `scroll-padding-top`, so `scrollIntoView`, `#anchor` jumps and focus never land under the bar. A surface that is its own scrollport (`Sheet`, `Dialog`) resets the variable to `0px`. `scripts/shell-sticky-top.guard.test.ts` fails on a page-level `sticky top-*` that does not use it; a sticky that is right as is (inside its own `overflow-auto` box, or shown only from `lg`) carries a `shell-sticky-ok: <reason>` comment.
+- **Top safe-area inset, exactly once.** The shell root pads the inset at every width, so a banner above the top bar clears the notch. The pinned bar sticks at `top: env(safe-area-inset-top)` and a fixed backdrop (`shell-inset-backdrop`) fills the strip above it. The bar carries no inset padding of its own, so the inset never doubles when an instance or announcement banner renders (guarded by Playwright with an emulated 47px inset).
+- **The sidebar between `md` and `lg`** is `sticky` at the inset, `100dvh` tall, and scrolls its own list; a docked right panel is pinned the same way, under the top bar.
+- **The mobile drawer and dialogs** lock the page through Radix (`react-remove-scroll`); the document keeps its position and scrolls again on close.
+- **Scroll restoration** is `ShellScrollRestoration` (`core/frontend/src/shell/`): it remembers every history entry's position, restores it on back/forward once lazy content is tall enough, starts a new page at the top, and keeps the scroll when only the search params change on the same path. It sets `history.scrollRestoration = "manual"`. (React Router's `<ScrollRestoration>` needs a data router and only knows the window.) The decision logic is `scroll-restoration.logic.ts`.
+- **Overflow**: below `lg` `<main>` uses `overflow-x: clip`, so wide content cannot widen the document.
+- **Banners** scroll away; the top bar does not.
+
+### The shell-scroll helper
+
+Never reach for the scroller yourself. `@checkstack/ui` exports the one helper that knows which element scrolls (it reads the marked `<main data-shell-scroll>`'s computed `overflow-y`, so it follows the CSS):
+
+```ts
+import {
+  getShellScrollElement, // the element that scrolls the page right now
+  getShellScrollMetrics, // { scrollTop, scrollHeight, clientHeight, viewportTop }
+  getShellStickyTopInset, // pinned top bar's bottom edge below lg, 0 from lg up
+  isShellAtBottom,
+  scrollShellTo,
+  subscribeShellScroll, // one listener for document OR <main> scrolls
+  useShellScrollContainer, // { isPageScroll, getElement } for render-time branching
+} from "@checkstack/ui";
+
+const { scrollTop, viewportTop } = getShellScrollMetrics();
+const readingLine = viewportTop + getShellStickyTopInset() + 120;
+```
+
+`scripts/shell-scroll.guard.test.ts` fails when frontend source calls `document.querySelector("main")`, `closest("main")`, `#main-content`, `document.scrollingElement`, `window.scrollTo`/`scrollY`, `documentElement.scrollTop`, or hand-rolls a scroll-parent search. Scrolling your own element (`list.scrollTop = ...`, `el.scrollIntoView(...)`) is fine. `EditorPage`'s section index and active-section tracking, the health check Test panel and the scroll restoration all go through the helper.
+
+### Full-height pages
+
+A page that fills one screen and scrolls an inner pane (the Assistant chat, the dependency map) uses `<PageLayout fillHeight>`. From `lg` up it relies on the shell's bounded height chain. Below `lg` there is no bounded chain (the document scrolls), so `fillHeight` marks the page `data-fill-height` and the shell gives its content frame a definite height of `100dvh - var(--shell-top-offset)` (a `:has([data-fill-height])` rule in `App.tsx`). The top bar stays pinned and the inner pane scrolls; the document itself does not. A custom full-height surface outside `PageLayout` does the same by hand:
+
+```tsx
+<div className="h-[calc(100dvh-var(--shell-top-offset,0px)-2rem)] lg:h-auto">
+  <InnerPaneThatScrolls />
+</div>
+```
+
+Do not reintroduce an inner scroller for the whole page below `lg`.
+
 ## Full-height surfaces and safe areas
 
-The shell is a fixed-height box with one inner scroller, so the document itself never scrolls. Size every full-height surface (a page backdrop, a drawer, a dialog or panel max height) with the dynamic viewport: `h-dvh`, `min-h-dvh` or `max-h-[60dvh]`. Never use `h-screen`, `min-h-screen`, `max-h-screen` or a raw `vh` value. On a phone `100vh` is the viewport with the browser toolbars hidden, so the bottom of the page sits under the toolbar and the gesture bar and cannot be reached. `scripts/viewport-units.test.ts` fails on any of them in frontend source.
+Size every full-height surface (a page backdrop, a drawer, a dialog or panel max height) with the dynamic viewport: `h-dvh`, `min-h-dvh` or `max-h-[60dvh]`. Never use `h-screen`, `min-h-screen`, `max-h-screen` or a raw `vh` value. On a phone `100vh` is the viewport with the browser toolbars hidden, so the bottom of the page sits under the toolbar and the gesture bar and cannot be reached. `scripts/viewport-units.test.ts` fails on any of them in frontend source.
 
 `index.html` sets `viewport-fit=cover`, so the page reaches under the system bars. The shell pads itself by `env(safe-area-inset-*)` (0 on desktop): the top and sides on the outer box, and the bottom through an end-of-page spacer after the routed page. A surface you pin to the bottom edge (a sticky save bar, a toast, a bottom sheet) must add the bottom inset too:
 
@@ -27,7 +82,7 @@ The shell is a fixed-height box with one inner scroller, so the document itself 
 </div>
 ```
 
-`EditorPage`'s save footer, toasts, `SheetContent` and the Test drawer already do this.
+`EditorPage`'s save footer, toasts, `SheetContent` and the Test drawer already do this. The boot loader (`boot-shell.ts`) mirrors the same split so the hand-off to the real shell does not jump.
 
 ## Shell slots
 

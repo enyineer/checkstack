@@ -79,6 +79,7 @@ export const TableViz: React.FC<VisualizationProps> = ({ frames, options: raw })
     <div className="h-full w-full overflow-auto">
       <table className="w-full border-collapse text-sm">
         {options.showHeader && (
+          // shell-sticky-ok: pins to the panel's own overflow-auto scrollport
           <thead className="sticky top-0 z-10 bg-card">
             <tr>
               {table.columns.map((c) => {

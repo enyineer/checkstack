@@ -185,6 +185,22 @@ app:
 
 A home widget is not tied to an entity. It shows the systems your Checkstack account owns, edits or follows, so a person who follows nothing sees the empty state, which is the correct answer for them.
 
+## Build an overview page
+
+The same plugin can show the whole Checkstack instance, not only one entity: a fleet health summary, the systems with their status, open problems, active anomalies, active incidents, maintenance and SLO budgets. Each is a separate extension that a default page at `/checkstack/overview` composes, and each also works on the Backstage home page. Everything is filtered to what the signed-in person may read in Checkstack, whether that comes from a global role or from a team grant, so a team member sees their part of the instance and nobody sees another team's systems.
+
+The sections read Checkstack's instance-scope widgets, which need Checkstack 1.0.0-rc.12 or later. Against an older Checkstack the page and each section say "needs Checkstack 1.0.0-rc.12 or later" instead of showing an error. Narrow a section or the whole page to a Checkstack group (`groupId`), or to only the systems your teams own or follow (`mineOnly`), in the extension config:
+
+```yaml
+app:
+  extensions:
+    - page:checkstack/overview:
+        config:
+          mineOnly: true
+```
+
+The extension ids, config options and React exports are in the plugin repository: [Overview page](https://github.com/enyineer/checkstack-backstage/blob/main/README.md#overview-page). The widgets behind the sections are described on [Backstage interface](/checkstack/developer-guide/integrations/backstage-interface/).
+
 ## Compose the entity page
 
 The Checkstack tab is a default, not a fixed page. Its four sections (health, problems, incidents and maintenance, SLO budget) are separate `entity-card` extensions that attach to the tab, so you can disable the tab, place a card on the overview, reorder cards or attach your own section from `app-config.yaml`. Each card shows its own connect, not-linked, error and empty states, links to the linked system, and renders nothing for someone who may not read it.
@@ -203,7 +219,7 @@ app:
 The cards are also React components for apps that build pages in code. The extension ids, every config option, the exports and how to add your own section are in the plugin repository: [Entity page](https://github.com/enyineer/checkstack-backstage/blob/main/README.md#entity-page).
 
 > [!NOTE]
-> A card shows what the Checkstack widgets serve. There is no per-check history, anomaly widget or burn rate for an entity yet, so the health card shows each check's latest result, the problems card shows problems only and the SLO card shows the budget remaining.
+> A card shows what the Checkstack widgets serve. Checkstack 1.0.0-rc.12 also serves an anomaly widget (`anomaly.activeSection`), a per-check run history (`healthcheck.checkHistory`) and an SLO burn widget (`slo.burn`) for an entity. A Checkstack that predates them serves none of the three, and the cards fall back to the latest result of each check, problems only and the budget remaining.
 
 ## Scaffolder actions
 

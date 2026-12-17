@@ -20,4 +20,24 @@ describe("AiSystemScopeRegistry", () => {
     expect(registry.ruleFor({ action: "read" })).toBe(scope.read);
     expect(registry.ruleFor({ action: "manage" })).toBe(scope.manage);
   });
+
+  it("hands every contributed system-deletion subscriber the listener, in registration order", async () => {
+    const registry = new AiSystemScopeRegistry();
+    const seen: string[] = [];
+    registry.provideSystemDeletions((listener) => {
+      void listener({ systemId: "first" });
+      seen.push("subscribed-1");
+    });
+    registry.provideSystemDeletions(() => {
+      seen.push("subscribed-2");
+    });
+
+    const deleted: string[] = [];
+    registry.connectSystemDeletions(async ({ systemId }) => {
+      deleted.push(systemId);
+    });
+
+    expect(seen).toEqual(["subscribed-1", "subscribed-2"]);
+    expect(deleted).toEqual(["first"]);
+  });
 });

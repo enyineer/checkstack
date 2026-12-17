@@ -114,7 +114,15 @@ export function TopBar({
   >;
 }): React.ReactElement {
   return (
-    <header className="relative z-40 flex h-14 shrink-0 items-center gap-3 border-b border-border bg-surface px-3 md:px-4">
+    // Below lg the document scrolls and this bar PINS (`sticky`) over it, at
+    // `top: inset` (the shell root pads the inset once; a fixed backdrop fills
+    // the notch strip). `--shell-top-offset` (index.css) is inset + this
+    // bar's height, so sticky sub-headers can pin below it. It is opaque
+    // (`bg-surface`): content scrolls under it.
+    <header
+      data-shell-topbar=""
+      className="relative z-40 flex h-14 shrink-0 items-center gap-3 border-b border-border bg-surface px-3 max-lg:sticky max-lg:top-[env(safe-area-inset-top)] md:px-4"
+    >
       <button
         type="button"
         onClick={onOpenMobileNav}

@@ -1,15 +1,17 @@
 import { z } from "zod";
 
 import type { RpcClient } from "@checkstack/backend-api";
-import { CatalogApi } from "@checkstack/catalog-common";
+import { CatalogApi, catalogRoutes } from "@checkstack/catalog-common";
 import {
+  resolveRoute,
   STATUS_RANK,
   STATUS_WORD,
   type StatusKind,
 } from "@checkstack/common";
-import { HealthCheckApi } from "@checkstack/healthcheck-common";
+import { HealthCheckApi, MAX_BULK_SYSTEM_IDS } from "@checkstack/healthcheck-common";
 import { resolveSystemStatus } from "@checkstack/triage-common";
 import {
+  chunkIds,
   defineEmbedWidget,
   type WidgetExtensionPoint,
 } from "@checkstack/embed-backend";
@@ -192,7 +194,7 @@ const healthCardWidget = defineEmbedWidget({
   dtoSchema: healthSummarySchema,
   async resolve({ context }) {
     return resolveHealthSummary({
-      rpcClient: context.rpcClient,
+      rpcClient: context.userClient,
       systemIds: context.systemIds,
     });
   },
@@ -222,7 +224,7 @@ const healthSectionWidget = defineEmbedWidget({
   dtoSchema: healthSummarySchema,
   async resolve({ context }) {
     return resolveHealthSummary({
-      rpcClient: context.rpcClient,
+      rpcClient: context.userClient,
       systemIds: context.systemIds,
     });
   },
@@ -285,7 +287,7 @@ const checksWidget = defineEmbedWidget({
   dtoSchema: checksSchema,
   async resolve({ context }) {
     if (context.systemIds.length === 0) return { checks: [] };
-    const { statuses } = await context.rpcClient
+    const { statuses } = await context.userClient
       .forPlugin(HealthCheckApi)
       .getBulkSystemHealthStatus({ systemIds: [...context.systemIds] });
     const checks: Array<{ check: string; result: string; at: string }> = [];
@@ -340,9 +342,9 @@ const recentRunsWidget = defineEmbedWidget({
   },
   dtoSchema: recentRunsSchema,
   async resolve({ context }) {
-    const client = context.rpcClient.forPlugin(HealthCheckApi);
+    const client = context.userClient.forPlugin(HealthCheckApi);
     const names = await systemNames({
-      rpcClient: context.rpcClient,
+      rpcClient: context.userClient,
       systemIds: context.systemIds,
     });
     const runs: Array<{ system: string; result: string; at: string }> = [];
@@ -361,6 +363,328 @@ const recentRunsWidget = defineEmbedWidget({
   },
 });
 
+// ---------------------------------------------------------------------------
+// Instance-scope overview widgets (the whole instance the viewer may read)
+// ---------------------------------------------------------------------------
+
+/** The statuses a system can be rolled up to, in the order the page lists them. */
+const OVERVIEW_STATUSES = ["up", "degraded", "down", "maintenance", "paused", "nodata"] as const;
+const overviewStatusSchema = z.enum(OVERVIEW_STATUSES);
+
+/** The most systems the systems list carries (the rest are counted). */
+export const SYSTEMS_OVERVIEW_CAP = 200;
+
+/**
+ * Each system's rolled-up status over `systemIds`, read set-based: one
+ * `getBulkSystemHealthStatus` per chunk of `MAX_BULK_SYSTEM_IDS`, never one per
+ * system. A system no health source answered for counts as `nodata`.
+ */
+async function systemStatusKinds({
+  rpcClient,
+  systemIds,
+  environmentId,
+}: {
+  rpcClient: RpcClient;
+  systemIds: readonly string[];
+  /**
+   * Read each system's status IN this environment (its own slice of the health
+   * matrix) instead of the cross-environment rollup. A system the environment
+   * has no slice for (no check runs there) reads as `nodata`.
+   */
+  environmentId?: string;
+}): Promise<Map<string, { kind: StatusKind; passing: number; total: number }>> {
+  const out = new Map<string, { kind: StatusKind; passing: number; total: number }>();
+  const client = rpcClient.forPlugin(HealthCheckApi);
+  for (const chunk of chunkIds({ ids: systemIds, size: MAX_BULK_SYSTEM_IDS })) {
+    let statuses: Record<
+      string,
+      { status: "healthy" | "unhealthy" | "degraded" | "unknown"; checkStatuses: Array<{ status: string }> } | undefined
+    >;
+    if (environmentId === undefined) {
+      const bulk = await client.getBulkSystemHealthStatus({ systemIds: chunk });
+      statuses = bulk.statuses;
+    } else {
+      const matrix = await client.getBulkSystemHealthMatrix({ systemIds: chunk });
+      statuses = Object.fromEntries(
+        Object.entries(matrix.statuses).map(([id, entry]) => [id, entry.environments[environmentId]]),
+      );
+    }
+    for (const id of chunk) {
+      const entry = statuses[id];
+      if (!entry) {
+        out.set(id, { kind: "nodata", passing: 0, total: 0 });
+        continue;
+      }
+      out.set(id, {
+        kind: resolveSystemStatus({
+          issueStatus: null,
+          healthStatus: statusKindFromHealth(entry.status),
+        }),
+        passing: entry.checkStatuses.filter((check) => check.status === "healthy").length,
+        total: entry.checkStatuses.length,
+      });
+    }
+  }
+  return out;
+}
+
+const fleetHealthSchema = z.object({
+  total: z.number().int().min(0),
+  counts: z.object({
+    up: z.number().int().min(0),
+    degraded: z.number().int().min(0),
+    down: z.number().int().min(0),
+    maintenance: z.number().int().min(0),
+    paused: z.number().int().min(0),
+    nodata: z.number().int().min(0),
+  }),
+});
+
+/** The fleet's status counts over `systemIds`. */
+export async function resolveFleetHealth({
+  rpcClient,
+  systemIds,
+  environmentId,
+}: {
+  rpcClient: RpcClient;
+  systemIds: readonly string[];
+  environmentId?: string;
+}): Promise<z.infer<typeof fleetHealthSchema>> {
+  const counts = { up: 0, degraded: 0, down: 0, maintenance: 0, paused: 0, nodata: 0 };
+  if (systemIds.length === 0) return { total: 0, counts };
+  const kinds = await systemStatusKinds({ rpcClient, systemIds, environmentId });
+  for (const { kind } of kinds.values()) counts[kind] += 1;
+  return { total: systemIds.length, counts };
+}
+
+const fleetHealthWidget = defineEmbedWidget({
+  id: "healthcheck.fleetHealth",
+  surface: "home",
+  scope: "instance",
+  title: "Fleet health",
+  description: "How many of the systems you can read are healthy, degraded or down.",
+  appliesTo: {},
+  dataSource: {
+    procedure: "healthcheck.getBulkSystemHealthStatus",
+    inputMapping: { systemIds: "systemIds" },
+  },
+  layout: {
+    version: 1,
+    root: {
+      type: "section",
+      title: "Fleet health",
+      children: [
+        { type: "stat", label: "Systems", value: { path: "total", format: "number" } },
+        { type: "stat", label: "Healthy", value: { path: "counts.up", format: "number" } },
+        { type: "stat", label: "Degraded", value: { path: "counts.degraded", format: "number" } },
+        { type: "stat", label: "Down", value: { path: "counts.down", format: "number" } },
+      ],
+    },
+    empty: { title: "No systems", text: "No system you can read has a health status yet." },
+  },
+  dtoSchema: fleetHealthSchema,
+  async resolve({ context }) {
+    return resolveFleetHealth({
+      rpcClient: context.userClient,
+      systemIds: context.systemIds,
+      environmentId: context.environmentId,
+    });
+  },
+});
+
+const systemsOverviewSchema = z.object({
+  total: z.number().int().min(0),
+  systems: z
+    .array(
+      z.object({
+        id: z.string().min(1).max(128),
+        name: z.string().min(1).max(200),
+        status: overviewStatusSchema,
+        statusLabel: z.string().min(1).max(32),
+        tone: widgetToneSchema,
+        checksPassing: z.number().int().min(0),
+        checksTotal: z.number().int().min(0),
+        href: z.string().min(1).max(512),
+      }),
+    )
+    .max(SYSTEMS_OVERVIEW_CAP),
+});
+
+/**
+ * The systems over `systemIds` with their status, worst first then by name,
+ * cut to {@link SYSTEMS_OVERVIEW_CAP} (`total` still counts every system).
+ */
+export async function resolveSystemsOverview({
+  rpcClient,
+  systemIds,
+  environmentId,
+}: {
+  rpcClient: RpcClient;
+  systemIds: readonly string[];
+  environmentId?: string;
+}): Promise<z.infer<typeof systemsOverviewSchema>> {
+  if (systemIds.length === 0) return { total: 0, systems: [] };
+  const [kinds, names] = await Promise.all([
+    systemStatusKinds({ rpcClient, systemIds, environmentId }),
+    systemNames({ rpcClient, systemIds }),
+  ]);
+  const rows = systemIds.map((id) => {
+    const status = kinds.get(id) ?? { kind: "nodata" as const, passing: 0, total: 0 };
+    return {
+      id,
+      name: names.get(id) ?? "A system",
+      status: status.kind,
+      statusLabel: STATUS_WORD[status.kind],
+      tone: TONE_BY_STATUS[status.kind],
+      checksPassing: status.passing,
+      checksTotal: status.total,
+      href: resolveRoute(catalogRoutes.routes.systemDetail, { systemId: id }),
+    };
+  });
+  rows.sort(
+    (a, b) =>
+      STATUS_RANK[b.status] - STATUS_RANK[a.status] || a.name.localeCompare(b.name),
+  );
+  return { total: systemIds.length, systems: rows.slice(0, SYSTEMS_OVERVIEW_CAP) };
+}
+
+const systemsOverviewWidget = defineEmbedWidget({
+  id: "healthcheck.systemsOverview",
+  surface: "home",
+  scope: "instance",
+  title: "Systems",
+  description: "The systems you can read with their health status, worst first.",
+  appliesTo: {},
+  dataSource: {
+    procedure: "healthcheck.getBulkSystemHealthStatus",
+    inputMapping: { systemIds: "systemIds" },
+  },
+  layout: {
+    version: 1,
+    root: {
+      type: "table",
+      columns: [
+        { key: "name", label: "System" },
+        { key: "statusLabel", label: "Status" },
+      ],
+      rows: { path: "systems" },
+      maxRows: 10,
+    },
+    empty: { title: "No systems", text: "No system you can read yet." },
+  },
+  dtoSchema: systemsOverviewSchema,
+  async resolve({ context }) {
+    return resolveSystemsOverview({
+      rpcClient: context.userClient,
+      systemIds: context.systemIds,
+      environmentId: context.environmentId,
+    });
+  },
+  isTruncated: (data) => data.total > data.systems.length,
+});
+
+// ---------------------------------------------------------------------------
+// healthcheck.checkHistory: a compact run history per check (entity section)
+// ---------------------------------------------------------------------------
+
+/** The most runs per check, and checks, the history lists. */
+export const CHECK_HISTORY_RUNS = 30;
+export const CHECK_HISTORY_CHECKS = 20;
+/** At most this many of an entity's systems are read (one history read each). */
+const CHECK_HISTORY_SYSTEMS = 5;
+
+const checkHistorySchema = z.object({
+  checks: z
+    .array(
+      z.object({
+        check: z.string().min(1).max(200),
+        runs: z
+          .array(
+            z.object({
+              result: z.string().min(1).max(32),
+              at: z.string().min(1).max(64),
+            }),
+          )
+          .max(CHECK_HISTORY_RUNS),
+      }),
+    )
+    .max(CHECK_HISTORY_CHECKS),
+});
+
+/**
+ * Each check's recent runs, oldest first. Read AS the viewer: the run history
+ * applies the health plugin's own row rule (a team-private check the viewer
+ * holds no grant on contributes no rows), and one `getHistory` call per system
+ * (at most five) returns the newest 100 runs of ALL its checks, grouped here,
+ * never one query per check. A check's name comes from the system's status
+ * read; a check with no readable runs is not listed.
+ */
+export async function resolveCheckHistory({
+  client,
+  systemIds,
+}: {
+  client: RpcClient;
+  systemIds: readonly string[];
+}): Promise<z.infer<typeof checkHistorySchema>> {
+  if (systemIds.length === 0) return { checks: [] };
+  const health = client.forPlugin(HealthCheckApi);
+  const wanted = systemIds.slice(0, CHECK_HISTORY_SYSTEMS);
+  const [{ statuses }, pages] = await Promise.all([
+    health.getBulkSystemHealthStatus({ systemIds: [...wanted] }),
+    Promise.all(
+      wanted.map((systemId) =>
+        health.getHistory({ systemId, limit: 100, sortOrder: "desc" }),
+      ),
+    ),
+  ]);
+  const names = new Map<string, string>();
+  for (const id of wanted) {
+    for (const check of statuses[id]?.checkStatuses ?? []) {
+      names.set(check.configurationId, check.configurationName);
+    }
+  }
+  const byCheck = new Map<string, Array<{ result: string; at: Date }>>();
+  for (const page of pages) {
+    for (const run of page.runs) {
+      const list = byCheck.get(run.configurationId) ?? [];
+      list.push({ result: CHECK_RESULT_WORD[run.status] ?? "No data", at: new Date(run.timestamp) });
+      byCheck.set(run.configurationId, list);
+    }
+  }
+  const checks = [...byCheck.entries()]
+    .map(([configurationId, runs]) => ({
+      check: names.get(configurationId) ?? "A check",
+      latest: Math.max(...runs.map((run) => run.at.getTime())),
+      runs: runs
+        .toSorted((a, b) => b.at.getTime() - a.at.getTime())
+        .slice(0, CHECK_HISTORY_RUNS)
+        .toReversed()
+        .map((run) => ({ result: run.result, at: run.at.toISOString() })),
+    }))
+    .toSorted((a, b) => b.latest - a.latest || a.check.localeCompare(b.check))
+    .slice(0, CHECK_HISTORY_CHECKS)
+    .map(({ check, runs }) => ({ check, runs }));
+  return { checks };
+}
+
+const checkHistoryWidget = defineEmbedWidget({
+  id: "healthcheck.checkHistory",
+  surface: "entity-section",
+  title: "Check history",
+  description: "The recent runs of each check on the systems this entity links to.",
+  appliesTo: { entityKinds: ["component", "system"] },
+  dataSource: { procedure: "healthcheck.getHistory", inputMapping: { systemIds: "systemIds" } },
+  layout: {
+    version: 1,
+    root: { type: "list", items: { path: "checks" }, maxItems: 6 },
+    empty: { title: "No runs yet", text: "No check has run on the linked systems." },
+  },
+  dtoSchema: checkHistorySchema,
+  async resolve({ context }) {
+    return resolveCheckHistory({ client: context.userClient, systemIds: context.systemIds });
+  },
+});
+
 /** Register the healthcheck-owned embed widgets. */
 export function registerHealthcheckEmbedWidgets(ext: WidgetExtensionPoint): void {
   for (const widget of [
@@ -368,6 +692,9 @@ export function registerHealthcheckEmbedWidgets(ext: WidgetExtensionPoint): void
     healthSectionWidget,
     checksWidget,
     recentRunsWidget,
+    fleetHealthWidget,
+    systemsOverviewWidget,
+    checkHistoryWidget,
   ]) {
     ext.register(widget);
   }

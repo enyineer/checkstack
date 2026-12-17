@@ -1,4 +1,4 @@
-import { and, count, eq, gte } from "drizzle-orm";
+import { and, count, eq, gte, sql } from "drizzle-orm";
 import type {
   SafeDatabase,
   Logger,
@@ -617,6 +617,46 @@ export class SubscriberService {
       .where(eq(statusPageSubscribers.statusPageId, statusPageId))
       .returning({ id: statusPageSubscribers.id });
     return deleted.length;
+  }
+
+  /**
+   * Reconcile subscriber filters with a deleted catalog system.
+   *
+   * `system_ids` is a narrowing filter where NULL or EMPTY means "all systems
+   * the page surfaces". So stripping the dead id from a filter that named ONLY
+   * that system must NOT leave an empty list: that would silently widen the
+   * subscription to every system, emailing someone about things they never
+   * asked for. The subscription's one subject is gone, so the row is deleted
+   * (an unsubscribe: the email address is dropped from that page, no tokens
+   * outlive it). A filter that also named other systems just loses the dead id.
+   *
+   * Idempotent, so a retried once-per-cluster delivery is harmless.
+   */
+  async removeSystemReferences({
+    systemId,
+  }: {
+    systemId: string;
+  }): Promise<{ narrowed: number; removed: number }> {
+    return withScopedTransaction(this.deps.db, async (tx) => {
+      // Delete first: a row whose filter is exactly the deleted system(s).
+      const removed = await tx
+        .delete(statusPageSubscribers)
+        .where(
+          and(
+            sql`${systemId} = ANY(${statusPageSubscribers.systemIds})`,
+            sql`cardinality(array_remove(${statusPageSubscribers.systemIds}, ${systemId})) = 0`,
+          ),
+        )
+        .returning({ id: statusPageSubscribers.id });
+      const narrowed = await tx
+        .update(statusPageSubscribers)
+        .set({
+          systemIds: sql`array_remove(${statusPageSubscribers.systemIds}, ${systemId})`,
+        })
+        .where(sql`${systemId} = ANY(${statusPageSubscribers.systemIds})`)
+        .returning({ id: statusPageSubscribers.id });
+      return { narrowed: narrowed.length, removed: removed.length };
+    });
   }
 
   /**

@@ -9,6 +9,7 @@ import {
 } from "..";
 import type { BreadcrumbItem } from "./Breadcrumb";
 import { cn } from "../utils";
+import { SHELL_FILL_HEIGHT_ATTR } from "../shell-scroll";
 
 interface PageLayoutProps {
   title: string;
@@ -35,8 +36,13 @@ interface PageLayoutProps {
    * content. The page's own children then own their scrolling (e.g. a chat
    * message list), so the page itself never scrolls. Use for full-height app
    * surfaces (chat, canvases); leave off for normal document-flow pages, which
-   * scroll the main area as usual. Relies on the bounded height chain in
-   * core/frontend's App shell.
+   * scroll the main area as usual. At `md` and up it relies on the bounded
+   * height chain of core/frontend's App shell (`<main>` scrolls). Below `md`
+   * the DOCUMENT scrolls, so the page marks itself `data-fill-height` and the
+   * shell gives its content frame a definite height (the viewport minus the
+   * sticky top bar): the page then fills exactly one screen and its inner
+   * panes scroll, while the top bar stays pinned (see the app-shell docs,
+   * "Full-height surfaces").
    */
   fillHeight?: boolean;
   maxWidth?:
@@ -115,7 +121,10 @@ export const PageLayout: React.FC<PageLayoutProps> = ({
   }
 
   return (
-    <Page className={fillHeight ? "min-h-0" : undefined}>
+    <Page
+      className={fillHeight ? "min-h-0" : undefined}
+      {...(fillHeight ? { [SHELL_FILL_HEIGHT_ATTR]: "" } : {})}
+    >
       {header}
       <PageContent
         className={fillHeight ? "flex min-h-0 flex-col" : undefined}

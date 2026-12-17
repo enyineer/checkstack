@@ -65,6 +65,19 @@ export const widgetDataSourceSchema = z.object({
 });
 export type WidgetDataSource = z.infer<typeof widgetDataSourceSchema>;
 
+/**
+ * Whose systems a widget surfaces.
+ *
+ * - `viewer` (the default when absent): the systems the host entity links to
+ *   (entity surfaces) or the viewer's "my systems" (home).
+ * - `instance`: every system the viewer may read, optionally narrowed by the
+ *   `filter` of `resolveWidgetData`. Always filtered to the caller's read
+ *   access; never the whole instance for a viewer who may read only part of it.
+ */
+export const WIDGET_SCOPES = ["viewer", "instance"] as const;
+export const widgetScopeSchema = z.enum(WIDGET_SCOPES);
+export type WidgetScope = z.infer<typeof widgetScopeSchema>;
+
 /** A widget a plugin contributes to the embed platform. */
 export const widgetDeclarationSchema = z.object({
   id: z
@@ -75,6 +88,9 @@ export const widgetDeclarationSchema = z.object({
   surface: widgetSurfaceSchema,
   title: z.string().min(1).max(WIDGET_DATA_LIMITS.maxLabelLength),
   description: z.string().min(1).max(WIDGET_DATA_LIMITS.maxTextLength).optional(),
+  scope: widgetScopeSchema
+    .optional()
+    .describe("Whose systems the widget surfaces; absent means `viewer`."),
   appliesTo: widgetAppliesToSchema,
   dataSource: widgetDataSourceSchema,
   layout: widgetLayoutSchema,

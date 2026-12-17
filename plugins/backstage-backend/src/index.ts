@@ -5,6 +5,8 @@ import {
 } from "@checkstack/backend-api";
 import type { InferClient } from "@checkstack/common";
 import { aiGuidanceExtensionPoint } from "@checkstack/ai-backend";
+import { entityExtensionPoint } from "@checkstack/automation-backend";
+import { CATALOG_SYSTEM_ENTITY_KIND } from "@checkstack/catalog-backend-api";
 import { entityLinkProviderExtensionPoint } from "@checkstack/embed-backend";
 import { gitopsProviderTypeExtensionPoint, gitopsHooks } from "@checkstack/gitops-backend";
 import { GitOpsApi } from "@checkstack/gitops-common";
@@ -29,6 +31,7 @@ import {
   readBackstageUserKeys,
 } from "./import-provider";
 import { createBackstageRouter } from "./router";
+import { createSystemDeletedCleanup } from "./system-deleted-cleanup";
 import {
   readImportedLinksFromProvenance,
   reportProviderLinks,
@@ -300,6 +303,25 @@ export default createBackendPlugin({
           }),
           backstageContract,
         );
+
+        // A deleted catalog system leaves no dangling link (the table has no FK
+        // into the catalog schema). `work-queue` = once per cluster, the
+        // cleanup is a write.
+        const onSystemDeleted = createSystemDeletedCleanup({ store });
+        env.getExtensionPoint(entityExtensionPoint).onEntityChanged({
+          kind: CATALOG_SYSTEM_ENTITY_KIND,
+          handler: async (change) => {
+            if (change.next !== null) return; // tombstone only
+            const removed = await onSystemDeleted({ systemId: change.id });
+            logger.debug(
+              `Removed ${removed} Backstage link(s) of deleted system: ${change.id}`,
+            );
+          },
+          delivery: {
+            mode: "work-queue",
+            workerGroup: "backstage-system-cleanup",
+          },
+        });
 
         // Resolve host entity refs to systems for `embed.resolveEntityLinks`.
         env

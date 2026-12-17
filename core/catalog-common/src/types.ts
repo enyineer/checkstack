@@ -118,7 +118,25 @@ export const CreateEnvironmentSchema = z.object({
     ),
 });
 
-export const UpdateEnvironmentSchema = CreateEnvironmentSchema.partial();
+/**
+ * Partial update of an environment. `undefined` leaves a field unchanged,
+ * `null` clears `description` / `metadata` (metadata is stored as the empty
+ * `{}` it defaults to), exactly like `updateSystem`.
+ */
+export const UpdateEnvironmentSchema = CreateEnvironmentSchema.extend({
+  description: CreateEnvironmentSchema.shape.description
+    .unwrap()
+    .nullable()
+    .optional()
+    .describe("New description, or null to clear it."),
+  metadata: CreateEnvironmentSchema.shape.metadata
+    .unwrap()
+    .nullable()
+    .optional()
+    .describe(
+      "Replaces the environment's key/value custom fields (not merged). Pass null or {} to clear all fields. Omit to leave them unchanged.",
+    ),
+}).partial();
 
 export const SetDefaultEnvironmentInputSchema = z.object({
   /** The environment to make the organization default, or `null` to clear it. */

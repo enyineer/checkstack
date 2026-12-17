@@ -362,7 +362,7 @@ export const healthCheckContract = {
     access: [],
   })
     .input(z.object({ runId: ResourceIdSchema }))
-    .output(RunCapturesSchema.optional()),
+    .output(RunCapturesSchema.nullable()),
 
   // ==========================================================================
   // CONFIGURATION MANAGEMENT (userType: "authenticated")
@@ -402,10 +402,19 @@ export const healthCheckContract = {
    * (`idParam` would lock out pure system managers), so `access` is
    * deliberately empty and the router enforces the rule via
    * `assignment-access.ts` (fail-closed). An unauthorized caller gets the
-   * same `undefined` as a missing id, so configuration ids don't leak
-   * existence.
+   * same `null` as a missing id, so configuration ids don't leak
+   * existence. A missing or unreadable check is an explicit `null` (like
+   * `catalog.getSystem`), never an empty response body.
    */
   getConfiguration: proc({
+    docs: {
+      summary: "Get one health check by id",
+      notes: [
+        "Returns `null` when no check has this id, or when the caller may not read it (the two are indistinguishable on purpose, so ids do not leak existence).",
+        "`deleteConfiguration` and `disassociateSystem` succeed for a missing target; read the check first when you need to know whether it existed.",
+      ],
+      idempotent: true,
+    },
     ai: {
       effect: "read",
       description:
@@ -415,7 +424,7 @@ export const healthCheckContract = {
     access: [],
   })
     .input(z.object({ id: ResourceIdSchema }))
-    .output(HealthCheckConfigurationSchema.optional()),
+    .output(HealthCheckConfigurationSchema.nullable()),
 
   createConfiguration: proc({
     docs: {
@@ -555,6 +564,7 @@ export const healthCheckContract = {
         "Drops the per-system health status caches and broadcasts a realtime refresh.",
       ],
       notes: [
+        "Idempotent: succeeds even when no check has this id, so a success does not prove the check existed. Read it first with `getConfiguration` (which returns `null` when missing or unreadable) if you need to know.",
         "Refused with FORBIDDEN while the entity is managed by GitOps.",
       ],
       idempotent: true,
@@ -562,7 +572,7 @@ export const healthCheckContract = {
     ai: {
       effect: "destructive",
       name: "healthcheck.delete",
-      description: "Delete a health-check configuration by id. Destructive and cannot be undone: it also removes the check's system assignments. Find the id with the health-check read tools first.",
+      description: "Delete a health-check configuration by id. Destructive and cannot be undone: it also removes the check's system assignments. Succeeds even when the id does not exist, so read it first ({{tool:healthcheck.getConfiguration}} returns null when missing) if you need to know. Find the id with the health-check read tools first.",
       preview: {
         summary: "Delete health check \"{current.name}\" (strategy {current.strategyId}). This is permanent and also removes its system assignments.",
         current: {
@@ -965,6 +975,7 @@ export const healthCheckContract = {
         "Drops the system's status cache, emits the assignment-changed hook and broadcasts a realtime refresh.",
       ],
       notes: [
+        "Idempotent: succeeds even when the check is not assigned to the system (or does not exist), so a success does not prove an assignment was removed. Read `getSystemAssociations` first if you need to know.",
         "Refused with FORBIDDEN while the entity is managed by GitOps.",
       ],
       idempotent: true,
@@ -972,7 +983,7 @@ export const healthCheckContract = {
     ai: {
       effect: "destructive",
       description:
-        "Remove a health check's assignment from a system so the check no longer runs there. The check itself is kept. Find ids with {{tool:healthcheck.getSystemAssociations}}.",
+        "Remove a health check's assignment from a system so the check no longer runs there. The check itself is kept. Succeeds even when no such assignment exists, so read {{tool:healthcheck.getSystemAssociations}} first if you need to know. Find ids with {{tool:healthcheck.getSystemAssociations}}.",
     },
     userType: "authenticated",
     access: [healthCheckAccess.configuration.manage],
@@ -1325,7 +1336,7 @@ export const healthCheckContract = {
    * OWN configuration/system (so the anchor cannot be spoofed via input):
    * global `configuration.manage`, a team manage grant on the run's
    * configuration, or manage access to the run's system. An unauthorized
-   * caller gets the same `undefined` as a missing run - run ids don't leak
+   * caller gets the same explicit `null` as a missing run - run ids don't leak
    * existence. `access` is deliberately empty; see `history-access.ts`.
    */
   getRunById: proc({
@@ -1342,7 +1353,7 @@ export const healthCheckContract = {
         runId: ResourceIdSchema,
       }),
     )
-    .output(HealthCheckRunSchema.optional()),
+    .output(HealthCheckRunSchema.nullable()),
 
   getAggregatedHistory: proc({
     ai: {

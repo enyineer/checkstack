@@ -84,7 +84,13 @@ export function KioskLayout({
             <KioskClock />
           </div>
         </div>
-        <main className="flex min-h-0 flex-1 flex-col overflow-y-auto p-4 md:p-6">
+        {/* Kiosk is a wall display: it keeps a fixed-height frame with an inner
+            scroller at every width (never document-scrolled). `data-shell-scroll`
+            makes the shell-scroll helper resolve to this element. */}
+        <main
+          data-shell-scroll=""
+          className="flex min-h-0 flex-1 flex-col overflow-y-auto p-4 md:p-6"
+        >
           {children}
           {/* End-of-page spacer: a `shrink-0` item trails overflowing content
               (bottom padding on a bounded flex scroller does not). */}

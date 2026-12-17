@@ -266,6 +266,17 @@ export default createBackendPlugin({
         // `system`-scoped recall/save/delete by the SAME team grants the
         // catalog's own list endpoints apply.
         const memoryStore = createAiMemoryStore({ db });
+        // A deleted system takes its `system`-scoped memories with it. The
+        // system owner contributes the deletions through
+        // `aiSystemScopeExtensionPoint.provideSystemDeletions` (ai-backend
+        // never imports the catalog); the delete is idempotent, so the owner's
+        // once-per-cluster delivery may safely retry.
+        systemScope.connectSystemDeletions(async ({ systemId }) => {
+          const removed = await memoryStore.deleteForSystem({ systemId });
+          logger.debug(
+            `[ai] removed ${removed} memor${removed === 1 ? "y" : "ies"} of deleted system ${systemId}`,
+          );
+        });
         const systemAccessResolver = createScopedSystemAccessResolver({
           rpcClient,
           systemScope,
@@ -621,6 +632,7 @@ export {
   aiSystemScopeExtensionPoint,
   type AiSystemScope,
   type AiSystemScopeExtensionPoint,
+  type AiSystemDeletedListener,
 } from "./system-scope";
 export {
   createAiToolRegistry,

@@ -810,6 +810,7 @@
       "resolveDeletedIds": "function",
       "resolveJobNames": "function",
       "resolveOAuthStateSecret": "function",
+      "resolvePatchField": "function",
       "resolveProcedureEmissions": "function",
       "resourceLimitsSchema": "const",
       "rewriteHelperImports": "function",

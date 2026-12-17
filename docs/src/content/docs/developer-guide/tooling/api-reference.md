@@ -45,6 +45,20 @@ Rules of thumb:
 > [!IMPORTANT]
 > `bun run check:api-docs` fails CI when a procedure has no summary. Add `docs` (or an `ai.description`) to every new procedure.
 
+## Conventions integrators can rely on
+
+Three behaviours are the same on every procedure, so a client can be written once.
+
+- **A missing record is `null`, never an empty body.** Single-record reads (`catalog.getSystem`, `healthcheck.getConfiguration`, `healthcheck.getRunById`) answer an explicit `null` when nothing matches or the caller may not read it (the two are indistinguishable on purpose, so ids do not leak existence). `scripts/getter-explicit-null.test.ts` fails when a `get*` or `find*` procedure declares an optional or void output.
+- **A partial update treats `null` as "clear" and an omitted field as "leave unchanged".** A field the contract declares `.nullable().optional()` (for example `catalog.updateSystem` `description` and `metadata`) really is cleared by `null`. Handlers use `resolvePatchField` from `@checkstack/backend-api`; `scripts/update-null-coercion.test.ts` fails on a handler that collapses the input `null` into `undefined`.
+- **Deletes are idempotent.** `catalog.deleteSystem`, `healthcheck.deleteConfiguration` and `healthcheck.disassociateSystem` succeed when the target is already gone, so a success does not prove it existed. Read first when you need to know:
+
+```ts
+const system = await client.catalog.getSystem({ systemId });
+if (system === null) throw new Error("system already gone");
+await client.catalog.deleteSystem({ id: systemId });
+```
+
 ## Access and the "My access" filter
 
 The reference shows each endpoint's global rules and its team scoping (object grants, create grants, parent scope). The "Only what I can call" filter and the per-endpoint verdict use the same data the access gates use, so a team-scoped manager sees an endpoint as callable when they can call it on some object, not only when they hold the global rule. The pure verdict function is `endpointAvailability` in `@checkstack/api-docs-common`.

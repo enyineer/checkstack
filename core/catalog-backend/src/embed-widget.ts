@@ -70,7 +70,7 @@ const mySystemsWidget = defineEmbedWidget({
   },
   dtoSchema: mySystemsSchema,
   async resolve({ context }) {
-    return resolveMySystems(context.rpcClient, context.systemIds);
+    return resolveMySystems(context.userClient, context.systemIds);
   },
 });
 

@@ -65,7 +65,12 @@ export function registerCatalogGitOpsKinds({
 
       if (existingEntityId) {
         try {
-          await writes.updateSystem({ id: existingEntityId, data });
+          // Declarative: the manifest is the whole truth, so an absent
+          // description clears the stored one (`undefined` would leave it).
+          await writes.updateSystem({
+            id: existingEntityId,
+            data: { ...data, description: data.description ?? null },
+          });
           context.logger.info(
             `GitOps: updated System "${displayName}" (id: ${existingEntityId})`,
           );
@@ -95,7 +100,9 @@ export function registerCatalogGitOpsKinds({
   kindRegistry.registerKindExtension({
     ...systemGroupsExtensionStatic,
     reconcile: async ({ entity, extensionSpec, entityId, context }) => {
-      if (!extensionSpec || extensionSpec.length === 0) return;
+      // An omitted namespace never reaches here (the sync skips it, leaving
+      // memberships alone); an explicit `groups: []` IS the desired empty set.
+      if (!extensionSpec) return;
 
       const writes = getWrites();
       const desiredGroupIds = new Set<string>();
@@ -185,7 +192,11 @@ export function registerCatalogGitOpsKinds({
 
       if (existingEntityId) {
         try {
-          await writes.updateEnvironment({ id: existingEntityId, data });
+          // Declarative, like the System: an absent description clears.
+          await writes.updateEnvironment({
+            id: existingEntityId,
+            data: { ...data, description: data.description ?? null },
+          });
           context.logger.info(
             `GitOps: updated Environment "${displayName}" (id: ${existingEntityId})`,
           );
@@ -214,7 +225,8 @@ export function registerCatalogGitOpsKinds({
   kindRegistry.registerKindExtension({
     ...systemEnvironmentsExtensionStatic,
     reconcile: async ({ entity, extensionSpec, entityId, context }) => {
-      if (!extensionSpec || extensionSpec.length === 0) return;
+      // As for groups: omitted = untouched (never reaches here), `[]` = none.
+      if (!extensionSpec) return;
 
       const environmentIds: string[] = [];
       for (const entry of extensionSpec) {

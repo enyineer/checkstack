@@ -15,6 +15,13 @@
       "when": 1797049306517,
       "tag": "0001_white_dreadnoughts",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797516940667,
+      "tag": "0002_drop_dangling_system_links",
+      "breakpoints": true
     }
   ]
 }

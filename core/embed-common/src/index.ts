@@ -102,18 +102,21 @@ export type {
   WidgetLayoutProps,
 } from "./layout";
 export {
+  WIDGET_SCOPES,
   WIDGET_SURFACES,
   widgetAppliesToSchema,
   widgetDataSourceSchema,
   widgetDeclarationSchema,
   widgetDescriptorSchema,
   widgetEnvironmentSchema,
+  widgetScopeSchema,
   widgetSurfaceSchema,
   type WidgetAppliesTo,
   type WidgetDataSource,
   type WidgetDeclaration,
   type WidgetDescriptor,
   type WidgetEnvironment,
+  type WidgetScope,
   type WidgetSurface,
 } from "./widget-declaration";
 export {
@@ -121,7 +124,11 @@ export {
   type WidgetDataEnvelope,
 } from "./widget-dto";
 export {
+  INSTANCE_SYSTEM_CAP,
+  decideInstanceWidgetAccess,
   decideWidgetDataAccess,
+  type InstanceWidgetAccessDecision,
+  type InstanceWidgetAccessInput,
   type WidgetDataAccessDecision,
   type WidgetDataAccessInput,
   type WidgetDataDeniedReason,
@@ -132,6 +139,8 @@ export {
 } from "./schema-endpoint";
 export {
   ENTITY_LINK_PROVENANCE,
+  widgetFilterSchema,
+  type WidgetFilter,
   EmbedApi,
   embedContract,
   entityLinkProvenanceSchema,

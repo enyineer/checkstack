@@ -65,7 +65,7 @@ const systemDocs: KindDocs = {
   description: [
     "A **System** is the unit of organization in Checkstack. Health checks, SLOs, incidents, maintenances, dependencies, logs and automations all hang off a system, and the status page and dashboards roll status up per system.",
     "The manifest creates the system and can also attach it to groups and environments. Other plugins extend the `System` kind with their own namespaces under `spec` (health checks, dependencies, anomaly overrides); the *Extensions* section lists every namespace installed on this instance.",
-    "`metadata.title` is the display name (the name defaults to `metadata.name`); `metadata.description` is the description.",
+    "`metadata.title` is the display name (the name defaults to `metadata.name`); `metadata.description` is the description. A sync is declarative: removing `metadata.description` or `spec.fields` from the manifest clears the stored value.",
   ].join("\n\n"),
   whenToUse: [
     "Declare a System for every service, API, database or site you want monitored and reported on.",
@@ -147,13 +147,13 @@ spec: {}
     create:
       "Creates the system with its title, description and custom fields, then applies every extension namespace present in the spec.",
     update:
-      "Updates the title, description and custom fields in place (the system keeps its id, so incidents and history stay attached). `spec.fields` replaces the whole field set. A non-empty `groups` or `environments` list is the desired set: missing memberships are added and others are removed. An empty or omitted list leaves memberships untouched.",
+      "Updates the title, description and custom fields in place (the system keeps its id, so incidents and history stay attached). The manifest is the whole truth: an omitted `metadata.description` clears the description and `spec.fields` replaces the whole field set. A `groups` or `environments` list is the desired set: missing memberships are added and others are removed, so an explicit `[]` detaches all of them. Omit the namespace to leave memberships untouched.",
     delete:
       "Deleting the manifest orphans the system (or deletes it with deletion policy `auto`). Deleting a system is destructive: check what is attached to it (health check assignments, SLOs, dependencies) first.",
   },
   notes: [
     "`metadata.name` is only the GitOps identity. Renaming it creates a second system and orphans the first; change `metadata.title` to rename what people see.",
-    "An empty or omitted `groups` or `environments` list is a no-op: it never detaches the system from everything. A non-empty list is the desired set.",
+    "Omitting the `groups` or `environments` namespace leaves memberships untouched. Writing it with a list is the desired set, so `groups: []` detaches the system from every group.",
   ],
 };
 
@@ -170,7 +170,7 @@ export const systemKindStatic: StaticKind<z.infer<typeof systemSpecSchema>> = {
 const groupsExtensionDocs: KindExtensionDocs = {
   summary: "Put the system into one or more groups.",
   description:
-    "Each entry references a `Group` manifest. On apply the system is added to every listed group and removed from groups that are not listed (the list is the desired set). An empty or omitted list leaves the memberships untouched.",
+    "Each entry references a `Group` manifest. On apply the system is added to every listed group and removed from groups that are not listed (the list is the desired set, so `groups: []` removes every membership). Omit the namespace to leave the memberships untouched.",
   example: `apiVersion: checkstack.io/v1
 kind: System
 metadata:
@@ -192,7 +192,7 @@ spec:
 const environmentsExtensionDocs: KindExtensionDocs = {
   summary: "Attach the system to one or more environments.",
   description:
-    "Each entry references an `Environment` manifest. On apply the system is attached to every listed environment and detached from the ones not listed (the list is the desired set). An empty or omitted list leaves the memberships untouched. A health check assigned to the system runs once per environment.",
+    "Each entry references an `Environment` manifest. On apply the system is attached to every listed environment and detached from the ones not listed (the list is the desired set, so `environments: []` detaches all). Omit the namespace to leave the memberships untouched. A health check assigned to the system runs once per environment.",
   example: `apiVersion: checkstack.io/v1
 kind: System
 metadata:
@@ -339,7 +339,7 @@ spec: {}
     onApply: {
       create: "Creates the environment with its title, description and custom fields.",
       update:
-        "Updates it in place. `spec.fields` replaces the whole field set; omit it to clear all fields.",
+        "Updates it in place. The manifest is the whole truth: `spec.fields` replaces the whole field set and an omitted `metadata.description` clears the description.",
       delete:
         "Removing the manifest orphans the environment (or deletes it with deletion policy `auto`, which also removes it from the systems that use it).",
     },

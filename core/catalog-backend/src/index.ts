@@ -10,6 +10,7 @@ import {
   aiGuidanceExtensionPoint,
   aiSystemScopeExtensionPoint,
 } from "@checkstack/ai-backend";
+import { statusPageSystemDeletionExtensionPoint } from "@checkstack/status-page-backend";
 import { buildCatalogGuidance } from "./ai/guidance";
 import { widgetExtensionPoint } from "@checkstack/embed-backend";
 import { registerCatalogEmbedWidgets } from "./embed-widget";
@@ -342,6 +343,13 @@ export default createBackendPlugin({
           systemDeletedListeners.push(listener);
         });
 
+        // Status pages: subscribers that filtered on a deleted system.
+        env
+          .getExtensionPoint(statusPageSystemDeletionExtensionPoint)
+          .provideSystemDeletions((listener) => {
+            systemDeletedListeners.push(listener);
+          });
+
         // Home's "without owner" coverage gap.
         env
           .getExtensionPoint(homeCoverageGapExtensionPoint)
@@ -499,14 +507,15 @@ export default createBackendPlugin({
 
         // The access rules that gate a catalog system, so the AI platform can
         // authorize `system`-scoped memories without importing catalog.
-        env
-          .getExtensionPoint(aiSystemScopeExtensionPoint)
-          .register(
-            {
-              read: catalogAccess.system.read,
-              manage: catalogAccess.system.manage,
-            },
-          );
+        const aiSystemScope = env.getExtensionPoint(aiSystemScopeExtensionPoint);
+        aiSystemScope.register({
+          read: catalogAccess.system.read,
+          manage: catalogAccess.system.manage,
+        });
+        // ... and a deleted system's memories go with it.
+        aiSystemScope.provideSystemDeletions((listener) => {
+          systemDeletedListeners.push(listener);
+        });
         // "Investigating one system": the hub read chain for agents.
         const aiGuidanceExt = env.getExtensionPoint(aiGuidanceExtensionPoint);
         for (const section of buildCatalogGuidance()) {

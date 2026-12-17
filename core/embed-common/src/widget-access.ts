@@ -56,3 +56,55 @@ export function decideWidgetDataAccess({
     hiddenCount: uniqueBound.length - visible.length,
   };
 }
+
+/**
+ * The most systems an instance-scope widget resolves over. A bound keeps the
+ * per-widget read set-based and finite; the decision flags the cut so the
+ * envelope can say the result is partial.
+ */
+export const INSTANCE_SYSTEM_CAP = 2000;
+
+export interface InstanceWidgetAccessInput {
+  /**
+   * EVERY catalog system id the caller may read, as resolved by the host's
+   * entity-link provider AS the caller. A service principal has no viewer
+   * scope, so it resolves to an empty list here.
+   */
+  readableSystemIds: readonly string[];
+  /** The readable ids after the optional group / mine-only filter. */
+  filteredSystemIds: readonly string[];
+}
+
+export type InstanceWidgetAccessDecision =
+  | {
+      allowed: true;
+      /** The ids to resolve over: filtered, readable only, de-duplicated, capped. */
+      systemIds: string[];
+      /** True when {@link INSTANCE_SYSTEM_CAP} cut the list. */
+      truncatedSystems: boolean;
+    }
+  | { allowed: false; reason: "no-readable-system" };
+
+/**
+ * Decide an instance-scope widget (`scope: "instance"`).
+ *
+ * - the caller may read NO system (a user with neither a global rule nor a team
+ *   grant, or a service principal): denied, never an empty widget;
+ * - otherwise allowed over the filtered ids INTERSECTED with the readable ids
+ *   (a provider can never widen access). An empty filtered set is an honest
+ *   empty result (a group without systems), NOT a denial.
+ */
+export function decideInstanceWidgetAccess({
+  readableSystemIds,
+  filteredSystemIds,
+}: InstanceWidgetAccessInput): InstanceWidgetAccessDecision {
+  const readable = new Set(readableSystemIds);
+  if (readable.size === 0) return { allowed: false, reason: "no-readable-system" };
+  const visible = [...new Set(filteredSystemIds)].filter((id) => readable.has(id));
+  const truncatedSystems = visible.length > INSTANCE_SYSTEM_CAP;
+  return {
+    allowed: true,
+    systemIds: truncatedSystems ? visible.slice(0, INSTANCE_SYSTEM_CAP) : visible,
+    truncatedSystems,
+  };
+}

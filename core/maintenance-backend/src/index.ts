@@ -8,7 +8,11 @@ import {
   UPCOMING_MAINTENANCE_WIDGET_ID,
   upcomingMaintenanceWidgetReader,
 } from "./dashboard-snapshot-readers";
-import { systemHubExtensionPoint } from "@checkstack/catalog-backend-api";
+import {
+  CATALOG_SYSTEM_ENTITY_KIND,
+  systemHubExtensionPoint,
+} from "@checkstack/catalog-backend-api";
+import { createSystemDeletedCleanup } from "./system-deleted-cleanup";
 import {
   createMaintenanceHubContributor,
   relaySystemSituationChanges,
@@ -292,6 +296,29 @@ export default createBackendPlugin({
           await cache.invalidateForMutation(change);
           await hubSignals.broadcast(MAINTENANCE_UPDATED, change);
         };
+
+        // A deleted catalog system leaves no dangling target on any window
+        // (the junction has no FK into the catalog schema). Same reactive
+        // tombstone hook incident-backend uses; `work-queue` = once per
+        // cluster, since the cleanup is a write.
+        const onSystemDeleted = createSystemDeletedCleanup({
+          service: maintenanceService,
+          onWindowChanged: onAutomationWrite,
+        });
+        entity.onEntityChanged({
+          kind: CATALOG_SYSTEM_ENTITY_KIND,
+          handler: async (change) => {
+            if (change.next !== null) return; // tombstone only
+            logger.debug(
+              `Cleaning up maintenance targets for deleted system: ${change.id}`,
+            );
+            await onSystemDeleted({ systemId: change.id });
+          },
+          delivery: {
+            mode: "work-queue",
+            workerGroup: "maintenance-system-cleanup",
+          },
+        });
 
         // Contribute in-progress maintenance windows to triage (Home + the AI
         // `system.issues` tool). Read GLOBALLY from the shared maintenance

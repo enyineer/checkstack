@@ -1039,7 +1039,7 @@ export interface CheckstackClient {
     deleteGroup: InferClient<typeof CatalogApi>["deleteGroup"];
     /**
      * Delete a system and clean up everything attached to it.
-     * Side effects: Deletes the system; its contacts, links and group and environment memberships are removed with it. Removes the system's team grants and its notification resource. Fires the catalog deleted trigger; the incident, dependency, SLO and health-check plugins react by removing their own records for the system. Invalidates the topology and contacts caches and broadcasts a realtime `catalog.changed` signal.
+     * Side effects: Deletes the system; its contacts, links and group and environment memberships are removed with it. Removes the system's team grants and its notification resource. Fires the catalog deleted trigger; the incident, maintenance, dependency, SLO, health-check, anomaly, dashboard, stream and problems plugins react by removing their own records for the system. Incidents and maintenance windows that targeted it stay, with one system fewer. Invalidates the topology and contacts caches and broadcasts a realtime `catalog.changed` signal.
      */
     deleteSystem: InferClient<typeof CatalogApi>["deleteSystem"];
     /**
@@ -1435,7 +1435,7 @@ export interface CheckstackClient {
      */
     getCollectors: InferClient<typeof HealthCheckApi>["getCollectors"];
     /**
-     * Get one health-check configuration by id with its strategy, interval, collectors, assertions and paused state.
+     * Get one health check by id.
      */
     getConfiguration: InferClient<typeof HealthCheckApi>["getConfiguration"];
     /**

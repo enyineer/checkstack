@@ -32,6 +32,8 @@ export interface BackstageLinkStore {
     reason?: string;
   }): Promise<void>;
   clearIgnored(args: { entityRef: string; systemId: string }): Promise<void>;
+  /** Drop every link (ignored or not) pointing at a deleted catalog system. */
+  removeForSystem(systemId: string): Promise<number>;
 }
 
 function toRow(row: typeof schema.backstageEntityLinks.$inferSelect): BackstageLinkRow {
@@ -127,6 +129,13 @@ export function createBackstageLinkStore({
             eq(schema.backstageEntityLinks.systemId, systemId),
           ),
         );
+    },
+    async removeForSystem(systemId) {
+      const removed = await db
+        .delete(schema.backstageEntityLinks)
+        .where(eq(schema.backstageEntityLinks.systemId, systemId))
+        .returning({ entityRef: schema.backstageEntityLinks.entityRef });
+      return removed.length;
     },
   };
 }

@@ -3743,534 +3743,541 @@
       },
       "operationType": "query",
       "output": {
-        "additionalProperties": false,
-        "properties": {
-          "assignmentDefaults": {
+        "anyOf": [
+          {
             "additionalProperties": false,
             "properties": {
-              "environmentIds": {
-                "anyOf": [
-                  {
+              "assignmentDefaults": {
+                "additionalProperties": false,
+                "properties": {
+                  "environmentIds": {
+                    "anyOf": [
+                      {
+                        "items": {
+                          "maxLength": 255,
+                          "minLength": 1,
+                          "type": "string"
+                        },
+                        "maxItems": 200,
+                        "type": "array"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "includeLocal": {
+                    "type": "boolean"
+                  },
+                  "notificationPolicy": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "suppressDeEscalations": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "suppressDeEscalations"
+                    ],
+                    "type": "object"
+                  },
+                  "recoverySeconds": {
+                    "anyOf": [
+                      {
+                        "maximum": 86400,
+                        "minimum": 60,
+                        "type": "integer"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "retentionConfig": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "dailyRetentionDays": {
+                        "maximum": 1095,
+                        "minimum": 30,
+                        "type": "integer"
+                      },
+                      "hourlyRetentionDays": {
+                        "maximum": 90,
+                        "minimum": 7,
+                        "type": "integer"
+                      },
+                      "rawRetentionDays": {
+                        "maximum": 30,
+                        "minimum": 1,
+                        "type": "integer"
+                      }
+                    },
+                    "required": [
+                      "rawRetentionDays",
+                      "hourlyRetentionDays",
+                      "dailyRetentionDays"
+                    ],
+                    "type": "object"
+                  },
+                  "satelliteIds": {
                     "items": {
                       "maxLength": 255,
                       "minLength": 1,
                       "type": "string"
                     },
-                    "maxItems": 200,
+                    "maxItems": 100,
                     "type": "array"
                   },
-                  {
-                    "type": "null"
-                  }
-                ]
-              },
-              "includeLocal": {
-                "type": "boolean"
-              },
-              "notificationPolicy": {
-                "additionalProperties": false,
-                "properties": {
-                  "suppressDeEscalations": {
-                    "type": "boolean"
-                  }
-                },
-                "required": [
-                  "suppressDeEscalations"
-                ],
-                "type": "object"
-              },
-              "recoverySeconds": {
-                "anyOf": [
-                  {
-                    "maximum": 86400,
-                    "minimum": 60,
-                    "type": "integer"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
-              },
-              "retentionConfig": {
-                "additionalProperties": false,
-                "properties": {
-                  "dailyRetentionDays": {
-                    "maximum": 1095,
-                    "minimum": 30,
-                    "type": "integer"
-                  },
-                  "hourlyRetentionDays": {
-                    "maximum": 90,
-                    "minimum": 7,
-                    "type": "integer"
-                  },
-                  "rawRetentionDays": {
-                    "maximum": 30,
-                    "minimum": 1,
-                    "type": "integer"
-                  }
-                },
-                "required": [
-                  "rawRetentionDays",
-                  "hourlyRetentionDays",
-                  "dailyRetentionDays"
-                ],
-                "type": "object"
-              },
-              "satelliteIds": {
-                "items": {
-                  "maxLength": 255,
-                  "minLength": 1,
-                  "type": "string"
-                },
-                "maxItems": 100,
-                "type": "array"
-              },
-              "stateThresholds": {
-                "oneOf": [
-                  {
-                    "additionalProperties": false,
-                    "properties": {
-                      "degraded": {
-                        "additionalProperties": false,
-                        "properties": {
-                          "minFailureCount": {
-                            "maximum": 9007199254740991,
-                            "minimum": 1,
-                            "type": "integer"
-                          }
-                        },
-                        "required": [
-                          "minFailureCount"
-                        ],
-                        "type": "object"
-                      },
-                      "mode": {
-                        "const": "consecutive",
-                        "type": "string"
-                      },
-                      "unhealthy": {
-                        "additionalProperties": false,
-                        "properties": {
-                          "minFailureCount": {
-                            "maximum": 9007199254740991,
-                            "minimum": 1,
-                            "type": "integer"
-                          }
-                        },
-                        "required": [
-                          "minFailureCount"
-                        ],
-                        "type": "object"
-                      }
-                    },
-                    "required": [
-                      "mode",
-                      "degraded",
-                      "unhealthy"
-                    ],
-                    "type": "object"
-                  },
-                  {
-                    "additionalProperties": false,
-                    "properties": {
-                      "degraded": {
-                        "additionalProperties": false,
-                        "properties": {
-                          "minFailureCount": {
-                            "maximum": 9007199254740991,
-                            "minimum": 1,
-                            "type": "integer"
-                          }
-                        },
-                        "required": [
-                          "minFailureCount"
-                        ],
-                        "type": "object"
-                      },
-                      "mode": {
-                        "const": "window",
-                        "type": "string"
-                      },
-                      "unhealthy": {
-                        "additionalProperties": false,
-                        "properties": {
-                          "minFailureCount": {
-                            "maximum": 9007199254740991,
-                            "minimum": 1,
-                            "type": "integer"
-                          }
-                        },
-                        "required": [
-                          "minFailureCount"
-                        ],
-                        "type": "object"
-                      },
-                      "windowSize": {
-                        "maximum": 100,
-                        "minimum": 3,
-                        "type": "integer"
-                      }
-                    },
-                    "required": [
-                      "mode",
-                      "windowSize",
-                      "degraded",
-                      "unhealthy"
-                    ],
-                    "type": "object"
-                  }
-                ]
-              }
-            },
-            "type": "object"
-          },
-          "collectors": {
-            "items": {
-              "additionalProperties": false,
-              "properties": {
-                "assertions": {
-                  "items": {
-                    "anyOf": [
+                  "stateThresholds": {
+                    "oneOf": [
                       {
                         "additionalProperties": false,
                         "properties": {
-                          "id": {
-                            "maxLength": 64,
-                            "minLength": 1,
-                            "type": "string"
-                          },
-                          "kind": {
-                            "const": "group",
-                            "type": "string"
-                          },
-                          "label": {
-                            "maxLength": 200,
-                            "type": "string"
+                          "degraded": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "minFailureCount": {
+                                "maximum": 9007199254740991,
+                                "minimum": 1,
+                                "type": "integer"
+                              }
+                            },
+                            "required": [
+                              "minFailureCount"
+                            ],
+                            "type": "object"
                           },
                           "mode": {
-                            "enum": [
-                              "all",
-                              "any",
-                              "none"
-                            ],
+                            "const": "consecutive",
                             "type": "string"
                           },
-                          "rules": {
-                            "items": {
-                              "additionalProperties": false,
-                              "properties": {
-                                "expectedType": {
-                                  "enum": [
-                                    "any",
-                                    "string",
-                                    "number",
-                                    "boolean"
-                                  ],
-                                  "type": "string"
-                                },
-                                "field": {
-                                  "maxLength": 200,
-                                  "minLength": 1,
-                                  "type": "string"
-                                },
-                                "id": {
-                                  "maxLength": 64,
-                                  "minLength": 1,
-                                  "type": "string"
-                                },
-                                "index": {
-                                  "maximum": 100000,
-                                  "minimum": 0,
-                                  "type": "integer"
-                                },
-                                "jsonPath": {
-                                  "maxLength": 500,
-                                  "type": "string"
-                                },
-                                "match": {
-                                  "enum": [
-                                    "every",
-                                    "any",
-                                    "none",
-                                    "index"
-                                  ],
-                                  "type": "string"
-                                },
-                                "operator": {
-                                  "enum": [
-                                    "equals",
-                                    "notEquals",
-                                    "lessThan",
-                                    "lessThanOrEqual",
-                                    "greaterThan",
-                                    "greaterThanOrEqual",
-                                    "contains",
-                                    "notContains",
-                                    "startsWith",
-                                    "endsWith",
-                                    "matches",
-                                    "notMatches",
-                                    "includes",
-                                    "notIncludes",
-                                    "lengthEquals",
-                                    "lengthGreaterThan",
-                                    "lengthLessThan",
-                                    "exists",
-                                    "notExists",
-                                    "isNull",
-                                    "isNotNull",
-                                    "isEmpty",
-                                    "isNotEmpty",
-                                    "isTrue",
-                                    "isFalse"
-                                  ],
-                                  "type": "string"
-                                },
-                                "optional": {
-                                  "type": "boolean"
-                                },
-                                "value": {
-                                  "anyOf": [
-                                    {
-                                      "maxLength": 2000,
-                                      "type": "string"
-                                    },
-                                    {
-                                      "type": "number"
-                                    },
-                                    {
-                                      "type": "boolean"
-                                    },
-                                    {
-                                      "type": "null"
-                                    }
-                                  ]
-                                }
-                              },
-                              "required": [
-                                "field",
-                                "operator"
-                              ],
-                              "type": "object"
+                          "unhealthy": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "minFailureCount": {
+                                "maximum": 9007199254740991,
+                                "minimum": 1,
+                                "type": "integer"
+                              }
                             },
-                            "maxItems": 50,
-                            "minItems": 1,
-                            "type": "array"
-                          },
-                          "severity": {
-                            "enum": [
-                              "unhealthy",
-                              "degraded"
+                            "required": [
+                              "minFailureCount"
                             ],
-                            "type": "string"
+                            "type": "object"
                           }
                         },
                         "required": [
-                          "kind",
                           "mode",
-                          "rules"
+                          "degraded",
+                          "unhealthy"
                         ],
                         "type": "object"
                       },
                       {
                         "additionalProperties": false,
                         "properties": {
-                          "expectedType": {
-                            "enum": [
-                              "any",
-                              "string",
-                              "number",
-                              "boolean"
-                            ],
-                            "type": "string"
-                          },
-                          "field": {
-                            "maxLength": 200,
-                            "minLength": 1,
-                            "type": "string"
-                          },
-                          "id": {
-                            "maxLength": 64,
-                            "minLength": 1,
-                            "type": "string"
-                          },
-                          "index": {
-                            "maximum": 100000,
-                            "minimum": 0,
-                            "type": "integer"
-                          },
-                          "jsonPath": {
-                            "maxLength": 500,
-                            "type": "string"
-                          },
-                          "match": {
-                            "enum": [
-                              "every",
-                              "any",
-                              "none",
-                              "index"
-                            ],
-                            "type": "string"
-                          },
-                          "operator": {
-                            "enum": [
-                              "equals",
-                              "notEquals",
-                              "lessThan",
-                              "lessThanOrEqual",
-                              "greaterThan",
-                              "greaterThanOrEqual",
-                              "contains",
-                              "notContains",
-                              "startsWith",
-                              "endsWith",
-                              "matches",
-                              "notMatches",
-                              "includes",
-                              "notIncludes",
-                              "lengthEquals",
-                              "lengthGreaterThan",
-                              "lengthLessThan",
-                              "exists",
-                              "notExists",
-                              "isNull",
-                              "isNotNull",
-                              "isEmpty",
-                              "isNotEmpty",
-                              "isTrue",
-                              "isFalse"
-                            ],
-                            "type": "string"
-                          },
-                          "optional": {
-                            "type": "boolean"
-                          },
-                          "severity": {
-                            "enum": [
-                              "unhealthy",
-                              "degraded"
-                            ],
-                            "type": "string"
-                          },
-                          "value": {
-                            "anyOf": [
-                              {
-                                "maxLength": 2000,
-                                "type": "string"
-                              },
-                              {
-                                "type": "number"
-                              },
-                              {
-                                "type": "boolean"
-                              },
-                              {
-                                "type": "null"
+                          "degraded": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "minFailureCount": {
+                                "maximum": 9007199254740991,
+                                "minimum": 1,
+                                "type": "integer"
                               }
-                            ]
+                            },
+                            "required": [
+                              "minFailureCount"
+                            ],
+                            "type": "object"
+                          },
+                          "mode": {
+                            "const": "window",
+                            "type": "string"
+                          },
+                          "unhealthy": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "minFailureCount": {
+                                "maximum": 9007199254740991,
+                                "minimum": 1,
+                                "type": "integer"
+                              }
+                            },
+                            "required": [
+                              "minFailureCount"
+                            ],
+                            "type": "object"
+                          },
+                          "windowSize": {
+                            "maximum": 100,
+                            "minimum": 3,
+                            "type": "integer"
                           }
                         },
                         "required": [
-                          "field",
-                          "operator"
+                          "mode",
+                          "windowSize",
+                          "degraded",
+                          "unhealthy"
                         ],
                         "type": "object"
                       }
                     ]
-                  },
-                  "maxItems": 100,
-                  "type": "array"
+                  }
                 },
-                "collectorId": {
-                  "maxLength": 200,
-                  "type": "string"
-                },
-                "config": {
-                  "additionalProperties": {},
-                  "propertyNames": {
-                    "type": "string"
+                "type": "object"
+              },
+              "collectors": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "assertions": {
+                      "items": {
+                        "anyOf": [
+                          {
+                            "additionalProperties": false,
+                            "properties": {
+                              "id": {
+                                "maxLength": 64,
+                                "minLength": 1,
+                                "type": "string"
+                              },
+                              "kind": {
+                                "const": "group",
+                                "type": "string"
+                              },
+                              "label": {
+                                "maxLength": 200,
+                                "type": "string"
+                              },
+                              "mode": {
+                                "enum": [
+                                  "all",
+                                  "any",
+                                  "none"
+                                ],
+                                "type": "string"
+                              },
+                              "rules": {
+                                "items": {
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "expectedType": {
+                                      "enum": [
+                                        "any",
+                                        "string",
+                                        "number",
+                                        "boolean"
+                                      ],
+                                      "type": "string"
+                                    },
+                                    "field": {
+                                      "maxLength": 200,
+                                      "minLength": 1,
+                                      "type": "string"
+                                    },
+                                    "id": {
+                                      "maxLength": 64,
+                                      "minLength": 1,
+                                      "type": "string"
+                                    },
+                                    "index": {
+                                      "maximum": 100000,
+                                      "minimum": 0,
+                                      "type": "integer"
+                                    },
+                                    "jsonPath": {
+                                      "maxLength": 500,
+                                      "type": "string"
+                                    },
+                                    "match": {
+                                      "enum": [
+                                        "every",
+                                        "any",
+                                        "none",
+                                        "index"
+                                      ],
+                                      "type": "string"
+                                    },
+                                    "operator": {
+                                      "enum": [
+                                        "equals",
+                                        "notEquals",
+                                        "lessThan",
+                                        "lessThanOrEqual",
+                                        "greaterThan",
+                                        "greaterThanOrEqual",
+                                        "contains",
+                                        "notContains",
+                                        "startsWith",
+                                        "endsWith",
+                                        "matches",
+                                        "notMatches",
+                                        "includes",
+                                        "notIncludes",
+                                        "lengthEquals",
+                                        "lengthGreaterThan",
+                                        "lengthLessThan",
+                                        "exists",
+                                        "notExists",
+                                        "isNull",
+                                        "isNotNull",
+                                        "isEmpty",
+                                        "isNotEmpty",
+                                        "isTrue",
+                                        "isFalse"
+                                      ],
+                                      "type": "string"
+                                    },
+                                    "optional": {
+                                      "type": "boolean"
+                                    },
+                                    "value": {
+                                      "anyOf": [
+                                        {
+                                          "maxLength": 2000,
+                                          "type": "string"
+                                        },
+                                        {
+                                          "type": "number"
+                                        },
+                                        {
+                                          "type": "boolean"
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "field",
+                                    "operator"
+                                  ],
+                                  "type": "object"
+                                },
+                                "maxItems": 50,
+                                "minItems": 1,
+                                "type": "array"
+                              },
+                              "severity": {
+                                "enum": [
+                                  "unhealthy",
+                                  "degraded"
+                                ],
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "mode",
+                              "rules"
+                            ],
+                            "type": "object"
+                          },
+                          {
+                            "additionalProperties": false,
+                            "properties": {
+                              "expectedType": {
+                                "enum": [
+                                  "any",
+                                  "string",
+                                  "number",
+                                  "boolean"
+                                ],
+                                "type": "string"
+                              },
+                              "field": {
+                                "maxLength": 200,
+                                "minLength": 1,
+                                "type": "string"
+                              },
+                              "id": {
+                                "maxLength": 64,
+                                "minLength": 1,
+                                "type": "string"
+                              },
+                              "index": {
+                                "maximum": 100000,
+                                "minimum": 0,
+                                "type": "integer"
+                              },
+                              "jsonPath": {
+                                "maxLength": 500,
+                                "type": "string"
+                              },
+                              "match": {
+                                "enum": [
+                                  "every",
+                                  "any",
+                                  "none",
+                                  "index"
+                                ],
+                                "type": "string"
+                              },
+                              "operator": {
+                                "enum": [
+                                  "equals",
+                                  "notEquals",
+                                  "lessThan",
+                                  "lessThanOrEqual",
+                                  "greaterThan",
+                                  "greaterThanOrEqual",
+                                  "contains",
+                                  "notContains",
+                                  "startsWith",
+                                  "endsWith",
+                                  "matches",
+                                  "notMatches",
+                                  "includes",
+                                  "notIncludes",
+                                  "lengthEquals",
+                                  "lengthGreaterThan",
+                                  "lengthLessThan",
+                                  "exists",
+                                  "notExists",
+                                  "isNull",
+                                  "isNotNull",
+                                  "isEmpty",
+                                  "isNotEmpty",
+                                  "isTrue",
+                                  "isFalse"
+                                ],
+                                "type": "string"
+                              },
+                              "optional": {
+                                "type": "boolean"
+                              },
+                              "severity": {
+                                "enum": [
+                                  "unhealthy",
+                                  "degraded"
+                                ],
+                                "type": "string"
+                              },
+                              "value": {
+                                "anyOf": [
+                                  {
+                                    "maxLength": 2000,
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "number"
+                                  },
+                                  {
+                                    "type": "boolean"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              }
+                            },
+                            "required": [
+                              "field",
+                              "operator"
+                            ],
+                            "type": "object"
+                          }
+                        ]
+                      },
+                      "maxItems": 100,
+                      "type": "array"
+                    },
+                    "collectorId": {
+                      "maxLength": 200,
+                      "type": "string"
+                    },
+                    "config": {
+                      "additionalProperties": {},
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "type": "object"
+                    },
+                    "id": {
+                      "maxLength": 100,
+                      "type": "string"
+                    }
                   },
+                  "required": [
+                    "id",
+                    "collectorId",
+                    "config"
+                  ],
                   "type": "object"
                 },
-                "id": {
-                  "maxLength": 100,
-                  "type": "string"
-                }
+                "type": "array"
               },
-              "required": [
-                "id",
-                "collectorId",
-                "config"
-              ],
-              "type": "object"
-            },
-            "type": "array"
-          },
-          "config": {
-            "additionalProperties": {},
-            "propertyNames": {
-              "type": "string"
-            },
-            "type": "object"
-          },
-          "configuredSecrets": {
-            "additionalProperties": false,
-            "properties": {
-              "collectors": {
-                "additionalProperties": {
-                  "items": {
-                    "type": "string"
-                  },
-                  "type": "array"
-                },
+              "config": {
+                "additionalProperties": {},
                 "propertyNames": {
                   "type": "string"
                 },
                 "type": "object"
               },
-              "strategy": {
-                "items": {
-                  "type": "string"
+              "configuredSecrets": {
+                "additionalProperties": false,
+                "properties": {
+                  "collectors": {
+                    "additionalProperties": {
+                      "items": {
+                        "type": "string"
+                      },
+                      "type": "array"
+                    },
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "type": "object"
+                  },
+                  "strategy": {
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  }
                 },
-                "type": "array"
-              }
+                "required": [
+                  "strategy",
+                  "collectors"
+                ],
+                "type": "object"
+              },
+              "createdAt": {},
+              "id": {
+                "type": "string"
+              },
+              "intervalSeconds": {
+                "type": "number"
+              },
+              "name": {
+                "type": "string"
+              },
+              "paused": {
+                "type": "boolean"
+              },
+              "strategyId": {
+                "type": "string"
+              },
+              "updatedAt": {}
             },
             "required": [
-              "strategy",
-              "collectors"
+              "id",
+              "name",
+              "strategyId",
+              "config",
+              "intervalSeconds",
+              "paused",
+              "createdAt",
+              "updatedAt"
             ],
             "type": "object"
           },
-          "createdAt": {},
-          "id": {
-            "type": "string"
-          },
-          "intervalSeconds": {
-            "type": "number"
-          },
-          "name": {
-            "type": "string"
-          },
-          "paused": {
-            "type": "boolean"
-          },
-          "strategyId": {
-            "type": "string"
-          },
-          "updatedAt": {}
-        },
-        "required": [
-          "id",
-          "name",
-          "strategyId",
-          "config",
-          "intervalSeconds",
-          "paused",
-          "createdAt",
-          "updatedAt"
-        ],
-        "type": "object"
+          {
+            "type": "null"
+          }
+        ]
       }
     },
     "getConfigurationAssignments": {
@@ -5732,142 +5739,149 @@
       },
       "operationType": "query",
       "output": {
-        "additionalProperties": false,
-        "properties": {
-          "configurationId": {
-            "type": "string"
-          },
-          "environmentId": {
-            "type": "string"
-          },
-          "explanation": {
+        "anyOf": [
+          {
             "additionalProperties": false,
             "properties": {
-              "headline": {
+              "configurationId": {
                 "type": "string"
               },
-              "items": {
-                "items": {
-                  "additionalProperties": false,
-                  "properties": {
-                    "collectorId": {
-                      "type": "string"
-                    },
-                    "entryId": {
-                      "type": "string"
-                    },
-                    "error": {
-                      "type": "string"
-                    },
-                    "label": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "entryId",
-                    "label"
-                  ],
-                  "type": "object"
-                },
-                "type": "array"
+              "environmentId": {
+                "type": "string"
               },
-              "rules": {
-                "items": {
-                  "additionalProperties": false,
-                  "properties": {
-                    "deciding": {
-                      "type": "boolean"
-                    },
-                    "itemId": {
-                      "type": "string"
-                    },
-                    "itemLabel": {
-                      "type": "string"
-                    },
-                    "key": {
-                      "type": "string"
-                    },
-                    "rule": {
-                      "type": "string"
-                    },
-                    "ruleId": {
-                      "type": "string"
-                    },
-                    "state": {
-                      "enum": [
-                        "pass",
-                        "fail",
-                        "skipped",
-                        "error"
-                      ],
-                      "type": "string"
-                    },
-                    "text": {
-                      "type": "string"
-                    }
+              "explanation": {
+                "additionalProperties": false,
+                "properties": {
+                  "headline": {
+                    "type": "string"
                   },
-                  "required": [
-                    "ruleId",
-                    "key",
-                    "itemId",
-                    "itemLabel",
-                    "state",
-                    "deciding",
-                    "rule",
-                    "text"
-                  ],
-                  "type": "object"
+                  "items": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "collectorId": {
+                          "type": "string"
+                        },
+                        "entryId": {
+                          "type": "string"
+                        },
+                        "error": {
+                          "type": "string"
+                        },
+                        "label": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "entryId",
+                        "label"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "rules": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "deciding": {
+                          "type": "boolean"
+                        },
+                        "itemId": {
+                          "type": "string"
+                        },
+                        "itemLabel": {
+                          "type": "string"
+                        },
+                        "key": {
+                          "type": "string"
+                        },
+                        "rule": {
+                          "type": "string"
+                        },
+                        "ruleId": {
+                          "type": "string"
+                        },
+                        "state": {
+                          "enum": [
+                            "pass",
+                            "fail",
+                            "skipped",
+                            "error"
+                          ],
+                          "type": "string"
+                        },
+                        "text": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "ruleId",
+                        "key",
+                        "itemId",
+                        "itemLabel",
+                        "state",
+                        "deciding",
+                        "rule",
+                        "text"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  }
                 },
-                "type": "array"
-              }
+                "required": [
+                  "items",
+                  "rules"
+                ],
+                "type": "object"
+              },
+              "id": {
+                "type": "string"
+              },
+              "latencyMs": {
+                "type": "number"
+              },
+              "result": {
+                "additionalProperties": {},
+                "propertyNames": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              "sourceId": {
+                "type": "string"
+              },
+              "sourceLabel": {
+                "type": "string"
+              },
+              "status": {
+                "enum": [
+                  "healthy",
+                  "unhealthy",
+                  "degraded"
+                ],
+                "type": "string"
+              },
+              "systemId": {
+                "type": "string"
+              },
+              "timestamp": {}
             },
             "required": [
-              "items",
-              "rules"
+              "id",
+              "configurationId",
+              "systemId",
+              "status",
+              "result",
+              "timestamp"
             ],
             "type": "object"
           },
-          "id": {
-            "type": "string"
-          },
-          "latencyMs": {
-            "type": "number"
-          },
-          "result": {
-            "additionalProperties": {},
-            "propertyNames": {
-              "type": "string"
-            },
-            "type": "object"
-          },
-          "sourceId": {
-            "type": "string"
-          },
-          "sourceLabel": {
-            "type": "string"
-          },
-          "status": {
-            "enum": [
-              "healthy",
-              "unhealthy",
-              "degraded"
-            ],
-            "type": "string"
-          },
-          "systemId": {
-            "type": "string"
-          },
-          "timestamp": {}
-        },
-        "required": [
-          "id",
-          "configurationId",
-          "systemId",
-          "status",
-          "result",
-          "timestamp"
-        ],
-        "type": "object"
+          {
+            "type": "null"
+          }
+        ]
       }
     },
     "getRunCaptures": {
@@ -5886,103 +5900,110 @@
       },
       "operationType": "query",
       "output": {
-        "additionalProperties": {
-          "additionalProperties": false,
-          "properties": {
-            "sections": {
-              "items": {
-                "oneOf": [
-                  {
-                    "additionalProperties": false,
-                    "properties": {
-                      "byteLength": {
-                        "maximum": 9007199254740991,
-                        "minimum": 0,
-                        "type": "integer"
+        "anyOf": [
+          {
+            "additionalProperties": {
+              "additionalProperties": false,
+              "properties": {
+                "sections": {
+                  "items": {
+                    "oneOf": [
+                      {
+                        "additionalProperties": false,
+                        "properties": {
+                          "byteLength": {
+                            "maximum": 9007199254740991,
+                            "minimum": 0,
+                            "type": "integer"
+                          },
+                          "contentType": {
+                            "type": "string"
+                          },
+                          "field": {
+                            "type": "string"
+                          },
+                          "kind": {
+                            "const": "body",
+                            "type": "string"
+                          },
+                          "text": {
+                            "type": "string"
+                          },
+                          "truncatedAt": {
+                            "maximum": 9007199254740991,
+                            "minimum": 0,
+                            "type": "integer"
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "field",
+                          "text",
+                          "byteLength"
+                        ],
+                        "type": "object"
                       },
-                      "contentType": {
-                        "type": "string"
-                      },
-                      "field": {
-                        "type": "string"
-                      },
-                      "kind": {
-                        "const": "body",
-                        "type": "string"
-                      },
-                      "text": {
-                        "type": "string"
-                      },
-                      "truncatedAt": {
-                        "maximum": 9007199254740991,
-                        "minimum": 0,
-                        "type": "integer"
-                      }
-                    },
-                    "required": [
-                      "kind",
-                      "field",
-                      "text",
-                      "byteLength"
-                    ],
-                    "type": "object"
-                  },
-                  {
-                    "additionalProperties": false,
-                    "properties": {
-                      "entries": {
-                        "items": {
-                          "items": false,
-                          "maxItems": 2,
-                          "minItems": 2,
-                          "prefixItems": [
-                            {
+                      {
+                        "additionalProperties": false,
+                        "properties": {
+                          "entries": {
+                            "items": {
+                              "items": false,
+                              "maxItems": 2,
+                              "minItems": 2,
+                              "prefixItems": [
+                                {
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "string"
+                                }
+                              ],
+                              "type": "array"
+                            },
+                            "type": "array"
+                          },
+                          "field": {
+                            "type": "string"
+                          },
+                          "kind": {
+                            "const": "headers",
+                            "type": "string"
+                          },
+                          "masked": {
+                            "items": {
                               "type": "string"
                             },
-                            {
-                              "type": "string"
-                            }
-                          ],
-                          "type": "array"
+                            "type": "array"
+                          }
                         },
-                        "type": "array"
-                      },
-                      "field": {
-                        "type": "string"
-                      },
-                      "kind": {
-                        "const": "headers",
-                        "type": "string"
-                      },
-                      "masked": {
-                        "items": {
-                          "type": "string"
-                        },
-                        "type": "array"
+                        "required": [
+                          "kind",
+                          "field",
+                          "entries",
+                          "masked"
+                        ],
+                        "type": "object"
                       }
-                    },
-                    "required": [
-                      "kind",
-                      "field",
-                      "entries",
-                      "masked"
-                    ],
-                    "type": "object"
-                  }
-                ]
+                    ]
+                  },
+                  "type": "array"
+                }
               },
-              "type": "array"
-            }
+              "required": [
+                "sections"
+              ],
+              "type": "object"
+            },
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
           },
-          "required": [
-            "sections"
-          ],
-          "type": "object"
-        },
-        "propertyNames": {
-          "type": "string"
-        },
-        "type": "object"
+          {
+            "type": "null"
+          }
+        ]
       }
     },
     "getRunStats": {

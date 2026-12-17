@@ -393,7 +393,7 @@ describe("private systems hide their checks", () => {
     // Same answer as a missing id: no existence leak.
     expect(
       await call(router.getConfiguration, { id: CONFIG_ID }, { context }),
-    ).toBeUndefined();
+    ).toBeNull();
     await expect(
       call(
         router.getConfigurationAssignments,

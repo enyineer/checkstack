@@ -57,7 +57,7 @@ env.getExtensionPoint(aiSkillExtensionPoint).register(/* skill: AiSkillDefinitio
 
 ### `ai.systemScope`
 
-Supply the access rules that gate acting on a system, so system-scoped AI memories can be authorized without ai-backend importing the catalog.
+Supply the access rules that gate acting on a system, and the system deletions that remove its memories, so system-scoped AI memories can be authorized and cleaned up without ai-backend importing the catalog.
 
 - Export: `aiSystemScopeExtensionPoint` from `@checkstack/ai-backend`
 - Defined in: `core/ai-backend/src/system-scope.ts`
@@ -67,6 +67,8 @@ Interface (`AiSystemScopeExtensionPoint`):
 
 ```ts
 register(scope: AiSystemScope): void;
+/** The plugin that owns systems contributes their deletions: `system`-scoped memories of a deleted system are deleted with it. `subscribe` is handed the listener once ai-backend is initialised; the owner calls it (once per cluster) whenever a system is deleted. */
+provideSystemDeletions(subscribe: (listener: AiSystemDeletedListener) => void): void;
 ```
 
 Usage:

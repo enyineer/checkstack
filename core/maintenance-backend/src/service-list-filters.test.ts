@@ -127,8 +127,10 @@ describe("MaintenanceService.listMaintenancePage (scope is part of the query)", 
       offset: 0,
     });
     const rendered = render(capture.where);
-    expect(rendered?.sql).toContain("<>");
+    // Hidden by EFFECTIVE status: stored completed OR an elapsed open window.
+    expect(rendered?.sql).toContain("not (");
     expect(rendered?.params).toContain("completed");
+    expect(rendered?.params).toContain("in_progress");
   });
 });
 

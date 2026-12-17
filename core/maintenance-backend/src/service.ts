@@ -3,7 +3,9 @@ import {
   and,
   or,
   ne,
+  not,
   inArray,
+  gt,
   asc,
   desc,
   isNotNull,
@@ -23,6 +25,10 @@ import type {
   ScopedQueryRunner,
 } from "@checkstack/backend-api";
 import * as schema from "./schema";
+import {
+  effectiveStatusPredicate,
+  withEffectiveStatus,
+} from "./effective-status";
 import {
   maintenances,
   maintenanceSystems,
@@ -97,14 +103,19 @@ export interface MaintenanceListFilters {
  */
 function buildMaintenanceListFilter({
   filters,
+  now,
 }: {
   filters?: MaintenanceListFilters;
+  now: Date;
 }) {
+  // Filter by the EFFECTIVE status (see effective-status.ts): a window whose
+  // start passed is "in progress" even while the stored status still says
+  // "scheduled", and an elapsed window is "completed".
   const statusFilter = filters?.status
-    ? eq(maintenances.status, filters.status)
+    ? effectiveStatusPredicate({ status: filters.status, now })
     : filters?.includeCompleted
       ? undefined
-      : ne(maintenances.status, "completed");
+      : not(effectiveStatusPredicate({ status: "completed", now }));
   const queryTerm = filters?.query?.trim();
   const titleFilter = queryTerm
     ? ilike(
@@ -206,7 +217,7 @@ export class MaintenanceService {
         .where(
           and(
             inArray(maintenanceSystems.systemId, [...new Set(systemIds)]),
-            eq(maintenances.status, "in_progress"),
+            effectiveStatusPredicate({ status: "in_progress", now: new Date() }),
           ),
         ),
     );
@@ -224,8 +235,10 @@ export class MaintenanceService {
     /** Rows to skip (only with `limit`; ordering is `startAt desc, id desc`). */
     offset?: number;
   }): Promise<MaintenanceWithSystems[]> {
+    const now = new Date();
     const { statusFilter, titleFilter } = buildMaintenanceListFilter({
       filters,
+      now,
     });
     if (filters?.ids && filters.ids.length === 0) return [];
     const idsFilter = filters?.ids
@@ -288,7 +301,7 @@ export class MaintenanceService {
       );
 
       return maintenanceRows.map((m) => ({
-        ...m,
+        ...withEffectiveStatus({ row: m, now }),
         description: m.description ?? undefined,
         systemIds: systemsByMaintenance.get(m.id) ?? [],
       }));
@@ -311,8 +324,10 @@ export class MaintenanceService {
     limit: number;
     offset: number;
   }): Promise<{ items: MaintenanceWithSystems[]; total: number }> {
+    const now = new Date();
     const { statusFilter, titleFilter } = buildMaintenanceListFilter({
       filters,
+      now,
     });
     return withScopedTransaction(this.db, async (tx) => {
       const where = and(
@@ -348,7 +363,7 @@ export class MaintenanceService {
       return {
         total,
         items: rows.map((m) => ({
-          ...m,
+          ...withEffectiveStatus({ row: m, now }),
           description: m.description ?? undefined,
           systemIds: systemsByMaintenance.get(m.id) ?? [],
         })),
@@ -407,7 +422,7 @@ export class MaintenanceService {
         .where(eq(maintenanceLinks.maintenanceId, id));
 
       return {
-        ...maintenance,
+        ...withEffectiveStatus({ row: maintenance, now: new Date() }),
         description: maintenance.description ?? undefined,
         systemIds: systems.map((s) => s.systemId),
         updates: updates.map((u) => ({
@@ -475,13 +490,16 @@ export class MaintenanceService {
       const ids = systemMaintenances.map((r) => r.maintenanceId);
       if (ids.length === 0) return [];
 
-      // Get only scheduled or in_progress maintenances ending in the future
+      // Only scheduled or in_progress maintenances ending in the future
+      // (an elapsed window reads completed, see effective-status.ts).
+      const now = new Date();
       const rows = await tx
         .select()
         .from(maintenances)
         .where(
           and(
             inArray(maintenances.id, ids),
+            gt(maintenances.endAt, now),
             or(
               eq(maintenances.status, "scheduled"),
               eq(maintenances.status, "in_progress"),
@@ -498,7 +516,7 @@ export class MaintenanceService {
       );
 
       return rows.map((m) => ({
-        ...m,
+        ...withEffectiveStatus({ row: m, now }),
         description: m.description ?? undefined,
         systemIds: systemsByMaintenance.get(m.id) ?? [],
       }));
@@ -1029,6 +1047,21 @@ export class MaintenanceService {
   }
 
   /**
+   * Drop a deleted catalog system from every maintenance window that targeted
+   * it (the junction has no foreign key into the catalog plugin's schema, so
+   * nothing cascades on its own). Mirrors incident-backend: the window itself
+   * stays, with one system fewer. Returns the ids of the windows that
+   * referenced the system so the caller can invalidate/announce them.
+   */
+  async removeSystemAssociations(systemId: string): Promise<string[]> {
+    const removed = await this.db
+      .delete(maintenanceSystems)
+      .where(eq(maintenanceSystems.systemId, systemId))
+      .returning({ maintenanceId: maintenanceSystems.maintenanceId });
+    return removed.map((row) => row.maintenanceId);
+  }
+
+  /**
    * The in-progress maintenance with notification suppression that covers
    * `systemId` (oldest first), or null. This is the maintenance mute source of
    * the problems platform: problems that open during the window are silent for
@@ -1053,7 +1086,7 @@ export class MaintenanceService {
       .where(
         and(
           inArray(maintenances.id, ids),
-          eq(maintenances.status, "in_progress"),
+          effectiveStatusPredicate({ status: "in_progress", now: new Date() }),
           eq(maintenances.suppressNotifications, true),
         ),
       )
@@ -1088,7 +1121,7 @@ export class MaintenanceService {
       .where(
         and(
           inArray(maintenances.id, ids),
-          eq(maintenances.status, "in_progress"),
+          effectiveStatusPredicate({ status: "in_progress", now: new Date() }),
         ),
       )
       .limit(1);
@@ -1114,10 +1147,11 @@ export class MaintenanceService {
   > {
     // Batch the active-windows read + junction read behind one `SET LOCAL`.
     return withScopedTransaction(this.db, async (tx) => {
+      const now = new Date();
       const activeRows = await tx
         .select()
         .from(maintenances)
-        .where(eq(maintenances.status, "in_progress"));
+        .where(effectiveStatusPredicate({ status: "in_progress", now }));
       if (activeRows.length === 0) return {};
 
       const systemsByMaintenance = await this.getSystemsByMaintenance(
@@ -1129,7 +1163,7 @@ export class MaintenanceService {
       for (const m of activeRows) {
         const systemIds = systemsByMaintenance.get(m.id) ?? [];
         const withSystems: MaintenanceWithSystems = {
-          ...m,
+          ...withEffectiveStatus({ row: m, now }),
           description: m.description ?? undefined,
           systemIds,
         };
@@ -1206,7 +1240,7 @@ export class MaintenanceService {
       for (const m of rows) {
         const affectedSystems = systemsByMaintenance.get(m.id) ?? [];
         const withSystems: MaintenanceWithSystems = {
-          ...m,
+          ...withEffectiveStatus({ row: m, now: new Date() }),
           description: m.description ?? undefined,
           systemIds: affectedSystems,
         };

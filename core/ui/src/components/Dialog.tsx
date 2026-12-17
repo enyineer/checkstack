@@ -20,7 +20,7 @@ const DialogClose = DialogPrimitive.Close;
 const DialogOverlay = ModalScrim;
 
 const dialogContentVariants = cva(
-  "w-full border border-border bg-card text-foreground p-6 shadow-float sm:rounded-lg max-h-[85dvh] overflow-y-auto overflow-x-visible",
+  "w-full border border-border bg-card text-foreground p-6 shadow-float sm:rounded-lg max-h-[85dvh] overflow-y-auto overflow-x-visible [--shell-top-offset:0px]",
   {
     variants: {
       size: {

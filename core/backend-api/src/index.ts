@@ -102,3 +102,4 @@ export * from "./migrations-folder";
 export * from "./like-pattern";
 export * from "./notification-resource-access";
 export * from "./late-bound-hook";
+export * from "./patch-field";

@@ -117,4 +117,4 @@ export function matchesShortcut({
  * it cannot run off the right edge of a narrow screen.
  */
 export const DOCKED_PANEL_CLASS =
-  "flex w-[380px] max-w-full shrink-0 flex-col border-l border-border bg-surface max-sm:fixed max-sm:inset-0 max-sm:z-40 max-sm:w-full";
+  "flex w-[380px] max-w-full shrink-0 flex-col border-l border-border bg-surface max-lg:sticky max-lg:top-[var(--shell-top-offset)] max-lg:h-[calc(100dvh-var(--shell-top-offset))] max-lg:self-start max-sm:fixed max-sm:inset-0 max-sm:z-40 max-sm:w-full";

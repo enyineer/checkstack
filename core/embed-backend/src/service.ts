@@ -1,4 +1,5 @@
 import {
+  decideInstanceWidgetAccess,
   decideWidgetDataAccess,
   type EntityLink,
   type WidgetDataEnvelope,
@@ -6,7 +7,11 @@ import {
   type WidgetSurface,
 } from "@checkstack/embed-common";
 
-import type { RegisteredWidget, WidgetRegistry } from "./widget-registry";
+import type {
+  EmbedWidgetResolveContext,
+  RegisteredWidget,
+  WidgetRegistry,
+} from "./widget-registry";
 
 /**
  * The embed platform's read logic, pure where it can be: which widgets a
@@ -149,10 +154,95 @@ export async function resolveWidgetData({
     data,
     freshAt: new Date().toISOString(),
     openUrl: openUrl({ systemIds: decision.systemIds }),
-    truncated: false,
+    truncated: widget.isTruncated?.(data) ?? false,
     ...(decision.hiddenCount > 0 ? { hiddenCount: decision.hiddenCount } : {}),
   };
   return { ok: true, envelope };
+}
+
+export interface ResolveInstanceWidgetDataArgs {
+  widget: RegisteredWidget;
+  /** EVERY system the viewer may read (the provider read the catalog AS them). */
+  readableSystemIds: readonly string[];
+  /** The readable systems after the optional group / mine-only filter. */
+  filteredSystemIds: readonly string[];
+  runResolve: (args: { systemIds: readonly string[] }) => Promise<unknown>;
+  openUrl: () => string;
+}
+
+/**
+ * Resolve an instance-scope widget (`scope: "instance"`) for the viewer: decide
+ * with `decideInstanceWidgetAccess` (a viewer who may read no system is denied;
+ * a filter that matches nothing is an honest empty result), run the resolver
+ * over the allowed ids only, and validate the result against the widget's
+ * `dtoSchema` (fail closed). `truncated` is set when the system cap or the
+ * widget's own row cap cut the data.
+ */
+export async function resolveInstanceWidgetData({
+  widget,
+  readableSystemIds,
+  filteredSystemIds,
+  runResolve,
+  openUrl,
+}: ResolveInstanceWidgetDataArgs): Promise<
+  { ok: true; envelope: WidgetDataEnvelope } | { ok: false; reason: "no-readable-system" }
+> {
+  const decision = decideInstanceWidgetAccess({ readableSystemIds, filteredSystemIds });
+  if (!decision.allowed) return { ok: false, reason: decision.reason };
+  const raw = await runResolve({ systemIds: decision.systemIds });
+  const parsed = widget.dtoSchema.safeParse(raw);
+  if (!parsed.success) {
+    throw new Error(
+      `Widget "${widget.qualifiedId}" produced a payload outside its DTO allow-list.`,
+    );
+  }
+  const data = parsed.data as Record<string, unknown>;
+  return {
+    ok: true,
+    envelope: {
+      widgetId: widget.qualifiedId,
+      data,
+      freshAt: new Date().toISOString(),
+      openUrl: openUrl(),
+      truncated: decision.truncatedSystems || (widget.isTruncated?.(data) ?? false),
+    },
+  };
+}
+
+/** What the router hands a widget's `resolve` besides the systems. */
+export interface WidgetContextInput {
+  rpcClient: EmbedWidgetResolveContext["rpcClient"];
+  userClient: EmbedWidgetResolveContext["userClient"];
+  environment: string;
+  environmentId: string | undefined;
+  systemNames: ReadonlyMap<string, string>;
+  /** Only an instance widget carries the request's filter. */
+  instance: boolean;
+  filter: { groupId?: string; mineOnly?: boolean } | undefined;
+}
+
+/**
+ * Build the context a widget resolves with. The VIEWER's client travels with the
+ * service client (widgets must read with `userClient`, see
+ * `widget-clients.guard.test.ts`), the environment id is present only when the
+ * provider resolved the name, and the filter only for an instance widget.
+ */
+export function buildWidgetContext({
+  systemIds,
+  input,
+}: {
+  systemIds: readonly string[];
+  input: WidgetContextInput;
+}): EmbedWidgetResolveContext {
+  return {
+    systemIds,
+    rpcClient: input.rpcClient,
+    userClient: input.userClient,
+    environment: input.environment,
+    ...(input.environmentId === undefined ? {} : { environmentId: input.environmentId }),
+    ...(input.instance && input.filter !== undefined ? { filter: input.filter } : {}),
+    systemNames: input.systemNames,
+  };
 }
 
 /** De-duplicate entity links by `(entityRef, systemId)`, first wins. */

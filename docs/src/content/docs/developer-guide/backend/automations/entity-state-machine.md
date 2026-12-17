@@ -286,6 +286,23 @@ entity.onEntityChanged({
 });
 ```
 
+### Cleaning up when a catalog system is deleted
+
+A system id is stored as bare text by every plugin that references it (a plugin cannot take a foreign key into the catalog's Postgres schema), so deleting a system cascades into nothing on its own. Each plugin that persists a system id MUST subscribe to the `catalog-system` tombstone, in `work-queue` mode, and remove its own records. Platform plugins (`ai`, `status-page`, `problems`, `triage`) may not import the catalog, so they define a `provideSystemDeletions` contract of their own and the catalog contributes the deletions to it (the dependency points from the catalog to the platform, never the other way).
+
+| Plugin | What it removes when the system is deleted |
+| --- | --- |
+| incident | the system from the incident's targets (the incident stays) |
+| maintenance | the system from the window's targets (the window stays) |
+| dependency, slo, healthcheck, dashboards | their edges, objectives, assignments and system dashboards |
+| logstream, metricstream, tracestream | the stream-to-system links |
+| anomaly | anomalies, baselines, per-assignment overrides and notification mutes |
+| problems, triage | via the catalog-contributed subscriptions: problems, acknowledgements and snoozes |
+| ai | via `aiSystemScopeExtensionPoint.provideSystemDeletions`: the system-scoped memories of the system (a memory has one system, so the whole row goes) |
+| status-page | via `statusPageSystemDeletionExtensionPoint.provideSystemDeletions`: the id leaves every email subscriber's system filter, and a subscriber whose filter named only that system is removed (see [Anonymous email subscriptions](/checkstack/developer-guide/architecture/status-pages/)) |
+
+`scripts/system-deleted-cleanup.test.ts` enumerates every backend schema with a `system_id` column and fails when a plugin is neither handled nor exempt with a written reason, so a new plugin cannot forget the cleanup. Each plugin that adds the cleanup also ships a forward-only migration that removes the references accumulated before it existed (guarded by `to_regclass` on the catalog table, so it is a no-op without it).
+
 ### Delivery semantics
 
 Pick the delivery mode by what the handler does:

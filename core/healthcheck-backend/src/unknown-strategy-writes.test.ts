@@ -65,6 +65,14 @@ function setup({ storedStrategyId = REAL }: { storedStrategyId?: string } = {}) 
     getConfiguration: async () => stored,
     redactConfiguration: (config: HealthCheckConfiguration) => config,
     getAssignedSystemIds: async () => [],
+    // Blank-keeps-secret restore: identity is enough for secret-free configs.
+    restoreSecretsForValidation: async ({
+      config,
+      collectors,
+    }: {
+      config: Record<string, unknown>;
+      collectors: unknown;
+    }) => ({ config, collectors }),
   };
   const registry = {
     getStrategy: (id: string) => (id === REAL ? strategy : undefined),
@@ -194,6 +202,55 @@ describe("a stored check whose strategy is gone can still be maintained", () => 
     await call(
       router.updateConfiguration,
       { id: STORED_ID, body: { name: "renamed", strategyId: "removed.plugin" } },
+      { context },
+    );
+    expect(writes).toEqual(["updateConfigurationDetailed"]);
+  });
+});
+
+describe("strategy config unknown fields are refused on UPDATE too (rc.11 silently dropped them)", () => {
+  it("updateConfiguration rejects an unknown strategy config key", async () => {
+    const { router, context, writes } = setup();
+    await expect(
+      call(
+        router.updateConfiguration,
+        { id: STORED_ID, body: { config: { host: "a", bogus: 1 } } },
+        { context },
+      ),
+    ).rejects.toMatchObject({
+      code: "BAD_REQUEST",
+      message: expect.stringContaining("bogus"),
+    });
+    expect(writes).toEqual([]);
+  });
+
+  it("updateConfiguration rejects a wrong-typed strategy config value", async () => {
+    const { router, context, writes } = setup();
+    await expect(
+      call(
+        router.updateConfiguration,
+        { id: STORED_ID, body: { config: { host: 5 } } },
+        { context },
+      ),
+    ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    expect(writes).toEqual([]);
+  });
+
+  it("updateConfiguration accepts a valid strategy config", async () => {
+    const { router, context, writes } = setup();
+    await call(
+      router.updateConfiguration,
+      { id: STORED_ID, body: { config: { host: "b" } } },
+      { context },
+    );
+    expect(writes).toEqual(["updateConfigurationDetailed"]);
+  });
+
+  it("an edit that touches no config (a rename) still skips config validation", async () => {
+    const { router, context, writes } = setup();
+    await call(
+      router.updateConfiguration,
+      { id: STORED_ID, body: { name: "renamed" } },
       { context },
     );
     expect(writes).toEqual(["updateConfigurationDetailed"]);

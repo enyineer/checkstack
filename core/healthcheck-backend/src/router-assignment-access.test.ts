@@ -58,13 +58,15 @@ const ASSIGNMENT_ROWS = [
  * row; a projection containing `enabled` resolves the full assignment rows; a
  * projection of only `systemId` resolves the assigned-id list.
  */
-function createReadOnlyDb() {
+function createReadOnlyDb({
+  configRows = [CONFIG_ROW],
+}: { configRows?: Array<typeof CONFIG_ROW> } = {}) {
   return {
     select: (projection?: Record<string, unknown>) => ({
       from: () => {
         const rows =
           projection === undefined
-            ? [CONFIG_ROW]
+            ? configRows
             : "enabled" in projection
               ? ASSIGNMENT_ROWS
               : ASSIGNMENT_ROWS.map((row) => ({ systemId: row.systemId }));
@@ -76,9 +78,11 @@ function createReadOnlyDb() {
   };
 }
 
-function buildRouter() {
+function buildRouter({
+  configRows,
+}: { configRows?: Array<typeof CONFIG_ROW> } = {}) {
   return createHealthCheckRouter({
-    database: createReadOnlyDb() as never,
+    database: createReadOnlyDb({ configRows }) as never,
     registry: { getStrategy: mock(() => undefined) } as never,
     collectorRegistry: { getCollector: mock(() => undefined) } as never,
     getEmitHook: () => undefined,
@@ -242,7 +246,22 @@ describe("getConfiguration relaxed authorization", () => {
     expect(config?.name).toBe("Payments API root");
   });
 
-  it("an unrelated caller gets the same `undefined` as a missing id (no existence leak)", async () => {
+  it("a missing id returns an explicit null (not an empty body)", async () => {
+    const router = buildRouter({ configRows: [] });
+    const context = createMockRpcContext({
+      user: teamUser,
+      ...authOverride({ configGrant: true, readableSystemIds: ["sys-1"] }),
+    });
+
+    const config = await call(
+      router.getConfiguration,
+      { id: "missing-config" },
+      { context },
+    );
+    expect(config).toBeNull();
+  });
+
+  it("an unrelated caller gets the same `null` as a missing id (no existence leak)", async () => {
     const router = buildRouter();
     const context = createMockRpcContext({
       user: teamUser,
@@ -254,7 +273,7 @@ describe("getConfiguration relaxed authorization", () => {
       { id: CONFIG_ID },
       { context },
     );
-    expect(config).toBeUndefined();
+    expect(config).toBeNull();
   });
 });
 

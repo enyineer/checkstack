@@ -111,9 +111,11 @@ export const RunDetailPanel: React.FC<RunDetailPanelProps> = ({
   // configuration/system; an aged-out or unauthorized run resolves to
   // undefined on a SUCCESSFUL query.
   const runRead = healthCheckClient.getRunById.useGatedQuery({ runId });
-  const run = readyData(runRead);
+  // `null` = missing or unreadable run (explicit, not an empty body).
+  const run = readyData(runRead) ?? undefined;
   // `readyData`: captures enrich the viewer; the run renders without them.
-  const captures = readyData(healthCheckClient.getRunCaptures.useGatedQuery({ runId }));
+  const captures =
+    readyData(healthCheckClient.getRunCaptures.useGatedQuery({ runId })) ?? undefined;
   const { collectors } = useCollectors(strategyId ?? "");
   const { environmentLabels } = useEnvironmentLabels();
   const envName = (id: string | undefined) =>
@@ -130,13 +132,13 @@ export const RunDetailPanel: React.FC<RunDetailPanelProps> = ({
       { runId: compareId ?? "" },
       { enabled: !!compareId },
     ),
-  );
+  ) ?? undefined;
   const compareCaptures = readyData(
     healthCheckClient.getRunCaptures.useGatedQuery(
       { runId: compareId ?? "" },
       { enabled: !!compareId },
     ),
-  );
+  ) ?? undefined;
 
   const envelope = useRunEnvelope({ run, captures, collectors, environmentName: envName(run?.environmentId) });
   const compareEnvelope = useRunEnvelope({

@@ -373,17 +373,18 @@ export const catalogContract = {
       sideEffects: [
         "Deletes the system; its contacts, links and group and environment memberships are removed with it.",
         "Removes the system's team grants and its notification resource.",
-        "Fires the catalog deleted trigger; the incident, dependency, SLO and health-check plugins react by removing their own records for the system.",
+        "Fires the catalog deleted trigger; the incident, maintenance, dependency, SLO, health-check, anomaly, dashboard, stream and problems plugins react by removing their own records for the system. Incidents and maintenance windows that targeted it stay, with one system fewer.",
         "Invalidates the topology and contacts caches and broadcasts a realtime `catalog.changed` signal.",
       ],
       notes: [
+        "Idempotent: succeeds (`{ success: true }`) even when no system has this id, so a success does not prove the system existed. Read it first with `getSystem` (which returns `null` when missing) if you need to know.",
         "Refused with FORBIDDEN while the entity is managed by GitOps.",
       ],
       idempotent: true,
     },
     ai: {
       effect: "destructive",
-      description: "Delete a system by id. Destructive and cannot be undone: it also removes the system's group memberships and associations. Find the id with the catalog read tools first.",
+      description: "Delete a system by id. Destructive and cannot be undone: it also removes the system's group memberships and associations. Succeeds even when the id does not exist, so read it first ({{tool:catalog.getSystem}} returns null when missing) if you need to know. Find the id with the catalog read tools first.",
       preview: {
         summary: "Delete system \"{current.name}\". This is permanent and also removes its group memberships and associations.",
         current: {

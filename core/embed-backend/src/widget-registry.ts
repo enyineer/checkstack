@@ -35,10 +35,41 @@ import {
 export interface EmbedWidgetResolveContext {
   /** The catalog system ids the widget may surface, in binding order. */
   systemIds: readonly string[];
-  /** Trusted service RPC client for reading the bound systems' data. */
+  /**
+   * Trusted SERVICE RPC client. A service principal is exempt from every
+   * per-record read filter (team-private incidents, per-kind problem gates, ...),
+   * so a widget MUST NOT read record data with it for a viewer. Use
+   * {@link userClient}; this one is for reads that are not per-viewer.
+   */
   rpcClient: RpcClient;
-  /** The catalog environment the widget resolves against. */
+  /**
+   * The viewer's own USER-scoped RPC client: every call is authorized AS the
+   * viewer, so the owning plugin's own read filter (RBAC global rule, team
+   * grants, private records, per-kind gates) applies exactly as in Checkstack's
+   * own UI. Widgets read their data through it and pass `systemIds` only to
+   * narrow.
+   */
+  userClient: RpcClient;
+  /** The catalog environment NAME the widget resolves against. */
   environment: string;
+  /**
+   * The id of {@link environment} when the host's entity-link provider resolved
+   * it (an instance widget only; absent when the instance has no environment of
+   * that name, in which case no environment narrowing applies).
+   */
+  environmentId?: string;
+  /**
+   * The filter the request narrowed an instance widget with (`groupId`,
+   * `mineOnly`), so a widget can tell "the whole instance" from a slice (for
+   * example to leave out instance-level records that belong to no system).
+   */
+  filter?: { groupId?: string; mineOnly?: boolean };
+  /**
+   * Names of the systems in {@link systemIds} (readable by the viewer), supplied
+   * by the entity-link provider so a widget can name systems without importing
+   * the catalog. Empty when the provider supplies none.
+   */
+  systemNames: ReadonlyMap<string, string>;
 }
 
 /**
@@ -50,6 +81,12 @@ export interface EmbedWidgetDefinition extends WidgetDeclaration {
   dtoSchema: z.ZodType<unknown>;
   /** Resolve the DTO from the viewer's readable systems. */
   resolve(args: { context: EmbedWidgetResolveContext }): Promise<unknown>;
+  /**
+   * Whether `resolve` capped its payload (more rows exist than it returned).
+   * The platform lifts it into the envelope's `truncated` flag so a host never
+   * mistakes a capped list for a complete one.
+   */
+  isTruncated?(data: unknown): boolean;
 }
 
 /** A widget as the registry stores it: the definition plus its qualified id. */
@@ -90,8 +127,12 @@ export interface EmbedWidgetSpec<TDto> {
   layout: WidgetDeclaration["layout"];
   /** The public output shape (the allow-list) `resolve` returns. */
   dtoSchema: z.ZodType<TDto>;
+  /** Whose systems the widget surfaces; absent means `viewer`. */
+  scope?: WidgetDeclaration["scope"];
   /** See {@link EmbedWidgetDefinition.resolve}. */
   resolve(args: { context: EmbedWidgetResolveContext }): Promise<NoInfer<TDto>>;
+  /** See {@link EmbedWidgetDefinition.isTruncated}. */
+  isTruncated?(data: NoInfer<TDto>): boolean;
 }
 
 /**
@@ -119,6 +160,7 @@ export function defineEmbedWidget<TDto>(
   const {
     dtoSchema,
     resolve,
+    isTruncated,
     ...declaration
   } = spec;
   // The serializable declaration must satisfy the frozen contract.
@@ -128,6 +170,9 @@ export function defineEmbedWidget<TDto>(
     [embedWidgetBrand]: true,
     dtoSchema: dtoSchema as z.ZodType<unknown>,
     resolve: async ({ context }) => resolve({ context }),
+    ...(isTruncated === undefined
+      ? {}
+      : { isTruncated: (data: unknown) => isTruncated(data as never) }),
   };
 }
 

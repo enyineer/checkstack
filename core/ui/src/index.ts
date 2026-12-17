@@ -134,3 +134,4 @@ export {
 } from "./tokens/porcelain";
 export { contrastRatio, hexToHslTriple, hslTripleToHex } from "./tokens/color";
 export * from "./components/FactList";
+export * from "./shell-scroll";

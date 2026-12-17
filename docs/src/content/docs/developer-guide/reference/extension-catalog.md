@@ -129,7 +129,7 @@ See [Frontend plugins](/checkstack/developer-guide/frontend/plugins/) and [Backe
 
 - `ai.guidance` (`@checkstack/ai-backend`): Contribute a domain guidance section (how to use a plugin's AI tools well) to the chat prompt, MCP instructions and `ai.getGuidance`.
 - `ai.skill` (`@checkstack/ai-backend`): Contribute a builtin AI skill, a reusable prompt template shown in the chat skill picker.
-- `ai.systemScope` (`@checkstack/ai-backend`): Supply the access rules that gate acting on a system, so system-scoped AI memories can be authorized without ai-backend importing the catalog.
+- `ai.systemScope` (`@checkstack/ai-backend`): Supply the access rules that gate acting on a system, and the system deletions that remove its memories, so system-scoped AI memories can be authorized and cleaned up without ai-backend importing the catalog.
 - `ai.tool` (`@checkstack/ai-backend`): Register a hand-authored AI tool (a curated composite beyond the tools projected automatically from contract `ai` metadata).
 
 ### [auth](/checkstack/developer-guide/reference/extension-catalog/auth/)
@@ -213,6 +213,7 @@ See [Frontend plugins](/checkstack/developer-guide/frontend/plugins/) and [Backe
 
 ### [status-page](/checkstack/developer-guide/reference/extension-catalog/status-page/)
 
+- `status-page.systemDeletion` (`@checkstack/status-page-backend`): Supply the system deletions that strip a deleted system from email subscribers' filters, without status-page-backend importing the catalog.
 - `statuspage.widgetType` (`@checkstack/status-page-backend`): Register a status page widget type owned by a domain plugin.
 
 ### [telemetry](/checkstack/developer-guide/reference/extension-catalog/telemetry/)

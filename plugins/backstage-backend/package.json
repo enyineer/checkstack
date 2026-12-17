@@ -20,8 +20,10 @@
   "dependencies": {
     "@checkstack/ai-backend": "workspace:*",
     "@checkstack/auth-common": "workspace:*",
+    "@checkstack/automation-backend": "workspace:*",
     "@checkstack/backend-api": "workspace:*",
     "@checkstack/backstage-common": "workspace:*",
+    "@checkstack/catalog-backend-api": "workspace:*",
     "@checkstack/catalog-common": "workspace:*",
     "@checkstack/common": "workspace:*",
     "@checkstack/embed-backend": "workspace:*",

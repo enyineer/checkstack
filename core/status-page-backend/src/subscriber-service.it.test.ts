@@ -249,6 +249,47 @@ describe.skipIf(!isIntegrationEnabled())(
       expect(res.rows[0]?.n).toBe(0);
     });
 
+    // ----- a deleted catalog system -----
+
+    async function setSystemIds(id: string, systemIds: string[] | null) {
+      await pool.query(`UPDATE status_page_subscribers SET system_ids = $2 WHERE id = $1`, [id, systemIds]);
+    }
+
+    it("removeSystemReferences drops the id from a multi-system filter and keeps the rest", async () => {
+      await insertPage("p1");
+      await insertSubscriber({ id: "s1", pageId: "p1", email: "a@x.com" });
+      await setSystemIds("s1", ["gone", "kept"]);
+
+      const result = await service.removeSystemReferences({ systemId: "gone" });
+
+      expect(result).toEqual({ narrowed: 1, removed: 0 });
+      expect((await getSubscriber("p1", "a@x.com"))?.systemIds).toEqual(["kept"]);
+    });
+
+    it("removeSystemReferences deletes a subscriber whose filter only named the deleted system (never widens to all systems)", async () => {
+      await insertPage("p1");
+      await insertSubscriber({ id: "s1", pageId: "p1", email: "a@x.com" });
+      await setSystemIds("s1", ["gone"]);
+
+      const result = await service.removeSystemReferences({ systemId: "gone" });
+
+      expect(result).toEqual({ narrowed: 0, removed: 1 });
+      expect(await getSubscriber("p1", "a@x.com")).toBeUndefined();
+    });
+
+    it("removeSystemReferences leaves unfiltered subscribers and other systems' filters alone", async () => {
+      await insertPage("p1");
+      await insertSubscriber({ id: "s1", pageId: "p1", email: "all@x.com" });
+      await insertSubscriber({ id: "s2", pageId: "p1", email: "other@x.com" });
+      await setSystemIds("s2", ["other"]);
+
+      const result = await service.removeSystemReferences({ systemId: "gone" });
+
+      expect(result).toEqual({ narrowed: 0, removed: 0 });
+      expect((await getSubscriber("p1", "all@x.com"))?.systemIds).toBeNull();
+      expect((await getSubscriber("p1", "other@x.com"))?.systemIds).toEqual(["other"]);
+    });
+
     // ----- per-page hourly quota -----
 
     it("enforces the page's CONFIGURED hourly quota (quota=2 drops the 3rd)", async () => {

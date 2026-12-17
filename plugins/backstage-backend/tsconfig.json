@@ -11,7 +11,13 @@
       "path": "../../core/auth-common"
     },
     {
+      "path": "../../core/automation-backend"
+    },
+    {
       "path": "../../core/backend-api"
+    },
+    {
+      "path": "../../core/catalog-backend-api"
     },
     {
       "path": "../../core/catalog-common"

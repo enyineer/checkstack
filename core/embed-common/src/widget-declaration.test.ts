@@ -22,6 +22,15 @@ describe("widgetDeclarationSchema", () => {
     expect(widgetDeclarationSchema.safeParse(declaration).success).toBe(true);
   });
 
+  it("accepts an instance scope and rejects an unknown one", () => {
+    expect(
+      widgetDeclarationSchema.safeParse({ ...declaration, scope: "instance" }).success,
+    ).toBe(true);
+    expect(
+      widgetDeclarationSchema.safeParse({ ...declaration, scope: "global" }).success,
+    ).toBe(false);
+  });
+
   it("rejects an unknown surface", () => {
     expect(
       widgetDeclarationSchema.safeParse({ ...declaration, surface: "sidebar" }).success,

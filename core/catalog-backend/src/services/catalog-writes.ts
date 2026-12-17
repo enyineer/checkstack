@@ -108,7 +108,11 @@ export interface CatalogWriteDeps {
 }
 
 type SystemInput = Parameters<EntityService["createSystem"]>[0];
+/** Partial system update: `description: null` clears, `undefined` leaves. */
+type SystemUpdate = Parameters<EntityService["updateSystem"]>[1];
 type GroupInput = Parameters<EntityService["createGroup"]>[0];
+/** Partial environment update: `description: null` clears, `undefined` leaves. */
+type EnvironmentUpdate = Parameters<EntityService["updateEnvironment"]>[1];
 type EnvironmentInput = Parameters<EntityService["createEnvironment"]>[0];
 
 export type CatalogChangedPayload = {
@@ -275,7 +279,7 @@ export function createCatalogWriteService({
     data,
   }: {
     id: string;
-    data: Partial<SystemInput>;
+    data: SystemUpdate;
   }) => {
     // Probe first so a missing system is NOT_FOUND without an entity write.
     const exists = await store.getSystem(id);
@@ -493,7 +497,7 @@ export function createCatalogWriteService({
     data,
   }: {
     id: string;
-    data: Partial<EnvironmentInput>;
+    data: EnvironmentUpdate;
   }) => {
     const existing = await store.getEnvironment(id);
     if (!existing) {

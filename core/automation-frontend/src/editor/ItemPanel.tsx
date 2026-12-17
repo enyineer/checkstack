@@ -420,6 +420,7 @@ const ItemPanelHost: React.FC<{
       data-presentation={docked ? "docked" : "sheet"}
       className={cn(
         "flex flex-col border border-border bg-card text-foreground shadow-float outline-none",
+        // shell-sticky-ok: docked only from lg, where <main> scrolls (offset 0)
         docked
           ? "sticky top-4 h-[calc(100dvh-6rem)] shrink-0 rounded-lg"
           : "fixed inset-x-0 bottom-0 z-40 rounded-t-lg pb-[env(safe-area-inset-bottom)]",

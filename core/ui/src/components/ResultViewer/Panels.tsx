@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { SHELL_STICKY_TOP_CLASS } from "../../shell-scroll";
 import {
   formatDuration,
   type ResultEnvelope,
@@ -92,7 +93,9 @@ export function VerdictHeader({
     <div
       className={cn(
         "z-10 flex flex-wrap items-center gap-2 border-b border-border bg-card px-3 py-2",
-        sticky && "sticky top-0",
+        // Pins below the shell's sticky top bar when the page scrolls the
+        // document; overlay surfaces reset the offset (Sheet/Dialog).
+        sticky && `sticky ${SHELL_STICKY_TOP_CLASS}`,
       )}
     >
       <VerdictPill verdict={result.verdict} />

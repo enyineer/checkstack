@@ -39,7 +39,10 @@ import {
 } from "./history-access";
 import { withConfigurationNames } from "./run-names";
 import { withRunExplanations } from "./run-explanation";
-import { keepReadableConfigurations } from "./system-read-filter";
+import {
+  keepReadableConfigurations,
+  statusVisibleCheckIds,
+} from "./system-read-filter";
 import {
   canReadConfigurationScope,
   canManageConfigurationByTeam,
@@ -51,7 +54,10 @@ import {
 import {
   collectConfigurationIssues,
 } from "./validate-configuration";
-import { assertNewConfigurationValid } from "./configuration-write-guard";
+import {
+  assertNewConfigurationValid,
+  assertUpdatedConfigurationValid,
+} from "./configuration-write-guard";
 import { assertConfigSecretReferencesAllowed } from "./secret-reference-access";
 import { assertDestinationSecretsAllowed } from "./destination-secret-access";
 import {
@@ -97,6 +103,27 @@ import type { SystemHealthStatusResponse } from "@checkstack/healthcheck-common"
  */
 
 /** The change-log actor of an API write. */
+/**
+ * Narrow per-check entries of the system status reads to the checks the caller
+ * may see (see `statusVisibleCheckIds`). ONE batched verdict over every check of
+ * every entry the response carries (never per check); the system rollup
+ * `status` is left as is. Returns the visibility predicate.
+ */
+async function checkVisibility({
+  context,
+  ids,
+}: {
+  context: Pick<RpcContext, "user" | "auth">;
+  ids: string[];
+}): Promise<(id: string) => boolean> {
+  const visible = await statusVisibleCheckIds({
+    user: context.user,
+    auth: context.auth,
+    ids,
+  });
+  return (id) => visible.has(id);
+}
+
 const apiActor = (user: RpcContext["user"]): MutationActor => ({
   source: "api",
   name: describeActor({ user, source: "api" }),
@@ -387,18 +414,18 @@ export const createHealthCheckRouter = (opts: {
         // Handler-side authorization (the contract's `access` is deliberately
         // empty - see the contract doc): global configuration read, a team
         // grant on the configuration, or read access to an ASSIGNED system.
-        // An unauthorized caller gets the same `undefined` as a missing id,
+        // An unauthorized caller gets the same `null` as a missing id,
         // so configuration ids don't leak existence. Fail-closed via
         // assignment-access.ts.
         const configuration = await service.getConfigurationRedacted(input.id);
-        if (!configuration) return;
+        if (!configuration) return null;
         const allowed = await canReadConfigurationScope({
           auth: context.auth,
           user: context.user,
           configurationId: input.id,
           getAssignedSystemIds: () => service.getAssignedSystemIds(input.id),
         });
-        if (!allowed) return;
+        if (!allowed) return null;
         return configuration;
       },
     ),
@@ -469,6 +496,22 @@ export const createHealthCheckRouter = (opts: {
           user: context.user,
           previous: stored,
           next: input.body,
+        });
+        // The new strategy config / collector configs pass the same strict
+        // schemas as a create: an unknown key or wrong type is refused here
+        // instead of being silently dropped on write.
+        await assertUpdatedConfigurationValid({
+          body: input.body,
+          stored,
+          registry,
+          collectorRegistry,
+          restoreSecrets: ({ strategyId, config, collectors }) =>
+            service.restoreSecretsForValidation({
+              existingConfigurationId: input.id,
+              strategyId,
+              config,
+              collectors: collectors as never,
+            }),
         });
         // Changing a destination (host/url/port/proxy) while keeping a stored
         // secret (blank = keep) would send that secret to the new destination:
@@ -550,8 +593,13 @@ export const createHealthCheckRouter = (opts: {
     ),
 
     getSystemAssociations: os.getSystemAssociations.handler(
-      async ({ input }) => {
-        return service.getSystemAssociations(input.systemId);
+      async ({ input, context }) => {
+        const associations = await service.getSystemAssociations(input.systemId);
+        const isVisible = await checkVisibility({
+          context,
+          ids: associations.map((row) => row.configurationId),
+        });
+        return associations.filter((row) => isVisible(row.configurationId));
       },
     ),
 
@@ -781,13 +829,26 @@ export const createHealthCheckRouter = (opts: {
       return service.getRunStats({ ...input, scope });
     }),
 
+    // System-level aggregate over all of a system's runs: no check name or id,
+    // so the system gate alone is enough (a rollup fact, like the status).
     getBulkRunStats: os.getBulkRunStats.handler(async ({ input }) => {
       return { stats: await service.getBulkRunStats(input) };
     }),
 
     getSystemCheckHeartbeats: os.getSystemCheckHeartbeats.handler(
-      async ({ input }) => {
-        return { checks: await service.getSystemCheckHeartbeats(input) };
+      async ({ input, context }) => {
+        const checks = await service.getSystemCheckHeartbeats(input);
+        const isVisible = await checkVisibility({
+          context,
+          ids: Object.keys(checks),
+        });
+        return {
+          checks: Object.fromEntries(
+            Object.entries(checks).filter(([configurationId]) =>
+              isVisible(configurationId),
+            ),
+          ),
+        };
       },
     ),
 
@@ -1116,7 +1177,7 @@ export const createHealthCheckRouter = (opts: {
       },
     ),
     getSystemHealthStatus: os.getSystemHealthStatus.handler(
-      async ({ input }) => {
+      async ({ input, context }) => {
         // The cache holds the RAW (pre-override) status; incident overrides are
         // folded downstream (always live) so an override lifts the instant its
         // incident resolves. See ./cache.ts for the key/TTL/invalidation contract.
@@ -1124,12 +1185,22 @@ export const createHealthCheckRouter = (opts: {
         const folded = await foldIncidentOverrides({
           [input.systemId]: base,
         });
-        return folded[input.systemId]!;
+        const status = folded[input.systemId]!;
+        const isVisible = await checkVisibility({
+          context,
+          ids: status.checkStatuses.map((check) => check.configurationId),
+        });
+        return {
+          ...status,
+          checkStatuses: status.checkStatuses.filter((check) =>
+            isVisible(check.configurationId),
+          ),
+        };
       },
     ),
 
     getBulkSystemHealthStatus: os.getBulkSystemHealthStatus.handler(
-      async ({ input }) => {
+      async ({ input, context }) => {
         // Per-entity caching: each system's status is cached individually
         // and invalidated by id on mutations, so dashboards with overlapping
         // (but non-identical) system sets share cache entries.
@@ -1137,7 +1208,26 @@ export const createHealthCheckRouter = (opts: {
           input.systemIds,
           input.environmentId,
         );
-        return { statuses: await foldIncidentOverrides(statuses) };
+        const folded = await foldIncidentOverrides(statuses);
+        const isVisible = await checkVisibility({
+          context,
+          ids: Object.values(folded).flatMap((entry) =>
+            entry.checkStatuses.map((check) => check.configurationId),
+          ),
+        });
+        return {
+          statuses: Object.fromEntries(
+            Object.entries(folded).map(([systemId, entry]) => [
+              systemId,
+              {
+                ...entry,
+                checkStatuses: entry.checkStatuses.filter((check) =>
+                  isVisible(check.configurationId),
+                ),
+              },
+            ]),
+          ),
+        };
       },
     ),
 
@@ -1150,7 +1240,7 @@ export const createHealthCheckRouter = (opts: {
     ),
 
     getBulkSystemHealthMatrix: os.getBulkSystemHealthMatrix.handler(
-      async ({ input }) => {
+      async ({ input, context }) => {
         const matrix = await cache.readMatrix(input.systemIds);
 
         // Fold active incident overrides into each system's OVERALL rollup, so
@@ -1168,12 +1258,30 @@ export const createHealthCheckRouter = (opts: {
         }
         const folded = await foldIncidentOverrides(overallOnly);
 
+        // The overall AND every per-environment slice carry per-check entries;
+        // narrow them all with ONE batched verdict.
+        const isVisible = await checkVisibility({
+          context,
+          ids: Object.values(matrix).flatMap((m) =>
+            [m.checkStatuses, ...Object.values(m.environments).map((e) => e.checkStatuses)]
+              .flat()
+              .map((check) => check.configurationId),
+          ),
+        });
+        const keepVisible = <T extends { configurationId: string }>(checks: T[]) =>
+          checks.filter((check) => isVisible(check.configurationId));
+
         const statuses: Record<string, (typeof matrix)[string]> = {};
         for (const [systemId, m] of Object.entries(matrix)) {
           statuses[systemId] = {
             status: folded[systemId]?.status ?? m.status,
-            checkStatuses: m.checkStatuses,
-            environments: m.environments,
+            checkStatuses: keepVisible(m.checkStatuses),
+            environments: Object.fromEntries(
+              Object.entries(m.environments).map(([environmentId, slice]) => [
+                environmentId,
+                { ...slice, checkStatuses: keepVisible(slice.checkStatuses) },
+              ]),
+            ),
           };
         }
         return { statuses };
@@ -1181,8 +1289,18 @@ export const createHealthCheckRouter = (opts: {
     ),
 
     getSystemHealthOverview: os.getSystemHealthOverview.handler(
-      async ({ input }) => {
-        return service.getSystemHealthOverview(input.systemId);
+      async ({ input, context }) => {
+        const overview = await service.getSystemHealthOverview(input.systemId);
+        const isVisible = await checkVisibility({
+          context,
+          ids: overview.checks.map((check) => check.configurationId),
+        });
+        return {
+          ...overview,
+          checks: overview.checks.filter((check) =>
+            isVisible(check.configurationId),
+          ),
+        };
       },
     ),
 

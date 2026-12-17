@@ -292,6 +292,7 @@ export const SqlResultGridViewer: React.FC<ResultViewerSlotContext> = (
       ) : (
         <div className="max-h-96 overflow-auto bg-card">
           <table className="w-full border-collapse text-xs">
+            {/* shell-sticky-ok: pins to the table's own overflow-auto scrollport */}
             <thead className="sticky top-0 bg-surface-inset">
               <tr>
                 {model.columns.map((column) => (

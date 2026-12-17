@@ -4,6 +4,12 @@ import { cn } from "../../utils";
 import { Badge } from "../Badge";
 import { Button } from "../Button";
 import {
+  getShellScrollMetrics,
+  getShellStickyTopInset,
+  isShellAtBottom,
+  subscribeShellScroll,
+} from "../../shell-scroll";
+import {
   activeSectionAt,
   anchorScrollBlock,
   editorSaveState,
@@ -147,6 +153,7 @@ export function EditorSectionIndex({
   return (
     <nav
       aria-label="Editor sections"
+      // shell-sticky-ok: shown from 1440px only, where <main> scrolls (offset 0)
       className="sticky top-4 hidden w-44 shrink-0 self-start min-[1440px]:block"
     >
       <ol className="space-y-1">
@@ -199,23 +206,14 @@ export function EditorBody({
   );
 }
 
-function scrollParentOf(element: Element): HTMLElement | undefined {
-  let parent = element.parentElement;
-  while (parent) {
-    const { overflowY } = getComputedStyle(parent);
-    if (overflowY === "auto" || overflowY === "scroll") return parent;
-    parent = parent.parentElement;
-  }
-  return undefined;
-}
-
 /** How far below the top of the scrolling area a section counts as the one being read. */
 const ACTIVE_OFFSET_PX = 120;
 
 /**
  * The section being read (scrollspy): the last visible section whose top has
- * scrolled above {@link ACTIVE_OFFSET_PX}. The page scrolls inside the app's
- * `<main>`, so the listener is on the document in the capture phase.
+ * scrolled above {@link ACTIVE_OFFSET_PX} (plus the pinned top bar on a phone).
+ * What scrolls the page (the document below `md`, the shell's `<main>` from
+ * `md` up) is resolved by the shared shell-scroll helper.
  */
 export function useActiveSection(
   sections: ReadonlyArray<{ id: string; anchor: string }>,
@@ -238,23 +236,25 @@ export function useActiveSection(
         return element ? [{ id, element }] : [];
       });
       const tops = elements.map(({ id, element }) => ({ id, top: element.getBoundingClientRect().top }));
-      const scroller = elements[0] ? scrollParentOf(elements[0].element) : undefined;
-      const atBottom = scroller
-        ? scroller.scrollTop > 0 &&
-          scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 2
-        : false;
-      const base = scroller ? scroller.getBoundingClientRect().top : 0;
-      setActive(activeSectionAt({ tops, offset: base + ACTIVE_OFFSET_PX, atBottom }));
+      const metrics = getShellScrollMetrics();
+      const base = metrics.viewportTop + getShellStickyTopInset();
+      setActive(
+        activeSectionAt({
+          tops,
+          offset: base + ACTIVE_OFFSET_PX,
+          atBottom: isShellAtBottom({ metrics }),
+        }),
+      );
     };
     const onScroll = () => {
       if (frame === 0) frame = requestAnimationFrame(measure);
     };
     measure();
-    document.addEventListener("scroll", onScroll, { capture: true, passive: true });
+    const unsubscribe = subscribeShellScroll({ onScroll });
     globalThis.addEventListener("resize", onScroll);
     return () => {
       if (frame !== 0) cancelAnimationFrame(frame);
-      document.removeEventListener("scroll", onScroll, { capture: true });
+      unsubscribe();
       globalThis.removeEventListener("resize", onScroll);
     };
   }, [key]);

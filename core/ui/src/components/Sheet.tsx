@@ -16,7 +16,9 @@ const SheetPortal = DialogPrimitive.Portal;
 const SheetOverlay = ModalScrim;
 
 const sheetContentVariants = cva(
-  "fixed z-50 flex flex-col bg-card shadow-float border-l border-border",
+  // A sheet is its own scrollport: sticky children pin to ITS top, so it
+  // resets the shell top-bar offset (see shell-scroll).
+  "fixed z-50 flex flex-col bg-card shadow-float border-l border-border [--shell-top-offset:0px]",
   {
     variants: {
       size: {

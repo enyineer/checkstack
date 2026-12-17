@@ -26,7 +26,7 @@ describe("readAuthorizedRun", () => {
     });
   });
 
-  it("an unauthorized caller gets undefined and the read never runs", async () => {
+  it("an unauthorized caller gets null and the read never runs", async () => {
     const read = mock(async () => ({ captured: true }));
     const value = await readAuthorizedRun({
       runId: "run-1",
@@ -34,7 +34,7 @@ describe("readAuthorizedRun", () => {
       canRead: async () => false,
       read,
     });
-    expect(value).toBeUndefined();
+    expect(value).toBeNull();
     expect(read).not.toHaveBeenCalled();
   });
 
@@ -46,7 +46,7 @@ describe("readAuthorizedRun", () => {
       canRead,
       read: async () => ({ captured: true }),
     });
-    expect(value).toBeUndefined();
+    expect(value).toBeNull();
     expect(canRead).not.toHaveBeenCalled();
   });
 });

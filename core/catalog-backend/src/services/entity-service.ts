@@ -166,7 +166,13 @@ export class EntityService {
     return result[0];
   }
 
-  async updateSystem(id: string, data: Partial<NewSystem>) {
+  /** `description: null` clears the stored description; `undefined` leaves it. */
+  async updateSystem(
+    id: string,
+    data: Partial<Omit<NewSystem, "description">> & {
+      description?: string | null;
+    },
+  ) {
     const result = await this.database
       .update(schema.systems)
       .set({ ...data, updatedAt: new Date() })
@@ -670,7 +676,13 @@ export class EntityService {
     return result[0];
   }
 
-  async updateEnvironment(id: string, data: Partial<NewEnvironment>) {
+  /** `description: null` clears the stored description; `undefined` leaves it. */
+  async updateEnvironment(
+    id: string,
+    data: Partial<Omit<NewEnvironment, "description">> & {
+      description?: string | null;
+    },
+  ) {
     const result = await this.database
       .update(schema.environments)
       .set({ ...data, updatedAt: new Date() })

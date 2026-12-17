@@ -39,6 +39,10 @@ import { buildPublicHostApiPaths } from "./public-api-paths";
 import { CATALOG_SYSTEM_TYPE } from "./system-gate";
 import { tourChapterExtensionPoint } from "@checkstack/tips-backend";
 import { aiGuidanceExtensionPoint, aiToolExtensionPoint } from "@checkstack/ai-backend";
+import {
+  statusPageSystemDeletionExtensionPoint,
+  type StatusPageSystemDeletedListener,
+} from "./system-deletion";
 import { createStatusPageProposeTool } from "./ai/propose-tool";
 import { buildStatusPageGuidance } from "./ai/guidance";
 import { statusPageTourContribution } from "@checkstack/status-page-common";
@@ -69,6 +73,17 @@ export default createBackendPlugin({
     registerContentWidgets(registry);
     env.registerExtensionPoint(statusWidgetTypeExtensionPoint, ({ plugin }) => ({
       register: (definition) => registry.register(definition, plugin),
+    }));
+
+    // Deleted catalog systems are contributed by the plugin that owns systems
+    // (buffered; connected to the subscriber service in init).
+    const systemDeletionSubscribers: Array<
+      (listener: StatusPageSystemDeletedListener) => void
+    > = [];
+    env.registerExtensionPoint(statusPageSystemDeletionExtensionPoint, () => ({
+      provideSystemDeletions: (subscribe) => {
+        systemDeletionSubscribers.push(subscribe);
+      },
     }));
 
     // Wired in afterPluginsReady (pod-local setup handle, not state).
@@ -148,6 +163,18 @@ export default createBackendPlugin({
           registry,
           rpcClient,
         });
+        // A deleted system leaves every subscriber filter (contributed through
+        // `provideSystemDeletions`; see `removeSystemReferences` for why a
+        // subscriber that only watched it is removed, not widened).
+        for (const subscribe of systemDeletionSubscribers) {
+          subscribe(async ({ systemId }) => {
+            const { narrowed, removed } =
+              await subscriberService.removeSystemReferences({ systemId });
+            logger.debug(
+              `[status-page] deleted system ${systemId}: narrowed ${narrowed} and removed ${removed} subscriber filter(s)`,
+            );
+          });
+        }
         const router = createStatusPageRouter({
           service,
           subscriberService,
@@ -309,3 +336,8 @@ export {
   type BoundResource,
 } from "./widget-registry";
 export { statusPageHooks } from "./hooks";
+export {
+  statusPageSystemDeletionExtensionPoint,
+  type StatusPageSystemDeletionExtensionPoint,
+  type StatusPageSystemDeletedListener,
+} from "./system-deletion";
