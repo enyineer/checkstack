@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import { describe, expect, test } from "bun:test";
 import {
   mkdirSync,
@@ -269,7 +270,16 @@ describe("generate-docs-index --check drift guard", () => {
   // the assertions themselves are unchanged.
   const SUBPROCESS_TIMEOUT_MS = 60_000;
 
-  test(
+  // The committed index includes the Backstage plugin pages, which
+  // `bun run docs:sync-backstage` downloads at the pinned sha into a gitignored
+  // folder. Unit tests do not touch the network, so on a fresh checkout this
+  // comparison is skipped; CI's "Bundled docs index is up to date" step runs
+  // `generate:docs-index:check`, which syncs first and covers it.
+  const backstageDocsSynced = existsSync(
+    path.join(ROOT, "docs", "src", "content", "docs", "developer-guide", "integrations", "backstage-plugin", "index.md"),
+  );
+
+  test.skipIf(!backstageDocsSynced)(
     "--check passes on a clean tree (committed index matches a fresh run)",
     () => {
       expect(runCheck().status).toBe(0);
@@ -277,7 +287,7 @@ describe("generate-docs-index --check drift guard", () => {
     SUBPROCESS_TIMEOUT_MS,
   );
 
-  test(
+  test.skipIf(!backstageDocsSynced)(
     "--check exits nonzero when the committed index is mutated",
     () => {
       const target = path.join(
