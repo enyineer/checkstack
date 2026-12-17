@@ -18,6 +18,9 @@
  *    across the swap.
  * 4. No provider that opens a connection (the signals WebSocket) renders
  *    below the boundary: the remount would open it twice.
+ * 5. The admin shell mounts its chrome only through `AccessApiReady`: the swap
+ *    lands while plugins are still registering, so chrome mounted earlier
+ *    (the command palette, the sidebar) lost its state at a random moment.
  */
 import { describe, expect, it } from "bun:test";
 import { readdirSync, readFileSync, statSync } from "node:fs";
@@ -181,5 +184,16 @@ describe("placeholder APIs", () => {
       }),
     );
     expect(offenders).toEqual([]);
+  });
+
+  // Regression (vite 8.4 flake): the swap landed right after page load and
+  // remounted the already-visible navbar, closing a just-opened palette.
+  it("mounts the admin shell's router only behind AccessApiReady", () => {
+    const app = sources.find(({ rel }) => rel === "core/frontend/src/App.tsx");
+    const body = app?.text ?? "";
+    const gate = body.indexOf("<AccessApiReady");
+    const router = body.indexOf("<BrowserRouter>");
+    expect(gate).toBeGreaterThan(-1);
+    expect(router).toBeGreaterThan(gate);
   });
 });

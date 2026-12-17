@@ -10,3 +10,19 @@
 .editor code {
   font-family: var(--font-mono) !important;
 }
+
+/* Content-area loader (PageSkeleton): the same slow, subtle pulse as the boot
+   shell's placeholder bars (src/boot/boot-shell.ts), so the loader reads as one
+   family before and after the app shell mounts. */
+@keyframes page-skeleton-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.55;
+  }
+}
+.page-skeleton .animate-pulse {
+  animation: page-skeleton-pulse 3s ease-in-out infinite;
+}

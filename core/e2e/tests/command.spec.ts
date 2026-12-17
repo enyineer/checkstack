@@ -83,6 +83,27 @@ test.describe("command palette", () => {
     await expect(page.getByRole("dialog")).toHaveCount(0);
   });
 
+  // Regression: the auth plugin registers while the rest are still loading and
+  // used to remount the whole shell, closing a palette opened right after the
+  // page loaded. Open it at the first possible moment and require it to survive
+  // the remaining plugin registration.
+  test("an immediately opened palette survives plugin registration", async ({
+    page,
+  }) => {
+    await page.goto("/", { timeout: NAV_TIMEOUT, waitUntil: "commit" });
+    const trigger = page.getByRole("button", { name: "Open search" });
+    await expect(trigger).toBeVisible({ timeout: NAV_TIMEOUT });
+    await trigger.click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toBeVisible();
+
+    await page.waitForLoadState("networkidle");
+    await expect(dialog).toBeVisible();
+    await expect(
+      dialog.getByPlaceholder("Search commands and systems..."),
+    ).toBeVisible();
+  });
+
   test("typing a query filters to a known command", async ({ page }) => {
     await page.goto("/", { timeout: NAV_TIMEOUT });
     await expect(

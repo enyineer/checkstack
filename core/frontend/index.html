@@ -27,53 +27,45 @@
     })();
   </script>
   <!--
-    Boot splash styles. Inlined (not in the app CSS bundle) so the spinner is
-    visible during the blank window while main.tsx loads plugins + initialises
-    Module Federation, before React mounts. Colours mirror the Porcelain tokens in
-    core/ui/src/tokens/porcelain.ts (boot-splash.test.ts keeps them in sync). Removed by main.tsx once the app renders.
+    Boot shell. The stylesheet and the static root below are generated from
+    src/boot/boot-shell.ts (the same module renders React's ShellSkeleton), so
+    the splash and the skeleton are one loader: the real shell's frame (sidebar,
+    brand row, top bar, page) with the Checkstack check drawing itself. Colours
+    come from porcelainTokens at build time.
   -->
-  <style>
-    #boot-splash {
-      position: fixed;
-      inset: 0;
-      z-index: 9999;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      background: #F3F3EF; /* porcelain light ground */
-    }
-
-    html.dark #boot-splash {
-      background: #121416; /* porcelain dark ground */
-    }
-
-    /* A square ring in ink (Porcelain: no round pills, no brand colour). */
-    #boot-splash .boot-splash__spinner {
-      width: 1.75rem;
-      height: 1.75rem;
-      border: 3px solid #DCDCD4; /* porcelain light border */
-      border-top-color: #17191C; /* porcelain light ink */
-      animation: boot-splash-spin 0.9s linear infinite;
-    }
-
-    html.dark #boot-splash .boot-splash__spinner {
-      border-color: #2E3338; /* porcelain dark border */
-      border-top-color: #E8E9E6; /* porcelain dark ink */
-    }
-
-    /* Respect reduced-motion: show a static ring instead of spinning. */
-    @media (prefers-reduced-motion: reduce) {
-      #boot-splash .boot-splash__spinner {
-        animation: none;
+  <!-- boot-shell:style -->
+  <!--
+    Sidebar mode for the boot shell, resolved before first paint exactly like
+    the app (App.tsx initialSidebarMode: stored choice, else the rail below
+    1280px). boot-shell.test.ts keeps the key and threshold in sync.
+  -->
+  <script>
+    (function () {
+      var mode = "docked";
+      try {
+        var stored = localStorage.getItem("checkstack.sidebar.mode.v1");
+        mode =
+          stored === "docked" || stored === "rail"
+            ? stored
+            : window.innerWidth < 1280
+              ? "rail"
+              : "docked";
+      } catch (e) {
+        mode = window.innerWidth < 1280 ? "rail" : "docked";
       }
-    }
-
-    @keyframes boot-splash-spin {
-      to {
-        transform: rotate(360deg);
+      document.documentElement.setAttribute("data-boot-sidebar", mode);
+      // The in-app "Reduce motion" choice (PerformanceProvider's cached
+      // checkstack-low-power key) stops the boot animations before first paint,
+      // like the OS setting does through the media query.
+      try {
+        if (localStorage.getItem("checkstack-low-power") === "true") {
+          document.documentElement.setAttribute("data-boot-motion", "off");
+        }
+      } catch (e) {
+        /* localStorage unavailable: OS setting only */
       }
-    }
-  </style>
+    })();
+  </script>
 </head>
 
 <body>
@@ -81,11 +73,33 @@
   <!--
     Sibling overlay (not a child of #root) so React mounts into an empty
     container. It covers the viewport until main.tsx removes it after the first
-    render, so the app is already painted underneath when the splash goes away.
+    render, so the identical ShellSkeleton (or the app) is already painted
+    underneath when the splash goes away.
   -->
-  <div id="boot-splash" role="status" aria-label="Loading Checkstack">
-    <div class="boot-splash__spinner"></div>
-  </div>
+  <!--
+    Public surfaces (status pages) have no admin chrome. In the built app the
+    backend inlines window.__CHECKSTACK_BOOTSTRAP__ in <head>, so it is readable
+    here, before the boot shell first paints: mark the page bare so a public
+    visitor never sees the admin sidebar and top bar. Mirrors isPublicPath()
+    in src/public-path.ts (boot-shell.test.tsx keeps them in step). In dev
+    there is no blob; main.tsx marks the splash bare once config is fetched.
+  -->
+  <script>
+    (function () {
+      try {
+        var config = (window.__CHECKSTACK_BOOTSTRAP__ || {}).config || {};
+        var path = window.location.pathname;
+        var prefixes = config.publicPathPrefixes || [];
+        var isPublic = Boolean(config.publicHost) || prefixes.some(function (prefix) {
+          return path === prefix || path.indexOf(prefix + "/") === 0;
+        });
+        if (isPublic) document.documentElement.setAttribute("data-boot-bare", "");
+      } catch (e) {
+        /* no bootstrap: main.tsx decides */
+      }
+    })();
+  </script>
+  <!-- boot-shell:markup -->
   <script type="module" src="/src/main.tsx"></script>
 </body>
 

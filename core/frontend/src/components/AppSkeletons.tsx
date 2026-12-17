@@ -1,4 +1,11 @@
-import { Skeleton } from "@checkstack/ui";
+import React, { useState } from "react";
+import { Skeleton, usePerformance } from "@checkstack/ui";
+import {
+  BOOT_SHELL_ROOT_ATTRS,
+  BOOT_SPLASH_ID,
+  bootShellInnerHtml,
+  bootShellPhase,
+} from "../boot/boot-shell";
 
 /**
  * Content-area placeholder shown while a route page chunk loads (and during
@@ -9,7 +16,7 @@ import { Skeleton } from "@checkstack/ui";
 export function PageSkeleton() {
   return (
     <div
-      className="flex flex-col gap-6 p-1"
+      className="page-skeleton flex flex-col gap-6 p-1"
       role="status"
       aria-busy="true"
       aria-label="Loading"
@@ -29,44 +36,60 @@ export function PageSkeleton() {
 }
 
 /**
- * Full-screen shell placeholder for the brief window before the providers
- * mount. With the inlined bootstrap this is rarely reached on the admin origin
- * (config is read synchronously); it covers the dev server / a seeded
- * cross-origin baseUrl, where the runtime config is still fetched. Approximates
- * the sidebar + top bar + content so first paint looks like the app rather than
- * a bare spinner.
+ * Anchor (document-timeline ms) of the static splash's animations, resolved
+ * once: React phases then continue the splash's clock, and any later remount
+ * (Suspense fallback -> config loading -> access gate) stays on the same phase.
+ */
+let bootAnchor: number | undefined;
+
+function resolveBootAnchor({ now }: { now: number }): number {
+  if (bootAnchor !== undefined) return bootAnchor;
+  const splash = globalThis.document?.getElementById(BOOT_SPLASH_ID);
+  const running =
+    typeof splash?.getAnimations === "function"
+      ? splash
+          .getAnimations({ subtree: true })
+          .find((animation) => typeof animation.currentTime === "number")
+      : undefined;
+  bootAnchor =
+    running && typeof running.currentTime === "number"
+      ? now - running.currentTime
+      : 0;
+  return bootAnchor;
+}
+
+/** Test seam: forget the resolved anchor. */
+export function resetBootAnchor(): void {
+  bootAnchor = undefined;
+}
+
+/**
+ * Full-screen shell placeholder for the window before the app shell can
+ * mount (providers, runtime config, the auth plugin). It is phase 2 of the
+ * boot loader: the SAME markup and stylesheet as the static `#boot-splash` in
+ * index.html (both from `src/boot/boot-shell.ts`), so the handoff is invisible.
+ * Its animations start part-way through their cycle so they continue where the
+ * CSS-only splash was; low-power / reduced motion renders it static.
  */
 export function ShellSkeleton() {
+  const { isLowPower } = usePerformance();
+  const [phase] = useState(() =>
+    bootShellPhase({
+      now: globalThis.performance.now(),
+      anchor: resolveBootAnchor({ now: globalThis.performance.now() }),
+    }),
+  );
   return (
     <div
-      className="flex h-screen overflow-hidden bg-background"
-      role="status"
-      aria-busy="true"
-      aria-label="Loading Checkstack"
-    >
-      <div className="hidden w-56 shrink-0 flex-col gap-2 border-r border-border bg-surface p-3 md:flex">
-        <div className="mb-3 flex items-center gap-2">
-          <Skeleton className="h-6 w-6 rounded-md" />
-          <Skeleton className="h-5 w-24" />
-        </div>
-        {Array.from({ length: 6 }).map((_, i) => (
-          <Skeleton key={i} className="h-8 w-full" />
-        ))}
-      </div>
-      <div className="flex min-w-0 flex-1 flex-col">
-        <div className="flex h-14 items-center gap-3 border-b border-border bg-surface px-4">
-          <Skeleton className="h-8 w-full max-w-md rounded-md" />
-          <div className="ml-auto flex gap-2">
-            <Skeleton className="h-8 w-8 rounded-md" />
-            <Skeleton className="h-8 w-8 rounded-md" />
-          </div>
-        </div>
-        <main className="flex-1 overflow-y-auto p-4 md:p-8">
-          <div className="mx-auto w-full max-w-7xl">
-            <PageSkeleton />
-          </div>
-        </main>
-      </div>
-    </div>
+      {...BOOT_SHELL_ROOT_ATTRS}
+      data-motion={isLowPower ? "off" : undefined}
+      style={
+        {
+          "--boot-delay-draw": phase.draw,
+          "--boot-delay-pulse": phase.pulse,
+        } as React.CSSProperties
+      }
+      dangerouslySetInnerHTML={{ __html: bootShellInnerHtml() }}
+    />
   );
 }

@@ -4,11 +4,15 @@ import path from "node:path";
 import { visualizer } from "rollup-plugin-visualizer";
 import { emitPublicHtml } from "./src/build/emit-public-html";
 import { fontPreloadPlugin } from "./src/build/font-preload";
+import { bootShellHtmlPlugin } from "./src/build/boot-shell-html";
 // Relative (not the bare `@checkstack/ui/...` specifier): Vite's config loader
 // externalizes bare node_modules imports, which would leave this `.ts` file
 // un-transpiled at config-load time (ERR_UNKNOWN_FILE_EXTENSION). A relative
 // path is bundled into the config instead.
 import { monacoViteConfig } from "../ui/src/vite-monaco";
+// Relative for the same reason: the boot shell's palette comes from the one
+// Porcelain token source.
+import { porcelainTokens } from "../ui/src/tokens/porcelain";
 // Relative for the same reason: the host and every remote derive their shared
 // dependency set from this one module.
 import { defineFederationHost } from "../frontend-api/src/federation";
@@ -67,6 +71,8 @@ export default defineConfig(({ command }) => {
     envDir: monorepoRoot,
     plugins: [
       react(),
+      // Static boot splash + ShellSkeleton share one markup/stylesheet source.
+      bootShellHtmlPlugin({ tokens: porcelainTokens }),
       // Preload the two first-paint font faces (Atkinson Next 400 / 700).
       fontPreloadPlugin(),
       emitPublicHtml({ fallbackDir: path.resolve(__dirname, "dist") }),

@@ -101,6 +101,7 @@ import { uniqueRedirectRules } from "./components/legacy-redirect.logic";
 import { WorstStatusFavicon } from "./shell/WorstStatusFavicon";
 import { InstanceNamespaceBanner } from "./components/InstanceNamespaceBanner";
 import { PageSkeleton, ShellSkeleton } from "./components/AppSkeletons";
+import { AccessApiReady } from "./shell/AccessApiReady";
 import { HomeRoute } from "./shell/HomeRoute";
 import { usePluginLifecycle } from "./hooks/usePluginLifecycle";
 import { loadLocalPlugins, loadRemotePlugins } from "./plugin-loader";
@@ -539,9 +540,11 @@ function AppContent() {
   // Enable dynamic plugin loading/unloading via signals
   usePluginLifecycle();
 
-  // Load plugins AFTER first paint. The shell chrome above renders immediately
-  // (the auth API has a safe default in the core registry), and plugins register
-  // reactively, so nav entries and routes stream in. `pluginsInitializing` keeps
+  // Load plugins AFTER first paint. The shell chrome mounts as soon as the auth
+  // plugin has replaced the placeholder AccessApi (see `AccessApiReady`: the
+  // swap remounts everything below the boundary, so no chrome may exist yet),
+  // and the remaining plugins register reactively, so nav entries and routes
+  // stream in. `pluginsInitializing` keeps
   // an unmatched path on a skeleton instead of flashing "Not found" until the
   // registry has filled.
   const [pluginsInitializing, setPluginsInitializing] = useState(true);
@@ -571,6 +574,10 @@ function AppContent() {
   });
 
   return (
+    <AccessApiReady
+      pluginsInitializing={pluginsInitializing}
+      fallback={<ShellSkeleton />}
+    >
     <BrowserRouter>
       <Routes>
         {/* Standalone routes: no chrome (public surfaces, e.g. status pages). */}
@@ -650,6 +657,7 @@ function AppContent() {
         </Route>
       </Routes>
     </BrowserRouter>
+    </AccessApiReady>
   );
 }
 
