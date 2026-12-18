@@ -1428,9 +1428,13 @@ export class PluginManager {
           });
           this.registeredCapabilities.push(...capabilities);
         },
+        // The PLATFORM publishes the plugin's resources (owner passed per
+        // entry), so it reads its own host service as core: a runtime-installed
+        // plugin is denied host services, and resolving as that plugin made
+        // every runtime install fail to load.
         getResolverRegistry: () =>
           this.registry.get(hostServices.resourceResolverRegistry, {
-            pluginId: metaPluginId,
+            pluginId: "core",
           }),
       });
 

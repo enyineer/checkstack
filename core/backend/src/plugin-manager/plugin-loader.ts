@@ -290,8 +290,12 @@ export async function registerPlugin({
       assertCapabilitiesOwnedBy({ pluginId, capabilities });
       deps.registeredCapabilities.push(...capabilities);
     },
+    // Read as core: the platform publishes on the plugin's behalf (see the
+    // runtime install path in plugin-manager.ts).
     getResolverRegistry: () =>
-      deps.registry.get(hostServices.resourceResolverRegistry, { pluginId }),
+      deps.registry.get(hostServices.resourceResolverRegistry, {
+        pluginId: "core",
+      }),
   });
 
   // Jobs, workers and user-deleted cleanups registered through `env`; handed to
