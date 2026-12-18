@@ -4,6 +4,7 @@ import { extractErrorMessage, resolveText } from "@checkstack/common";
 import { storageContract } from "@checkstack/storage-common";
 import { AdapterConfigError, type AdapterConfigStore } from "./adapter-config";
 import type { AdapterRegistry } from "./adapter-registry";
+import { storedAfterCleanup } from "./class-release";
 import { runGc, type GcDeps } from "./gc";
 import { startMove, type MoveDeps } from "./move";
 import type { MoveStore } from "./move-store";
@@ -114,16 +115,12 @@ export function createStorageRouter(deps: StorageRouterDeps) {
               "Small files always need an adapter; choose another one instead.",
           });
         }
-        const ids = new Set(
-          namespaces
-            .list()
-            .filter((ns) => ns.sizeClass === sizeClass)
-            .map((ns) => ns.id),
-        );
-        const usage = await index.usage();
-        const stored = usage
-          .filter((row) => ids.has(row.namespace))
-          .reduce((sum, row) => sum + row.objects, 0);
+        const stored = await storedAfterCleanup({
+          namespaces,
+          index,
+          gcDeps: deps.gcDeps,
+          sizeClass,
+        });
         if (stored > 0) {
           throw badRequest({
             message:

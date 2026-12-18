@@ -38,7 +38,23 @@ try {
     db: opened.db,
     target: input.target,
   });
-  // Started once the service is built: the numbers are the READ, not start-up.
+  // Warm up, THEN measure. The first read through a freshly built storage service
+  // makes the runtime initialise ~69 MB of heap and external memory once (code,
+  // client state; measured: constant whatever the object size, no resident-memory
+  // growth, and it lands before the first byte is read). Whether that happens
+  // before or after the baseline is a race, so an unlucky run counted it as
+  // "growth" and failed the bound. Reading one byte first moves it before the
+  // baseline; what is left is what the READ itself holds, which is what a
+  // buffering implementation would blow up.
+  const first = input.objects[0];
+  if (first) {
+    const probe = await storage.get({
+      namespace: input.target.namespace,
+      sha256: first.sha256,
+      range: { start: 0, endInclusive: 0 },
+    });
+    await probe?.stream.cancel();
+  }
   const watch = watchLiveMemory();
   const results: Array<{
     sha256: string;

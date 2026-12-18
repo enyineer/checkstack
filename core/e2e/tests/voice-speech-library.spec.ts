@@ -2,7 +2,7 @@ import { test, expect } from "@checkstack/test-utils-frontend/playwright";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import type { Locator, Page } from "@playwright/test";
+import type { Browser, Locator, Page } from "@playwright/test";
 import {
   FIXTURE_AIRGAP_BASE64,
   FIXTURE_AIRGAP_ID,
@@ -31,11 +31,21 @@ test.describe.configure({ mode: "serial" });
 const NAV = 30_000;
 let fixture: SpeechFixtureServer;
 
-test.beforeAll(async ({ browser, baseURL }) => {
-  fixture = await startSpeechFixtureServer();
-  // A serial file is retried from its first test. When an earlier attempt
-  // failed with an engine still installed, the "no voice installed yet" tests
-  // would fail on every retry for that reason alone: start from a clean library.
+/**
+ * Leave the shared instance as this spec found it: every fixture engine
+ * uninstalled and the platform's large-file class turned off again (the
+ * air-gapped install configures it). Other specs assume large-file storage is
+ * unset - storage.spec asserts it - so a leak here is a cross-spec failure that
+ * depends on file order. The platform removes the uploaded files itself when
+ * the class is turned off, because nothing references them after the uninstall.
+ */
+async function restoreInstance({
+  browser,
+  baseURL,
+}: {
+  browser: Browser;
+  baseURL: string | undefined;
+}): Promise<void> {
   const admin = await browser.newContext({
     storageState: ADMIN_STORAGE_STATE,
     ...(baseURL === undefined ? {} : { baseURL }),
@@ -48,21 +58,48 @@ test.beforeAll(async ({ browser, baseURL }) => {
     const { json } = (await listed.json()) as {
       json: { entries: Array<{ meta: { id: string }; installed: boolean }> };
     };
-    for (const entryId of [FIXTURE_PERMISSIVE_ID, FIXTURE_GPL_ID]) {
+    for (const entryId of [
+      FIXTURE_PERMISSIVE_ID,
+      FIXTURE_GPL_ID,
+      FIXTURE_AIRGAP_ID,
+    ]) {
       if (!json.entries.some((e) => e.meta.id === entryId && e.installed))
         continue;
       const removed = await admin.request.post(
         "/api/voice/uninstallSpeechEntry",
         { data: { json: { entryId } } },
       );
-      expect(removed.ok(), `uninstall ${entryId}: ${await removed.text()}`).toBeTruthy();
+      expect(
+        removed.ok(),
+        `uninstall ${entryId}: ${await removed.text()}`,
+      ).toBeTruthy();
     }
+    const off = await admin.request.post("/api/storage/selectAdapter", {
+      data: { json: { sizeClass: "large", adapterId: null } },
+    });
+    expect(
+      off.ok(),
+      `turn large-file storage off: ${await off.text()}`,
+    ).toBeTruthy();
   } finally {
     await admin.close();
   }
+}
+
+test.beforeAll(async ({ browser, baseURL }) => {
+  fixture = await startSpeechFixtureServer();
+  // A serial file is retried from its first test. When an earlier attempt
+  // failed with an engine still installed (or large-file storage still on), the
+  // "no voice installed yet" and "no large-file storage" tests would fail on
+  // every retry for that reason alone: start from a clean instance.
+  await restoreInstance({ browser, baseURL });
 });
-test.afterAll(async () => {
-  await fixture.stop();
+test.afterAll(async ({ browser, baseURL }) => {
+  try {
+    await restoreInstance({ browser, baseURL });
+  } finally {
+    await fixture.stop();
+  }
 });
 
 async function shoot({
@@ -683,8 +720,8 @@ test.describe("install without internet access (upload the pinned files)", () =>
       timeout: NAV,
     });
 
-    // Uninstall again. (Large-file storage stays configured: it now holds the uploaded file, and the platform
-    // refuses to turn it off while it holds files. This test is last in the file for that reason.)
+    // Uninstall again. Large-file storage stays configured for the next test; afterAll turns it off (the
+    // uploaded file is unreferenced by then, so the platform cleans it up as part of turning the class off).
     await card.getByRole("button", { name: "Uninstall" }).click();
     await page.getByRole("button", { name: "Remove", exact: true }).click();
     await expect(

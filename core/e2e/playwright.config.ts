@@ -68,6 +68,14 @@ process.env.CHECKSTACK_SPEECH_FIXTURE_PORT = String(SPEECH_FIXTURE_PORT);
  */
 const GLOBAL_STATE_SPECS = /storage\.spec\.ts$/;
 
+/**
+ * Runs after every other admin spec and fails when one of them left a
+ * platform-wide singleton configured. Each spec that sets one must restore it
+ * (storage.spec and voice-speech-library.spec do), so no spec's result depends
+ * on file order; this is the check that keeps the next such spec honest.
+ */
+const GLOBAL_STATE_GUARD = /global-state-restored\.spec\.ts$/;
+
 export default createPlaywrightConfig({
   baseURL: `http://localhost:${E2E_PORT}`,
   testDir: "./tests",
@@ -131,6 +139,7 @@ export default createPlaywrightConfig({
           /permissions\.spec\.ts$/,
           /\.empty\.spec\.ts$/,
           GLOBAL_STATE_SPECS,
+          GLOBAL_STATE_GUARD,
         ],
         use: {
           ...devices["Desktop Chrome"],
@@ -149,6 +158,15 @@ export default createPlaywrightConfig({
           storageState: ADMIN_STORAGE_STATE,
         },
         dependencies: ["chromium"],
+      },
+      {
+        name: "global-state-guard",
+        testMatch: GLOBAL_STATE_GUARD,
+        use: {
+          ...devices["Desktop Chrome"],
+          storageState: ADMIN_STORAGE_STATE,
+        },
+        dependencies: ["chromium", "global-state"],
       },
       {
         // Non-admin actor: the permissions spec with the member's session.

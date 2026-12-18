@@ -1,7 +1,9 @@
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import type { Browser } from "@playwright/test";
 import { test, expect } from "@checkstack/test-utils-frontend/playwright";
+import { ADMIN_STORAGE_STATE } from "./support/auth";
 
 /**
  * Authenticated E2E for Settings > Platform > Storage (run as admin).
@@ -15,13 +17,47 @@ import { test, expect } from "@checkstack/test-utils-frontend/playwright";
  *
  * Data isolation (boot-once model): the folder is a unique temp dir per run and
  * the spec never asserts global usage numbers other specs could change. The
- * selection of the LARGE class is the one shared value it writes; no other spec
- * stores large files.
+ * selection of the LARGE class is the one shared value it writes, so the spec
+ * owns it both ways: it turns the class off before the first test (the default
+ * state it asserts must not depend on which spec ran earlier) and again after
+ * the last (so it leaves nothing behind either). The voice speech library spec
+ * does the same around its air-gapped install.
  */
 test.describe.configure({ mode: "serial" });
 
 const NAV_TIMEOUT = 30_000;
 const FOLDER = mkdtempSync(path.join(tmpdir(), "checkstack-e2e-storage-"));
+
+async function turnLargeStorageOff({
+  browser,
+  baseURL,
+}: {
+  browser: Browser;
+  baseURL: string | undefined;
+}): Promise<void> {
+  const admin = await browser.newContext({
+    storageState: ADMIN_STORAGE_STATE,
+    ...(baseURL === undefined ? {} : { baseURL }),
+  });
+  try {
+    const off = await admin.request.post("/api/storage/selectAdapter", {
+      data: { json: { sizeClass: "large", adapterId: null } },
+    });
+    expect(
+      off.ok(),
+      `turn large-file storage off: ${await off.text()}`,
+    ).toBeTruthy();
+  } finally {
+    await admin.close();
+  }
+}
+
+test.beforeAll(async ({ browser, baseURL }) => {
+  await turnLargeStorageOff({ browser, baseURL });
+});
+test.afterAll(async ({ browser, baseURL }) => {
+  await turnLargeStorageOff({ browser, baseURL });
+});
 
 test.describe("Storage settings", () => {
   test("shows small files in Postgres and no large-file storage by default", async ({

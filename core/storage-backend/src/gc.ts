@@ -149,9 +149,15 @@ function empty({
 export async function runNamespaceGc({
   deps,
   namespace,
+  graceMs,
 }: {
   deps: GcDeps;
   namespace: string;
+  /**
+   * Overrides the namespace's grace period. Only an administrator's explicit
+   * "turn this storage off" uses it (0 = nothing is protected by age).
+   */
+  graceMs?: number;
 }): Promise<GcSummary> {
   const definition = deps.namespaces.get(namespace);
   if (!definition) {
@@ -193,7 +199,7 @@ export async function runNamespaceGc({
 
     const before =
       (deps.now?.() ?? Date.now()) -
-      (definition.gcGraceMs ?? DEFAULT_STORAGE_GC_GRACE_MS);
+      (graceMs ?? definition.gcGraceMs ?? DEFAULT_STORAGE_GC_GRACE_MS);
     let candidates = 0;
     let deleted = 0;
     let keptWithinGrace = 0;
@@ -208,7 +214,7 @@ export async function runNamespaceGc({
       if (page.length === 0) break;
       for (const object of page) {
         if (referenced.has(object.sha256)) continue;
-        if (object.createdAt.getTime() >= before) {
+        if (object.createdAt.getTime() > before) {
           keptWithinGrace += 1;
           continue;
         }
@@ -249,16 +255,24 @@ export async function runNamespaceGc({
 export async function runGc({
   deps,
   namespace,
+  graceMs,
 }: {
   deps: GcDeps;
   namespace?: string;
+  graceMs?: number;
 }): Promise<GcSummary[]> {
   const ids = namespace
     ? [namespace]
     : deps.namespaces.list().map((ns) => ns.id);
   const results: GcSummary[] = [];
   for (const id of ids) {
-    results.push(await runNamespaceGc({ deps, namespace: id }));
+    results.push(
+      await runNamespaceGc({
+        deps,
+        namespace: id,
+        ...(graceMs === undefined ? {} : { graceMs }),
+      }),
+    );
   }
   return results;
 }

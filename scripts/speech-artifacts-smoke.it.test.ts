@@ -73,6 +73,15 @@ const MIRROR_AUTH = `Basic ${Buffer.from(`${MIRROR_USER}:${MIRROR_PASSWORD}`).to
  */
 const MAX_LIVE_GROWTH_BYTES = 32 * 1024 * 1024;
 /**
+ * Resident-memory growth allowed while the SECOND process reads a 78 MB object.
+ * The live-bytes number above cannot see a response body held in native memory
+ * (measured: an S3 `get` that buffers the whole object grows live bytes by only
+ * 0.25 MB but resident memory by 73-80 MB), so the read is bounded on both. A
+ * streaming read stays at 3-17 MB resident (300 runs on macOS, 75 on Linux
+ * arm64/x64); buffering the object is 73+ MB.
+ */
+const MAX_READ_RSS_GROWTH_BYTES = 40 * 1024 * 1024;
+/**
  * The S3 adapter uploads in 16 MiB parts and the runtime keeps a few of them
  * alive while their requests settle (measured: 65-100 MB live), so a 78 MB
  * upload cannot be told from buffering by this number alone. The synthetic
@@ -606,6 +615,9 @@ describe.skipIf(!enabled)(
           expect(result?.adapterId).toBe(target.adapterId);
         }
         expect(output.peakLiveGrowthBytes).toBeLessThan(MAX_LIVE_GROWTH_BYTES);
+        expect(output.peakRssGrowthBytes).toBeLessThan(
+          MAX_READ_RSS_GROWTH_BYTES,
+        );
         outputs[label] = {
           pid: output.pid,
           ...describeMemory(output),

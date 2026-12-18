@@ -80,7 +80,7 @@ export const storageContract = {
     ai: {
       effect: "mutate",
       description:
-        "Choose the adapter that stores NEW files of a size class (small or large). Existing files stay readable where they are; use {{tool:storage.startMove}} to move them. A large class can be left without an adapter by passing null while nothing is stored in it. The adapter must be saved and tested first in Settings > Storage.",
+        "Choose the adapter that stores NEW files of a size class (small or large). Existing files stay readable where they are; use {{tool:storage.startMove}} to move them. A large class can be left without an adapter by passing null once no file that a feature still uses is stored in it (files nothing references are cleaned up first). The adapter must be saved and tested first in Settings > Storage.",
       preview: {
         summary: "Store new files of one size class on {input.adapterId}.",
       },

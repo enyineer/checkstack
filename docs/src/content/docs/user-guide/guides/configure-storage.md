@@ -116,6 +116,10 @@ After you choose a different adapter, files that were stored earlier stay where 
 
 Each feature tells the platform which files it still uses. **Clean up unused files** (per feature, under **Usage by feature**) deletes files that are unused **and** older than 24 hours. A clean-up also runs automatically once a day. A feature that does not report its usage is never cleaned. The card shows the last run and the total reclaimed.
 
+## Turn large-file storage off
+
+Choose **None (large files unavailable)** as the large-file adapter to turn the class off again. Files that no feature uses any more are deleted first, even if they are younger than 24 hours, so an upload you no longer need does not block this. If a feature still uses a stored file, turning the class off is refused until you move that file to another adapter.
+
 ## Upgrading from script-package storage
 
 Script packages used to have their own storage settings. On upgrade:
