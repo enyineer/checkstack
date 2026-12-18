@@ -36,7 +36,6 @@
     "@checkstack/storage-backend": "workspace:*",
     "@checkstack/storage-backend-api": "workspace:*",
     "@checkstack/storage-common": "workspace:*",
-    "@checkstack/storage-local-backend": "workspace:*",
     "@checkstack/test-utils-backend": "workspace:*",
     "@checkstack/tsconfig": "workspace:*",
     "@checkstack/voice-backend": "workspace:*",

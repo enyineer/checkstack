@@ -9,6 +9,9 @@
   "exports": {
     ".": {
       "import": "./src/index.ts"
+    },
+    "./testing": {
+      "import": "./src/testing.ts"
     }
   },
   "checkstack": {

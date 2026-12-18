@@ -25,10 +25,11 @@ import path, { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { coreHooks, coreServices, emitResourceLifecycle } from "@checkstack/backend-api";
 import type { ConfigService } from "@checkstack/backend-api";
+import { storageSchema } from "@checkstack/storage-backend";
 import {
-  createHeadlessStorageService,
-  storageSchema,
-} from "@checkstack/storage-backend";
+  createTestFolderStorage,
+  storageMigrationsFolder,
+} from "@checkstack/storage-backend/testing";
 import { pluginMetadata as storageMetadata } from "@checkstack/storage-common";
 import {
   Sha256Accumulator,
@@ -72,141 +73,25 @@ const migrationsFolder = resolve(
   "drizzle",
 );
 
-const storageMigrationsFolder = resolve(
-  dirname(fileURLToPath(import.meta.url)),
-  "..",
-  "..",
-  "storage-backend",
-  "drizzle",
-);
-
 /**
  * The storage platform for the voice plugin to boot against: the REAL storage
- * service (object index in Postgres, streaming service, adapter registry) over
- * the platform's own local-folder adapter on a temporary directory. Nothing is
- * stubbed, so a voice bug in how it registers or uses namespaces surfaces here.
+ * service over a temporary folder (see `@checkstack/storage-backend/testing`).
  */
-/** The adapter id of the folder adapter below (qualified like every adapter id). */
-const FOLDER_ADAPTER_ID = "voice-it.folder";
-
-/**
- * A folder adapter on the REAL storage contract (`StorageBackend`): objects are
- * files, written through a hash verifier and renamed into place. The storage
- * PLATFORM (index, namespaces, streaming service, adapter registry and settings)
- * is the real one; only the byte store is this small adapter, because the
- * first-party local adapter is a plugin and a platform backend's tests must not
- * depend on another plugin's backend (dependency direction).
- */
-function createFolderAdapter() {
-  const fileOf = ({ root, namespace, sha256 }: { root: string; namespace: string; sha256: string }) =>
-    path.join(root, namespace, sha256);
-  const backendOf = ({ root }: { root: string }): StorageBackend => ({
-    async put({ namespace, sha256, size, body }) {
-      const accumulator = new Sha256Accumulator({ sha256, size });
-      const chunks: Uint8Array[] = [];
-      const reader = body.getReader();
-      for (;;) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        accumulator.update({ chunk: value });
-        chunks.push(value);
-      }
-      accumulator.assertMatches();
-      const final = fileOf({ root, namespace, sha256 });
-      await mkdir(path.dirname(final), { recursive: true });
-      const temp = `${final}.${crypto.randomUUID()}.tmp`;
-      await writeFile(temp, Buffer.concat(chunks));
-      await rename(temp, final);
-    },
-    async get({ namespace, sha256 }) {
-      const bytes = await readFile(fileOf({ root, namespace, sha256 })).catch(() => undefined);
-      return bytes ? { stream: bytesToStream({ bytes }), size: bytes.byteLength } : undefined;
-    },
-    async head({ namespace, sha256 }) {
-      const info = await stat(fileOf({ root, namespace, sha256 })).catch(() => undefined);
-      return info ? { size: info.size } : undefined;
-    },
-    async delete({ namespace, sha256 }) {
-      await unlink(fileOf({ root, namespace, sha256 })).catch(() => {});
-    },
-    async list({ namespace }) {
-      const names = await readdir(path.join(root, namespace)).catch(() => [] as string[]);
-      const items = await Promise.all(
-        names
-          .filter((name) => /^[0-9a-f]{64}$/.test(name))
-          .map(async (sha256) => ({
-            sha256,
-            size: (await stat(fileOf({ root, namespace, sha256 }))).size,
-          })),
-      );
-      return { items };
-    },
-  });
-  return defineStorageAdapter({
-    adapter: {
-      id: FOLDER_ADAPTER_ID,
-      label: "Folder (voice IT)",
-      description: "Objects as files in a folder, on the real storage contract.",
-      sizeClasses: ["small", "large"],
-      capabilities: {
-        maxObjectBytes: null,
-        supportsMultipart: false,
-        sharedAcrossPods: "yes",
-        defaultFor: [],
-      },
-      requirements: [],
-      pros: [],
-      cons: [],
-      config: new Versioned({
-        version: 1,
-        schema: z.object({ directory: z.string().max(500) }),
-      }),
-      connect: async ({ config }) => backendOf({ root: config.directory }),
-    },
-  });
-}
-
 async function createRealStorage() {
   const storageDb = await withTestDb({
     schema: storageSchema,
     migrationsFolder: storageMigrationsFolder,
   });
-  const directory = await mkdtemp(join(tmpdir(), "voice-it-storage-"));
-  // The platform config rows: both size classes on the local adapter, folder set.
-  const rows = new Map<string, unknown>([
-    ["selection", { small: FOLDER_ADAPTER_ID, large: FOLDER_ADAPTER_ID }],
-    [`adapter.${FOLDER_ADAPTER_ID}`, { directory }],
-  ]);
-  const config: ConfigService = {
-    async get({ id }) {
-      return rows.get(id) as never;
-    },
-    async getRedacted({ id }) {
-      return rows.get(id) as never;
-    },
-    async set({ id, data }) {
-      rows.set(id, data);
-    },
-    async delete({ id }) {
-      rows.delete(id);
-    },
-    async list() {
-      return [...rows.keys()];
-    },
-  };
-  const headless = createHeadlessStorageService({
+  const folder = await createTestFolderStorage({
     db: storageDb.db,
-    config,
-    adapters: [createFolderAdapter()],
     owner: { pluginId: "voice" },
   });
   return {
-    storage: headless.storage,
+    storage: folder.storage,
     pluginId: storageMetadata.pluginId,
     async dispose() {
-      await headless.close();
+      await folder.dispose();
       await storageDb.dispose();
-      await rm(directory, { recursive: true, force: true });
     },
   };
 }

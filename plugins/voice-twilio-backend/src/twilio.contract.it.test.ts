@@ -24,30 +24,22 @@ import {
   expect,
   it,
 } from "bun:test";
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   coreServices,
-  Versioned,
   type ContractRouter,
 } from "@checkstack/backend-api";
-import { z } from "zod";
+import { storageSchema } from "@checkstack/storage-backend";
 import {
-  createHeadlessStorageService,
-  storageSchema,
-} from "@checkstack/storage-backend";
+  createTestFolderStorage,
+  storageMigrationsFolder,
+} from "@checkstack/storage-backend/testing";
 import { pluginMetadata as storageMetadata } from "@checkstack/storage-common";
 import { storageServiceRef } from "@checkstack/storage-backend-api";
-import {
-  LOCAL_ADAPTER_ID,
-  localStorageAdapter,
-} from "@checkstack/storage-local-backend";
 import { pluginMetadata as voiceMetadata } from "@checkstack/voice-common";
 import {
   callRouter,
-  createMemoryConfig,
   createTestPlugin,
   isIntegrationEnabled,
   provideService,
@@ -95,16 +87,6 @@ const voiceMigrations = resolve(
   "drizzle",
 );
 
-const storageMigrations = resolve(
-  here,
-  "..",
-  "..",
-  "..",
-  "core",
-  "storage-backend",
-  "drizzle",
-);
-
 /**
  * The storage platform the voice plugin boots against: the REAL storage service
  * (object index in Postgres, streaming service, adapter registry) over the
@@ -114,40 +96,18 @@ const storageMigrations = resolve(
 async function createRealStorage() {
   const storageDb = await withTestDb({
     schema: storageSchema,
-    migrationsFolder: storageMigrations,
+    migrationsFolder: storageMigrationsFolder,
   });
-  const directory = await mkdtemp(join(tmpdir(), "twilio-it-storage-"));
-  const config = createMemoryConfig();
-  // Both size classes on the folder adapter, folder set (the Storage page's saved state).
-  await config.set({
-    id: "selection",
-    config: new Versioned({
-      version: 1,
-      schema: z.object({
-        small: z.string().nullable(),
-        large: z.string().nullable(),
-      }),
-    }),
-    data: { small: LOCAL_ADAPTER_ID, large: LOCAL_ADAPTER_ID },
-  });
-  await config.set({
-    id: `adapter.${LOCAL_ADAPTER_ID}`,
-    config: localStorageAdapter.config,
-    data: { directory },
-  });
-  const headless = createHeadlessStorageService({
+  const folder = await createTestFolderStorage({
     db: storageDb.db,
-    config,
-    adapters: [localStorageAdapter],
     owner: { pluginId: voiceMetadata.pluginId },
   });
   return {
-    storage: headless.storage,
+    storage: folder.storage,
     pluginId: storageMetadata.pluginId,
     async dispose() {
-      await headless.close();
+      await folder.dispose();
       await storageDb.dispose();
-      await rm(directory, { recursive: true, force: true });
     },
   };
 }

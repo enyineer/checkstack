@@ -39,9 +39,6 @@
     },
     {
       "path": "../../core/voice-common"
-    },
-    {
-      "path": "../storage-local-backend"
     }
   ]
 }
