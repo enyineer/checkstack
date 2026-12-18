@@ -121,20 +121,28 @@ test.describe("Home problem wording", () => {
       panels: [systemHealthWidgetPanel()],
     });
 
-    await page.goto(`/dashboards/${String(dashboard.id)}`);
-    await expect(
-      page.getByRole("heading", { name: "System health" }),
-    ).toBeVisible({ timeout: NAV_TIMEOUT });
-    // The system's card carries its STATUS badge ("Degraded"), never "Critical".
-    await expect(page.getByText("Degraded", { exact: true }).first()).toBeVisible({
-      timeout: NAV_TIMEOUT,
-    });
-    await expect(page.locator("body")).not.toContainText("Critical issues active");
+    // A global dashboard is listed under Home in EVERY user's sidebar, so it
+    // must not outlive this test: other specs read the shared sidebar.
+    try {
+      await page.goto(`/dashboards/${String(dashboard.id)}`);
+      await expect(
+        page.getByRole("heading", { name: "System health" }),
+      ).toBeVisible({ timeout: NAV_TIMEOUT });
+      // The system's card carries its STATUS badge ("Degraded"), never "Critical".
+      await expect(page.getByText("Degraded", { exact: true }).first()).toBeVisible({
+        timeout: NAV_TIMEOUT,
+      });
+      await expect(page.locator("body")).not.toContainText("Critical issues active");
 
-    await page.screenshot({
-      path: process.env.SHOTS_DIR
-        ? `${process.env.SHOTS_DIR}/dashboard-system-health-problems.png`
-        : undefined,
-    });
+      await page.screenshot({
+        path: process.env.SHOTS_DIR
+          ? `${process.env.SHOTS_DIR}/dashboard-system-health-problems.png`
+          : undefined,
+      });
+    } finally {
+      await orpc(request, "dashboards", "deleteDashboard", {
+        id: String(dashboard.id),
+      });
+    }
   });
 });

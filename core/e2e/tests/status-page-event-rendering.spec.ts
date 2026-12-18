@@ -409,8 +409,12 @@ test.describe("status page - event feed rendering (#3/#4/#5/#6)", () => {
     // satisfied by the chip alone, which renders whether or not the inline
     // mention resolves. That is precisely how a broken inline mention hid
     // behind a passing test before.
+    //
+    // Scoped to the page content: the sidebar's "Recent" list also links every
+    // window this session has opened, which is not what this asserts.
+    const content = page.locator("#main-content");
     for (const title of [WINDOW_TITLE, OFFPAGE_WINDOW]) {
-      const links = page.getByRole("link", { name: title });
+      const links = content.getByRole("link", { name: title });
       await expect(links).toHaveCount(2, { timeout: NAV_TIMEOUT });
       for (const link of await links.all()) {
         await expect(link).toHaveAttribute("href", /\/maintenance\/[\w-]+/);

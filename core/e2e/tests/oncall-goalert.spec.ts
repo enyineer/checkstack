@@ -25,6 +25,8 @@ const GOALERT_ADMIN_PASSWORD =
   process.env.CHECKSTACK_E2E_GOALERT_ADMIN_PASSWORD ?? "it-goalert-admin-pass";
 const SHOTS = process.env.SHOTS_DIR;
 const NAV = 30_000;
+/** GoAlert settling (up to 60 s) plus the 60 s verified-email index TTL, with headroom. */
+const TEST_TIMEOUT = 180_000;
 const NS = `${Date.now().toString(36)}-${crypto.randomUUID().slice(0, 8)}`;
 const PASSWORD = "E2eGoalertPass123";
 
@@ -121,6 +123,61 @@ async function gql<T>({
   return body.data as T;
 }
 
+/**
+ * Waits until GoAlert's engine has initialised a new rotation: the shift in
+ * progress is present AND names the rotation's active user, on several
+ * consecutive reads. Right after creation GoAlert's answer is missing the shift
+ * in progress or names a different person; "some shift exists" is not enough,
+ * and Checkstack caches whatever it reads first for a minute.
+ */
+async function waitForRotationToSettle({
+  token,
+  scheduleId,
+  rotationId,
+}: {
+  token: string;
+  scheduleId: string;
+  rotationId: string;
+}): Promise<void> {
+  const REQUIRED_CONSECUTIVE_AGREEMENTS = 3;
+  let agreeing = 0;
+  await expect
+    .poll(
+      async () => {
+        const now = new Date();
+        const data = await gql<{
+          schedule: { shifts: Array<{ user: { id: string } }> };
+          rotation: { activeUserIndex: number; users: Array<{ id: string }> };
+        }>({
+          token,
+          query: `query($s:ID!,$r:ID!,$from:ISOTimestamp!,$to:ISOTimestamp!){
+            schedule(id:$s){ shifts(start:$from,end:$to){ user{ id } } }
+            rotation(id:$r){ activeUserIndex users{ id } }
+          }`,
+          variables: {
+            s: scheduleId,
+            r: rotationId,
+            from: now.toISOString(),
+            to: new Date(now.getTime() + 60_000).toISOString(),
+          },
+        });
+        const active = data.rotation.users[data.rotation.activeUserIndex]?.id;
+        const inProgress = data.schedule.shifts[0];
+        agreeing =
+          active !== undefined && inProgress?.user.id === active
+            ? agreeing + 1
+            : 0;
+        return agreeing;
+      },
+      {
+        message: "GoAlert to report the rotation's active user as on call",
+        timeout: 60_000,
+        intervals: [500],
+      },
+    )
+    .toBeGreaterThanOrEqual(REQUIRED_CONSECUTIVE_AGREEMENTS);
+}
+
 const ALICE = {
   name: `Alice Anders ${NS}`,
   email: `alice-${NS}@goalert-e2e.test`,
@@ -139,6 +196,9 @@ test("a GoAlert schedule is mirrored, matches people by verified email and shows
   request,
   baseURL,
 }) => {
+  // Waits on real conditions below (GoAlert's engine, the verified-email index
+  // that Checkstack caches for a minute): the default 30 s cannot hold them.
+  test.setTimeout(TEST_TIMEOUT);
   // GoAlert side: two people, a daily rotation of them, a schedule on it.
   const token = await goalertToken();
   goalertAuthToken = token;
@@ -197,21 +257,11 @@ test("a GoAlert schedule is mirrored, matches people by verified email and shows
     },
   });
 
-  // GoAlert's engine initialises a new rotation within one cycle (5 s); until
-  // then the shift in progress is missing from its answer.
-  await expect(async () => {
-    const soon = new Date(Date.now() + 60_000).toISOString();
-    const data = await gql<{ schedule: { shifts: unknown[] } }>({
-      token,
-      query: `query($id:ID!,$s:ISOTimestamp!,$e:ISOTimestamp!){ schedule(id:$id){ shifts(start:$s,end:$e){ start } } }`,
-      variables: {
-        id: goalertSchedule.createSchedule.id,
-        s: new Date().toISOString(),
-        e: soon,
-      },
-    });
-    expect(data.schedule.shifts.length).toBeGreaterThan(0);
-  }).toPass({ timeout: 30_000 });
+  await waitForRotationToSettle({
+    token,
+    scheduleId: goalertSchedule.createSchedule.id,
+    rotationId: rotation.createRotation.id,
+  });
 
   // Checkstack side: Alice's address is verified, Bob's is not.
   const anonymous = await playwrightRequest.newContext({
@@ -300,9 +350,20 @@ test("a GoAlert schedule is mirrored, matches people by verified email and shows
   await expect(people.getByText(ALICE.name).first()).toBeVisible({
     timeout: NAV,
   });
-  await expect(
-    people.getByText("(matched by verified email)").first(),
-  ).toBeVisible({ timeout: NAV });
+  // Checkstack matches people through a verified-email index it caches on the
+  // shared cache for VERIFIED_EMAILS_TTL_MS (60 s). A read of that index shortly
+  // before Alice was verified (a retry of this serial file right after a failed
+  // attempt, another schedule being read) serves the old index until it
+  // expires, so reload until the match appears instead of asserting once.
+  await expect(async () => {
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await expect(
+      page
+        .getByRole("region", { name: "People" })
+        .getByText("(matched by verified email)")
+        .first(),
+    ).toBeVisible({ timeout: 10_000 });
+  }).toPass({ timeout: 90_000, intervals: [2000] });
   await expect(people.getByText("Not mapped: cannot be paged")).toBeVisible({
     timeout: NAV,
   });
@@ -366,6 +427,7 @@ test("a mirrored schedule is switched to another connection and schedule through
   page,
   request,
 }) => {
+  test.setTimeout(TEST_TIMEOUT);
   expect(scheduleId, "the first test creates the mirrored schedule").not.toBe(
     "",
   );
@@ -422,20 +484,11 @@ test("a mirrored schedule is switched to another connection and schedule through
       },
     },
   });
-  // GoAlert's engine initialises a new rotation within one cycle (5 s); until
-  // then the shift in progress is missing from its answer, and so from ours.
-  await expect(async () => {
-    const data = await gql<{ schedule: { shifts: unknown[] } }>({
-      token,
-      query: `query($id:ID!,$s:ISOTimestamp!,$e:ISOTimestamp!){ schedule(id:$id){ shifts(start:$s,end:$e){ start } } }`,
-      variables: {
-        id: secondSchedule.createSchedule.id,
-        s: new Date().toISOString(),
-        e: new Date(Date.now() + 60_000).toISOString(),
-      },
-    });
-    expect(data.schedule.shifts.length).toBeGreaterThan(0);
-  }).toPass({ timeout: 30_000 });
+  await waitForRotationToSettle({
+    token,
+    scheduleId: secondSchedule.createSchedule.id,
+    rotationId: rotation.createRotation.id,
+  });
   const secondConnection = await orpc<{ id: string }>({
     request,
     plugin: "integration",

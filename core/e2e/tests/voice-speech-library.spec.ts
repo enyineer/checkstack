@@ -13,6 +13,7 @@ import {
   type SpeechFixtureServer,
 } from "./support/speech-fixture";
 import { setDarkAndSettle, setLight } from "./support/theme";
+import { ADMIN_STORAGE_STATE } from "./support/auth";
 
 /**
  * The speech provider library page on the real app: install a local engine,
@@ -30,8 +31,35 @@ test.describe.configure({ mode: "serial" });
 const NAV = 30_000;
 let fixture: SpeechFixtureServer;
 
-test.beforeAll(async () => {
+test.beforeAll(async ({ browser, baseURL }) => {
   fixture = await startSpeechFixtureServer();
+  // A serial file is retried from its first test. When an earlier attempt
+  // failed with an engine still installed, the "no voice installed yet" tests
+  // would fail on every retry for that reason alone: start from a clean library.
+  const admin = await browser.newContext({
+    storageState: ADMIN_STORAGE_STATE,
+    ...(baseURL === undefined ? {} : { baseURL }),
+  });
+  try {
+    const listed = await admin.request.post("/api/voice/getSpeechLibrary", {
+      data: { json: {} },
+    });
+    expect(listed.ok(), `list library: ${await listed.text()}`).toBeTruthy();
+    const { json } = (await listed.json()) as {
+      json: { entries: Array<{ meta: { id: string }; installed: boolean }> };
+    };
+    for (const entryId of [FIXTURE_PERMISSIVE_ID, FIXTURE_GPL_ID]) {
+      if (!json.entries.some((e) => e.meta.id === entryId && e.installed))
+        continue;
+      const removed = await admin.request.post(
+        "/api/voice/uninstallSpeechEntry",
+        { data: { json: { entryId } } },
+      );
+      expect(removed.ok(), `uninstall ${entryId}: ${await removed.text()}`).toBeTruthy();
+    }
+  } finally {
+    await admin.close();
+  }
 });
 test.afterAll(async () => {
   await fixture.stop();

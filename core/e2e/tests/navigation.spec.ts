@@ -33,9 +33,14 @@ const sidebarNav = (page: Page) =>
  * start of the name.
  */
 const rootLink = (page: Page, label: string) =>
-  sidebarNav(page).getByRole("link", {
-    name: new RegExp(String.raw`^${label}(?:\s|$)`),
-  });
+  sidebarNav(page)
+    .getByRole("link", {
+      name: new RegExp(String.raw`^${label}(?:\s|$)`),
+    })
+    // Roots carry `data-tour="nav:node:<id>"`; children carry `nav:route:`.
+    // Another spec's dashboard listed under Home can share a root's name
+    // ("Home wording dashboard"), so never match on the name alone.
+    .and(page.locator('[data-tour^="nav:node:"]'));
 
 /**
  * Reveal a root's children. A root other than the active one is collapsed

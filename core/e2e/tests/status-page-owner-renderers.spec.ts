@@ -367,7 +367,8 @@ test.describe("status page - owner-contributed renderers (WP8 A5)", () => {
     }
 
     // Wait until the checks produced real runs the page can show: the healthy
-    // system reads operational and the uptime widget has bars.
+    // system reads operational, the failing one is down and the uptime widget
+    // has bars.
     await expect
       .poll(
         async () => {
@@ -393,9 +394,17 @@ test.describe("status page - owner-contributed renderers (WP8 A5)", () => {
           const healthy = blocks
             .find((b) => b.id === "b-health")
             ?.data?.systems?.find((sys) => sys.label === HEALTHY)?.status;
-          return bars > 0 && healthy === "operational"
+          // The failing system is a "down" check on top of an open incident
+          // (which alone reads as degraded): the banner (one system of three) rolls up to a partial
+          // outage only once the check's first failed run has been recorded.
+          const failing = blocks
+            .find((b) => b.id === "b-health")
+            ?.data?.systems?.find((sys) => sys.label === FAILING)?.status;
+          return bars > 0 &&
+            healthy === "operational" &&
+            failing === "major_outage"
             ? "ready"
-            : `bars=${bars} healthy=${healthy}`;
+            : `bars=${bars} healthy=${healthy} failing=${failing}`;
         },
         { timeout: 90_000, intervals: [2000] },
       )

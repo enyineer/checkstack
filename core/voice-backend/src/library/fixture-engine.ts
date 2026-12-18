@@ -21,6 +21,9 @@ export function createFixtureTtsEngine({
 }): TtsEngine {
   return {
     id,
+    // Ties the engine to its library entry: the preview ("speak with THIS
+    // entry") and the chosen voice resolve the engine by this id.
+    libraryEntryId: id,
     displayName: `Fixture ${id}`,
     priority: 50,
     chunked: true,
