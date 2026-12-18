@@ -138,11 +138,18 @@ describeItService("minio", "minio", () => {
         controller.enqueue(chunk);
       },
     });
-    Bun.gc(true);
-    const before = process.memoryUsage().rss;
+    // LIVE memory, sampled after a full collection: RSS also counts finished
+    // parts the collector has not reclaimed yet, which made this flaky in CI
+    // (a streaming upload read as ~270 MB). Retained buffers still count, so an
+    // implementation that holds the whole object fails.
+    const live = () => {
+      Bun.gc(true);
+      return process.memoryUsage().heapUsed;
+    };
+    const before = live();
     let peak = before;
     const sampler = setInterval(() => {
-      peak = Math.max(peak, process.memoryUsage().rss);
+      peak = Math.max(peak, live());
     }, 50);
     await backend.put({
       namespace: "it-big",
