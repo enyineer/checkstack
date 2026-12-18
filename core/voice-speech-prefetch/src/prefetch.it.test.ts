@@ -103,9 +103,24 @@ const entry: SpeechLibraryEntry = {
 describe.skipIf(!isIntegrationEnabled())(
   "speech prefetch on real Postgres",
   () => {
-    const connectionString =
+    const baseConnectionString =
       process.env.CHECKSTACK_IT_PG_URL ??
       "postgres://checkstack:checkstack@localhost:5432/checkstack";
+    // The command reads `public.plugin_configs` and the `plugin_voice` /
+    // `plugin_storage` schemas of the database it is pointed at, exactly as
+    // named in the app. Those names are fixed, so this suite owns a DATABASE of
+    // its own: creating `public.plugin_configs` in the shared integration
+    // database (and leaving it behind) made the core migrations of a later
+    // file (the scaffold dev servers) fail with `relation "plugin_configs"
+    // already exists`.
+    const databaseName = `it_prefetch_${crypto.randomUUID().replaceAll("-", "").slice(0, 12)}`;
+    const connectionString = (() => {
+      const url = new URL(baseConnectionString);
+      url.pathname = `/${databaseName}`;
+      return url.toString();
+    })();
+    /** A connection on the BASE database: CREATE / DROP DATABASE run through it. */
+    let base: Pool;
     let voiceDb: TestDb<typeof voiceSchema>;
     let storageDb: TestDb<typeof storageSchema>;
     let admin: Pool;
@@ -133,6 +148,8 @@ describe.skipIf(!isIntegrationEnabled())(
     };
 
     beforeAll(async () => {
+      base = new Pool({ connectionString: baseConnectionString, max: 1 });
+      await base.query(`CREATE DATABASE "${databaseName}"`);
       admin = new Pool({ connectionString, max: 2 });
       await admin.query(`CREATE TABLE IF NOT EXISTS public.plugin_configs (
       plugin_id text NOT NULL, config_id text NOT NULL, data jsonb NOT NULL, updated_at timestamp NOT NULL DEFAULT now(),
@@ -142,11 +159,13 @@ describe.skipIf(!isIntegrationEnabled())(
         schema: voiceSchema,
         migrationsFolder: voiceMigrations,
         schemaName: "plugin_voice",
+        connectionString,
       });
       storageDb = await withTestDb({
         schema: storageSchema,
         migrationsFolder: storageMigrations,
         schemaName: "plugin_storage",
+        connectionString,
       });
       storageDir = await mkdtemp(join(tmpdir(), "prefetch-storage-"));
       mirror = Bun.serve({
@@ -202,12 +221,12 @@ describe.skipIf(!isIntegrationEnabled())(
 
     afterAll(async () => {
       mirror?.stop(true);
-      await admin.query(
-        `DELETE FROM public.plugin_configs WHERE plugin_id IN ('outbound-proxy', 'storage')`,
-      );
-      await admin.end();
-      await voiceDb.dispose();
-      await storageDb.dispose();
+      await voiceDb?.dispose();
+      await storageDb?.dispose();
+      await admin?.end();
+      // Everything the suite created lives in its own database: drop it whole.
+      await base?.query(`DROP DATABASE IF EXISTS "${databaseName}" WITH (FORCE)`);
+      await base?.end();
       await Promise.all(
         [storageDir, ...dirs].map((dir) =>
           rm(dir, { recursive: true, force: true }),

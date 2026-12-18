@@ -35,6 +35,10 @@ import { fileURLToPath } from "node:url";
 import { scaffoldStandaloneWorkspace, localSiblingNames } from "./scaffold-standalone";
 import { createNpmViewResolver } from "./npm-view-resolver";
 import {
+  createThrowawayDatabase,
+  type ThrowawayDatabase,
+} from "./throwaway-database";
+import {
   DEFAULT_REGISTRY_URL,
   buildVerdaccioConfig,
   buildNpmrc,
@@ -129,9 +133,20 @@ describe.skipIf(!process.env.CHECKSTACK_IT)(
     let cacheDir: string;
     let ownedRegistry: RegistryHandle | undefined;
     let devChild: ChildProcess | undefined;
+    // The booted backend migrates the core schema into the database it gets:
+    // give it one of its own (see throwaway-database.ts).
+    let database: ThrowawayDatabase | undefined;
+    const databaseUrl = (): string => {
+      if (!database) throw new Error("the throwaway database was not created");
+      return database.url;
+    };
     let monorepoRoot: string;
 
     beforeAll(async () => {
+      database = await createThrowawayDatabase({
+        baseUrl: PG_URL,
+        prefix: "it_extplugin_lifecycle",
+      });
       monorepoRoot = findMonorepoRoot({ from: HERE });
       tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "ccp-e2e-"));
 
@@ -210,6 +225,7 @@ describe.skipIf(!process.env.CHECKSTACK_IT)(
         if (devChild.exitCode === null) devChild.kill("SIGKILL");
       }
       await ownedRegistry?.stop();
+      await database?.drop();
       if (tmpRoot) fs.rmSync(tmpRoot, { recursive: true, force: true });
     });
 
@@ -397,7 +413,7 @@ describe.skipIf(!process.env.CHECKSTACK_IT)(
           NPM_CONFIG_USERCONFIG: npmrcPath,
           BUN_CONFIG_REGISTRY: registryUrl,
           BUN_INSTALL_CACHE_DIR: cacheDir,
-          DATABASE_URL: PG_URL,
+          DATABASE_URL: databaseUrl(),
           // The published backend binds a fixed port; PORT is not honoured,
           // so we poll BACKEND_PORT (3000) below. The Vite dev port IS
           // configurable, so we set it to avoid a 5173 collision.

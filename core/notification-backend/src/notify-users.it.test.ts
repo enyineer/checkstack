@@ -37,6 +37,24 @@ describe.skipIf(!isIntegrationEnabled())(
   () => {
     let testDb: TestDb<typeof schema>;
     const sends: Array<{ userId: string; notificationId: string }> = [];
+    // A normal (non-page) notification fans out in the BACKGROUND: `notifyUsers`
+    // returns before the channel sends finish. A test that returns while a send
+    // is still writing its attempt rows lets `afterAll` DROP the schema under
+    // it (DROP wants AccessExclusive on the tables the insert holds, the
+    // insert's FK check wants a lock the DROP already holds: `deadlock
+    // detected`). So every send registers here, and a test awaits the sends it
+    // started before it returns.
+    const sendFinished = new Map<string, PromiseWithResolvers<void>>();
+    const latchFor = (userId: string) => {
+      let latch = sendFinished.get(userId);
+      if (!latch) {
+        latch = Promise.withResolvers<void>();
+        sendFinished.set(userId, latch);
+      }
+      return latch;
+    };
+    const finishedFor = (userId: string) => latchFor(userId).promise;
+    const markFinished = (userId: string) => latchFor(userId).resolve();
 
     beforeAll(async () => {
       testDb = await withTestDb({ schema, migrationsFolder });
@@ -65,21 +83,27 @@ describe.skipIf(!isIntegrationEnabled())(
           prepareFanOut: async () => ({}) as never,
           sendToUserChannels: async ({ userId, notificationId }) => {
             sends.push({ userId, notificationId });
-            await testDb.db.insert(schema.notificationDeliveryAttempts).values([
-              {
-                notificationId,
-                strategyQualifiedId: "chat.send",
-                status: "success",
-                durationMs: 12,
-              },
-              {
-                notificationId,
-                strategyQualifiedId: "voice.call",
-                status: userId === "unreachable" ? "failure" : "success",
-                errorMessage: userId === "unreachable" ? "no answer" : null,
-                durationMs: 3000,
-              },
-            ]);
+            try {
+              await testDb.db
+                .insert(schema.notificationDeliveryAttempts)
+                .values([
+                  {
+                    notificationId,
+                    strategyQualifiedId: "chat.send",
+                    status: "success",
+                    durationMs: 12,
+                  },
+                  {
+                    notificationId,
+                    strategyQualifiedId: "voice.call",
+                    status: userId === "unreachable" ? "failure" : "success",
+                    errorMessage: userId === "unreachable" ? "no answer" : null,
+                    durationMs: 3000,
+                  },
+                ]);
+            } finally {
+              markFinished(userId);
+            }
           },
         },
         preloadStrategyConfigs: async () =>
@@ -172,6 +196,14 @@ describe.skipIf(!isIntegrationEnabled())(
       });
       expect(out.notified).toHaveLength(1);
       expect(out.notified[0]?.deliveries).toEqual([]);
+      // Let the background fan-out finish writing before the suite tears the
+      // schema down, and prove it really ran (not just that nothing broke).
+      await finishedFor("carol");
+      const written = await testDb.pool.query(
+        "SELECT count(*)::int AS n FROM notification_delivery_attempts WHERE notification_id = $1",
+        [out.notified[0]?.notificationId],
+      );
+      expect(written.rows[0]?.n).toBe(2);
     });
   },
 );

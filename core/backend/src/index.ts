@@ -5,7 +5,7 @@ import { type Context, Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { TrieRouter } from "hono/router/trie-router";
 import { PluginManager } from "./plugin-manager";
-import { migrate } from "drizzle-orm/node-postgres/migrator";
+import { runCoreMigrations } from "./utils/run-core-migrations";
 import { db, adminPool, lockPool } from "./db";
 import {
   createShutdownCoordinator,
@@ -778,7 +778,10 @@ const init = async () => {
   // 1. Run Core Migrations
   rootLogger.info("🔄 Running core migrations...");
   try {
-    await migrate(db, {
+    // Serialized across pods: N pods starting at once must not race the same
+    // pending migration (see run-core-migrations.ts).
+    await runCoreMigrations({
+      pool: adminPool,
       // Use import.meta.dir to find migrations relative to this file (works in Docker)
       migrationsFolder: path.join(import.meta.dir, "..", "drizzle"),
     });
