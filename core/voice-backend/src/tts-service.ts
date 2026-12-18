@@ -422,9 +422,12 @@ export function createTtsService({
       }
       for (const { locale, chunk } of fixed.values()) {
         const chosen = await pick({ locale });
-        if (!chosen.engine) throw new Error(chosen.reason);
-        // A fast engine needs no prepared clips (it speaks a whole prompt at once).
-        if (!chosen.engine.chunked) {
+        // No engine ready yet (none installed, or still installing): nothing to
+        // prepare. Not a failure: installing an engine or choosing a voice
+        // queues a fresh render once this pod has reconciled, so retrying here
+        // would only leave failed jobs behind. A fast engine needs no prepared
+        // clips either (it speaks a whole prompt at once).
+        if (!chosen.engine || !chosen.engine.chunked) {
           skipped = true;
           continue;
         }

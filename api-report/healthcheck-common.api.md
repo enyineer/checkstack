@@ -87,7 +87,7 @@ type AssociateHealthCheck = z.infer<typeof AssociateHealthCheckSchema>;
 
 ### AssociateHealthCheckSchema
 ```ts
-const AssociateHealthCheckSchema: z.ZodObject<{ configurationId: z.ZodString; enabled: z.ZodDefault<z.ZodBoolean>; stateThresholds: z.ZodOptional<z.ZodDiscriminatedUnion<[z.ZodObject<{ mode: z.ZodLiteral<"consecutive">; degraded: z.ZodObject<{ minFailureCount: z.ZodDefault<z.ZodNumber>; }, z.core.$strip>; unhealthy: z.ZodObject<{ minFailureCount: z.ZodDefault<z.ZodNumber>; }, z.core.$strip>; }, z. ...[len=1381 sha1=3bfd64842e43]
+const AssociateHealthCheckSchema: z.ZodObject<{ configurationId: z.ZodString; enabled: z.ZodDefault<z.ZodBoolean>; stateThresholds: z.ZodOptional<z.ZodDiscriminatedUnion<[z.ZodObject<{ mode: z.ZodLiteral<"consecutive">; degraded: z.ZodObject<{ minFailureCount: z.ZodDefault<z.ZodNumber>; }, z.core.$strip>; unhealthy: z.ZodObject<{ minFailureCount: z.ZodDefault<z.ZodNumber>; }, z.core.$strip>; }, z. ...[len=1381 sha1=004d09726d5f]
 ```
 
 ### BUILT_IN_RESULT_VIEWER_IDS
@@ -152,7 +152,7 @@ interface CheckRef { id: string; name: string; }
 
 ### CollectorAssertionsSchema
 ```ts
-const CollectorAssertionsSchema: z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{ kind: z.ZodLiteral<"group">; mode: z.ZodEnum<{ any: "any"; none: "none"; all: "all"; }>; label: z.ZodOptional<z.ZodString>; id: z.ZodOptional<z.ZodString>; severity: z.ZodOptional<z.ZodEnum<{ degraded: "degraded"; unhealthy: "unhealthy"; }>>; rules: z.ZodArray<z.ZodObject<{ field: z.ZodString; jsonPath: z.ZodOptional<z. ...[len=2776 sha1=79f471ad65fb]
+const CollectorAssertionsSchema: z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{ kind: z.ZodLiteral<"group">; mode: z.ZodEnum<{ any: "any"; all: "all"; none: "none"; }>; label: z.ZodOptional<z.ZodString>; id: z.ZodOptional<z.ZodString>; severity: z.ZodOptional<z.ZodEnum<{ degraded: "degraded"; unhealthy: "unhealthy"; }>>; rules: z.ZodArray<z.ZodObject<{ field: z.ZodString; jsonPath: z.ZodOptional<z. ...[len=2776 sha1=cae62c1d9ca5]
 ```
 
 ### CollectorCapture
@@ -172,7 +172,7 @@ type CollectorConfigEntry = z.infer<typeof CollectorConfigEntrySchema>;
 
 ### CollectorConfigEntrySchema
 ```ts
-const CollectorConfigEntrySchema: z.ZodObject<{ id: z.ZodString; collectorId: z.ZodString; config: z.ZodRecord<z.ZodString, z.ZodUnknown>; assertions: z.ZodOptional<z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{ kind: z.ZodLiteral<"group">; mode: z.ZodEnum<{ any: "any"; none: "none"; all: "all"; }>; label: z.ZodOptional<z.ZodString>; id: z.ZodOptional<z.ZodString>; severity: z.ZodOptional<z.ZodEnum ...[len=2928 sha1=e06ca0f9b159]
+const CollectorConfigEntrySchema: z.ZodObject<{ id: z.ZodString; collectorId: z.ZodString; config: z.ZodRecord<z.ZodString, z.ZodUnknown>; assertions: z.ZodOptional<z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{ kind: z.ZodLiteral<"group">; mode: z.ZodEnum<{ any: "any"; all: "all"; none: "none"; }>; label: z.ZodOptional<z.ZodString>; id: z.ZodOptional<z.ZodString>; severity: z.ZodOptional<z.ZodEnum ...[len=2928 sha1=b0dbf940f252]
 ```
 
 ### CollectorDto
@@ -182,7 +182,7 @@ type CollectorDto = z.infer<typeof CollectorDtoSchema>;
 
 ### CollectorDtoSchema
 ```ts
-const CollectorDtoSchema: z.ZodObject<{ id: z.ZodString; displayName: z.ZodString; description: z.ZodOptional<z.ZodString>; configSchema: z.ZodRecord<z.ZodString, z.ZodUnknown>; resultSchema: z.ZodRecord<z.ZodString, z.ZodUnknown>; aggregatedResultSchema: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>; allowMultiple: z.ZodBoolean; result: z.ZodObject<{ assertable: z.ZodArray<z.ZodObject<{ f ...[len=4089 sha1=334d35cba36b]
+const CollectorDtoSchema: z.ZodObject<{ id: z.ZodString; displayName: z.ZodString; description: z.ZodOptional<z.ZodString>; configSchema: z.ZodRecord<z.ZodString, z.ZodUnknown>; resultSchema: z.ZodRecord<z.ZodString, z.ZodUnknown>; aggregatedResultSchema: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>; allowMultiple: z.ZodBoolean; result: z.ZodObject<{ assertable: z.ZodArray<z.ZodObject<{ f ...[len=4089 sha1=d5e8eff94628]
 ```
 
 ### CollectorScriptTestInputSchema
@@ -212,7 +212,7 @@ type CollectorVerdictRecord = z.infer<typeof CollectorVerdictRecordSchema>;
 
 ### CollectorVerdictRecordSchema
 ```ts
-const CollectorVerdictRecordSchema: z.ZodObject<{ verdict: z.ZodEnum<{ degraded: "degraded"; unhealthy: "unhealthy"; healthy: "healthy"; }>; decidedBy: z.ZodArray<z.ZodString>; summary: z.ZodOptional<z.ZodString>; groups: z.ZodArray<z.ZodObject<{ groupId: z.ZodString; mode: z.ZodEnum<{ any: "any"; none: "none"; all: "all"; }>; label: z.ZodOptional<z.ZodString>; severity: z.ZodEnum<{ degraded: "degraded"; unhealthy: "unhealthy"; }>; state: z.ZodEnum<{ error: "error"; pass: "pass"; fail: "fail"; skipped: "skipped"; }>; message: z.ZodOptional<z.ZodString>; }, z.core.$strip>>; }, z.core.$strip>
+const CollectorVerdictRecordSchema: z.ZodObject<{ verdict: z.ZodEnum<{ degraded: "degraded"; healthy: "healthy"; unhealthy: "unhealthy"; }>; decidedBy: z.ZodArray<z.ZodString>; summary: z.ZodOptional<z.ZodString>; groups: z.ZodArray<z.ZodObject<{ groupId: z.ZodString; mode: z.ZodEnum<{ any: "any"; all: "all"; none: "none"; }>; label: z.ZodOptional<z.ZodString>; severity: z.ZodEnum<{ degraded: "degraded"; unhealthy: "unhealthy"; }>; state: z.ZodEnum<{ error: "error"; pass: "pass"; fail: "fail"; skipped: "skipped"; }>; message: z.ZodOptional<z.ZodString>; }, z.core.$strip>>; }, z.core.$strip>
 ```
 
 ### ConsecutiveThresholds
@@ -227,7 +227,7 @@ const ConsecutiveThresholdsSchema: z.ZodObject<{ mode: z.ZodLiteral<"consecutive
 
 ### CreateAndAssignHealthCheckSchema
 ```ts
-const CreateAndAssignHealthCheckSchema: z.ZodObject<{ configuration: z.ZodObject<{ name: z.ZodString; strategyId: z.ZodString; config: z.ZodRecord<z.ZodString, z.ZodUnknown>; intervalSeconds: z.ZodNumber; collectors: z.ZodOptional<z.ZodArray<z.ZodObject<{ id: z.ZodString; collectorId: z.ZodString; config: z.ZodRecord<z.ZodString, z.ZodUnknown>; assertions: z.ZodOptional<z.ZodArray<z.ZodUnion<reado ...[len=5692 sha1=be307915c4dd]
+const CreateAndAssignHealthCheckSchema: z.ZodObject<{ configuration: z.ZodObject<{ name: z.ZodString; strategyId: z.ZodString; config: z.ZodRecord<z.ZodString, z.ZodUnknown>; intervalSeconds: z.ZodNumber; collectors: z.ZodOptional<z.ZodArray<z.ZodObject<{ id: z.ZodString; collectorId: z.ZodString; config: z.ZodRecord<z.ZodString, z.ZodUnknown>; assertions: z.ZodOptional<z.ZodArray<z.ZodUnion<reado ...[len=5692 sha1=78663dabbc20]
 ```
 
 ### CreateHealthCheckConfiguration
@@ -237,7 +237,7 @@ type CreateHealthCheckConfiguration = z.infer<typeof CreateHealthCheckConfigurat
 
 ### CreateHealthCheckConfigurationSchema
 ```ts
-const CreateHealthCheckConfigurationSchema: z.ZodObject<{ name: z.ZodString; strategyId: z.ZodString; config: z.ZodRecord<z.ZodString, z.ZodUnknown>; intervalSeconds: z.ZodNumber; collectors: z.ZodOptional<z.ZodArray<z.ZodObject<{ id: z.ZodString; collectorId: z.ZodString; config: z.ZodRecord<z.ZodString, z.ZodUnknown>; assertions: z.ZodOptional<z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{ kind:  ...[len=4339 sha1=a05cd62e1d7b]
+const CreateHealthCheckConfigurationSchema: z.ZodObject<{ name: z.ZodString; strategyId: z.ZodString; config: z.ZodRecord<z.ZodString, z.ZodUnknown>; intervalSeconds: z.ZodNumber; collectors: z.ZodOptional<z.ZodArray<z.ZodObject<{ id: z.ZodString; collectorId: z.ZodString; config: z.ZodRecord<z.ZodString, z.ZodUnknown>; assertions: z.ZodOptional<z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{ kind:  ...[len=4339 sha1=a755dd14f591]
 ```
 
 ### DEFAULT_NOTIFICATION_POLICY
@@ -297,7 +297,7 @@ const GetBulkSystemHeartbeatInputSchema: z.ZodObject<{ systemIds: z.ZodArray<z.Z
 
 ### GetBulkSystemHeartbeatOutputSchema
 ```ts
-const GetBulkSystemHeartbeatOutputSchema: z.ZodObject<{ heartbeats: z.ZodRecord<z.ZodString, z.ZodArray<z.ZodObject<{ start: z.ZodString; status: z.ZodEnum<{ degraded: "degraded"; unhealthy: "unhealthy"; healthy: "healthy"; no_data: "no_data"; }>; }, z.core.$strip>>>; }, z.core.$strip>
+const GetBulkSystemHeartbeatOutputSchema: z.ZodObject<{ heartbeats: z.ZodRecord<z.ZodString, z.ZodArray<z.ZodObject<{ start: z.ZodString; status: z.ZodEnum<{ degraded: "degraded"; healthy: "healthy"; unhealthy: "unhealthy"; no_data: "no_data"; }>; }, z.core.$strip>>>; }, z.core.$strip>
 ```
 
 ### GroupStatusConfigSchema
@@ -307,7 +307,7 @@ const GroupStatusConfigSchema: z.ZodObject<{ groupId: z.ZodString; label: z.ZodO
 
 ### HEALTHCHECK_CONFIG_CHANGED
 ```ts
-const HEALTHCHECK_CONFIG_CHANGED: Signal<{ entity: "assignment" | "configuration"; action: "deleted" | "created" | "updated"; configurationId?: string | undefined; systemId?: string | undefined; }>
+const HEALTHCHECK_CONFIG_CHANGED: Signal<{ entity: "configuration" | "assignment"; action: "deleted" | "updated" | "created"; configurationId?: string | undefined; systemId?: string | undefined; }>
 ```
 
 ### HEALTHCHECK_SECRET_MARKER_PREFIX
@@ -327,7 +327,7 @@ const HEALTH_CHECK_QUEUE: "health-checks"
 
 ### HEALTH_CHECK_RUN_COMPLETED
 ```ts
-const HEALTH_CHECK_RUN_COMPLETED: Signal<{ systemId: string; systemName: string; configurationId: string; configurationName: string; status: "degraded" | "unhealthy" | "healthy"; latencyMs?: number | undefined; environmentId?: string | undefined; environmentName?: string | undefined; }>
+const HEALTH_CHECK_RUN_COMPLETED: Signal<{ systemId: string; systemName: string; configurationId: string; configurationName: string; status: "degraded" | "healthy" | "unhealthy"; latencyMs?: number | undefined; environmentId?: string | undefined; environmentName?: string | undefined; }>
 ```
 
 ### HEALTH_METRICS
@@ -352,7 +352,7 @@ const HEALTH_STATUS_COLUMNS: TableColumn[]
 
 ### HealthCheckApi
 ```ts
-const HealthCheckApi: ClientDefinition<{ disassociateSystem: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ systemId: z.ZodString; configurationId: z.ZodString; }, z.core.$strip>, z.ZodVoid, ErrorMap, ResolvedProcedureMeta<{ gitops: { kind: string; idParam: string; }; docs: { summary: string; sideEffects: string[]; notes: string[]; idempotent: true; }; ai: { effect: "destructive"; descripti ...[len=98874 sha1=e5841dde87c4]
+const HealthCheckApi: ClientDefinition<{ disassociateSystem: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ systemId: z.ZodString; configurationId: z.ZodString; }, z.core.$strip>, z.ZodVoid, ErrorMap, ResolvedProcedureMeta<{ gitops: { kind: string; idParam: string; }; docs: { summary: string; sideEffects: string[]; notes: string[]; idempotent: true; }; ai: { effect: "destructive"; descripti ...[len=98874 sha1=315f2a0102ec]
 ```
 
 ### HealthCheckConfigDetailsSlot
@@ -367,7 +367,7 @@ type HealthCheckConfiguration = z.infer<typeof HealthCheckConfigurationSchema>;
 
 ### HealthCheckConfigurationSchema
 ```ts
-const HealthCheckConfigurationSchema: z.ZodObject<{ id: z.ZodString; name: z.ZodString; strategyId: z.ZodString; config: z.ZodRecord<z.ZodString, z.ZodUnknown>; intervalSeconds: z.ZodNumber; collectors: z.ZodOptional<z.ZodArray<z.ZodObject<{ id: z.ZodString; collectorId: z.ZodString; config: z.ZodRecord<z.ZodString, z.ZodUnknown>; assertions: z.ZodOptional<z.ZodArray<z.ZodUnion<readonly [z.ZodObje ...[len=4581 sha1=6460994b7a8e]
+const HealthCheckConfigurationSchema: z.ZodObject<{ id: z.ZodString; name: z.ZodString; strategyId: z.ZodString; config: z.ZodRecord<z.ZodString, z.ZodUnknown>; intervalSeconds: z.ZodNumber; collectors: z.ZodOptional<z.ZodArray<z.ZodObject<{ id: z.ZodString; collectorId: z.ZodString; config: z.ZodRecord<z.ZodString, z.ZodUnknown>; assertions: z.ZodOptional<z.ZodArray<z.ZodUnion<readonly [z.ZodObje ...[len=4581 sha1=5d55c2742428]
 ```
 
 ### HealthCheckDiagramSlot
@@ -417,7 +417,7 @@ type HealthCheckProblemEvidence = z.infer<typeof HealthCheckProblemEvidenceSchem
 
 ### HealthCheckProblemEvidenceSchema
 ```ts
-const HealthCheckProblemEvidenceSchema: z.ZodObject<{ checkName: z.ZodString; systemName: z.ZodString; environmentName: z.ZodNullable<z.ZodString>; status: z.ZodEnum<{ degraded: "degraded"; unhealthy: "unhealthy"; healthy: "healthy"; }>; runStatus: z.ZodEnum<{ degraded: "degraded"; unhealthy: "unhealthy"; healthy: "healthy"; }>; runAt: z.ZodString; latencyMs: z.ZodNullable<z.ZodNumber>; sourceLabel: z.ZodNullable<z.ZodString>; failure: z.ZodNullable<z.ZodString>; collectors: z.ZodArray<z.ZodObject<{ id: z.ZodString; collectorId: z.ZodString; ok: z.ZodBoolean; error: z.ZodNullable<z.ZodString>; failedAssertions: z.ZodArray<z.ZodString>; }, z.core.$strip>>; }, z.core.$strip>
+const HealthCheckProblemEvidenceSchema: z.ZodObject<{ checkName: z.ZodString; systemName: z.ZodString; environmentName: z.ZodNullable<z.ZodString>; status: z.ZodEnum<{ degraded: "degraded"; healthy: "healthy"; unhealthy: "unhealthy"; }>; runStatus: z.ZodEnum<{ degraded: "degraded"; healthy: "healthy"; unhealthy: "unhealthy"; }>; runAt: z.ZodString; latencyMs: z.ZodNullable<z.ZodNumber>; sourceLabel: z.ZodNullable<z.ZodString>; failure: z.ZodNullable<z.ZodString>; collectors: z.ZodArray<z.ZodObject<{ id: z.ZodString; collectorId: z.ZodString; ok: z.ZodBoolean; error: z.ZodNullable<z.ZodString>; failedAssertions: z.ZodArray<z.ZodString>; }, z.core.$strip>>; }, z.core.$strip>
 ```
 
 ### HealthCheckProblemKey
@@ -442,7 +442,7 @@ type HealthCheckRunPublic = z.infer<typeof HealthCheckRunPublicSchema>;
 
 ### HealthCheckRunPublicSchema
 ```ts
-const HealthCheckRunPublicSchema: z.ZodObject<{ id: z.ZodString; configurationId: z.ZodString; systemId: z.ZodString; status: z.ZodEnum<{ degraded: "degraded"; unhealthy: "unhealthy"; healthy: "healthy"; }>; timestamp: z.ZodDate; latencyMs: z.ZodOptional<z.ZodNumber>; environmentId: z.ZodOptional<z.ZodString>; sourceId: z.ZodOptional<z.ZodString>; sourceLabel: z.ZodOptional<z.ZodString>; }, z.core.$strip>
+const HealthCheckRunPublicSchema: z.ZodObject<{ id: z.ZodString; configurationId: z.ZodString; systemId: z.ZodString; status: z.ZodEnum<{ degraded: "degraded"; healthy: "healthy"; unhealthy: "unhealthy"; }>; timestamp: z.ZodDate; latencyMs: z.ZodOptional<z.ZodNumber>; environmentId: z.ZodOptional<z.ZodString>; sourceId: z.ZodOptional<z.ZodString>; sourceLabel: z.ZodOptional<z.ZodString>; }, z.core.$strip>
 ```
 
 ### HealthCheckRunResult
@@ -452,12 +452,12 @@ type HealthCheckRunResult = z.infer<typeof HealthCheckRunResultSchema>;
 
 ### HealthCheckRunResultSchema
 ```ts
-const HealthCheckRunResultSchema: z.ZodObject<{ status: z.ZodEnum<{ degraded: "degraded"; unhealthy: "unhealthy"; healthy: "healthy"; }>; latencyMs: z.ZodNumber; message: z.ZodOptional<z.ZodString>; metadata: z.ZodObject<{ connected: z.ZodBoolean; connectionTimeMs: z.ZodOptional<z.ZodNumber>; timings: z.ZodOptional<z.ZodObject<{ dnsMs: z.ZodOptional<z.ZodNumber>; connectMs: z.ZodOptional<z.ZodNumber>; tlsMs: z.ZodOptional<z.ZodNumber>; waitMs: z.ZodOptional<z.ZodNumber>; transferMs: z.ZodOptional<z.ZodNumber>; processingMs: z.ZodOptional<z.ZodNumber>; }, z.core.$strip>>; collectors: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>; error: z.ZodOptional<z.ZodString>; transport: z.ZodOptional<z.ZodObject<{ stage: z.ZodEnum<{ connect: "connect"; response: "response"; dns: "dns"; tls: "tls"; request: "request"; }>; timedOut: z.ZodBoolean; message: z.ZodString; }, z.core.$strip>>; }, z.core.$strip>; }, z.core.$strip>
+const HealthCheckRunResultSchema: z.ZodObject<{ status: z.ZodEnum<{ degraded: "degraded"; healthy: "healthy"; unhealthy: "unhealthy"; }>; latencyMs: z.ZodNumber; message: z.ZodOptional<z.ZodString>; metadata: z.ZodObject<{ connected: z.ZodBoolean; connectionTimeMs: z.ZodOptional<z.ZodNumber>; timings: z.ZodOptional<z.ZodObject<{ dnsMs: z.ZodOptional<z.ZodNumber>; connectMs: z.ZodOptional<z.ZodNumber>; tlsMs: z.ZodOptional<z.ZodNumber>; waitMs: z.ZodOptional<z.ZodNumber>; transferMs: z.ZodOptional<z.ZodNumber>; processingMs: z.ZodOptional<z.ZodNumber>; }, z.core.$strip>>; collectors: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>; error: z.ZodOptional<z.ZodString>; transport: z.ZodOptional<z.ZodObject<{ stage: z.ZodEnum<{ connect: "connect"; dns: "dns"; tls: "tls"; request: "request"; response: "response"; }>; timedOut: z.ZodBoolean; message: z.ZodString; }, z.core.$strip>>; }, z.core.$strip>; }, z.core.$strip>
 ```
 
 ### HealthCheckRunSchema
 ```ts
-const HealthCheckRunSchema: z.ZodObject<{ id: z.ZodString; configurationId: z.ZodString; systemId: z.ZodString; status: z.ZodEnum<{ degraded: "degraded"; unhealthy: "unhealthy"; healthy: "healthy"; }>; result: z.ZodRecord<z.ZodString, z.ZodUnknown>; timestamp: z.ZodDate; latencyMs: z.ZodOptional<z.ZodNumber>; environmentId: z.ZodOptional<z.ZodString>; sourceId: z.ZodOptional<z.ZodString>; sourceLabel: z.ZodOptional<z.ZodString>; explanation: z.ZodOptional<z.ZodObject<{ headline: z.ZodOptional<z.ZodString>; items: z.ZodArray<z.ZodObject<{ entryId: z.ZodString; collectorId: z.ZodOptional<z.ZodString>; label: z.ZodString; error: z.ZodOptional<z.ZodString>; }, z.core.$strip>>; rules: z.ZodArray<z.ZodObject<{ ruleId: z.ZodString; key: z.ZodString; itemId: z.ZodString; itemLabel: z.ZodString; state: z.ZodEnum<{ error: "error"; pass: "pass"; fail: "fail"; skipped: "skipped"; }>; deciding: z.ZodBoolean; rule: z.ZodString; text: z.ZodString; }, z.core.$strip>>; }, z.core.$strip>>; }, z.core.$strip>
+const HealthCheckRunSchema: z.ZodObject<{ id: z.ZodString; configurationId: z.ZodString; systemId: z.ZodString; status: z.ZodEnum<{ degraded: "degraded"; healthy: "healthy"; unhealthy: "unhealthy"; }>; result: z.ZodRecord<z.ZodString, z.ZodUnknown>; timestamp: z.ZodDate; latencyMs: z.ZodOptional<z.ZodNumber>; environmentId: z.ZodOptional<z.ZodString>; sourceId: z.ZodOptional<z.ZodString>; sourceLabel: z.ZodOptional<z.ZodString>; explanation: z.ZodOptional<z.ZodObject<{ headline: z.ZodOptional<z.ZodString>; items: z.ZodArray<z.ZodObject<{ entryId: z.ZodString; collectorId: z.ZodOptional<z.ZodString>; label: z.ZodString; error: z.ZodOptional<z.ZodString>; }, z.core.$strip>>; rules: z.ZodArray<z.ZodObject<{ ruleId: z.ZodString; key: z.ZodString; itemId: z.ZodString; itemLabel: z.ZodString; state: z.ZodEnum<{ error: "error"; pass: "pass"; fail: "fail"; skipped: "skipped"; }>; deciding: z.ZodBoolean; rule: z.ZodString; text: z.ZodString; }, z.core.$strip>>; }, z.core.$strip>>; }, z.core.$strip>
 ```
 
 ### HealthCheckStatus
@@ -467,7 +467,7 @@ type HealthCheckStatus = z.infer<typeof HealthCheckStatusSchema>;
 
 ### HealthCheckStatusSchema
 ```ts
-const HealthCheckStatusSchema: z.ZodEnum<{ degraded: "degraded"; unhealthy: "unhealthy"; healthy: "healthy"; }>
+const HealthCheckStatusSchema: z.ZodEnum<{ degraded: "degraded"; healthy: "healthy"; unhealthy: "unhealthy"; }>
 ```
 
 ### HealthCheckStrategyDto
@@ -477,7 +477,7 @@ type HealthCheckStrategyDto = z.infer<typeof HealthCheckStrategyDtoSchema>;
 
 ### HealthCheckStrategyDtoSchema
 ```ts
-const HealthCheckStrategyDtoSchema: z.ZodObject<{ id: z.ZodString; displayName: z.ZodString; description: z.ZodOptional<z.ZodString>; icon: z.ZodOptional<z.ZodType<PluginIcon, unknown, z.core.$ZodTypeInternals<PluginIcon, unknown>>>; category: z.ZodString; categoryLabel: z.ZodString; categoryOrder: z.ZodNumber; templates: z.ZodOptional<z.ZodArray<z.ZodObject<{ id: z.ZodString; label: z.ZodString;  ...[len=1610 sha1=882c4a00d953]
+const HealthCheckStrategyDtoSchema: z.ZodObject<{ id: z.ZodString; displayName: z.ZodString; description: z.ZodOptional<z.ZodString>; icon: z.ZodOptional<z.ZodType<PluginIcon, unknown, z.core.$ZodTypeInternals<PluginIcon, unknown>>>; category: z.ZodString; categoryLabel: z.ZodString; categoryOrder: z.ZodNumber; templates: z.ZodOptional<z.ZodArray<z.ZodObject<{ id: z.ZodString; label: z.ZodString;  ...[len=1610 sha1=9724f17d09d9]
 ```
 
 ### HealthMetric
@@ -547,7 +547,7 @@ type HeartbeatBucket = z.infer<typeof HeartbeatBucketSchema>;
 
 ### HeartbeatBucketSchema
 ```ts
-const HeartbeatBucketSchema: z.ZodObject<{ start: z.ZodString; status: z.ZodEnum<{ degraded: "degraded"; unhealthy: "unhealthy"; healthy: "healthy"; no_data: "no_data"; }>; }, z.core.$strip>
+const HeartbeatBucketSchema: z.ZodObject<{ start: z.ZodString; status: z.ZodEnum<{ degraded: "degraded"; healthy: "healthy"; unhealthy: "unhealthy"; no_data: "no_data"; }>; }, z.core.$strip>
 ```
 
 ### HeartbeatStatus
@@ -557,7 +557,7 @@ type HeartbeatStatus = z.infer<typeof HeartbeatStatusSchema>;
 
 ### HeartbeatStatusSchema
 ```ts
-const HeartbeatStatusSchema: z.ZodEnum<{ degraded: "degraded"; unhealthy: "unhealthy"; healthy: "healthy"; no_data: "no_data"; }>
+const HeartbeatStatusSchema: z.ZodEnum<{ degraded: "degraded"; healthy: "healthy"; unhealthy: "unhealthy"; no_data: "no_data"; }>
 ```
 
 ### INHERITABLE_ASSIGNMENT_FIELDS
@@ -567,7 +567,7 @@ const INHERITABLE_ASSIGNMENT_FIELDS: readonly ["thresholds", "recovery", "locati
 
 ### INHERITABLE_FIELD_LABELS
 ```ts
-const INHERITABLE_FIELD_LABELS: Record<"retention" | "notifications" | "environments" | "thresholds" | "recovery" | "locations", string>
+const INHERITABLE_FIELD_LABELS: Record<"environments" | "retention" | "locations" | "thresholds" | "notifications" | "recovery", string>
 ```
 
 ### InheritableAssignmentField
@@ -577,7 +577,7 @@ type InheritableAssignmentField = z.infer<typeof InheritableAssignmentFieldSchem
 
 ### InheritableAssignmentFieldSchema
 ```ts
-const InheritableAssignmentFieldSchema: z.ZodEnum<{ retention: "retention"; notifications: "notifications"; environments: "environments"; thresholds: "thresholds"; recovery: "recovery"; locations: "locations"; }>
+const InheritableAssignmentFieldSchema: z.ZodEnum<{ environments: "environments"; retention: "retention"; locations: "locations"; thresholds: "thresholds"; notifications: "notifications"; recovery: "recovery"; }>
 ```
 
 ### LeanRun
@@ -782,7 +782,7 @@ const STRATEGY_CATEGORY_META: Readonly<Record<string, CategoryMeta>>
 
 ### SYSTEM_STATUS_CHANGED
 ```ts
-const SYSTEM_STATUS_CHANGED: Signal<{ systemId: string; previousStatus: "degraded" | "unknown" | "unhealthy" | "healthy"; newStatus: "degraded" | "unknown" | "unhealthy" | "healthy"; }>
+const SYSTEM_STATUS_CHANGED: Signal<{ systemId: string; previousStatus: "unknown" | "degraded" | "healthy" | "unhealthy"; newStatus: "unknown" | "degraded" | "healthy" | "unhealthy"; }>
 ```
 
 ### SentenceRule
@@ -858,12 +858,12 @@ type SystemHealthStatusResponse = z.infer<typeof SystemHealthStatusResponseSchem
 
 ### SystemHealthStatusSchema
 ```ts
-const SystemHealthStatusSchema: z.ZodEnum<{ degraded: "degraded"; unknown: "unknown"; unhealthy: "unhealthy"; healthy: "healthy"; }>
+const SystemHealthStatusSchema: z.ZodEnum<{ unknown: "unknown"; degraded: "degraded"; healthy: "healthy"; unhealthy: "unhealthy"; }>
 ```
 
 ### TestNowInputSchema
 ```ts
-const TestNowInputSchema: z.ZodObject<{ strategyId: z.ZodString; config: z.ZodRecord<z.ZodString, z.ZodUnknown>; collectors: z.ZodOptional<z.ZodArray<z.ZodObject<{ id: z.ZodString; collectorId: z.ZodString; config: z.ZodRecord<z.ZodString, z.ZodUnknown>; assertions: z.ZodOptional<z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{ kind: z.ZodLiteral<"group">; mode: z.ZodEnum<{ any: "any"; none: "none";  ...[len=3240 sha1=6b3aeecf31cd]
+const TestNowInputSchema: z.ZodObject<{ strategyId: z.ZodString; config: z.ZodRecord<z.ZodString, z.ZodUnknown>; collectors: z.ZodOptional<z.ZodArray<z.ZodObject<{ id: z.ZodString; collectorId: z.ZodString; config: z.ZodRecord<z.ZodString, z.ZodUnknown>; assertions: z.ZodOptional<z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{ kind: z.ZodLiteral<"group">; mode: z.ZodEnum<{ any: "any"; all: "all"; no ...[len=3240 sha1=59677d03dc3d]
 ```
 
 ### TlsChainEntry
@@ -888,7 +888,7 @@ type UpdateHealthCheckConfiguration = z.infer<typeof UpdateHealthCheckConfigurat
 
 ### UpdateHealthCheckConfigurationSchema
 ```ts
-const UpdateHealthCheckConfigurationSchema: z.ZodObject<{ name: z.ZodOptional<z.ZodString>; strategyId: z.ZodOptional<z.ZodString>; config: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>; intervalSeconds: z.ZodOptional<z.ZodNumber>; collectors: z.ZodOptional<z.ZodOptional<z.ZodArray<z.ZodObject<{ id: z.ZodString; collectorId: z.ZodString; config: z.ZodRecord<z.ZodString, z.ZodUnknown>; asse ...[len=4429 sha1=246f787b68b9]
+const UpdateHealthCheckConfigurationSchema: z.ZodObject<{ name: z.ZodOptional<z.ZodString>; strategyId: z.ZodOptional<z.ZodString>; config: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>; intervalSeconds: z.ZodOptional<z.ZodNumber>; collectors: z.ZodOptional<z.ZodOptional<z.ZodArray<z.ZodObject<{ id: z.ZodString; collectorId: z.ZodString; config: z.ZodRecord<z.ZodString, z.ZodUnknown>; asse ...[len=4429 sha1=e8187749e2a2]
 ```
 
 ### UptimeConfigSchema
@@ -903,7 +903,7 @@ type ValidateConfigurationInput = z.infer<typeof ValidateConfigurationInputSchem
 
 ### ValidateConfigurationInputSchema
 ```ts
-const ValidateConfigurationInputSchema: z.ZodObject<{ name: z.ZodString; strategyId: z.ZodString; config: z.ZodRecord<z.ZodString, z.ZodUnknown>; intervalSeconds: z.ZodNumber; collectors: z.ZodOptional<z.ZodArray<z.ZodObject<{ id: z.ZodString; collectorId: z.ZodString; config: z.ZodRecord<z.ZodString, z.ZodUnknown>; assertions: z.ZodOptional<z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{ kind: z.Zo ...[len=4335 sha1=e58550d97604]
+const ValidateConfigurationInputSchema: z.ZodObject<{ name: z.ZodString; strategyId: z.ZodString; config: z.ZodRecord<z.ZodString, z.ZodUnknown>; intervalSeconds: z.ZodNumber; collectors: z.ZodOptional<z.ZodArray<z.ZodObject<{ id: z.ZodString; collectorId: z.ZodString; config: z.ZodRecord<z.ZodString, z.ZodUnknown>; assertions: z.ZodOptional<z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{ kind: z.Zo ...[len=4335 sha1=c5abfb4c3e53]
 ```
 
 ### ValidateConfigurationResultSchema
@@ -1118,7 +1118,7 @@ const healthCheckAccess: { status: AccessRule; configuration: ResourceRules<{ re
 
 ### healthCheckContract
 ```ts
-const healthCheckContract: { disassociateSystem: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ systemId: z.ZodString; configurationId: z.ZodString; }, z.core.$strip>, z.ZodVoid, ErrorMap, ResolvedProcedureMeta<{ gitops: { kind: string; idParam: string; }; docs: { summary: string; sideEffects: string[]; notes: string[]; idempotent: true; }; ai: { effect: "destructive"; description: string;  ...[len=98861 sha1=8193ae3945d0]
+const healthCheckContract: { disassociateSystem: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ systemId: z.ZodString; configurationId: z.ZodString; }, z.core.$strip>, z.ZodVoid, ErrorMap, ResolvedProcedureMeta<{ gitops: { kind: string; idParam: string; }; docs: { summary: string; sideEffects: string[]; notes: string[]; idempotent: true; }; ai: { effect: "destructive"; description: string;  ...[len=98861 sha1=7ca9438f6a37]
 ```
 
 ### healthCheckEditorSectionAnchor
@@ -1133,7 +1133,7 @@ const healthCheckNameForm: FormDefinition<ZodObject<{ name: ZodString; }, $strip
 
 ### healthCheckProblem
 ```ts
-const healthCheckProblem: ProblemKind<{ configurationId: string; systemId: string; environmentId: string | null; }, { checkName: string; systemName: string; environmentName: string | null; status: "degraded" | "unhealthy" | "healthy"; runStatus: "degraded" | "unhealthy" | "healthy"; runAt: string; latencyMs: number | null; sourceLabel: string | null; failure: string | null; collectors: { id: string; collectorId: string; ok: boolean; error: string | null; failedAssertions: string[]; }[]; }>
+const healthCheckProblem: ProblemKind<{ configurationId: string; systemId: string; environmentId: string | null; }, { checkName: string; systemName: string; environmentName: string | null; status: "degraded" | "healthy" | "unhealthy"; runStatus: "degraded" | "healthy" | "unhealthy"; runAt: string; latencyMs: number | null; sourceLabel: string | null; failure: string | null; collectors: { id: string; collectorId: string; ok: boolean; error: string | null; failedAssertions: string[]; }[]; }>
 ```
 
 ### healthCheckRecoveryMs
@@ -1233,7 +1233,7 @@ function healthResultString(meta: ChartMeta): HealthResultField<z.ZodString>
 
 ### healthStatusAlertType
 ```ts
-const healthStatusAlertType: AlertType<NotificationTarget<CatalogSystemResource, `${string}.system`> | NotificationTarget<{ configurationId: string; name: string; }, `${string}.check`> | NotificationTarget<CatalogGroupResource, `${string}.group`>>
+const healthStatusAlertType: AlertType<NotificationTarget<CatalogSystemResource, `${string}.system`> | NotificationTarget<CatalogGroupResource, `${string}.group`> | NotificationTarget<{ configurationId: string; name: string; }, `${string}.check`>>
 ```
 
 ### healthStatusDataSourceSpec

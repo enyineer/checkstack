@@ -57,7 +57,7 @@ type NpmPluginSource = z.infer<typeof npmPluginSourceSchema>;
 
 ### PluginManagerApi
 ```ts
-const PluginManagerApi: ClientDefinition<{ listExtensionPoints: ContractProcedureBuilderWithInputOutput<z.ZodVoid, z.ZodObject<{ extensionPoints: z.ZodArray<z.ZodObject<{ id: z.ZodString; owner: z.ZodOptional<z.ZodString>; singleContributor: z.ZodBoolean; contributors: z.ZodArray<z.ZodObject<{ pluginId: z.ZodString; contributions: z.ZodArray<z.ZodObject<{ method: z.ZodString; id: z.ZodOptional<z.Z ...[len=8648 sha1=d39680e8be86]
+const PluginManagerApi: ClientDefinition<{ listExtensionPoints: ContractProcedureBuilderWithInputOutput<z.ZodVoid, z.ZodObject<{ extensionPoints: z.ZodArray<z.ZodObject<{ id: z.ZodString; owner: z.ZodOptional<z.ZodString>; singleContributor: z.ZodBoolean; contributors: z.ZodArray<z.ZodObject<{ pluginId: z.ZodString; contributions: z.ZodArray<z.ZodObject<{ method: z.ZodString; id: z.ZodOptional<z.Z ...[len=8648 sha1=7da31a3b94ec]
 ```
 
 ### PluginSource
@@ -82,22 +82,22 @@ const compatibilityIssueSchema: z.ZodObject<{ pluginName: z.ZodString; kind: z.Z
 
 ### installEventActionEnum
 ```ts
-const installEventActionEnum: z.ZodEnum<{ install: "install"; uninstall: "uninstall"; }>
+const installEventActionEnum: z.ZodEnum<{ uninstall: "uninstall"; install: "install"; }>
 ```
 
 ### installEventPhaseEnum
 ```ts
-const installEventPhaseEnum: z.ZodEnum<{ audit: "audit"; validate: "validate"; persist: "persist"; broadcast: "broadcast"; "in-process-load": "in-process-load"; "in-process-unload": "in-process-unload"; "destructive-cleanup": "destructive-cleanup"; }>
+const installEventPhaseEnum: z.ZodEnum<{ broadcast: "broadcast"; audit: "audit"; validate: "validate"; persist: "persist"; "in-process-load": "in-process-load"; "in-process-unload": "in-process-unload"; "destructive-cleanup": "destructive-cleanup"; }>
 ```
 
 ### installEventSchema
 ```ts
-const installEventSchema: z.ZodObject<{ id: z.ZodString; pluginName: z.ZodNullable<z.ZodString>; bundleId: z.ZodNullable<z.ZodString>; action: z.ZodEnum<{ install: "install"; uninstall: "uninstall"; }>; phase: z.ZodEnum<{ audit: "audit"; validate: "validate"; persist: "persist"; broadcast: "broadcast"; "in-process-load": "in-process-load"; "in-process-unload": "in-process-unload"; "destructive-cleanup": "destructive-cleanup"; }>; status: z.ZodEnum<{ failed: "failed"; started: "started"; succeeded: "succeeded"; }>; source: z.ZodNullable<z.ZodObject<{ type: z.ZodString; }, z.core.$loose>>; error: z.ZodNullable<z.ZodString>; instanceId: z.ZodString; userId: z.ZodNullable<z.ZodString>; createdAt: z.ZodString; }, z.core.$strip>
+const installEventSchema: z.ZodObject<{ id: z.ZodString; pluginName: z.ZodNullable<z.ZodString>; bundleId: z.ZodNullable<z.ZodString>; action: z.ZodEnum<{ uninstall: "uninstall"; install: "install"; }>; phase: z.ZodEnum<{ broadcast: "broadcast"; audit: "audit"; validate: "validate"; persist: "persist"; "in-process-load": "in-process-load"; "in-process-unload": "in-process-unload"; "destructive-cleanup": "destructive-cleanup"; }>; status: z.ZodEnum<{ failed: "failed"; succeeded: "succeeded"; started: "started"; }>; source: z.ZodNullable<z.ZodObject<{ type: z.ZodString; }, z.core.$loose>>; error: z.ZodNullable<z.ZodString>; instanceId: z.ZodString; userId: z.ZodNullable<z.ZodString>; createdAt: z.ZodString; }, z.core.$strip>
 ```
 
 ### installEventStatusEnum
 ```ts
-const installEventStatusEnum: z.ZodEnum<{ failed: "failed"; started: "started"; succeeded: "succeeded"; }>
+const installEventStatusEnum: z.ZodEnum<{ failed: "failed"; succeeded: "succeeded"; started: "started"; }>
 ```
 
 ### installEventStatusToKind
@@ -127,7 +127,7 @@ const pluginManagerAccess: { view: AccessRule; manage: AccessRule; }
 
 ### pluginManagerContract
 ```ts
-const pluginManagerContract: { listExtensionPoints: ContractProcedureBuilderWithInputOutput<z.ZodVoid, z.ZodObject<{ extensionPoints: z.ZodArray<z.ZodObject<{ id: z.ZodString; owner: z.ZodOptional<z.ZodString>; singleContributor: z.ZodBoolean; contributors: z.ZodArray<z.ZodObject<{ pluginId: z.ZodString; contributions: z.ZodArray<z.ZodObject<{ method: z.ZodString; id: z.ZodOptional<z.ZodString>; } ...[len=8635 sha1=3827d66f1d19]
+const pluginManagerContract: { listExtensionPoints: ContractProcedureBuilderWithInputOutput<z.ZodVoid, z.ZodObject<{ extensionPoints: z.ZodArray<z.ZodObject<{ id: z.ZodString; owner: z.ZodOptional<z.ZodString>; singleContributor: z.ZodBoolean; contributors: z.ZodArray<z.ZodObject<{ pluginId: z.ZodString; contributions: z.ZodArray<z.ZodObject<{ method: z.ZodString; id: z.ZodOptional<z.ZodString>; } ...[len=8635 sha1=5c1ac6167b05]
 ```
 
 ### pluginManagerRoutes

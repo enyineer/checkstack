@@ -12,7 +12,7 @@ type AdapterCapabilities = z.infer<typeof AdapterCapabilitiesSchema>;
 
 ### AdapterCapabilitiesSchema
 ```ts
-const AdapterCapabilitiesSchema: z.ZodObject<{ maxObjectBytes: z.ZodNullable<z.ZodNumber>; supportsMultipart: z.ZodBoolean; sharedAcrossPods: z.ZodEnum<{ yes: "yes"; no: "no"; verify: "verify"; }>; defaultFor: z.ZodArray<z.ZodEnum<{ small: "small"; large: "large"; }>>; }, z.core.$strip>
+const AdapterCapabilitiesSchema: z.ZodObject<{ maxObjectBytes: z.ZodNullable<z.ZodNumber>; supportsMultipart: z.ZodBoolean; sharedAcrossPods: z.ZodEnum<{ yes: "yes"; verify: "verify"; no: "no"; }>; defaultFor: z.ZodArray<z.ZodEnum<{ small: "small"; large: "large"; }>>; }, z.core.$strip>
 ```
 
 ### AdapterInfo
@@ -22,7 +22,7 @@ type AdapterInfo = z.infer<typeof AdapterInfoSchema>;
 
 ### AdapterInfoSchema
 ```ts
-const AdapterInfoSchema: z.ZodObject<{ id: z.ZodString; displayName: z.ZodString; description: z.ZodString; sizeClasses: z.ZodArray<z.ZodEnum<{ small: "small"; large: "large"; }>>; capabilities: z.ZodObject<{ maxObjectBytes: z.ZodNullable<z.ZodNumber>; supportsMultipart: z.ZodBoolean; sharedAcrossPods: z.ZodEnum<{ yes: "yes"; no: "no"; verify: "verify"; }>; defaultFor: z.ZodArray<z.ZodEnum<{ small: "small"; large: "large"; }>>; }, z.core.$strip>; requirements: z.ZodArray<z.ZodString>; pros: z.ZodArray<z.ZodString>; cons: z.ZodArray<z.ZodString>; configSchema: z.ZodRecord<z.ZodString, z.ZodUnknown>; config: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>; configured: z.ZodBoolean; }, z.core.$strip>
+const AdapterInfoSchema: z.ZodObject<{ id: z.ZodString; displayName: z.ZodString; description: z.ZodString; sizeClasses: z.ZodArray<z.ZodEnum<{ small: "small"; large: "large"; }>>; capabilities: z.ZodObject<{ maxObjectBytes: z.ZodNullable<z.ZodNumber>; supportsMultipart: z.ZodBoolean; sharedAcrossPods: z.ZodEnum<{ yes: "yes"; verify: "verify"; no: "no"; }>; defaultFor: z.ZodArray<z.ZodEnum<{ small: "small"; large: "large"; }>>; }, z.core.$strip>; requirements: z.ZodArray<z.ZodString>; pros: z.ZodArray<z.ZodString>; cons: z.ZodArray<z.ZodString>; configSchema: z.ZodRecord<z.ZodString, z.ZodUnknown>; config: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>; configured: z.ZodBoolean; }, z.core.$strip>
 ```
 
 ### AdapterUsage
@@ -67,7 +67,7 @@ type MoveState = z.infer<typeof MoveStateSchema>;
 
 ### MoveStateSchema
 ```ts
-const MoveStateSchema: z.ZodObject<{ sizeClass: z.ZodEnum<{ small: "small"; large: "large"; }>; status: z.ZodEnum<{ error: "error"; completed: "completed"; idle: "idle"; running: "running"; }>; target: z.ZodNullable<z.ZodString>; total: z.ZodNumber; moved: z.ZodNumber; bytesMoved: z.ZodNumber; error: z.ZodNullable<z.ZodString>; startedAt: z.ZodNullable<z.ZodDate>; finishedAt: z.ZodNullable<z.ZodDate>; }, z.core.$strip>
+const MoveStateSchema: z.ZodObject<{ sizeClass: z.ZodEnum<{ small: "small"; large: "large"; }>; status: z.ZodEnum<{ error: "error"; running: "running"; idle: "idle"; completed: "completed"; }>; target: z.ZodNullable<z.ZodString>; total: z.ZodNumber; moved: z.ZodNumber; bytesMoved: z.ZodNumber; error: z.ZodNullable<z.ZodString>; startedAt: z.ZodNullable<z.ZodDate>; finishedAt: z.ZodNullable<z.ZodDate>; }, z.core.$strip>
 ```
 
 ### MoveStatus
@@ -77,7 +77,7 @@ type MoveStatus = z.infer<typeof MoveStatusSchema>;
 
 ### MoveStatusSchema
 ```ts
-const MoveStatusSchema: z.ZodEnum<{ error: "error"; completed: "completed"; idle: "idle"; running: "running"; }>
+const MoveStatusSchema: z.ZodEnum<{ error: "error"; running: "running"; idle: "idle"; completed: "completed"; }>
 ```
 
 ### NamespaceGcState
@@ -127,7 +127,7 @@ type ProbeResult = z.infer<typeof ProbeResultSchema>;
 
 ### ProbeResultSchema
 ```ts
-const ProbeResultSchema: z.ZodObject<{ ok: z.ZodBoolean; message: z.ZodString; details: z.ZodOptional<z.ZodString>; durationMs: z.ZodOptional<z.ZodNumber>; steps: z.ZodArray<z.ZodObject<{ name: z.ZodEnum<{ visibility: "visibility"; read: "read"; delete: "delete"; connect: "connect"; verify: "verify"; write: "write"; }>; ok: z.ZodBoolean; durationMs: z.ZodNumber; message: z.ZodOptional<z.ZodString>; }, z.core.$strip>>; }, z.core.$strip>
+const ProbeResultSchema: z.ZodObject<{ ok: z.ZodBoolean; message: z.ZodString; details: z.ZodOptional<z.ZodString>; durationMs: z.ZodOptional<z.ZodNumber>; steps: z.ZodArray<z.ZodObject<{ name: z.ZodEnum<{ read: "read"; visibility: "visibility"; connect: "connect"; delete: "delete"; write: "write"; verify: "verify"; }>; ok: z.ZodBoolean; durationMs: z.ZodNumber; message: z.ZodOptional<z.ZodString>; }, z.core.$strip>>; }, z.core.$strip>
 ```
 
 ### ProbeStep
@@ -137,7 +137,7 @@ type ProbeStep = z.infer<typeof ProbeStepSchema>;
 
 ### ProbeStepSchema
 ```ts
-const ProbeStepSchema: z.ZodObject<{ name: z.ZodEnum<{ visibility: "visibility"; read: "read"; delete: "delete"; connect: "connect"; verify: "verify"; write: "write"; }>; ok: z.ZodBoolean; durationMs: z.ZodNumber; message: z.ZodOptional<z.ZodString>; }, z.core.$strip>
+const ProbeStepSchema: z.ZodObject<{ name: z.ZodEnum<{ read: "read"; visibility: "visibility"; connect: "connect"; delete: "delete"; write: "write"; verify: "verify"; }>; ok: z.ZodBoolean; durationMs: z.ZodNumber; message: z.ZodOptional<z.ZodString>; }, z.core.$strip>
 ```
 
 ### STORAGE_POSTGRES_MAX_OBJECT_BYTES
@@ -162,7 +162,7 @@ type SharedAcrossPods = z.infer<typeof SharedAcrossPodsSchema>;
 
 ### SharedAcrossPodsSchema
 ```ts
-const SharedAcrossPodsSchema: z.ZodEnum<{ yes: "yes"; no: "no"; verify: "verify"; }>
+const SharedAcrossPodsSchema: z.ZodEnum<{ yes: "yes"; verify: "verify"; no: "no"; }>
 ```
 
 ### StorageAdapterIdSchema
@@ -172,7 +172,7 @@ const StorageAdapterIdSchema: z.ZodString
 
 ### StorageApi
 ```ts
-const StorageApi: ClientDefinition<{ getOverview: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ classes: z.ZodArray<z.ZodObject<{ sizeClass: z.ZodEnum<{ small: "small"; large: "large"; }>; adapterId: z.ZodNullable<z.ZodString>; isDefault: z.ZodBoolean; state: z.ZodEnum<{ ready: "ready"; unconfigured: "unconfigured"; "missing-adapter": "missing-adapter"; }>; message: z. ...[len=6472 sha1=9b9777caf6f1]
+const StorageApi: ClientDefinition<{ getOverview: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ classes: z.ZodArray<z.ZodObject<{ sizeClass: z.ZodEnum<{ small: "small"; large: "large"; }>; adapterId: z.ZodNullable<z.ZodString>; isDefault: z.ZodBoolean; state: z.ZodEnum<{ ready: "ready"; unconfigured: "unconfigured"; "missing-adapter": "missing-adapter"; }>; message: z. ...[len=6472 sha1=e010298aa624]
 ```
 
 ### StorageContract
@@ -192,7 +192,7 @@ type StorageOverview = z.infer<typeof StorageOverviewSchema>;
 
 ### StorageOverviewSchema
 ```ts
-const StorageOverviewSchema: z.ZodObject<{ classes: z.ZodArray<z.ZodObject<{ sizeClass: z.ZodEnum<{ small: "small"; large: "large"; }>; adapterId: z.ZodNullable<z.ZodString>; isDefault: z.ZodBoolean; state: z.ZodEnum<{ ready: "ready"; unconfigured: "unconfigured"; "missing-adapter": "missing-adapter"; }>; message: z.ZodOptional<z.ZodString>; }, z.core.$strip>>; adapters: z.ZodArray<z.ZodObject<{ i ...[len=2485 sha1=4bb0be571238]
+const StorageOverviewSchema: z.ZodObject<{ classes: z.ZodArray<z.ZodObject<{ sizeClass: z.ZodEnum<{ small: "small"; large: "large"; }>; adapterId: z.ZodNullable<z.ZodString>; isDefault: z.ZodBoolean; state: z.ZodEnum<{ ready: "ready"; unconfigured: "unconfigured"; "missing-adapter": "missing-adapter"; }>; message: z.ZodOptional<z.ZodString>; }, z.core.$strip>>; adapters: z.ZodArray<z.ZodObject<{ i ...[len=2485 sha1=f93f4beab291]
 ```
 
 ### StorageSizeClass
@@ -222,7 +222,7 @@ const storageCapabilities: Record<"view" | "manage", CapabilityDefinition>
 
 ### storageContract
 ```ts
-const storageContract: { getOverview: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ classes: z.ZodArray<z.ZodObject<{ sizeClass: z.ZodEnum<{ small: "small"; large: "large"; }>; adapterId: z.ZodNullable<z.ZodString>; isDefault: z.ZodBoolean; state: z.ZodEnum<{ ready: "ready"; unconfigured: "unconfigured"; "missing-adapter": "missing-adapter"; }>; message: z.ZodOptional< ...[len=6459 sha1=c822cb8fd9f7]
+const storageContract: { getOverview: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ classes: z.ZodArray<z.ZodObject<{ sizeClass: z.ZodEnum<{ small: "small"; large: "large"; }>; adapterId: z.ZodNullable<z.ZodString>; isDefault: z.ZodBoolean; state: z.ZodEnum<{ ready: "ready"; unconfigured: "unconfigured"; "missing-adapter": "missing-adapter"; }>; message: z.ZodOptional< ...[len=6459 sha1=0f8cac5d1560]
 ```
 
 ### storageRoutes

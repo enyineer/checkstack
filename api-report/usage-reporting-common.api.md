@@ -12,7 +12,7 @@ type AnyUsageReport = z.infer<typeof AnyUsageReportSchema>;
 
 ### AnyUsageReportSchema
 ```ts
-const AnyUsageReportSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{ schemaVersion: z.ZodLiteral<1>; installationId: z.ZodString; level: z.ZodEnum<{ errors: "errors"; usage: "usage"; basic: "basic"; }>; periodStart: z.ZodString; periodEnd: z.ZodString; basic: z.ZodObject<{ version: z.ZodString; deployment: z.ZodEnum<{ other: "other"; docker: "docker"; kubernetes: "kubernetes"; }>; runtime: z.ZodObje ...[len=2582 sha1=05fefcd293a7]
+const AnyUsageReportSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{ schemaVersion: z.ZodLiteral<1>; installationId: z.ZodString; level: z.ZodEnum<{ errors: "errors"; basic: "basic"; usage: "usage"; }>; periodStart: z.ZodString; periodEnd: z.ZodString; basic: z.ZodObject<{ version: z.ZodString; deployment: z.ZodEnum<{ other: "other"; docker: "docker"; kubernetes: "kubernetes"; }>; runtime: z.ZodObje ...[len=2582 sha1=9c8247f12e2b]
 ```
 
 ### BasicSectionSchema
@@ -42,7 +42,7 @@ type ContributedMetricDto = z.infer<typeof ContributedMetricDtoSchema>;
 
 ### ContributedMetricDtoSchema
 ```ts
-const ContributedMetricDtoSchema: z.ZodObject<{ key: z.ZodString; kind: z.ZodEnum<{ size: "size"; counter: "counter"; gauge: "gauge"; }>; level: z.ZodEnum<{ usage: "usage"; basic: "basic"; }>; label: z.ZodString; description: z.ZodString; unit: z.ZodOptional<z.ZodString>; }, z.core.$strip>
+const ContributedMetricDtoSchema: z.ZodObject<{ key: z.ZodString; kind: z.ZodEnum<{ size: "size"; gauge: "gauge"; counter: "counter"; }>; level: z.ZodEnum<{ basic: "basic"; usage: "usage"; }>; label: z.ZodString; description: z.ZodString; unit: z.ZodOptional<z.ZodString>; }, z.core.$strip>
 ```
 
 ### DEFAULT_USAGE_REPORT_ENDPOINT
@@ -122,7 +122,7 @@ const INFRASTRUCTURE_VALUE_PATTERN: RegExp
 
 ### LastReportOutputSchema
 ```ts
-const LastReportOutputSchema: z.ZodObject<{ report: z.ZodNullable<z.ZodDiscriminatedUnion<[z.ZodObject<{ schemaVersion: z.ZodLiteral<1>; installationId: z.ZodString; level: z.ZodEnum<{ errors: "errors"; usage: "usage"; basic: "basic"; }>; periodStart: z.ZodString; periodEnd: z.ZodString; basic: z.ZodObject<{ version: z.ZodString; deployment: z.ZodEnum<{ other: "other"; docker: "docker"; kubernetes ...[len=2712 sha1=fb881a72d1c5]
+const LastReportOutputSchema: z.ZodObject<{ report: z.ZodNullable<z.ZodDiscriminatedUnion<[z.ZodObject<{ schemaVersion: z.ZodLiteral<1>; installationId: z.ZodString; level: z.ZodEnum<{ errors: "errors"; basic: "basic"; usage: "usage"; }>; periodStart: z.ZodString; periodEnd: z.ZodString; basic: z.ZodObject<{ version: z.ZodString; deployment: z.ZodEnum<{ other: "other"; docker: "docker"; kubernetes ...[len=2712 sha1=69f2397e12f6]
 ```
 
 ### LastReportStatusSchema
@@ -167,7 +167,7 @@ type NavSource = z.infer<typeof NavSourceSchema>;
 
 ### NavSourceSchema
 ```ts
-const NavSourceSchema: z.ZodEnum<{ link: "link"; other: "other"; sidebar: "sidebar"; commandPalette: "commandPalette"; breadcrumb: "breadcrumb"; }>
+const NavSourceSchema: z.ZodEnum<{ link: "link"; other: "other"; breadcrumb: "breadcrumb"; sidebar: "sidebar"; commandPalette: "commandPalette"; }>
 ```
 
 ### PACKAGE_NAME_PATTERN
@@ -182,12 +182,12 @@ const PLUGIN_ID_PATTERN: RegExp
 
 ### PreviewReportInputSchema
 ```ts
-const PreviewReportInputSchema: z.ZodObject<{ level: z.ZodOptional<z.ZodEnum<{ errors: "errors"; usage: "usage"; basic: "basic"; }>>; }, z.core.$strip>
+const PreviewReportInputSchema: z.ZodObject<{ level: z.ZodOptional<z.ZodEnum<{ errors: "errors"; basic: "basic"; usage: "usage"; }>>; }, z.core.$strip>
 ```
 
 ### PreviewReportOutputSchema
 ```ts
-const PreviewReportOutputSchema: z.ZodObject<{ report: z.ZodNullable<z.ZodObject<{ schemaVersion: z.ZodLiteral<1>; installationId: z.ZodString; level: z.ZodEnum<{ errors: "errors"; usage: "usage"; basic: "basic"; }>; periodStart: z.ZodString; periodEnd: z.ZodString; basic: z.ZodObject<{ version: z.ZodString; deployment: z.ZodEnum<{ other: "other"; docker: "docker"; kubernetes: "kubernetes"; }>; ru ...[len=2599 sha1=77d44161bd61]
+const PreviewReportOutputSchema: z.ZodObject<{ report: z.ZodNullable<z.ZodObject<{ schemaVersion: z.ZodLiteral<1>; installationId: z.ZodString; level: z.ZodEnum<{ errors: "errors"; basic: "basic"; usage: "usage"; }>; periodStart: z.ZodString; periodEnd: z.ZodString; basic: z.ZodObject<{ version: z.ZodString; deployment: z.ZodEnum<{ other: "other"; docker: "docker"; kubernetes: "kubernetes"; }>; ru ...[len=2599 sha1=e245d3d27e70]
 ```
 
 ### REPORT_LEVELS
@@ -237,7 +237,7 @@ type RecordUiEventsInput = z.input<typeof RecordUiEventsInputSchema>;
 
 ### RecordUiEventsInputSchema
 ```ts
-const RecordUiEventsInputSchema: z.ZodObject<{ routeViews: z.ZodDefault<z.ZodArray<z.ZodObject<{ routeId: z.ZodString; count: z.ZodNumber; }, z.core.$strip>>>; navSources: z.ZodDefault<z.ZodArray<z.ZodObject<{ source: z.ZodEnum<{ link: "link"; other: "other"; sidebar: "sidebar"; commandPalette: "commandPalette"; breadcrumb: "breadcrumb"; }>; count: z.ZodNumber; }, z.core.$strip>>>; legacyRedirects: z.ZodDefault<z.ZodNumber>; notFound: z.ZodDefault<z.ZodNumber>; }, z.core.$strip>
+const RecordUiEventsInputSchema: z.ZodObject<{ routeViews: z.ZodDefault<z.ZodArray<z.ZodObject<{ routeId: z.ZodString; count: z.ZodNumber; }, z.core.$strip>>>; navSources: z.ZodDefault<z.ZodArray<z.ZodObject<{ source: z.ZodEnum<{ link: "link"; other: "other"; breadcrumb: "breadcrumb"; sidebar: "sidebar"; commandPalette: "commandPalette"; }>; count: z.ZodNumber; }, z.core.$strip>>>; legacyRedirects: z.ZodDefault<z.ZodNumber>; notFound: z.ZodDefault<z.ZodNumber>; }, z.core.$strip>
 ```
 
 ### ReportLevel
@@ -247,7 +247,7 @@ type ReportLevel = z.infer<typeof ReportLevelSchema>;
 
 ### ReportLevelSchema
 ```ts
-const ReportLevelSchema: z.ZodEnum<{ errors: "errors"; usage: "usage"; basic: "basic"; }>
+const ReportLevelSchema: z.ZodEnum<{ errors: "errors"; basic: "basic"; usage: "usage"; }>
 ```
 
 ### RouteIdSchema
@@ -292,7 +292,7 @@ const SIZE_BUCKETS: readonly ["0", "1-10", "11-50", "51-200", "201-1000", "1001+
 
 ### SetLevelInputSchema
 ```ts
-const SetLevelInputSchema: z.ZodObject<{ level: z.ZodEnum<{ off: "off"; errors: "errors"; usage: "usage"; basic: "basic"; }>; }, z.core.$strip>
+const SetLevelInputSchema: z.ZodObject<{ level: z.ZodEnum<{ errors: "errors"; off: "off"; basic: "basic"; usage: "usage"; }>; }, z.core.$strip>
 ```
 
 ### USAGE_REPORTING_LEVELS
@@ -317,22 +317,22 @@ type UsageReport = z.infer<typeof UsageReportSchema>;
 
 ### UsageReportCategoryDtoSchema
 ```ts
-const UsageReportCategoryDtoSchema: z.ZodObject<{ id: z.ZodEnum<{ errors: "errors"; usage: "usage"; basic: "basic"; }>; level: z.ZodEnum<{ errors: "errors"; usage: "usage"; basic: "basic"; }>; title: z.ZodString; description: z.ZodString; since: z.ZodNumber; }, z.core.$strip>
+const UsageReportCategoryDtoSchema: z.ZodObject<{ id: z.ZodEnum<{ errors: "errors"; basic: "basic"; usage: "usage"; }>; level: z.ZodEnum<{ errors: "errors"; basic: "basic"; usage: "usage"; }>; title: z.ZodString; description: z.ZodString; since: z.ZodNumber; }, z.core.$strip>
 ```
 
 ### UsageReportSchema
 ```ts
-const UsageReportSchema: z.ZodObject<{ schemaVersion: z.ZodLiteral<1>; installationId: z.ZodString; level: z.ZodEnum<{ errors: "errors"; usage: "usage"; basic: "basic"; }>; periodStart: z.ZodString; periodEnd: z.ZodString; basic: z.ZodObject<{ version: z.ZodString; deployment: z.ZodEnum<{ other: "other"; docker: "docker"; kubernetes: "kubernetes"; }>; runtime: z.ZodObject<{ bun: z.ZodString; os: z ...[len=2535 sha1=d27917c058dd]
+const UsageReportSchema: z.ZodObject<{ schemaVersion: z.ZodLiteral<1>; installationId: z.ZodString; level: z.ZodEnum<{ errors: "errors"; basic: "basic"; usage: "usage"; }>; periodStart: z.ZodString; periodEnd: z.ZodString; basic: z.ZodObject<{ version: z.ZodString; deployment: z.ZodEnum<{ other: "other"; docker: "docker"; kubernetes: "kubernetes"; }>; runtime: z.ZodObject<{ bun: z.ZodString; os: z ...[len=2535 sha1=a786a3034c91]
 ```
 
 ### UsageReportSchemaV1
 ```ts
-const UsageReportSchemaV1: z.ZodObject<{ schemaVersion: z.ZodLiteral<1>; installationId: z.ZodString; level: z.ZodEnum<{ errors: "errors"; usage: "usage"; basic: "basic"; }>; periodStart: z.ZodString; periodEnd: z.ZodString; basic: z.ZodObject<{ version: z.ZodString; deployment: z.ZodEnum<{ other: "other"; docker: "docker"; kubernetes: "kubernetes"; }>; runtime: z.ZodObject<{ bun: z.ZodString; os: ...[len=2537 sha1=892e93ded854]
+const UsageReportSchemaV1: z.ZodObject<{ schemaVersion: z.ZodLiteral<1>; installationId: z.ZodString; level: z.ZodEnum<{ errors: "errors"; basic: "basic"; usage: "usage"; }>; periodStart: z.ZodString; periodEnd: z.ZodString; basic: z.ZodObject<{ version: z.ZodString; deployment: z.ZodEnum<{ other: "other"; docker: "docker"; kubernetes: "kubernetes"; }>; runtime: z.ZodObject<{ bun: z.ZodString; os: ...[len=2537 sha1=8f27d8c4dfca]
 ```
 
 ### UsageReportingApi
 ```ts
-const UsageReportingApi: ClientDefinition<{ getStatus: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, ZodObject<{ level: ZodEnum<{ off: "off"; errors: "errors"; usage: "usage"; basic: "basic"; }>; source: ZodEnum<{ environment: "environment"; admin: "admin"; }>; needsDecision: ZodBoolean; schemaVersion: ZodNumber; categories: ZodArray<ZodObject<{ id: ZodEnum<{ errors: "errors"; usage ...[len=8863 sha1=7717b5dce370]
+const UsageReportingApi: ClientDefinition<{ getStatus: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, ZodObject<{ level: ZodEnum<{ errors: "errors"; off: "off"; basic: "basic"; usage: "usage"; }>; source: ZodEnum<{ admin: "admin"; environment: "environment"; }>; needsDecision: ZodBoolean; schemaVersion: ZodNumber; categories: ZodArray<ZodObject<{ id: ZodEnum<{ errors: "errors"; basic ...[len=8863 sha1=9a597c745079]
 ```
 
 ### UsageReportingLevel
@@ -342,7 +342,7 @@ type UsageReportingLevel = z.infer<typeof UsageReportingLevelSchema>;
 
 ### UsageReportingLevelSchema
 ```ts
-const UsageReportingLevelSchema: z.ZodEnum<{ off: "off"; errors: "errors"; usage: "usage"; basic: "basic"; }>
+const UsageReportingLevelSchema: z.ZodEnum<{ errors: "errors"; off: "off"; basic: "basic"; usage: "usage"; }>
 ```
 
 ### UsageReportingSource
@@ -352,7 +352,7 @@ type UsageReportingSource = z.infer<typeof UsageReportingSourceSchema>;
 
 ### UsageReportingSourceSchema
 ```ts
-const UsageReportingSourceSchema: z.ZodEnum<{ environment: "environment"; admin: "admin"; }>
+const UsageReportingSourceSchema: z.ZodEnum<{ admin: "admin"; environment: "environment"; }>
 ```
 
 ### UsageReportingStatus
@@ -362,7 +362,7 @@ type UsageReportingStatus = z.infer<typeof UsageReportingStatusSchema>;
 
 ### UsageReportingStatusSchema
 ```ts
-const UsageReportingStatusSchema: z.ZodObject<{ level: z.ZodEnum<{ off: "off"; errors: "errors"; usage: "usage"; basic: "basic"; }>; source: z.ZodEnum<{ environment: "environment"; admin: "admin"; }>; needsDecision: z.ZodBoolean; schemaVersion: z.ZodNumber; categories: z.ZodArray<z.ZodObject<{ id: z.ZodEnum<{ errors: "errors"; usage: "usage"; basic: "basic"; }>; level: z.ZodEnum<{ errors: "errors"; usage: "usage"; basic: "basic"; }>; title: z.ZodString; description: z.ZodString; since: z.ZodNumber; }, z.core.$strip>>; contributedMetrics: z.ZodArray<z.ZodObject<{ key: z.ZodString; kind: z.ZodEnum<{ size: "size"; counter: "counter"; gauge: "gauge"; }>; level: z.ZodEnum<{ usage: "usage"; basic: "basic"; }>; label: z.ZodString; description: z.ZodString; unit: z.ZodOptional<z.ZodString>; }, z.core.$strip>>; lastReportAt: z.ZodNullable<z.ZodString>; lastReportStatus: z.ZodNullable<z.ZodString>; }, z.core.$strip>
+const UsageReportingStatusSchema: z.ZodObject<{ level: z.ZodEnum<{ errors: "errors"; off: "off"; basic: "basic"; usage: "usage"; }>; source: z.ZodEnum<{ admin: "admin"; environment: "environment"; }>; needsDecision: z.ZodBoolean; schemaVersion: z.ZodNumber; categories: z.ZodArray<z.ZodObject<{ id: z.ZodEnum<{ errors: "errors"; basic: "basic"; usage: "usage"; }>; level: z.ZodEnum<{ errors: "errors"; basic: "basic"; usage: "usage"; }>; title: z.ZodString; description: z.ZodString; since: z.ZodNumber; }, z.core.$strip>>; contributedMetrics: z.ZodArray<z.ZodObject<{ key: z.ZodString; kind: z.ZodEnum<{ size: "size"; gauge: "gauge"; counter: "counter"; }>; level: z.ZodEnum<{ basic: "basic"; usage: "usage"; }>; label: z.ZodString; description: z.ZodString; unit: z.ZodOptional<z.ZodString>; }, z.core.$strip>>; lastReportAt: z.ZodNullable<z.ZodString>; lastReportStatus: z.ZodNullable<z.ZodString>; }, z.core.$strip>
 ```
 
 ### UsageSectionSchema
@@ -422,7 +422,7 @@ const pluginMetadata: { pluginId: string; title: string; }
 
 ### usageReportSchemas
 ```ts
-const usageReportSchemas: { readonly 1: z.ZodObject<{ schemaVersion: z.ZodLiteral<1>; installationId: z.ZodString; level: z.ZodEnum<{ errors: "errors"; usage: "usage"; basic: "basic"; }>; periodStart: z.ZodString; periodEnd: z.ZodString; basic: z.ZodObject<{ version: z.ZodString; deployment: z.ZodEnum<{ other: "other"; docker: "docker"; kubernetes: "kubernetes"; }>; runtime: z.ZodObject<{ bun: z.Z ...[len=2553 sha1=fd1fad4409a1]
+const usageReportSchemas: { readonly 1: z.ZodObject<{ schemaVersion: z.ZodLiteral<1>; installationId: z.ZodString; level: z.ZodEnum<{ errors: "errors"; basic: "basic"; usage: "usage"; }>; periodStart: z.ZodString; periodEnd: z.ZodString; basic: z.ZodObject<{ version: z.ZodString; deployment: z.ZodEnum<{ other: "other"; docker: "docker"; kubernetes: "kubernetes"; }>; runtime: z.ZodObject<{ bun: z.Z ...[len=2553 sha1=c47565689531]
 ```
 
 ### usageReportingAccess
@@ -437,7 +437,7 @@ const usageReportingCapabilities: Record<"manage", CapabilityDefinition>
 
 ### usageReportingContract
 ```ts
-const usageReportingContract: { getStatus: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, ZodObject<{ level: ZodEnum<{ off: "off"; errors: "errors"; usage: "usage"; basic: "basic"; }>; source: ZodEnum<{ environment: "environment"; admin: "admin"; }>; needsDecision: ZodBoolean; schemaVersion: ZodNumber; categories: ZodArray<ZodObject<{ id: ZodEnum<{ errors: "errors"; usage: "usage"; b ...[len=8850 sha1=3d84330d3516]
+const usageReportingContract: { getStatus: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, ZodObject<{ level: ZodEnum<{ errors: "errors"; off: "off"; basic: "basic"; usage: "usage"; }>; source: ZodEnum<{ admin: "admin"; environment: "environment"; }>; needsDecision: ZodBoolean; schemaVersion: ZodNumber; categories: ZodArray<ZodObject<{ id: ZodEnum<{ errors: "errors"; basic: "basic"; u ...[len=8850 sha1=873b86d41017]
 ```
 
 ### usageReportingRoutes
@@ -459,7 +459,7 @@ type AnyUsageReport = z.infer<typeof AnyUsageReportSchema>;
 
 ### AnyUsageReportSchema
 ```ts
-const AnyUsageReportSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{ schemaVersion: z.ZodLiteral<1>; installationId: z.ZodString; level: z.ZodEnum<{ errors: "errors"; usage: "usage"; basic: "basic"; }>; periodStart: z.ZodString; periodEnd: z.ZodString; basic: z.ZodObject<{ version: z.ZodString; deployment: z.ZodEnum<{ other: "other"; docker: "docker"; kubernetes: "kubernetes"; }>; runtime: z.ZodObje ...[len=2582 sha1=05fefcd293a7]
+const AnyUsageReportSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{ schemaVersion: z.ZodLiteral<1>; installationId: z.ZodString; level: z.ZodEnum<{ errors: "errors"; basic: "basic"; usage: "usage"; }>; periodStart: z.ZodString; periodEnd: z.ZodString; basic: z.ZodObject<{ version: z.ZodString; deployment: z.ZodEnum<{ other: "other"; docker: "docker"; kubernetes: "kubernetes"; }>; runtime: z.ZodObje ...[len=2582 sha1=9c8247f12e2b]
 ```
 
 ### BasicSectionSchema
@@ -574,7 +574,7 @@ type NavSource = z.infer<typeof NavSourceSchema>;
 
 ### NavSourceSchema
 ```ts
-const NavSourceSchema: z.ZodEnum<{ link: "link"; other: "other"; sidebar: "sidebar"; commandPalette: "commandPalette"; breadcrumb: "breadcrumb"; }>
+const NavSourceSchema: z.ZodEnum<{ link: "link"; other: "other"; breadcrumb: "breadcrumb"; sidebar: "sidebar"; commandPalette: "commandPalette"; }>
 ```
 
 ### PACKAGE_NAME_PATTERN
@@ -619,7 +619,7 @@ type ReportLevel = z.infer<typeof ReportLevelSchema>;
 
 ### ReportLevelSchema
 ```ts
-const ReportLevelSchema: z.ZodEnum<{ errors: "errors"; usage: "usage"; basic: "basic"; }>
+const ReportLevelSchema: z.ZodEnum<{ errors: "errors"; basic: "basic"; usage: "usage"; }>
 ```
 
 ### RouteIdSchema
@@ -679,12 +679,12 @@ type UsageReport = z.infer<typeof UsageReportSchema>;
 
 ### UsageReportSchema
 ```ts
-const UsageReportSchema: z.ZodObject<{ schemaVersion: z.ZodLiteral<1>; installationId: z.ZodString; level: z.ZodEnum<{ errors: "errors"; usage: "usage"; basic: "basic"; }>; periodStart: z.ZodString; periodEnd: z.ZodString; basic: z.ZodObject<{ version: z.ZodString; deployment: z.ZodEnum<{ other: "other"; docker: "docker"; kubernetes: "kubernetes"; }>; runtime: z.ZodObject<{ bun: z.ZodString; os: z ...[len=2535 sha1=d27917c058dd]
+const UsageReportSchema: z.ZodObject<{ schemaVersion: z.ZodLiteral<1>; installationId: z.ZodString; level: z.ZodEnum<{ errors: "errors"; basic: "basic"; usage: "usage"; }>; periodStart: z.ZodString; periodEnd: z.ZodString; basic: z.ZodObject<{ version: z.ZodString; deployment: z.ZodEnum<{ other: "other"; docker: "docker"; kubernetes: "kubernetes"; }>; runtime: z.ZodObject<{ bun: z.ZodString; os: z ...[len=2535 sha1=a786a3034c91]
 ```
 
 ### UsageReportSchemaV1
 ```ts
-const UsageReportSchemaV1: z.ZodObject<{ schemaVersion: z.ZodLiteral<1>; installationId: z.ZodString; level: z.ZodEnum<{ errors: "errors"; usage: "usage"; basic: "basic"; }>; periodStart: z.ZodString; periodEnd: z.ZodString; basic: z.ZodObject<{ version: z.ZodString; deployment: z.ZodEnum<{ other: "other"; docker: "docker"; kubernetes: "kubernetes"; }>; runtime: z.ZodObject<{ bun: z.ZodString; os: ...[len=2537 sha1=892e93ded854]
+const UsageReportSchemaV1: z.ZodObject<{ schemaVersion: z.ZodLiteral<1>; installationId: z.ZodString; level: z.ZodEnum<{ errors: "errors"; basic: "basic"; usage: "usage"; }>; periodStart: z.ZodString; periodEnd: z.ZodString; basic: z.ZodObject<{ version: z.ZodString; deployment: z.ZodEnum<{ other: "other"; docker: "docker"; kubernetes: "kubernetes"; }>; runtime: z.ZodObject<{ bun: z.ZodString; os: ...[len=2537 sha1=8f27d8c4dfca]
 ```
 
 ### UsageReportingLevel
@@ -694,7 +694,7 @@ type UsageReportingLevel = z.infer<typeof UsageReportingLevelSchema>;
 
 ### UsageReportingLevelSchema
 ```ts
-const UsageReportingLevelSchema: z.ZodEnum<{ off: "off"; errors: "errors"; usage: "usage"; basic: "basic"; }>
+const UsageReportingLevelSchema: z.ZodEnum<{ errors: "errors"; off: "off"; basic: "basic"; usage: "usage"; }>
 ```
 
 ### UsageSectionSchema
@@ -729,6 +729,6 @@ function normalizeErrorClass({ name }: { name: unknown; }): ErrorClass
 
 ### usageReportSchemas
 ```ts
-const usageReportSchemas: { readonly 1: z.ZodObject<{ schemaVersion: z.ZodLiteral<1>; installationId: z.ZodString; level: z.ZodEnum<{ errors: "errors"; usage: "usage"; basic: "basic"; }>; periodStart: z.ZodString; periodEnd: z.ZodString; basic: z.ZodObject<{ version: z.ZodString; deployment: z.ZodEnum<{ other: "other"; docker: "docker"; kubernetes: "kubernetes"; }>; runtime: z.ZodObject<{ bun: z.Z ...[len=2553 sha1=fd1fad4409a1]
+const usageReportSchemas: { readonly 1: z.ZodObject<{ schemaVersion: z.ZodLiteral<1>; installationId: z.ZodString; level: z.ZodEnum<{ errors: "errors"; basic: "basic"; usage: "usage"; }>; periodStart: z.ZodString; periodEnd: z.ZodString; basic: z.ZodObject<{ version: z.ZodString; deployment: z.ZodEnum<{ other: "other"; docker: "docker"; kubernetes: "kubernetes"; }>; runtime: z.ZodObject<{ bun: z.Z ...[len=2553 sha1=c47565689531]
 ```
 

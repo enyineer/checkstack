@@ -57,7 +57,7 @@ type ChannelIdentityAdmin = z.infer<typeof ChannelIdentityAdminSchema>;
 
 ### ChannelIdentityAdminSchema
 ```ts
-const ChannelIdentityAdminSchema: z.ZodObject<{ strategyId: z.ZodString; displayName: z.ZodString; discovery: z.ZodObject<{ mode: z.ZodEnum<{ email: "email"; off: "off"; account: "account"; }>; directoryField: z.ZodOptional<z.ZodString>; providerId: z.ZodOptional<z.ZodString>; vouch: z.ZodDefault<z.ZodBoolean>; }, z.core.$strip>; directoryFields: z.ZodArray<z.ZodObject<{ path: z.ZodString; label:  ...[len=1555 sha1=3a98243ea054]
+const ChannelIdentityAdminSchema: z.ZodObject<{ strategyId: z.ZodString; displayName: z.ZodString; discovery: z.ZodObject<{ mode: z.ZodEnum<{ email: "email"; account: "account"; off: "off"; }>; directoryField: z.ZodOptional<z.ZodString>; providerId: z.ZodOptional<z.ZodString>; vouch: z.ZodDefault<z.ZodBoolean>; }, z.core.$strip>; directoryFields: z.ZodArray<z.ZodObject<{ path: z.ZodString; label:  ...[len=1555 sha1=70d0c100bd5b]
 ```
 
 ### ChannelSchedule
@@ -67,7 +67,7 @@ type ChannelSchedule = z.infer<typeof ChannelScheduleSchema>;
 
 ### ChannelScheduleSchema
 ```ts
-const ChannelScheduleSchema: z.ZodObject<{ strategyId: z.ZodString; mode: z.ZodEnum<{ instant: "instant"; hourly: "hourly"; daily: "daily"; }>; dailyAt: z.ZodString; respectQuietHours: z.ZodBoolean; }, z.core.$strip>
+const ChannelScheduleSchema: z.ZodObject<{ strategyId: z.ZodString; mode: z.ZodEnum<{ hourly: "hourly"; daily: "daily"; instant: "instant"; }>; dailyAt: z.ZodString; respectQuietHours: z.ZodBoolean; }, z.core.$strip>
 ```
 
 ### ChatLinkRequest
@@ -97,7 +97,7 @@ type ConfirmChatLinkResult = z.infer<typeof ConfirmChatLinkResultSchema>;
 
 ### ConfirmChatLinkResultSchema
 ```ts
-const ConfirmChatLinkResultSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{ status: z.ZodLiteral<"linked">; }, z.core.$strip>, z.ZodObject<{ status: z.ZodLiteral<"wrong-code">; attemptsLeft: z.ZodNumber; }, z.core.$strip>, z.ZodObject<{ status: z.ZodEnum<{ "other-user": "other-user"; expired: "expired"; locked: "locked"; "linked-to-other-user": "linked-to-other-user"; }>; }, z.core.$strip>], "status">
+const ConfirmChatLinkResultSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{ status: z.ZodLiteral<"linked">; }, z.core.$strip>, z.ZodObject<{ status: z.ZodLiteral<"wrong-code">; attemptsLeft: z.ZodNumber; }, z.core.$strip>, z.ZodObject<{ status: z.ZodEnum<{ expired: "expired"; locked: "locked"; "other-user": "other-user"; "linked-to-other-user": "linked-to-other-user"; }>; }, z.core.$strip>], "status">
 ```
 
 ### ConfirmIdentityCodeResult
@@ -107,7 +107,7 @@ type ConfirmIdentityCodeResult = z.infer<typeof ConfirmIdentityCodeResultSchema>
 
 ### ConfirmIdentityCodeResultSchema
 ```ts
-const ConfirmIdentityCodeResultSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{ status: z.ZodLiteral<"connected">; address: z.ZodString; }, z.core.$strip>, z.ZodObject<{ status: z.ZodLiteral<"wrong-code">; attemptsLeft: z.ZodNumber; }, z.core.$strip>, z.ZodObject<{ status: z.ZodEnum<{ "other-user": "other-user"; expired: "expired"; locked: "locked"; "not-found": "not-found"; taken: "taken"; }>; }, z.core.$strip>], "status">
+const ConfirmIdentityCodeResultSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{ status: z.ZodLiteral<"connected">; address: z.ZodString; }, z.core.$strip>, z.ZodObject<{ status: z.ZodLiteral<"wrong-code">; attemptsLeft: z.ZodNumber; }, z.core.$strip>, z.ZodObject<{ status: z.ZodEnum<{ expired: "expired"; "not-found": "not-found"; locked: "locked"; "other-user": "other-user"; taken: "taken"; }>; }, z.core.$strip>], "status">
 ```
 
 ### ConfirmTeamChannelResult
@@ -117,7 +117,7 @@ type ConfirmTeamChannelResult = z.infer<typeof ConfirmTeamChannelResultSchema>;
 
 ### ConfirmTeamChannelResultSchema
 ```ts
-const ConfirmTeamChannelResultSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{ ok: z.ZodLiteral<true>; }, z.core.$strip>, z.ZodObject<{ ok: z.ZodLiteral<false>; reason: z.ZodEnum<{ expired: "expired"; locked: "locked"; "not-found": "not-found"; wrong: "wrong"; "not-yours": "not-yours"; }>; attemptsLeft: z.ZodOptional<z.ZodNumber>; }, z.core.$strip>], "ok">
+const ConfirmTeamChannelResultSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{ ok: z.ZodLiteral<true>; }, z.core.$strip>, z.ZodObject<{ ok: z.ZodLiteral<false>; reason: z.ZodEnum<{ expired: "expired"; "not-found": "not-found"; wrong: "wrong"; locked: "locked"; "not-yours": "not-yours"; }>; attemptsLeft: z.ZodOptional<z.ZodNumber>; }, z.core.$strip>], "ok">
 ```
 
 ### CreateTeamChannelInputSchema
@@ -127,7 +127,7 @@ const CreateTeamChannelInputSchema: z.ZodObject<{ teamId: z.ZodString; strategyQ
 
 ### DEFAULT_TEAM_CHANNEL_SCHEDULE
 ```ts
-const DEFAULT_TEAM_CHANNEL_SCHEDULE: { mode: "instant" | "hourly" | "daily"; dailyAt: string; quietHours: { enabled: boolean; timeZone: string; start: string; end: string; criticalBypass: boolean; }; }
+const DEFAULT_TEAM_CHANNEL_SCHEDULE: { mode: "hourly" | "daily" | "instant"; dailyAt: string; quietHours: { enabled: boolean; timeZone: string; start: string; end: string; criticalBypass: boolean; }; }
 ```
 
 ### DeliveryAttempt
@@ -157,7 +157,7 @@ type DeliveryMode = z.infer<typeof DeliveryModeSchema>;
 
 ### DeliveryModeSchema
 ```ts
-const DeliveryModeSchema: z.ZodEnum<{ instant: "instant"; hourly: "hourly"; daily: "daily"; }>
+const DeliveryModeSchema: z.ZodEnum<{ hourly: "hourly"; daily: "daily"; instant: "instant"; }>
 ```
 
 ### DeliverySchedule
@@ -167,7 +167,7 @@ type DeliverySchedule = z.infer<typeof DeliveryScheduleSchema>;
 
 ### DeliveryScheduleSchema
 ```ts
-const DeliveryScheduleSchema: z.ZodObject<{ quietHours: z.ZodObject<{ enabled: z.ZodBoolean; timeZone: z.ZodString; start: z.ZodString; end: z.ZodString; criticalBypass: z.ZodBoolean; }, z.core.$strip>; channels: z.ZodArray<z.ZodObject<{ strategyId: z.ZodString; mode: z.ZodEnum<{ instant: "instant"; hourly: "hourly"; daily: "daily"; }>; dailyAt: z.ZodString; respectQuietHours: z.ZodBoolean; displayName: z.ZodString; pendingCount: z.ZodNumber; }, z.core.$strip>>; }, z.core.$strip>
+const DeliveryScheduleSchema: z.ZodObject<{ quietHours: z.ZodObject<{ enabled: z.ZodBoolean; timeZone: z.ZodString; start: z.ZodString; end: z.ZodString; criticalBypass: z.ZodBoolean; }, z.core.$strip>; channels: z.ZodArray<z.ZodObject<{ strategyId: z.ZodString; mode: z.ZodEnum<{ hourly: "hourly"; daily: "daily"; instant: "instant"; }>; dailyAt: z.ZodString; respectQuietHours: z.ZodBoolean; displayName: z.ZodString; pendingCount: z.ZodNumber; }, z.core.$strip>>; }, z.core.$strip>
 ```
 
 ### FOLLOW_EVERYTHING
@@ -212,12 +212,12 @@ type FollowImportance = z.infer<typeof FollowImportanceSchema>;
 
 ### FollowImportanceSchema
 ```ts
-const FollowImportanceSchema: z.ZodEnum<{ warning: "warning"; info: "info"; critical: "critical"; }>
+const FollowImportanceSchema: z.ZodEnum<{ info: "info"; warning: "warning"; critical: "critical"; }>
 ```
 
 ### FollowModeSchema
 ```ts
-const FollowModeSchema: z.ZodEnum<{ follow: "follow"; mute: "mute"; }>
+const FollowModeSchema: z.ZodEnum<{ mute: "mute"; follow: "follow"; }>
 ```
 
 ### FollowRef
@@ -237,7 +237,7 @@ type FollowSetting = z.infer<typeof FollowSettingSchema>;
 
 ### FollowSettingSchema
 ```ts
-const FollowSettingSchema: z.ZodObject<{ mode: z.ZodEnum<{ follow: "follow"; mute: "mute"; }>; alertTypeIds: z.ZodNullable<z.ZodArray<z.ZodString>>; minImportance: z.ZodEnum<{ warning: "warning"; info: "info"; critical: "critical"; }>; environmentIds: z.ZodOptional<z.ZodNullable<z.ZodArray<z.ZodString>>>; includeUnscoped: z.ZodOptional<z.ZodBoolean>; }, z.core.$strip>
+const FollowSettingSchema: z.ZodObject<{ mode: z.ZodEnum<{ mute: "mute"; follow: "follow"; }>; alertTypeIds: z.ZodNullable<z.ZodArray<z.ZodString>>; minImportance: z.ZodEnum<{ info: "info"; warning: "warning"; critical: "critical"; }>; environmentIds: z.ZodOptional<z.ZodNullable<z.ZodArray<z.ZodString>>>; includeUnscoped: z.ZodOptional<z.ZodBoolean>; }, z.core.$strip>
 ```
 
 ### FollowState
@@ -257,7 +257,7 @@ const FollowStateItemSchema: z.ZodObject<{ targetTypeId: z.ZodString; resourceKe
 
 ### FollowStateSchema
 ```ts
-const FollowStateSchema: z.ZodObject<{ targetTypeId: z.ZodString; resourceKey: z.ZodString; direct: z.ZodNullable<z.ZodObject<{ mode: z.ZodEnum<{ follow: "follow"; mute: "mute"; }>; alertTypeIds: z.ZodNullable<z.ZodArray<z.ZodString>>; minImportance: z.ZodEnum<{ warning: "warning"; info: "info"; critical: "critical"; }>; environmentIds: z.ZodOptional<z.ZodNullable<z.ZodArray<z.ZodString>>>; includeUnscoped: z.ZodOptional<z.ZodBoolean>; }, z.core.$strip>>; alertTypes: z.ZodArray<z.ZodObject<{ alertTypeId: z.ZodString; state: z.ZodEnum<{ off: "off"; muted: "muted"; following: "following"; }>; via: z.ZodOptional<z.ZodObject<{ targetTypeId: z.ZodString; resourceKey: z.ZodString; label: z.ZodString; }, z.core.$strip>>; }, z.core.$strip>>; inheritedByEnvironment: z.ZodOptional<z.ZodArray<z.ZodObject<{ environmentId: z.ZodNullable<z.ZodString>; alertTypes: z.ZodArray<z.ZodObject<{ alertTypeId: z.ZodString; state: z.ZodEnum<{ off: "off"; muted: "muted"; following: "following"; }>; via: z.ZodOptional<z.ZodObject<{ targetTypeId: z.ZodString; resourceKey: z.ZodString; label: z.ZodString; }, z.core.$strip>>; }, z.core.$strip>>; }, z.core.$strip>>>; }, z.core.$strip>
+const FollowStateSchema: z.ZodObject<{ targetTypeId: z.ZodString; resourceKey: z.ZodString; direct: z.ZodNullable<z.ZodObject<{ mode: z.ZodEnum<{ mute: "mute"; follow: "follow"; }>; alertTypeIds: z.ZodNullable<z.ZodArray<z.ZodString>>; minImportance: z.ZodEnum<{ info: "info"; warning: "warning"; critical: "critical"; }>; environmentIds: z.ZodOptional<z.ZodNullable<z.ZodArray<z.ZodString>>>; includeUnscoped: z.ZodOptional<z.ZodBoolean>; }, z.core.$strip>>; alertTypes: z.ZodArray<z.ZodObject<{ alertTypeId: z.ZodString; state: z.ZodEnum<{ off: "off"; muted: "muted"; following: "following"; }>; via: z.ZodOptional<z.ZodObject<{ targetTypeId: z.ZodString; resourceKey: z.ZodString; label: z.ZodString; }, z.core.$strip>>; }, z.core.$strip>>; inheritedByEnvironment: z.ZodOptional<z.ZodArray<z.ZodObject<{ environmentId: z.ZodNullable<z.ZodString>; alertTypes: z.ZodArray<z.ZodObject<{ alertTypeId: z.ZodString; state: z.ZodEnum<{ off: "off"; muted: "muted"; following: "following"; }>; via: z.ZodOptional<z.ZodObject<{ targetTypeId: z.ZodString; resourceKey: z.ZodString; label: z.ZodString; }, z.core.$strip>>; }, z.core.$strip>>; }, z.core.$strip>>>; }, z.core.$strip>
 ```
 
 ### FollowSubject
@@ -287,12 +287,12 @@ type IdentityDiscovery = z.infer<typeof IdentityDiscoverySchema>;
 
 ### IdentityDiscoverySchema
 ```ts
-const IdentityDiscoverySchema: z.ZodObject<{ mode: z.ZodEnum<{ email: "email"; off: "off"; account: "account"; }>; directoryField: z.ZodOptional<z.ZodString>; providerId: z.ZodOptional<z.ZodString>; vouch: z.ZodDefault<z.ZodBoolean>; }, z.core.$strip>
+const IdentityDiscoverySchema: z.ZodObject<{ mode: z.ZodEnum<{ email: "email"; account: "account"; off: "off"; }>; directoryField: z.ZodOptional<z.ZodString>; providerId: z.ZodOptional<z.ZodString>; vouch: z.ZodDefault<z.ZodBoolean>; }, z.core.$strip>
 ```
 
 ### IdentityLoginStatusSchema
 ```ts
-const IdentityLoginStatusSchema: z.ZodObject<{ status: z.ZodEnum<{ untested: "untested"; available: "available"; unavailable: "unavailable"; "not-configured": "not-configured"; }>; reason: z.ZodOptional<z.ZodString>; checkedAt: z.ZodOptional<z.ZodCoercedDate<unknown>>; probe: z.ZodEnum<{ unknown: "unknown"; "oauth-server": "oauth-server"; "no-oauth-server": "no-oauth-server"; unreachable: "unreachable"; }>; redirectUri: z.ZodString; }, z.core.$strip>
+const IdentityLoginStatusSchema: z.ZodObject<{ status: z.ZodEnum<{ available: "available"; unavailable: "unavailable"; untested: "untested"; "not-configured": "not-configured"; }>; reason: z.ZodOptional<z.ZodString>; checkedAt: z.ZodOptional<z.ZodCoercedDate<unknown>>; probe: z.ZodEnum<{ unknown: "unknown"; "oauth-server": "oauth-server"; "no-oauth-server": "no-oauth-server"; unreachable: "unreachable"; }>; redirectUri: z.ZodString; }, z.core.$strip>
 ```
 
 ### IdentitySource
@@ -302,12 +302,12 @@ type IdentitySource = z.infer<typeof IdentitySourceSchema>;
 
 ### IdentitySourceSchema
 ```ts
-const IdentitySourceSchema: z.ZodEnum<{ code: "code"; login: "login"; vouched: "vouched"; legacy: "legacy"; "legacy-guess": "legacy-guess"; }>
+const IdentitySourceSchema: z.ZodEnum<{ code: "code"; login: "login"; legacy: "legacy"; vouched: "vouched"; "legacy-guess": "legacy-guess"; }>
 ```
 
 ### IdentityStatusSchema
 ```ts
-const IdentityStatusSchema: z.ZodEnum<{ paused: "paused"; none: "none"; active: "active"; suggested: "suggested"; }>
+const IdentityStatusSchema: z.ZodEnum<{ active: "active"; paused: "paused"; none: "none"; suggested: "suggested"; }>
 ```
 
 ### Importance
@@ -317,7 +317,7 @@ type Importance = z.infer<typeof ImportanceSchema>;
 
 ### ImportanceSchema
 ```ts
-const ImportanceSchema: z.ZodEnum<{ warning: "warning"; info: "info"; critical: "critical"; }>
+const ImportanceSchema: z.ZodEnum<{ info: "info"; warning: "warning"; critical: "critical"; }>
 ```
 
 ### LinkedChatAccountSchema
@@ -357,7 +357,7 @@ type MyChannelIdentity = z.infer<typeof MyChannelIdentitySchema>;
 
 ### MyChannelIdentitySchema
 ```ts
-const MyChannelIdentitySchema: z.ZodObject<{ strategyId: z.ZodString; displayName: z.ZodString; icon: z.ZodOptional<z.ZodType<PluginIcon, unknown, z.core.$ZodTypeInternals<PluginIcon, unknown>>>; status: z.ZodEnum<{ paused: "paused"; none: "none"; active: "active"; suggested: "suggested"; }>; address: z.ZodOptional<z.ZodString>; source: z.ZodOptional<z.ZodEnum<{ code: "code"; login: "login"; vouched: "vouched"; legacy: "legacy"; "legacy-guess": "legacy-guess"; }>>; reason: z.ZodOptional<z.ZodString>; verifiedAt: z.ZodOptional<z.ZodCoercedDate<unknown>>; suggestion: z.ZodOptional<z.ZodObject<{ address: z.ZodString; displayName: z.ZodOptional<z.ZodString>; vouched: z.ZodBoolean; }, z.core.$strip>>; snoozedUntil: z.ZodOptional<z.ZodCoercedDate<unknown>>; canSignIn: z.ZodBoolean; inputHint: z.ZodOptional<z.ZodString>; emailVerified: z.ZodBoolean; emailIsPlaceholder: z.ZodBoolean; }, z.core.$strip>
+const MyChannelIdentitySchema: z.ZodObject<{ strategyId: z.ZodString; displayName: z.ZodString; icon: z.ZodOptional<z.ZodType<PluginIcon, unknown, z.core.$ZodTypeInternals<PluginIcon, unknown>>>; status: z.ZodEnum<{ active: "active"; paused: "paused"; none: "none"; suggested: "suggested"; }>; address: z.ZodOptional<z.ZodString>; source: z.ZodOptional<z.ZodEnum<{ code: "code"; login: "login"; legacy: "legacy"; vouched: "vouched"; "legacy-guess": "legacy-guess"; }>>; reason: z.ZodOptional<z.ZodString>; verifiedAt: z.ZodOptional<z.ZodCoercedDate<unknown>>; suggestion: z.ZodOptional<z.ZodObject<{ address: z.ZodString; displayName: z.ZodOptional<z.ZodString>; vouched: z.ZodBoolean; }, z.core.$strip>>; snoozedUntil: z.ZodOptional<z.ZodCoercedDate<unknown>>; canSignIn: z.ZodBoolean; inputHint: z.ZodOptional<z.ZodString>; emailVerified: z.ZodBoolean; emailIsPlaceholder: z.ZodBoolean; }, z.core.$strip>
 ```
 
 ### MyFollow
@@ -367,7 +367,7 @@ type MyFollow = z.infer<typeof MyFollowSchema>;
 
 ### MyFollowSchema
 ```ts
-const MyFollowSchema: z.ZodObject<{ targetTypeId: z.ZodString; resourceKey: z.ZodString; mode: z.ZodEnum<{ follow: "follow"; mute: "mute"; }>; alertTypeIds: z.ZodNullable<z.ZodArray<z.ZodString>>; minImportance: z.ZodEnum<{ warning: "warning"; info: "info"; critical: "critical"; }>; environmentIds: z.ZodOptional<z.ZodNullable<z.ZodArray<z.ZodString>>>; includeUnscoped: z.ZodOptional<z.ZodBoolean>; label: z.ZodString; targetLabel: z.ZodString; href: z.ZodOptional<z.ZodString>; updatedAt: z.ZodDate; }, z.core.$strip>
+const MyFollowSchema: z.ZodObject<{ targetTypeId: z.ZodString; resourceKey: z.ZodString; mode: z.ZodEnum<{ mute: "mute"; follow: "follow"; }>; alertTypeIds: z.ZodNullable<z.ZodArray<z.ZodString>>; minImportance: z.ZodEnum<{ info: "info"; warning: "warning"; critical: "critical"; }>; environmentIds: z.ZodOptional<z.ZodNullable<z.ZodArray<z.ZodString>>>; includeUnscoped: z.ZodOptional<z.ZodBoolean>; label: z.ZodString; targetLabel: z.ZodString; href: z.ZodOptional<z.ZodString>; updatedAt: z.ZodDate; }, z.core.$strip>
 ```
 
 ### NOTIFICATION_READ
@@ -377,7 +377,7 @@ const NOTIFICATION_READ: Signal<{ notificationId?: string | undefined; }>
 
 ### NOTIFICATION_RECEIVED
 ```ts
-const NOTIFICATION_RECEIVED: Signal<{ id: string; title: string; body: string; importance: "warning" | "info" | "critical"; }>
+const NOTIFICATION_RECEIVED: Signal<{ id: string; title: string; body: string; importance: "info" | "warning" | "critical"; }>
 ```
 
 ### Notification
@@ -397,7 +397,7 @@ const NotificationActionSchema: z.ZodObject<{ label: z.ZodString; url: z.ZodStri
 
 ### NotificationApi
 ```ts
-const NotificationApi: ClientDefinition<{ getTeamChannelAccess: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ teamId: z.ZodString; }, z.core.$strip>, z.ZodObject<{ canManage: z.ZodBoolean; canView: z.ZodBoolean; }, z.core.$strip>, ErrorMap, ResolvedProcedureMeta<{ ai: { effect: "read"; description: string; }; userType: "user"; access: never[]; accessNote: { summary: string; }; }>>; listTea ...[len=46947 sha1=2fce0ac157ca]
+const NotificationApi: ClientDefinition<{ getTeamChannelAccess: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ teamId: z.ZodString; }, z.core.$strip>, z.ZodObject<{ canManage: z.ZodBoolean; canView: z.ZodBoolean; }, z.core.$strip>, ErrorMap, ResolvedProcedureMeta<{ ai: { effect: "read"; description: string; }; userType: "user"; access: never[]; accessNote: { summary: string; }; }>>; listTea ...[len=46947 sha1=e2266e558e9a]
 ```
 
 ### NotificationContract
@@ -407,7 +407,7 @@ type NotificationContract = typeof notificationContract;
 
 ### NotificationSchema
 ```ts
-const NotificationSchema: z.ZodObject<{ id: z.ZodString; userId: z.ZodString; title: z.ZodString; body: z.ZodString; action: z.ZodOptional<z.ZodObject<{ label: z.ZodString; url: z.ZodString; }, z.core.$strip>>; importance: z.ZodEnum<{ warning: "warning"; info: "info"; critical: "critical"; }>; isRead: z.ZodBoolean; collapseKey: z.ZodOptional<z.ZodString>; subjects: z.ZodOptional<z.ZodArray<z.ZodObject<{ kind: z.ZodString; id: z.ZodString; name: z.ZodString; url: z.ZodOptional<z.ZodString>; status: z.ZodOptional<z.ZodEnum<{ degraded: "degraded"; unknown: "unknown"; unhealthy: "unhealthy"; healthy: "healthy"; }>>; }, z.core.$strip>>>; createdAt: z.ZodCoercedDate<unknown>; }, z.core.$strip>
+const NotificationSchema: z.ZodObject<{ id: z.ZodString; userId: z.ZodString; title: z.ZodString; body: z.ZodString; action: z.ZodOptional<z.ZodObject<{ label: z.ZodString; url: z.ZodString; }, z.core.$strip>>; importance: z.ZodEnum<{ info: "info"; warning: "warning"; critical: "critical"; }>; isRead: z.ZodBoolean; collapseKey: z.ZodOptional<z.ZodString>; subjects: z.ZodOptional<z.ZodArray<z.ZodObject<{ kind: z.ZodString; id: z.ZodString; name: z.ZodString; url: z.ZodOptional<z.ZodString>; status: z.ZodOptional<z.ZodEnum<{ unknown: "unknown"; degraded: "degraded"; healthy: "healthy"; unhealthy: "unhealthy"; }>>; }, z.core.$strip>>>; createdAt: z.ZodCoercedDate<unknown>; }, z.core.$strip>
 ```
 
 ### NotificationSubject
@@ -417,7 +417,7 @@ type NotificationSubject = z.infer<typeof NotificationSubjectSchema>;
 
 ### NotificationSubjectSchema
 ```ts
-const NotificationSubjectSchema: z.ZodObject<{ kind: z.ZodString; id: z.ZodString; name: z.ZodString; url: z.ZodOptional<z.ZodString>; status: z.ZodOptional<z.ZodEnum<{ degraded: "degraded"; unknown: "unknown"; unhealthy: "unhealthy"; healthy: "healthy"; }>>; }, z.core.$strip>
+const NotificationSubjectSchema: z.ZodObject<{ kind: z.ZodString; id: z.ZodString; name: z.ZodString; url: z.ZodOptional<z.ZodString>; status: z.ZodOptional<z.ZodEnum<{ unknown: "unknown"; degraded: "degraded"; healthy: "healthy"; unhealthy: "unhealthy"; }>>; }, z.core.$strip>
 ```
 
 ### NotificationTarget
@@ -442,7 +442,7 @@ type NotificationThread = z.infer<typeof NotificationThreadSchema>;
 
 ### NotificationThreadSchema
 ```ts
-const NotificationThreadSchema: z.ZodObject<{ key: z.ZodString; representative: z.ZodObject<{ id: z.ZodString; userId: z.ZodString; title: z.ZodString; body: z.ZodString; action: z.ZodOptional<z.ZodObject<{ label: z.ZodString; url: z.ZodString; }, z.core.$strip>>; importance: z.ZodEnum<{ warning: "warning"; info: "info"; critical: "critical"; }>; isRead: z.ZodBoolean; collapseKey: z.ZodOptional<z. ...[len=1514 sha1=5b98baf9e0d2]
+const NotificationThreadSchema: z.ZodObject<{ key: z.ZodString; representative: z.ZodObject<{ id: z.ZodString; userId: z.ZodString; title: z.ZodString; body: z.ZodString; action: z.ZodOptional<z.ZodObject<{ label: z.ZodString; url: z.ZodString; }, z.core.$strip>>; importance: z.ZodEnum<{ info: "info"; warning: "warning"; critical: "critical"; }>; isRead: z.ZodBoolean; collapseKey: z.ZodOptional<z. ...[len=1514 sha1=36a7d48c4490]
 ```
 
 ### QuietHours
@@ -467,7 +467,7 @@ const RetentionSettingsSchema: z.ZodObject<{ enabled: z.ZodDefault<z.ZodBoolean>
 
 ### SUBJECT_STATUS_EMOJI
 ```ts
-const SUBJECT_STATUS_EMOJI: Record<"degraded" | "unknown" | "unhealthy" | "healthy", string>
+const SUBJECT_STATUS_EMOJI: Record<"unknown" | "degraded" | "healthy" | "unhealthy", string>
 ```
 
 ### StartIdentityCodeResult
@@ -507,7 +507,7 @@ type SubjectStatus = z.infer<typeof SubjectStatusSchema>;
 
 ### SubjectStatusSchema
 ```ts
-const SubjectStatusSchema: z.ZodEnum<{ degraded: "degraded"; unknown: "unknown"; unhealthy: "unhealthy"; healthy: "healthy"; }>
+const SubjectStatusSchema: z.ZodEnum<{ unknown: "unknown"; degraded: "degraded"; healthy: "healthy"; unhealthy: "unhealthy"; }>
 ```
 
 ### TEAM_CHANNEL_SENDS_PER_MINUTE
@@ -547,12 +547,12 @@ type TeamChannelSchedule = z.infer<typeof TeamChannelScheduleSchema>;
 
 ### TeamChannelScheduleSchema
 ```ts
-const TeamChannelScheduleSchema: z.ZodObject<{ mode: z.ZodEnum<{ instant: "instant"; hourly: "hourly"; daily: "daily"; }>; dailyAt: z.ZodString; quietHours: z.ZodObject<{ enabled: z.ZodBoolean; timeZone: z.ZodString; start: z.ZodString; end: z.ZodString; criticalBypass: z.ZodBoolean; }, z.core.$strip>; }, z.core.$strip>
+const TeamChannelScheduleSchema: z.ZodObject<{ mode: z.ZodEnum<{ hourly: "hourly"; daily: "daily"; instant: "instant"; }>; dailyAt: z.ZodString; quietHours: z.ZodObject<{ enabled: z.ZodBoolean; timeZone: z.ZodString; start: z.ZodString; end: z.ZodString; criticalBypass: z.ZodBoolean; }, z.core.$strip>; }, z.core.$strip>
 ```
 
 ### TeamChannelSchema
 ```ts
-const TeamChannelSchema: z.ZodObject<{ id: z.ZodString; teamId: z.ZodString; strategyQualifiedId: z.ZodString; strategyDisplayName: z.ZodString; name: z.ZodString; destination: z.ZodString; enabled: z.ZodBoolean; verified: z.ZodBoolean; verifiedAt: z.ZodOptional<z.ZodDate>; lastDeliveredAt: z.ZodOptional<z.ZodDate>; lastError: z.ZodOptional<z.ZodString>; createdAt: z.ZodDate; strategyAvailable: z.ZodBoolean; schedule: z.ZodObject<{ mode: z.ZodEnum<{ instant: "instant"; hourly: "hourly"; daily: "daily"; }>; dailyAt: z.ZodString; quietHours: z.ZodObject<{ enabled: z.ZodBoolean; timeZone: z.ZodString; start: z.ZodString; end: z.ZodString; criticalBypass: z.ZodBoolean; }, z.core.$strip>; }, z.core.$strip>; pendingCount: z.ZodNumber; address: z.ZodRecord<z.ZodString, z.ZodUnknown>; }, z.core.$strip>
+const TeamChannelSchema: z.ZodObject<{ id: z.ZodString; teamId: z.ZodString; strategyQualifiedId: z.ZodString; strategyDisplayName: z.ZodString; name: z.ZodString; destination: z.ZodString; enabled: z.ZodBoolean; verified: z.ZodBoolean; verifiedAt: z.ZodOptional<z.ZodDate>; lastDeliveredAt: z.ZodOptional<z.ZodDate>; lastError: z.ZodOptional<z.ZodString>; createdAt: z.ZodDate; strategyAvailable: z.ZodBoolean; schedule: z.ZodObject<{ mode: z.ZodEnum<{ hourly: "hourly"; daily: "daily"; instant: "instant"; }>; dailyAt: z.ZodString; quietHours: z.ZodObject<{ enabled: z.ZodBoolean; timeZone: z.ZodString; start: z.ZodString; end: z.ZodString; criticalBypass: z.ZodBoolean; }, z.core.$strip>; }, z.core.$strip>; pendingCount: z.ZodNumber; address: z.ZodRecord<z.ZodString, z.ZodUnknown>; }, z.core.$strip>
 ```
 
 ### TeamChannelStrategy
@@ -662,7 +662,7 @@ function followRef<TResource>(target: NotificationTarget<TResource>, resourceKey
 
 ### identityProcedures
 ```ts
-const identityProcedures: { getMyChannelIdentities: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodArray<z.ZodObject<{ strategyId: z.ZodString; displayName: z.ZodString; icon: z.ZodOptional<z.ZodType<PluginIcon, unknown, z.core.$ZodTypeInternals<PluginIcon, unknown>>>; status: z.ZodEnum<{ paused: "paused"; none: "none"; active: "active"; suggested: "suggested"; }>; address: z.Zo ...[len=8275 sha1=3ddc679fb035]
+const identityProcedures: { getMyChannelIdentities: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodArray<z.ZodObject<{ strategyId: z.ZodString; displayName: z.ZodString; icon: z.ZodOptional<z.ZodType<PluginIcon, unknown, z.core.$ZodTypeInternals<PluginIcon, unknown>>>; status: z.ZodEnum<{ active: "active"; paused: "paused"; none: "none"; suggested: "suggested"; }>; address: z.Zo ...[len=8275 sha1=2ae878842010]
 ```
 
 ### isEverything
@@ -692,22 +692,22 @@ const notificationAccess: { admin: AccessRule; send: AccessRule; }
 
 ### notificationCapabilities
 ```ts
-const notificationCapabilities: Record<"send" | "manage", CapabilityDefinition>
+const notificationCapabilities: Record<"manage" | "send", CapabilityDefinition>
 ```
 
 ### notificationContract
 ```ts
-const notificationContract: { getTeamChannelAccess: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ teamId: z.ZodString; }, z.core.$strip>, z.ZodObject<{ canManage: z.ZodBoolean; canView: z.ZodBoolean; }, z.core.$strip>, ErrorMap, ResolvedProcedureMeta<{ ai: { effect: "read"; description: string; }; userType: "user"; access: never[]; accessNote: { summary: string; }; }>>; listTeamChannelStra ...[len=46934 sha1=9a580b386194]
+const notificationContract: { getTeamChannelAccess: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ teamId: z.ZodString; }, z.core.$strip>, z.ZodObject<{ canManage: z.ZodBoolean; canView: z.ZodBoolean; }, z.core.$strip>, ErrorMap, ResolvedProcedureMeta<{ ai: { effect: "read"; description: string; }; userType: "user"; access: never[]; accessNote: { summary: string; }; }>>; listTeamChannelStra ...[len=46934 sha1=f5bb929d5246]
 ```
 
 ### notificationRoutes
 ```ts
-const notificationRoutes: PluginRoutes<{ readonly home: RouteDefinition<never>; readonly teamChannelNew: RouteDefinition<"teamId">; readonly teamChannelEdit: RouteDefinition<"teamId" | "channelId">; } & { settings: RouteDefinition<never>; } & { settingsSection: RouteDefinition<"section">; } & { subscriptions: RouteDefinition<never>; } & Record<never, never> & { routing: RouteDefinition<never>; } & { routingSection: RouteDefinition<"section">; } & { deliveryAttempts: RouteDefinition<never>; } & { channelSetup: RouteDefinition<"strategyId">; }>
+const notificationRoutes: PluginRoutes<{ readonly home: RouteDefinition<never>; readonly teamChannelNew: RouteDefinition<"teamId">; readonly teamChannelEdit: RouteDefinition<"channelId" | "teamId">; } & { settings: RouteDefinition<never>; } & { settingsSection: RouteDefinition<"section">; } & { subscriptions: RouteDefinition<never>; } & Record<never, never> & { routing: RouteDefinition<never>; } & { routingSection: RouteDefinition<"section">; } & { deliveryAttempts: RouteDefinition<never>; } & { channelSetup: RouteDefinition<"strategyId">; }>
 ```
 
 ### notificationRoutingSettingsPage
 ```ts
-const notificationRoutingSettingsPage: { readonly pluginId: string; readonly id: "notification-routing"; readonly group: "organization"; readonly label: "Notification routing"; readonly description: "Delivery channels for everyone, how long notifications are kept, and delivery attempts."; readonly icon: "Send"; readonly routes: { readonly page: "routing"; readonly section: "routingSection"; }; rea ...[len=5108 sha1=158ddf3fdfd2]
+const notificationRoutingSettingsPage: { readonly pluginId: string; readonly id: "notification-routing"; readonly group: "organization"; readonly label: "Notification routing"; readonly description: "Delivery channels for everyone, how long notifications are kept, and delivery attempts."; readonly icon: "Send"; readonly routes: { readonly page: "routing"; readonly section: "routingSection"; }; rea ...[len=5108 sha1=401928a669c3]
 ```
 
 ### notificationStrategyRegistry
@@ -787,7 +787,7 @@ function targetToRegistration<TResource>(target: NotificationTarget<TResource>):
 
 ### teamChannelProcedures
 ```ts
-const teamChannelProcedures: { getTeamChannelAccess: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ teamId: z.ZodString; }, z.core.$strip>, z.ZodObject<{ canManage: z.ZodBoolean; canView: z.ZodBoolean; }, z.core.$strip>, ErrorMap, ResolvedProcedureMeta<{ ai: { effect: "read"; description: string; }; userType: "user"; access: never[]; accessNote: { summary: string; }; }>>; listTeamChannelStr ...[len=10113 sha1=a81da1766222]
+const teamChannelProcedures: { getTeamChannelAccess: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ teamId: z.ZodString; }, z.core.$strip>, z.ZodObject<{ canManage: z.ZodBoolean; canView: z.ZodBoolean; }, z.core.$strip>, ErrorMap, ResolvedProcedureMeta<{ ai: { effect: "read"; description: string; }; userType: "user"; access: never[]; accessNote: { summary: string; }; }>>; listTeamChannelStr ...[len=10113 sha1=506f7efc5cda]
 ```
 
 ### toAbsoluteUrl

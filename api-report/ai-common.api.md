@@ -22,7 +22,7 @@ const AI_SKILL_TARGET_CHAT: "chat"
 
 ### AiApi
 ```ts
-const AiApi: ClientDefinition<{ listTools: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ tools: z.ZodArray<z.ZodObject<{ name: z.ZodString; description: z.ZodString; effect: z.ZodEnum<{ destructive: "destructive"; read: "read"; mutate: "mutate"; }>; inputSchema: z.ZodRecord<z.ZodString, z.ZodUnknown>; outputSchema: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>; ...[len=12206 sha1=ca62b7d9a7e6]
+const AiApi: ClientDefinition<{ listTools: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ tools: z.ZodArray<z.ZodObject<{ name: z.ZodString; description: z.ZodString; effect: z.ZodEnum<{ read: "read"; mutate: "mutate"; destructive: "destructive"; }>; inputSchema: z.ZodRecord<z.ZodString, z.ZodUnknown>; outputSchema: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>; ...[len=12206 sha1=c038acf44267]
 ```
 
 ### AiChatIntegration
@@ -42,7 +42,7 @@ type AiConversation = z.infer<typeof AiConversationSchema>;
 
 ### AiConversationSchema
 ```ts
-const AiConversationSchema: z.ZodObject<{ id: z.ZodString; title: z.ZodNullable<z.ZodString>; integrationId: z.ZodNullable<z.ZodString>; model: z.ZodNullable<z.ZodString>; permissionMode: z.ZodEnum<{ auto: "auto"; approve: "approve"; }>; createdAt: z.ZodCoercedDate<unknown>; updatedAt: z.ZodCoercedDate<unknown>; }, z.core.$strip>
+const AiConversationSchema: z.ZodObject<{ id: z.ZodString; title: z.ZodNullable<z.ZodString>; integrationId: z.ZodNullable<z.ZodString>; model: z.ZodNullable<z.ZodString>; permissionMode: z.ZodEnum<{ approve: "approve"; auto: "auto"; }>; createdAt: z.ZodCoercedDate<unknown>; updatedAt: z.ZodCoercedDate<unknown>; }, z.core.$strip>
 ```
 
 ### AiFieldDiff
@@ -77,7 +77,7 @@ type AiPermissionMode = z.infer<typeof AiPermissionModeSchema>;
 
 ### AiPermissionModeSchema
 ```ts
-const AiPermissionModeSchema: z.ZodEnum<{ auto: "auto"; approve: "approve"; }>
+const AiPermissionModeSchema: z.ZodEnum<{ approve: "approve"; auto: "auto"; }>
 ```
 
 ### AiPreviewDetail
@@ -112,7 +112,7 @@ type AiSkillDefinitionInput = z.input<typeof AiSkillDefinitionInputSchema> & { n
 
 ### AiSkillDefinitionInputSchema
 ```ts
-const AiSkillDefinitionInputSchema: z.ZodObject<{ id: z.ZodString; version: z.ZodOptional<z.ZodNumber>; tags: z.ZodOptional<z.ZodArray<z.ZodString>>; targets: z.ZodArray<z.ZodString>; systemPrompt: z.ZodOptional<z.ZodString>; promptTemplate: z.ZodOptional<z.ZodString>; suggestedOutputFields: z.ZodOptional<z.ZodArray<z.ZodObject<{ key: z.ZodString; type: z.ZodEnum<{ string: "string"; number: "number"; boolean: "boolean"; enum: "enum"; }>; description: z.ZodString; options: z.ZodOptional<z.ZodArray<z.ZodString>>; }, z.core.$strip>>>; }, z.core.$strip>
+const AiSkillDefinitionInputSchema: z.ZodObject<{ id: z.ZodString; targets: z.ZodArray<z.ZodString>; version: z.ZodOptional<z.ZodNumber>; systemPrompt: z.ZodOptional<z.ZodString>; promptTemplate: z.ZodOptional<z.ZodString>; suggestedOutputFields: z.ZodOptional<z.ZodArray<z.ZodObject<{ key: z.ZodString; type: z.ZodEnum<{ string: "string"; number: "number"; boolean: "boolean"; enum: "enum"; }>; description: z.ZodString; options: z.ZodOptional<z.ZodArray<z.ZodString>>; }, z.core.$strip>>>; tags: z.ZodOptional<z.ZodArray<z.ZodString>>; }, z.core.$strip>
 ```
 
 ### AiSkillOutputField
@@ -162,7 +162,7 @@ type AiToolDescriptor = z.infer<typeof AiToolDescriptorSchema>;
 
 ### AiToolDescriptorSchema
 ```ts
-const AiToolDescriptorSchema: z.ZodObject<{ name: z.ZodString; description: z.ZodString; effect: z.ZodEnum<{ destructive: "destructive"; read: "read"; mutate: "mutate"; }>; inputSchema: z.ZodRecord<z.ZodString, z.ZodUnknown>; outputSchema: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>; requiredAccessRules: z.ZodArray<z.ZodString>; transports: z.ZodOptional<z.ZodArray<z.ZodEnum<{ chat: "chat"; mcp: "mcp"; automation: "automation"; }>>>; core: z.ZodOptional<z.ZodBoolean>; title: z.ZodOptional<z.ZodString>; category: z.ZodOptional<z.ZodString>; icon: z.ZodOptional<z.ZodType<PluginIcon, unknown, z.core.$ZodTypeInternals<PluginIcon, unknown>>>; }, z.core.$strip>
+const AiToolDescriptorSchema: z.ZodObject<{ name: z.ZodString; description: z.ZodString; effect: z.ZodEnum<{ read: "read"; mutate: "mutate"; destructive: "destructive"; }>; inputSchema: z.ZodRecord<z.ZodString, z.ZodUnknown>; outputSchema: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>; requiredAccessRules: z.ZodArray<z.ZodString>; transports: z.ZodOptional<z.ZodArray<z.ZodEnum<{ chat: "chat"; mcp: "mcp"; automation: "automation"; }>>>; core: z.ZodOptional<z.ZodBoolean>; title: z.ZodOptional<z.ZodString>; category: z.ZodOptional<z.ZodString>; icon: z.ZodOptional<z.ZodType<PluginIcon, unknown, z.core.$ZodTypeInternals<PluginIcon, unknown>>>; }, z.core.$strip>
 ```
 
 ### AiToolEffect
@@ -172,7 +172,7 @@ type AiToolEffect = z.infer<typeof AiToolEffectSchema>;
 
 ### AiToolEffectSchema
 ```ts
-const AiToolEffectSchema: z.ZodEnum<{ destructive: "destructive"; read: "read"; mutate: "mutate"; }>
+const AiToolEffectSchema: z.ZodEnum<{ read: "read"; mutate: "mutate"; destructive: "destructive"; }>
 ```
 
 ### AiToolTeamGate
@@ -212,7 +212,7 @@ type CapabilityEntry = z.infer<typeof CapabilityEntrySchema>;
 
 ### CapabilityEntrySchema
 ```ts
-const CapabilityEntrySchema: z.ZodObject<{ id: z.ZodString; displayName: z.ZodString; description: z.ZodOptional<z.ZodString>; role: z.ZodEnum<{ step: "step"; strategy: "strategy"; action: "action"; trigger: "trigger"; collector: "collector"; "artifact-type": "artifact-type"; outcome_trigger: "outcome_trigger"; outcome_condition: "outcome_condition"; }>; category: z.ZodOptional<z.ZodString>; configSummary: z.ZodOptional<z.ZodArray<z.ZodObject<{ name: z.ZodString; type: z.ZodString; required: z.ZodBoolean; }, z.core.$strip>>>; outcome: z.ZodOptional<z.ZodObject<{ domain: z.ZodString; targetDimensions: z.ZodArray<z.ZodString>; conditionLabel: z.ZodOptional<z.ZodString>; behaviors: z.ZodOptional<z.ZodArray<z.ZodString>>; conditionFor: z.ZodOptional<z.ZodBoolean>; }, z.core.$strip>>; example: z.ZodOptional<z.ZodUnknown>; }, z.core.$strip>
+const CapabilityEntrySchema: z.ZodObject<{ id: z.ZodString; displayName: z.ZodString; description: z.ZodOptional<z.ZodString>; role: z.ZodEnum<{ strategy: "strategy"; collector: "collector"; trigger: "trigger"; action: "action"; "artifact-type": "artifact-type"; outcome_trigger: "outcome_trigger"; outcome_condition: "outcome_condition"; step: "step"; }>; category: z.ZodOptional<z.ZodString>; configSummary: z.ZodOptional<z.ZodArray<z.ZodObject<{ name: z.ZodString; type: z.ZodString; required: z.ZodBoolean; }, z.core.$strip>>>; outcome: z.ZodOptional<z.ZodObject<{ domain: z.ZodString; targetDimensions: z.ZodArray<z.ZodString>; conditionLabel: z.ZodOptional<z.ZodString>; behaviors: z.ZodOptional<z.ZodArray<z.ZodString>>; conditionFor: z.ZodOptional<z.ZodBoolean>; }, z.core.$strip>>; example: z.ZodOptional<z.ZodUnknown>; }, z.core.$strip>
 ```
 
 ### CapabilityFieldSummary
@@ -232,7 +232,7 @@ const CapabilityOutcomeSchema: z.ZodObject<{ domain: z.ZodString; targetDimensio
 
 ### CapabilityRoleSchema
 ```ts
-const CapabilityRoleSchema: z.ZodEnum<{ step: "step"; strategy: "strategy"; action: "action"; trigger: "trigger"; collector: "collector"; "artifact-type": "artifact-type"; outcome_trigger: "outcome_trigger"; outcome_condition: "outcome_condition"; }>
+const CapabilityRoleSchema: z.ZodEnum<{ strategy: "strategy"; collector: "collector"; trigger: "trigger"; action: "action"; "artifact-type": "artifact-type"; outcome_trigger: "outcome_trigger"; outcome_condition: "outcome_condition"; step: "step"; }>
 ```
 
 ### ChatPageContext
@@ -262,7 +262,7 @@ type CreateSkillInput = z.infer<typeof CreateSkillInputSchema>;
 
 ### CreateSkillInputSchema
 ```ts
-const CreateSkillInputSchema: z.ZodObject<{ name: z.ZodString; description: z.ZodString; tags: z.ZodOptional<z.ZodArray<z.ZodString>>; targets: z.ZodArray<z.ZodString>; systemPrompt: z.ZodOptional<z.ZodString>; promptTemplate: z.ZodOptional<z.ZodString>; suggestedOutputFields: z.ZodOptional<z.ZodArray<z.ZodObject<{ key: z.ZodString; type: z.ZodEnum<{ string: "string"; number: "number"; boolean: "boolean"; enum: "enum"; }>; description: z.ZodString; options: z.ZodOptional<z.ZodArray<z.ZodString>>; }, z.core.$strip>>>; }, z.core.$strip>
+const CreateSkillInputSchema: z.ZodObject<{ name: z.ZodString; description: z.ZodString; targets: z.ZodArray<z.ZodString>; systemPrompt: z.ZodOptional<z.ZodString>; promptTemplate: z.ZodOptional<z.ZodString>; suggestedOutputFields: z.ZodOptional<z.ZodArray<z.ZodObject<{ key: z.ZodString; type: z.ZodEnum<{ string: "string"; number: "number"; boolean: "boolean"; enum: "enum"; }>; description: z.ZodString; options: z.ZodOptional<z.ZodArray<z.ZodString>>; }, z.core.$strip>>>; tags: z.ZodOptional<z.ZodArray<z.ZodString>>; }, z.core.$strip>
 ```
 
 ### DEFAULT_AI_MODEL_FAMILY
@@ -277,7 +277,7 @@ const DEFAULT_CONVERSATION_LIST_LIMIT: 100
 
 ### DEFAULT_PERMISSION_MODE
 ```ts
-const DEFAULT_PERMISSION_MODE: "auto" | "approve"
+const DEFAULT_PERMISSION_MODE: "approve" | "auto"
 ```
 
 ### DocHit
@@ -312,12 +312,12 @@ type FindToolsOutput = z.infer<typeof FindToolsOutputSchema>;
 
 ### FindToolsOutputSchema
 ```ts
-const FindToolsOutputSchema: z.ZodObject<{ tools: z.ZodArray<z.ZodObject<{ name: z.ZodString; description: z.ZodString; effect: z.ZodEnum<{ destructive: "destructive"; read: "read"; mutate: "mutate"; }>; }, z.core.$strip>>; note: z.ZodString; }, z.core.$strip>
+const FindToolsOutputSchema: z.ZodObject<{ tools: z.ZodArray<z.ZodObject<{ name: z.ZodString; description: z.ZodString; effect: z.ZodEnum<{ read: "read"; mutate: "mutate"; destructive: "destructive"; }>; }, z.core.$strip>>; note: z.ZodString; }, z.core.$strip>
 ```
 
 ### FoundToolSchema
 ```ts
-const FoundToolSchema: z.ZodObject<{ name: z.ZodString; description: z.ZodString; effect: z.ZodEnum<{ destructive: "destructive"; read: "read"; mutate: "mutate"; }>; }, z.core.$strip>
+const FoundToolSchema: z.ZodObject<{ name: z.ZodString; description: z.ZodString; effect: z.ZodEnum<{ read: "read"; mutate: "mutate"; destructive: "destructive"; }>; }, z.core.$strip>
 ```
 
 ### GetCapabilitySchemaInputSchema
@@ -332,7 +332,7 @@ type GetCapabilitySchemaOutput = z.infer<typeof GetCapabilitySchemaOutputSchema>
 
 ### GetCapabilitySchemaOutputSchema
 ```ts
-const GetCapabilitySchemaOutputSchema: z.ZodObject<{ context: z.ZodEnum<{ automation: "automation"; healthcheck: "healthcheck"; }>; id: z.ZodString; displayName: z.ZodString; description: z.ZodOptional<z.ZodString>; role: z.ZodEnum<{ step: "step"; strategy: "strategy"; action: "action"; trigger: "trigger"; collector: "collector"; "artifact-type": "artifact-type"; outcome_trigger: "outcome_trigger" ...[len=1241 sha1=a3560fda1ec0]
+const GetCapabilitySchemaOutputSchema: z.ZodObject<{ context: z.ZodEnum<{ automation: "automation"; healthcheck: "healthcheck"; }>; id: z.ZodString; displayName: z.ZodString; description: z.ZodOptional<z.ZodString>; role: z.ZodEnum<{ strategy: "strategy"; collector: "collector"; trigger: "trigger"; action: "action"; "artifact-type": "artifact-type"; outcome_trigger: "outcome_trigger"; outcome_cond ...[len=1241 sha1=82b6af384c19]
 ```
 
 ### GetDocInput
@@ -387,7 +387,7 @@ type ListCapabilitiesOutput = z.infer<typeof ListCapabilitiesOutputSchema>;
 
 ### ListCapabilitiesOutputSchema
 ```ts
-const ListCapabilitiesOutputSchema: z.ZodObject<{ context: z.ZodEnum<{ automation: "automation"; healthcheck: "healthcheck"; }>; entries: z.ZodArray<z.ZodObject<{ id: z.ZodString; displayName: z.ZodString; description: z.ZodOptional<z.ZodString>; role: z.ZodEnum<{ step: "step"; strategy: "strategy"; action: "action"; trigger: "trigger"; collector: "collector"; "artifact-type": "artifact-type"; outcome_trigger: "outcome_trigger"; outcome_condition: "outcome_condition"; }>; category: z.ZodOptional<z.ZodString>; configSummary: z.ZodOptional<z.ZodArray<z.ZodObject<{ name: z.ZodString; type: z.ZodString; required: z.ZodBoolean; }, z.core.$strip>>>; outcome: z.ZodOptional<z.ZodObject<{ domain: z.ZodString; targetDimensions: z.ZodArray<z.ZodString>; conditionLabel: z.ZodOptional<z.ZodString>; behaviors: z.ZodOptional<z.ZodArray<z.ZodString>>; conditionFor: z.ZodOptional<z.ZodBoolean>; }, z.core.$strip>>; example: z.ZodOptional<z.ZodUnknown>; }, z.core.$strip>>; truncated: z.ZodBoolean; }, z.core.$strip>
+const ListCapabilitiesOutputSchema: z.ZodObject<{ context: z.ZodEnum<{ automation: "automation"; healthcheck: "healthcheck"; }>; entries: z.ZodArray<z.ZodObject<{ id: z.ZodString; displayName: z.ZodString; description: z.ZodOptional<z.ZodString>; role: z.ZodEnum<{ strategy: "strategy"; collector: "collector"; trigger: "trigger"; action: "action"; "artifact-type": "artifact-type"; outcome_trigger: "outcome_trigger"; outcome_condition: "outcome_condition"; step: "step"; }>; category: z.ZodOptional<z.ZodString>; configSummary: z.ZodOptional<z.ZodArray<z.ZodObject<{ name: z.ZodString; type: z.ZodString; required: z.ZodBoolean; }, z.core.$strip>>>; outcome: z.ZodOptional<z.ZodObject<{ domain: z.ZodString; targetDimensions: z.ZodArray<z.ZodString>; conditionLabel: z.ZodOptional<z.ZodString>; behaviors: z.ZodOptional<z.ZodArray<z.ZodString>>; conditionFor: z.ZodOptional<z.ZodBoolean>; }, z.core.$strip>>; example: z.ZodOptional<z.ZodUnknown>; }, z.core.$strip>>; truncated: z.ZodBoolean; }, z.core.$strip>
 ```
 
 ### ListDocsInput
@@ -502,7 +502,7 @@ type UpdateSkillInput = z.infer<typeof UpdateSkillInputSchema>;
 
 ### UpdateSkillInputSchema
 ```ts
-const UpdateSkillInputSchema: z.ZodObject<{ name: z.ZodOptional<z.ZodString>; description: z.ZodOptional<z.ZodString>; tags: z.ZodOptional<z.ZodOptional<z.ZodArray<z.ZodString>>>; targets: z.ZodOptional<z.ZodArray<z.ZodString>>; systemPrompt: z.ZodOptional<z.ZodOptional<z.ZodString>>; promptTemplate: z.ZodOptional<z.ZodOptional<z.ZodString>>; suggestedOutputFields: z.ZodOptional<z.ZodOptional<z.ZodArray<z.ZodObject<{ key: z.ZodString; type: z.ZodEnum<{ string: "string"; number: "number"; boolean: "boolean"; enum: "enum"; }>; description: z.ZodString; options: z.ZodOptional<z.ZodArray<z.ZodString>>; }, z.core.$strip>>>>; id: z.ZodString; }, z.core.$strip>
+const UpdateSkillInputSchema: z.ZodObject<{ name: z.ZodOptional<z.ZodString>; description: z.ZodOptional<z.ZodString>; targets: z.ZodOptional<z.ZodArray<z.ZodString>>; systemPrompt: z.ZodOptional<z.ZodOptional<z.ZodString>>; promptTemplate: z.ZodOptional<z.ZodOptional<z.ZodString>>; suggestedOutputFields: z.ZodOptional<z.ZodOptional<z.ZodArray<z.ZodObject<{ key: z.ZodString; type: z.ZodEnum<{ string: "string"; number: "number"; boolean: "boolean"; enum: "enum"; }>; description: z.ZodString; options: z.ZodOptional<z.ZodArray<z.ZodString>>; }, z.core.$strip>>>>; tags: z.ZodOptional<z.ZodOptional<z.ZodArray<z.ZodString>>>; id: z.ZodString; }, z.core.$strip>
 ```
 
 ### aiAccess
@@ -512,17 +512,17 @@ const aiAccess: { chatUse: AccessRule; toolsManage: AccessRule; memoryRead: Acce
 
 ### aiCapabilities
 ```ts
-const aiCapabilities: Record<"manageSettings" | "useAssistant" | "manageMemory" | "manageSkills", CapabilityDefinition>
+const aiCapabilities: Record<"useAssistant" | "manageMemory" | "manageSkills" | "manageSettings", CapabilityDefinition>
 ```
 
 ### aiClientDefinition
 ```ts
-const aiClientDefinition: ClientDefinition<{ listTools: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ tools: z.ZodArray<z.ZodObject<{ name: z.ZodString; description: z.ZodString; effect: z.ZodEnum<{ destructive: "destructive"; read: "read"; mutate: "mutate"; }>; inputSchema: z.ZodRecord<z.ZodString, z.ZodUnknown>; outputSchema: z.ZodOptional<z.ZodRecord<z.ZodString, z. ...[len=12219 sha1=dacdfc5283f1]
+const aiClientDefinition: ClientDefinition<{ listTools: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ tools: z.ZodArray<z.ZodObject<{ name: z.ZodString; description: z.ZodString; effect: z.ZodEnum<{ read: "read"; mutate: "mutate"; destructive: "destructive"; }>; inputSchema: z.ZodRecord<z.ZodString, z.ZodUnknown>; outputSchema: z.ZodOptional<z.ZodRecord<z.ZodString, z. ...[len=12219 sha1=c38edb49af31]
 ```
 
 ### aiContract
 ```ts
-const aiContract: { listTools: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ tools: z.ZodArray<z.ZodObject<{ name: z.ZodString; description: z.ZodString; effect: z.ZodEnum<{ destructive: "destructive"; read: "read"; mutate: "mutate"; }>; inputSchema: z.ZodRecord<z.ZodString, z.ZodUnknown>; outputSchema: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>; requiredAcc ...[len=12193 sha1=b975e32010d1]
+const aiContract: { listTools: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ tools: z.ZodArray<z.ZodObject<{ name: z.ZodString; description: z.ZodString; effect: z.ZodEnum<{ read: "read"; mutate: "mutate"; destructive: "destructive"; }>; inputSchema: z.ZodRecord<z.ZodString, z.ZodUnknown>; outputSchema: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>; requiredAcc ...[len=12193 sha1=29755dce7e70]
 ```
 
 ### aiMemoryTools

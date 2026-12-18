@@ -12,7 +12,7 @@ const ACCESS_LEVELS: readonly ["read", "operate", "manage"]
 
 ### ACCESS_MODE_DESCRIPTORS
 ```ts
-const ACCESS_MODE_DESCRIPTORS: { object: AccessModeDescriptor<"object">; type: AccessModeDescriptor<"type">; id: AccessModeDescriptor<"id">; record: AccessModeDescriptor<"record">; create: AccessModeDescriptor<"create">; global: AccessModeDescriptor<"global">; listFilter: AccessModeDescriptor<"listFilter">; parent: AccessModeDescriptor<"parent">; parentRecord: AccessModeDescriptor<"parentRecord">; bulk: AccessModeDescriptor<"bulk">; }
+const ACCESS_MODE_DESCRIPTORS: { object: AccessModeDescriptor<"object">; parent: AccessModeDescriptor<"parent">; record: AccessModeDescriptor<"record">; type: AccessModeDescriptor<"type">; id: AccessModeDescriptor<"id">; create: AccessModeDescriptor<"create">; global: AccessModeDescriptor<"global">; listFilter: AccessModeDescriptor<"listFilter">; parentRecord: AccessModeDescriptor<"parentRecord">; bulk: AccessModeDescriptor<"bulk">; }
 ```
 
 ### ACTOR_TYPES
@@ -62,7 +62,7 @@ type Actor = z.infer<typeof ActorSchema>;
 
 ### ActorSchema
 ```ts
-const ActorSchema: z.ZodObject<{ type: z.ZodEnum<{ application: "application"; user: "user"; service: "service"; system: "system"; }>; id: z.ZodString; name: z.ZodOptional<z.ZodString>; }, z.core.$strip>
+const ActorSchema: z.ZodObject<{ type: z.ZodEnum<{ user: "user"; application: "application"; system: "system"; service: "service"; }>; id: z.ZodString; name: z.ZodOptional<z.ZodString>; }, z.core.$strip>
 ```
 
 ### ActorType
@@ -162,7 +162,7 @@ type AssertableFieldDto = z.infer<typeof AssertableFieldDtoSchema>;
 
 ### AssertableFieldDtoSchema
 ```ts
-const AssertableFieldDtoSchema: z.ZodObject<{ field: z.ZodString; label: z.ZodString; kind: z.ZodEnum<{ string: "string"; number: "number"; boolean: "boolean"; list: "list"; duration: "duration"; json: "json"; enum: "enum"; bytes: "bytes"; percent: "percent"; }>; unit: z.ZodOptional<z.ZodString>; description: z.ZodOptional<z.ZodString>; enumLabels: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodString>>; }, z.core.$strip>
+const AssertableFieldDtoSchema: z.ZodObject<{ field: z.ZodString; label: z.ZodString; kind: z.ZodEnum<{ string: "string"; number: "number"; boolean: "boolean"; enum: "enum"; json: "json"; list: "list"; duration: "duration"; bytes: "bytes"; percent: "percent"; }>; unit: z.ZodOptional<z.ZodString>; description: z.ZodOptional<z.ZodString>; enumLabels: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodString>>; }, z.core.$strip>
 ```
 
 ### AssertableFieldOf
@@ -187,7 +187,7 @@ type AssertableKindFor<V> = [ NonNullable<V> ] extends [ number ] ? "number" | "
 
 ### AssertableKindSchema
 ```ts
-const AssertableKindSchema: z.ZodEnum<{ string: "string"; number: "number"; boolean: "boolean"; list: "list"; duration: "duration"; json: "json"; enum: "enum"; bytes: "bytes"; percent: "percent"; }>
+const AssertableKindSchema: z.ZodEnum<{ string: "string"; number: "number"; boolean: "boolean"; enum: "enum"; json: "json"; list: "list"; duration: "duration"; bytes: "bytes"; percent: "percent"; }>
 ```
 
 ### AssertableMap
@@ -207,12 +207,12 @@ type AssertionGroup = z.infer<typeof AssertionGroupSchema>;
 
 ### AssertionGroupInputSchema
 ```ts
-const AssertionGroupInputSchema: z.ZodObject<{ kind: z.ZodLiteral<"group">; mode: z.ZodEnum<{ any: "any"; none: "none"; all: "all"; }>; label: z.ZodOptional<z.ZodString>; id: z.ZodOptional<z.ZodString>; severity: z.ZodOptional<z.ZodEnum<{ degraded: "degraded"; unhealthy: "unhealthy"; }>>; rules: z.ZodArray<z.ZodObject<{ field: z.ZodString; jsonPath: z.ZodOptional<z.ZodString>; operator: z.ZodEnum< ...[len=1490 sha1=edd0c3b19e72]
+const AssertionGroupInputSchema: z.ZodObject<{ kind: z.ZodLiteral<"group">; mode: z.ZodEnum<{ any: "any"; all: "all"; none: "none"; }>; label: z.ZodOptional<z.ZodString>; id: z.ZodOptional<z.ZodString>; severity: z.ZodOptional<z.ZodEnum<{ degraded: "degraded"; unhealthy: "unhealthy"; }>>; rules: z.ZodArray<z.ZodObject<{ field: z.ZodString; jsonPath: z.ZodOptional<z.ZodString>; operator: z.ZodEnum< ...[len=1490 sha1=0c4f91ca83bd]
 ```
 
 ### AssertionGroupSchema
 ```ts
-const AssertionGroupSchema: z.ZodObject<{ kind: z.ZodLiteral<"group">; id: z.ZodString; mode: z.ZodEnum<{ any: "any"; none: "none"; all: "all"; }>; label: z.ZodOptional<z.ZodString>; severity: z.ZodDefault<z.ZodEnum<{ degraded: "degraded"; unhealthy: "unhealthy"; }>>; rules: z.ZodArray<z.ZodObject<{ id: z.ZodString; field: z.ZodString; jsonPath: z.ZodOptional<z.ZodString>; operator: z.ZodEnum<{ in ...[len=1452 sha1=6cc4cc2cce81]
+const AssertionGroupSchema: z.ZodObject<{ kind: z.ZodLiteral<"group">; id: z.ZodString; mode: z.ZodEnum<{ any: "any"; all: "all"; none: "none"; }>; label: z.ZodOptional<z.ZodString>; severity: z.ZodDefault<z.ZodEnum<{ degraded: "degraded"; unhealthy: "unhealthy"; }>>; rules: z.ZodArray<z.ZodObject<{ id: z.ZodString; field: z.ZodString; jsonPath: z.ZodOptional<z.ZodString>; operator: z.ZodEnum<{ ma ...[len=1452 sha1=990fb1d44afb]
 ```
 
 ### AssertionIssue
@@ -227,7 +227,7 @@ type AssertionItem = z.infer<typeof AssertionItemSchema>;
 
 ### AssertionItemSchema
 ```ts
-const AssertionItemSchema: z.ZodUnion<readonly [z.ZodObject<{ kind: z.ZodLiteral<"group">; id: z.ZodString; mode: z.ZodEnum<{ any: "any"; none: "none"; all: "all"; }>; label: z.ZodOptional<z.ZodString>; severity: z.ZodDefault<z.ZodEnum<{ degraded: "degraded"; unhealthy: "unhealthy"; }>>; rules: z.ZodArray<z.ZodObject<{ id: z.ZodString; field: z.ZodString; jsonPath: z.ZodOptional<z.ZodString>; oper ...[len=2707 sha1=e7e8eceeb0cf]
+const AssertionItemSchema: z.ZodUnion<readonly [z.ZodObject<{ kind: z.ZodLiteral<"group">; id: z.ZodString; mode: z.ZodEnum<{ any: "any"; all: "all"; none: "none"; }>; label: z.ZodOptional<z.ZodString>; severity: z.ZodDefault<z.ZodEnum<{ degraded: "degraded"; unhealthy: "unhealthy"; }>>; rules: z.ZodArray<z.ZodObject<{ id: z.ZodString; field: z.ZodString; jsonPath: z.ZodOptional<z.ZodString>; oper ...[len=2707 sha1=5cccc2f113ac]
 ```
 
 ### AssertionRule
@@ -237,12 +237,12 @@ type AssertionRule = z.infer<typeof AssertionRuleSchema>;
 
 ### AssertionRuleInputSchema
 ```ts
-const AssertionRuleInputSchema: z.ZodObject<{ field: z.ZodString; jsonPath: z.ZodOptional<z.ZodString>; operator: z.ZodEnum<{ includes: "includes"; endsWith: "endsWith"; startsWith: "startsWith"; equals: "equals"; notEquals: "notEquals"; lessThan: "lessThan"; lessThanOrEqual: "lessThanOrEqual"; greaterThan: "greaterThan"; greaterThanOrEqual: "greaterThanOrEqual"; contains: "contains"; notContains: ...[len=1281 sha1=dca0df7c35e8]
+const AssertionRuleInputSchema: z.ZodObject<{ field: z.ZodString; jsonPath: z.ZodOptional<z.ZodString>; operator: z.ZodEnum<{ matches: "matches"; includes: "includes"; endsWith: "endsWith"; startsWith: "startsWith"; equals: "equals"; notEquals: "notEquals"; lessThan: "lessThan"; lessThanOrEqual: "lessThanOrEqual"; greaterThan: "greaterThan"; greaterThanOrEqual: "greaterThanOrEqual"; contains: "con ...[len=1281 sha1=65ef78746df8]
 ```
 
 ### AssertionRuleSchema
 ```ts
-const AssertionRuleSchema: z.ZodObject<{ severity: z.ZodDefault<z.ZodEnum<{ degraded: "degraded"; unhealthy: "unhealthy"; }>>; id: z.ZodString; field: z.ZodString; jsonPath: z.ZodOptional<z.ZodString>; operator: z.ZodEnum<{ includes: "includes"; endsWith: "endsWith"; startsWith: "startsWith"; equals: "equals"; notEquals: "notEquals"; lessThan: "lessThan"; lessThanOrEqual: "lessThanOrEqual"; greate ...[len=1258 sha1=7ab5f1dcfd6b]
+const AssertionRuleSchema: z.ZodObject<{ severity: z.ZodDefault<z.ZodEnum<{ degraded: "degraded"; unhealthy: "unhealthy"; }>>; id: z.ZodString; field: z.ZodString; jsonPath: z.ZodOptional<z.ZodString>; operator: z.ZodEnum<{ matches: "matches"; includes: "includes"; endsWith: "endsWith"; startsWith: "startsWith"; equals: "equals"; notEquals: "notEquals"; lessThan: "lessThan"; lessThanOrEqual: "less ...[len=1258 sha1=9c394fd15fa0]
 ```
 
 ### AssertionSet
@@ -262,12 +262,12 @@ type AssertionSetInput = z.input<typeof AssertionSetInputSchema>;
 
 ### AssertionSetInputSchema
 ```ts
-const AssertionSetInputSchema: z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{ kind: z.ZodLiteral<"group">; mode: z.ZodEnum<{ any: "any"; none: "none"; all: "all"; }>; label: z.ZodOptional<z.ZodString>; id: z.ZodOptional<z.ZodString>; severity: z.ZodOptional<z.ZodEnum<{ degraded: "degraded"; unhealthy: "unhealthy"; }>>; rules: z.ZodArray<z.ZodObject<{ field: z.ZodString; jsonPath: z.ZodOptional<z.Zo ...[len=2774 sha1=bbc35f022e20]
+const AssertionSetInputSchema: z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{ kind: z.ZodLiteral<"group">; mode: z.ZodEnum<{ any: "any"; all: "all"; none: "none"; }>; label: z.ZodOptional<z.ZodString>; id: z.ZodOptional<z.ZodString>; severity: z.ZodOptional<z.ZodEnum<{ degraded: "degraded"; unhealthy: "unhealthy"; }>>; rules: z.ZodArray<z.ZodObject<{ field: z.ZodString; jsonPath: z.ZodOptional<z.Zo ...[len=2774 sha1=7e3dee145fe0]
 ```
 
 ### AssertionSetSchema
 ```ts
-const AssertionSetSchema: z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{ kind: z.ZodLiteral<"group">; id: z.ZodString; mode: z.ZodEnum<{ any: "any"; none: "none"; all: "all"; }>; label: z.ZodOptional<z.ZodString>; severity: z.ZodDefault<z.ZodEnum<{ degraded: "degraded"; unhealthy: "unhealthy"; }>>; rules: z.ZodArray<z.ZodObject<{ id: z.ZodString; field: z.ZodString; jsonPath: z.ZodOptional<z.ZodStr ...[len=2718 sha1=f19258eb4036]
+const AssertionSetSchema: z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{ kind: z.ZodLiteral<"group">; id: z.ZodString; mode: z.ZodEnum<{ any: "any"; all: "all"; none: "none"; }>; label: z.ZodOptional<z.ZodString>; severity: z.ZodDefault<z.ZodEnum<{ degraded: "degraded"; unhealthy: "unhealthy"; }>>; rules: z.ZodArray<z.ZodObject<{ id: z.ZodString; field: z.ZodString; jsonPath: z.ZodOptional<z.ZodStr ...[len=2718 sha1=632d2f93c9c8]
 ```
 
 ### AssertionVerdict
@@ -417,7 +417,7 @@ interface CollectorResultContractDto { assertable: AssertableFieldDto[]; viewer?
 
 ### CollectorResultContractDtoSchema
 ```ts
-const CollectorResultContractDtoSchema: z.ZodObject<{ assertable: z.ZodArray<z.ZodObject<{ field: z.ZodString; label: z.ZodString; kind: z.ZodEnum<{ string: "string"; number: "number"; boolean: "boolean"; list: "list"; duration: "duration"; json: "json"; enum: "enum"; bytes: "bytes"; percent: "percent"; }>; unit: z.ZodOptional<z.ZodString>; description: z.ZodOptional<z.ZodString>; enumLabels: z.Zo ...[len=3227 sha1=693ecd94e917]
+const CollectorResultContractDtoSchema: z.ZodObject<{ assertable: z.ZodArray<z.ZodObject<{ field: z.ZodString; label: z.ZodString; kind: z.ZodEnum<{ string: "string"; number: "number"; boolean: "boolean"; enum: "enum"; json: "json"; list: "list"; duration: "duration"; bytes: "bytes"; percent: "percent"; }>; unit: z.ZodOptional<z.ZodString>; description: z.ZodOptional<z.ZodString>; enumLabels: z.Zo ...[len=3227 sha1=eb4167b88588]
 ```
 
 ### ConfigMeta
@@ -512,12 +512,12 @@ const DURATION_STORAGE_UNITS: readonly ["ms", "s", "min", "h", "d"]
 
 ### DURATION_UNIT_LABELS
 ```ts
-const DURATION_UNIT_LABELS: Readonly<Record<"min" | "h" | "ms" | "s" | "d", { one: string; many: string; short: string; }>>
+const DURATION_UNIT_LABELS: Readonly<Record<"min" | "ms" | "s" | "h" | "d", { one: string; many: string; short: string; }>>
 ```
 
 ### DURATION_UNIT_MS
 ```ts
-const DURATION_UNIT_MS: Readonly<Record<"min" | "h" | "ms" | "s" | "d", number>>
+const DURATION_UNIT_MS: Readonly<Record<"min" | "ms" | "s" | "h" | "d", number>>
 ```
 
 ### DefaultAssertableKeys
@@ -712,7 +712,7 @@ interface FormSection { id: string; title: string; description?: string; }
 
 ### GROUP_MODE_WORD
 ```ts
-const GROUP_MODE_WORD: Readonly<Record<"any" | "none" | "all", string>>
+const GROUP_MODE_WORD: Readonly<Record<"any" | "all" | "none", string>>
 ```
 
 ### Gate
@@ -752,12 +752,12 @@ type GroupMemberRule = z.infer<typeof GroupMemberRuleSchema>;
 
 ### GroupMemberRuleInputSchema
 ```ts
-const GroupMemberRuleInputSchema: z.ZodObject<{ field: z.ZodString; jsonPath: z.ZodOptional<z.ZodString>; operator: z.ZodEnum<{ includes: "includes"; endsWith: "endsWith"; startsWith: "startsWith"; equals: "equals"; notEquals: "notEquals"; lessThan: "lessThan"; lessThanOrEqual: "lessThanOrEqual"; greaterThan: "greaterThan"; greaterThanOrEqual: "greaterThanOrEqual"; contains: "contains"; notContains: "notContains"; matches: "matches"; notMatches: "notMatches"; notIncludes: "notIncludes"; lengthEquals: "lengthEquals"; lengthGreaterThan: "lengthGreaterThan"; lengthLessThan: "lengthLessThan"; exists: "exists"; notExists: "notExists"; isNull: "isNull"; isNotNull: "isNotNull"; isEmpty: "isEmpty"; isNotEmpty: "isNotEmpty"; isTrue: "isTrue"; isFalse: "isFalse"; }>; value: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodNumber, z.ZodBoolean, z.ZodNull]>>; match: z.ZodOptional<z.ZodEnum<{ any: "any"; every: "every"; none: "none"; index: "index"; }>>; index: z.ZodOptional<z.ZodNumber>; id: z.ZodOptional<z.ZodString>; expectedType: z.ZodOptional<z.ZodEnum<{ string: "string"; number: "number"; boolean: "boolean"; any: "any"; }>>; optional: z.ZodOptional<z.ZodBoolean>; }, z.core.$strip>
+const GroupMemberRuleInputSchema: z.ZodObject<{ field: z.ZodString; jsonPath: z.ZodOptional<z.ZodString>; operator: z.ZodEnum<{ matches: "matches"; includes: "includes"; endsWith: "endsWith"; startsWith: "startsWith"; equals: "equals"; notEquals: "notEquals"; lessThan: "lessThan"; lessThanOrEqual: "lessThanOrEqual"; greaterThan: "greaterThan"; greaterThanOrEqual: "greaterThanOrEqual"; contains: "contains"; notContains: "notContains"; notMatches: "notMatches"; notIncludes: "notIncludes"; lengthEquals: "lengthEquals"; lengthGreaterThan: "lengthGreaterThan"; lengthLessThan: "lengthLessThan"; exists: "exists"; notExists: "notExists"; isNull: "isNull"; isNotNull: "isNotNull"; isEmpty: "isEmpty"; isNotEmpty: "isNotEmpty"; isTrue: "isTrue"; isFalse: "isFalse"; }>; value: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodNumber, z.ZodBoolean, z.ZodNull]>>; match: z.ZodOptional<z.ZodEnum<{ any: "any"; every: "every"; none: "none"; index: "index"; }>>; index: z.ZodOptional<z.ZodNumber>; id: z.ZodOptional<z.ZodString>; expectedType: z.ZodOptional<z.ZodEnum<{ string: "string"; number: "number"; boolean: "boolean"; any: "any"; }>>; optional: z.ZodOptional<z.ZodBoolean>; }, z.core.$strip>
 ```
 
 ### GroupMemberRuleSchema
 ```ts
-const GroupMemberRuleSchema: z.ZodObject<{ id: z.ZodString; field: z.ZodString; jsonPath: z.ZodOptional<z.ZodString>; operator: z.ZodEnum<{ includes: "includes"; endsWith: "endsWith"; startsWith: "startsWith"; equals: "equals"; notEquals: "notEquals"; lessThan: "lessThan"; lessThanOrEqual: "lessThanOrEqual"; greaterThan: "greaterThan"; greaterThanOrEqual: "greaterThanOrEqual"; contains: "contains"; notContains: "notContains"; matches: "matches"; notMatches: "notMatches"; notIncludes: "notIncludes"; lengthEquals: "lengthEquals"; lengthGreaterThan: "lengthGreaterThan"; lengthLessThan: "lengthLessThan"; exists: "exists"; notExists: "notExists"; isNull: "isNull"; isNotNull: "isNotNull"; isEmpty: "isEmpty"; isNotEmpty: "isNotEmpty"; isTrue: "isTrue"; isFalse: "isFalse"; }>; value: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodNumber, z.ZodBoolean, z.ZodNull]>>; expectedType: z.ZodDefault<z.ZodEnum<{ string: "string"; number: "number"; boolean: "boolean"; any: "any"; }>>; match: z.ZodOptional<z.ZodEnum<{ any: "any"; every: "every"; none: "none"; index: "index"; }>>; index: z.ZodOptional<z.ZodNumber>; optional: z.ZodDefault<z.ZodBoolean>; }, z.core.$strip>
+const GroupMemberRuleSchema: z.ZodObject<{ id: z.ZodString; field: z.ZodString; jsonPath: z.ZodOptional<z.ZodString>; operator: z.ZodEnum<{ matches: "matches"; includes: "includes"; endsWith: "endsWith"; startsWith: "startsWith"; equals: "equals"; notEquals: "notEquals"; lessThan: "lessThan"; lessThanOrEqual: "lessThanOrEqual"; greaterThan: "greaterThan"; greaterThanOrEqual: "greaterThanOrEqual"; contains: "contains"; notContains: "notContains"; notMatches: "notMatches"; notIncludes: "notIncludes"; lengthEquals: "lengthEquals"; lengthGreaterThan: "lengthGreaterThan"; lengthLessThan: "lengthLessThan"; exists: "exists"; notExists: "notExists"; isNull: "isNull"; isNotNull: "isNotNull"; isEmpty: "isEmpty"; isNotEmpty: "isNotEmpty"; isTrue: "isTrue"; isFalse: "isFalse"; }>; value: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodNumber, z.ZodBoolean, z.ZodNull]>>; expectedType: z.ZodDefault<z.ZodEnum<{ string: "string"; number: "number"; boolean: "boolean"; any: "any"; }>>; match: z.ZodOptional<z.ZodEnum<{ any: "any"; every: "every"; none: "none"; index: "index"; }>>; index: z.ZodOptional<z.ZodNumber>; optional: z.ZodDefault<z.ZodBoolean>; }, z.core.$strip>
 ```
 
 ### GroupMode
@@ -767,7 +767,7 @@ type GroupMode = z.infer<typeof GroupModeSchema>;
 
 ### GroupModeSchema
 ```ts
-const GroupModeSchema: z.ZodEnum<{ any: "any"; none: "none"; all: "all"; }>
+const GroupModeSchema: z.ZodEnum<{ any: "any"; all: "all"; none: "none"; }>
 ```
 
 ### GroupOutcome
@@ -932,7 +932,7 @@ type JsonValue = string | number | boolean | null | JsonValue[] | { [key: string
 
 ### LENGTH_OPERATORS
 ```ts
-const LENGTH_OPERATORS: ReadonlySet<"includes" | "endsWith" | "startsWith" | "equals" | "notEquals" | "lessThan" | "lessThanOrEqual" | "greaterThan" | "greaterThanOrEqual" | "contains" | "notContains" | "matches" | "notMatches" | "notIncludes" | "lengthEquals" | "lengthGreaterThan" | "lengthLessThan" | "exists" | "notExists" | "isNull" | "isNotNull" | "isEmpty" | "isNotEmpty" | "isTrue" | "isFalse">
+const LENGTH_OPERATORS: ReadonlySet<"matches" | "includes" | "endsWith" | "startsWith" | "equals" | "notEquals" | "lessThan" | "lessThanOrEqual" | "greaterThan" | "greaterThanOrEqual" | "contains" | "notContains" | "notMatches" | "notIncludes" | "lengthEquals" | "lengthGreaterThan" | "lengthLessThan" | "exists" | "notExists" | "isNull" | "isNotNull" | "isEmpty" | "isNotEmpty" | "isTrue" | "isFalse">
 ```
 
 ### LIST_OPERATORS
@@ -1087,12 +1087,12 @@ type NumericAnomalyDirection = "higher-is-better" | "lower-is-better" | "deviati
 
 ### OPERATOR_LABELS
 ```ts
-const OPERATOR_LABELS: Record<"includes" | "endsWith" | "startsWith" | "equals" | "notEquals" | "lessThan" | "lessThanOrEqual" | "greaterThan" | "greaterThanOrEqual" | "contains" | "notContains" | "matches" | "notMatches" | "notIncludes" | "lengthEquals" | "lengthGreaterThan" | "lengthLessThan" | "exists" | "notExists" | "isNull" | "isNotNull" | "isEmpty" | "isNotEmpty" | "isTrue" | "isFalse", string>
+const OPERATOR_LABELS: Record<"matches" | "includes" | "endsWith" | "startsWith" | "equals" | "notEquals" | "lessThan" | "lessThanOrEqual" | "greaterThan" | "greaterThanOrEqual" | "contains" | "notContains" | "notMatches" | "notIncludes" | "lengthEquals" | "lengthGreaterThan" | "lengthLessThan" | "exists" | "notExists" | "isNull" | "isNotNull" | "isEmpty" | "isNotEmpty" | "isTrue" | "isFalse", string>
 ```
 
 ### OPERATOR_PHRASES
 ```ts
-const OPERATOR_PHRASES: Record<"includes" | "endsWith" | "startsWith" | "equals" | "notEquals" | "lessThan" | "lessThanOrEqual" | "greaterThan" | "greaterThanOrEqual" | "contains" | "notContains" | "matches" | "notMatches" | "notIncludes" | "lengthEquals" | "lengthGreaterThan" | "lengthLessThan" | "exists" | "notExists" | "isNull" | "isNotNull" | "isEmpty" | "isNotEmpty" | "isTrue" | "isFalse", string>
+const OPERATOR_PHRASES: Record<"matches" | "includes" | "endsWith" | "startsWith" | "equals" | "notEquals" | "lessThan" | "lessThanOrEqual" | "greaterThan" | "greaterThanOrEqual" | "contains" | "notContains" | "notMatches" | "notIncludes" | "lengthEquals" | "lengthGreaterThan" | "lengthLessThan" | "exists" | "notExists" | "isNull" | "isNotNull" | "isEmpty" | "isNotEmpty" | "isTrue" | "isFalse", string>
 ```
 
 ### ObjectAccessAction
@@ -1117,7 +1117,7 @@ interface OptionsResolverRef { readonly id: string & { readonly [optionsResolver
 
 ### PATTERN_OPERATORS
 ```ts
-const PATTERN_OPERATORS: ReadonlySet<"includes" | "endsWith" | "startsWith" | "equals" | "notEquals" | "lessThan" | "lessThanOrEqual" | "greaterThan" | "greaterThanOrEqual" | "contains" | "notContains" | "matches" | "notMatches" | "notIncludes" | "lengthEquals" | "lengthGreaterThan" | "lengthLessThan" | "exists" | "notExists" | "isNull" | "isNotNull" | "isEmpty" | "isNotEmpty" | "isTrue" | "isFalse">
+const PATTERN_OPERATORS: ReadonlySet<"matches" | "includes" | "endsWith" | "startsWith" | "equals" | "notEquals" | "lessThan" | "lessThanOrEqual" | "greaterThan" | "greaterThanOrEqual" | "contains" | "notContains" | "notMatches" | "notIncludes" | "lengthEquals" | "lengthGreaterThan" | "lengthLessThan" | "exists" | "notExists" | "isNull" | "isNotNull" | "isEmpty" | "isNotEmpty" | "isTrue" | "isFalse">
 ```
 
 ### PLUGIN_API_VERSION
@@ -1408,7 +1408,7 @@ const RESERVED_MOUNT_NOUNS: readonly ["/systems", "/monitors", "/health-checks",
 
 ### RESULT_VERDICT_WORD
 ```ts
-const RESULT_VERDICT_WORD: Readonly<Record<"degraded" | "error" | "passed" | "failed" | "transportFailure", string>>
+const RESULT_VERDICT_WORD: Readonly<Record<"failed" | "error" | "degraded" | "passed" | "transportFailure", string>>
 ```
 
 ### RULE_ID_MAX
@@ -1568,7 +1568,7 @@ type ResultEnvelope = z.infer<typeof ResultEnvelopeSchema>;
 
 ### ResultEnvelopeSchema
 ```ts
-const ResultEnvelopeSchema: z.ZodObject<{ verdict: z.ZodEnum<{ degraded: "degraded"; error: "error"; passed: "passed"; failed: "failed"; transportFailure: "transportFailure"; }>; summary: z.ZodString; durationMs: z.ZodOptional<z.ZodNumber>; at: z.ZodOptional<z.ZodString>; location: z.ZodOptional<z.ZodObject<{ id: z.ZodOptional<z.ZodString>; label: z.ZodString; }, z.core.$strip>>; environment: z.Zo ...[len=4784 sha1=6af489b49c19]
+const ResultEnvelopeSchema: z.ZodObject<{ verdict: z.ZodEnum<{ failed: "failed"; error: "error"; degraded: "degraded"; passed: "passed"; transportFailure: "transportFailure"; }>; summary: z.ZodString; durationMs: z.ZodOptional<z.ZodNumber>; at: z.ZodOptional<z.ZodString>; location: z.ZodOptional<z.ZodObject<{ id: z.ZodOptional<z.ZodString>; label: z.ZodString; }, z.core.$strip>>; environment: z.Zo ...[len=4784 sha1=f06d2dc53c66]
 ```
 
 ### ResultGroupOutcome
@@ -1578,7 +1578,7 @@ type ResultGroupOutcome = z.infer<typeof ResultGroupOutcomeSchema>;
 
 ### ResultGroupOutcomeSchema
 ```ts
-const ResultGroupOutcomeSchema: z.ZodObject<{ groupId: z.ZodString; mode: z.ZodEnum<{ any: "any"; none: "none"; all: "all"; }>; label: z.ZodOptional<z.ZodString>; severity: z.ZodEnum<{ degraded: "degraded"; unhealthy: "unhealthy"; }>; state: z.ZodEnum<{ error: "error"; pass: "pass"; fail: "fail"; skipped: "skipped"; }>; message: z.ZodOptional<z.ZodString>; itemId: z.ZodOptional<z.ZodString>; }, z.core.$strip>
+const ResultGroupOutcomeSchema: z.ZodObject<{ groupId: z.ZodString; mode: z.ZodEnum<{ any: "any"; all: "all"; none: "none"; }>; label: z.ZodOptional<z.ZodString>; severity: z.ZodEnum<{ degraded: "degraded"; unhealthy: "unhealthy"; }>; state: z.ZodEnum<{ error: "error"; pass: "pass"; fail: "fail"; skipped: "skipped"; }>; message: z.ZodOptional<z.ZodString>; itemId: z.ZodOptional<z.ZodString>; }, z.core.$strip>
 ```
 
 ### ResultHeadersSection
@@ -1598,7 +1598,7 @@ type ResultRuleOutcome = z.infer<typeof ResultRuleOutcomeSchema>;
 
 ### ResultRuleOutcomeSchema
 ```ts
-const ResultRuleOutcomeSchema: z.ZodObject<{ ruleId: z.ZodString; groupId: z.ZodOptional<z.ZodString>; field: z.ZodString; jsonPath: z.ZodOptional<z.ZodString>; operator: z.ZodEnum<{ includes: "includes"; endsWith: "endsWith"; startsWith: "startsWith"; equals: "equals"; notEquals: "notEquals"; lessThan: "lessThan"; lessThanOrEqual: "lessThanOrEqual"; greaterThan: "greaterThan"; greaterThanOrEqual: ...[len=1742 sha1=74e516914d5e]
+const ResultRuleOutcomeSchema: z.ZodObject<{ ruleId: z.ZodString; groupId: z.ZodOptional<z.ZodString>; field: z.ZodString; jsonPath: z.ZodOptional<z.ZodString>; operator: z.ZodEnum<{ matches: "matches"; includes: "includes"; endsWith: "endsWith"; startsWith: "startsWith"; equals: "equals"; notEquals: "notEquals"; lessThan: "lessThan"; lessThanOrEqual: "lessThanOrEqual"; greaterThan: "greaterThan"; ...[len=1742 sha1=78b2a2707624]
 ```
 
 ### ResultSection
@@ -1608,7 +1608,7 @@ type ResultSection = z.infer<typeof ResultSectionSchema>;
 
 ### ResultSectionSchema
 ```ts
-const ResultSectionSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{ kind: z.ZodLiteral<"body">; id: z.ZodString; label: z.ZodString; contentType: z.ZodOptional<z.ZodString>; text: z.ZodString; byteLength: z.ZodNumber; truncatedAt: z.ZodOptional<z.ZodNumber>; binary: z.ZodOptional<z.ZodBoolean>; }, z.core.$strip>, z.ZodObject<{ kind: z.ZodLiteral<"headers">; id: z.ZodString; label: z.ZodString; entries: z.ZodArray<z.ZodTuple<[z.ZodString, z.ZodString], null>>; masked: z.ZodOptional<z.ZodArray<z.ZodString>>; }, z.core.$strip>, z.ZodObject<{ kind: z.ZodLiteral<"value">; id: z.ZodString; label: z.ZodString; value: z.ZodUnknown; }, z.core.$strip>, z.ZodObject<{ kind: z.ZodLiteral<"stream">; id: z.ZodString; label: z.ZodString; stream: z.ZodEnum<{ log: "log"; stdout: "stdout"; stderr: "stderr"; }>; text: z.ZodString; truncatedAt: z.ZodOptional<z.ZodNumber>; }, z.core.$strip>], "kind">
+const ResultSectionSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{ kind: z.ZodLiteral<"body">; id: z.ZodString; label: z.ZodString; contentType: z.ZodOptional<z.ZodString>; text: z.ZodString; byteLength: z.ZodNumber; truncatedAt: z.ZodOptional<z.ZodNumber>; binary: z.ZodOptional<z.ZodBoolean>; }, z.core.$strip>, z.ZodObject<{ kind: z.ZodLiteral<"headers">; id: z.ZodString; label: z.ZodString; entries: z.ZodArray<z.ZodTuple<[z.ZodString, z.ZodString], null>>; masked: z.ZodOptional<z.ZodArray<z.ZodString>>; }, z.core.$strip>, z.ZodObject<{ kind: z.ZodLiteral<"value">; id: z.ZodString; label: z.ZodString; value: z.ZodUnknown; }, z.core.$strip>, z.ZodObject<{ kind: z.ZodLiteral<"stream">; id: z.ZodString; label: z.ZodString; stream: z.ZodEnum<{ stdout: "stdout"; stderr: "stderr"; log: "log"; }>; text: z.ZodString; truncatedAt: z.ZodOptional<z.ZodNumber>; }, z.core.$strip>], "kind">
 ```
 
 ### ResultStage
@@ -1618,7 +1618,7 @@ type ResultStage = z.infer<typeof ResultStageSchema>;
 
 ### ResultStageSchema
 ```ts
-const ResultStageSchema: z.ZodObject<{ steps: z.ZodArray<z.ZodObject<{ id: z.ZodString; label: z.ZodString; status: z.ZodEnum<{ ok: "ok"; skipped: "skipped"; failed: "failed"; notReached: "notReached"; }>; durationMs: z.ZodOptional<z.ZodNumber>; }, z.core.$strip>>; rawError: z.ZodOptional<z.ZodString>; }, z.core.$strip>
+const ResultStageSchema: z.ZodObject<{ steps: z.ZodArray<z.ZodObject<{ id: z.ZodString; label: z.ZodString; status: z.ZodEnum<{ failed: "failed"; ok: "ok"; skipped: "skipped"; notReached: "notReached"; }>; durationMs: z.ZodOptional<z.ZodNumber>; }, z.core.$strip>>; rawError: z.ZodOptional<z.ZodString>; }, z.core.$strip>
 ```
 
 ### ResultStageStep
@@ -1628,7 +1628,7 @@ type ResultStageStep = z.infer<typeof ResultStageStepSchema>;
 
 ### ResultStageStepSchema
 ```ts
-const ResultStageStepSchema: z.ZodObject<{ id: z.ZodString; label: z.ZodString; status: z.ZodEnum<{ ok: "ok"; skipped: "skipped"; failed: "failed"; notReached: "notReached"; }>; durationMs: z.ZodOptional<z.ZodNumber>; }, z.core.$strip>
+const ResultStageStepSchema: z.ZodObject<{ id: z.ZodString; label: z.ZodString; status: z.ZodEnum<{ failed: "failed"; ok: "ok"; skipped: "skipped"; notReached: "notReached"; }>; durationMs: z.ZodOptional<z.ZodNumber>; }, z.core.$strip>
 ```
 
 ### ResultStreamSection
@@ -1638,7 +1638,7 @@ type ResultStreamSection = z.infer<typeof ResultStreamSectionSchema>;
 
 ### ResultStreamSectionSchema
 ```ts
-const ResultStreamSectionSchema: z.ZodObject<{ kind: z.ZodLiteral<"stream">; id: z.ZodString; label: z.ZodString; stream: z.ZodEnum<{ log: "log"; stdout: "stdout"; stderr: "stderr"; }>; text: z.ZodString; truncatedAt: z.ZodOptional<z.ZodNumber>; }, z.core.$strip>
+const ResultStreamSectionSchema: z.ZodObject<{ kind: z.ZodLiteral<"stream">; id: z.ZodString; label: z.ZodString; stream: z.ZodEnum<{ stdout: "stdout"; stderr: "stderr"; log: "log"; }>; text: z.ZodString; truncatedAt: z.ZodOptional<z.ZodNumber>; }, z.core.$strip>
 ```
 
 ### ResultTimingPhaseSchema
@@ -1673,7 +1673,7 @@ type ResultVerdict = z.infer<typeof ResultVerdictSchema>;
 
 ### ResultVerdictSchema
 ```ts
-const ResultVerdictSchema: z.ZodEnum<{ degraded: "degraded"; error: "error"; passed: "passed"; failed: "failed"; transportFailure: "transportFailure"; }>
+const ResultVerdictSchema: z.ZodEnum<{ failed: "failed"; error: "error"; degraded: "degraded"; passed: "passed"; transportFailure: "transportFailure"; }>
 ```
 
 ### ResultViewerKind
@@ -1723,7 +1723,7 @@ type RuleOperator = z.infer<typeof RuleOperatorSchema>;
 
 ### RuleOperatorSchema
 ```ts
-const RuleOperatorSchema: z.ZodEnum<{ includes: "includes"; endsWith: "endsWith"; startsWith: "startsWith"; equals: "equals"; notEquals: "notEquals"; lessThan: "lessThan"; lessThanOrEqual: "lessThanOrEqual"; greaterThan: "greaterThan"; greaterThanOrEqual: "greaterThanOrEqual"; contains: "contains"; notContains: "notContains"; matches: "matches"; notMatches: "notMatches"; notIncludes: "notIncludes"; lengthEquals: "lengthEquals"; lengthGreaterThan: "lengthGreaterThan"; lengthLessThan: "lengthLessThan"; exists: "exists"; notExists: "notExists"; isNull: "isNull"; isNotNull: "isNotNull"; isEmpty: "isEmpty"; isNotEmpty: "isNotEmpty"; isTrue: "isTrue"; isFalse: "isFalse"; }>
+const RuleOperatorSchema: z.ZodEnum<{ matches: "matches"; includes: "includes"; endsWith: "endsWith"; startsWith: "startsWith"; equals: "equals"; notEquals: "notEquals"; lessThan: "lessThan"; lessThanOrEqual: "lessThanOrEqual"; greaterThan: "greaterThan"; greaterThanOrEqual: "greaterThanOrEqual"; contains: "contains"; notContains: "notContains"; notMatches: "notMatches"; notIncludes: "notIncludes"; lengthEquals: "lengthEquals"; lengthGreaterThan: "lengthGreaterThan"; lengthLessThan: "lengthLessThan"; exists: "exists"; notExists: "notExists"; isNull: "isNull"; isNotNull: "isNotNull"; isEmpty: "isEmpty"; isNotEmpty: "isNotEmpty"; isTrue: "isTrue"; isFalse: "isFalse"; }>
 ```
 
 ### RuleOutcome
@@ -1803,7 +1803,7 @@ const STORED_SECRET_MARKER_PREFIXES: readonly string[]
 
 ### SYSTEM_ACTOR
 ```ts
-const SYSTEM_ACTOR: { type: "application" | "user" | "service" | "system"; id: string; name?: string | undefined; }
+const SYSTEM_ACTOR: { type: "user" | "application" | "system" | "service"; id: string; name?: string | undefined; }
 ```
 
 ### SYSTEM_FILTER_ALIAS_PARAM
@@ -1993,7 +1993,7 @@ const TRANSPORT_STAGES: readonly ["dns", "connect", "tls", "request", "response"
 
 ### TRANSPORT_STAGE_LABELS
 ```ts
-const TRANSPORT_STAGE_LABELS: Record<"connect" | "response" | "dns" | "tls" | "request", string>
+const TRANSPORT_STAGE_LABELS: Record<"connect" | "dns" | "tls" | "request" | "response", string>
 ```
 
 ### TarballPluginSource
@@ -2068,7 +2068,7 @@ type TransportStageId = z.infer<typeof TransportStageIdSchema>;
 
 ### TransportStageIdSchema
 ```ts
-const TransportStageIdSchema: z.ZodEnum<{ connect: "connect"; response: "response"; dns: "dns"; tls: "tls"; request: "request"; }>
+const TransportStageIdSchema: z.ZodEnum<{ connect: "connect"; dns: "dns"; tls: "tls"; request: "request"; response: "response"; }>
 ```
 
 ### TypedContractProcedureBuilder
@@ -3028,7 +3028,7 @@ function navAnchor(target: IaNodeId | NavAnchorTarget): string
 
 ### networkPolicySchema
 ```ts
-const networkPolicySchema: z.ZodObject<{ mode: z.ZodDefault<z.ZodEnum<{ unrestricted: "unrestricted"; deny: "deny"; allowlist: "allowlist"; }>>; allow: z.ZodDefault<z.ZodArray<z.ZodString>>; denyLinkLocalAndMetadata: z.ZodDefault<z.ZodBoolean>; }, z.core.$strict>
+const networkPolicySchema: z.ZodObject<{ mode: z.ZodDefault<z.ZodEnum<{ deny: "deny"; unrestricted: "unrestricted"; allowlist: "allowlist"; }>>; allow: z.ZodDefault<z.ZodArray<z.ZodString>>; denyLinkLocalAndMetadata: z.ZodDefault<z.ZodBoolean>; }, z.core.$strict>
 ```
 
 ### niceCeiling
@@ -3429,7 +3429,7 @@ function runConnectionTest({ test, now, }: { test: () => Promise<ConnectionTestO
 
 ### sandboxPolicySchema
 ```ts
-const sandboxPolicySchema: z.ZodObject<{ enabled: z.ZodDefault<z.ZodBoolean>; onUnavailable: z.ZodDefault<z.ZodEnum<{ fail: "fail"; degrade: "degrade"; }>>; resources: z.ZodPrefault<z.ZodObject<{ cpuSeconds: z.ZodOptional<z.ZodNumber>; memoryBytes: z.ZodOptional<z.ZodNumber>; maxOpenFiles: z.ZodOptional<z.ZodNumber>; maxProcesses: z.ZodOptional<z.ZodNumber>; maxOutputBytes: z.ZodOptional<z.ZodNumber>; maxFileSizeBytes: z.ZodOptional<z.ZodNumber>; }, z.core.$strict>>; filesystem: z.ZodPrefault<z.ZodObject<{ mode: z.ZodDefault<z.ZodEnum<{ off: "off"; "scratch-only": "scratch-only"; "scratch-plus-ro": "scratch-plus-ro"; }>>; scratchBytes: z.ZodOptional<z.ZodNumber>; }, z.core.$strict>>; network: z.ZodPrefault<z.ZodObject<{ mode: z.ZodDefault<z.ZodEnum<{ unrestricted: "unrestricted"; deny: "deny"; allowlist: "allowlist"; }>>; allow: z.ZodDefault<z.ZodArray<z.ZodString>>; denyLinkLocalAndMetadata: z.ZodDefault<z.ZodBoolean>; }, z.core.$strict>>; privilege: z.ZodPrefault<z.ZodObject<{ mode: z.ZodDefault<z.ZodEnum<{ inherit: "inherit"; "drop-to-uid": "drop-to-uid"; }>>; uid: z.ZodOptional<z.ZodNumber>; gid: z.ZodOptional<z.ZodNumber>; }, z.core.$strict>>; }, z.core.$strict>
+const sandboxPolicySchema: z.ZodObject<{ enabled: z.ZodDefault<z.ZodBoolean>; onUnavailable: z.ZodDefault<z.ZodEnum<{ fail: "fail"; degrade: "degrade"; }>>; resources: z.ZodPrefault<z.ZodObject<{ cpuSeconds: z.ZodOptional<z.ZodNumber>; memoryBytes: z.ZodOptional<z.ZodNumber>; maxOpenFiles: z.ZodOptional<z.ZodNumber>; maxProcesses: z.ZodOptional<z.ZodNumber>; maxOutputBytes: z.ZodOptional<z.ZodNumber>; maxFileSizeBytes: z.ZodOptional<z.ZodNumber>; }, z.core.$strict>>; filesystem: z.ZodPrefault<z.ZodObject<{ mode: z.ZodDefault<z.ZodEnum<{ off: "off"; "scratch-only": "scratch-only"; "scratch-plus-ro": "scratch-plus-ro"; }>>; scratchBytes: z.ZodOptional<z.ZodNumber>; }, z.core.$strict>>; network: z.ZodPrefault<z.ZodObject<{ mode: z.ZodDefault<z.ZodEnum<{ deny: "deny"; unrestricted: "unrestricted"; allowlist: "allowlist"; }>>; allow: z.ZodDefault<z.ZodArray<z.ZodString>>; denyLinkLocalAndMetadata: z.ZodDefault<z.ZodBoolean>; }, z.core.$strict>>; privilege: z.ZodPrefault<z.ZodObject<{ mode: z.ZodDefault<z.ZodEnum<{ inherit: "inherit"; "drop-to-uid": "drop-to-uid"; }>>; uid: z.ZodOptional<z.ZodNumber>; gid: z.ZodOptional<z.ZodNumber>; }, z.core.$strict>>; }, z.core.$strict>
 ```
 
 ### sanitizeSvg
@@ -3464,7 +3464,7 @@ function settingsFieldsFromSchema({ schema, prefix, }: { schema: z.ZodType; pref
 
 ### settingsGroupSchema
 ```ts
-const settingsGroupSchema: z.ZodEnum<{ personal: "personal"; platform: "platform"; organization: "organization"; }>
+const settingsGroupSchema: z.ZodEnum<{ organization: "organization"; personal: "personal"; platform: "platform"; }>
 ```
 
 ### settingsKeywordContributionSchema

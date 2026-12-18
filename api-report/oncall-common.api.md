@@ -17,7 +17,7 @@ const ACTIVE_PAGE_STATUSES: readonly ["open", "acknowledged"]
 
 ### AcknowledgeNotifiedPageInputSchema
 ```ts
-const AcknowledgeNotifiedPageInputSchema: z.ZodObject<{ pageId: z.ZodString; via: z.ZodDefault<z.ZodEnum<{ notification: "notification"; voice: "voice"; ui: "ui"; }>>; }, z.core.$strip>
+const AcknowledgeNotifiedPageInputSchema: z.ZodObject<{ pageId: z.ZodString; via: z.ZodDefault<z.ZodEnum<{ notification: "notification"; ui: "ui"; voice: "voice"; }>>; }, z.core.$strip>
 ```
 
 ### AcknowledgePageActionParams
@@ -32,7 +32,7 @@ const AcknowledgePageActionParamsSchema: z.ZodObject<{ systemId: z.ZodString; pa
 
 ### AcknowledgePageInputSchema
 ```ts
-const AcknowledgePageInputSchema: z.ZodObject<{ systemId: z.ZodString; pageId: z.ZodString; via: z.ZodDefault<z.ZodEnum<{ notification: "notification"; voice: "voice"; ui: "ui"; }>>; }, z.core.$strip>
+const AcknowledgePageInputSchema: z.ZodObject<{ systemId: z.ZodString; pageId: z.ZodString; via: z.ZodDefault<z.ZodEnum<{ notification: "notification"; ui: "ui"; voice: "voice"; }>>; }, z.core.$strip>
 ```
 
 ### AddOverrideInput
@@ -57,7 +57,7 @@ interface AttachmentDefinition { id: string; targetKind: TargetKind; targetId: s
 
 ### AttachmentSchema
 ```ts
-const AttachmentSchema: z.ZodObject<{ id: z.ZodString; targetKind: z.ZodEnum<{ group: "group"; team: "team"; system: "system"; }>; targetId: z.ZodString; scheduleId: z.ZodString; policyId: z.ZodNullable<z.ZodString>; hasServiceSecret: z.ZodBoolean; externalPriority: z.ZodNullable<z.ZodString>; externalEscalationTarget: z.ZodNullable<z.ZodString>; createdAt: z.ZodDate; }, z.core.$strip>
+const AttachmentSchema: z.ZodObject<{ id: z.ZodString; targetKind: z.ZodEnum<{ system: "system"; group: "group"; team: "team"; }>; targetId: z.ZodString; scheduleId: z.ZodString; policyId: z.ZodNullable<z.ZodString>; hasServiceSecret: z.ZodBoolean; externalPriority: z.ZodNullable<z.ZodString>; externalEscalationTarget: z.ZodNullable<z.ZodString>; createdAt: z.ZodDate; }, z.core.$strip>
 ```
 
 ### AttachmentTargetKind
@@ -67,7 +67,7 @@ type AttachmentTargetKind = z.infer<typeof AttachmentTargetKindSchema>;
 
 ### AttachmentTargetKindSchema
 ```ts
-const AttachmentTargetKindSchema: z.ZodEnum<{ group: "group"; team: "team"; system: "system"; }>
+const AttachmentTargetKindSchema: z.ZodEnum<{ system: "system"; group: "group"; team: "team"; }>
 ```
 
 ### ChainLevel
@@ -82,7 +82,7 @@ type CreateEscalationPolicyInput = z.input<typeof CreateEscalationPolicyInputSch
 
 ### CreateEscalationPolicyInputSchema
 ```ts
-const CreateEscalationPolicyInputSchema: z.ZodObject<{ name: z.ZodString; description: z.ZodOptional<z.ZodString>; repeatCount: z.ZodDefault<z.ZodNumber>; levels: z.ZodArray<z.ZodObject<{ timeoutMinutes: z.ZodNumber; targets: z.ZodArray<z.ZodObject<{ kind: z.ZodEnum<{ user: "user"; team: "team"; schedule: "schedule"; }>; id: z.ZodString; }, z.core.$strip>>; callFlowId: z.ZodDefault<z.ZodNullable<z.ZodString>>; }, z.core.$strip>>; teamId: z.ZodOptional<z.ZodString>; }, z.core.$strip>
+const CreateEscalationPolicyInputSchema: z.ZodObject<{ name: z.ZodString; description: z.ZodOptional<z.ZodString>; repeatCount: z.ZodDefault<z.ZodNumber>; levels: z.ZodArray<z.ZodObject<{ timeoutMinutes: z.ZodNumber; targets: z.ZodArray<z.ZodObject<{ kind: z.ZodEnum<{ user: "user"; schedule: "schedule"; team: "team"; }>; id: z.ZodString; }, z.core.$strip>>; callFlowId: z.ZodDefault<z.ZodNullable<z.ZodString>>; }, z.core.$strip>>; teamId: z.ZodOptional<z.ZodString>; }, z.core.$strip>
 ```
 
 ### CreatePagingSyncTargetInputSchema
@@ -97,7 +97,7 @@ type CreateScheduleInput = z.input<typeof CreateScheduleInputSchema>;
 
 ### CreateScheduleInputSchema
 ```ts
-const CreateScheduleInputSchema: z.ZodObject<{ name: z.ZodString; description: z.ZodOptional<z.ZodString>; timeZone: z.ZodString; teamId: z.ZodOptional<z.ZodString>; providerId: z.ZodDefault<z.ZodString>; providerConfigRef: z.ZodOptional<z.ZodString>; externalScheduleId: z.ZodOptional<z.ZodString>; layers: z.ZodDefault<z.ZodArray<z.ZodObject<{ name: z.ZodString; startDate: z.ZodString; handoffTime: z.ZodString; rotationLength: z.ZodNumber; rotationUnit: z.ZodEnum<{ days: "days"; hours: "hours"; weeks: "weeks"; }>; simultaneous: z.ZodBoolean; participants: z.ZodArray<z.ZodString>; restrictions: z.ZodArray<z.ZodObject<{ days: z.ZodArray<z.ZodNumber>; start: z.ZodString; end: z.ZodString; }, z.core.$strip>>; }, z.core.$strip>>>; }, z.core.$strip>
+const CreateScheduleInputSchema: z.ZodObject<{ name: z.ZodString; description: z.ZodOptional<z.ZodString>; timeZone: z.ZodString; teamId: z.ZodOptional<z.ZodString>; providerId: z.ZodDefault<z.ZodString>; providerConfigRef: z.ZodOptional<z.ZodString>; externalScheduleId: z.ZodOptional<z.ZodString>; layers: z.ZodDefault<z.ZodArray<z.ZodObject<{ name: z.ZodString; startDate: z.ZodString; handoffTime: z.ZodString; rotationLength: z.ZodNumber; rotationUnit: z.ZodEnum<{ hours: "hours"; days: "days"; weeks: "weeks"; }>; simultaneous: z.ZodBoolean; participants: z.ZodArray<z.ZodString>; restrictions: z.ZodArray<z.ZodObject<{ days: z.ZodArray<z.ZodNumber>; start: z.ZodString; end: z.ZodString; }, z.core.$strip>>; }, z.core.$strip>>>; }, z.core.$strip>
 ```
 
 ### DEFAULT_ESCALATION_TIMEOUT_MINUTES
@@ -122,12 +122,12 @@ type EscalationLevelInput = z.input<typeof EscalationLevelInputSchema>;
 
 ### EscalationLevelInputSchema
 ```ts
-const EscalationLevelInputSchema: z.ZodObject<{ timeoutMinutes: z.ZodNumber; targets: z.ZodArray<z.ZodObject<{ kind: z.ZodEnum<{ user: "user"; team: "team"; schedule: "schedule"; }>; id: z.ZodString; }, z.core.$strip>>; callFlowId: z.ZodDefault<z.ZodNullable<z.ZodString>>; }, z.core.$strip>
+const EscalationLevelInputSchema: z.ZodObject<{ timeoutMinutes: z.ZodNumber; targets: z.ZodArray<z.ZodObject<{ kind: z.ZodEnum<{ user: "user"; schedule: "schedule"; team: "team"; }>; id: z.ZodString; }, z.core.$strip>>; callFlowId: z.ZodDefault<z.ZodNullable<z.ZodString>>; }, z.core.$strip>
 ```
 
 ### EscalationLevelSchema
 ```ts
-const EscalationLevelSchema: z.ZodObject<{ id: z.ZodString; position: z.ZodNumber; timeoutMinutes: z.ZodNumber; targets: z.ZodArray<z.ZodObject<{ kind: z.ZodEnum<{ user: "user"; team: "team"; schedule: "schedule"; }>; id: z.ZodString; }, z.core.$strip>>; callFlowId: z.ZodNullable<z.ZodString>; }, z.core.$strip>
+const EscalationLevelSchema: z.ZodObject<{ id: z.ZodString; position: z.ZodNumber; timeoutMinutes: z.ZodNumber; targets: z.ZodArray<z.ZodObject<{ kind: z.ZodEnum<{ user: "user"; schedule: "schedule"; team: "team"; }>; id: z.ZodString; }, z.core.$strip>>; callFlowId: z.ZodNullable<z.ZodString>; }, z.core.$strip>
 ```
 
 ### EscalationPolicy
@@ -137,7 +137,7 @@ type EscalationPolicy = z.infer<typeof EscalationPolicySchema>;
 
 ### EscalationPolicySchema
 ```ts
-const EscalationPolicySchema: z.ZodObject<{ id: z.ZodString; name: z.ZodString; description: z.ZodNullable<z.ZodString>; repeatCount: z.ZodNumber; levels: z.ZodArray<z.ZodObject<{ id: z.ZodString; position: z.ZodNumber; timeoutMinutes: z.ZodNumber; targets: z.ZodArray<z.ZodObject<{ kind: z.ZodEnum<{ user: "user"; team: "team"; schedule: "schedule"; }>; id: z.ZodString; }, z.core.$strip>>; callFlowId: z.ZodNullable<z.ZodString>; }, z.core.$strip>>; createdAt: z.ZodDate; updatedAt: z.ZodDate; }, z.core.$strip>
+const EscalationPolicySchema: z.ZodObject<{ id: z.ZodString; name: z.ZodString; description: z.ZodNullable<z.ZodString>; repeatCount: z.ZodNumber; levels: z.ZodArray<z.ZodObject<{ id: z.ZodString; position: z.ZodNumber; timeoutMinutes: z.ZodNumber; targets: z.ZodArray<z.ZodObject<{ kind: z.ZodEnum<{ user: "user"; schedule: "schedule"; team: "team"; }>; id: z.ZodString; }, z.core.$strip>>; callFlowId: z.ZodNullable<z.ZodString>; }, z.core.$strip>>; createdAt: z.ZodDate; updatedAt: z.ZodDate; }, z.core.$strip>
 ```
 
 ### EscalationTarget
@@ -152,12 +152,12 @@ type EscalationTargetKind = z.infer<typeof EscalationTargetKindSchema>;
 
 ### EscalationTargetKindSchema
 ```ts
-const EscalationTargetKindSchema: z.ZodEnum<{ user: "user"; team: "team"; schedule: "schedule"; }>
+const EscalationTargetKindSchema: z.ZodEnum<{ user: "user"; schedule: "schedule"; team: "team"; }>
 ```
 
 ### EscalationTargetSchema
 ```ts
-const EscalationTargetSchema: z.ZodObject<{ kind: z.ZodEnum<{ user: "user"; team: "team"; schedule: "schedule"; }>; id: z.ZodString; }, z.core.$strip>
+const EscalationTargetSchema: z.ZodObject<{ kind: z.ZodEnum<{ user: "user"; schedule: "schedule"; team: "team"; }>; id: z.ZodString; }, z.core.$strip>
 ```
 
 ### ExternalPerson
@@ -202,12 +202,12 @@ type LayerInput = z.infer<typeof LayerInputSchema>;
 
 ### LayerInputSchema
 ```ts
-const LayerInputSchema: z.ZodObject<{ name: z.ZodString; startDate: z.ZodString; handoffTime: z.ZodString; rotationLength: z.ZodNumber; rotationUnit: z.ZodEnum<{ days: "days"; hours: "hours"; weeks: "weeks"; }>; simultaneous: z.ZodBoolean; participants: z.ZodArray<z.ZodString>; restrictions: z.ZodArray<z.ZodObject<{ days: z.ZodArray<z.ZodNumber>; start: z.ZodString; end: z.ZodString; }, z.core.$strip>>; }, z.core.$strip>
+const LayerInputSchema: z.ZodObject<{ name: z.ZodString; startDate: z.ZodString; handoffTime: z.ZodString; rotationLength: z.ZodNumber; rotationUnit: z.ZodEnum<{ hours: "hours"; days: "days"; weeks: "weeks"; }>; simultaneous: z.ZodBoolean; participants: z.ZodArray<z.ZodString>; restrictions: z.ZodArray<z.ZodObject<{ days: z.ZodArray<z.ZodNumber>; start: z.ZodString; end: z.ZodString; }, z.core.$strip>>; }, z.core.$strip>
 ```
 
 ### LayerSchema
 ```ts
-const LayerSchema: z.ZodObject<{ id: z.ZodString; scheduleId: z.ZodString; position: z.ZodNumber; name: z.ZodString; startDate: z.ZodString; handoffTime: z.ZodString; rotationLength: z.ZodNumber; rotationUnit: z.ZodEnum<{ days: "days"; hours: "hours"; weeks: "weeks"; }>; simultaneous: z.ZodBoolean; participants: z.ZodArray<z.ZodString>; restrictions: z.ZodArray<z.ZodObject<{ days: z.ZodArray<z.ZodNumber>; start: z.ZodString; end: z.ZodString; }, z.core.$strip>>; }, z.core.$strip>
+const LayerSchema: z.ZodObject<{ id: z.ZodString; scheduleId: z.ZodString; position: z.ZodNumber; name: z.ZodString; startDate: z.ZodString; handoffTime: z.ZodString; rotationLength: z.ZodNumber; rotationUnit: z.ZodEnum<{ hours: "hours"; days: "days"; weeks: "weeks"; }>; simultaneous: z.ZodBoolean; participants: z.ZodArray<z.ZodString>; restrictions: z.ZodArray<z.ZodObject<{ days: z.ZodArray<z.ZodNumber>; start: z.ZodString; end: z.ZodString; }, z.core.$strip>>; }, z.core.$strip>
 ```
 
 ### ListPagesInput
@@ -217,7 +217,7 @@ type ListPagesInput = z.input<typeof ListPagesInputSchema>;
 
 ### ListPagesInputSchema
 ```ts
-const ListPagesInputSchema: z.ZodDefault<z.ZodObject<{ filter: z.ZodDefault<z.ZodEnum<{ active: "active"; all: "all"; history: "history"; }>>; systemId: z.ZodOptional<z.ZodString>; limit: z.ZodDefault<z.ZodNumber>; }, z.core.$strip>>
+const ListPagesInputSchema: z.ZodDefault<z.ZodObject<{ filter: z.ZodDefault<z.ZodEnum<{ all: "all"; active: "active"; history: "history"; }>>; systemId: z.ZodOptional<z.ZodString>; limit: z.ZodDefault<z.ZodNumber>; }, z.core.$strip>>
 ```
 
 ### ListShiftsInput
@@ -287,7 +287,7 @@ type OnCallResult = z.infer<typeof OnCallResultSchema>;
 
 ### OnCallResultSchema
 ```ts
-const OnCallResultSchema: z.ZodObject<{ attached: z.ZodBoolean; source: z.ZodNullable<z.ZodObject<{ kind: z.ZodEnum<{ group: "group"; team: "team"; system: "system"; }>; id: z.ZodString; name: z.ZodNullable<z.ZodString>; }, z.core.$strip>>; schedule: z.ZodNullable<z.ZodObject<{ id: z.ZodString; name: z.ZodString; }, z.core.$strip>>; policy: z.ZodNullable<z.ZodObject<{ id: z.ZodString; name: z.ZodS ...[len=1204 sha1=7c06dd5b1a37]
+const OnCallResultSchema: z.ZodObject<{ attached: z.ZodBoolean; source: z.ZodNullable<z.ZodObject<{ kind: z.ZodEnum<{ system: "system"; group: "group"; team: "team"; }>; id: z.ZodString; name: z.ZodNullable<z.ZodString>; }, z.core.$strip>>; schedule: z.ZodNullable<z.ZodObject<{ id: z.ZodString; name: z.ZodString; }, z.core.$strip>>; policy: z.ZodNullable<z.ZodObject<{ id: z.ZodString; name: z.ZodS ...[len=1204 sha1=6212d624ff97]
 ```
 
 ### OnCallSource
@@ -297,7 +297,7 @@ type OnCallSource = z.infer<typeof OnCallSourceSchema>;
 
 ### OnCallSourceSchema
 ```ts
-const OnCallSourceSchema: z.ZodObject<{ kind: z.ZodEnum<{ group: "group"; team: "team"; system: "system"; }>; id: z.ZodString; name: z.ZodNullable<z.ZodString>; }, z.core.$strip>
+const OnCallSourceSchema: z.ZodObject<{ kind: z.ZodEnum<{ system: "system"; group: "group"; team: "team"; }>; id: z.ZodString; name: z.ZodNullable<z.ZodString>; }, z.core.$strip>
 ```
 
 ### OnCallUser
@@ -312,7 +312,7 @@ const OnCallUserSchema: z.ZodObject<{ userId: z.ZodNullable<z.ZodString>; name: 
 
 ### OncallApi
 ```ts
-const OncallApi: ClientDefinition<{ listSchedules: ContractProcedureBuilderWithInputOutput<z.ZodOptional<z.ZodObject<{}, z.core.$strip>>, z.ZodArray<z.ZodObject<{ id: z.ZodString; name: z.ZodString; description: z.ZodNullable<z.ZodString>; timeZone: z.ZodString; providerId: z.ZodString; providerConfigRef: z.ZodNullable<z.ZodString>; externalScheduleId: z.ZodNullable<z.ZodString>; createdAt: z.ZodD ...[len=38547 sha1=f7b9a86d4b81]
+const OncallApi: ClientDefinition<{ listSchedules: ContractProcedureBuilderWithInputOutput<z.ZodOptional<z.ZodObject<{}, z.core.$strip>>, z.ZodArray<z.ZodObject<{ id: z.ZodString; name: z.ZodString; description: z.ZodNullable<z.ZodString>; timeZone: z.ZodString; providerId: z.ZodString; providerConfigRef: z.ZodNullable<z.ZodString>; externalScheduleId: z.ZodNullable<z.ZodString>; createdAt: z.ZodD ...[len=38547 sha1=7e8c33766099]
 ```
 
 ### OncallContract
@@ -347,7 +347,7 @@ const PAGE_STATUSES: readonly ["open", "acknowledged", "resolved", "expired"]
 
 ### PAGE_STATUS_LABELS
 ```ts
-const PAGE_STATUS_LABELS: Record<"open" | "resolved" | "expired" | "acknowledged", string>
+const PAGE_STATUS_LABELS: Record<"open" | "expired" | "resolved" | "acknowledged", string>
 ```
 
 ### Page
@@ -357,7 +357,7 @@ type Page = z.infer<typeof PageSchema>;
 
 ### PageAckClientViaSchema
 ```ts
-const PageAckClientViaSchema: z.ZodEnum<{ notification: "notification"; voice: "voice"; ui: "ui"; }>
+const PageAckClientViaSchema: z.ZodEnum<{ notification: "notification"; ui: "ui"; voice: "voice"; }>
 ```
 
 ### PageAckVia
@@ -367,7 +367,7 @@ type PageAckVia = z.infer<typeof PageAckViaSchema>;
 
 ### PageAckViaSchema
 ```ts
-const PageAckViaSchema: z.ZodEnum<{ external: "external"; automation: "automation"; notification: "notification"; voice: "voice"; triage: "triage"; ui: "ui"; }>
+const PageAckViaSchema: z.ZodEnum<{ automation: "automation"; external: "external"; notification: "notification"; ui: "ui"; voice: "voice"; triage: "triage"; }>
 ```
 
 ### PageDetail
@@ -377,7 +377,7 @@ type PageDetail = z.infer<typeof PageDetailSchema>;
 
 ### PageDetailSchema
 ```ts
-const PageDetailSchema: z.ZodObject<{ page: z.ZodObject<{ id: z.ZodString; systemId: z.ZodString; systemName: z.ZodNullable<z.ZodString>; problemId: z.ZodNullable<z.ZodString>; incidentId: z.ZodNullable<z.ZodString>; title: z.ZodString; severity: z.ZodNullable<z.ZodString>; status: z.ZodEnum<{ open: "open"; resolved: "resolved"; expired: "expired"; acknowledged: "acknowledged"; }>; source: z.ZodEn ...[len=2186 sha1=acdad2a818b1]
+const PageDetailSchema: z.ZodObject<{ page: z.ZodObject<{ id: z.ZodString; systemId: z.ZodString; systemName: z.ZodNullable<z.ZodString>; problemId: z.ZodNullable<z.ZodString>; incidentId: z.ZodNullable<z.ZodString>; title: z.ZodString; severity: z.ZodNullable<z.ZodString>; status: z.ZodEnum<{ open: "open"; expired: "expired"; resolved: "resolved"; acknowledged: "acknowledged"; }>; source: z.ZodEn ...[len=2186 sha1=169ffd935fc9]
 ```
 
 ### PageEvent
@@ -387,7 +387,7 @@ type PageEvent = { type: "timeout"; level: number; cycle: number; } | { type: "a
 
 ### PageEventSchema
 ```ts
-const PageEventSchema: z.ZodObject<{ id: z.ZodString; at: z.ZodDate; type: z.ZodEnum<{ note: "note"; opened: "opened"; escalated: "escalated"; resolved: "resolved"; notified: "notified"; expired: "expired"; acknowledged: "acknowledged"; delivered: "delivered"; delivery_failed: "delivery_failed"; skipped_level: "skipped_level"; responder_assigned: "responder_assigned"; sync_failed: "sync_failed"; }>; level: z.ZodNullable<z.ZodNumber>; cycle: z.ZodNullable<z.ZodNumber>; user: z.ZodNullable<z.ZodObject<{ userId: z.ZodNullable<z.ZodString>; name: z.ZodNullable<z.ZodString>; }, z.core.$strip>>; channel: z.ZodNullable<z.ZodString>; detail: z.ZodNullable<z.ZodString>; }, z.core.$strip>
+const PageEventSchema: z.ZodObject<{ id: z.ZodString; at: z.ZodDate; type: z.ZodEnum<{ note: "note"; expired: "expired"; resolved: "resolved"; notified: "notified"; acknowledged: "acknowledged"; opened: "opened"; delivered: "delivered"; delivery_failed: "delivery_failed"; escalated: "escalated"; skipped_level: "skipped_level"; responder_assigned: "responder_assigned"; sync_failed: "sync_failed"; }>; level: z.ZodNullable<z.ZodNumber>; cycle: z.ZodNullable<z.ZodNumber>; user: z.ZodNullable<z.ZodObject<{ userId: z.ZodNullable<z.ZodString>; name: z.ZodNullable<z.ZodString>; }, z.core.$strip>>; channel: z.ZodNullable<z.ZodString>; detail: z.ZodNullable<z.ZodString>; }, z.core.$strip>
 ```
 
 ### PageEventType
@@ -397,7 +397,7 @@ type PageEventType = z.infer<typeof PageEventTypeSchema>;
 
 ### PageEventTypeSchema
 ```ts
-const PageEventTypeSchema: z.ZodEnum<{ note: "note"; opened: "opened"; escalated: "escalated"; resolved: "resolved"; notified: "notified"; expired: "expired"; acknowledged: "acknowledged"; delivered: "delivered"; delivery_failed: "delivery_failed"; skipped_level: "skipped_level"; responder_assigned: "responder_assigned"; sync_failed: "sync_failed"; }>
+const PageEventTypeSchema: z.ZodEnum<{ note: "note"; expired: "expired"; resolved: "resolved"; notified: "notified"; acknowledged: "acknowledged"; opened: "opened"; delivered: "delivered"; delivery_failed: "delivery_failed"; escalated: "escalated"; skipped_level: "skipped_level"; responder_assigned: "responder_assigned"; sync_failed: "sync_failed"; }>
 ```
 
 ### PageFilter
@@ -407,7 +407,7 @@ type PageFilter = z.infer<typeof PageFilterSchema>;
 
 ### PageFilterSchema
 ```ts
-const PageFilterSchema: z.ZodEnum<{ active: "active"; all: "all"; history: "history"; }>
+const PageFilterSchema: z.ZodEnum<{ all: "all"; active: "active"; history: "history"; }>
 ```
 
 ### PagePlan
@@ -437,7 +437,7 @@ const PageRefPayload: { pageId: z.ZodString; systemId: z.ZodString; problemId: z
 
 ### PageSchema
 ```ts
-const PageSchema: z.ZodObject<{ id: z.ZodString; systemId: z.ZodString; systemName: z.ZodNullable<z.ZodString>; problemId: z.ZodNullable<z.ZodString>; incidentId: z.ZodNullable<z.ZodString>; title: z.ZodString; severity: z.ZodNullable<z.ZodString>; status: z.ZodEnum<{ open: "open"; resolved: "resolved"; expired: "expired"; acknowledged: "acknowledged"; }>; source: z.ZodEnum<{ manual: "manual"; automation: "automation"; problem: "problem"; }>; policyId: z.ZodNullable<z.ZodString>; policyName: z.ZodNullable<z.ZodString>; currentLevel: z.ZodNumber; cycle: z.ZodNumber; nextEscalationAt: z.ZodNullable<z.ZodDate>; openedAt: z.ZodDate; openedBy: z.ZodNullable<z.ZodObject<{ userId: z.ZodNullable<z.ZodString>; name: z.ZodNullable<z.ZodString>; }, z.core.$strip>>; acknowledgedAt: z.ZodNullable<z.ZodDate>; acknowledgedBy: z.ZodNullable<z.ZodObject<{ userId: z.ZodNullable<z.ZodString>; name: z.ZodNullable<z.ZodString>; }, z.core.$strip>>; acknowledgedVia: z.ZodNullable<z.ZodString>; resolvedAt: z.ZodNullable<z.ZodDate>; expiredAt: z.ZodNullable<z.ZodDate>; notifiedMe: z.ZodDefault<z.ZodBoolean>; }, z.core.$strip>
+const PageSchema: z.ZodObject<{ id: z.ZodString; systemId: z.ZodString; systemName: z.ZodNullable<z.ZodString>; problemId: z.ZodNullable<z.ZodString>; incidentId: z.ZodNullable<z.ZodString>; title: z.ZodString; severity: z.ZodNullable<z.ZodString>; status: z.ZodEnum<{ open: "open"; expired: "expired"; resolved: "resolved"; acknowledged: "acknowledged"; }>; source: z.ZodEnum<{ automation: "automation"; problem: "problem"; manual: "manual"; }>; policyId: z.ZodNullable<z.ZodString>; policyName: z.ZodNullable<z.ZodString>; currentLevel: z.ZodNumber; cycle: z.ZodNumber; nextEscalationAt: z.ZodNullable<z.ZodDate>; openedAt: z.ZodDate; openedBy: z.ZodNullable<z.ZodObject<{ userId: z.ZodNullable<z.ZodString>; name: z.ZodNullable<z.ZodString>; }, z.core.$strip>>; acknowledgedAt: z.ZodNullable<z.ZodDate>; acknowledgedBy: z.ZodNullable<z.ZodObject<{ userId: z.ZodNullable<z.ZodString>; name: z.ZodNullable<z.ZodString>; }, z.core.$strip>>; acknowledgedVia: z.ZodNullable<z.ZodString>; resolvedAt: z.ZodNullable<z.ZodDate>; expiredAt: z.ZodNullable<z.ZodDate>; notifiedMe: z.ZodDefault<z.ZodBoolean>; }, z.core.$strip>
 ```
 
 ### PageSource
@@ -447,7 +447,7 @@ type PageSource = z.infer<typeof PageSourceSchema>;
 
 ### PageSourceSchema
 ```ts
-const PageSourceSchema: z.ZodEnum<{ manual: "manual"; automation: "automation"; problem: "problem"; }>
+const PageSourceSchema: z.ZodEnum<{ automation: "automation"; problem: "problem"; manual: "manual"; }>
 ```
 
 ### PageState
@@ -462,7 +462,7 @@ type PageStatus = (typeof PAGE_STATUSES)[number];
 
 ### PageStatusSchema
 ```ts
-const PageStatusSchema: z.ZodEnum<{ open: "open"; resolved: "resolved"; expired: "expired"; acknowledged: "acknowledged"; }>
+const PageStatusSchema: z.ZodEnum<{ open: "open"; expired: "expired"; resolved: "resolved"; acknowledged: "acknowledged"; }>
 ```
 
 ### PageSyncLink
@@ -567,7 +567,7 @@ const PolicyWarningSchema: z.ZodObject<{ kind: z.ZodLiteral<"cannot-operate-page
 
 ### PreviewPolicyWarningsInputSchema
 ```ts
-const PreviewPolicyWarningsInputSchema: z.ZodObject<{ levels: z.ZodArray<z.ZodObject<{ timeoutMinutes: z.ZodNumber; targets: z.ZodArray<z.ZodObject<{ kind: z.ZodEnum<{ user: "user"; team: "team"; schedule: "schedule"; }>; id: z.ZodString; }, z.core.$strip>>; callFlowId: z.ZodDefault<z.ZodNullable<z.ZodString>>; }, z.core.$strip>>; policyId: z.ZodOptional<z.ZodString>; }, z.core.$strip>
+const PreviewPolicyWarningsInputSchema: z.ZodObject<{ levels: z.ZodArray<z.ZodObject<{ timeoutMinutes: z.ZodNumber; targets: z.ZodArray<z.ZodObject<{ kind: z.ZodEnum<{ user: "user"; schedule: "schedule"; team: "team"; }>; id: z.ZodString; }, z.core.$strip>>; callFlowId: z.ZodDefault<z.ZodNullable<z.ZodString>>; }, z.core.$strip>>; policyId: z.ZodOptional<z.ZodString>; }, z.core.$strip>
 ```
 
 ### ProviderConnectionOption
@@ -582,7 +582,7 @@ const ProviderConnectionOptionSchema: z.ZodObject<{ id: z.ZodString; name: z.Zod
 
 ### ROTATION_UNIT_LABELS
 ```ts
-const ROTATION_UNIT_LABELS: Record<"days" | "hours" | "weeks", string>
+const ROTATION_UNIT_LABELS: Record<"hours" | "days" | "weeks", string>
 ```
 
 ### ResolvedAttachment
@@ -612,7 +612,7 @@ type RotationUnit = z.infer<typeof RotationUnitSchema>;
 
 ### RotationUnitSchema
 ```ts
-const RotationUnitSchema: z.ZodEnum<{ days: "days"; hours: "hours"; weeks: "weeks"; }>
+const RotationUnitSchema: z.ZodEnum<{ hours: "hours"; days: "days"; weeks: "weeks"; }>
 ```
 
 ### Schedule
@@ -627,7 +627,7 @@ type ScheduleDetail = z.infer<typeof ScheduleDetailSchema>;
 
 ### ScheduleDetailSchema
 ```ts
-const ScheduleDetailSchema: z.ZodObject<{ id: z.ZodString; name: z.ZodString; description: z.ZodNullable<z.ZodString>; timeZone: z.ZodString; providerId: z.ZodString; providerConfigRef: z.ZodNullable<z.ZodString>; externalScheduleId: z.ZodNullable<z.ZodString>; createdAt: z.ZodDate; updatedAt: z.ZodDate; layers: z.ZodArray<z.ZodObject<{ id: z.ZodString; scheduleId: z.ZodString; position: z.ZodNumber; name: z.ZodString; startDate: z.ZodString; handoffTime: z.ZodString; rotationLength: z.ZodNumber; rotationUnit: z.ZodEnum<{ days: "days"; hours: "hours"; weeks: "weeks"; }>; simultaneous: z.ZodBoolean; participants: z.ZodArray<z.ZodString>; restrictions: z.ZodArray<z.ZodObject<{ days: z.ZodArray<z.ZodNumber>; start: z.ZodString; end: z.ZodString; }, z.core.$strip>>; }, z.core.$strip>>; overrides: z.ZodArray<z.ZodObject<{ id: z.ZodString; scheduleId: z.ZodString; userId: z.ZodString; start: z.ZodDate; end: z.ZodDate; createdAt: z.ZodDate; }, z.core.$strip>>; people: z.ZodArray<z.ZodObject<{ userId: z.ZodNullable<z.ZodString>; name: z.ZodNullable<z.ZodString>; }, z.core.$strip>>; }, z.core.$strip>
+const ScheduleDetailSchema: z.ZodObject<{ id: z.ZodString; name: z.ZodString; description: z.ZodNullable<z.ZodString>; timeZone: z.ZodString; providerId: z.ZodString; providerConfigRef: z.ZodNullable<z.ZodString>; externalScheduleId: z.ZodNullable<z.ZodString>; createdAt: z.ZodDate; updatedAt: z.ZodDate; layers: z.ZodArray<z.ZodObject<{ id: z.ZodString; scheduleId: z.ZodString; position: z.ZodNumber; name: z.ZodString; startDate: z.ZodString; handoffTime: z.ZodString; rotationLength: z.ZodNumber; rotationUnit: z.ZodEnum<{ hours: "hours"; days: "days"; weeks: "weeks"; }>; simultaneous: z.ZodBoolean; participants: z.ZodArray<z.ZodString>; restrictions: z.ZodArray<z.ZodObject<{ days: z.ZodArray<z.ZodNumber>; start: z.ZodString; end: z.ZodString; }, z.core.$strip>>; }, z.core.$strip>>; overrides: z.ZodArray<z.ZodObject<{ id: z.ZodString; scheduleId: z.ZodString; userId: z.ZodString; start: z.ZodDate; end: z.ZodDate; createdAt: z.ZodDate; }, z.core.$strip>>; people: z.ZodArray<z.ZodObject<{ userId: z.ZodNullable<z.ZodString>; name: z.ZodNullable<z.ZodString>; }, z.core.$strip>>; }, z.core.$strip>
 ```
 
 ### ScheduleOverride
@@ -717,7 +717,7 @@ type UpdateEscalationPolicyInput = z.input<typeof UpdateEscalationPolicyInputSch
 
 ### UpdateEscalationPolicyInputSchema
 ```ts
-const UpdateEscalationPolicyInputSchema: z.ZodObject<{ id: z.ZodString; name: z.ZodOptional<z.ZodString>; description: z.ZodOptional<z.ZodNullable<z.ZodString>>; repeatCount: z.ZodOptional<z.ZodNumber>; levels: z.ZodOptional<z.ZodArray<z.ZodObject<{ timeoutMinutes: z.ZodNumber; targets: z.ZodArray<z.ZodObject<{ kind: z.ZodEnum<{ user: "user"; team: "team"; schedule: "schedule"; }>; id: z.ZodString; }, z.core.$strip>>; callFlowId: z.ZodDefault<z.ZodNullable<z.ZodString>>; }, z.core.$strip>>>; }, z.core.$strip>
+const UpdateEscalationPolicyInputSchema: z.ZodObject<{ id: z.ZodString; name: z.ZodOptional<z.ZodString>; description: z.ZodOptional<z.ZodNullable<z.ZodString>>; repeatCount: z.ZodOptional<z.ZodNumber>; levels: z.ZodOptional<z.ZodArray<z.ZodObject<{ timeoutMinutes: z.ZodNumber; targets: z.ZodArray<z.ZodObject<{ kind: z.ZodEnum<{ user: "user"; schedule: "schedule"; team: "team"; }>; id: z.ZodString; }, z.core.$strip>>; callFlowId: z.ZodDefault<z.ZodNullable<z.ZodString>>; }, z.core.$strip>>>; }, z.core.$strip>
 ```
 
 ### UpdatePagingSyncTargetInputSchema
@@ -732,7 +732,7 @@ type UpdateScheduleInput = z.input<typeof UpdateScheduleInputSchema>;
 
 ### UpdateScheduleInputSchema
 ```ts
-const UpdateScheduleInputSchema: z.ZodObject<{ id: z.ZodString; name: z.ZodOptional<z.ZodString>; description: z.ZodOptional<z.ZodNullable<z.ZodString>>; timeZone: z.ZodOptional<z.ZodString>; providerId: z.ZodOptional<z.ZodString>; providerConfigRef: z.ZodOptional<z.ZodNullable<z.ZodString>>; externalScheduleId: z.ZodOptional<z.ZodNullable<z.ZodString>>; layers: z.ZodOptional<z.ZodArray<z.ZodObject<{ name: z.ZodString; startDate: z.ZodString; handoffTime: z.ZodString; rotationLength: z.ZodNumber; rotationUnit: z.ZodEnum<{ days: "days"; hours: "hours"; weeks: "weeks"; }>; simultaneous: z.ZodBoolean; participants: z.ZodArray<z.ZodString>; restrictions: z.ZodArray<z.ZodObject<{ days: z.ZodArray<z.ZodNumber>; start: z.ZodString; end: z.ZodString; }, z.core.$strip>>; }, z.core.$strip>>>; }, z.core.$strip>
+const UpdateScheduleInputSchema: z.ZodObject<{ id: z.ZodString; name: z.ZodOptional<z.ZodString>; description: z.ZodOptional<z.ZodNullable<z.ZodString>>; timeZone: z.ZodOptional<z.ZodString>; providerId: z.ZodOptional<z.ZodString>; providerConfigRef: z.ZodOptional<z.ZodNullable<z.ZodString>>; externalScheduleId: z.ZodOptional<z.ZodNullable<z.ZodString>>; layers: z.ZodOptional<z.ZodArray<z.ZodObject<{ name: z.ZodString; startDate: z.ZodString; handoffTime: z.ZodString; rotationLength: z.ZodNumber; rotationUnit: z.ZodEnum<{ hours: "hours"; days: "days"; weeks: "weeks"; }>; simultaneous: z.ZodBoolean; participants: z.ZodArray<z.ZodString>; restrictions: z.ZodArray<z.ZodObject<{ days: z.ZodArray<z.ZodNumber>; start: z.ZodString; end: z.ZodString; }, z.core.$strip>>; }, z.core.$strip>>>; }, z.core.$strip>
 ```
 
 ### UserShift
@@ -827,7 +827,7 @@ const oncallCapabilities: Record<"view" | "manage" | "respond", CapabilityDefini
 
 ### oncallContract
 ```ts
-const oncallContract: { listSchedules: ContractProcedureBuilderWithInputOutput<z.ZodOptional<z.ZodObject<{}, z.core.$strip>>, z.ZodArray<z.ZodObject<{ id: z.ZodString; name: z.ZodString; description: z.ZodNullable<z.ZodString>; timeZone: z.ZodString; providerId: z.ZodString; providerConfigRef: z.ZodNullable<z.ZodString>; externalScheduleId: z.ZodNullable<z.ZodString>; createdAt: z.ZodDate; updated ...[len=38534 sha1=cad11ae7f1c3]
+const oncallContract: { listSchedules: ContractProcedureBuilderWithInputOutput<z.ZodOptional<z.ZodObject<{}, z.core.$strip>>, z.ZodArray<z.ZodObject<{ id: z.ZodString; name: z.ZodString; description: z.ZodNullable<z.ZodString>; timeZone: z.ZodString; providerId: z.ZodString; providerConfigRef: z.ZodNullable<z.ZodString>; externalScheduleId: z.ZodNullable<z.ZodString>; createdAt: z.ZodDate; updated ...[len=38534 sha1=3047c79a9382]
 ```
 
 ### oncallPagingSyncProcedures

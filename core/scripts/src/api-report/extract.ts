@@ -49,7 +49,9 @@ function compareCodeUnits(a: string, b: string): number {
 
 function collapse({ text, root }: { text: string; root: string }): string {
   return text
-    .replaceAll(root, "<repo>")
+    // Only a path prefix: a short root (e.g. "/w" in a container) must not
+    // match inside string literals such as "audio/wav".
+    .replaceAll(`${root.endsWith("/") ? root.slice(0, -1) : root}/`, "<repo>/")
     .split(/\s+/)
     .filter((word) => word.length > 0)
     .join(" ");
@@ -247,15 +249,21 @@ export function extractApiReports({
   packages: ApiReportPackage[];
   root: string;
 }): Map<string, PackageApi> {
+  // Sorted so the checker visits files in the same order on every OS: type ids,
+  // and therefore the printed order of union members, follow check order, and
+  // directory listing order differs between macOS and Linux.
   const rootNames = [
     ...new Set(packages.flatMap((pkg) => pkg.entries.map((entry) => entry.file))),
-  ];
+  ].toSorted(compareCodeUnits);
   const program = ts.createProgram({ rootNames, options: COMPILER_OPTIONS });
   const checker = program.getTypeChecker();
   const printer = ts.createPrinter({ removeComments: true });
 
   const reports = new Map<string, PackageApi>();
-  for (const pkg of packages) {
+  // Describe packages in a fixed order too: printing a type can create new
+  // types, so the visiting order also shapes the output.
+  const ordered = packages.toSorted((a, b) => compareCodeUnits(a.name, b.name));
+  for (const pkg of ordered) {
     const api: PackageApi = {};
     for (const entry of pkg.entries) {
       const sourceFile = program.getSourceFile(entry.file);

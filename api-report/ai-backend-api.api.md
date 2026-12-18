@@ -67,12 +67,12 @@ interface AiSystemScopeExtensionPoint { register(args: { scopes: Readonly<Record
 
 ### AiToolCalledPayloadSchema
 ```ts
-const AiToolCalledPayloadSchema: z.ZodObject<{ principalKind: z.ZodEnum<{ application: "application"; user: "user"; }>; principalId: z.ZodString; transport: z.ZodEnum<{ chat: "chat"; mcp: "mcp"; automation: "automation"; }>; toolName: z.ZodString; effect: z.ZodEnum<{ destructive: "destructive"; read: "read"; mutate: "mutate"; }>; status: z.ZodEnum<{ failed: "failed"; proposed: "proposed"; applied: "applied"; executed: "executed"; }>; }, z.core.$strip>
+const AiToolCalledPayloadSchema: z.ZodObject<{ principalKind: z.ZodEnum<{ user: "user"; application: "application"; }>; principalId: z.ZodString; transport: z.ZodEnum<{ chat: "chat"; mcp: "mcp"; automation: "automation"; }>; toolName: z.ZodString; effect: z.ZodEnum<{ read: "read"; mutate: "mutate"; destructive: "destructive"; }>; status: z.ZodEnum<{ proposed: "proposed"; applied: "applied"; executed: "executed"; failed: "failed"; }>; }, z.core.$strip>
 ```
 
 ### AiToolCalledStatusSchema
 ```ts
-const AiToolCalledStatusSchema: z.ZodEnum<{ failed: "failed"; proposed: "proposed"; applied: "applied"; executed: "executed"; }>
+const AiToolCalledStatusSchema: z.ZodEnum<{ proposed: "proposed"; applied: "applied"; executed: "executed"; failed: "failed"; }>
 ```
 
 ### AiToolExtensionPoint
@@ -122,7 +122,7 @@ const aiGuidanceExtensionPoint: ExtensionPoint<AiGuidanceExtensionPoint>
 
 ### aiHooks
 ```ts
-const aiHooks: { toolCalled: Hook<{ principalKind: "application" | "user"; principalId: string; transport: "chat" | "mcp" | "automation"; toolName: string; effect: "destructive" | "read" | "mutate"; status: "failed" | "proposed" | "applied" | "executed"; }>; }
+const aiHooks: { toolCalled: Hook<{ principalKind: "user" | "application"; principalId: string; transport: "chat" | "mcp" | "automation"; toolName: string; effect: "read" | "mutate" | "destructive"; status: "proposed" | "applied" | "executed" | "failed"; }>; }
 ```
 
 ### aiScriptContextCatalogRef

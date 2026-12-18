@@ -72,7 +72,7 @@ const GITOPS_SYNC_DEFAULT_RECOVERY_MS: number
 
 ### GitOpsApi
 ```ts
-const GitOpsApi: ClientDefinition<{ getProvenance: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ kind: z.ZodString; entityName: z.ZodOptional<z.ZodString>; entityId: z.ZodOptional<z.ZodString>; }, z.core.$strip>, z.ZodNullable<z.ZodObject<{ id: z.ZodString; apiVersion: z.ZodString; kind: z.ZodString; entityName: z.ZodString; entityId: z.ZodString; providerId: z.ZodString; repository: z.Zod ...[len=16549 sha1=c13506e12580]
+const GitOpsApi: ClientDefinition<{ getProvenance: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ kind: z.ZodString; entityName: z.ZodOptional<z.ZodString>; entityId: z.ZodOptional<z.ZodString>; }, z.core.$strip>, z.ZodNullable<z.ZodObject<{ id: z.ZodString; apiVersion: z.ZodString; kind: z.ZodString; entityName: z.ZodString; entityId: z.ZodString; providerId: z.ZodString; repository: z.Zod ...[len=16549 sha1=ccb82d35f7ab]
 ```
 
 ### GitOpsFormValue
@@ -257,12 +257,12 @@ const gitopsAccess: { provider: { read: AccessRule; operate: AccessRule; manage:
 
 ### gitopsCapabilities
 ```ts
-const gitopsCapabilities: Record<"view" | "manage" | "viewProvenance" | "sync", CapabilityDefinition>
+const gitopsCapabilities: Record<"view" | "manage" | "sync" | "viewProvenance", CapabilityDefinition>
 ```
 
 ### gitopsContract
 ```ts
-const gitopsContract: { getProvenance: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ kind: z.ZodString; entityName: z.ZodOptional<z.ZodString>; entityId: z.ZodOptional<z.ZodString>; }, z.core.$strip>, z.ZodNullable<z.ZodObject<{ id: z.ZodString; apiVersion: z.ZodString; kind: z.ZodString; entityName: z.ZodString; entityId: z.ZodString; providerId: z.ZodString; repository: z.ZodString; file ...[len=16536 sha1=2c19b38a5b1e]
+const gitopsContract: { getProvenance: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ kind: z.ZodString; entityName: z.ZodOptional<z.ZodString>; entityId: z.ZodOptional<z.ZodString>; }, z.core.$strip>, z.ZodNullable<z.ZodObject<{ id: z.ZodString; apiVersion: z.ZodString; kind: z.ZodString; entityName: z.ZodString; entityId: z.ZodString; providerId: z.ZodString; repository: z.ZodString; file ...[len=16536 sha1=b9feb33f904e]
 ```
 
 ### gitopsKindRegistrySection
@@ -382,12 +382,12 @@ const kindVariantSchema: z.ZodObject<{ fieldPath: z.ZodString; variantId: z.ZodO
 
 ### manifestActionSchema
 ```ts
-const manifestActionSchema: z.ZodEnum<{ none: "none"; create: "create"; update: "update"; unchanged: "unchanged"; }>
+const manifestActionSchema: z.ZodEnum<{ create: "create"; none: "none"; update: "update"; unchanged: "unchanged"; }>
 ```
 
 ### manifestDocumentResultSchema
 ```ts
-const manifestDocumentResultSchema: z.ZodObject<{ index: z.ZodNumber; line: z.ZodNumber; apiVersion: z.ZodOptional<z.ZodString>; kind: z.ZodOptional<z.ZodString>; name: z.ZodOptional<z.ZodString>; valid: z.ZodBoolean; action: z.ZodEnum<{ none: "none"; create: "create"; update: "update"; unchanged: "unchanged"; }>; owner: z.ZodOptional<z.ZodObject<{ providerId: z.ZodString; repository: z.ZodString; filePath: z.ZodString; }, z.core.$strip>>; references: z.ZodArray<z.ZodObject<{ path: z.ZodString; kind: z.ZodString; name: z.ZodString; resolution: z.ZodEnum<{ manifest: "manifest"; missing: "missing"; synced: "synced"; }>; }, z.core.$strip>>; secrets: z.ZodArray<z.ZodObject<{ name: z.ZodString; exists: z.ZodBoolean; }, z.core.$strip>>; issues: z.ZodArray<z.ZodObject<{ severity: z.ZodEnum<{ error: "error"; warning: "warning"; }>; code: z.ZodString; path: z.ZodString; message: z.ZodString; fix: z.ZodOptional<z.ZodString>; line: z.ZodOptional<z.ZodNumber>; }, z.core.$strip>>; }, z.core.$strip>
+const manifestDocumentResultSchema: z.ZodObject<{ index: z.ZodNumber; line: z.ZodNumber; apiVersion: z.ZodOptional<z.ZodString>; kind: z.ZodOptional<z.ZodString>; name: z.ZodOptional<z.ZodString>; valid: z.ZodBoolean; action: z.ZodEnum<{ create: "create"; none: "none"; update: "update"; unchanged: "unchanged"; }>; owner: z.ZodOptional<z.ZodObject<{ providerId: z.ZodString; repository: z.ZodString; filePath: z.ZodString; }, z.core.$strip>>; references: z.ZodArray<z.ZodObject<{ path: z.ZodString; kind: z.ZodString; name: z.ZodString; resolution: z.ZodEnum<{ missing: "missing"; synced: "synced"; manifest: "manifest"; }>; }, z.core.$strip>>; secrets: z.ZodArray<z.ZodObject<{ name: z.ZodString; exists: z.ZodBoolean; }, z.core.$strip>>; issues: z.ZodArray<z.ZodObject<{ severity: z.ZodEnum<{ error: "error"; warning: "warning"; }>; code: z.ZodString; path: z.ZodString; message: z.ZodString; fix: z.ZodOptional<z.ZodString>; line: z.ZodOptional<z.ZodNumber>; }, z.core.$strip>>; }, z.core.$strip>
 ```
 
 ### manifestIssueSchema
@@ -397,12 +397,12 @@ const manifestIssueSchema: z.ZodObject<{ severity: z.ZodEnum<{ error: "error"; w
 
 ### manifestReferenceResolutionSchema
 ```ts
-const manifestReferenceResolutionSchema: z.ZodEnum<{ manifest: "manifest"; missing: "missing"; synced: "synced"; }>
+const manifestReferenceResolutionSchema: z.ZodEnum<{ missing: "missing"; synced: "synced"; manifest: "manifest"; }>
 ```
 
 ### manifestValidationResultSchema
 ```ts
-const manifestValidationResultSchema: z.ZodObject<{ valid: z.ZodBoolean; documents: z.ZodArray<z.ZodObject<{ index: z.ZodNumber; line: z.ZodNumber; apiVersion: z.ZodOptional<z.ZodString>; kind: z.ZodOptional<z.ZodString>; name: z.ZodOptional<z.ZodString>; valid: z.ZodBoolean; action: z.ZodEnum<{ none: "none"; create: "create"; update: "update"; unchanged: "unchanged"; }>; owner: z.ZodOptional<z.Zo ...[len=1593 sha1=e41c9191aa88]
+const manifestValidationResultSchema: z.ZodObject<{ valid: z.ZodBoolean; documents: z.ZodArray<z.ZodObject<{ index: z.ZodNumber; line: z.ZodNumber; apiVersion: z.ZodOptional<z.ZodString>; kind: z.ZodOptional<z.ZodString>; name: z.ZodOptional<z.ZodString>; valid: z.ZodBoolean; action: z.ZodEnum<{ create: "create"; none: "none"; update: "update"; unchanged: "unchanged"; }>; owner: z.ZodOptional<z.Zo ...[len=1593 sha1=9e204cdb64d4]
 ```
 
 ### normalizeApiVersion
@@ -432,12 +432,12 @@ function projectKindListForAi(output: unknown): unknown
 
 ### provenanceEventOutcomeSchema
 ```ts
-const provenanceEventOutcomeSchema: z.ZodEnum<{ failed: "failed"; deleted: "deleted"; created: "created"; updated: "updated"; }>
+const provenanceEventOutcomeSchema: z.ZodEnum<{ failed: "failed"; deleted: "deleted"; updated: "updated"; created: "created"; }>
 ```
 
 ### provenanceEventSchema
 ```ts
-const provenanceEventSchema: z.ZodObject<{ id: z.ZodString; kind: z.ZodString; entityId: z.ZodString; entityName: z.ZodString; providerId: z.ZodString; repository: z.ZodString; filePath: z.ZodString; at: z.ZodDate; hash: z.ZodString; previousHash: z.ZodNullable<z.ZodString>; outcome: z.ZodEnum<{ failed: "failed"; deleted: "deleted"; created: "created"; updated: "updated"; }>; errorMessage: z.ZodNullable<z.ZodString>; }, z.core.$strip>
+const provenanceEventSchema: z.ZodObject<{ id: z.ZodString; kind: z.ZodString; entityId: z.ZodString; entityName: z.ZodString; providerId: z.ZodString; repository: z.ZodString; filePath: z.ZodString; at: z.ZodDate; hash: z.ZodString; previousHash: z.ZodNullable<z.ZodString>; outcome: z.ZodEnum<{ failed: "failed"; deleted: "deleted"; updated: "updated"; created: "created"; }>; errorMessage: z.ZodNullable<z.ZodString>; }, z.core.$strip>
 ```
 
 ### provenanceSchema

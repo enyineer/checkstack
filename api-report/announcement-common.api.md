@@ -12,7 +12,7 @@ const ANNOUNCEMENTS_WIDGET_ID: "announcements"
 
 ### ANNOUNCEMENT_UPDATED
 ```ts
-const ANNOUNCEMENT_UPDATED: Signal<{ announcementId: string; action: "deleted" | "created" | "updated" | "reordered"; }>
+const ANNOUNCEMENT_UPDATED: Signal<{ announcementId: string; action: "deleted" | "updated" | "created" | "reordered"; }>
 ```
 
 ### Announcement
@@ -22,7 +22,7 @@ type Announcement = z.infer<typeof AnnouncementSchema>;
 
 ### AnnouncementApi
 ```ts
-const AnnouncementApi: ClientDefinition<{ getActiveAnnouncements: ContractProcedureBuilderWithInputOutput<z.ZodOptional<z.ZodObject<{ includeDismissed: z.ZodOptional<z.ZodBoolean>; }, z.core.$strip>>, z.ZodObject<{ announcements: z.ZodArray<z.ZodObject<{ id: z.ZodString; title: z.ZodString; message: z.ZodString; severity: z.ZodEnum<{ warning: "warning"; info: "info"; critical: "critical"; }>; visi ...[len=4967 sha1=cf69ebbc051d]
+const AnnouncementApi: ClientDefinition<{ getActiveAnnouncements: ContractProcedureBuilderWithInputOutput<z.ZodOptional<z.ZodObject<{ includeDismissed: z.ZodOptional<z.ZodBoolean>; }, z.core.$strip>>, z.ZodObject<{ announcements: z.ZodArray<z.ZodObject<{ id: z.ZodString; title: z.ZodString; message: z.ZodString; severity: z.ZodEnum<{ info: "info"; warning: "warning"; critical: "critical"; }>; visi ...[len=4967 sha1=bb593554b924]
 ```
 
 ### AnnouncementDisplayMode
@@ -32,12 +32,12 @@ type AnnouncementDisplayMode = z.infer<typeof AnnouncementDisplayModeEnum>;
 
 ### AnnouncementDisplayModeEnum
 ```ts
-const AnnouncementDisplayModeEnum: z.ZodEnum<{ banner: "banner"; both: "both"; dashboard: "dashboard"; }>
+const AnnouncementDisplayModeEnum: z.ZodEnum<{ banner: "banner"; dashboard: "dashboard"; both: "both"; }>
 ```
 
 ### AnnouncementSchema
 ```ts
-const AnnouncementSchema: z.ZodObject<{ id: z.ZodString; title: z.ZodString; message: z.ZodString; severity: z.ZodEnum<{ warning: "warning"; info: "info"; critical: "critical"; }>; visibility: z.ZodEnum<{ all: "all"; authenticated: "authenticated"; }>; displayMode: z.ZodEnum<{ banner: "banner"; both: "both"; dashboard: "dashboard"; }>; active: z.ZodBoolean; startsAt: z.ZodOptional<z.ZodDate>; expiresAt: z.ZodOptional<z.ZodDate>; createdBy: z.ZodString; createdAt: z.ZodDate; updatedAt: z.ZodDate; }, z.core.$strip>
+const AnnouncementSchema: z.ZodObject<{ id: z.ZodString; title: z.ZodString; message: z.ZodString; severity: z.ZodEnum<{ info: "info"; warning: "warning"; critical: "critical"; }>; visibility: z.ZodEnum<{ authenticated: "authenticated"; all: "all"; }>; displayMode: z.ZodEnum<{ banner: "banner"; dashboard: "dashboard"; both: "both"; }>; active: z.ZodBoolean; startsAt: z.ZodOptional<z.ZodDate>; expiresAt: z.ZodOptional<z.ZodDate>; createdBy: z.ZodString; createdAt: z.ZodDate; updatedAt: z.ZodDate; }, z.core.$strip>
 ```
 
 ### AnnouncementSeverity
@@ -47,7 +47,7 @@ type AnnouncementSeverity = z.infer<typeof AnnouncementSeverityEnum>;
 
 ### AnnouncementSeverityEnum
 ```ts
-const AnnouncementSeverityEnum: z.ZodEnum<{ warning: "warning"; info: "info"; critical: "critical"; }>
+const AnnouncementSeverityEnum: z.ZodEnum<{ info: "info"; warning: "warning"; critical: "critical"; }>
 ```
 
 ### AnnouncementVisibility
@@ -57,7 +57,7 @@ type AnnouncementVisibility = z.infer<typeof AnnouncementVisibilityEnum>;
 
 ### AnnouncementVisibilityEnum
 ```ts
-const AnnouncementVisibilityEnum: z.ZodEnum<{ all: "all"; authenticated: "authenticated"; }>
+const AnnouncementVisibilityEnum: z.ZodEnum<{ authenticated: "authenticated"; all: "all"; }>
 ```
 
 ### AnnouncementsWidgetConfigSchema
@@ -72,22 +72,22 @@ type AnnouncementsWidgetDto = z.infer<typeof AnnouncementsWidgetDtoSchema>;
 
 ### AnnouncementsWidgetDtoSchema
 ```ts
-const AnnouncementsWidgetDtoSchema: z.ZodObject<{ announcements: z.ZodArray<z.ZodObject<{ title: z.ZodString; message: z.ZodString; severity: z.ZodEnum<{ warning: "warning"; info: "info"; critical: "critical"; }>; startsAt: z.ZodOptional<z.ZodString>; createdAt: z.ZodString; }, z.core.$strip>>; }, z.core.$strip>
+const AnnouncementsWidgetDtoSchema: z.ZodObject<{ announcements: z.ZodArray<z.ZodObject<{ title: z.ZodString; message: z.ZodString; severity: z.ZodEnum<{ info: "info"; warning: "warning"; critical: "critical"; }>; startsAt: z.ZodOptional<z.ZodString>; createdAt: z.ZodString; }, z.core.$strip>>; }, z.core.$strip>
 ```
 
 ### AnnouncementsWidgetItemDtoSchema
 ```ts
-const AnnouncementsWidgetItemDtoSchema: z.ZodObject<{ title: z.ZodString; message: z.ZodString; severity: z.ZodEnum<{ warning: "warning"; info: "info"; critical: "critical"; }>; startsAt: z.ZodOptional<z.ZodString>; createdAt: z.ZodString; }, z.core.$strip>
+const AnnouncementsWidgetItemDtoSchema: z.ZodObject<{ title: z.ZodString; message: z.ZodString; severity: z.ZodEnum<{ info: "info"; warning: "warning"; critical: "critical"; }>; startsAt: z.ZodOptional<z.ZodString>; createdAt: z.ZodString; }, z.core.$strip>
 ```
 
 ### CreateAnnouncementInputSchema
 ```ts
-const CreateAnnouncementInputSchema: z.ZodObject<{ title: z.ZodString; message: z.ZodString; severity: z.ZodEnum<{ warning: "warning"; info: "info"; critical: "critical"; }>; visibility: z.ZodEnum<{ all: "all"; authenticated: "authenticated"; }>; displayMode: z.ZodEnum<{ banner: "banner"; both: "both"; dashboard: "dashboard"; }>; active: z.ZodDefault<z.ZodOptional<z.ZodBoolean>>; startsAt: z.ZodOptional<z.ZodDate>; expiresAt: z.ZodOptional<z.ZodDate>; }, z.core.$strip>
+const CreateAnnouncementInputSchema: z.ZodObject<{ title: z.ZodString; message: z.ZodString; severity: z.ZodEnum<{ info: "info"; warning: "warning"; critical: "critical"; }>; visibility: z.ZodEnum<{ authenticated: "authenticated"; all: "all"; }>; displayMode: z.ZodEnum<{ banner: "banner"; dashboard: "dashboard"; both: "both"; }>; active: z.ZodDefault<z.ZodOptional<z.ZodBoolean>>; startsAt: z.ZodOptional<z.ZodDate>; expiresAt: z.ZodOptional<z.ZodDate>; }, z.core.$strip>
 ```
 
 ### UpdateAnnouncementInputSchema
 ```ts
-const UpdateAnnouncementInputSchema: z.ZodObject<{ id: z.ZodString; title: z.ZodOptional<z.ZodString>; message: z.ZodOptional<z.ZodString>; severity: z.ZodOptional<z.ZodEnum<{ warning: "warning"; info: "info"; critical: "critical"; }>>; visibility: z.ZodOptional<z.ZodEnum<{ all: "all"; authenticated: "authenticated"; }>>; displayMode: z.ZodOptional<z.ZodEnum<{ banner: "banner"; both: "both"; dashboard: "dashboard"; }>>; active: z.ZodOptional<z.ZodBoolean>; startsAt: z.ZodOptional<z.ZodNullable<z.ZodDate>>; expiresAt: z.ZodOptional<z.ZodNullable<z.ZodDate>>; }, z.core.$strip>
+const UpdateAnnouncementInputSchema: z.ZodObject<{ id: z.ZodString; title: z.ZodOptional<z.ZodString>; message: z.ZodOptional<z.ZodString>; severity: z.ZodOptional<z.ZodEnum<{ info: "info"; warning: "warning"; critical: "critical"; }>>; visibility: z.ZodOptional<z.ZodEnum<{ authenticated: "authenticated"; all: "all"; }>>; displayMode: z.ZodOptional<z.ZodEnum<{ banner: "banner"; dashboard: "dashboard"; both: "both"; }>>; active: z.ZodOptional<z.ZodBoolean>; startsAt: z.ZodOptional<z.ZodNullable<z.ZodDate>>; expiresAt: z.ZodOptional<z.ZodNullable<z.ZodDate>>; }, z.core.$strip>
 ```
 
 ### announcementAccess
@@ -102,7 +102,7 @@ const announcementCapabilities: Record<"manage", CapabilityDefinition>
 
 ### announcementContract
 ```ts
-const announcementContract: { getActiveAnnouncements: ContractProcedureBuilderWithInputOutput<z.ZodOptional<z.ZodObject<{ includeDismissed: z.ZodOptional<z.ZodBoolean>; }, z.core.$strip>>, z.ZodObject<{ announcements: z.ZodArray<z.ZodObject<{ id: z.ZodString; title: z.ZodString; message: z.ZodString; severity: z.ZodEnum<{ warning: "warning"; info: "info"; critical: "critical"; }>; visibility: z.Zo ...[len=4954 sha1=820d25dcdfc6]
+const announcementContract: { getActiveAnnouncements: ContractProcedureBuilderWithInputOutput<z.ZodOptional<z.ZodObject<{ includeDismissed: z.ZodOptional<z.ZodBoolean>; }, z.core.$strip>>, z.ZodObject<{ announcements: z.ZodArray<z.ZodObject<{ id: z.ZodString; title: z.ZodString; message: z.ZodString; severity: z.ZodEnum<{ info: "info"; warning: "warning"; critical: "critical"; }>; visibility: z.Zo ...[len=4954 sha1=43ef63fd5f5e]
 ```
 
 ### announcementRoutes

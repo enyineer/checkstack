@@ -227,7 +227,7 @@ type NormalizedMetricPoint = z.infer<typeof NormalizedMetricPointSchema>;
 
 ### NormalizedMetricPointSchema
 ```ts
-const NormalizedMetricPointSchema: z.ZodObject<{ name: z.ZodString; type: z.ZodEnum<{ counter: "counter"; gauge: "gauge"; }>; counterKind: z.ZodOptional<z.ZodEnum<{ delta: "delta"; cumulative: "cumulative"; }>>; unit: z.ZodOptional<z.ZodString>; labels: z.ZodRecord<z.ZodString, z.ZodString>; value: z.ZodNumber; ts: z.ZodDate; resource: z.ZodOptional<z.ZodObject<{ serviceName: z.ZodOptional<z.ZodString>; attributes: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>; }, z.core.$strip>>; exemplars: z.ZodOptional<z.ZodArray<z.ZodObject<{ traceId: z.ZodString; spanId: z.ZodOptional<z.ZodString>; value: z.ZodNumber; ts: z.ZodDate; }, z.core.$strip>>>; }, z.core.$strip>
+const NormalizedMetricPointSchema: z.ZodObject<{ name: z.ZodString; type: z.ZodEnum<{ gauge: "gauge"; counter: "counter"; }>; counterKind: z.ZodOptional<z.ZodEnum<{ delta: "delta"; cumulative: "cumulative"; }>>; unit: z.ZodOptional<z.ZodString>; labels: z.ZodRecord<z.ZodString, z.ZodString>; value: z.ZodNumber; ts: z.ZodDate; resource: z.ZodOptional<z.ZodObject<{ serviceName: z.ZodOptional<z.ZodString>; attributes: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>; }, z.core.$strip>>; exemplars: z.ZodOptional<z.ZodArray<z.ZodObject<{ traceId: z.ZodString; spanId: z.ZodOptional<z.ZodString>; value: z.ZodNumber; ts: z.ZodDate; }, z.core.$strip>>>; }, z.core.$strip>
 ```
 
 ### NormalizedSpan
@@ -302,7 +302,7 @@ const SIGNALS_FILTER_KEYS: readonly ["system", "stream", "service", "level", "q"
 
 ### SIGNALS_FILTER_LABELS
 ```ts
-const SIGNALS_FILTER_LABELS: Record<"pattern" | "status" | "q" | "stream" | "service" | "system" | "level" | "trace" | "metric", string>
+const SIGNALS_FILTER_LABELS: Record<"status" | "system" | "service" | "pattern" | "level" | "stream" | "trace" | "q" | "metric", string>
 ```
 
 ### SOURCE_MODES
@@ -587,7 +587,7 @@ const TelemetryCounterKindSchema: z.ZodEnum<{ delta: "delta"; cumulative: "cumul
 
 ### TelemetryMetricTypeSchema
 ```ts
-const TelemetryMetricTypeSchema: z.ZodEnum<{ counter: "counter"; gauge: "gauge"; }>
+const TelemetryMetricTypeSchema: z.ZodEnum<{ gauge: "gauge"; counter: "counter"; }>
 ```
 
 ### TelemetryPullBatchEntry
@@ -597,12 +597,12 @@ type TelemetryPullBatchEntry = z.infer<typeof TelemetryPullBatchEntrySchema>;
 
 ### TelemetryPullBatchEntrySchema
 ```ts
-const TelemetryPullBatchEntrySchema: z.ZodObject<{ instanceId: z.ZodString; records: z.ZodObject<{ logs: z.ZodOptional<z.ZodArray<z.ZodObject<{ severityNumber: z.ZodOptional<z.ZodNumber>; severityText: z.ZodOptional<z.ZodString>; body: z.ZodString; attributes: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>; resource: z.ZodOptional<z.ZodObject<{ serviceName: z.ZodOptional<z.ZodString>; attri ...[len=2471 sha1=38abec9ac744]
+const TelemetryPullBatchEntrySchema: z.ZodObject<{ instanceId: z.ZodString; records: z.ZodObject<{ logs: z.ZodOptional<z.ZodArray<z.ZodObject<{ severityNumber: z.ZodOptional<z.ZodNumber>; severityText: z.ZodOptional<z.ZodString>; body: z.ZodString; attributes: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>; resource: z.ZodOptional<z.ZodObject<{ serviceName: z.ZodOptional<z.ZodString>; attri ...[len=2471 sha1=ec9951ae23c9]
 ```
 
 ### TelemetryPullBatchSchema
 ```ts
-const TelemetryPullBatchSchema: z.ZodArray<z.ZodObject<{ instanceId: z.ZodString; records: z.ZodObject<{ logs: z.ZodOptional<z.ZodArray<z.ZodObject<{ severityNumber: z.ZodOptional<z.ZodNumber>; severityText: z.ZodOptional<z.ZodString>; body: z.ZodString; attributes: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>; resource: z.ZodOptional<z.ZodObject<{ serviceName: z.ZodOptional<z.ZodString>; ...[len=2478 sha1=f9ab155ebe65]
+const TelemetryPullBatchSchema: z.ZodArray<z.ZodObject<{ instanceId: z.ZodString; records: z.ZodObject<{ logs: z.ZodOptional<z.ZodArray<z.ZodObject<{ severityNumber: z.ZodOptional<z.ZodNumber>; severityText: z.ZodOptional<z.ZodString>; body: z.ZodString; attributes: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>; resource: z.ZodOptional<z.ZodObject<{ serviceName: z.ZodOptional<z.ZodString>; ...[len=2478 sha1=32558e3406a7]
 ```
 
 ### TelemetryPullConfig
@@ -802,7 +802,7 @@ type WireMetricPoint = z.infer<typeof WireMetricPointSchema>;
 
 ### WireMetricPointSchema
 ```ts
-const WireMetricPointSchema: z.ZodObject<{ name: z.ZodString; type: z.ZodEnum<{ counter: "counter"; gauge: "gauge"; }>; counterKind: z.ZodOptional<z.ZodEnum<{ delta: "delta"; cumulative: "cumulative"; }>>; unit: z.ZodOptional<z.ZodString>; labels: z.ZodRecord<z.ZodString, z.ZodString>; value: z.ZodNumber; resource: z.ZodOptional<z.ZodObject<{ serviceName: z.ZodOptional<z.ZodString>; attributes: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>; }, z.core.$strip>>; ts: z.ZodString; exemplars: z.ZodOptional<z.ZodArray<z.ZodObject<{ traceId: z.ZodString; spanId: z.ZodOptional<z.ZodString>; value: z.ZodNumber; ts: z.ZodString; }, z.core.$strip>>>; }, z.core.$strip>
+const WireMetricPointSchema: z.ZodObject<{ name: z.ZodString; type: z.ZodEnum<{ gauge: "gauge"; counter: "counter"; }>; counterKind: z.ZodOptional<z.ZodEnum<{ delta: "delta"; cumulative: "cumulative"; }>>; unit: z.ZodOptional<z.ZodString>; labels: z.ZodRecord<z.ZodString, z.ZodString>; value: z.ZodNumber; resource: z.ZodOptional<z.ZodObject<{ serviceName: z.ZodOptional<z.ZodString>; attributes: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>; }, z.core.$strip>>; ts: z.ZodString; exemplars: z.ZodOptional<z.ZodArray<z.ZodObject<{ traceId: z.ZodString; spanId: z.ZodOptional<z.ZodString>; value: z.ZodNumber; ts: z.ZodString; }, z.core.$strip>>>; }, z.core.$strip>
 ```
 
 ### WirePullRecords
@@ -812,7 +812,7 @@ type WirePullRecords = z.infer<typeof WirePullRecordsSchema>;
 
 ### WirePullRecordsSchema
 ```ts
-const WirePullRecordsSchema: z.ZodObject<{ logs: z.ZodOptional<z.ZodArray<z.ZodObject<{ severityNumber: z.ZodOptional<z.ZodNumber>; severityText: z.ZodOptional<z.ZodString>; body: z.ZodString; attributes: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>; resource: z.ZodOptional<z.ZodObject<{ serviceName: z.ZodOptional<z.ZodString>; attributes: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnkno ...[len=2396 sha1=001faa01241c]
+const WirePullRecordsSchema: z.ZodObject<{ logs: z.ZodOptional<z.ZodArray<z.ZodObject<{ severityNumber: z.ZodOptional<z.ZodNumber>; severityText: z.ZodOptional<z.ZodString>; body: z.ZodString; attributes: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>; resource: z.ZodOptional<z.ZodObject<{ serviceName: z.ZodOptional<z.ZodString>; attributes: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnkno ...[len=2396 sha1=1288e6db806e]
 ```
 
 ### WireSpan

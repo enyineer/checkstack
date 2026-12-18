@@ -77,7 +77,7 @@ const UpdateOutcomeSchema: z.ZodEnum<{ error: "error"; ok: "ok"; }>
 
 ### UpdatesApi
 ```ts
-const UpdatesApi: ClientDefinition<{ getUpdatesSettings: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, ZodType<{ enabled: boolean; releaseLine: "stable" | "rc"; notifyAdmins: boolean; }, { enabled: boolean; releaseLine: "stable" | "rc"; notifyAdmins: boolean; }, $ZodTypeInternals<{ enabled: boolean; releaseLine: "stable" | "rc"; notifyAdmins: boolean; }, { enabled: boolean; releaseL ...[len=2850 sha1=ecceea938d35]
+const UpdatesApi: ClientDefinition<{ getUpdatesSettings: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, ZodType<{ enabled: boolean; releaseLine: "stable" | "rc"; notifyAdmins: boolean; }, { enabled: boolean; releaseLine: "stable" | "rc"; notifyAdmins: boolean; }, $ZodTypeInternals<{ enabled: boolean; releaseLine: "stable" | "rc"; notifyAdmins: boolean; }, { enabled: boolean; releaseL ...[len=2850 sha1=f67e520f3663]
 ```
 
 ### UpdatesFollowResource
@@ -102,7 +102,7 @@ type UpdatesSource = z.infer<typeof UpdatesSourceSchema>;
 
 ### UpdatesSourceSchema
 ```ts
-const UpdatesSourceSchema: z.ZodEnum<{ environment: "environment"; admin: "admin"; }>
+const UpdatesSourceSchema: z.ZodEnum<{ admin: "admin"; environment: "environment"; }>
 ```
 
 ### UpdatesStatus
@@ -112,7 +112,7 @@ type UpdatesStatus = z.infer<typeof UpdatesStatusSchema>;
 
 ### UpdatesStatusSchema
 ```ts
-const UpdatesStatusSchema: z.ZodObject<{ runningVersion: z.ZodString; releaseLine: z.ZodEnum<{ stable: "stable"; rc: "rc"; }>; enabled: z.ZodBoolean; source: z.ZodEnum<{ environment: "environment"; admin: "admin"; }>; lastCheck: z.ZodNullable<z.ZodObject<{ checkedAt: z.ZodString; outcome: z.ZodEnum<{ error: "error"; ok: "ok"; }>; latestVersion: z.ZodNullable<z.ZodString>; updateAvailable: z.ZodBoolean; url: z.ZodNullable<z.ZodString>; reason: z.ZodNullable<z.ZodString>; }, z.core.$strip>>; }, z.core.$strip>
+const UpdatesStatusSchema: z.ZodObject<{ runningVersion: z.ZodString; releaseLine: z.ZodEnum<{ stable: "stable"; rc: "rc"; }>; enabled: z.ZodBoolean; source: z.ZodEnum<{ admin: "admin"; environment: "environment"; }>; lastCheck: z.ZodNullable<z.ZodObject<{ checkedAt: z.ZodString; outcome: z.ZodEnum<{ error: "error"; ok: "ok"; }>; latestVersion: z.ZodNullable<z.ZodString>; updateAvailable: z.ZodBoolean; url: z.ZodNullable<z.ZodString>; reason: z.ZodNullable<z.ZodString>; }, z.core.$strip>>; }, z.core.$strip>
 ```
 
 ### compareVersions
@@ -172,7 +172,7 @@ const updatesCollapseKey: (entityIds_0: string, ...entityIds: string[]) => strin
 
 ### updatesContract
 ```ts
-const updatesContract: { getUpdatesSettings: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, ZodType<{ enabled: boolean; releaseLine: "stable" | "rc"; notifyAdmins: boolean; }, { enabled: boolean; releaseLine: "stable" | "rc"; notifyAdmins: boolean; }, $ZodTypeInternals<{ enabled: boolean; releaseLine: "stable" | "rc"; notifyAdmins: boolean; }, { enabled: boolean; releaseLine: "stable ...[len=2837 sha1=37543358b027]
+const updatesContract: { getUpdatesSettings: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, ZodType<{ enabled: boolean; releaseLine: "stable" | "rc"; notifyAdmins: boolean; }, { enabled: boolean; releaseLine: "stable" | "rc"; notifyAdmins: boolean; }, $ZodTypeInternals<{ enabled: boolean; releaseLine: "stable" | "rc"; notifyAdmins: boolean; }, { enabled: boolean; releaseLine: "stable ...[len=2837 sha1=00f84f9755e2]
 ```
 
 ### updatesRoutes

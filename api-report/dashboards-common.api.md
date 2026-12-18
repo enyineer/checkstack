@@ -17,7 +17,7 @@ type BarGaugeOptions = z.infer<typeof BarGaugeOptionsSchema>;
 
 ### BarGaugeOptionsSchema
 ```ts
-const BarGaugeOptionsSchema: z.ZodObject<{ reducer: z.ZodDefault<z.ZodEnum<{ max: "max"; min: "min"; count: "count"; mean: "mean"; first: "first"; last: "last"; sum: "sum"; }>>; unit: z.ZodDefault<z.ZodString>; decimals: z.ZodOptional<z.ZodNumber>; min: z.ZodDefault<z.ZodNumber>; max: z.ZodOptional<z.ZodNumber>; displayMode: z.ZodDefault<z.ZodEnum<{ gradient: "gradient"; basic: "basic"; }>>; sort: z.ZodDefault<z.ZodEnum<{ desc: "desc"; none: "none"; asc: "asc"; }>>; thresholds: z.ZodDefault<z.ZodObject<{ mode: z.ZodDefault<z.ZodEnum<{ none: "none"; absolute: "absolute"; }>>; base: z.ZodDefault<z.ZodEnum<{ down: "down"; primary: "primary"; info: "info"; ok: "ok"; warn: "warn"; muted: "muted"; }>>; steps: z.ZodDefault<z.ZodArray<z.ZodObject<{ value: z.ZodNumber; color: z.ZodEnum<{ down: "down"; primary: "primary"; info: "info"; ok: "ok"; warn: "warn"; muted: "muted"; }>; }, z.core.$strip>>>; }, z.core.$strip>>; }, z.core.$strip>
+const BarGaugeOptionsSchema: z.ZodObject<{ reducer: z.ZodDefault<z.ZodEnum<{ mean: "mean"; min: "min"; count: "count"; first: "first"; max: "max"; last: "last"; sum: "sum"; }>>; unit: z.ZodDefault<z.ZodString>; decimals: z.ZodOptional<z.ZodNumber>; min: z.ZodDefault<z.ZodNumber>; max: z.ZodOptional<z.ZodNumber>; displayMode: z.ZodDefault<z.ZodEnum<{ gradient: "gradient"; basic: "basic"; }>>; sort: z.ZodDefault<z.ZodEnum<{ none: "none"; desc: "desc"; asc: "asc"; }>>; thresholds: z.ZodDefault<z.ZodObject<{ mode: z.ZodDefault<z.ZodEnum<{ none: "none"; absolute: "absolute"; }>>; base: z.ZodDefault<z.ZodEnum<{ info: "info"; down: "down"; ok: "ok"; warn: "warn"; primary: "primary"; muted: "muted"; }>>; steps: z.ZodDefault<z.ZodArray<z.ZodObject<{ value: z.ZodNumber; color: z.ZodEnum<{ info: "info"; down: "down"; ok: "ok"; warn: "warn"; primary: "primary"; muted: "muted"; }>; }, z.core.$strip>>>; }, z.core.$strip>>; }, z.core.$strip>
 ```
 
 ### CreateDashboardInput
@@ -27,7 +27,7 @@ type CreateDashboardInput = z.infer<typeof CreateDashboardInputSchema>;
 
 ### CreateDashboardInputSchema
 ```ts
-const CreateDashboardInputSchema: z.ZodObject<{ systemId: z.ZodOptional<z.ZodString>; title: z.ZodString; description: z.ZodOptional<z.ZodString>; tags: z.ZodDefault<z.ZodArray<z.ZodString>>; panels: z.ZodDefault<z.ZodArray<z.ZodObject<{ id: z.ZodString; type: z.ZodString; title: z.ZodDefault<z.ZodString>; description: z.ZodOptional<z.ZodString>; gridPos: z.ZodObject<{ x: z.ZodNumber; y: z.ZodNumb ...[len=1249 sha1=6d9091694ad3]
+const CreateDashboardInputSchema: z.ZodObject<{ systemId: z.ZodOptional<z.ZodString>; title: z.ZodString; description: z.ZodOptional<z.ZodString>; tags: z.ZodDefault<z.ZodArray<z.ZodString>>; panels: z.ZodDefault<z.ZodArray<z.ZodObject<{ id: z.ZodString; type: z.ZodString; title: z.ZodDefault<z.ZodString>; description: z.ZodOptional<z.ZodString>; gridPos: z.ZodObject<{ x: z.ZodNumber; y: z.ZodNumb ...[len=1249 sha1=193ee312db4c]
 ```
 
 ### DASHBOARD_GRID_COLUMNS
@@ -62,7 +62,7 @@ const DASHBOARD_WIDGET_PANEL_TYPE: "dashboards.widget"
 
 ### DEFAULT_THRESHOLDS
 ```ts
-const DEFAULT_THRESHOLDS: { mode: "none" | "absolute"; base: "down" | "primary" | "info" | "ok" | "warn" | "muted"; steps: { value: number; color: "down" | "primary" | "info" | "ok" | "warn" | "muted"; }[]; }
+const DEFAULT_THRESHOLDS: { mode: "none" | "absolute"; base: "info" | "down" | "ok" | "warn" | "primary" | "muted"; steps: { value: number; color: "info" | "down" | "ok" | "warn" | "primary" | "muted"; }[]; }
 ```
 
 ### DOCUMENT_VERSION_KEY
@@ -107,7 +107,7 @@ type DashboardIcon = React.ComponentType<{ className?: string; }>;
 
 ### DashboardSchema
 ```ts
-const DashboardSchema: z.ZodObject<{ id: z.ZodString; title: z.ZodString; visibility: z.ZodEnum<{ team: "team"; public: "public"; authenticated: "authenticated"; roles: "roles"; }>; description: z.ZodNullable<z.ZodString>; systemId: z.ZodNullable<z.ZodString>; createdAt: z.ZodCoercedDate<unknown>; updatedAt: z.ZodCoercedDate<unknown>; createdBy: z.ZodNullable<z.ZodString>; tags: z.ZodArray<z.ZodSt ...[len=1264 sha1=29f4c7145eb8]
+const DashboardSchema: z.ZodObject<{ description: z.ZodNullable<z.ZodString>; title: z.ZodString; id: z.ZodString; tags: z.ZodArray<z.ZodString>; createdAt: z.ZodCoercedDate<unknown>; updatedAt: z.ZodCoercedDate<unknown>; systemId: z.ZodNullable<z.ZodString>; visibility: z.ZodEnum<{ public: "public"; authenticated: "authenticated"; roles: "roles"; team: "team"; }>; createdBy: z.ZodNullable<z.ZodSt ...[len=1264 sha1=c55c0bcebafc]
 ```
 
 ### DashboardSettings
@@ -132,7 +132,7 @@ type DashboardSummary = z.infer<typeof DashboardSummarySchema>;
 
 ### DashboardSummarySchema
 ```ts
-const DashboardSummarySchema: z.ZodObject<{ id: z.ZodString; systemId: z.ZodNullable<z.ZodString>; title: z.ZodString; description: z.ZodNullable<z.ZodString>; tags: z.ZodArray<z.ZodString>; visibility: z.ZodEnum<{ team: "team"; public: "public"; authenticated: "authenticated"; roles: "roles"; }>; visibleRoleIds: z.ZodArray<z.ZodString>; panelCount: z.ZodNumber; createdBy: z.ZodNullable<z.ZodString>; createdAt: z.ZodCoercedDate<unknown>; updatedAt: z.ZodCoercedDate<unknown>; }, z.core.$strip>
+const DashboardSummarySchema: z.ZodObject<{ id: z.ZodString; systemId: z.ZodNullable<z.ZodString>; title: z.ZodString; description: z.ZodNullable<z.ZodString>; tags: z.ZodArray<z.ZodString>; visibility: z.ZodEnum<{ public: "public"; authenticated: "authenticated"; roles: "roles"; team: "team"; }>; visibleRoleIds: z.ZodArray<z.ZodString>; panelCount: z.ZodNumber; createdBy: z.ZodNullable<z.ZodString>; createdAt: z.ZodCoercedDate<unknown>; updatedAt: z.ZodCoercedDate<unknown>; }, z.core.$strip>
 ```
 
 ### DashboardTemplatePanelsMetadata
@@ -157,7 +157,7 @@ type DashboardVisibility = z.infer<typeof DashboardVisibilitySchema>;
 
 ### DashboardVisibilitySchema
 ```ts
-const DashboardVisibilitySchema: z.ZodEnum<{ team: "team"; public: "public"; authenticated: "authenticated"; roles: "roles"; }>
+const DashboardVisibilitySchema: z.ZodEnum<{ public: "public"; authenticated: "authenticated"; roles: "roles"; team: "team"; }>
 ```
 
 ### DashboardVisualizationMetadata
@@ -182,7 +182,7 @@ type DashboardWallPayload = z.infer<typeof DashboardWallPayloadSchema>;
 
 ### DashboardWallPayloadSchema
 ```ts
-const DashboardWallPayloadSchema: z.ZodObject<{ dashboard: z.ZodObject<{ id: z.ZodString; title: z.ZodString; description: z.ZodNullable<z.ZodString>; panels: z.ZodArray<z.ZodObject<{ id: z.ZodString; type: z.ZodString; title: z.ZodDefault<z.ZodString>; description: z.ZodOptional<z.ZodString>; gridPos: z.ZodObject<{ x: z.ZodNumber; y: z.ZodNumber; w: z.ZodNumber; h: z.ZodNumber; }, z.core.$strip>; ...[len=4442 sha1=342d4e00e219]
+const DashboardWallPayloadSchema: z.ZodObject<{ dashboard: z.ZodObject<{ id: z.ZodString; title: z.ZodString; description: z.ZodNullable<z.ZodString>; panels: z.ZodArray<z.ZodObject<{ id: z.ZodString; type: z.ZodString; title: z.ZodDefault<z.ZodString>; description: z.ZodOptional<z.ZodString>; gridPos: z.ZodObject<{ x: z.ZodNumber; y: z.ZodNumber; w: z.ZodNumber; h: z.ZodNumber; }, z.core.$strip>; ...[len=4442 sha1=071ab4d0e7f7]
 ```
 
 ### DashboardWallScope
@@ -202,7 +202,7 @@ interface DashboardWidgetSpec { widgetId: string; title: Text; description: Text
 
 ### DashboardsApi
 ```ts
-const DashboardsApi: ClientDefinition<{ listDashboards: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ dashboards: z.ZodArray<z.ZodObject<{ id: z.ZodString; systemId: z.ZodNullable<z.ZodString>; title: z.ZodString; description: z.ZodNullable<z.ZodString>; tags: z.ZodArray<z.ZodString>; visibility: z.ZodEnum<{ team: "team"; public: "public"; authenticated: "authenticated ...[len=14259 sha1=6c34de3f73af]
+const DashboardsApi: ClientDefinition<{ listDashboards: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ dashboards: z.ZodArray<z.ZodObject<{ id: z.ZodString; systemId: z.ZodNullable<z.ZodString>; title: z.ZodString; description: z.ZodNullable<z.ZodString>; tags: z.ZodArray<z.ZodString>; visibility: z.ZodEnum<{ public: "public"; authenticated: "authenticated"; roles: "rol ...[len=14259 sha1=ecdb61a1c7bb]
 ```
 
 ### DataFrame
@@ -217,7 +217,7 @@ type DataFrameKind = DataFrame["kind"];
 
 ### DataFrameSchema
 ```ts
-const DataFrameSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{ kind: z.ZodLiteral<"timeseries">; series: z.ZodArray<z.ZodObject<{ id: z.ZodString; name: z.ZodString; unit: z.ZodOptional<z.ZodString>; points: z.ZodArray<z.ZodObject<{ t: z.ZodNumber; v: z.ZodNullable<z.ZodNumber>; }, z.core.$strip>>; }, z.core.$strip>>; }, z.core.$strip>, z.ZodObject<{ kind: z.ZodLiteral<"table">; columns: z.ZodArray<z.ZodObject<{ key: z.ZodString; label: z.ZodString; type: z.ZodEnum<{ string: "string"; number: "number"; time: "time"; status: "status"; }>; unit: z.ZodOptional<z.ZodString>; }, z.core.$strip>>; rows: z.ZodArray<z.ZodRecord<z.ZodString, z.ZodUnion<readonly [z.ZodString, z.ZodNumber, z.ZodNull]>>>; }, z.core.$strip>, z.ZodObject<{ kind: z.ZodLiteral<"logs">; entries: z.ZodArray<z.ZodObject<{ id: z.ZodString; ts: z.ZodNumber; level: z.ZodEnum<{ error: "error"; info: "info"; unknown: "unknown"; warn: "warn"; debug: "debug"; trace: "trace"; fatal: "fatal"; }>; message: z.ZodString; attributes: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodString>>; traceId: z.ZodOptional<z.ZodString>; }, z.core.$strip>>; }, z.core.$strip>], "kind">
+const DataFrameSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{ kind: z.ZodLiteral<"timeseries">; series: z.ZodArray<z.ZodObject<{ id: z.ZodString; name: z.ZodString; unit: z.ZodOptional<z.ZodString>; points: z.ZodArray<z.ZodObject<{ t: z.ZodNumber; v: z.ZodNullable<z.ZodNumber>; }, z.core.$strip>>; }, z.core.$strip>>; }, z.core.$strip>, z.ZodObject<{ kind: z.ZodLiteral<"table">; columns: z.ZodArray<z.ZodObject<{ key: z.ZodString; label: z.ZodString; type: z.ZodEnum<{ string: "string"; number: "number"; status: "status"; time: "time"; }>; unit: z.ZodOptional<z.ZodString>; }, z.core.$strip>>; rows: z.ZodArray<z.ZodRecord<z.ZodString, z.ZodUnion<readonly [z.ZodString, z.ZodNumber, z.ZodNull]>>>; }, z.core.$strip>, z.ZodObject<{ kind: z.ZodLiteral<"logs">; entries: z.ZodArray<z.ZodObject<{ id: z.ZodString; ts: z.ZodNumber; level: z.ZodEnum<{ unknown: "unknown"; error: "error"; info: "info"; warn: "warn"; trace: "trace"; debug: "debug"; fatal: "fatal"; }>; message: z.ZodString; attributes: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodString>>; traceId: z.ZodOptional<z.ZodString>; }, z.core.$strip>>; }, z.core.$strip>], "kind">
 ```
 
 ### DataSourceAiGuide
@@ -262,7 +262,7 @@ type DividerOptions = z.infer<typeof DividerOptionsSchema>;
 
 ### DividerOptionsSchema
 ```ts
-const DividerOptionsSchema: z.ZodObject<{ style: z.ZodDefault<z.ZodEnum<{ solid: "solid"; dashed: "dashed"; dotted: "dotted"; }>>; tone: z.ZodDefault<z.ZodEnum<{ accent: "accent"; subtle: "subtle"; }>>; }, z.core.$strip>
+const DividerOptionsSchema: z.ZodObject<{ style: z.ZodDefault<z.ZodEnum<{ solid: "solid"; dashed: "dashed"; dotted: "dotted"; }>>; tone: z.ZodDefault<z.ZodEnum<{ subtle: "subtle"; accent: "accent"; }>>; }, z.core.$strip>
 ```
 
 ### DocumentVersioning
@@ -287,7 +287,7 @@ type GaugeOptions = z.infer<typeof GaugeOptionsSchema>;
 
 ### GaugeOptionsSchema
 ```ts
-const GaugeOptionsSchema: z.ZodObject<{ reducer: z.ZodDefault<z.ZodEnum<{ max: "max"; min: "min"; count: "count"; mean: "mean"; first: "first"; last: "last"; sum: "sum"; }>>; unit: z.ZodDefault<z.ZodString>; decimals: z.ZodOptional<z.ZodNumber>; min: z.ZodDefault<z.ZodNumber>; max: z.ZodDefault<z.ZodNumber>; thresholds: z.ZodDefault<z.ZodObject<{ mode: z.ZodDefault<z.ZodEnum<{ none: "none"; absolute: "absolute"; }>>; base: z.ZodDefault<z.ZodEnum<{ down: "down"; primary: "primary"; info: "info"; ok: "ok"; warn: "warn"; muted: "muted"; }>>; steps: z.ZodDefault<z.ZodArray<z.ZodObject<{ value: z.ZodNumber; color: z.ZodEnum<{ down: "down"; primary: "primary"; info: "info"; ok: "ok"; warn: "warn"; muted: "muted"; }>; }, z.core.$strip>>>; }, z.core.$strip>>; }, z.core.$strip>
+const GaugeOptionsSchema: z.ZodObject<{ reducer: z.ZodDefault<z.ZodEnum<{ mean: "mean"; min: "min"; count: "count"; first: "first"; max: "max"; last: "last"; sum: "sum"; }>>; unit: z.ZodDefault<z.ZodString>; decimals: z.ZodOptional<z.ZodNumber>; min: z.ZodDefault<z.ZodNumber>; max: z.ZodDefault<z.ZodNumber>; thresholds: z.ZodDefault<z.ZodObject<{ mode: z.ZodDefault<z.ZodEnum<{ none: "none"; absolute: "absolute"; }>>; base: z.ZodDefault<z.ZodEnum<{ info: "info"; down: "down"; ok: "ok"; warn: "warn"; primary: "primary"; muted: "muted"; }>>; steps: z.ZodDefault<z.ZodArray<z.ZodObject<{ value: z.ZodNumber; color: z.ZodEnum<{ info: "info"; down: "down"; ok: "ok"; warn: "warn"; primary: "primary"; muted: "muted"; }>; }, z.core.$strip>>>; }, z.core.$strip>>; }, z.core.$strip>
 ```
 
 ### GridPos
@@ -312,7 +312,7 @@ type HomePins = z.infer<typeof HomePinsSchema>;
 
 ### HomePinsSchema
 ```ts
-const HomePinsSchema: z.ZodObject<{ source: z.ZodEnum<{ none: "none"; user: "user"; global: "global"; }>; dashboards: z.ZodArray<z.ZodObject<{ id: z.ZodString; systemId: z.ZodNullable<z.ZodString>; title: z.ZodString; description: z.ZodNullable<z.ZodString>; tags: z.ZodArray<z.ZodString>; visibility: z.ZodEnum<{ team: "team"; public: "public"; authenticated: "authenticated"; roles: "roles"; }>; visibleRoleIds: z.ZodArray<z.ZodString>; panelCount: z.ZodNumber; createdBy: z.ZodNullable<z.ZodString>; createdAt: z.ZodCoercedDate<unknown>; updatedAt: z.ZodCoercedDate<unknown>; }, z.core.$strip>>; globalDashboards: z.ZodArray<z.ZodObject<{ id: z.ZodString; systemId: z.ZodNullable<z.ZodString>; title: z.ZodString; description: z.ZodNullable<z.ZodString>; tags: z.ZodArray<z.ZodString>; visibility: z.ZodEnum<{ team: "team"; public: "public"; authenticated: "authenticated"; roles: "roles"; }>; visibleRoleIds: z.ZodArray<z.ZodString>; panelCount: z.ZodNumber; createdBy: z.ZodNullable<z.ZodString>; createdAt: z.ZodCoercedDate<unknown>; updatedAt: z.ZodCoercedDate<unknown>; }, z.core.$strip>>; }, z.core.$strip>
+const HomePinsSchema: z.ZodObject<{ source: z.ZodEnum<{ user: "user"; none: "none"; global: "global"; }>; dashboards: z.ZodArray<z.ZodObject<{ id: z.ZodString; systemId: z.ZodNullable<z.ZodString>; title: z.ZodString; description: z.ZodNullable<z.ZodString>; tags: z.ZodArray<z.ZodString>; visibility: z.ZodEnum<{ public: "public"; authenticated: "authenticated"; roles: "roles"; team: "team"; }>; visibleRoleIds: z.ZodArray<z.ZodString>; panelCount: z.ZodNumber; createdBy: z.ZodNullable<z.ZodString>; createdAt: z.ZodCoercedDate<unknown>; updatedAt: z.ZodCoercedDate<unknown>; }, z.core.$strip>>; globalDashboards: z.ZodArray<z.ZodObject<{ id: z.ZodString; systemId: z.ZodNullable<z.ZodString>; title: z.ZodString; description: z.ZodNullable<z.ZodString>; tags: z.ZodArray<z.ZodString>; visibility: z.ZodEnum<{ public: "public"; authenticated: "authenticated"; roles: "roles"; team: "team"; }>; visibleRoleIds: z.ZodArray<z.ZodString>; panelCount: z.ZodNumber; createdBy: z.ZodNullable<z.ZodString>; createdAt: z.ZodCoercedDate<unknown>; updatedAt: z.ZodCoercedDate<unknown>; }, z.core.$strip>>; }, z.core.$strip>
 ```
 
 ### HomePinsSource
@@ -322,7 +322,7 @@ type HomePinsSource = z.infer<typeof HomePinsSourceSchema>;
 
 ### HomePinsSourceSchema
 ```ts
-const HomePinsSourceSchema: z.ZodEnum<{ none: "none"; user: "user"; global: "global"; }>
+const HomePinsSourceSchema: z.ZodEnum<{ user: "user"; none: "none"; global: "global"; }>
 ```
 
 ### LogEntry
@@ -417,7 +417,7 @@ type SectionOptions = z.infer<typeof SectionOptionsSchema>;
 
 ### SectionOptionsSchema
 ```ts
-const SectionOptionsSchema: z.ZodObject<{ size: z.ZodDefault<z.ZodEnum<{ sm: "sm"; lg: "lg"; md: "md"; }>>; align: z.ZodDefault<z.ZodEnum<{ left: "left"; center: "center"; }>>; rule: z.ZodDefault<z.ZodBoolean>; }, z.core.$strip>
+const SectionOptionsSchema: z.ZodObject<{ size: z.ZodDefault<z.ZodEnum<{ sm: "sm"; md: "md"; lg: "lg"; }>>; align: z.ZodDefault<z.ZodEnum<{ left: "left"; center: "center"; }>>; rule: z.ZodDefault<z.ZodBoolean>; }, z.core.$strip>
 ```
 
 ### SetHomePinsInputSchema
@@ -432,7 +432,7 @@ type StatOptions = z.infer<typeof StatOptionsSchema>;
 
 ### StatOptionsSchema
 ```ts
-const StatOptionsSchema: z.ZodObject<{ reducer: z.ZodDefault<z.ZodEnum<{ max: "max"; min: "min"; count: "count"; mean: "mean"; first: "first"; last: "last"; sum: "sum"; }>>; unit: z.ZodDefault<z.ZodString>; decimals: z.ZodOptional<z.ZodNumber>; colorMode: z.ZodDefault<z.ZodEnum<{ value: "value"; none: "none"; background: "background"; }>>; graphMode: z.ZodDefault<z.ZodEnum<{ area: "area"; none: "none"; }>>; thresholds: z.ZodDefault<z.ZodObject<{ mode: z.ZodDefault<z.ZodEnum<{ none: "none"; absolute: "absolute"; }>>; base: z.ZodDefault<z.ZodEnum<{ down: "down"; primary: "primary"; info: "info"; ok: "ok"; warn: "warn"; muted: "muted"; }>>; steps: z.ZodDefault<z.ZodArray<z.ZodObject<{ value: z.ZodNumber; color: z.ZodEnum<{ down: "down"; primary: "primary"; info: "info"; ok: "ok"; warn: "warn"; muted: "muted"; }>; }, z.core.$strip>>>; }, z.core.$strip>>; }, z.core.$strip>
+const StatOptionsSchema: z.ZodObject<{ reducer: z.ZodDefault<z.ZodEnum<{ mean: "mean"; min: "min"; count: "count"; first: "first"; max: "max"; last: "last"; sum: "sum"; }>>; unit: z.ZodDefault<z.ZodString>; decimals: z.ZodOptional<z.ZodNumber>; colorMode: z.ZodDefault<z.ZodEnum<{ value: "value"; none: "none"; background: "background"; }>>; graphMode: z.ZodDefault<z.ZodEnum<{ none: "none"; area: "area"; }>>; thresholds: z.ZodDefault<z.ZodObject<{ mode: z.ZodDefault<z.ZodEnum<{ none: "none"; absolute: "absolute"; }>>; base: z.ZodDefault<z.ZodEnum<{ info: "info"; down: "down"; ok: "ok"; warn: "warn"; primary: "primary"; muted: "muted"; }>>; steps: z.ZodDefault<z.ZodArray<z.ZodObject<{ value: z.ZodNumber; color: z.ZodEnum<{ info: "info"; down: "down"; ok: "ok"; warn: "warn"; primary: "primary"; muted: "muted"; }>; }, z.core.$strip>>>; }, z.core.$strip>>; }, z.core.$strip>
 ```
 
 ### StatusOptions
@@ -477,7 +477,7 @@ type TableOptions = z.infer<typeof TableOptionsSchema>;
 
 ### TableOptionsSchema
 ```ts
-const TableOptionsSchema: z.ZodObject<{ reducer: z.ZodDefault<z.ZodEnum<{ max: "max"; min: "min"; count: "count"; mean: "mean"; first: "first"; last: "last"; sum: "sum"; }>>; unit: z.ZodDefault<z.ZodString>; decimals: z.ZodOptional<z.ZodNumber>; showHeader: z.ZodDefault<z.ZodBoolean>; }, z.core.$strip>
+const TableOptionsSchema: z.ZodObject<{ reducer: z.ZodDefault<z.ZodEnum<{ mean: "mean"; min: "min"; count: "count"; first: "first"; max: "max"; last: "last"; sum: "sum"; }>>; unit: z.ZodDefault<z.ZodString>; decimals: z.ZodOptional<z.ZodNumber>; showHeader: z.ZodDefault<z.ZodBoolean>; }, z.core.$strip>
 ```
 
 ### TextOptions
@@ -497,7 +497,7 @@ type ThresholdColor = z.infer<typeof ThresholdColorSchema>;
 
 ### ThresholdColorSchema
 ```ts
-const ThresholdColorSchema: z.ZodEnum<{ down: "down"; primary: "primary"; info: "info"; ok: "ok"; warn: "warn"; muted: "muted"; }>
+const ThresholdColorSchema: z.ZodEnum<{ info: "info"; down: "down"; ok: "ok"; warn: "warn"; primary: "primary"; muted: "muted"; }>
 ```
 
 ### ThresholdStep
@@ -507,7 +507,7 @@ type ThresholdStep = z.infer<typeof ThresholdStepSchema>;
 
 ### ThresholdStepSchema
 ```ts
-const ThresholdStepSchema: z.ZodObject<{ value: z.ZodNumber; color: z.ZodEnum<{ down: "down"; primary: "primary"; info: "info"; ok: "ok"; warn: "warn"; muted: "muted"; }>; }, z.core.$strip>
+const ThresholdStepSchema: z.ZodObject<{ value: z.ZodNumber; color: z.ZodEnum<{ info: "info"; down: "down"; ok: "ok"; warn: "warn"; primary: "primary"; muted: "muted"; }>; }, z.core.$strip>
 ```
 
 ### Thresholds
@@ -517,7 +517,7 @@ type Thresholds = z.infer<typeof ThresholdsSchema>;
 
 ### ThresholdsSchema
 ```ts
-const ThresholdsSchema: z.ZodObject<{ mode: z.ZodDefault<z.ZodEnum<{ none: "none"; absolute: "absolute"; }>>; base: z.ZodDefault<z.ZodEnum<{ down: "down"; primary: "primary"; info: "info"; ok: "ok"; warn: "warn"; muted: "muted"; }>>; steps: z.ZodDefault<z.ZodArray<z.ZodObject<{ value: z.ZodNumber; color: z.ZodEnum<{ down: "down"; primary: "primary"; info: "info"; ok: "ok"; warn: "warn"; muted: "muted"; }>; }, z.core.$strip>>>; }, z.core.$strip>
+const ThresholdsSchema: z.ZodObject<{ mode: z.ZodDefault<z.ZodEnum<{ none: "none"; absolute: "absolute"; }>>; base: z.ZodDefault<z.ZodEnum<{ info: "info"; down: "down"; ok: "ok"; warn: "warn"; primary: "primary"; muted: "muted"; }>>; steps: z.ZodDefault<z.ZodArray<z.ZodObject<{ value: z.ZodNumber; color: z.ZodEnum<{ info: "info"; down: "down"; ok: "ok"; warn: "warn"; primary: "primary"; muted: "muted"; }>; }, z.core.$strip>>>; }, z.core.$strip>
 ```
 
 ### TimeSeries
@@ -537,7 +537,7 @@ type TimeSeriesOptions = z.infer<typeof TimeSeriesOptionsSchema>;
 
 ### TimeSeriesOptionsSchema
 ```ts
-const TimeSeriesOptionsSchema: z.ZodObject<{ style: z.ZodDefault<z.ZodEnum<{ area: "area"; line: "line"; bars: "bars"; }>>; stacked: z.ZodDefault<z.ZodBoolean>; unit: z.ZodDefault<z.ZodString>; decimals: z.ZodOptional<z.ZodNumber>; min: z.ZodOptional<z.ZodNumber>; max: z.ZodOptional<z.ZodNumber>; legend: z.ZodDefault<z.ZodEnum<{ hidden: "hidden"; bottom: "bottom"; right: "right"; }>>; legendValues: z.ZodDefault<z.ZodBoolean>; lineWidth: z.ZodDefault<z.ZodNumber>; fillOpacity: z.ZodDefault<z.ZodNumber>; connectNulls: z.ZodDefault<z.ZodBoolean>; thresholds: z.ZodDefault<z.ZodObject<{ mode: z.ZodDefault<z.ZodEnum<{ none: "none"; absolute: "absolute"; }>>; base: z.ZodDefault<z.ZodEnum<{ down: "down"; primary: "primary"; info: "info"; ok: "ok"; warn: "warn"; muted: "muted"; }>>; steps: z.ZodDefault<z.ZodArray<z.ZodObject<{ value: z.ZodNumber; color: z.ZodEnum<{ down: "down"; primary: "primary"; info: "info"; ok: "ok"; warn: "warn"; muted: "muted"; }>; }, z.core.$strip>>>; }, z.core.$strip>>; thresholdDisplay: z.ZodDefault<z.ZodEnum<{ area: "area"; line: "line"; off: "off"; }>>; }, z.core.$strip>
+const TimeSeriesOptionsSchema: z.ZodObject<{ style: z.ZodDefault<z.ZodEnum<{ line: "line"; area: "area"; bars: "bars"; }>>; stacked: z.ZodDefault<z.ZodBoolean>; unit: z.ZodDefault<z.ZodString>; decimals: z.ZodOptional<z.ZodNumber>; min: z.ZodOptional<z.ZodNumber>; max: z.ZodOptional<z.ZodNumber>; legend: z.ZodDefault<z.ZodEnum<{ hidden: "hidden"; right: "right"; bottom: "bottom"; }>>; legendValues: z.ZodDefault<z.ZodBoolean>; lineWidth: z.ZodDefault<z.ZodNumber>; fillOpacity: z.ZodDefault<z.ZodNumber>; connectNulls: z.ZodDefault<z.ZodBoolean>; thresholds: z.ZodDefault<z.ZodObject<{ mode: z.ZodDefault<z.ZodEnum<{ none: "none"; absolute: "absolute"; }>>; base: z.ZodDefault<z.ZodEnum<{ info: "info"; down: "down"; ok: "ok"; warn: "warn"; primary: "primary"; muted: "muted"; }>>; steps: z.ZodDefault<z.ZodArray<z.ZodObject<{ value: z.ZodNumber; color: z.ZodEnum<{ info: "info"; down: "down"; ok: "ok"; warn: "warn"; primary: "primary"; muted: "muted"; }>; }, z.core.$strip>>>; }, z.core.$strip>>; thresholdDisplay: z.ZodDefault<z.ZodEnum<{ line: "line"; off: "off"; area: "area"; }>>; }, z.core.$strip>
 ```
 
 ### TimeSeriesPoint
@@ -557,7 +557,7 @@ type UpdateDashboardInput = z.infer<typeof UpdateDashboardInputSchema>;
 
 ### UpdateDashboardInputSchema
 ```ts
-const UpdateDashboardInputSchema: z.ZodObject<{ id: z.ZodString; title: z.ZodOptional<z.ZodString>; description: z.ZodOptional<z.ZodNullable<z.ZodString>>; tags: z.ZodOptional<z.ZodArray<z.ZodString>>; panels: z.ZodOptional<z.ZodArray<z.ZodObject<{ id: z.ZodString; type: z.ZodString; title: z.ZodDefault<z.ZodString>; description: z.ZodOptional<z.ZodString>; gridPos: z.ZodObject<{ x: z.ZodNumber; y ...[len=1227 sha1=3ea32a832959]
+const UpdateDashboardInputSchema: z.ZodObject<{ id: z.ZodString; title: z.ZodOptional<z.ZodString>; description: z.ZodOptional<z.ZodNullable<z.ZodString>>; tags: z.ZodOptional<z.ZodArray<z.ZodString>>; panels: z.ZodOptional<z.ZodArray<z.ZodObject<{ id: z.ZodString; type: z.ZodString; title: z.ZodDefault<z.ZodString>; description: z.ZodOptional<z.ZodString>; gridPos: z.ZodObject<{ x: z.ZodNumber; y ...[len=1227 sha1=b61e50be24ba]
 ```
 
 ### VisualizationOptionsEditorProps
@@ -622,7 +622,7 @@ type WallPanelSnapshot = z.infer<typeof WallPanelSnapshotSchema>;
 
 ### WallPanelSnapshotSchema
 ```ts
-const WallPanelSnapshotSchema: z.ZodObject<{ panelId: z.ZodString; widget: z.ZodOptional<z.ZodDiscriminatedUnion<[z.ZodObject<{ status: z.ZodLiteral<"ok">; visualization: z.ZodString; title: z.ZodOptional<z.ZodString>; frames: z.ZodArray<z.ZodDiscriminatedUnion<[z.ZodObject<{ kind: z.ZodLiteral<"timeseries">; series: z.ZodArray<z.ZodObject<{ id: z.ZodString; name: z.ZodString; unit: z.ZodOptional< ...[len=3460 sha1=bb7aef9602c3]
+const WallPanelSnapshotSchema: z.ZodObject<{ panelId: z.ZodString; widget: z.ZodOptional<z.ZodDiscriminatedUnion<[z.ZodObject<{ status: z.ZodLiteral<"ok">; visualization: z.ZodString; title: z.ZodOptional<z.ZodString>; frames: z.ZodArray<z.ZodDiscriminatedUnion<[z.ZodObject<{ kind: z.ZodLiteral<"timeseries">; series: z.ZodArray<z.ZodObject<{ id: z.ZodString; name: z.ZodString; unit: z.ZodOptional< ...[len=3460 sha1=7b3b1f4fbdb6]
 ```
 
 ### WallQueryState
@@ -632,7 +632,7 @@ type WallQueryState = z.infer<typeof WallQueryStateSchema>;
 
 ### WallQueryStateSchema
 ```ts
-const WallQueryStateSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{ status: z.ZodLiteral<"ok">; frames: z.ZodArray<z.ZodDiscriminatedUnion<[z.ZodObject<{ kind: z.ZodLiteral<"timeseries">; series: z.ZodArray<z.ZodObject<{ id: z.ZodString; name: z.ZodString; unit: z.ZodOptional<z.ZodString>; points: z.ZodArray<z.ZodObject<{ t: z.ZodNumber; v: z.ZodNullable<z.ZodNumber>; }, z.core.$strip>>; }, z.core. ...[len=1693 sha1=4f8a105b88eb]
+const WallQueryStateSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{ status: z.ZodLiteral<"ok">; frames: z.ZodArray<z.ZodDiscriminatedUnion<[z.ZodObject<{ kind: z.ZodLiteral<"timeseries">; series: z.ZodArray<z.ZodObject<{ id: z.ZodString; name: z.ZodString; unit: z.ZodOptional<z.ZodString>; points: z.ZodArray<z.ZodObject<{ t: z.ZodNumber; v: z.ZodNullable<z.ZodNumber>; }, z.core.$strip>>; }, z.core. ...[len=1693 sha1=adc8c72a4242]
 ```
 
 ### WallWidgetState
@@ -642,12 +642,12 @@ type WallWidgetState = z.infer<typeof WallWidgetStateSchema>;
 
 ### WallWidgetStateSchema
 ```ts
-const WallWidgetStateSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{ status: z.ZodLiteral<"ok">; visualization: z.ZodString; title: z.ZodOptional<z.ZodString>; frames: z.ZodArray<z.ZodDiscriminatedUnion<[z.ZodObject<{ kind: z.ZodLiteral<"timeseries">; series: z.ZodArray<z.ZodObject<{ id: z.ZodString; name: z.ZodString; unit: z.ZodOptional<z.ZodString>; points: z.ZodArray<z.ZodObject<{ t: z.ZodNumbe ...[len=1632 sha1=8fdc38d2febd]
+const WallWidgetStateSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{ status: z.ZodLiteral<"ok">; visualization: z.ZodString; title: z.ZodOptional<z.ZodString>; frames: z.ZodArray<z.ZodDiscriminatedUnion<[z.ZodObject<{ kind: z.ZodLiteral<"timeseries">; series: z.ZodArray<z.ZodObject<{ id: z.ZodString; name: z.ZodString; unit: z.ZodOptional<z.ZodString>; points: z.ZodArray<z.ZodObject<{ t: z.ZodNumbe ...[len=1632 sha1=442fd15b6bd5]
 ```
 
 ### WidgetPanelOptionsSchema
 ```ts
-const WidgetPanelOptionsSchema: z.ZodObject<{ widgetId: z.ZodDefault<z.ZodString>; height: z.ZodDefault<z.ZodEnum<{ fixed: "fixed"; auto: "auto"; }>>; }, z.core.$strip>
+const WidgetPanelOptionsSchema: z.ZodObject<{ widgetId: z.ZodDefault<z.ZodString>; height: z.ZodDefault<z.ZodEnum<{ auto: "auto"; fixed: "fixed"; }>>; }, z.core.$strip>
 ```
 
 ### applyLegend
@@ -702,7 +702,7 @@ const dashboardsCapabilities: Record<"view" | "build" | "viewPublished" | "setHo
 
 ### dashboardsContract
 ```ts
-const dashboardsContract: { listDashboards: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ dashboards: z.ZodArray<z.ZodObject<{ id: z.ZodString; systemId: z.ZodNullable<z.ZodString>; title: z.ZodString; description: z.ZodNullable<z.ZodString>; tags: z.ZodArray<z.ZodString>; visibility: z.ZodEnum<{ team: "team"; public: "public"; authenticated: "authenticated"; roles: "r ...[len=14246 sha1=d1b4922988ac]
+const dashboardsContract: { listDashboards: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ dashboards: z.ZodArray<z.ZodObject<{ id: z.ZodString; systemId: z.ZodNullable<z.ZodString>; title: z.ZodString; description: z.ZodNullable<z.ZodString>; tags: z.ZodArray<z.ZodString>; visibility: z.ZodEnum<{ public: "public"; authenticated: "authenticated"; roles: "roles"; team: " ...[len=14246 sha1=71a8e53f688d]
 ```
 
 ### dashboardsHomeRule

@@ -52,7 +52,7 @@ const ENTITY_LINK_PROVENANCE: readonly ["annotation", "imported", "suggestion"]
 
 ### EmbedApi
 ```ts
-const EmbedApi: ClientDefinition<{ listWidgetTypes: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodArray<z.ZodObject<{ id: z.ZodString; surface: z.ZodEnum<{ home: "home"; "entity-section": "entity-section"; "entity-card": "entity-card"; }>; title: z.ZodString; ownerPluginId: z.ZodString; }, z.core.$strip>>, ErrorMap, ResolvedProcedureMeta<{ userType: "user"; access: ResourceAcce ...[len=6939 sha1=5604240124b6]
+const EmbedApi: ClientDefinition<{ listWidgetTypes: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodArray<z.ZodObject<{ id: z.ZodString; surface: z.ZodEnum<{ home: "home"; "entity-section": "entity-section"; "entity-card": "entity-card"; }>; title: z.ZodString; ownerPluginId: z.ZodString; }, z.core.$strip>>, ErrorMap, ResolvedProcedureMeta<{ userType: "user"; access: ResourceAcce ...[len=6939 sha1=572cde9024c9]
 ```
 
 ### EmbedSurfaceToggle
@@ -417,7 +417,7 @@ type WidgetTone = z.infer<typeof widgetToneSchema>;
 
 ### dataBindingSchema
 ```ts
-const dataBindingSchema: z.ZodObject<{ path: z.ZodString; format: z.ZodOptional<z.ZodEnum<{ number: "number"; duration: "duration"; raw: "raw"; bytes: "bytes"; percent: "percent"; "relative-time": "relative-time"; "absolute-time": "absolute-time"; }>>; fallback: z.ZodOptional<z.ZodString>; }, z.core.$strip>
+const dataBindingSchema: z.ZodObject<{ path: z.ZodString; format: z.ZodOptional<z.ZodEnum<{ number: "number"; raw: "raw"; duration: "duration"; bytes: "bytes"; percent: "percent"; "relative-time": "relative-time"; "absolute-time": "absolute-time"; }>>; fallback: z.ZodOptional<z.ZodString>; }, z.core.$strip>
 ```
 
 ### decideInstanceWidgetAccess
@@ -442,7 +442,7 @@ const embedCapabilities: Record<"view" | "manage", CapabilityDefinition>
 
 ### embedContract
 ```ts
-const embedContract: { listWidgetTypes: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodArray<z.ZodObject<{ id: z.ZodString; surface: z.ZodEnum<{ home: "home"; "entity-section": "entity-section"; "entity-card": "entity-card"; }>; title: z.ZodString; ownerPluginId: z.ZodString; }, z.core.$strip>>, ErrorMap, ResolvedProcedureMeta<{ userType: "user"; access: ResourceAccessRule[]; in ...[len=6926 sha1=6fc9f569715e]
+const embedContract: { listWidgetTypes: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodArray<z.ZodObject<{ id: z.ZodString; surface: z.ZodEnum<{ home: "home"; "entity-section": "entity-section"; "entity-card": "entity-card"; }>; title: z.ZodString; ownerPluginId: z.ZodString; }, z.core.$strip>>, ErrorMap, ResolvedProcedureMeta<{ userType: "user"; access: ResourceAccessRule[]; in ...[len=6926 sha1=997144af2d57]
 ```
 
 ### embedResource
@@ -527,17 +527,17 @@ function renderWidgetLayoutJsonSchema(): string
 
 ### thresholdToneSchema
 ```ts
-const thresholdToneSchema: z.ZodArray<z.ZodObject<{ op: z.ZodEnum<{ lt: "lt"; lte: "lte"; gt: "gt"; gte: "gte"; eq: "eq"; neq: "neq"; }>; value: z.ZodNumber; tone: z.ZodEnum<{ danger: "danger"; warning: "warning"; info: "info"; neutral: "neutral"; success: "success"; }>; }, z.core.$strip>>
+const thresholdToneSchema: z.ZodArray<z.ZodObject<{ op: z.ZodEnum<{ lt: "lt"; lte: "lte"; gt: "gt"; gte: "gte"; eq: "eq"; neq: "neq"; }>; value: z.ZodNumber; tone: z.ZodEnum<{ success: "success"; info: "info"; warning: "warning"; neutral: "neutral"; danger: "danger"; }>; }, z.core.$strip>>
 ```
 
 ### widgetAccentSchema
 ```ts
-const widgetAccentSchema: z.ZodEnum<{ danger: "danger"; warning: "warning"; info: "info"; neutral: "neutral"; success: "success"; brand: "brand"; }>
+const widgetAccentSchema: z.ZodEnum<{ success: "success"; info: "info"; warning: "warning"; neutral: "neutral"; danger: "danger"; brand: "brand"; }>
 ```
 
 ### widgetAlignmentSchema
 ```ts
-const widgetAlignmentSchema: z.ZodEnum<{ start: "start"; end: "end"; center: "center"; }>
+const widgetAlignmentSchema: z.ZodEnum<{ end: "end"; center: "center"; start: "start"; }>
 ```
 
 ### widgetAppliesToSchema
@@ -557,27 +557,27 @@ const widgetDataSourceSchema: z.ZodObject<{ procedure: z.ZodString; inputMapping
 
 ### widgetDeclarationSchema
 ```ts
-const widgetDeclarationSchema: z.ZodObject<{ id: z.ZodString; surface: z.ZodEnum<{ home: "home"; "entity-section": "entity-section"; "entity-card": "entity-card"; }>; title: z.ZodString; description: z.ZodOptional<z.ZodString>; scope: z.ZodOptional<z.ZodEnum<{ instance: "instance"; viewer: "viewer"; }>>; appliesTo: z.ZodObject<{ entityKinds: z.ZodOptional<z.ZodArray<z.ZodString>>; entityRefPattern ...[len=1528 sha1=3bf9801c0e20]
+const widgetDeclarationSchema: z.ZodObject<{ id: z.ZodString; surface: z.ZodEnum<{ home: "home"; "entity-section": "entity-section"; "entity-card": "entity-card"; }>; title: z.ZodString; description: z.ZodOptional<z.ZodString>; scope: z.ZodOptional<z.ZodEnum<{ instance: "instance"; viewer: "viewer"; }>>; appliesTo: z.ZodObject<{ entityKinds: z.ZodOptional<z.ZodArray<z.ZodString>>; entityRefPattern ...[len=1528 sha1=d32db17f6859]
 ```
 
 ### widgetDensitySchema
 ```ts
-const widgetDensitySchema: z.ZodEnum<{ comfortable: "comfortable"; compact: "compact"; }>
+const widgetDensitySchema: z.ZodEnum<{ compact: "compact"; comfortable: "comfortable"; }>
 ```
 
 ### widgetDescriptorSchema
 ```ts
-const widgetDescriptorSchema: z.ZodObject<{ id: z.ZodString; title: z.ZodString; scope: z.ZodOptional<z.ZodEnum<{ instance: "instance"; viewer: "viewer"; }>>; description: z.ZodOptional<z.ZodString>; layout: z.ZodObject<{ version: z.ZodLiteral<1>; root: z.ZodType<WidgetLayoutNode, unknown, z.core.$ZodTypeInternals<WidgetLayoutNode, unknown>>; empty: z.ZodOptional<z.ZodObject<{ title: z.ZodOptional ...[len=1430 sha1=0e1413112ec0]
+const widgetDescriptorSchema: z.ZodObject<{ description: z.ZodOptional<z.ZodString>; title: z.ZodString; id: z.ZodString; scope: z.ZodOptional<z.ZodEnum<{ instance: "instance"; viewer: "viewer"; }>>; layout: z.ZodObject<{ version: z.ZodLiteral<1>; root: z.ZodType<WidgetLayoutNode, unknown, z.core.$ZodTypeInternals<WidgetLayoutNode, unknown>>; empty: z.ZodOptional<z.ZodObject<{ title: z.ZodOptional ...[len=1430 sha1=1c59d774d242]
 ```
 
 ### widgetElementSchemas
 ```ts
-const widgetElementSchemas: { readonly stat: z.ZodObject<{ size: z.ZodOptional<z.ZodEnum<{ sm: "sm"; lg: "lg"; xl: "xl"; md: "md"; }>>; emphasis: z.ZodOptional<z.ZodEnum<{ default: "default"; strong: "strong"; subtle: "subtle"; }>>; accent: z.ZodOptional<z.ZodEnum<{ danger: "danger"; warning: "warning"; info: "info"; neutral: "neutral"; success: "success"; brand: "brand"; }>>; alignment: z.ZodOpti ...[len=14551 sha1=f85b3f9ceb46]
+const widgetElementSchemas: { readonly stat: z.ZodObject<{ size: z.ZodOptional<z.ZodEnum<{ sm: "sm"; md: "md"; lg: "lg"; xl: "xl"; }>>; emphasis: z.ZodOptional<z.ZodEnum<{ default: "default"; subtle: "subtle"; strong: "strong"; }>>; accent: z.ZodOptional<z.ZodEnum<{ success: "success"; info: "info"; warning: "warning"; neutral: "neutral"; danger: "danger"; brand: "brand"; }>>; alignment: z.ZodOpti ...[len=14551 sha1=a809d9c17cdb]
 ```
 
 ### widgetEmphasisSchema
 ```ts
-const widgetEmphasisSchema: z.ZodEnum<{ default: "default"; strong: "strong"; subtle: "subtle"; }>
+const widgetEmphasisSchema: z.ZodEnum<{ default: "default"; subtle: "subtle"; strong: "strong"; }>
 ```
 
 ### widgetEnvironmentSchema
@@ -592,17 +592,17 @@ const widgetFilterSchema: z.ZodObject<{ groupId: z.ZodOptional<z.ZodString>; min
 
 ### widgetFormatSchema
 ```ts
-const widgetFormatSchema: z.ZodEnum<{ number: "number"; duration: "duration"; raw: "raw"; bytes: "bytes"; percent: "percent"; "relative-time": "relative-time"; "absolute-time": "absolute-time"; }>
+const widgetFormatSchema: z.ZodEnum<{ number: "number"; raw: "raw"; duration: "duration"; bytes: "bytes"; percent: "percent"; "relative-time": "relative-time"; "absolute-time": "absolute-time"; }>
 ```
 
 ### widgetLayoutPrimitiveSchemas
 ```ts
-const widgetLayoutPrimitiveSchemas: { readonly stack: z.ZodObject<{ density: z.ZodOptional<z.ZodEnum<{ comfortable: "comfortable"; compact: "compact"; }>>; accent: z.ZodOptional<z.ZodEnum<{ danger: "danger"; warning: "warning"; info: "info"; neutral: "neutral"; success: "success"; brand: "brand"; }>>; type: z.ZodLiteral<"stack">; children: z.ZodArray<z.ZodLazy<z.ZodType<WidgetLayoutNode, unknown,  ...[len=2592 sha1=a357a7a802a0]
+const widgetLayoutPrimitiveSchemas: { readonly stack: z.ZodObject<{ density: z.ZodOptional<z.ZodEnum<{ compact: "compact"; comfortable: "comfortable"; }>>; accent: z.ZodOptional<z.ZodEnum<{ success: "success"; info: "info"; warning: "warning"; neutral: "neutral"; danger: "danger"; brand: "brand"; }>>; type: z.ZodLiteral<"stack">; children: z.ZodArray<z.ZodLazy<z.ZodType<WidgetLayoutNode, unknown,  ...[len=2592 sha1=090efb189551]
 ```
 
 ### widgetLayoutSchema
 ```ts
-const widgetLayoutSchema: z.ZodObject<{ version: z.ZodLiteral<1>; root: z.ZodType<WidgetLayoutNode, unknown, z.core.$ZodTypeInternals<WidgetLayoutNode, unknown>>; empty: z.ZodOptional<z.ZodObject<{ title: z.ZodOptional<z.ZodString>; text: z.ZodOptional<z.ZodString>; tone: z.ZodOptional<z.ZodEnum<{ danger: "danger"; warning: "warning"; info: "info"; neutral: "neutral"; success: "success"; }>>; }, z.core.$strip>>; loading: z.ZodOptional<z.ZodObject<{ title: z.ZodOptional<z.ZodString>; text: z.ZodOptional<z.ZodString>; tone: z.ZodOptional<z.ZodEnum<{ danger: "danger"; warning: "warning"; info: "info"; neutral: "neutral"; success: "success"; }>>; }, z.core.$strip>>; error: z.ZodOptional<z.ZodObject<{ title: z.ZodOptional<z.ZodString>; text: z.ZodOptional<z.ZodString>; tone: z.ZodOptional<z.ZodEnum<{ danger: "danger"; warning: "warning"; info: "info"; neutral: "neutral"; success: "success"; }>>; }, z.core.$strip>>; }, z.core.$strip>
+const widgetLayoutSchema: z.ZodObject<{ version: z.ZodLiteral<1>; root: z.ZodType<WidgetLayoutNode, unknown, z.core.$ZodTypeInternals<WidgetLayoutNode, unknown>>; empty: z.ZodOptional<z.ZodObject<{ title: z.ZodOptional<z.ZodString>; text: z.ZodOptional<z.ZodString>; tone: z.ZodOptional<z.ZodEnum<{ success: "success"; info: "info"; warning: "warning"; neutral: "neutral"; danger: "danger"; }>>; }, z.core.$strip>>; loading: z.ZodOptional<z.ZodObject<{ title: z.ZodOptional<z.ZodString>; text: z.ZodOptional<z.ZodString>; tone: z.ZodOptional<z.ZodEnum<{ success: "success"; info: "info"; warning: "warning"; neutral: "neutral"; danger: "danger"; }>>; }, z.core.$strip>>; error: z.ZodOptional<z.ZodObject<{ title: z.ZodOptional<z.ZodString>; text: z.ZodOptional<z.ZodString>; tone: z.ZodOptional<z.ZodEnum<{ success: "success"; info: "info"; warning: "warning"; neutral: "neutral"; danger: "danger"; }>>; }, z.core.$strip>>; }, z.core.$strip>
 ```
 
 ### widgetLinkUrlSchema
@@ -622,12 +622,12 @@ const widgetScopeSchema: z.ZodEnum<{ instance: "instance"; viewer: "viewer"; }>
 
 ### widgetSizeSchema
 ```ts
-const widgetSizeSchema: z.ZodEnum<{ sm: "sm"; lg: "lg"; xl: "xl"; md: "md"; }>
+const widgetSizeSchema: z.ZodEnum<{ sm: "sm"; md: "md"; lg: "lg"; xl: "xl"; }>
 ```
 
 ### widgetStateTemplateSchema
 ```ts
-const widgetStateTemplateSchema: z.ZodObject<{ title: z.ZodOptional<z.ZodString>; text: z.ZodOptional<z.ZodString>; tone: z.ZodOptional<z.ZodEnum<{ danger: "danger"; warning: "warning"; info: "info"; neutral: "neutral"; success: "success"; }>>; }, z.core.$strip>
+const widgetStateTemplateSchema: z.ZodObject<{ title: z.ZodOptional<z.ZodString>; text: z.ZodOptional<z.ZodString>; tone: z.ZodOptional<z.ZodEnum<{ success: "success"; info: "info"; warning: "warning"; neutral: "neutral"; danger: "danger"; }>>; }, z.core.$strip>
 ```
 
 ### widgetSurfaceSchema
@@ -642,11 +642,11 @@ const widgetThresholdOpSchema: z.ZodEnum<{ lt: "lt"; lte: "lte"; gt: "gt"; gte: 
 
 ### widgetThresholdSchema
 ```ts
-const widgetThresholdSchema: z.ZodObject<{ op: z.ZodEnum<{ lt: "lt"; lte: "lte"; gt: "gt"; gte: "gte"; eq: "eq"; neq: "neq"; }>; value: z.ZodNumber; tone: z.ZodEnum<{ danger: "danger"; warning: "warning"; info: "info"; neutral: "neutral"; success: "success"; }>; }, z.core.$strip>
+const widgetThresholdSchema: z.ZodObject<{ op: z.ZodEnum<{ lt: "lt"; lte: "lte"; gt: "gt"; gte: "gte"; eq: "eq"; neq: "neq"; }>; value: z.ZodNumber; tone: z.ZodEnum<{ success: "success"; info: "info"; warning: "warning"; neutral: "neutral"; danger: "danger"; }>; }, z.core.$strip>
 ```
 
 ### widgetToneSchema
 ```ts
-const widgetToneSchema: z.ZodEnum<{ danger: "danger"; warning: "warning"; info: "info"; neutral: "neutral"; success: "success"; }>
+const widgetToneSchema: z.ZodEnum<{ success: "success"; info: "info"; warning: "warning"; neutral: "neutral"; danger: "danger"; }>
 ```
 

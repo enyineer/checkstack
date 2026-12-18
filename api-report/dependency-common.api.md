@@ -7,7 +7,7 @@
 
 ### AffectedUpstreamSchema
 ```ts
-const AffectedUpstreamSchema: z.ZodObject<{ systemId: z.ZodString; systemName: z.ZodString; ownStatus: z.ZodString; impactType: z.ZodEnum<{ degraded: "degraded"; critical: "critical"; informational: "informational"; }>; dependencyLabel: z.ZodNullable<z.ZodString>; }, z.core.$strip>
+const AffectedUpstreamSchema: z.ZodObject<{ systemId: z.ZodString; systemName: z.ZodString; ownStatus: z.ZodString; impactType: z.ZodEnum<{ critical: "critical"; degraded: "degraded"; informational: "informational"; }>; dependencyLabel: z.ZodNullable<z.ZodString>; }, z.core.$strip>
 ```
 
 ### CreateDependencyInput
@@ -17,17 +17,17 @@ type CreateDependencyInput = z.infer<typeof CreateDependencyInputSchema>;
 
 ### CreateDependencyInputSchema
 ```ts
-const CreateDependencyInputSchema: z.ZodObject<{ sourceSystemId: z.ZodString; targetSystemId: z.ZodString; impactType: z.ZodEnum<{ degraded: "degraded"; critical: "critical"; informational: "informational"; }>; transitive: z.ZodDefault<z.ZodOptional<z.ZodBoolean>>; label: z.ZodOptional<z.ZodString>; healthCheckRules: z.ZodDefault<z.ZodOptional<z.ZodArray<z.ZodObject<{ healthCheckId: z.ZodDefault<z.ZodOptional<z.ZodNullable<z.ZodString>>>; environmentId: z.ZodDefault<z.ZodOptional<z.ZodNullable<z.ZodString>>>; overrideImpactType: z.ZodEnum<{ degraded: "degraded"; critical: "critical"; informational: "informational"; }>; }, z.core.$strip>>>>; }, z.core.$strip>
+const CreateDependencyInputSchema: z.ZodObject<{ sourceSystemId: z.ZodString; targetSystemId: z.ZodString; impactType: z.ZodEnum<{ critical: "critical"; degraded: "degraded"; informational: "informational"; }>; transitive: z.ZodDefault<z.ZodOptional<z.ZodBoolean>>; label: z.ZodOptional<z.ZodString>; healthCheckRules: z.ZodDefault<z.ZodOptional<z.ZodArray<z.ZodObject<{ healthCheckId: z.ZodDefault<z.ZodOptional<z.ZodNullable<z.ZodString>>>; environmentId: z.ZodDefault<z.ZodOptional<z.ZodNullable<z.ZodString>>>; overrideImpactType: z.ZodEnum<{ critical: "critical"; degraded: "degraded"; informational: "informational"; }>; }, z.core.$strip>>>>; }, z.core.$strip>
 ```
 
 ### CreateHealthCheckRuleInputSchema
 ```ts
-const CreateHealthCheckRuleInputSchema: z.ZodObject<{ healthCheckId: z.ZodDefault<z.ZodOptional<z.ZodNullable<z.ZodString>>>; environmentId: z.ZodDefault<z.ZodOptional<z.ZodNullable<z.ZodString>>>; overrideImpactType: z.ZodEnum<{ degraded: "degraded"; critical: "critical"; informational: "informational"; }>; }, z.core.$strip>
+const CreateHealthCheckRuleInputSchema: z.ZodObject<{ healthCheckId: z.ZodDefault<z.ZodOptional<z.ZodNullable<z.ZodString>>>; environmentId: z.ZodDefault<z.ZodOptional<z.ZodNullable<z.ZodString>>>; overrideImpactType: z.ZodEnum<{ critical: "critical"; degraded: "degraded"; informational: "informational"; }>; }, z.core.$strip>
 ```
 
 ### DEPENDENCY_CHANGED
 ```ts
-const DEPENDENCY_CHANGED: Signal<{ dependencyId: string; sourceSystemId: string; targetSystemId: string; action: "deleted" | "created" | "updated"; }>
+const DEPENDENCY_CHANGED: Signal<{ dependencyId: string; sourceSystemId: string; targetSystemId: string; action: "deleted" | "updated" | "created"; }>
 ```
 
 ### DEPENDENCY_SIGNAL_SOURCE_ID
@@ -47,12 +47,12 @@ type Dependency = z.infer<typeof DependencySchema>;
 
 ### DependencyApi
 ```ts
-const DependencyApi: ClientDefinition<{ listSystemDependencies: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ systemId: z.ZodString; direction: z.ZodDefault<z.ZodOptional<z.ZodEnum<{ both: "both"; upstream: "upstream"; downstream: "downstream"; }>>>; }, z.core.$strip>, z.ZodObject<{ dependencies: z.ZodArray<z.ZodObject<{ id: z.ZodString; sourceSystemId: z.ZodString; targetSystemId: z.ZodSt ...[len=8917 sha1=4d1812951f6b]
+const DependencyApi: ClientDefinition<{ listSystemDependencies: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ systemId: z.ZodString; direction: z.ZodDefault<z.ZodOptional<z.ZodEnum<{ both: "both"; downstream: "downstream"; upstream: "upstream"; }>>>; }, z.core.$strip>, z.ZodObject<{ dependencies: z.ZodArray<z.ZodObject<{ id: z.ZodString; sourceSystemId: z.ZodString; targetSystemId: z.ZodSt ...[len=8917 sha1=cf7e85dae37b]
 ```
 
 ### DependencySchema
 ```ts
-const DependencySchema: z.ZodObject<{ id: z.ZodString; sourceSystemId: z.ZodString; targetSystemId: z.ZodString; impactType: z.ZodEnum<{ degraded: "degraded"; critical: "critical"; informational: "informational"; }>; transitive: z.ZodBoolean; label: z.ZodNullable<z.ZodString>; healthCheckRules: z.ZodOptional<z.ZodArray<z.ZodObject<{ id: z.ZodString; dependencyId: z.ZodString; healthCheckId: z.ZodNullable<z.ZodString>; environmentId: z.ZodNullable<z.ZodString>; overrideImpactType: z.ZodEnum<{ degraded: "degraded"; critical: "critical"; informational: "informational"; }>; }, z.core.$strip>>>; createdAt: z.ZodDate; updatedAt: z.ZodDate; }, z.core.$strip>
+const DependencySchema: z.ZodObject<{ id: z.ZodString; sourceSystemId: z.ZodString; targetSystemId: z.ZodString; impactType: z.ZodEnum<{ critical: "critical"; degraded: "degraded"; informational: "informational"; }>; transitive: z.ZodBoolean; label: z.ZodNullable<z.ZodString>; healthCheckRules: z.ZodOptional<z.ZodArray<z.ZodObject<{ id: z.ZodString; dependencyId: z.ZodString; healthCheckId: z.ZodNullable<z.ZodString>; environmentId: z.ZodNullable<z.ZodString>; overrideImpactType: z.ZodEnum<{ critical: "critical"; degraded: "degraded"; informational: "informational"; }>; }, z.core.$strip>>>; createdAt: z.ZodDate; updatedAt: z.ZodDate; }, z.core.$strip>
 ```
 
 ### DependencyWarning
@@ -62,7 +62,7 @@ type DependencyWarning = z.infer<typeof DependencyWarningSchema>;
 
 ### DependencyWarningSchema
 ```ts
-const DependencyWarningSchema: z.ZodObject<{ systemId: z.ZodString; derivedState: z.ZodEnum<{ degraded: "degraded"; down: "down"; info: "info"; }>; affectedUpstreams: z.ZodArray<z.ZodObject<{ systemId: z.ZodString; systemName: z.ZodString; ownStatus: z.ZodString; impactType: z.ZodEnum<{ degraded: "degraded"; critical: "critical"; informational: "informational"; }>; dependencyLabel: z.ZodNullable<z.ZodString>; }, z.core.$strip>>; }, z.core.$strip>
+const DependencyWarningSchema: z.ZodObject<{ systemId: z.ZodString; derivedState: z.ZodEnum<{ info: "info"; degraded: "degraded"; down: "down"; }>; affectedUpstreams: z.ZodArray<z.ZodObject<{ systemId: z.ZodString; systemName: z.ZodString; ownStatus: z.ZodString; impactType: z.ZodEnum<{ critical: "critical"; degraded: "degraded"; informational: "informational"; }>; dependencyLabel: z.ZodNullable<z.ZodString>; }, z.core.$strip>>; }, z.core.$strip>
 ```
 
 ### DerivedState
@@ -72,7 +72,7 @@ type DerivedState = z.infer<typeof DerivedStateSchema>;
 
 ### DerivedStateSchema
 ```ts
-const DerivedStateSchema: z.ZodEnum<{ degraded: "degraded"; down: "down"; info: "info"; }>
+const DerivedStateSchema: z.ZodEnum<{ info: "info"; degraded: "degraded"; down: "down"; }>
 ```
 
 ### HealthCheckRule
@@ -82,12 +82,12 @@ type HealthCheckRule = z.infer<typeof HealthCheckRuleSchema>;
 
 ### HealthCheckRuleSchema
 ```ts
-const HealthCheckRuleSchema: z.ZodObject<{ id: z.ZodString; dependencyId: z.ZodString; healthCheckId: z.ZodNullable<z.ZodString>; environmentId: z.ZodNullable<z.ZodString>; overrideImpactType: z.ZodEnum<{ degraded: "degraded"; critical: "critical"; informational: "informational"; }>; }, z.core.$strip>
+const HealthCheckRuleSchema: z.ZodObject<{ id: z.ZodString; dependencyId: z.ZodString; healthCheckId: z.ZodNullable<z.ZodString>; environmentId: z.ZodNullable<z.ZodString>; overrideImpactType: z.ZodEnum<{ critical: "critical"; degraded: "degraded"; informational: "informational"; }>; }, z.core.$strip>
 ```
 
 ### IMPACT_TYPE_LABELS
 ```ts
-const IMPACT_TYPE_LABELS: Record<"degraded" | "critical" | "informational", { label: string; description: string; }>
+const IMPACT_TYPE_LABELS: Record<"critical" | "degraded" | "informational", { label: string; description: string; }>
 ```
 
 ### ImpactType
@@ -97,7 +97,7 @@ type ImpactType = z.infer<typeof ImpactTypeSchema>;
 
 ### ImpactTypeSchema
 ```ts
-const ImpactTypeSchema: z.ZodEnum<{ degraded: "degraded"; critical: "critical"; informational: "informational"; }>
+const ImpactTypeSchema: z.ZodEnum<{ critical: "critical"; degraded: "degraded"; informational: "informational"; }>
 ```
 
 ### NodePosition
@@ -117,7 +117,7 @@ type UpdateDependencyInput = z.infer<typeof UpdateDependencyInputSchema>;
 
 ### UpdateDependencyInputSchema
 ```ts
-const UpdateDependencyInputSchema: z.ZodObject<{ id: z.ZodString; systemId: z.ZodString; impactType: z.ZodOptional<z.ZodEnum<{ degraded: "degraded"; critical: "critical"; informational: "informational"; }>>; transitive: z.ZodOptional<z.ZodBoolean>; label: z.ZodOptional<z.ZodNullable<z.ZodString>>; healthCheckRules: z.ZodOptional<z.ZodArray<z.ZodObject<{ healthCheckId: z.ZodDefault<z.ZodOptional<z.ZodNullable<z.ZodString>>>; environmentId: z.ZodDefault<z.ZodOptional<z.ZodNullable<z.ZodString>>>; overrideImpactType: z.ZodEnum<{ degraded: "degraded"; critical: "critical"; informational: "informational"; }>; }, z.core.$strip>>>; }, z.core.$strip>
+const UpdateDependencyInputSchema: z.ZodObject<{ id: z.ZodString; systemId: z.ZodString; impactType: z.ZodOptional<z.ZodEnum<{ critical: "critical"; degraded: "degraded"; informational: "informational"; }>>; transitive: z.ZodOptional<z.ZodBoolean>; label: z.ZodOptional<z.ZodNullable<z.ZodString>>; healthCheckRules: z.ZodOptional<z.ZodArray<z.ZodObject<{ healthCheckId: z.ZodDefault<z.ZodOptional<z.ZodNullable<z.ZodString>>>; environmentId: z.ZodDefault<z.ZodOptional<z.ZodNullable<z.ZodString>>>; overrideImpactType: z.ZodEnum<{ critical: "critical"; degraded: "degraded"; informational: "informational"; }>; }, z.core.$strip>>>; }, z.core.$strip>
 ```
 
 ### dependencyAccess
@@ -137,12 +137,12 @@ const dependencyCapabilities: Record<"viewDependencies" | "editDependencies", Ca
 
 ### dependencyContract
 ```ts
-const dependencyContract: { listSystemDependencies: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ systemId: z.ZodString; direction: z.ZodDefault<z.ZodOptional<z.ZodEnum<{ both: "both"; upstream: "upstream"; downstream: "downstream"; }>>>; }, z.core.$strip>, z.ZodObject<{ dependencies: z.ZodArray<z.ZodObject<{ id: z.ZodString; sourceSystemId: z.ZodString; targetSystemId: z.ZodString; impact ...[len=8904 sha1=369a2739befe]
+const dependencyContract: { listSystemDependencies: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ systemId: z.ZodString; direction: z.ZodDefault<z.ZodOptional<z.ZodEnum<{ both: "both"; downstream: "downstream"; upstream: "upstream"; }>>>; }, z.core.$strip>, z.ZodObject<{ dependencies: z.ZodArray<z.ZodObject<{ id: z.ZodString; sourceSystemId: z.ZodString; targetSystemId: z.ZodString; impact ...[len=8904 sha1=5acbbaadda78]
 ```
 
 ### dependencyHooks
 ```ts
-const dependencyHooks: { readonly impactPropagated: Hook<{ sourceSystemId: string; affectedSystems: { systemId: string; previousState: "degraded" | "down" | "info" | null; newState: "degraded" | "down" | "info" | null; }[]; timestamp: string; }>; }
+const dependencyHooks: { readonly impactPropagated: Hook<{ sourceSystemId: string; affectedSystems: { systemId: string; previousState: "info" | "degraded" | "down" | null; newState: "info" | "degraded" | "down" | null; }[]; timestamp: string; }>; }
 ```
 
 ### dependencyResource

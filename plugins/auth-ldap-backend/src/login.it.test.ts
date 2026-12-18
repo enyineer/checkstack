@@ -89,7 +89,7 @@ describeItService("ldap", "LDAP sign-in against OpenLDAP (real plugin handler)",
             throw new Error("not used");
           }) as never,
           registerRouter: () => {},
-          registerHttpHandler: (h: Handler, path?: string) => {
+          registerHttpHandler: ({ handler: h, path }: { handler: Handler; path?: string }) => {
             if (path === "/ldap/login") handler = h;
           },
           registerWellKnownHandler: () => {},

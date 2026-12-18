@@ -7,7 +7,7 @@
 
 ### CacheApi
 ```ts
-const CacheApi: ClientDefinition<{ getPlugins: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodArray<z.ZodObject<{ icon: z.ZodOptional<z.ZodType<PluginIcon, unknown, z.core.$ZodTypeInternals<PluginIcon, unknown>>>; id: z.ZodString; label: z.ZodString; order: z.ZodOptional<z.ZodNumber>; description: z.ZodOptional<z.ZodString>; deprecated: z.ZodOptional<z.ZodObject<{ reason: z.ZodS ...[len=3711 sha1=10d262f7b8ea]
+const CacheApi: ClientDefinition<{ getPlugins: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodArray<z.ZodObject<{ order: z.ZodOptional<z.ZodNumber>; label: z.ZodString; keywords: z.ZodOptional<z.ZodArray<z.ZodString>>; icon: z.ZodOptional<z.ZodType<PluginIcon, unknown, z.core.$ZodTypeInternals<PluginIcon, unknown>>>; description: z.ZodOptional<z.ZodString>; category: z.ZodOption ...[len=3711 sha1=1002dff785b4]
 ```
 
 ### CacheBackendStatusSchema
@@ -47,7 +47,7 @@ type CachePluginDto = z.infer<typeof CachePluginDtoSchema>;
 
 ### CachePluginDtoSchema
 ```ts
-const CachePluginDtoSchema: z.ZodObject<{ icon: z.ZodOptional<z.ZodType<PluginIcon, unknown, z.core.$ZodTypeInternals<PluginIcon, unknown>>>; id: z.ZodString; label: z.ZodString; order: z.ZodOptional<z.ZodNumber>; description: z.ZodOptional<z.ZodString>; deprecated: z.ZodOptional<z.ZodObject<{ reason: z.ZodString; since: z.ZodOptional<z.ZodString>; replacedBy: z.ZodOptional<z.ZodString>; }, z.core.$strip>>; since: z.ZodOptional<z.ZodString>; keywords: z.ZodOptional<z.ZodArray<z.ZodString>>; category: z.ZodOptional<z.ZodString>; stability: z.ZodOptional<z.ZodEnum<{ stable: "stable"; beta: "beta"; experimental: "experimental"; }>>; docsUrl: z.ZodOptional<z.ZodString>; capabilities: z.ZodObject<{ distributed: z.ZodBoolean; persistent: z.ZodBoolean; stats: z.ZodBoolean; listEntries: z.ZodBoolean; }, z.core.$strip>; isDefault: z.ZodBoolean; configVersion: z.ZodNumber; configSchema: z.ZodRecord<z.ZodString, z.ZodUnknown>; }, z.core.$strip>
+const CachePluginDtoSchema: z.ZodObject<{ order: z.ZodOptional<z.ZodNumber>; label: z.ZodString; keywords: z.ZodOptional<z.ZodArray<z.ZodString>>; icon: z.ZodOptional<z.ZodType<PluginIcon, unknown, z.core.$ZodTypeInternals<PluginIcon, unknown>>>; description: z.ZodOptional<z.ZodString>; category: z.ZodOptional<z.ZodString>; id: z.ZodString; deprecated: z.ZodOptional<z.ZodObject<{ reason: z.ZodString; since: z.ZodOptional<z.ZodString>; replacedBy: z.ZodOptional<z.ZodString>; }, z.core.$strip>>; since: z.ZodOptional<z.ZodString>; docsUrl: z.ZodOptional<z.ZodString>; stability: z.ZodOptional<z.ZodEnum<{ stable: "stable"; beta: "beta"; experimental: "experimental"; }>>; capabilities: z.ZodObject<{ distributed: z.ZodBoolean; persistent: z.ZodBoolean; stats: z.ZodBoolean; listEntries: z.ZodBoolean; }, z.core.$strip>; isDefault: z.ZodBoolean; configVersion: z.ZodNumber; configSchema: z.ZodRecord<z.ZodString, z.ZodUnknown>; }, z.core.$strip>
 ```
 
 ### CacheRuntimeStats
@@ -97,7 +97,7 @@ const cacheCapabilities: Record<"view" | "manage", CapabilityDefinition>
 
 ### cacheContract
 ```ts
-const cacheContract: { getPlugins: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodArray<z.ZodObject<{ icon: z.ZodOptional<z.ZodType<PluginIcon, unknown, z.core.$ZodTypeInternals<PluginIcon, unknown>>>; id: z.ZodString; label: z.ZodString; order: z.ZodOptional<z.ZodNumber>; description: z.ZodOptional<z.ZodString>; deprecated: z.ZodOptional<z.ZodObject<{ reason: z.ZodString; since ...[len=3698 sha1=db5d75355df1]
+const cacheContract: { getPlugins: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodArray<z.ZodObject<{ order: z.ZodOptional<z.ZodNumber>; label: z.ZodString; keywords: z.ZodOptional<z.ZodArray<z.ZodString>>; icon: z.ZodOptional<z.ZodType<PluginIcon, unknown, z.core.$ZodTypeInternals<PluginIcon, unknown>>>; description: z.ZodOptional<z.ZodString>; category: z.ZodOptional<z.ZodStri ...[len=3698 sha1=2a69bb6d263d]
 ```
 
 ### cacheSettingsSection

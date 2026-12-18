@@ -112,7 +112,7 @@ type SecretUsage = z.infer<typeof secretUsageSchema>;
 
 ### SecretsApi
 ```ts
-const SecretsApi: ClientDefinition<{ listSecrets: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodArray<z.ZodObject<{ id: z.ZodString; name: z.ZodString; description: z.ZodNullable<z.ZodString>; hasValue: z.ZodBoolean; backend: z.ZodString; createdBy: z.ZodNullable<z.ZodString>; createdAt: z.ZodDate; updatedAt: z.ZodDate; rotateEveryDays: z.ZodNullable<z.ZodNumber>; rotatedAt: z. ...[len=6814 sha1=5056dee2edff]
+const SecretsApi: ClientDefinition<{ listSecrets: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodArray<z.ZodObject<{ id: z.ZodString; name: z.ZodString; description: z.ZodNullable<z.ZodString>; hasValue: z.ZodBoolean; backend: z.ZodString; createdBy: z.ZodNullable<z.ZodString>; createdAt: z.ZodDate; updatedAt: z.ZodDate; rotateEveryDays: z.ZodNullable<z.ZodNumber>; rotatedAt: z. ...[len=6814 sha1=f5e2ea158c70]
 ```
 
 ### SecretsBackendConfigValues
@@ -252,7 +252,7 @@ const secretEnvValueSchema: z.ZodUnion<readonly [z.ZodString, z.ZodString]>
 
 ### secretListItemSchema
 ```ts
-const secretListItemSchema: z.ZodObject<{ id: z.ZodString; name: z.ZodString; description: z.ZodNullable<z.ZodString>; hasValue: z.ZodBoolean; backend: z.ZodString; createdBy: z.ZodNullable<z.ZodString>; createdAt: z.ZodDate; updatedAt: z.ZodDate; rotateEveryDays: z.ZodNullable<z.ZodNumber>; rotatedAt: z.ZodNullable<z.ZodDate>; rotationStatus: z.ZodEnum<{ none: "none"; unknown: "unknown"; ok: "ok"; due: "due"; overdue: "overdue"; }>; nextRotationAt: z.ZodNullable<z.ZodDate>; }, z.core.$strip>
+const secretListItemSchema: z.ZodObject<{ id: z.ZodString; name: z.ZodString; description: z.ZodNullable<z.ZodString>; hasValue: z.ZodBoolean; backend: z.ZodString; createdBy: z.ZodNullable<z.ZodString>; createdAt: z.ZodDate; updatedAt: z.ZodDate; rotateEveryDays: z.ZodNullable<z.ZodNumber>; rotatedAt: z.ZodNullable<z.ZodDate>; rotationStatus: z.ZodEnum<{ unknown: "unknown"; none: "none"; ok: "ok"; due: "due"; overdue: "overdue"; }>; nextRotationAt: z.ZodNullable<z.ZodDate>; }, z.core.$strip>
 ```
 
 ### secretMetadataSchema
@@ -272,7 +272,7 @@ const secretReferenceSchema: z.ZodObject<{ secretName: z.ZodString; sourceId: z.
 
 ### secretRotationStatusSchema
 ```ts
-const secretRotationStatusSchema: z.ZodEnum<{ none: "none"; unknown: "unknown"; ok: "ok"; due: "due"; overdue: "overdue"; }>
+const secretRotationStatusSchema: z.ZodEnum<{ unknown: "unknown"; none: "none"; ok: "ok"; due: "due"; overdue: "overdue"; }>
 ```
 
 ### secretTemplateSchema
@@ -327,7 +327,7 @@ const secretsChangedPayloadSchema: z.ZodObject<{ name: z.ZodString; change: z.Zo
 
 ### secretsContract
 ```ts
-const secretsContract: { listSecrets: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodArray<z.ZodObject<{ id: z.ZodString; name: z.ZodString; description: z.ZodNullable<z.ZodString>; hasValue: z.ZodBoolean; backend: z.ZodString; createdBy: z.ZodNullable<z.ZodString>; createdAt: z.ZodDate; updatedAt: z.ZodDate; rotateEveryDays: z.ZodNullable<z.ZodNumber>; rotatedAt: z.ZodNullable< ...[len=6801 sha1=0bcfbb0c1f52]
+const secretsContract: { listSecrets: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodArray<z.ZodObject<{ id: z.ZodString; name: z.ZodString; description: z.ZodNullable<z.ZodString>; hasValue: z.ZodBoolean; backend: z.ZodString; createdBy: z.ZodNullable<z.ZodString>; createdAt: z.ZodDate; updatedAt: z.ZodDate; rotateEveryDays: z.ZodNullable<z.ZodNumber>; rotatedAt: z.ZodNullable< ...[len=6801 sha1=5dce72f726d3]
 ```
 
 ### secretsReferenceRule

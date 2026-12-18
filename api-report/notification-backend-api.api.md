@@ -37,7 +37,7 @@ interface ErasedNotificationStrategy extends NotificationStrategyBase<unknown, u
 
 ### IMPORTANCE_EMOJI
 ```ts
-const IMPORTANCE_EMOJI: Record<"warning" | "info" | "critical", string>
+const IMPORTANCE_EMOJI: Record<"info" | "warning" | "critical", string>
 ```
 
 ### NOTIFICATION_ACCESS_IDS_PER_CALL
@@ -392,7 +392,7 @@ interface RuleGatedAuthClient { filterUsersByAccessRule(input: { userIds: string
 
 ### SUBJECT_STATUS_EMOJI
 ```ts
-const SUBJECT_STATUS_EMOJI: Record<"degraded" | "unknown" | "unhealthy" | "healthy", string>
+const SUBJECT_STATUS_EMOJI: Record<"unknown" | "degraded" | "healthy" | "unhealthy", string>
 ```
 
 ### StrategyOAuthClient

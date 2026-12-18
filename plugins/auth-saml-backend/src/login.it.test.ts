@@ -189,7 +189,7 @@ describeItService("keycloak", "SAML sign-in against Keycloak (real plugin handle
             throw new Error("not used");
           }) as never,
           registerRouter: () => {},
-          registerHttpHandler: (handler: Handler, path?: string) => {
+          registerHttpHandler: ({ handler, path }: { handler: Handler; path?: string }) => {
             if (path) handlers.set(path, handler);
           },
           registerWellKnownHandler: () => {},

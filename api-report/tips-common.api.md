@@ -87,7 +87,7 @@ const TipIdSchema: z.ZodString
 
 ### TipsApi
 ```ts
-const TipsApi: ClientDefinition<{ getMyTour: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ baselineTaken: z.ZodBoolean; fingerprint: z.ZodNullable<z.ZodString>; progress: z.ZodArray<z.ZodObject<{ chapterId: z.ZodString; state: z.ZodEnum<{ done: "done"; offered: "offered"; seen: "seen"; }>; seenVersion: z.ZodNumber; usableLevel: z.ZodNullable<z.ZodEnum<{ view: "view"; e ...[len=3382 sha1=466fce049b3d]
+const TipsApi: ClientDefinition<{ getMyTour: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ baselineTaken: z.ZodBoolean; fingerprint: z.ZodNullable<z.ZodString>; progress: z.ZodArray<z.ZodObject<{ chapterId: z.ZodString; state: z.ZodEnum<{ done: "done"; offered: "offered"; seen: "seen"; }>; seenVersion: z.ZodNumber; usableLevel: z.ZodNullable<z.ZodEnum<{ view: "view"; o ...[len=3382 sha1=8f25cd1495e0]
 ```
 
 ### TourChapterDef
@@ -112,7 +112,7 @@ const TourChapterStateSchema: z.ZodEnum<{ done: "done"; offered: "offered"; seen
 
 ### TourChapterSummarySchema
 ```ts
-const TourChapterSummarySchema: z.ZodObject<{ id: z.ZodString; pluginId: z.ZodString; title: z.ZodString; promise: z.ZodString; version: z.ZodNumber; level: z.ZodEnum<{ view: "view"; edit: "edit"; admin: "admin"; operate: "operate"; }>; state: z.ZodEnum<{ done: "done"; new: "new"; offered: "offered"; seen: "seen"; }>; steps: z.ZodArray<z.ZodObject<{ title: z.ZodString; text: z.ZodString; }, z.core.$strip>>; openLink: z.ZodString; }, z.core.$strip>
+const TourChapterSummarySchema: z.ZodObject<{ id: z.ZodString; pluginId: z.ZodString; title: z.ZodString; promise: z.ZodString; version: z.ZodNumber; level: z.ZodEnum<{ view: "view"; operate: "operate"; edit: "edit"; admin: "admin"; }>; state: z.ZodEnum<{ new: "new"; done: "done"; offered: "offered"; seen: "seen"; }>; steps: z.ZodArray<z.ZodObject<{ title: z.ZodString; text: z.ZodString; }, z.core.$strip>>; openLink: z.ZodString; }, z.core.$strip>
 ```
 
 ### TourChaptersMetadata
@@ -147,7 +147,7 @@ interface TourLevelDef { level: CapabilityLevel; gate: TourGate; promise: Text; 
 
 ### TourLevelSchema
 ```ts
-const TourLevelSchema: z.ZodEnum<{ view: "view"; edit: "edit"; admin: "admin"; operate: "operate"; }>
+const TourLevelSchema: z.ZodEnum<{ view: "view"; operate: "operate"; edit: "edit"; admin: "admin"; }>
 ```
 
 ### TourLevelVerdicts
@@ -167,7 +167,7 @@ interface TourProgressRecord { chapterId: string; state: "offered" | "seen" | "d
 
 ### TourProgressSchema
 ```ts
-const TourProgressSchema: z.ZodObject<{ chapterId: z.ZodString; state: z.ZodEnum<{ done: "done"; offered: "offered"; seen: "seen"; }>; seenVersion: z.ZodNumber; usableLevel: z.ZodNullable<z.ZodEnum<{ view: "view"; edit: "edit"; admin: "admin"; operate: "operate"; }>>; snoozedUntil: z.ZodNullable<z.ZodDate>; }, z.core.$strip>
+const TourProgressSchema: z.ZodObject<{ chapterId: z.ZodString; state: z.ZodEnum<{ done: "done"; offered: "offered"; seen: "seen"; }>; seenVersion: z.ZodNumber; usableLevel: z.ZodNullable<z.ZodEnum<{ view: "view"; operate: "operate"; edit: "edit"; admin: "admin"; }>>; snoozedUntil: z.ZodNullable<z.ZodDate>; }, z.core.$strip>
 ```
 
 ### TourStepAtLevel
@@ -337,7 +337,7 @@ const tipsAppearanceSection: ContributedSettingsSection
 
 ### tipsContract
 ```ts
-const tipsContract: { getMyTour: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ baselineTaken: z.ZodBoolean; fingerprint: z.ZodNullable<z.ZodString>; progress: z.ZodArray<z.ZodObject<{ chapterId: z.ZodString; state: z.ZodEnum<{ done: "done"; offered: "offered"; seen: "seen"; }>; seenVersion: z.ZodNumber; usableLevel: z.ZodNullable<z.ZodEnum<{ view: "view"; edit: "edit"; ...[len=3369 sha1=0e42dc031083]
+const tipsContract: { getMyTour: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ baselineTaken: z.ZodBoolean; fingerprint: z.ZodNullable<z.ZodString>; progress: z.ZodArray<z.ZodObject<{ chapterId: z.ZodString; state: z.ZodEnum<{ done: "done"; offered: "offered"; seen: "seen"; }>; seenVersion: z.ZodNumber; usableLevel: z.ZodNullable<z.ZodEnum<{ view: "view"; operate: "ope ...[len=3369 sha1=0d06caf4f140]
 ```
 
 ### tipsTourContribution
@@ -347,7 +347,7 @@ const tipsTourContribution: TourContribution
 
 ### tourContract
 ```ts
-const tourContract: { getMyTour: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ baselineTaken: z.ZodBoolean; fingerprint: z.ZodNullable<z.ZodString>; progress: z.ZodArray<z.ZodObject<{ chapterId: z.ZodString; state: z.ZodEnum<{ done: "done"; offered: "offered"; seen: "seen"; }>; seenVersion: z.ZodNumber; usableLevel: z.ZodNullable<z.ZodEnum<{ view: "view"; edit: "edit"; ...[len=2544 sha1=100a758e29c5]
+const tourContract: { getMyTour: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ baselineTaken: z.ZodBoolean; fingerprint: z.ZodNullable<z.ZodString>; progress: z.ZodArray<z.ZodObject<{ chapterId: z.ZodString; state: z.ZodEnum<{ done: "done"; offered: "offered"; seen: "seen"; }>; seenVersion: z.ZodNumber; usableLevel: z.ZodNullable<z.ZodEnum<{ view: "view"; operate: "ope ...[len=2544 sha1=52d5c9db3a54]
 ```
 
 ### tourMuteTipLocalId

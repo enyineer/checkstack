@@ -7,12 +7,12 @@
 
 ### AUDIT_NOTIFY_THRESHOLD
 ```ts
-const AUDIT_NOTIFY_THRESHOLD: "critical" | "low" | "moderate" | "high"
+const AUDIT_NOTIFY_THRESHOLD: "critical" | "high" | "low" | "moderate"
 ```
 
 ### AUDIT_SEVERITY_RANK
 ```ts
-const AUDIT_SEVERITY_RANK: Record<"critical" | "low" | "moderate" | "high", number>
+const AUDIT_SEVERITY_RANK: Record<"critical" | "high" | "low" | "moderate", number>
 ```
 
 ### AuditAdvisory
@@ -22,12 +22,12 @@ type AuditAdvisory = z.infer<typeof AuditAdvisorySchema>;
 
 ### AuditAdvisorySchema
 ```ts
-const AuditAdvisorySchema: z.ZodObject<{ packageName: z.ZodString; advisoryId: z.ZodString; title: z.ZodString; severity: z.ZodEnum<{ critical: "critical"; low: "low"; moderate: "moderate"; high: "high"; }>; vulnerableVersions: z.ZodString; url: z.ZodNullable<z.ZodString>; cvssScore: z.ZodNullable<z.ZodNumber>; }, z.core.$strip>
+const AuditAdvisorySchema: z.ZodObject<{ packageName: z.ZodString; advisoryId: z.ZodString; title: z.ZodString; severity: z.ZodEnum<{ critical: "critical"; high: "high"; low: "low"; moderate: "moderate"; }>; vulnerableVersions: z.ZodString; url: z.ZodNullable<z.ZodString>; cvssScore: z.ZodNullable<z.ZodNumber>; }, z.core.$strip>
 ```
 
 ### AuditReportSchema
 ```ts
-const AuditReportSchema: z.ZodObject<{ state: z.ZodObject<{ lastRunAt: z.ZodNullable<z.ZodCoercedDate<unknown>>; lockfileHash: z.ZodNullable<z.ZodString>; total: z.ZodNumber; counts: z.ZodObject<{ low: z.ZodNumber; moderate: z.ZodNumber; high: z.ZodNumber; critical: z.ZodNumber; }, z.core.$strip>; errorMessage: z.ZodNullable<z.ZodString>; }, z.core.$strip>; advisories: z.ZodArray<z.ZodObject<{ packageName: z.ZodString; advisoryId: z.ZodString; title: z.ZodString; severity: z.ZodEnum<{ critical: "critical"; low: "low"; moderate: "moderate"; high: "high"; }>; vulnerableVersions: z.ZodString; url: z.ZodNullable<z.ZodString>; cvssScore: z.ZodNullable<z.ZodNumber>; }, z.core.$strip>>; }, z.core.$strip>
+const AuditReportSchema: z.ZodObject<{ state: z.ZodObject<{ lastRunAt: z.ZodNullable<z.ZodCoercedDate<unknown>>; lockfileHash: z.ZodNullable<z.ZodString>; total: z.ZodNumber; counts: z.ZodObject<{ low: z.ZodNumber; moderate: z.ZodNumber; high: z.ZodNumber; critical: z.ZodNumber; }, z.core.$strip>; errorMessage: z.ZodNullable<z.ZodString>; }, z.core.$strip>; advisories: z.ZodArray<z.ZodObject<{ packageName: z.ZodString; advisoryId: z.ZodString; title: z.ZodString; severity: z.ZodEnum<{ critical: "critical"; high: "high"; low: "low"; moderate: "moderate"; }>; vulnerableVersions: z.ZodString; url: z.ZodNullable<z.ZodString>; cvssScore: z.ZodNullable<z.ZodNumber>; }, z.core.$strip>>; }, z.core.$strip>
 ```
 
 ### AuditRunSummary
@@ -47,7 +47,7 @@ type AuditSeverity = z.infer<typeof AuditSeveritySchema>;
 
 ### AuditSeveritySchema
 ```ts
-const AuditSeveritySchema: z.ZodEnum<{ critical: "critical"; low: "low"; moderate: "moderate"; high: "high"; }>
+const AuditSeveritySchema: z.ZodEnum<{ critical: "critical"; high: "high"; low: "low"; moderate: "moderate"; }>
 ```
 
 ### AuditState
@@ -107,7 +107,7 @@ type InstallState = z.infer<typeof InstallStateSchema>;
 
 ### InstallStateSchema
 ```ts
-const InstallStateSchema: z.ZodObject<{ status: z.ZodEnum<{ error: "error"; installing: "installing"; ready: "ready"; idle: "idle"; }>; lockfileHash: z.ZodNullable<z.ZodString>; manifest: z.ZodArray<z.ZodObject<{ name: z.ZodString; version: z.ZodString; integrity: z.ZodString; blobSha256: z.ZodOptional<z.ZodString>; }, z.core.$strip>>; totalSizeBytes: z.ZodNumber; lastInstalledAt: z.ZodNullable<z.ZodCoercedDate<unknown>>; errorMessage: z.ZodNullable<z.ZodString>; }, z.core.$strip>
+const InstallStateSchema: z.ZodObject<{ status: z.ZodEnum<{ error: "error"; ready: "ready"; idle: "idle"; installing: "installing"; }>; lockfileHash: z.ZodNullable<z.ZodString>; manifest: z.ZodArray<z.ZodObject<{ name: z.ZodString; version: z.ZodString; integrity: z.ZodString; blobSha256: z.ZodOptional<z.ZodString>; }, z.core.$strip>>; totalSizeBytes: z.ZodNumber; lastInstalledAt: z.ZodNullable<z.ZodCoercedDate<unknown>>; errorMessage: z.ZodNullable<z.ZodString>; }, z.core.$strip>
 ```
 
 ### InstallStatus
@@ -117,7 +117,7 @@ type InstallStatus = z.infer<typeof InstallStatusSchema>;
 
 ### InstallStatusSchema
 ```ts
-const InstallStatusSchema: z.ZodEnum<{ error: "error"; installing: "installing"; ready: "ready"; idle: "idle"; }>
+const InstallStatusSchema: z.ZodEnum<{ error: "error"; ready: "ready"; idle: "idle"; installing: "installing"; }>
 ```
 
 ### ManifestEntry
@@ -202,7 +202,7 @@ const SDK_TYPES_PATH_PREFIX: "/sdk-types"
 
 ### SandboxPolicyChangedPayloadSchema
 ```ts
-const SandboxPolicyChangedPayloadSchema: z.ZodObject<{ policy: z.ZodObject<{ enabled: z.ZodDefault<z.ZodBoolean>; onUnavailable: z.ZodDefault<z.ZodEnum<{ fail: "fail"; degrade: "degrade"; }>>; resources: z.ZodPrefault<z.ZodObject<{ cpuSeconds: z.ZodOptional<z.ZodNumber>; memoryBytes: z.ZodOptional<z.ZodNumber>; maxOpenFiles: z.ZodOptional<z.ZodNumber>; maxProcesses: z.ZodOptional<z.ZodNumber>; max ...[len=1240 sha1=517798d248cd]
+const SandboxPolicyChangedPayloadSchema: z.ZodObject<{ policy: z.ZodObject<{ enabled: z.ZodDefault<z.ZodBoolean>; onUnavailable: z.ZodDefault<z.ZodEnum<{ fail: "fail"; degrade: "degrade"; }>>; resources: z.ZodPrefault<z.ZodObject<{ cpuSeconds: z.ZodOptional<z.ZodNumber>; memoryBytes: z.ZodOptional<z.ZodNumber>; maxOpenFiles: z.ZodOptional<z.ZodNumber>; maxProcesses: z.ZodOptional<z.ZodNumber>; max ...[len=1240 sha1=9764e76dee57]
 ```
 
 ### SandboxPolicyFormValue
@@ -227,7 +227,7 @@ const ScopedRegistrySchema: z.ZodObject<{ scope: z.ZodString; registryUrl: z.Zod
 
 ### ScriptPackagesApi
 ```ts
-const ScriptPackagesApi: ClientDefinition<{ listPackages: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ items: z.ZodArray<z.ZodObject<{ name: z.ZodString; version: z.ZodString; enabled: z.ZodDefault<z.ZodBoolean>; addedBy: z.ZodOptional<z.ZodNullable<z.ZodString>>; addedAt: z.ZodOptional<z.ZodCoercedDate<unknown>>; updatedAt: z.ZodOptional<z.ZodCoercedDate<unknown>>; } ...[len=12961 sha1=2d302d888197]
+const ScriptPackagesApi: ClientDefinition<{ listPackages: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ items: z.ZodArray<z.ZodObject<{ name: z.ZodString; version: z.ZodString; enabled: z.ZodDefault<z.ZodBoolean>; addedBy: z.ZodOptional<z.ZodNullable<z.ZodString>>; addedAt: z.ZodOptional<z.ZodCoercedDate<unknown>>; updatedAt: z.ZodOptional<z.ZodCoercedDate<unknown>>; } ...[len=12961 sha1=1805f80c16b4]
 ```
 
 ### ScriptPackagesChangedPayloadSchema
@@ -332,12 +332,12 @@ function sandboxFormValueToPolicyInput(value: z.output<typeof sandboxPolicyForm.
 
 ### sandboxPolicyChangedHook
 ```ts
-const sandboxPolicyChangedHook: Hook<{ policy: { enabled: boolean; onUnavailable: "fail" | "degrade"; resources: { cpuSeconds?: number | undefined; memoryBytes?: number | undefined; maxOpenFiles?: number | undefined; maxProcesses?: number | undefined; maxOutputBytes?: number | undefined; maxFileSizeBytes?: number | undefined; }; filesystem: { mode: "off" | "scratch-only" | "scratch-plus-ro"; scratchBytes?: number | undefined; }; network: { mode: "unrestricted" | "deny" | "allowlist"; allow: string[]; denyLinkLocalAndMetadata: boolean; }; privilege: { mode: "inherit" | "drop-to-uid"; uid?: number | undefined; gid?: number | undefined; }; }; }>
+const sandboxPolicyChangedHook: Hook<{ policy: { enabled: boolean; onUnavailable: "fail" | "degrade"; resources: { cpuSeconds?: number | undefined; memoryBytes?: number | undefined; maxOpenFiles?: number | undefined; maxProcesses?: number | undefined; maxOutputBytes?: number | undefined; maxFileSizeBytes?: number | undefined; }; filesystem: { mode: "off" | "scratch-only" | "scratch-plus-ro"; scratchBytes?: number | undefined; }; network: { mode: "deny" | "unrestricted" | "allowlist"; allow: string[]; denyLinkLocalAndMetadata: boolean; }; privilege: { mode: "inherit" | "drop-to-uid"; uid?: number | undefined; gid?: number | undefined; }; }; }>
 ```
 
 ### sandboxPolicyForm
 ```ts
-const sandboxPolicyForm: FormDefinition<z.ZodObject<{ enabled: z.ZodDefault<z.ZodBoolean>; onUnavailable: z.ZodDefault<z.ZodEnum<{ fail: "fail"; degrade: "degrade"; }>>; networkMode: z.ZodDefault<z.ZodEnum<{ unrestricted: "unrestricted"; deny: "deny"; allowlist: "allowlist"; }>>; allowText: z.ZodOptional<z.ZodString>; denyLinkLocalAndMetadata: z.ZodDefault<z.ZodBoolean>; filesystemMode: z.ZodDefault<z.ZodEnum<{ off: "off"; "scratch-only": "scratch-only"; "scratch-plus-ro": "scratch-plus-ro"; }>>; privilegeMode: z.ZodDefault<z.ZodEnum<{ inherit: "inherit"; "drop-to-uid": "drop-to-uid"; }>>; cpuSeconds: z.ZodOptional<z.ZodNumber>; memoryMb: z.ZodOptional<z.ZodNumber>; maxOpenFiles: z.ZodOptional<z.ZodNumber>; maxProcesses: z.ZodOptional<z.ZodNumber>; maxOutputMb: z.ZodOptional<z.ZodNumber>; maxFileSizeMb: z.ZodOptional<z.ZodNumber>; }, z.core.$strip>>
+const sandboxPolicyForm: FormDefinition<z.ZodObject<{ enabled: z.ZodDefault<z.ZodBoolean>; onUnavailable: z.ZodDefault<z.ZodEnum<{ fail: "fail"; degrade: "degrade"; }>>; networkMode: z.ZodDefault<z.ZodEnum<{ deny: "deny"; unrestricted: "unrestricted"; allowlist: "allowlist"; }>>; allowText: z.ZodOptional<z.ZodString>; denyLinkLocalAndMetadata: z.ZodDefault<z.ZodBoolean>; filesystemMode: z.ZodDefault<z.ZodEnum<{ off: "off"; "scratch-only": "scratch-only"; "scratch-plus-ro": "scratch-plus-ro"; }>>; privilegeMode: z.ZodDefault<z.ZodEnum<{ inherit: "inherit"; "drop-to-uid": "drop-to-uid"; }>>; cpuSeconds: z.ZodOptional<z.ZodNumber>; memoryMb: z.ZodOptional<z.ZodNumber>; maxOpenFiles: z.ZodOptional<z.ZodNumber>; maxProcesses: z.ZodOptional<z.ZodNumber>; maxOutputMb: z.ZodOptional<z.ZodNumber>; maxFileSizeMb: z.ZodOptional<z.ZodNumber>; }, z.core.$strip>>
 ```
 
 ### sandboxPolicyToFormValue
@@ -357,7 +357,7 @@ const scriptPackageVulnerabilityAlertType: AlertType<NotificationTarget<ScriptPa
 
 ### scriptPackageVulnerabilityProblem
 ```ts
-const scriptPackageVulnerabilityProblem: ProblemKind<{ packageName: string; advisoryId: string; }, { packageName: string; installedVersion: string | null; advisoryId: string; title: string; url: string | null; advisorySeverity: "critical" | "low" | "moderate" | "high"; vulnerableVersions: string; cvssScore: number | null; }>
+const scriptPackageVulnerabilityProblem: ProblemKind<{ packageName: string; advisoryId: string; }, { packageName: string; installedVersion: string | null; advisoryId: string; title: string; url: string | null; advisorySeverity: "critical" | "high" | "low" | "moderate"; vulnerableVersions: string; cvssScore: number | null; }>
 ```
 
 ### scriptPackagesAccess
@@ -377,7 +377,7 @@ const scriptPackagesChangedHook: Hook<{ lockfileHash: string; }>
 
 ### scriptPackagesContract
 ```ts
-const scriptPackagesContract: { listPackages: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ items: z.ZodArray<z.ZodObject<{ name: z.ZodString; version: z.ZodString; enabled: z.ZodDefault<z.ZodBoolean>; addedBy: z.ZodOptional<z.ZodNullable<z.ZodString>>; addedAt: z.ZodOptional<z.ZodCoercedDate<unknown>>; updatedAt: z.ZodOptional<z.ZodCoercedDate<unknown>>; }, z.core.$st ...[len=12948 sha1=1fb297b8dc64]
+const scriptPackagesContract: { listPackages: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ items: z.ZodArray<z.ZodObject<{ name: z.ZodString; version: z.ZodString; enabled: z.ZodDefault<z.ZodBoolean>; addedBy: z.ZodOptional<z.ZodNullable<z.ZodString>>; addedAt: z.ZodOptional<z.ZodCoercedDate<unknown>>; updatedAt: z.ZodOptional<z.ZodCoercedDate<unknown>>; }, z.core.$st ...[len=12948 sha1=d82135a2a0d0]
 ```
 
 ### scriptPackagesRoutes

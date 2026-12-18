@@ -45,6 +45,36 @@ describe("api report extraction", () => {
     expect(api.Box).not.toContain("secret");
   });
 
+  it("prints the same report whatever order the packages are listed in", () => {
+    // Union members print in type-creation order, so a package checked first
+    // can reorder another's unions. Listing order differs between OSes
+    // (directory reads), and CI must match what a Mac generated.
+    const dir = mkdtempSync(path.join(tmpdir(), "api-report-order-"));
+    dirs.push(dir);
+    const first = path.join(dir, "first.ts");
+    const second = path.join(dir, "second.ts");
+    writeFileSync(first, 'export const u: "x" | "y" = "x";\n');
+    writeFileSync(second, 'export const pick: "y" | "z" = "y";\n');
+    const a = { name: "@acme/a", entries: [{ subpath: ".", file: first }] };
+    const b = { name: "@acme/b", entries: [{ subpath: ".", file: second }] };
+    const forward = extractApiReports({ packages: [a, b], root: dir });
+    const reversed = extractApiReports({ packages: [b, a], root: dir });
+    expect(reversed.get("@acme/a")).toEqual(forward.get("@acme/a"));
+    expect(reversed.get("@acme/b")).toEqual(forward.get("@acme/b"));
+  });
+
+  it("replaces the repo root only as a path prefix, never inside string literals", () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "api-report-root-"));
+    dirs.push(dir);
+    const file = path.join(dir, "index.ts");
+    writeFileSync(file, 'export const MIME: "audio/wav" = "audio/wav";\n');
+    const reports = extractApiReports({
+      packages: [{ name: "@acme/x", entries: [{ subpath: ".", file }] }],
+      root: "/w",
+    });
+    expect(reports.get("@acme/x")!["."]!.MIME).toBe('const MIME: "audio/wav"');
+  });
+
   it("round-trips through the committed text format", () => {
     const api = reportOf({ source: V1 });
     const text = serializeApiReport({ packageName: "@acme/x", api });

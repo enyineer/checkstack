@@ -32,7 +32,7 @@ const ANOMALY_FIELD_SECTIONS: { readonly detection: { readonly id: "detection"; 
 
 ### ANOMALY_SENSITIVITY_LABELS
 ```ts
-const ANOMALY_SENSITIVITY_LABELS: Readonly<Record<"normal" | "low" | "high" | "very-high" | "reduced" | "very-low" | "minimal", { label: string; description: string; }>>
+const ANOMALY_SENSITIVITY_LABELS: Readonly<Record<"very-high" | "high" | "normal" | "reduced" | "low" | "very-low" | "minimal", { label: string; description: string; }>>
 ```
 
 ### ANOMALY_SENSITIVITY_LEVELS
@@ -42,7 +42,7 @@ const ANOMALY_SENSITIVITY_LEVELS: readonly ["very-high", "high", "normal", "redu
 
 ### ANOMALY_SENSITIVITY_MULTIPLIER
 ```ts
-const ANOMALY_SENSITIVITY_MULTIPLIER: Readonly<Record<"normal" | "low" | "high" | "very-high" | "reduced" | "very-low" | "minimal", 1 | 2 | 3 | 0.5 | 0.7 | 1.5 | 2.5>>
+const ANOMALY_SENSITIVITY_MULTIPLIER: Readonly<Record<"very-high" | "high" | "normal" | "reduced" | "low" | "very-low" | "minimal", 1 | 2 | 3 | 0.5 | 0.7 | 1.5 | 2.5>>
 ```
 
 ### ANOMALY_SIGNAL_SOURCE_ID
@@ -52,7 +52,7 @@ const ANOMALY_SIGNAL_SOURCE_ID: "anomaly"
 
 ### ANOMALY_STATE_CHANGED
 ```ts
-const ANOMALY_STATE_CHANGED: Signal<{ systemId: string; anomalyId: string; newState: "recovered" | "cleared" | "suspicious" | "anomaly"; }>
+const ANOMALY_STATE_CHANGED: Signal<{ systemId: string; anomalyId: string; newState: "suspicious" | "anomaly" | "recovered" | "cleared"; }>
 ```
 
 ### ANOMALY_TREND_DETECTED
@@ -62,7 +62,7 @@ const ANOMALY_TREND_DETECTED: Signal<{ systemId: string; anomalyId: string; fiel
 
 ### AnomalyApi
 ```ts
-const AnomalyApi: ClientDefinition<{ getAnomalies: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ systemId: z.ZodOptional<z.ZodString>; configurationId: z.ZodOptional<z.ZodString>; environmentId: z.ZodOptional<z.ZodNullable<z.ZodString>>; state: z.ZodOptional<z.ZodEnum<{ recovered: "recovered"; suspicious: "suspicious"; anomaly: "anomaly"; }>>; kind: z.ZodOptional<z.ZodEnum<{ spike: "spike" ...[len=17238 sha1=18c7ef505f7b]
+const AnomalyApi: ClientDefinition<{ getAnomalies: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ systemId: z.ZodOptional<z.ZodString>; configurationId: z.ZodOptional<z.ZodString>; environmentId: z.ZodOptional<z.ZodNullable<z.ZodString>>; state: z.ZodOptional<z.ZodEnum<{ suspicious: "suspicious"; anomaly: "anomaly"; recovered: "recovered"; }>>; kind: z.ZodOptional<z.ZodEnum<{ spike: "spike" ...[len=17238 sha1=8df9f262819d]
 ```
 
 ### AnomalyBaselineDto
@@ -112,7 +112,7 @@ type AnomalyDto = z.infer<typeof AnomalyDtoSchema>;
 
 ### AnomalyDtoSchema
 ```ts
-const AnomalyDtoSchema: z.ZodObject<{ id: z.ZodString; systemId: z.ZodString; configurationId: z.ZodString; environmentId: z.ZodNullable<z.ZodString>; fieldPath: z.ZodString; kind: z.ZodEnum<{ spike: "spike"; drift: "drift"; }>; state: z.ZodEnum<{ recovered: "recovered"; suspicious: "suspicious"; anomaly: "anomaly"; }>; direction: z.ZodEnum<{ above: "above"; below: "below"; changed: "changed"; }>; baselineValue: z.ZodNullable<z.ZodNumber>; baselineStdDev: z.ZodNullable<z.ZodNumber>; observedValue: z.ZodString; deviation: z.ZodNumber; suspiciousRunCount: z.ZodNumber; confirmationThreshold: z.ZodNumber; startedAt: z.ZodString; confirmedAt: z.ZodNullable<z.ZodString>; recoveredAt: z.ZodNullable<z.ZodString>; suppressedAt: z.ZodNullable<z.ZodString>; suppressedValue: z.ZodNullable<z.ZodNumber>; suppressedBaseline: z.ZodNullable<z.ZodNumber>; metadata: z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodUnknown>>; }, z.core.$strip>
+const AnomalyDtoSchema: z.ZodObject<{ id: z.ZodString; systemId: z.ZodString; configurationId: z.ZodString; environmentId: z.ZodNullable<z.ZodString>; fieldPath: z.ZodString; kind: z.ZodEnum<{ spike: "spike"; drift: "drift"; }>; state: z.ZodEnum<{ suspicious: "suspicious"; anomaly: "anomaly"; recovered: "recovered"; }>; direction: z.ZodEnum<{ above: "above"; below: "below"; changed: "changed"; }>; baselineValue: z.ZodNullable<z.ZodNumber>; baselineStdDev: z.ZodNullable<z.ZodNumber>; observedValue: z.ZodString; deviation: z.ZodNumber; suspiciousRunCount: z.ZodNumber; confirmationThreshold: z.ZodNumber; startedAt: z.ZodString; confirmedAt: z.ZodNullable<z.ZodString>; recoveredAt: z.ZodNullable<z.ZodString>; suppressedAt: z.ZodNullable<z.ZodString>; suppressedValue: z.ZodNullable<z.ZodNumber>; suppressedBaseline: z.ZodNullable<z.ZodNumber>; metadata: z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodUnknown>>; }, z.core.$strip>
 ```
 
 ### AnomalyFieldConfig
@@ -127,7 +127,7 @@ type AnomalyFieldConfigInput = z.input<typeof AnomalyFieldConfigSchema>;
 
 ### AnomalyFieldConfigSchema
 ```ts
-const AnomalyFieldConfigSchema: z.ZodObject<{ enabled: z.ZodOptional<z.ZodBoolean>; sensitivity: z.ZodOptional<z.ZodPreprocess<z.ZodEnum<{ normal: "normal"; low: "low"; high: "high"; "very-high": "very-high"; reduced: "reduced"; "very-low": "very-low"; minimal: "minimal"; }>, number | "normal" | "low" | "high" | "very-high" | "reduced" | "very-low" | "minimal">>; direction: z.ZodOptional<z.ZodEnum<{ "higher-is-better": "higher-is-better"; "lower-is-better": "lower-is-better"; deviation: "deviation"; dominance: "dominance"; }>>; confirmationWindow: z.ZodOptional<z.ZodNumber>; minAbsoluteDelta: z.ZodOptional<z.ZodNumber>; minRelativeDelta: z.ZodOptional<z.ZodType<number, unknown, z.core.$ZodTypeInternals<number, unknown>>>; driftEnabled: z.ZodOptional<z.ZodBoolean>; driftThreshold: z.ZodOptional<z.ZodNumber>; }, z.core.$strip>
+const AnomalyFieldConfigSchema: z.ZodObject<{ enabled: z.ZodOptional<z.ZodBoolean>; sensitivity: z.ZodOptional<z.ZodPreprocess<z.ZodEnum<{ "very-high": "very-high"; high: "high"; normal: "normal"; reduced: "reduced"; low: "low"; "very-low": "very-low"; minimal: "minimal"; }>, number | "very-high" | "high" | "normal" | "reduced" | "low" | "very-low" | "minimal">>; direction: z.ZodOptional<z.ZodEnum<{ "higher-is-better": "higher-is-better"; "lower-is-better": "lower-is-better"; deviation: "deviation"; dominance: "dominance"; }>>; confirmationWindow: z.ZodOptional<z.ZodNumber>; minAbsoluteDelta: z.ZodOptional<z.ZodNumber>; minRelativeDelta: z.ZodOptional<z.ZodType<number, unknown, z.core.$ZodTypeInternals<number, unknown>>>; driftEnabled: z.ZodOptional<z.ZodBoolean>; driftThreshold: z.ZodOptional<z.ZodNumber>; }, z.core.$strip>
 ```
 
 ### AnomalyHookPayload
@@ -172,7 +172,7 @@ type AnomalyPage = z.infer<typeof AnomalyPageSchema>;
 
 ### AnomalyPageSchema
 ```ts
-const AnomalyPageSchema: z.ZodObject<{ items: z.ZodArray<z.ZodObject<{ id: z.ZodString; systemId: z.ZodString; configurationId: z.ZodString; environmentId: z.ZodNullable<z.ZodString>; fieldPath: z.ZodString; kind: z.ZodEnum<{ spike: "spike"; drift: "drift"; }>; state: z.ZodEnum<{ recovered: "recovered"; suspicious: "suspicious"; anomaly: "anomaly"; }>; direction: z.ZodEnum<{ above: "above"; below: "below"; changed: "changed"; }>; baselineValue: z.ZodNullable<z.ZodNumber>; baselineStdDev: z.ZodNullable<z.ZodNumber>; observedValue: z.ZodString; deviation: z.ZodNumber; suspiciousRunCount: z.ZodNumber; confirmationThreshold: z.ZodNumber; startedAt: z.ZodString; confirmedAt: z.ZodNullable<z.ZodString>; recoveredAt: z.ZodNullable<z.ZodString>; suppressedAt: z.ZodNullable<z.ZodString>; suppressedValue: z.ZodNullable<z.ZodNumber>; suppressedBaseline: z.ZodNullable<z.ZodNumber>; metadata: z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodUnknown>>; }, z.core.$strip>>; nextCursor: z.ZodNullable<z.ZodString>; }, z.core.$strip>
+const AnomalyPageSchema: z.ZodObject<{ items: z.ZodArray<z.ZodObject<{ id: z.ZodString; systemId: z.ZodString; configurationId: z.ZodString; environmentId: z.ZodNullable<z.ZodString>; fieldPath: z.ZodString; kind: z.ZodEnum<{ spike: "spike"; drift: "drift"; }>; state: z.ZodEnum<{ suspicious: "suspicious"; anomaly: "anomaly"; recovered: "recovered"; }>; direction: z.ZodEnum<{ above: "above"; below: "below"; changed: "changed"; }>; baselineValue: z.ZodNullable<z.ZodNumber>; baselineStdDev: z.ZodNullable<z.ZodNumber>; observedValue: z.ZodString; deviation: z.ZodNumber; suspiciousRunCount: z.ZodNumber; confirmationThreshold: z.ZodNumber; startedAt: z.ZodString; confirmedAt: z.ZodNullable<z.ZodString>; recoveredAt: z.ZodNullable<z.ZodString>; suppressedAt: z.ZodNullable<z.ZodString>; suppressedValue: z.ZodNullable<z.ZodNumber>; suppressedBaseline: z.ZodNullable<z.ZodNumber>; metadata: z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodUnknown>>; }, z.core.$strip>>; nextCursor: z.ZodNullable<z.ZodString>; }, z.core.$strip>
 ```
 
 ### AnomalyRule
@@ -197,7 +197,7 @@ type AnomalySettings = z.infer<typeof AnomalySettingsSchema>;
 
 ### AnomalySettingsSchema
 ```ts
-const AnomalySettingsSchema: z.ZodObject<{ enabled: z.ZodDefault<z.ZodBoolean>; baselineWindow: z.ZodDefault<z.ZodString>; notify: z.ZodDefault<z.ZodBoolean>; fieldOverrides: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodObject<{ enabled: z.ZodOptional<z.ZodBoolean>; sensitivity: z.ZodOptional<z.ZodPreprocess<z.ZodEnum<{ normal: "normal"; low: "low"; high: "high"; "very-high": "very-high"; reduced: "reduced"; "very-low": "very-low"; minimal: "minimal"; }>, number | "normal" | "low" | "high" | "very-high" | "reduced" | "very-low" | "minimal">>; direction: z.ZodOptional<z.ZodEnum<{ "higher-is-better": "higher-is-better"; "lower-is-better": "lower-is-better"; deviation: "deviation"; dominance: "dominance"; }>>; confirmationWindow: z.ZodOptional<z.ZodNumber>; minAbsoluteDelta: z.ZodOptional<z.ZodNumber>; minRelativeDelta: z.ZodOptional<z.ZodType<number, unknown, z.core.$ZodTypeInternals<number, unknown>>>; driftEnabled: z.ZodOptional<z.ZodBoolean>; driftThreshold: z.ZodOptional<z.ZodNumber>; }, z.core.$strip>>>; }, z.core.$strip>
+const AnomalySettingsSchema: z.ZodObject<{ enabled: z.ZodDefault<z.ZodBoolean>; baselineWindow: z.ZodDefault<z.ZodString>; notify: z.ZodDefault<z.ZodBoolean>; fieldOverrides: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodObject<{ enabled: z.ZodOptional<z.ZodBoolean>; sensitivity: z.ZodOptional<z.ZodPreprocess<z.ZodEnum<{ "very-high": "very-high"; high: "high"; normal: "normal"; reduced: "reduced"; low: "low"; "very-low": "very-low"; minimal: "minimal"; }>, number | "very-high" | "high" | "normal" | "reduced" | "low" | "very-low" | "minimal">>; direction: z.ZodOptional<z.ZodEnum<{ "higher-is-better": "higher-is-better"; "lower-is-better": "lower-is-better"; deviation: "deviation"; dominance: "dominance"; }>>; confirmationWindow: z.ZodOptional<z.ZodNumber>; minAbsoluteDelta: z.ZodOptional<z.ZodNumber>; minRelativeDelta: z.ZodOptional<z.ZodType<number, unknown, z.core.$ZodTypeInternals<number, unknown>>>; driftEnabled: z.ZodOptional<z.ZodBoolean>; driftThreshold: z.ZodOptional<z.ZodNumber>; }, z.core.$strip>>>; }, z.core.$strip>
 ```
 
 ### AnomalySignalRow
@@ -212,12 +212,12 @@ type AnomalyState = z.infer<typeof AnomalyStateSchema>;
 
 ### AnomalyStateChangeSchema
 ```ts
-const AnomalyStateChangeSchema: z.ZodEnum<{ recovered: "recovered"; cleared: "cleared"; suspicious: "suspicious"; anomaly: "anomaly"; }>
+const AnomalyStateChangeSchema: z.ZodEnum<{ suspicious: "suspicious"; anomaly: "anomaly"; recovered: "recovered"; cleared: "cleared"; }>
 ```
 
 ### AnomalyStateSchema
 ```ts
-const AnomalyStateSchema: z.ZodEnum<{ recovered: "recovered"; suspicious: "suspicious"; anomaly: "anomaly"; }>
+const AnomalyStateSchema: z.ZodEnum<{ suspicious: "suspicious"; anomaly: "anomaly"; recovered: "recovered"; }>
 ```
 
 ### DriftDetectionInput
@@ -252,7 +252,7 @@ type ListAnomaliesPageInput = z.infer<typeof ListAnomaliesPageInputSchema>;
 
 ### ListAnomaliesPageInputSchema
 ```ts
-const ListAnomaliesPageInputSchema: z.ZodObject<{ systemIds: z.ZodOptional<z.ZodArray<z.ZodString>>; configurationId: z.ZodOptional<z.ZodString>; environmentId: z.ZodOptional<z.ZodNullable<z.ZodString>>; states: z.ZodOptional<z.ZodArray<z.ZodEnum<{ recovered: "recovered"; suspicious: "suspicious"; anomaly: "anomaly"; }>>>; kind: z.ZodOptional<z.ZodEnum<{ spike: "spike"; drift: "drift"; }>>; suppression: z.ZodOptional<z.ZodEnum<{ active: "active"; all: "all"; suppressed: "suppressed"; }>>; startDate: z.ZodOptional<z.ZodCoercedDate<unknown>>; endDate: z.ZodOptional<z.ZodCoercedDate<unknown>>; cursor: z.ZodOptional<z.ZodString>; limit: z.ZodDefault<z.ZodNumber>; }, z.core.$strip>
+const ListAnomaliesPageInputSchema: z.ZodObject<{ systemIds: z.ZodOptional<z.ZodArray<z.ZodString>>; configurationId: z.ZodOptional<z.ZodString>; environmentId: z.ZodOptional<z.ZodNullable<z.ZodString>>; states: z.ZodOptional<z.ZodArray<z.ZodEnum<{ suspicious: "suspicious"; anomaly: "anomaly"; recovered: "recovered"; }>>>; kind: z.ZodOptional<z.ZodEnum<{ spike: "spike"; drift: "drift"; }>>; suppression: z.ZodOptional<z.ZodEnum<{ all: "all"; active: "active"; suppressed: "suppressed"; }>>; startDate: z.ZodOptional<z.ZodCoercedDate<unknown>>; endDate: z.ZodOptional<z.ZodCoercedDate<unknown>>; cursor: z.ZodOptional<z.ZodString>; limit: z.ZodDefault<z.ZodNumber>; }, z.core.$strip>
 ```
 
 ### PartialAnomalySettings
@@ -262,7 +262,7 @@ type PartialAnomalySettings = z.infer<typeof PartialAnomalySettingsSchema>;
 
 ### PartialAnomalySettingsSchema
 ```ts
-const PartialAnomalySettingsSchema: z.ZodObject<{ enabled: z.ZodOptional<z.ZodBoolean>; sensitivity: z.ZodOptional<z.ZodPreprocess<z.ZodEnum<{ normal: "normal"; low: "low"; high: "high"; "very-high": "very-high"; reduced: "reduced"; "very-low": "very-low"; minimal: "minimal"; }>, number | "normal" | "low" | "high" | "very-high" | "reduced" | "very-low" | "minimal">>; confirmationWindow: z.ZodOptio ...[len=1466 sha1=e2f2a26ef9ff]
+const PartialAnomalySettingsSchema: z.ZodObject<{ enabled: z.ZodOptional<z.ZodBoolean>; sensitivity: z.ZodOptional<z.ZodPreprocess<z.ZodEnum<{ "very-high": "very-high"; high: "high"; normal: "normal"; reduced: "reduced"; low: "low"; "very-low": "very-low"; minimal: "minimal"; }>, number | "very-high" | "high" | "normal" | "reduced" | "low" | "very-low" | "minimal">>; confirmationWindow: z.ZodOptio ...[len=1466 sha1=a5e88ca40e93]
 ```
 
 ### STABLE_DRIFT_RESOLUTION_RUN_COUNT
@@ -317,7 +317,7 @@ const anomalyCollapseKey: (entityIds_0: string, ...entityIds: string[]) => strin
 
 ### anomalyContract
 ```ts
-const anomalyContract: { getAnomalies: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ systemId: z.ZodOptional<z.ZodString>; configurationId: z.ZodOptional<z.ZodString>; environmentId: z.ZodOptional<z.ZodNullable<z.ZodString>>; state: z.ZodOptional<z.ZodEnum<{ recovered: "recovered"; suspicious: "suspicious"; anomaly: "anomaly"; }>>; kind: z.ZodOptional<z.ZodEnum<{ spike: "spike"; drift: "dr ...[len=17225 sha1=af5bf76e056c]
+const anomalyContract: { getAnomalies: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ systemId: z.ZodOptional<z.ZodString>; configurationId: z.ZodOptional<z.ZodString>; environmentId: z.ZodOptional<z.ZodNullable<z.ZodString>>; state: z.ZodOptional<z.ZodEnum<{ suspicious: "suspicious"; anomaly: "anomaly"; recovered: "recovered"; }>>; kind: z.ZodOptional<z.ZodEnum<{ spike: "spike"; drift: "dr ...[len=17225 sha1=c5e314bc7abd]
 ```
 
 ### anomalyDirectionWord
@@ -327,7 +327,7 @@ function anomalyDirectionWord({ observed, baseline, }: { observed: string | numb
 
 ### anomalyFieldConfigForm
 ```ts
-const anomalyFieldConfigForm: FormDefinition<z.ZodObject<{ enabled: z.ZodOptional<z.ZodBoolean>; sensitivity: z.ZodOptional<z.ZodPreprocess<z.ZodEnum<{ normal: "normal"; low: "low"; high: "high"; "very-high": "very-high"; reduced: "reduced"; "very-low": "very-low"; minimal: "minimal"; }>, number | "normal" | "low" | "high" | "very-high" | "reduced" | "very-low" | "minimal">>; direction: z.ZodOptional<z.ZodEnum<{ "higher-is-better": "higher-is-better"; "lower-is-better": "lower-is-better"; deviation: "deviation"; dominance: "dominance"; }>>; confirmationWindow: z.ZodOptional<z.ZodNumber>; minAbsoluteDelta: z.ZodOptional<z.ZodNumber>; minRelativeDelta: z.ZodOptional<z.ZodType<number, unknown, z.core.$ZodTypeInternals<number, unknown>>>; driftEnabled: z.ZodOptional<z.ZodBoolean>; driftThreshold: z.ZodOptional<z.ZodNumber>; }, z.core.$strip>>
+const anomalyFieldConfigForm: FormDefinition<z.ZodObject<{ enabled: z.ZodOptional<z.ZodBoolean>; sensitivity: z.ZodOptional<z.ZodPreprocess<z.ZodEnum<{ "very-high": "very-high"; high: "high"; normal: "normal"; reduced: "reduced"; low: "low"; "very-low": "very-low"; minimal: "minimal"; }>, number | "very-high" | "high" | "normal" | "reduced" | "low" | "very-low" | "minimal">>; direction: z.ZodOptional<z.ZodEnum<{ "higher-is-better": "higher-is-better"; "lower-is-better": "lower-is-better"; deviation: "deviation"; dominance: "dominance"; }>>; confirmationWindow: z.ZodOptional<z.ZodNumber>; minAbsoluteDelta: z.ZodOptional<z.ZodNumber>; minRelativeDelta: z.ZodOptional<z.ZodType<number, unknown, z.core.$ZodTypeInternals<number, unknown>>>; driftEnabled: z.ZodOptional<z.ZodBoolean>; driftThreshold: z.ZodOptional<z.ZodNumber>; }, z.core.$strip>>
 ```
 
 ### anomalyFieldPhrase
@@ -357,7 +357,7 @@ const anomalyRoutes: PluginRoutes<{ readonly index: RouteDefinition<never>; }>
 
 ### anomalySensitivityField
 ```ts
-function anomalySensitivityField(): z.ZodPreprocess<z.ZodEnum<{ normal: "normal"; low: "low"; high: "high"; "very-high": "very-high"; reduced: "reduced"; "very-low": "very-low"; minimal: "minimal"; }>, number | "normal" | "low" | "high" | "very-high" | "reduced" | "very-low" | "minimal">
+function anomalySensitivityField(): z.ZodPreprocess<z.ZodEnum<{ "very-high": "very-high"; high: "high"; normal: "normal"; reduced: "reduced"; low: "low"; "very-low": "very-low"; minimal: "minimal"; }>, number | "very-high" | "high" | "normal" | "reduced" | "low" | "very-low" | "minimal">
 ```
 
 ### anomalyStateToKind

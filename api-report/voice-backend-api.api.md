@@ -267,7 +267,7 @@ type SpeechLibraryEntryMeta = z.infer<typeof SpeechLibraryEntryMetaSchema>;
 
 ### SpeechLibraryEntrySchema
 ```ts
-const SpeechLibraryEntrySchema: z.ZodObject<{ meta: z.ZodObject<{ id: z.ZodString; name: z.ZodString; kind: z.ZodEnum<{ tts: "tts"; stt: "stt"; both: "both"; }>; setup: z.ZodEnum<{ install: "install"; "self-hosted": "self-hosted"; cloud: "cloud"; "provider-native": "provider-native"; }>; summary: z.ZodString; requirements: z.ZodObject<{ cpuCores: z.ZodNumber; recommendedCpuCores: z.ZodOptional<z.Z ...[len=2420 sha1=3006159e1456]
+const SpeechLibraryEntrySchema: z.ZodObject<{ meta: z.ZodObject<{ id: z.ZodString; name: z.ZodString; kind: z.ZodEnum<{ both: "both"; tts: "tts"; stt: "stt"; }>; setup: z.ZodEnum<{ cloud: "cloud"; install: "install"; "self-hosted": "self-hosted"; "provider-native": "provider-native"; }>; summary: z.ZodString; requirements: z.ZodObject<{ cpuCores: z.ZodNumber; recommendedCpuCores: z.ZodOptional<z.Z ...[len=2420 sha1=d31f1aa58250]
 ```
 
 ### SpeechLibraryExtensionPoint
@@ -557,7 +557,7 @@ function validateFlowGraph({ graph, nodes, }: { graph: FlowGraph; nodes: FlowNod
 
 ### voiceHooks
 ```ts
-const voiceHooks: { readonly callFinished: Hook<{ callId: string; notificationId: string | null; providerId: string; outcome: string | null; status: (string & {}) | "failed" | "queued" | "placing" | "ringing" | "answered" | "completed" | "no_answer" | "busy"; }>; readonly speechLibraryChanged: Hook<{ originPodId: string; }>; }
+const voiceHooks: { readonly callFinished: Hook<{ callId: string; notificationId: string | null; providerId: string; outcome: string | null; status: "failed" | (string & {}) | "queued" | "completed" | "placing" | "ringing" | "answered" | "no_answer" | "busy"; }>; readonly speechLibraryChanged: Hook<{ originPodId: string; }>; }
 ```
 
 ### voiceProviderExtensionPoint

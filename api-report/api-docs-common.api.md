@@ -17,7 +17,7 @@ const API_OVERVIEW_SECTIONS: OverviewSection[]
 
 ### ApiDocsApi
 ```ts
-const ApiDocsApi: ClientDefinition<{ getOverview: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, ZodObject<{ title: ZodString; baseUrl: ZodString; restBase: ZodString; openApiUrl: ZodString; authentication: ZodObject<{ scheme: ZodString; header: ZodString; createKeyAt: ZodString; }, $strip>; sections: ZodArray<ZodObject<{ id: ZodString; title: ZodString; body: ZodString; }, $strip>>; ...[len=5171 sha1=25930783269a]
+const ApiDocsApi: ClientDefinition<{ getOverview: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, ZodObject<{ title: ZodString; baseUrl: ZodString; restBase: ZodString; openApiUrl: ZodString; authentication: ZodObject<{ scheme: ZodString; header: ZodString; createKeyAt: ZodString; }, $strip>; sections: ZodArray<ZodObject<{ id: ZodString; title: ZodString; body: ZodString; }, $strip>>; ...[len=5171 sha1=6cbe84cb875c]
 ```
 
 ### ApiOverview
@@ -57,12 +57,12 @@ type EndpointDetail = z.infer<typeof EndpointDetailSchema>;
 
 ### EndpointDetailSchema
 ```ts
-const EndpointDetailSchema: z.ZodObject<{ id: z.ZodString; plugin: z.ZodString; pluginTitle: z.ZodString; procedure: z.ZodString; version: z.ZodNumber; method: z.ZodEnum<{ POST: "POST"; GET: "GET"; }>; path: z.ZodString; summary: z.ZodString; effect: z.ZodEnum<{ destructive: "destructive"; read: "read"; mutate: "mutate"; }>; userType: z.ZodEnum<{ user: "user"; anonymous: "anonymous"; public: "publ ...[len=2324 sha1=ec80ccb75895]
+const EndpointDetailSchema: z.ZodObject<{ id: z.ZodString; plugin: z.ZodString; pluginTitle: z.ZodString; procedure: z.ZodString; version: z.ZodNumber; method: z.ZodEnum<{ GET: "GET"; POST: "POST"; }>; path: z.ZodString; summary: z.ZodString; effect: z.ZodEnum<{ read: "read"; mutate: "mutate"; destructive: "destructive"; }>; userType: z.ZodEnum<{ user: "user"; anonymous: "anonymous"; public: "publ ...[len=2324 sha1=5ea987dd7056]
 ```
 
 ### EndpointEffectSchema
 ```ts
-const EndpointEffectSchema: z.ZodEnum<{ destructive: "destructive"; read: "read"; mutate: "mutate"; }>
+const EndpointEffectSchema: z.ZodEnum<{ read: "read"; mutate: "mutate"; destructive: "destructive"; }>
 ```
 
 ### EndpointGate
@@ -72,7 +72,7 @@ type EndpointGate = z.infer<typeof EndpointGateSchema>;
 
 ### EndpointGateSchema
 ```ts
-const EndpointGateSchema: z.ZodObject<{ kind: z.ZodEnum<{ none: "none"; create: "create"; open: "open"; global: "global"; idParam: "idParam"; typeScoped: "typeScoped"; parentScope: "parentScope"; recordScoped: "recordScoped"; }>; ruleId: z.ZodOptional<z.ZodString>; objectType: z.ZodOptional<z.ZodString>; action: z.ZodOptional<z.ZodEnum<{ read: "read"; operate: "operate"; manage: "manage"; }>>; parentRuleId: z.ZodOptional<z.ZodString>; parentAction: z.ZodOptional<z.ZodEnum<{ read: "read"; operate: "operate"; manage: "manage"; }>>; parentType: z.ZodOptional<z.ZodString>; alsoAcceptCreatorOf: z.ZodOptional<z.ZodArray<z.ZodString>>; }, z.core.$strip>
+const EndpointGateSchema: z.ZodObject<{ kind: z.ZodEnum<{ create: "create"; none: "none"; global: "global"; idParam: "idParam"; open: "open"; typeScoped: "typeScoped"; parentScope: "parentScope"; recordScoped: "recordScoped"; }>; ruleId: z.ZodOptional<z.ZodString>; objectType: z.ZodOptional<z.ZodString>; action: z.ZodOptional<z.ZodEnum<{ read: "read"; operate: "operate"; manage: "manage"; }>>; parentRuleId: z.ZodOptional<z.ZodString>; parentAction: z.ZodOptional<z.ZodEnum<{ read: "read"; operate: "operate"; manage: "manage"; }>>; parentType: z.ZodOptional<z.ZodString>; alsoAcceptCreatorOf: z.ZodOptional<z.ZodArray<z.ZodString>>; }, z.core.$strip>
 ```
 
 ### EndpointSummary
@@ -82,7 +82,7 @@ type EndpointSummary = z.infer<typeof EndpointSummarySchema>;
 
 ### EndpointSummarySchema
 ```ts
-const EndpointSummarySchema: z.ZodObject<{ id: z.ZodString; plugin: z.ZodString; pluginTitle: z.ZodString; procedure: z.ZodString; version: z.ZodNumber; method: z.ZodEnum<{ POST: "POST"; GET: "GET"; }>; path: z.ZodString; summary: z.ZodString; effect: z.ZodEnum<{ destructive: "destructive"; read: "read"; mutate: "mutate"; }>; userType: z.ZodEnum<{ user: "user"; anonymous: "anonymous"; public: "pub ...[len=1340 sha1=422c207e66e6]
+const EndpointSummarySchema: z.ZodObject<{ id: z.ZodString; plugin: z.ZodString; pluginTitle: z.ZodString; procedure: z.ZodString; version: z.ZodNumber; method: z.ZodEnum<{ GET: "GET"; POST: "POST"; }>; path: z.ZodString; summary: z.ZodString; effect: z.ZodEnum<{ read: "read"; mutate: "mutate"; destructive: "destructive"; }>; userType: z.ZodEnum<{ user: "user"; anonymous: "anonymous"; public: "pub ...[len=1340 sha1=4a347b56ce02]
 ```
 
 ### GetEndpointInputSchema
@@ -112,12 +112,12 @@ const STANDARD_ERROR_CODES: { code: string; status: number; meaning: string; }[]
 
 ### SearchEndpointsInputSchema
 ```ts
-const SearchEndpointsInputSchema: z.ZodOptional<z.ZodObject<{ query: z.ZodOptional<z.ZodString>; plugin: z.ZodOptional<z.ZodString>; effect: z.ZodOptional<z.ZodEnum<{ destructive: "destructive"; read: "read"; mutate: "mutate"; }>>; includeInternal: z.ZodOptional<z.ZodBoolean>; limit: z.ZodOptional<z.ZodNumber>; offset: z.ZodOptional<z.ZodNumber>; }, z.core.$strip>>
+const SearchEndpointsInputSchema: z.ZodOptional<z.ZodObject<{ query: z.ZodOptional<z.ZodString>; plugin: z.ZodOptional<z.ZodString>; effect: z.ZodOptional<z.ZodEnum<{ read: "read"; mutate: "mutate"; destructive: "destructive"; }>>; includeInternal: z.ZodOptional<z.ZodBoolean>; limit: z.ZodOptional<z.ZodNumber>; offset: z.ZodOptional<z.ZodNumber>; }, z.core.$strip>>
 ```
 
 ### SearchEndpointsOutputSchema
 ```ts
-const SearchEndpointsOutputSchema: z.ZodObject<{ total: z.ZodNumber; endpoints: z.ZodArray<z.ZodObject<{ id: z.ZodString; plugin: z.ZodString; pluginTitle: z.ZodString; procedure: z.ZodString; version: z.ZodNumber; method: z.ZodEnum<{ POST: "POST"; GET: "GET"; }>; path: z.ZodString; summary: z.ZodString; effect: z.ZodEnum<{ destructive: "destructive"; read: "read"; mutate: "mutate"; }>; userType:  ...[len=1422 sha1=7a38bedd6adb]
+const SearchEndpointsOutputSchema: z.ZodObject<{ total: z.ZodNumber; endpoints: z.ZodArray<z.ZodObject<{ id: z.ZodString; plugin: z.ZodString; pluginTitle: z.ZodString; procedure: z.ZodString; version: z.ZodNumber; method: z.ZodEnum<{ GET: "GET"; POST: "POST"; }>; path: z.ZodString; summary: z.ZodString; effect: z.ZodEnum<{ read: "read"; mutate: "mutate"; destructive: "destructive"; }>; userType:  ...[len=1422 sha1=57dfec9c631f]
 ```
 
 ### TeamAction
@@ -142,7 +142,7 @@ const apiDocsCapabilities: Record<"view", CapabilityDefinition>
 
 ### apiDocsContract
 ```ts
-const apiDocsContract: { getOverview: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, ZodObject<{ title: ZodString; baseUrl: ZodString; restBase: ZodString; openApiUrl: ZodString; authentication: ZodObject<{ scheme: ZodString; header: ZodString; createKeyAt: ZodString; }, $strip>; sections: ZodArray<ZodObject<{ id: ZodString; title: ZodString; body: ZodString; }, $strip>>; errorCodes: ...[len=5158 sha1=49a25474c441]
+const apiDocsContract: { getOverview: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, ZodObject<{ title: ZodString; baseUrl: ZodString; restBase: ZodString; openApiUrl: ZodString; authentication: ZodObject<{ scheme: ZodString; header: ZodString; createKeyAt: ZodString; }, $strip>; sections: ZodArray<ZodObject<{ id: ZodString; title: ZodString; body: ZodString; }, $strip>>; errorCodes: ...[len=5158 sha1=a4359bb067e1]
 ```
 
 ### apiDocsRoutes

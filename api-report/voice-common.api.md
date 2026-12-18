@@ -77,7 +77,7 @@ type CallEvent = z.infer<typeof CallEventSchema>;
 
 ### CallEventSchema
 ```ts
-const CallEventSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{ type: z.ZodEnum<{ failed: "failed"; ringing: "ringing"; answered: "answered"; completed: "completed"; no_answer: "no_answer"; busy: "busy"; }>; callId: z.ZodString; at: z.ZodString; detail: z.ZodOptional<z.ZodString>; }, z.core.$strip>, z.ZodObject<{ type: z.ZodLiteral<"digits">; callId: z.ZodString; at: z.ZodString; stepId: z.ZodString; digits: z.ZodString; }, z.core.$strip>, z.ZodObject<{ type: z.ZodLiteral<"timeout">; callId: z.ZodString; at: z.ZodString; stepId: z.ZodString; }, z.core.$strip>, z.ZodObject<{ type: z.ZodLiteral<"speech">; callId: z.ZodString; at: z.ZodString; stepId: z.ZodString; text: z.ZodString; confidence: z.ZodNumber; reply: z.ZodOptional<z.ZodDiscriminatedUnion<[z.ZodObject<{ kind: z.ZodLiteral<"intent">; intent: z.ZodString; }, z.core.$strip>, z.ZodObject<{ kind: z.ZodLiteral<"speak">; text: z.ZodString; }, z.core.$strip>], "kind">>; }, z.core.$strip>], "type">
+const CallEventSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{ type: z.ZodEnum<{ failed: "failed"; completed: "completed"; ringing: "ringing"; answered: "answered"; no_answer: "no_answer"; busy: "busy"; }>; callId: z.ZodString; at: z.ZodString; detail: z.ZodOptional<z.ZodString>; }, z.core.$strip>, z.ZodObject<{ type: z.ZodLiteral<"digits">; callId: z.ZodString; at: z.ZodString; stepId: z.ZodString; digits: z.ZodString; }, z.core.$strip>, z.ZodObject<{ type: z.ZodLiteral<"timeout">; callId: z.ZodString; at: z.ZodString; stepId: z.ZodString; }, z.core.$strip>, z.ZodObject<{ type: z.ZodLiteral<"speech">; callId: z.ZodString; at: z.ZodString; stepId: z.ZodString; text: z.ZodString; confidence: z.ZodNumber; reply: z.ZodOptional<z.ZodDiscriminatedUnion<[z.ZodObject<{ kind: z.ZodLiteral<"intent">; intent: z.ZodString; }, z.core.$strip>, z.ZodObject<{ kind: z.ZodLiteral<"speak">; text: z.ZodString; }, z.core.$strip>], "kind">>; }, z.core.$strip>], "type">
 ```
 
 ### CallFlow
@@ -132,7 +132,7 @@ type CallRecord = z.infer<typeof CallRecordSchema>;
 
 ### CallRecordSchema
 ```ts
-const CallRecordSchema: z.ZodObject<{ callId: z.ZodString; notificationId: z.ZodNullable<z.ZodString>; providerId: z.ZodString; to: z.ZodString; status: z.ZodEnum<{ failed: "failed"; queued: "queued"; placing: "placing"; ringing: "ringing"; answered: "answered"; completed: "completed"; no_answer: "no_answer"; busy: "busy"; }>; outcome: z.ZodNullable<z.ZodEnum<{ timeout: "timeout"; acknowledge: "acknowledge"; decline: "decline"; hangup: "hangup"; }>>; digits: z.ZodArray<z.ZodString>; timeline: z.ZodArray<z.ZodObject<{ status: z.ZodString; at: z.ZodString; detail: z.ZodOptional<z.ZodString>; }, z.core.$strip>>; createdAt: z.ZodString; }, z.core.$strip>
+const CallRecordSchema: z.ZodObject<{ callId: z.ZodString; notificationId: z.ZodNullable<z.ZodString>; providerId: z.ZodString; to: z.ZodString; status: z.ZodEnum<{ failed: "failed"; queued: "queued"; completed: "completed"; placing: "placing"; ringing: "ringing"; answered: "answered"; no_answer: "no_answer"; busy: "busy"; }>; outcome: z.ZodNullable<z.ZodEnum<{ timeout: "timeout"; acknowledge: "acknowledge"; decline: "decline"; hangup: "hangup"; }>>; digits: z.ZodArray<z.ZodString>; timeline: z.ZodArray<z.ZodObject<{ status: z.ZodString; at: z.ZodString; detail: z.ZodOptional<z.ZodString>; }, z.core.$strip>>; createdAt: z.ZodString; }, z.core.$strip>
 ```
 
 ### CallStatus
@@ -142,7 +142,7 @@ type CallStatus = z.infer<typeof CallStatusSchema>;
 
 ### CallStatusSchema
 ```ts
-const CallStatusSchema: z.ZodEnum<{ failed: "failed"; queued: "queued"; placing: "placing"; ringing: "ringing"; answered: "answered"; completed: "completed"; no_answer: "no_answer"; busy: "busy"; }>
+const CallStatusSchema: z.ZodEnum<{ failed: "failed"; queued: "queued"; completed: "completed"; placing: "placing"; ringing: "ringing"; answered: "answered"; no_answer: "no_answer"; busy: "busy"; }>
 ```
 
 ### CompiledActionFieldsSchema
@@ -767,7 +767,7 @@ type SayConfig = z.infer<typeof SayConfigSchema>;
 
 ### SayConfigSchema
 ```ts
-const SayConfigSchema: z.ZodObject<{ source: z.ZodDefault<z.ZodEnum<{ fixed: "fixed"; assistant: "assistant"; }>>; text: z.ZodDefault<z.ZodRecord<z.ZodString, z.ZodString>>; instruction: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodString>>; maxWords: z.ZodOptional<z.ZodNumber>; fallback: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodString>>; budgetSeconds: z.ZodOptional<z.ZodNumber>; }, z.core.$strip>
+const SayConfigSchema: z.ZodObject<{ source: z.ZodDefault<z.ZodEnum<{ assistant: "assistant"; fixed: "fixed"; }>>; text: z.ZodDefault<z.ZodRecord<z.ZodString, z.ZodString>>; instruction: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodString>>; maxWords: z.ZodOptional<z.ZodNumber>; fallback: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodString>>; budgetSeconds: z.ZodOptional<z.ZodNumber>; }, z.core.$strip>
 ```
 
 ### ScriptLine
@@ -842,7 +842,7 @@ type SpeechLibraryEntryMeta = z.infer<typeof SpeechLibraryEntryMetaSchema>;
 
 ### SpeechLibraryEntryMetaSchema
 ```ts
-const SpeechLibraryEntryMetaSchema: z.ZodObject<{ id: z.ZodString; name: z.ZodString; kind: z.ZodEnum<{ tts: "tts"; stt: "stt"; both: "both"; }>; setup: z.ZodEnum<{ install: "install"; "self-hosted": "self-hosted"; cloud: "cloud"; "provider-native": "provider-native"; }>; summary: z.ZodString; requirements: z.ZodObject<{ cpuCores: z.ZodNumber; recommendedCpuCores: z.ZodOptional<z.ZodNumber>; ramMb: z.ZodNumber; diskMb: z.ZodNumber; gpu: z.ZodEnum<{ required: "required"; none: "none"; recommended: "recommended"; }>; arches: z.ZodArray<z.ZodString>; }, z.core.$strip>; latency: z.ZodString; languages: z.ZodArray<z.ZodString>; cost: z.ZodString; privacy: z.ZodString; pros: z.ZodArray<z.ZodString>; cons: z.ZodArray<z.ZodString>; licenses: z.ZodArray<z.ZodObject<{ spdx: z.ZodString; scope: z.ZodString; url: z.ZodOptional<z.ZodString>; }, z.core.$strip>>; installOnRequest: z.ZodBoolean; licenseNotice: z.ZodOptional<z.ZodString>; recommendedRank: z.ZodOptional<z.ZodNumber>; onlyWithProvider: z.ZodOptional<z.ZodString>; }, z.core.$strip>
+const SpeechLibraryEntryMetaSchema: z.ZodObject<{ id: z.ZodString; name: z.ZodString; kind: z.ZodEnum<{ both: "both"; tts: "tts"; stt: "stt"; }>; setup: z.ZodEnum<{ cloud: "cloud"; install: "install"; "self-hosted": "self-hosted"; "provider-native": "provider-native"; }>; summary: z.ZodString; requirements: z.ZodObject<{ cpuCores: z.ZodNumber; recommendedCpuCores: z.ZodOptional<z.ZodNumber>; ramMb: z.ZodNumber; diskMb: z.ZodNumber; gpu: z.ZodEnum<{ required: "required"; none: "none"; recommended: "recommended"; }>; arches: z.ZodArray<z.ZodString>; }, z.core.$strip>; latency: z.ZodString; languages: z.ZodArray<z.ZodString>; cost: z.ZodString; privacy: z.ZodString; pros: z.ZodArray<z.ZodString>; cons: z.ZodArray<z.ZodString>; licenses: z.ZodArray<z.ZodObject<{ spdx: z.ZodString; scope: z.ZodString; url: z.ZodOptional<z.ZodString>; }, z.core.$strip>>; installOnRequest: z.ZodBoolean; licenseNotice: z.ZodOptional<z.ZodString>; recommendedRank: z.ZodOptional<z.ZodNumber>; onlyWithProvider: z.ZodOptional<z.ZodString>; }, z.core.$strip>
 ```
 
 ### SpeechLibraryEntryStatus
@@ -852,7 +852,7 @@ type SpeechLibraryEntryStatus = z.infer<typeof SpeechLibraryEntryStatusSchema>;
 
 ### SpeechLibraryEntryStatusSchema
 ```ts
-const SpeechLibraryEntryStatusSchema: z.ZodObject<{ meta: z.ZodObject<{ id: z.ZodString; name: z.ZodString; kind: z.ZodEnum<{ tts: "tts"; stt: "stt"; both: "both"; }>; setup: z.ZodEnum<{ install: "install"; "self-hosted": "self-hosted"; cloud: "cloud"; "provider-native": "provider-native"; }>; summary: z.ZodString; requirements: z.ZodObject<{ cpuCores: z.ZodNumber; recommendedCpuCores: z.ZodOption ...[len=2934 sha1=53d46bf3c6e1]
+const SpeechLibraryEntryStatusSchema: z.ZodObject<{ meta: z.ZodObject<{ id: z.ZodString; name: z.ZodString; kind: z.ZodEnum<{ both: "both"; tts: "tts"; stt: "stt"; }>; setup: z.ZodEnum<{ cloud: "cloud"; install: "install"; "self-hosted": "self-hosted"; "provider-native": "provider-native"; }>; summary: z.ZodString; requirements: z.ZodObject<{ cpuCores: z.ZodNumber; recommendedCpuCores: z.ZodOption ...[len=2934 sha1=f60f7d2b8745]
 ```
 
 ### SpeechLibraryFile
@@ -872,12 +872,12 @@ type SpeechLibraryPod = z.infer<typeof SpeechLibraryPodSchema>;
 
 ### SpeechLibraryPodSchema
 ```ts
-const SpeechLibraryPodSchema: z.ZodObject<{ label: z.ZodString; thisServer: z.ZodBoolean; state: z.ZodEnum<{ failed: "failed"; not_installed: "not_installed"; installing: "installing"; ready: "ready"; }>; reason: z.ZodOptional<z.ZodString>; progress: z.ZodOptional<z.ZodNumber>; meetsRequirements: z.ZodBoolean; requirementIssues: z.ZodArray<z.ZodString>; }, z.core.$strip>
+const SpeechLibraryPodSchema: z.ZodObject<{ label: z.ZodString; thisServer: z.ZodBoolean; state: z.ZodEnum<{ failed: "failed"; ready: "ready"; installing: "installing"; not_installed: "not_installed"; }>; reason: z.ZodOptional<z.ZodString>; progress: z.ZodOptional<z.ZodNumber>; meetsRequirements: z.ZodBoolean; requirementIssues: z.ZodArray<z.ZodString>; }, z.core.$strip>
 ```
 
 ### SpeechLibrarySchema
 ```ts
-const SpeechLibrarySchema: z.ZodObject<{ entries: z.ZodArray<z.ZodObject<{ meta: z.ZodObject<{ id: z.ZodString; name: z.ZodString; kind: z.ZodEnum<{ tts: "tts"; stt: "stt"; both: "both"; }>; setup: z.ZodEnum<{ install: "install"; "self-hosted": "self-hosted"; cloud: "cloud"; "provider-native": "provider-native"; }>; summary: z.ZodString; requirements: z.ZodObject<{ cpuCores: z.ZodNumber; recommend ...[len=3509 sha1=046fa8ac5776]
+const SpeechLibrarySchema: z.ZodObject<{ entries: z.ZodArray<z.ZodObject<{ meta: z.ZodObject<{ id: z.ZodString; name: z.ZodString; kind: z.ZodEnum<{ both: "both"; tts: "tts"; stt: "stt"; }>; setup: z.ZodEnum<{ cloud: "cloud"; install: "install"; "self-hosted": "self-hosted"; "provider-native": "provider-native"; }>; summary: z.ZodString; requirements: z.ZodObject<{ cpuCores: z.ZodNumber; recommend ...[len=3509 sha1=2090a3673eba]
 ```
 
 ### SpeechLibraryVariant
@@ -977,7 +977,7 @@ const UpdateCallFlowInputSchema: z.ZodObject<{ id: z.ZodString; name: z.ZodOptio
 
 ### VOICE_NODE_CONFIG_SCHEMAS
 ```ts
-const VOICE_NODE_CONFIG_SCHEMAS: { readonly say: z.ZodObject<{ source: z.ZodDefault<z.ZodEnum<{ fixed: "fixed"; assistant: "assistant"; }>>; text: z.ZodDefault<z.ZodRecord<z.ZodString, z.ZodString>>; instruction: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodString>>; maxWords: z.ZodOptional<z.ZodNumber>; fallback: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodString>>; budgetSeconds: z.ZodOptional<z. ...[len=1501 sha1=483d601424af]
+const VOICE_NODE_CONFIG_SCHEMAS: { readonly say: z.ZodObject<{ source: z.ZodDefault<z.ZodEnum<{ assistant: "assistant"; fixed: "fixed"; }>>; text: z.ZodDefault<z.ZodRecord<z.ZodString, z.ZodString>>; instruction: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodString>>; maxWords: z.ZodOptional<z.ZodNumber>; fallback: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodString>>; budgetSeconds: z.ZodOptional<z. ...[len=1501 sha1=6a9bf7ec71fd]
 ```
 
 ### VOICE_NODE_PORTS
@@ -1012,7 +1012,7 @@ const ValidateFlowInputSchema: z.ZodObject<{ graph: z.ZodObject<{ nodes: z.ZodAr
 
 ### VoiceApi
 ```ts
-const VoiceApi: ClientDefinition<{ listCallFlows: ContractProcedureBuilderWithInputOutput<z.ZodOptional<z.ZodObject<{}, z.core.$strip>>, z.ZodObject<{ flows: z.ZodArray<z.ZodObject<{ id: z.ZodString; name: z.ZodString; scope: z.ZodDiscriminatedUnion<[z.ZodObject<{ kind: z.ZodLiteral<"global">; }, z.core.$strip>, z.ZodObject<{ kind: z.ZodLiteral<"team">; teamId: z.ZodString; }, z.core.$strip>], "ki ...[len=28623 sha1=c7eb687a45bc]
+const VoiceApi: ClientDefinition<{ listCallFlows: ContractProcedureBuilderWithInputOutput<z.ZodOptional<z.ZodObject<{}, z.core.$strip>>, z.ZodObject<{ flows: z.ZodArray<z.ZodObject<{ id: z.ZodString; name: z.ZodString; scope: z.ZodDiscriminatedUnion<[z.ZodObject<{ kind: z.ZodLiteral<"global">; }, z.core.$strip>, z.ZodObject<{ kind: z.ZodLiteral<"team">; teamId: z.ZodString; }, z.core.$strip>], "ki ...[len=28623 sha1=113aff326619]
 ```
 
 ### VoiceContract
@@ -1312,12 +1312,12 @@ const voiceCallFlowResource: ResourceDefinition<{ readonly read: { readonly desc
 
 ### voiceCapabilities
 ```ts
-const voiceCapabilities: Record<"view" | "manage" | "testCall" | "provider", CapabilityDefinition>
+const voiceCapabilities: Record<"view" | "manage" | "provider" | "testCall", CapabilityDefinition>
 ```
 
 ### voiceContract
 ```ts
-const voiceContract: { listCallFlows: ContractProcedureBuilderWithInputOutput<z.ZodOptional<z.ZodObject<{}, z.core.$strip>>, z.ZodObject<{ flows: z.ZodArray<z.ZodObject<{ id: z.ZodString; name: z.ZodString; scope: z.ZodDiscriminatedUnion<[z.ZodObject<{ kind: z.ZodLiteral<"global">; }, z.core.$strip>, z.ZodObject<{ kind: z.ZodLiteral<"team">; teamId: z.ZodString; }, z.core.$strip>], "kind">; isDefa ...[len=28610 sha1=57e125c4c8b1]
+const voiceContract: { listCallFlows: ContractProcedureBuilderWithInputOutput<z.ZodOptional<z.ZodObject<{}, z.core.$strip>>, z.ZodObject<{ flows: z.ZodArray<z.ZodObject<{ id: z.ZodString; name: z.ZodString; scope: z.ZodDiscriminatedUnion<[z.ZodObject<{ kind: z.ZodLiteral<"global">; }, z.core.$strip>, z.ZodObject<{ kind: z.ZodLiteral<"team">; teamId: z.ZodString; }, z.core.$strip>], "kind">; isDefa ...[len=28610 sha1=899f310781b9]
 ```
 
 ### voiceProviderManageRule

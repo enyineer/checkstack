@@ -351,12 +351,15 @@ describeItService("goalert", "oncall-goalert provider (real GoAlert)", () => {
 
   beforeAll(async () => {
     fixture = await buildFixture();
-    // GoAlert's engine initialises a new rotation's state within one cycle (5 s);
-    // until then the shift in progress is missing from its answer.
+    // GoAlert's engine initialises a new rotation's state within a cycle or two;
+    // until then the shift in progress is missing, or names a different person
+    // than the rotation's active user. Wait until GoAlert agrees with itself,
+    // and keeps agreeing over consecutive checks, before asserting on it.
+    let agreeing = 0;
     await waitFor({
       description:
-        "GoAlert to report the current shift of the fixture schedule",
-      timeoutMs: 30_000,
+        "GoAlert to report the rotation's active user as the shift in progress",
+      timeoutMs: 60_000,
       intervalMs: 500,
       check: async () => {
         const now = new Date();
@@ -366,10 +369,24 @@ describeItService("goalert", "oncall-goalert provider (real GoAlert)", () => {
           from: now,
           to: new Date(now.getTime() + 60_000),
         });
-        return shifts.length > 0;
+        const { rotation } = await gql<{
+          rotation: { activeUserIndex: number; users: Array<{ id: string }> };
+        }>({
+          token: fixture.adminToken,
+          query: `query($id:ID!){ rotation(id:$id){ activeUserIndex users{ id } } }`,
+          variables: { id: fixture.rotationId },
+        });
+        const active = rotation.users[rotation.activeUserIndex]?.id;
+        const inProgress = shifts[0];
+        const agrees =
+          inProgress !== undefined &&
+          inProgress.start.getTime() <= now.getTime() &&
+          inProgress.userRef.externalId === active;
+        agreeing = agrees ? agreeing + 1 : 0;
+        return agreeing >= 3;
       },
     });
-  }, 60_000);
+  }, 90_000);
 
   it("lists the schedule through an API key bound to Checkstack's query", async () => {
     const schedules = await provider.listSchedules({

@@ -72,7 +72,7 @@ type AccountSessionKind = z.infer<typeof accountSessionKindSchema>;
 
 ### AuthApi
 ```ts
-const AuthApi: ClientDefinition<{ listOAuthClients: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ clients: z.ZodArray<z.ZodObject<{ clientId: z.ZodString; name: z.ZodNullable<z.ZodString>; dynamicallyRegistered: z.ZodBoolean; redirectUris: z.ZodArray<z.ZodString>; createdAt: z.ZodNullable<z.ZodCoercedDate<unknown>>; connectedUsers: z.ZodNumber; lastActiveAt: z.ZodNulla ...[len=68451 sha1=50749e6f48bc]
+const AuthApi: ClientDefinition<{ listOAuthClients: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ clients: z.ZodArray<z.ZodObject<{ clientId: z.ZodString; name: z.ZodNullable<z.ZodString>; dynamicallyRegistered: z.ZodBoolean; redirectUris: z.ZodArray<z.ZodString>; createdAt: z.ZodNullable<z.ZodCoercedDate<unknown>>; connectedUsers: z.ZodNumber; lastActiveAt: z.ZodNulla ...[len=68451 sha1=4a2aac6557fe]
 ```
 
 ### AuthClientFlow
@@ -127,22 +127,22 @@ type CapabilityCatalogEntry = z.infer<typeof CapabilityCatalogEntrySchema>;
 
 ### CapabilityCatalogEntrySchema
 ```ts
-const CapabilityCatalogEntrySchema: z.ZodObject<{ id: z.ZodString; key: z.ZodString; pluginId: z.ZodString; title: z.ZodString; description: z.ZodString; level: z.ZodEnum<{ view: "view"; edit: "edit"; admin: "admin"; operate: "operate"; }>; requires: z.ZodArray<z.ZodString>; publicSafe: z.ZodBoolean; scopedBy: z.ZodOptional<z.ZodObject<{ type: z.ZodString; via: z.ZodString; }, z.core.$strip>>; ruleIds: z.ZodArray<z.ZodString>; }, z.core.$strip>
+const CapabilityCatalogEntrySchema: z.ZodObject<{ id: z.ZodString; key: z.ZodString; pluginId: z.ZodString; title: z.ZodString; description: z.ZodString; level: z.ZodEnum<{ view: "view"; operate: "operate"; edit: "edit"; admin: "admin"; }>; requires: z.ZodArray<z.ZodString>; publicSafe: z.ZodBoolean; scopedBy: z.ZodOptional<z.ZodObject<{ type: z.ZodString; via: z.ZodString; }, z.core.$strip>>; ruleIds: z.ZodArray<z.ZodString>; }, z.core.$strip>
 ```
 
 ### CapabilityCatalogSchema
 ```ts
-const CapabilityCatalogSchema: z.ZodObject<{ levels: z.ZodArray<z.ZodEnum<{ view: "view"; edit: "edit"; admin: "admin"; operate: "operate"; }>>; groups: z.ZodArray<z.ZodObject<{ pluginId: z.ZodString; title: z.ZodString; capabilities: z.ZodArray<z.ZodObject<{ id: z.ZodString; key: z.ZodString; pluginId: z.ZodString; title: z.ZodString; description: z.ZodString; level: z.ZodEnum<{ view: "view"; edi ...[len=1207 sha1=02b1cda06e8d]
+const CapabilityCatalogSchema: z.ZodObject<{ levels: z.ZodArray<z.ZodEnum<{ view: "view"; operate: "operate"; edit: "edit"; admin: "admin"; }>>; groups: z.ZodArray<z.ZodObject<{ pluginId: z.ZodString; title: z.ZodString; capabilities: z.ZodArray<z.ZodObject<{ id: z.ZodString; key: z.ZodString; pluginId: z.ZodString; title: z.ZodString; description: z.ZodString; level: z.ZodEnum<{ view: "view"; ope ...[len=1207 sha1=1904539f34fd]
 ```
 
 ### CapabilityGroupSchema
 ```ts
-const CapabilityGroupSchema: z.ZodObject<{ pluginId: z.ZodString; title: z.ZodString; capabilities: z.ZodArray<z.ZodObject<{ id: z.ZodString; key: z.ZodString; pluginId: z.ZodString; title: z.ZodString; description: z.ZodString; level: z.ZodEnum<{ view: "view"; edit: "edit"; admin: "admin"; operate: "operate"; }>; requires: z.ZodArray<z.ZodString>; publicSafe: z.ZodBoolean; scopedBy: z.ZodOptional<z.ZodObject<{ type: z.ZodString; via: z.ZodString; }, z.core.$strip>>; ruleIds: z.ZodArray<z.ZodString>; }, z.core.$strip>>; }, z.core.$strip>
+const CapabilityGroupSchema: z.ZodObject<{ pluginId: z.ZodString; title: z.ZodString; capabilities: z.ZodArray<z.ZodObject<{ id: z.ZodString; key: z.ZodString; pluginId: z.ZodString; title: z.ZodString; description: z.ZodString; level: z.ZodEnum<{ view: "view"; operate: "operate"; edit: "edit"; admin: "admin"; }>; requires: z.ZodArray<z.ZodString>; publicSafe: z.ZodBoolean; scopedBy: z.ZodOptional<z.ZodObject<{ type: z.ZodString; via: z.ZodString; }, z.core.$strip>>; ruleIds: z.ZodArray<z.ZodString>; }, z.core.$strip>>; }, z.core.$strip>
 ```
 
 ### CapabilityLevelSchema
 ```ts
-const CapabilityLevelSchema: z.ZodEnum<{ view: "view"; edit: "edit"; admin: "admin"; operate: "operate"; }>
+const CapabilityLevelSchema: z.ZodEnum<{ view: "view"; operate: "operate"; edit: "edit"; admin: "admin"; }>
 ```
 
 ### ConfirmLinkCodeResult
@@ -152,22 +152,22 @@ type ConfirmLinkCodeResult = z.infer<typeof ConfirmLinkCodeResultSchema>;
 
 ### ConfirmLinkCodeResultSchema
 ```ts
-const ConfirmLinkCodeResultSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{ ok: z.ZodLiteral<true>; }, z.core.$strip>, z.ZodObject<{ ok: z.ZodLiteral<false>; reason: z.ZodEnum<{ expired: "expired"; locked: "locked"; wrong: "wrong"; "identity-owned-by-other-user": "identity-owned-by-other-user"; "no-pending-link": "no-pending-link"; "no-code": "no-code"; }>; attemptsLeft: z.ZodOptional<z.ZodNumber>; }, z.core.$strip>], "ok">
+const ConfirmLinkCodeResultSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{ ok: z.ZodLiteral<true>; }, z.core.$strip>, z.ZodObject<{ ok: z.ZodLiteral<false>; reason: z.ZodEnum<{ expired: "expired"; "identity-owned-by-other-user": "identity-owned-by-other-user"; "no-pending-link": "no-pending-link"; "no-code": "no-code"; wrong: "wrong"; locked: "locked"; }>; attemptsLeft: z.ZodOptional<z.ZodNumber>; }, z.core.$strip>], "ok">
 ```
 
 ### CustomRoleFieldsSchema
 ```ts
-const CustomRoleFieldsSchema: z.ZodObject<{ basePreset: z.ZodDefault<z.ZodEnum<{ none: "none"; responder: "responder"; viewer: "viewer"; editor: "editor"; }>>; addedCapabilities: z.ZodDefault<z.ZodArray<z.ZodString>>; removedCapabilities: z.ZodDefault<z.ZodArray<z.ZodString>>; extraRules: z.ZodDefault<z.ZodArray<z.ZodString>>; }, z.core.$strip>
+const CustomRoleFieldsSchema: z.ZodObject<{ basePreset: z.ZodDefault<z.ZodEnum<{ none: "none"; viewer: "viewer"; responder: "responder"; editor: "editor"; }>>; addedCapabilities: z.ZodDefault<z.ZodArray<z.ZodString>>; removedCapabilities: z.ZodDefault<z.ZodArray<z.ZodString>>; extraRules: z.ZodDefault<z.ZodArray<z.ZodString>>; }, z.core.$strip>
 ```
 
 ### DEFAULT_MCP_OAUTH_SETTINGS
 ```ts
-const DEFAULT_MCP_OAUTH_SETTINGS: { enabled: boolean; writeTools: "none" | "all" | "non-destructive"; allowDynamicClientRegistration: boolean; dcrRateLimitMax: number; dcrRateLimitWindowSeconds: number; accessTokenTtlSeconds: number; refreshTokenTtlSeconds: number; }
+const DEFAULT_MCP_OAUTH_SETTINGS: { enabled: boolean; writeTools: "all" | "none" | "non-destructive"; allowDynamicClientRegistration: boolean; dcrRateLimitMax: number; dcrRateLimitWindowSeconds: number; accessTokenTtlSeconds: number; refreshTokenTtlSeconds: number; }
 ```
 
 ### DEFAULT_MCP_WRITE_TOOLS_POLICY
 ```ts
-const DEFAULT_MCP_WRITE_TOOLS_POLICY: "none" | "all" | "non-destructive"
+const DEFAULT_MCP_WRITE_TOOLS_POLICY: "all" | "none" | "non-destructive"
 ```
 
 ### DEFAULT_PERSONAL_ACCESS_TOKEN_DAYS
@@ -197,7 +197,7 @@ type ExplainAccessInput = z.infer<typeof ExplainAccessInputSchema>;
 
 ### ExplainAccessInputSchema
 ```ts
-const ExplainAccessInputSchema: z.ZodObject<{ principal: z.ZodObject<{ type: z.ZodEnum<{ role: "role"; application: "application"; user: "user"; team: "team"; guest: "guest"; }>; id: z.ZodOptional<z.ZodString>; }, z.core.$strip>; target: z.ZodUnion<readonly [z.ZodObject<{ capabilityId: z.ZodString; }, z.core.$strip>, z.ZodObject<{ procedure: z.ZodString; input: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>; }, z.core.$strip>, z.ZodObject<{ objectType: z.ZodString; objectId: z.ZodString; action: z.ZodEnum<{ read: "read"; operate: "operate"; manage: "manage"; share: "share"; }>; }, z.core.$strip>]>; }, z.core.$strip>
+const ExplainAccessInputSchema: z.ZodObject<{ principal: z.ZodObject<{ type: z.ZodEnum<{ user: "user"; application: "application"; role: "role"; guest: "guest"; team: "team"; }>; id: z.ZodOptional<z.ZodString>; }, z.core.$strip>; target: z.ZodUnion<readonly [z.ZodObject<{ capabilityId: z.ZodString; }, z.core.$strip>, z.ZodObject<{ procedure: z.ZodString; input: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>; }, z.core.$strip>, z.ZodObject<{ objectType: z.ZodString; objectId: z.ZodString; action: z.ZodEnum<{ read: "read"; operate: "operate"; manage: "manage"; share: "share"; }>; }, z.core.$strip>]>; }, z.core.$strip>
 ```
 
 ### ExplainAccessOutput
@@ -207,7 +207,7 @@ type ExplainAccessOutput = z.infer<typeof ExplainAccessOutputSchema>;
 
 ### ExplainAccessOutputSchema
 ```ts
-const ExplainAccessOutputSchema: z.ZodObject<{ allowed: z.ZodBoolean; summary: z.ZodString; sources: z.ZodArray<z.ZodObject<{ kind: z.ZodEnum<{ role: "role"; team: "team"; public: "public"; inherited: "inherited"; }>; label: z.ZodString; detail: z.ZodString; advanced: z.ZodOptional<z.ZodString>; }, z.core.$strip>>; blockers: z.ZodArray<z.ZodObject<{ kind: z.ZodEnum<{ private: "private"; "missing-rule": "missing-rule"; "no-role": "no-role"; "not-all-systems": "not-all-systems"; other: "other"; }>; label: z.ZodString; detail: z.ZodString; advanced: z.ZodOptional<z.ZodString>; }, z.core.$strip>>; missing: z.ZodOptional<z.ZodObject<{ cheapestFix: z.ZodString; options: z.ZodArray<z.ZodObject<{ label: z.ZodString; detail: z.ZodString; advanced: z.ZodOptional<z.ZodString>; }, z.core.$strip>>; }, z.core.$strip>>; }, z.core.$strip>
+const ExplainAccessOutputSchema: z.ZodObject<{ allowed: z.ZodBoolean; summary: z.ZodString; sources: z.ZodArray<z.ZodObject<{ kind: z.ZodEnum<{ role: "role"; public: "public"; team: "team"; inherited: "inherited"; }>; label: z.ZodString; detail: z.ZodString; advanced: z.ZodOptional<z.ZodString>; }, z.core.$strip>>; blockers: z.ZodArray<z.ZodObject<{ kind: z.ZodEnum<{ private: "private"; "missing-rule": "missing-rule"; "no-role": "no-role"; "not-all-systems": "not-all-systems"; other: "other"; }>; label: z.ZodString; detail: z.ZodString; advanced: z.ZodOptional<z.ZodString>; }, z.core.$strip>>; missing: z.ZodOptional<z.ZodObject<{ cheapestFix: z.ZodString; options: z.ZodArray<z.ZodObject<{ label: z.ZodString; detail: z.ZodString; advanced: z.ZodOptional<z.ZodString>; }, z.core.$strip>>; }, z.core.$strip>>; }, z.core.$strip>
 ```
 
 ### ExplainBlocker
@@ -227,7 +227,7 @@ type ExplainPrincipal = z.infer<typeof ExplainPrincipalSchema>;
 
 ### ExplainPrincipalSchema
 ```ts
-const ExplainPrincipalSchema: z.ZodObject<{ type: z.ZodEnum<{ role: "role"; application: "application"; user: "user"; team: "team"; guest: "guest"; }>; id: z.ZodOptional<z.ZodString>; }, z.core.$strip>
+const ExplainPrincipalSchema: z.ZodObject<{ type: z.ZodEnum<{ user: "user"; application: "application"; role: "role"; guest: "guest"; team: "team"; }>; id: z.ZodOptional<z.ZodString>; }, z.core.$strip>
 ```
 
 ### ExplainSource
@@ -237,7 +237,7 @@ type ExplainSource = z.infer<typeof ExplainSourceSchema>;
 
 ### ExplainSourceSchema
 ```ts
-const ExplainSourceSchema: z.ZodObject<{ kind: z.ZodEnum<{ role: "role"; team: "team"; public: "public"; inherited: "inherited"; }>; label: z.ZodString; detail: z.ZodString; advanced: z.ZodOptional<z.ZodString>; }, z.core.$strip>
+const ExplainSourceSchema: z.ZodObject<{ kind: z.ZodEnum<{ role: "role"; public: "public"; team: "team"; inherited: "inherited"; }>; label: z.ZodString; detail: z.ZodString; advanced: z.ZodOptional<z.ZodString>; }, z.core.$strip>
 ```
 
 ### ExplainTarget
@@ -517,7 +517,7 @@ type PersonalAccessTokenStatus = z.infer<typeof personalAccessTokenStatusSchema>
 
 ### PresetRoleCatalogEntrySchema
 ```ts
-const PresetRoleCatalogEntrySchema: z.ZodObject<{ id: z.ZodEnum<{ responder: "responder"; admin: "admin"; viewer: "viewer"; editor: "editor"; }>; title: z.ZodString; description: z.ZodString; level: z.ZodEnum<{ view: "view"; edit: "edit"; admin: "admin"; operate: "operate"; }>; wildcard: z.ZodBoolean; capabilityIds: z.ZodArray<z.ZodString>; }, z.core.$strip>
+const PresetRoleCatalogEntrySchema: z.ZodObject<{ id: z.ZodEnum<{ admin: "admin"; viewer: "viewer"; responder: "responder"; editor: "editor"; }>; title: z.ZodString; description: z.ZodString; level: z.ZodEnum<{ view: "view"; operate: "operate"; edit: "edit"; admin: "admin"; }>; wildcard: z.ZodBoolean; capabilityIds: z.ZodArray<z.ZodString>; }, z.core.$strip>
 ```
 
 ### PreviewRoleChangeInput
@@ -527,7 +527,7 @@ type PreviewRoleChangeInput = z.infer<typeof PreviewRoleChangeInputSchema>;
 
 ### PreviewRoleChangeInputSchema
 ```ts
-const PreviewRoleChangeInputSchema: z.ZodObject<{ roleId: z.ZodOptional<z.ZodString>; name: z.ZodOptional<z.ZodString>; basePreset: z.ZodOptional<z.ZodEnum<{ none: "none"; responder: "responder"; viewer: "viewer"; editor: "editor"; }>>; addedCapabilities: z.ZodOptional<z.ZodArray<z.ZodString>>; removedCapabilities: z.ZodOptional<z.ZodArray<z.ZodString>>; extraRules: z.ZodOptional<z.ZodArray<z.ZodString>>; }, z.core.$strip>
+const PreviewRoleChangeInputSchema: z.ZodObject<{ roleId: z.ZodOptional<z.ZodString>; name: z.ZodOptional<z.ZodString>; basePreset: z.ZodOptional<z.ZodEnum<{ none: "none"; viewer: "viewer"; responder: "responder"; editor: "editor"; }>>; addedCapabilities: z.ZodOptional<z.ZodArray<z.ZodString>>; removedCapabilities: z.ZodOptional<z.ZodArray<z.ZodString>>; extraRules: z.ZodOptional<z.ZodArray<z.ZodString>>; }, z.core.$strip>
 ```
 
 ### PreviewRoleChangeOutput
@@ -567,7 +567,7 @@ type RoleBasePreset = (typeof ROLE_BASE_PRESETS)[number];
 
 ### RoleBasePresetSchema
 ```ts
-const RoleBasePresetSchema: z.ZodEnum<{ none: "none"; responder: "responder"; viewer: "viewer"; editor: "editor"; }>
+const RoleBasePresetSchema: z.ZodEnum<{ none: "none"; viewer: "viewer"; responder: "responder"; editor: "editor"; }>
 ```
 
 ### RoleCapabilitiesSchema
@@ -617,7 +617,7 @@ type RoleDto = z.infer<typeof RoleDtoSchema>;
 
 ### RoleDtoSchema
 ```ts
-const RoleDtoSchema: z.ZodObject<{ id: z.ZodString; name: z.ZodString; description: z.ZodNullable<z.ZodOptional<z.ZodString>>; accessRules: z.ZodArray<z.ZodString>; isSystem: z.ZodOptional<z.ZodBoolean>; isAssignable: z.ZodOptional<z.ZodBoolean>; kind: z.ZodEnum<{ custom: "custom"; anonymous: "anonymous"; preset: "preset"; }>; basePreset: z.ZodEnum<{ none: "none"; responder: "responder"; viewer: "viewer"; editor: "editor"; }>; capabilities: z.ZodObject<{ added: z.ZodArray<z.ZodString>; removed: z.ZodArray<z.ZodString>; effective: z.ZodArray<z.ZodString>; }, z.core.$strip>; extraRules: z.ZodArray<z.ZodString>; }, z.core.$strip>
+const RoleDtoSchema: z.ZodObject<{ id: z.ZodString; name: z.ZodString; description: z.ZodNullable<z.ZodOptional<z.ZodString>>; accessRules: z.ZodArray<z.ZodString>; isSystem: z.ZodOptional<z.ZodBoolean>; isAssignable: z.ZodOptional<z.ZodBoolean>; kind: z.ZodEnum<{ custom: "custom"; anonymous: "anonymous"; preset: "preset"; }>; basePreset: z.ZodEnum<{ none: "none"; viewer: "viewer"; responder: "responder"; editor: "editor"; }>; capabilities: z.ZodObject<{ added: z.ZodArray<z.ZodString>; removed: z.ZodArray<z.ZodString>; effective: z.ZodArray<z.ZodString>; }, z.core.$strip>; extraRules: z.ZodArray<z.ZodString>; }, z.core.$strip>
 ```
 
 ### RoleKind
@@ -637,7 +637,7 @@ type SendLinkCodeResult = z.infer<typeof SendLinkCodeResultSchema>;
 
 ### SendLinkCodeResultSchema
 ```ts
-const SendLinkCodeResultSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{ ok: z.ZodLiteral<true>; expiresAt: z.ZodCoercedDate<unknown>; }, z.core.$strip>, z.ZodObject<{ ok: z.ZodLiteral<false>; reason: z.ZodEnum<{ "rate-limited": "rate-limited"; "no-pending-link": "no-pending-link"; "unknown-channel": "unknown-channel"; "delivery-failed": "delivery-failed"; }>; retryAfterMs: z.ZodOptional<z.ZodNumber>; }, z.core.$strip>], "ok">
+const SendLinkCodeResultSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{ ok: z.ZodLiteral<true>; expiresAt: z.ZodCoercedDate<unknown>; }, z.core.$strip>, z.ZodObject<{ ok: z.ZodLiteral<false>; reason: z.ZodEnum<{ "no-pending-link": "no-pending-link"; "unknown-channel": "unknown-channel"; "rate-limited": "rate-limited"; "delivery-failed": "delivery-failed"; }>; retryAfterMs: z.ZodOptional<z.ZodNumber>; }, z.core.$strip>], "ok">
 ```
 
 ### SignInMethodContext
@@ -677,7 +677,7 @@ const VIEWER_ROLE_ID: "viewer"
 
 ### accessSettingsPage
 ```ts
-const accessSettingsPage: { readonly pluginId: string; readonly id: "access"; readonly group: "organization"; readonly label: "Teams and access"; readonly description: "Teams and what they own, users and their roles, and applications (service accounts) that call the API."; readonly icon: "Users"; readonly routes: { readonly page: "settings"; readonly section: "accessSection"; }; readonly subRoutes ...[len=9334 sha1=3a89cf93e5c1]
+const accessSettingsPage: { readonly pluginId: string; readonly id: "access"; readonly group: "organization"; readonly label: "Teams and access"; readonly description: "Teams and what they own, users and their roles, and applications (service accounts) that call the API."; readonly icon: "Users"; readonly routes: { readonly page: "settings"; readonly section: "accessSection"; }; readonly subRoutes ...[len=9334 sha1=92ef0ef49812]
 ```
 
 ### accessTokenTtlSecondsSchema
@@ -727,7 +727,7 @@ const authClientFlowSchema: z.ZodType<AuthClientFlow<string>, unknown, z.core.$Z
 
 ### authContract
 ```ts
-const authContract: { listOAuthClients: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ clients: z.ZodArray<z.ZodObject<{ clientId: z.ZodString; name: z.ZodNullable<z.ZodString>; dynamicallyRegistered: z.ZodBoolean; redirectUris: z.ZodArray<z.ZodString>; createdAt: z.ZodNullable<z.ZodCoercedDate<unknown>>; connectedUsers: z.ZodNumber; lastActiveAt: z.ZodNullable<z.ZodCoe ...[len=68438 sha1=84db34d30725]
+const authContract: { listOAuthClients: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ clients: z.ZodArray<z.ZodObject<{ clientId: z.ZodString; name: z.ZodNullable<z.ZodString>; dynamicallyRegistered: z.ZodBoolean; redirectUris: z.ZodArray<z.ZodString>; createdAt: z.ZodNullable<z.ZodCoercedDate<unknown>>; connectedUsers: z.ZodNumber; lastActiveAt: z.ZodNullable<z.ZodCoe ...[len=68438 sha1=5962c454eed2]
 ```
 
 ### authGrantHooks
@@ -752,7 +752,7 @@ function authSettingsRedirect({ search, }: { search: URLSearchParams; }): string
 
 ### authStrategyKindSchema
 ```ts
-const authStrategyKindSchema: z.ZodEnum<{ oauth: "oauth"; external: "external"; "local-credential": "local-credential"; }>
+const authStrategyKindSchema: z.ZodEnum<{ external: "external"; oauth: "oauth"; "local-credential": "local-credential"; }>
 ```
 
 ### authStrategyRegistry
@@ -837,17 +837,17 @@ function levelOfBasePreset({ basePreset, }: { basePreset: RoleBasePreset; }): Ca
 
 ### mcpOAuthSettings
 ```ts
-const mcpOAuthSettings: SettingsDefinition<z.ZodObject<{ enabled: z.ZodDefault<z.ZodBoolean>; writeTools: z.ZodDefault<z.ZodEnum<{ none: "none"; all: "all"; "non-destructive": "non-destructive"; }>>; allowDynamicClientRegistration: z.ZodDefault<z.ZodBoolean>; dcrRateLimitMax: z.ZodDefault<z.ZodNumber>; dcrRateLimitWindowSeconds: z.ZodDefault<z.ZodNumber>; accessTokenTtlSeconds: z.ZodDefault<z.ZodNumber>; refreshTokenTtlSeconds: z.ZodDefault<z.ZodNumber>; }, z.core.$strip>, "getMcpOAuthSettings", "setMcpOAuthSettings">
+const mcpOAuthSettings: SettingsDefinition<z.ZodObject<{ enabled: z.ZodDefault<z.ZodBoolean>; writeTools: z.ZodDefault<z.ZodEnum<{ all: "all"; none: "none"; "non-destructive": "non-destructive"; }>>; allowDynamicClientRegistration: z.ZodDefault<z.ZodBoolean>; dcrRateLimitMax: z.ZodDefault<z.ZodNumber>; dcrRateLimitWindowSeconds: z.ZodDefault<z.ZodNumber>; accessTokenTtlSeconds: z.ZodDefault<z.ZodNumber>; refreshTokenTtlSeconds: z.ZodDefault<z.ZodNumber>; }, z.core.$strip>, "getMcpOAuthSettings", "setMcpOAuthSettings">
 ```
 
 ### mcpOAuthSettingsForm
 ```ts
-const mcpOAuthSettingsForm: FormDefinition<z.ZodObject<{ enabled: z.ZodDefault<z.ZodBoolean>; writeTools: z.ZodDefault<z.ZodEnum<{ none: "none"; all: "all"; "non-destructive": "non-destructive"; }>>; allowDynamicClientRegistration: z.ZodDefault<z.ZodBoolean>; dcrRateLimitMax: z.ZodDefault<z.ZodNumber>; dcrRateLimitWindowSeconds: z.ZodDefault<z.ZodNumber>; accessTokenTtlSeconds: z.ZodDefault<z.ZodNumber>; refreshTokenTtlSeconds: z.ZodDefault<z.ZodNumber>; }, z.core.$strip>>
+const mcpOAuthSettingsForm: FormDefinition<z.ZodObject<{ enabled: z.ZodDefault<z.ZodBoolean>; writeTools: z.ZodDefault<z.ZodEnum<{ all: "all"; none: "none"; "non-destructive": "non-destructive"; }>>; allowDynamicClientRegistration: z.ZodDefault<z.ZodBoolean>; dcrRateLimitMax: z.ZodDefault<z.ZodNumber>; dcrRateLimitWindowSeconds: z.ZodDefault<z.ZodNumber>; accessTokenTtlSeconds: z.ZodDefault<z.ZodNumber>; refreshTokenTtlSeconds: z.ZodDefault<z.ZodNumber>; }, z.core.$strip>>
 ```
 
 ### mcpOAuthSettingsSchema
 ```ts
-const mcpOAuthSettingsSchema: z.ZodObject<{ enabled: z.ZodDefault<z.ZodBoolean>; writeTools: z.ZodDefault<z.ZodEnum<{ none: "none"; all: "all"; "non-destructive": "non-destructive"; }>>; allowDynamicClientRegistration: z.ZodDefault<z.ZodBoolean>; dcrRateLimitMax: z.ZodDefault<z.ZodNumber>; dcrRateLimitWindowSeconds: z.ZodDefault<z.ZodNumber>; accessTokenTtlSeconds: z.ZodDefault<z.ZodNumber>; refreshTokenTtlSeconds: z.ZodDefault<z.ZodNumber>; }, z.core.$strip>
+const mcpOAuthSettingsSchema: z.ZodObject<{ enabled: z.ZodDefault<z.ZodBoolean>; writeTools: z.ZodDefault<z.ZodEnum<{ all: "all"; none: "none"; "non-destructive": "non-destructive"; }>>; allowDynamicClientRegistration: z.ZodDefault<z.ZodBoolean>; dcrRateLimitMax: z.ZodDefault<z.ZodNumber>; dcrRateLimitWindowSeconds: z.ZodDefault<z.ZodNumber>; accessTokenTtlSeconds: z.ZodDefault<z.ZodNumber>; refreshTokenTtlSeconds: z.ZodDefault<z.ZodNumber>; }, z.core.$strip>
 ```
 
 ### mcpToolsetSchema
@@ -857,7 +857,7 @@ const mcpToolsetSchema: z.ZodEnum<{ full: "full"; compact: "compact"; }>
 
 ### mcpWriteToolsPolicySchema
 ```ts
-const mcpWriteToolsPolicySchema: z.ZodEnum<{ none: "none"; all: "all"; "non-destructive": "non-destructive"; }>
+const mcpWriteToolsPolicySchema: z.ZodEnum<{ all: "all"; none: "none"; "non-destructive": "non-destructive"; }>
 ```
 
 ### normalizeRoleCapabilityDraft
@@ -972,7 +972,7 @@ function signInPathReturningTo({ returnPath, }: { returnPath: string; }): string
 
 ### signInSettingsPage
 ```ts
-const signInSettingsPage: { readonly pluginId: string; readonly id: "sign-in"; readonly group: "organization"; readonly label: "Sign-in"; readonly description: "How people sign in (password, single sign-on, directory or social accounts), whether they may register, and the MCP server for AI clients."; readonly icon: "LogIn"; readonly routes: { readonly page: "signIn"; readonly section: "signInSecti ...[len=5286 sha1=068d8b313aa8]
+const signInSettingsPage: { readonly pluginId: string; readonly id: "sign-in"; readonly group: "organization"; readonly label: "Sign-in"; readonly description: "How people sign in (password, single sign-on, directory or social accounts), whether they may register, and the MCP server for AI clients."; readonly icon: "LogIn"; readonly routes: { readonly page: "signIn"; readonly section: "signInSecti ...[len=5286 sha1=0064df295957]
 ```
 
 ### validateGuestPresets

@@ -577,7 +577,7 @@ describe("tts service: prerendering the fixed texts of a flow", () => {
     ).toMatchObject({ skipped: true });
   });
 
-  it("fails (so the job retries) while no engine is ready", async () => {
+  it("skips, without failing, while no engine is ready (an engine install queues a fresh render)", async () => {
     const down = {
       ...chunkedEngine(),
       checkAvailable: async () => ({
@@ -590,12 +590,12 @@ describe("tts service: prerendering the fixed texts of a flow", () => {
       cache: memoryCache(),
       clips: memoryClips().clips,
     });
-    await expect(
-      tts.prerender({
+    expect(
+      await tts.prerender({
         owner: "o",
         texts: [{ text: "Hello there", locale: "en" }],
       }),
-    ).rejects.toThrow("still installing");
+    ).toEqual({ chunks: 0, synthesized: 0, skipped: true });
   });
 });
 

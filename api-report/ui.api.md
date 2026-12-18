@@ -1792,7 +1792,7 @@ const SectionCardBlock: React.FC<{ heading?: React.ReactNode; count?: number; ch
 
 ### SectionCardIconButton
 ```ts
-const SectionCardIconButton: React.ForwardRefExoticComponent<Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, "aria-label" | "children"> & { label: string; icon: React.ReactNode; } & React.RefAttributes<HTMLButtonElement>>
+const SectionCardIconButton: React.ForwardRefExoticComponent<Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, "children" | "aria-label"> & { label: string; icon: React.ReactNode; } & React.RefAttributes<HTMLButtonElement>>
 ```
 
 ### SectionCardList
@@ -2887,7 +2887,7 @@ function deltaSentiment({ direction, goodDirection, }: { direction: DeltaDirecti
 
 ### densitySchema
 ```ts
-const densitySchema: z.ZodEnum<{ comfortable: "comfortable"; compact: "compact"; }>
+const densitySchema: z.ZodEnum<{ compact: "compact"; comfortable: "comfortable"; }>
 ```
 
 ### deriveClientFieldErrors
@@ -3752,7 +3752,7 @@ const useConfirm: () => ConfirmFn
 
 ### useConnectorSetup
 ```ts
-function useConnectorSetup({ prefix, mode, schema, value, keptSecrets, idPrefix, typeId, leadSections, extraSections, extraIssues, hasTest, hasStatus, }: { prefix: string; mode: "create" | "edit"; schema: JsonSchema | undefined; value: Record<string, unknown>; keptSecrets?: readonly string[]; idPrefix: string; typeId: string | undefined; leadSections?: ReadonlyArray<EditorSectionDef>; extraSection ...[len=1284 sha1=5b1defa217c0]
+function useConnectorSetup({ prefix, mode, schema, value, keptSecrets, idPrefix, typeId, leadSections, extraSections, extraIssues, hasTest, hasStatus, }: { prefix: string; mode: "create" | "edit"; schema: JsonSchema | undefined; value: Record<string, unknown>; keptSecrets?: readonly string[]; idPrefix: string; typeId: string | undefined; leadSections?: ReadonlyArray<EditorSectionDef>; extraSection ...[len=1284 sha1=1c4edc6ddd76]
 ```
 
 ### useCreateActionScope

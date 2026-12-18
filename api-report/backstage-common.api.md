@@ -367,7 +367,7 @@ const backstageImportConfigSchema: z.ZodObject<{ catalogUrl: z.ZodURL; displayNa
 
 ### backstageImportExtrasSchema
 ```ts
-const backstageImportExtrasSchema: z.ZodObject<{ displayName: z.ZodOptional<z.ZodString>; namespaces: z.ZodArray<z.ZodString>; kinds: z.ZodArray<z.ZodString>; defaultOwnerGroup: z.ZodOptional<z.ZodString>; createTeamPerOwnerGroup: z.ZodDefault<z.ZodBoolean>; fallbackTeamId: z.ZodOptional<z.ZodString>; groupTeamMap: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodString>>; }, z.core.$strip>
+const backstageImportExtrasSchema: z.ZodObject<{ displayName: z.ZodOptional<z.ZodString>; kinds: z.ZodArray<z.ZodString>; namespaces: z.ZodArray<z.ZodString>; defaultOwnerGroup: z.ZodOptional<z.ZodString>; createTeamPerOwnerGroup: z.ZodDefault<z.ZodBoolean>; fallbackTeamId: z.ZodOptional<z.ZodString>; groupTeamMap: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodString>>; }, z.core.$strip>
 ```
 
 ### backstageImportPlanEntrySchema
@@ -477,12 +477,12 @@ const checkstackSystemIdSchema: z.ZodString
 
 ### checkstackTeamMembershipSchema
 ```ts
-const checkstackTeamMembershipSchema: z.ZodObject<{ userId: z.ZodString; source: z.ZodEnum<{ manual: "manual"; backstage: "backstage"; }>; }, z.core.$strip>
+const checkstackTeamMembershipSchema: z.ZodObject<{ userId: z.ZodString; source: z.ZodEnum<{ backstage: "backstage"; manual: "manual"; }>; }, z.core.$strip>
 ```
 
 ### checkstackTeamSchema
 ```ts
-const checkstackTeamSchema: z.ZodObject<{ id: z.ZodString; name: z.ZodString; managedByBackstage: z.ZodBoolean; members: z.ZodArray<z.ZodObject<{ userId: z.ZodString; source: z.ZodEnum<{ manual: "manual"; backstage: "backstage"; }>; }, z.core.$strip>>; }, z.core.$strip>
+const checkstackTeamSchema: z.ZodObject<{ id: z.ZodString; name: z.ZodString; managedByBackstage: z.ZodBoolean; members: z.ZodArray<z.ZodObject<{ userId: z.ZodString; source: z.ZodEnum<{ backstage: "backstage"; manual: "manual"; }>; }, z.core.$strip>>; }, z.core.$strip>
 ```
 
 ### defaultBackstageKeyForMethod
@@ -647,7 +647,7 @@ function suggestionReasonLabel({ reason, }: { reason: SuggestedEntityLink["reaso
 
 ### teamMembershipSourceSchema
 ```ts
-const teamMembershipSourceSchema: z.ZodEnum<{ manual: "manual"; backstage: "backstage"; }>
+const teamMembershipSourceSchema: z.ZodEnum<{ backstage: "backstage"; manual: "manual"; }>
 ```
 
 ### teamSyncApplyResultSchema

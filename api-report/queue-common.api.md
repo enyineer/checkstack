@@ -12,7 +12,7 @@ type JobStateDto = z.infer<typeof JobStateSchema>;
 
 ### JobStateSchema
 ```ts
-const JobStateSchema: z.ZodEnum<{ active: "active"; failed: "failed"; pending: "pending"; completed: "completed"; waiting: "waiting"; delayed: "delayed"; }>
+const JobStateSchema: z.ZodEnum<{ failed: "failed"; active: "active"; pending: "pending"; waiting: "waiting"; completed: "completed"; delayed: "delayed"; }>
 ```
 
 ### JobSummaryDto
@@ -22,7 +22,7 @@ type JobSummaryDto = z.infer<typeof JobSummaryDtoSchema>;
 
 ### JobSummaryDtoSchema
 ```ts
-const JobSummaryDtoSchema: z.ZodObject<{ id: z.ZodString; name: z.ZodOptional<z.ZodString>; state: z.ZodEnum<{ active: "active"; failed: "failed"; pending: "pending"; completed: "completed"; waiting: "waiting"; delayed: "delayed"; }>; enqueuedAt: z.ZodCoercedDate<unknown>; startedAt: z.ZodOptional<z.ZodCoercedDate<unknown>>; finishedAt: z.ZodOptional<z.ZodCoercedDate<unknown>>; attempts: z.ZodNumber; failedReason: z.ZodOptional<z.ZodString>; nextRunAt: z.ZodOptional<z.ZodCoercedDate<unknown>>; recurring: z.ZodOptional<z.ZodBoolean>; }, z.core.$strip>
+const JobSummaryDtoSchema: z.ZodObject<{ id: z.ZodString; name: z.ZodOptional<z.ZodString>; state: z.ZodEnum<{ failed: "failed"; active: "active"; pending: "pending"; waiting: "waiting"; completed: "completed"; delayed: "delayed"; }>; enqueuedAt: z.ZodCoercedDate<unknown>; startedAt: z.ZodOptional<z.ZodCoercedDate<unknown>>; finishedAt: z.ZodOptional<z.ZodCoercedDate<unknown>>; attempts: z.ZodNumber; failedReason: z.ZodOptional<z.ZodString>; nextRunAt: z.ZodOptional<z.ZodCoercedDate<unknown>>; recurring: z.ZodOptional<z.ZodBoolean>; }, z.core.$strip>
 ```
 
 ### LagSeverity
@@ -32,22 +32,22 @@ type LagSeverity = z.infer<typeof LagSeveritySchema>;
 
 ### LagSeveritySchema
 ```ts
-const LagSeveritySchema: z.ZodEnum<{ warning: "warning"; none: "none"; critical: "critical"; }>
+const LagSeveritySchema: z.ZodEnum<{ warning: "warning"; critical: "critical"; none: "none"; }>
 ```
 
 ### ListJobsInputSchema
 ```ts
-const ListJobsInputSchema: z.ZodObject<{ state: z.ZodEnum<{ active: "active"; failed: "failed"; pending: "pending"; completed: "completed"; waiting: "waiting"; delayed: "delayed"; }>; offset: z.ZodDefault<z.ZodNumber>; limit: z.ZodDefault<z.ZodNumber>; }, z.core.$strip>
+const ListJobsInputSchema: z.ZodObject<{ state: z.ZodEnum<{ failed: "failed"; active: "active"; pending: "pending"; waiting: "waiting"; completed: "completed"; delayed: "delayed"; }>; offset: z.ZodDefault<z.ZodNumber>; limit: z.ZodDefault<z.ZodNumber>; }, z.core.$strip>
 ```
 
 ### ListJobsResultSchema
 ```ts
-const ListJobsResultSchema: z.ZodObject<{ items: z.ZodArray<z.ZodObject<{ id: z.ZodString; name: z.ZodOptional<z.ZodString>; state: z.ZodEnum<{ active: "active"; failed: "failed"; pending: "pending"; completed: "completed"; waiting: "waiting"; delayed: "delayed"; }>; enqueuedAt: z.ZodCoercedDate<unknown>; startedAt: z.ZodOptional<z.ZodCoercedDate<unknown>>; finishedAt: z.ZodOptional<z.ZodCoercedDate<unknown>>; attempts: z.ZodNumber; failedReason: z.ZodOptional<z.ZodString>; nextRunAt: z.ZodOptional<z.ZodCoercedDate<unknown>>; recurring: z.ZodOptional<z.ZodBoolean>; }, z.core.$strip>>; total: z.ZodNullable<z.ZodNumber>; hasMore: z.ZodBoolean; }, z.core.$strip>
+const ListJobsResultSchema: z.ZodObject<{ items: z.ZodArray<z.ZodObject<{ id: z.ZodString; name: z.ZodOptional<z.ZodString>; state: z.ZodEnum<{ failed: "failed"; active: "active"; pending: "pending"; waiting: "waiting"; completed: "completed"; delayed: "delayed"; }>; enqueuedAt: z.ZodCoercedDate<unknown>; startedAt: z.ZodOptional<z.ZodCoercedDate<unknown>>; finishedAt: z.ZodOptional<z.ZodCoercedDate<unknown>>; attempts: z.ZodNumber; failedReason: z.ZodOptional<z.ZodString>; nextRunAt: z.ZodOptional<z.ZodCoercedDate<unknown>>; recurring: z.ZodOptional<z.ZodBoolean>; }, z.core.$strip>>; total: z.ZodNullable<z.ZodNumber>; hasMore: z.ZodBoolean; }, z.core.$strip>
 ```
 
 ### QUEUE_LAG_CHANGED
 ```ts
-const QUEUE_LAG_CHANGED: Signal<{ pending: number; severity: "warning" | "none" | "critical"; }>
+const QUEUE_LAG_CHANGED: Signal<{ pending: number; severity: "warning" | "critical" | "none"; }>
 ```
 
 ### QUEUE_PLATFORM_SCOPE
@@ -57,7 +57,7 @@ const QUEUE_PLATFORM_SCOPE: "platform"
 
 ### QueueApi
 ```ts
-const QueueApi: ClientDefinition<{ getPlugins: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodArray<z.ZodObject<{ icon: z.ZodOptional<z.ZodType<PluginIcon, unknown, z.core.$ZodTypeInternals<PluginIcon, unknown>>>; id: z.ZodString; label: z.ZodString; order: z.ZodOptional<z.ZodNumber>; description: z.ZodOptional<z.ZodString>; deprecated: z.ZodOptional<z.ZodObject<{ reason: z.ZodS ...[len=5018 sha1=9864e1f622a4]
+const QueueApi: ClientDefinition<{ getPlugins: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodArray<z.ZodObject<{ order: z.ZodOptional<z.ZodNumber>; label: z.ZodString; keywords: z.ZodOptional<z.ZodArray<z.ZodString>>; icon: z.ZodOptional<z.ZodType<PluginIcon, unknown, z.core.$ZodTypeInternals<PluginIcon, unknown>>>; description: z.ZodOptional<z.ZodString>; category: z.ZodOption ...[len=5018 sha1=d59c6be4b2f9]
 ```
 
 ### QueueBackendStatusSchema
@@ -92,7 +92,7 @@ interface QueueFollowResource { scope: string; label: string; }
 
 ### QueueLagStatusSchema
 ```ts
-const QueueLagStatusSchema: z.ZodObject<{ pending: z.ZodNumber; severity: z.ZodEnum<{ warning: "warning"; none: "none"; critical: "critical"; }>; thresholds: z.ZodObject<{ warningThreshold: z.ZodDefault<z.ZodNumber>; criticalThreshold: z.ZodDefault<z.ZodNumber>; }, z.core.$strip>; }, z.core.$strip>
+const QueueLagStatusSchema: z.ZodObject<{ pending: z.ZodNumber; severity: z.ZodEnum<{ warning: "warning"; critical: "critical"; none: "none"; }>; thresholds: z.ZodObject<{ warningThreshold: z.ZodDefault<z.ZodNumber>; criticalThreshold: z.ZodDefault<z.ZodNumber>; }, z.core.$strip>; }, z.core.$strip>
 ```
 
 ### QueueLagThresholds
@@ -112,7 +112,7 @@ type QueuePluginDto = z.infer<typeof QueuePluginDtoSchema>;
 
 ### QueuePluginDtoSchema
 ```ts
-const QueuePluginDtoSchema: z.ZodObject<{ icon: z.ZodOptional<z.ZodType<PluginIcon, unknown, z.core.$ZodTypeInternals<PluginIcon, unknown>>>; id: z.ZodString; label: z.ZodString; order: z.ZodOptional<z.ZodNumber>; description: z.ZodOptional<z.ZodString>; deprecated: z.ZodOptional<z.ZodObject<{ reason: z.ZodString; since: z.ZodOptional<z.ZodString>; replacedBy: z.ZodOptional<z.ZodString>; }, z.core.$strip>>; since: z.ZodOptional<z.ZodString>; keywords: z.ZodOptional<z.ZodArray<z.ZodString>>; category: z.ZodOptional<z.ZodString>; stability: z.ZodOptional<z.ZodEnum<{ stable: "stable"; beta: "beta"; experimental: "experimental"; }>>; docsUrl: z.ZodOptional<z.ZodString>; capabilities: z.ZodObject<{ distributed: z.ZodBoolean; persistent: z.ZodBoolean; recurring: z.ZodBoolean; delay: z.ZodBoolean; priority: z.ZodBoolean; }, z.core.$strip>; isDefault: z.ZodBoolean; configVersion: z.ZodNumber; configSchema: z.ZodRecord<z.ZodString, z.ZodUnknown>; }, z.core.$strip>
+const QueuePluginDtoSchema: z.ZodObject<{ order: z.ZodOptional<z.ZodNumber>; label: z.ZodString; keywords: z.ZodOptional<z.ZodArray<z.ZodString>>; icon: z.ZodOptional<z.ZodType<PluginIcon, unknown, z.core.$ZodTypeInternals<PluginIcon, unknown>>>; description: z.ZodOptional<z.ZodString>; category: z.ZodOptional<z.ZodString>; id: z.ZodString; deprecated: z.ZodOptional<z.ZodObject<{ reason: z.ZodString; since: z.ZodOptional<z.ZodString>; replacedBy: z.ZodOptional<z.ZodString>; }, z.core.$strip>>; since: z.ZodOptional<z.ZodString>; docsUrl: z.ZodOptional<z.ZodString>; stability: z.ZodOptional<z.ZodEnum<{ stable: "stable"; beta: "beta"; experimental: "experimental"; }>>; capabilities: z.ZodObject<{ distributed: z.ZodBoolean; persistent: z.ZodBoolean; recurring: z.ZodBoolean; delay: z.ZodBoolean; priority: z.ZodBoolean; }, z.core.$strip>; isDefault: z.ZodBoolean; configVersion: z.ZodNumber; configSchema: z.ZodRecord<z.ZodString, z.ZodUnknown>; }, z.core.$strip>
 ```
 
 ### QueueStatsDtoSchema
@@ -177,7 +177,7 @@ const queueCapabilities: Record<"view" | "manage", CapabilityDefinition>
 
 ### queueContract
 ```ts
-const queueContract: { getPlugins: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodArray<z.ZodObject<{ icon: z.ZodOptional<z.ZodType<PluginIcon, unknown, z.core.$ZodTypeInternals<PluginIcon, unknown>>>; id: z.ZodString; label: z.ZodString; order: z.ZodOptional<z.ZodNumber>; description: z.ZodOptional<z.ZodString>; deprecated: z.ZodOptional<z.ZodObject<{ reason: z.ZodString; since ...[len=5005 sha1=2a194b5d8e48]
+const queueContract: { getPlugins: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodArray<z.ZodObject<{ order: z.ZodOptional<z.ZodNumber>; label: z.ZodString; keywords: z.ZodOptional<z.ZodArray<z.ZodString>>; icon: z.ZodOptional<z.ZodType<PluginIcon, unknown, z.core.$ZodTypeInternals<PluginIcon, unknown>>>; description: z.ZodOptional<z.ZodString>; category: z.ZodOptional<z.ZodStri ...[len=5005 sha1=5e38109d637a]
 ```
 
 ### queueLagAlertType
@@ -192,7 +192,7 @@ const queueLagCollapseKey: (entityIds_0: string, ...entityIds: string[]) => stri
 
 ### queueLagProblem
 ```ts
-const queueLagProblem: ProblemKind<{ scope: "platform"; }, { pending: number; lagSeverity: "warning" | "none" | "critical"; warningThreshold: number; criticalThreshold: number; }>
+const queueLagProblem: ProblemKind<{ scope: "platform"; }, { pending: number; lagSeverity: "warning" | "critical" | "none"; warningThreshold: number; criticalThreshold: number; }>
 ```
 
 ### queueLagThresholds

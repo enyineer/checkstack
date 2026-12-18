@@ -187,7 +187,7 @@ type ListMetricNames = z.infer<typeof ListMetricNamesSchema>;
 
 ### ListMetricNamesAcrossStreamsResultSchema
 ```ts
-const ListMetricNamesAcrossStreamsResultSchema: z.ZodObject<{ streams: z.ZodArray<z.ZodObject<{ id: z.ZodString; name: z.ZodString; }, z.core.$strip>>; deniedStreamIds: z.ZodArray<z.ZodString>; truncated: z.ZodBoolean; names: z.ZodArray<z.ZodObject<{ name: z.ZodString; type: z.ZodEnum<{ counter: "counter"; gauge: "gauge"; }>; counterKind: z.ZodNullable<z.ZodEnum<{ delta: "delta"; cumulative: "cumulative"; }>>; unit: z.ZodNullable<z.ZodString>; help: z.ZodNullable<z.ZodString>; seriesCount: z.ZodNumber; lastSeenAt: z.ZodDate; streamId: z.ZodString; }, z.core.$strip>>; }, z.core.$strip>
+const ListMetricNamesAcrossStreamsResultSchema: z.ZodObject<{ streams: z.ZodArray<z.ZodObject<{ id: z.ZodString; name: z.ZodString; }, z.core.$strip>>; deniedStreamIds: z.ZodArray<z.ZodString>; truncated: z.ZodBoolean; names: z.ZodArray<z.ZodObject<{ name: z.ZodString; type: z.ZodEnum<{ gauge: "gauge"; counter: "counter"; }>; counterKind: z.ZodNullable<z.ZodEnum<{ delta: "delta"; cumulative: "cumulative"; }>>; unit: z.ZodNullable<z.ZodString>; help: z.ZodNullable<z.ZodString>; seriesCount: z.ZodNumber; lastSeenAt: z.ZodDate; streamId: z.ZodString; }, z.core.$strip>>; }, z.core.$strip>
 ```
 
 ### ListMetricNamesAcrossStreamsSchema
@@ -197,7 +197,7 @@ const ListMetricNamesAcrossStreamsSchema: z.ZodObject<{ streamIds: z.ZodOptional
 
 ### ListMetricNamesResultSchema
 ```ts
-const ListMetricNamesResultSchema: z.ZodObject<{ names: z.ZodArray<z.ZodObject<{ name: z.ZodString; type: z.ZodEnum<{ counter: "counter"; gauge: "gauge"; }>; counterKind: z.ZodNullable<z.ZodEnum<{ delta: "delta"; cumulative: "cumulative"; }>>; unit: z.ZodNullable<z.ZodString>; help: z.ZodNullable<z.ZodString>; seriesCount: z.ZodNumber; lastSeenAt: z.ZodDate; }, z.core.$strip>>; }, z.core.$strip>
+const ListMetricNamesResultSchema: z.ZodObject<{ names: z.ZodArray<z.ZodObject<{ name: z.ZodString; type: z.ZodEnum<{ gauge: "gauge"; counter: "counter"; }>; counterKind: z.ZodNullable<z.ZodEnum<{ delta: "delta"; cumulative: "cumulative"; }>>; unit: z.ZodNullable<z.ZodString>; help: z.ZodNullable<z.ZodString>; seriesCount: z.ZodNumber; lastSeenAt: z.ZodDate; }, z.core.$strip>>; }, z.core.$strip>
 ```
 
 ### ListMetricNamesSchema
@@ -327,7 +327,7 @@ const METRIC_AGGREGATIONS: readonly ["avg", "sum", "min", "max", "last", "count"
 
 ### METRIC_AGGREGATION_LABELS
 ```ts
-const METRIC_AGGREGATION_LABELS: Record<"max" | "min" | "count" | "avg" | "rate" | "last" | "sum", string>
+const METRIC_AGGREGATION_LABELS: Record<"min" | "count" | "max" | "last" | "sum" | "avg" | "rate", string>
 ```
 
 ### METRIC_STREAM_SETTINGS_CONFIG_KEYS
@@ -372,7 +372,7 @@ type MetricNameInfo = z.infer<typeof MetricNameInfoSchema>;
 
 ### MetricNameInfoSchema
 ```ts
-const MetricNameInfoSchema: z.ZodObject<{ name: z.ZodString; type: z.ZodEnum<{ counter: "counter"; gauge: "gauge"; }>; counterKind: z.ZodNullable<z.ZodEnum<{ delta: "delta"; cumulative: "cumulative"; }>>; unit: z.ZodNullable<z.ZodString>; help: z.ZodNullable<z.ZodString>; seriesCount: z.ZodNumber; lastSeenAt: z.ZodDate; }, z.core.$strip>
+const MetricNameInfoSchema: z.ZodObject<{ name: z.ZodString; type: z.ZodEnum<{ gauge: "gauge"; counter: "counter"; }>; counterKind: z.ZodNullable<z.ZodEnum<{ delta: "delta"; cumulative: "cumulative"; }>>; unit: z.ZodNullable<z.ZodString>; help: z.ZodNullable<z.ZodString>; seriesCount: z.ZodNumber; lastSeenAt: z.ZodDate; }, z.core.$strip>
 ```
 
 ### MetricQuery
@@ -387,7 +387,7 @@ const MetricQueryLabelFilterSchema: z.ZodObject<{ key: z.ZodDefault<z.ZodString>
 
 ### MetricQuerySchema
 ```ts
-const MetricQuerySchema: z.ZodObject<{ streamId: z.ZodDefault<z.ZodString>; metricName: z.ZodDefault<z.ZodString>; labelFilters: z.ZodDefault<z.ZodArray<z.ZodObject<{ key: z.ZodDefault<z.ZodString>; value: z.ZodDefault<z.ZodString>; }, z.core.$strip>>>; aggregation: z.ZodDefault<z.ZodEnum<{ max: "max"; min: "min"; count: "count"; avg: "avg"; rate: "rate"; last: "last"; sum: "sum"; }>>; groupBy: z.ZodDefault<z.ZodString>; }, z.core.$strip>
+const MetricQuerySchema: z.ZodObject<{ streamId: z.ZodDefault<z.ZodString>; metricName: z.ZodDefault<z.ZodString>; labelFilters: z.ZodDefault<z.ZodArray<z.ZodObject<{ key: z.ZodDefault<z.ZodString>; value: z.ZodDefault<z.ZodString>; }, z.core.$strip>>>; aggregation: z.ZodDefault<z.ZodEnum<{ min: "min"; count: "count"; max: "max"; last: "last"; sum: "sum"; avg: "avg"; rate: "rate"; }>>; groupBy: z.ZodDefault<z.ZodString>; }, z.core.$strip>
 ```
 
 ### MetricScrapeFailingEvidenceSchema
@@ -472,7 +472,7 @@ type MetricType = z.infer<typeof MetricTypeSchema>;
 
 ### MetricTypeSchema
 ```ts
-const MetricTypeSchema: z.ZodEnum<{ counter: "counter"; gauge: "gauge"; }>
+const MetricTypeSchema: z.ZodEnum<{ gauge: "gauge"; counter: "counter"; }>
 ```
 
 ### MetricWindowCollectorConfig
@@ -497,7 +497,7 @@ const MetricWindowResultSchema: z.ZodObject<{ lastValue: z.ZodNumber; avgValue: 
 
 ### MetricstreamApi
 ```ts
-const MetricstreamApi: ClientDefinition<{ createStream: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ name: z.ZodString; description: z.ZodOptional<z.ZodString>; environmentId: z.ZodOptional<z.ZodString>; config: z.ZodOptional<z.ZodObject<{ seriesCap: z.ZodOptional<z.ZodDefault<z.ZodNumber>>; minuteRetentionHours: z.ZodOptional<z.ZodDefault<z.ZodNumber>>; hourlyRetentionDays: z.ZodOptional ...[len=15440 sha1=b92eb425cbf4]
+const MetricstreamApi: ClientDefinition<{ createStream: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ name: z.ZodString; description: z.ZodOptional<z.ZodString>; environmentId: z.ZodOptional<z.ZodString>; config: z.ZodOptional<z.ZodObject<{ seriesCap: z.ZodOptional<z.ZodDefault<z.ZodNumber>>; minuteRetentionHours: z.ZodOptional<z.ZodDefault<z.ZodNumber>>; hourlyRetentionDays: z.ZodOptional ...[len=15440 sha1=d0404e0e466a]
 ```
 
 ### MetricstreamForwardBatch
@@ -507,7 +507,7 @@ type MetricstreamForwardBatch = z.infer<typeof MetricstreamForwardBatchSchema>;
 
 ### MetricstreamForwardBatchSchema
 ```ts
-const MetricstreamForwardBatchSchema: z.ZodArray<z.ZodObject<{ streamToken: z.ZodString; datapoints: z.ZodArray<z.ZodObject<{ name: z.ZodString; type: z.ZodEnum<{ counter: "counter"; gauge: "gauge"; }>; counterKind: z.ZodOptional<z.ZodEnum<{ delta: "delta"; cumulative: "cumulative"; }>>; unit: z.ZodOptional<z.ZodString>; labels: z.ZodRecord<z.ZodString, z.ZodString>; value: z.ZodNumber; ts: z.ZodString; exemplars: z.ZodOptional<z.ZodArray<z.ZodObject<{ traceId: z.ZodString; spanId: z.ZodOptional<z.ZodString>; value: z.ZodNumber; ts: z.ZodString; }, z.core.$strip>>>; }, z.core.$strip>>; }, z.core.$strip>>
+const MetricstreamForwardBatchSchema: z.ZodArray<z.ZodObject<{ streamToken: z.ZodString; datapoints: z.ZodArray<z.ZodObject<{ name: z.ZodString; type: z.ZodEnum<{ gauge: "gauge"; counter: "counter"; }>; counterKind: z.ZodOptional<z.ZodEnum<{ delta: "delta"; cumulative: "cumulative"; }>>; unit: z.ZodOptional<z.ZodString>; labels: z.ZodRecord<z.ZodString, z.ZodString>; value: z.ZodNumber; ts: z.ZodString; exemplars: z.ZodOptional<z.ZodArray<z.ZodObject<{ traceId: z.ZodString; spanId: z.ZodOptional<z.ZodString>; value: z.ZodNumber; ts: z.ZodString; }, z.core.$strip>>>; }, z.core.$strip>>; }, z.core.$strip>>
 ```
 
 ### MetricstreamSignalEventType
@@ -527,7 +527,7 @@ type NormalizedDatapoint = z.infer<typeof NormalizedDatapointSchema>;
 
 ### NormalizedDatapointSchema
 ```ts
-const NormalizedDatapointSchema: z.ZodObject<{ name: z.ZodString; type: z.ZodEnum<{ counter: "counter"; gauge: "gauge"; }>; counterKind: z.ZodOptional<z.ZodEnum<{ delta: "delta"; cumulative: "cumulative"; }>>; unit: z.ZodOptional<z.ZodString>; labels: z.ZodRecord<z.ZodString, z.ZodString>; value: z.ZodNumber; ts: z.ZodDate; exemplars: z.ZodOptional<z.ZodArray<z.ZodObject<{ traceId: z.ZodString; spanId: z.ZodOptional<z.ZodString>; value: z.ZodNumber; ts: z.ZodDate; }, z.core.$strip>>>; }, z.core.$strip>
+const NormalizedDatapointSchema: z.ZodObject<{ name: z.ZodString; type: z.ZodEnum<{ gauge: "gauge"; counter: "counter"; }>; counterKind: z.ZodOptional<z.ZodEnum<{ delta: "delta"; cumulative: "cumulative"; }>>; unit: z.ZodOptional<z.ZodString>; labels: z.ZodRecord<z.ZodString, z.ZodString>; value: z.ZodNumber; ts: z.ZodDate; exemplars: z.ZodOptional<z.ZodArray<z.ZodObject<{ traceId: z.ZodString; spanId: z.ZodOptional<z.ZodString>; value: z.ZodNumber; ts: z.ZodDate; }, z.core.$strip>>>; }, z.core.$strip>
 ```
 
 ### OTLP_RESOURCE_LABEL_ALLOWLIST
@@ -662,7 +662,7 @@ type StreamMetricName = z.infer<typeof StreamMetricNameSchema>;
 
 ### StreamMetricNameSchema
 ```ts
-const StreamMetricNameSchema: z.ZodObject<{ name: z.ZodString; type: z.ZodEnum<{ counter: "counter"; gauge: "gauge"; }>; counterKind: z.ZodNullable<z.ZodEnum<{ delta: "delta"; cumulative: "cumulative"; }>>; unit: z.ZodNullable<z.ZodString>; help: z.ZodNullable<z.ZodString>; seriesCount: z.ZodNumber; lastSeenAt: z.ZodDate; streamId: z.ZodString; }, z.core.$strip>
+const StreamMetricNameSchema: z.ZodObject<{ name: z.ZodString; type: z.ZodEnum<{ gauge: "gauge"; counter: "counter"; }>; counterKind: z.ZodNullable<z.ZodEnum<{ delta: "delta"; cumulative: "cumulative"; }>>; unit: z.ZodNullable<z.ZodString>; help: z.ZodNullable<z.ZodString>; seriesCount: z.ZodNumber; lastSeenAt: z.ZodDate; streamId: z.ZodString; }, z.core.$strip>
 ```
 
 ### StreamOverview
@@ -672,7 +672,7 @@ type StreamOverview = z.infer<typeof StreamOverviewSchema>;
 
 ### StreamOverviewSchema
 ```ts
-const StreamOverviewSchema: z.ZodObject<{ stream: z.ZodObject<{ id: z.ZodString; name: z.ZodString; description: z.ZodNullable<z.ZodString>; environmentId: z.ZodNullable<z.ZodString>; config: z.ZodObject<{ seriesCap: z.ZodDefault<z.ZodNumber>; minuteRetentionHours: z.ZodDefault<z.ZodNumber>; hourlyRetentionDays: z.ZodDefault<z.ZodNumber>; softDatapointsPerMinute: z.ZodDefault<z.ZodNumber>; maxDatapointsPerRequest: z.ZodDefault<z.ZodNumber>; }, z.core.$strip>; createdAt: z.ZodDate; updatedAt: z.ZodDate; }, z.core.$strip>; activity: z.ZodNullable<z.ZodObject<{ streamId: z.ZodString; lastReceivedAt: z.ZodNullable<z.ZodDate>; approxDatapointsPerMinute: z.ZodNumber; droppedSeriesCount: z.ZodNumber; droppedDatapointsCount: z.ZodNumber; droppedInTransitCount: z.ZodNumber; }, z.core.$strip>>; seriesCount: z.ZodNumber; seriesCap: z.ZodNumber; topMetrics: z.ZodArray<z.ZodObject<{ name: z.ZodString; type: z.ZodEnum<{ counter: "counter"; gauge: "gauge"; }>; counterKind: z.ZodNullable<z.ZodEnum<{ delta: "delta"; cumulative: "cumulative"; }>>; unit: z.ZodNullable<z.ZodString>; help: z.ZodNullable<z.ZodString>; seriesCount: z.ZodNumber; lastSeenAt: z.ZodDate; }, z.core.$strip>>; }, z.core.$strip>
+const StreamOverviewSchema: z.ZodObject<{ stream: z.ZodObject<{ id: z.ZodString; name: z.ZodString; description: z.ZodNullable<z.ZodString>; environmentId: z.ZodNullable<z.ZodString>; config: z.ZodObject<{ seriesCap: z.ZodDefault<z.ZodNumber>; minuteRetentionHours: z.ZodDefault<z.ZodNumber>; hourlyRetentionDays: z.ZodDefault<z.ZodNumber>; softDatapointsPerMinute: z.ZodDefault<z.ZodNumber>; maxDatapointsPerRequest: z.ZodDefault<z.ZodNumber>; }, z.core.$strip>; createdAt: z.ZodDate; updatedAt: z.ZodDate; }, z.core.$strip>; activity: z.ZodNullable<z.ZodObject<{ streamId: z.ZodString; lastReceivedAt: z.ZodNullable<z.ZodDate>; approxDatapointsPerMinute: z.ZodNumber; droppedSeriesCount: z.ZodNumber; droppedDatapointsCount: z.ZodNumber; droppedInTransitCount: z.ZodNumber; }, z.core.$strip>>; seriesCount: z.ZodNumber; seriesCap: z.ZodNumber; topMetrics: z.ZodArray<z.ZodObject<{ name: z.ZodString; type: z.ZodEnum<{ gauge: "gauge"; counter: "counter"; }>; counterKind: z.ZodNullable<z.ZodEnum<{ delta: "delta"; cumulative: "cumulative"; }>>; unit: z.ZodNullable<z.ZodString>; help: z.ZodNullable<z.ZodString>; seriesCount: z.ZodNumber; lastSeenAt: z.ZodDate; }, z.core.$strip>>; }, z.core.$strip>
 ```
 
 ### UpdateMetricStream
@@ -692,7 +692,7 @@ type WireDatapoint = z.infer<typeof WireDatapointSchema>;
 
 ### WireDatapointSchema
 ```ts
-const WireDatapointSchema: z.ZodObject<{ name: z.ZodString; type: z.ZodEnum<{ counter: "counter"; gauge: "gauge"; }>; counterKind: z.ZodOptional<z.ZodEnum<{ delta: "delta"; cumulative: "cumulative"; }>>; unit: z.ZodOptional<z.ZodString>; labels: z.ZodRecord<z.ZodString, z.ZodString>; value: z.ZodNumber; ts: z.ZodString; exemplars: z.ZodOptional<z.ZodArray<z.ZodObject<{ traceId: z.ZodString; spanId: z.ZodOptional<z.ZodString>; value: z.ZodNumber; ts: z.ZodString; }, z.core.$strip>>>; }, z.core.$strip>
+const WireDatapointSchema: z.ZodObject<{ name: z.ZodString; type: z.ZodEnum<{ gauge: "gauge"; counter: "counter"; }>; counterKind: z.ZodOptional<z.ZodEnum<{ delta: "delta"; cumulative: "cumulative"; }>>; unit: z.ZodOptional<z.ZodString>; labels: z.ZodRecord<z.ZodString, z.ZodString>; value: z.ZodNumber; ts: z.ZodString; exemplars: z.ZodOptional<z.ZodArray<z.ZodObject<{ traceId: z.ZodString; spanId: z.ZodOptional<z.ZodString>; value: z.ZodNumber; ts: z.ZodString; }, z.core.$strip>>>; }, z.core.$strip>
 ```
 
 ### WireExemplar
@@ -797,7 +797,7 @@ function maxEditableLabelFilters({ groupBy, }: { groupBy: string; }): number
 
 ### metricDataSourceSpec
 ```ts
-const metricDataSourceSpec: DashboardDataSourceSpec<{ streamId: string; metricName: string; labelFilters: { key: string; value: string; }[]; aggregation: "max" | "min" | "count" | "avg" | "rate" | "last" | "sum"; groupBy: string; }>
+const metricDataSourceSpec: DashboardDataSourceSpec<{ streamId: string; metricName: string; labelFilters: { key: string; value: string; }[]; aggregation: "min" | "count" | "max" | "last" | "sum" | "avg" | "rate"; groupBy: string; }>
 ```
 
 ### metricEventToKind
@@ -842,7 +842,7 @@ const metricstreamCapabilities: Record<"view" | "edit", CapabilityDefinition>
 
 ### metricstreamContract
 ```ts
-const metricstreamContract: { createStream: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ name: z.ZodString; description: z.ZodOptional<z.ZodString>; environmentId: z.ZodOptional<z.ZodString>; config: z.ZodOptional<z.ZodObject<{ seriesCap: z.ZodOptional<z.ZodDefault<z.ZodNumber>>; minuteRetentionHours: z.ZodOptional<z.ZodDefault<z.ZodNumber>>; hourlyRetentionDays: z.ZodOptional<z.ZodDefaul ...[len=15427 sha1=62ceab05055f]
+const metricstreamContract: { createStream: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ name: z.ZodString; description: z.ZodOptional<z.ZodString>; environmentId: z.ZodOptional<z.ZodString>; config: z.ZodOptional<z.ZodObject<{ seriesCap: z.ZodOptional<z.ZodDefault<z.ZodNumber>>; minuteRetentionHours: z.ZodOptional<z.ZodDefault<z.ZodNumber>>; hourlyRetentionDays: z.ZodOptional<z.ZodDefaul ...[len=15427 sha1=bff32ea187d7]
 ```
 
 ### metricstreamProblemCollapseKey

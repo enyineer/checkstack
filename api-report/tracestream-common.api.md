@@ -442,7 +442,7 @@ const TRACES_MAX_LIMIT: 100
 
 ### TRACES_MODE_LABELS
 ```ts
-const TRACES_MODE_LABELS: Record<"errors" | "latency" | "traces" | "throughput" | "errorRate", string>
+const TRACES_MODE_LABELS: Record<"errors" | "traces" | "throughput" | "errorRate" | "latency", string>
 ```
 
 ### TRACES_QUERY_MODES
@@ -632,7 +632,7 @@ type TracesQueryMode = (typeof TRACES_QUERY_MODES)[number];
 
 ### TracesQuerySchema
 ```ts
-const TracesQuerySchema: z.ZodObject<{ streamId: z.ZodDefault<z.ZodString>; mode: z.ZodDefault<z.ZodEnum<{ errors: "errors"; latency: "latency"; traces: "traces"; throughput: "throughput"; errorRate: "errorRate"; }>>; serviceName: z.ZodDefault<z.ZodString>; spanName: z.ZodDefault<z.ZodString>; onlyErrors: z.ZodDefault<z.ZodBoolean>; limit: z.ZodDefault<z.ZodNumber>; }, z.core.$strip>
+const TracesQuerySchema: z.ZodObject<{ streamId: z.ZodDefault<z.ZodString>; mode: z.ZodDefault<z.ZodEnum<{ errors: "errors"; traces: "traces"; throughput: "throughput"; errorRate: "errorRate"; latency: "latency"; }>>; serviceName: z.ZodDefault<z.ZodString>; spanName: z.ZodDefault<z.ZodString>; onlyErrors: z.ZodDefault<z.ZodBoolean>; limit: z.ZodDefault<z.ZodNumber>; }, z.core.$strip>
 ```
 
 ### TracestreamApi
@@ -787,7 +787,7 @@ const traceStreamSettingsForm: FormDefinition<z.ZodObject<{ hotRetentionHours: z
 
 ### tracesDataSourceSpec
 ```ts
-const tracesDataSourceSpec: DashboardDataSourceSpec<{ streamId: string; mode: "errors" | "latency" | "traces" | "throughput" | "errorRate"; serviceName: string; spanName: string; onlyErrors: boolean; limit: number; }>
+const tracesDataSourceSpec: DashboardDataSourceSpec<{ streamId: string; mode: "errors" | "traces" | "throughput" | "errorRate" | "latency"; serviceName: string; spanName: string; onlyErrors: boolean; limit: number; }>
 ```
 
 ### tracesToWallSummaryFrame

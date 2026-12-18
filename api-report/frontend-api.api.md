@@ -587,7 +587,7 @@ type PluginClient<T extends ClientDefinition> = WrappedClient<NonNullable<T["__c
 
 ### PluginErrorBoundary
 ```ts
-class PluginErrorBoundary { UNSAFE_componentWillMount?: (() => void) | undefined; UNSAFE_componentWillReceiveProps?: ((nextProps: Readonly<PluginErrorBoundaryProps>, nextContext: any) => void) | undefined; UNSAFE_componentWillUpdate?: ((nextProps: Readonly<PluginErrorBoundaryProps>, nextState: Readonly<PluginErrorBoundaryState>, nextContext: any) => void) | undefined; componentDidCatch(error: unkn ...[len=2151 sha1=6dd9e1bf3b7b]
+class PluginErrorBoundary { UNSAFE_componentWillMount?: (() => void) | undefined; UNSAFE_componentWillReceiveProps?: ((nextProps: Readonly<PluginErrorBoundaryProps>, nextContext: any) => void) | undefined; UNSAFE_componentWillUpdate?: ((nextProps: Readonly<PluginErrorBoundaryProps>, nextState: Readonly<PluginErrorBoundaryState>, nextContext: any) => void) | undefined; componentDidCatch(error: unkn ...[len=2151 sha1=f6a73e692ed4]
 ```
 
 ### PluginErrorBoundaryProps

@@ -82,7 +82,7 @@ const integrationAccess: { read: AccessRule; operate: AccessRule; manage: Access
 
 ### integrationCapabilities
 ```ts
-const integrationCapabilities: Record<"view" | "test" | "manage", CapabilityDefinition>
+const integrationCapabilities: Record<"view" | "manage" | "test", CapabilityDefinition>
 ```
 
 ### integrationContract

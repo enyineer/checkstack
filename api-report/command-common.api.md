@@ -12,7 +12,7 @@ const COMMAND_CATEGORY: MessageRef
 
 ### CommandApi
 ```ts
-const CommandApi: ClientDefinition<{ search: ContractProcedureBuilderWithInputOutput<ZodObject<{ query: ZodString; }, $strip>, ZodArray<ZodObject<{ id: ZodString; type: ZodEnum<{ setting: "setting"; entity: "entity"; command: "command"; }>; title: ZodString; subtitle: ZodOptional<ZodString>; score: ZodOptional<ZodNumber>; iconName: ZodOptional<ZodString>; category: ZodString; route: ZodOptional<Zo ...[len=2825 sha1=39a1408b72c8]
+const CommandApi: ClientDefinition<{ search: ContractProcedureBuilderWithInputOutput<ZodObject<{ query: ZodString; }, $strip>, ZodArray<ZodObject<{ id: ZodString; type: ZodEnum<{ entity: "entity"; command: "command"; setting: "setting"; }>; title: ZodString; subtitle: ZodOptional<ZodString>; score: ZodOptional<ZodNumber>; iconName: ZodOptional<ZodString>; category: ZodString; route: ZodOptional<Zo ...[len=2825 sha1=e5871daff135]
 ```
 
 ### FoundSettingsPage
@@ -22,7 +22,7 @@ type FoundSettingsPage = z.infer<typeof FoundSettingsPageSchema>;
 
 ### FoundSettingsPageSchema
 ```ts
-const FoundSettingsPageSchema: z.ZodObject<{ id: z.ZodString; group: z.ZodEnum<{ personal: "personal"; platform: "platform"; organization: "organization"; }>; label: z.ZodString; description: z.ZodString; path: z.ZodString; breadcrumb: z.ZodString; sections: z.ZodArray<z.ZodObject<{ id: z.ZodString; label: z.ZodString; description: z.ZodOptional<z.ZodString>; path: z.ZodString; fields: z.ZodArray<z.ZodString>; tools: z.ZodArray<z.ZodString>; }, z.core.$strip>>; }, z.core.$strip>
+const FoundSettingsPageSchema: z.ZodObject<{ id: z.ZodString; group: z.ZodEnum<{ organization: "organization"; personal: "personal"; platform: "platform"; }>; label: z.ZodString; description: z.ZodString; path: z.ZodString; breadcrumb: z.ZodString; sections: z.ZodArray<z.ZodObject<{ id: z.ZodString; label: z.ZodString; description: z.ZodOptional<z.ZodString>; path: z.ZodString; fields: z.ZodArray<z.ZodString>; tools: z.ZodArray<z.ZodString>; }, z.core.$strip>>; }, z.core.$strip>
 ```
 
 ### FoundSettingsSectionSchema
@@ -37,12 +37,12 @@ type SearchResult = z.infer<typeof SearchResultSchema>;
 
 ### SearchResultSchema
 ```ts
-const SearchResultSchema: z.ZodObject<{ id: z.ZodString; type: z.ZodEnum<{ setting: "setting"; entity: "entity"; command: "command"; }>; title: z.ZodString; subtitle: z.ZodOptional<z.ZodString>; score: z.ZodOptional<z.ZodNumber>; iconName: z.ZodOptional<z.ZodString>; category: z.ZodString; route: z.ZodOptional<z.ZodString>; shortcuts: z.ZodOptional<z.ZodArray<z.ZodString>>; requiredAccessRules: z.ZodOptional<z.ZodArray<z.ZodString>>; manageCapability: z.ZodOptional<z.ZodObject<{ objectType: z.ZodString; parentType: z.ZodOptional<z.ZodString>; }, z.core.$strip>>; }, z.core.$strip>
+const SearchResultSchema: z.ZodObject<{ id: z.ZodString; type: z.ZodEnum<{ entity: "entity"; command: "command"; setting: "setting"; }>; title: z.ZodString; subtitle: z.ZodOptional<z.ZodString>; score: z.ZodOptional<z.ZodNumber>; iconName: z.ZodOptional<z.ZodString>; category: z.ZodString; route: z.ZodOptional<z.ZodString>; shortcuts: z.ZodOptional<z.ZodArray<z.ZodString>>; requiredAccessRules: z.ZodOptional<z.ZodArray<z.ZodString>>; manageCapability: z.ZodOptional<z.ZodObject<{ objectType: z.ZodString; parentType: z.ZodOptional<z.ZodString>; }, z.core.$strip>>; }, z.core.$strip>
 ```
 
 ### commandContract
 ```ts
-const commandContract: { search: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ query: z.ZodString; }, z.core.$strip>, z.ZodArray<z.ZodObject<{ id: z.ZodString; type: z.ZodEnum<{ setting: "setting"; entity: "entity"; command: "command"; }>; title: z.ZodString; subtitle: z.ZodOptional<z.ZodString>; score: z.ZodOptional<z.ZodNumber>; iconName: z.ZodOptional<z.ZodString>; category: z.ZodString ...[len=3065 sha1=0cd0cd3125c3]
+const commandContract: { search: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ query: z.ZodString; }, z.core.$strip>, z.ZodArray<z.ZodObject<{ id: z.ZodString; type: z.ZodEnum<{ entity: "entity"; command: "command"; setting: "setting"; }>; title: z.ZodString; subtitle: z.ZodOptional<z.ZodString>; score: z.ZodOptional<z.ZodNumber>; iconName: z.ZodOptional<z.ZodString>; category: z.ZodString ...[len=3065 sha1=9c0d7d75c579]
 ```
 
 ### commandMessages

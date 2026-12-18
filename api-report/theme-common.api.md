@@ -7,7 +7,7 @@
 
 ### DEFAULT_UI_PREFERENCES
 ```ts
-const DEFAULT_UI_PREFERENCES: { density: "comfortable" | "compact"; reduceMotion: boolean; timeZone: string; }
+const DEFAULT_UI_PREFERENCES: { density: "compact" | "comfortable"; reduceMotion: boolean; timeZone: string; }
 ```
 
 ### GetUiPreferencesOutput
@@ -17,7 +17,7 @@ type GetUiPreferencesOutput = z.infer<typeof GetUiPreferencesOutputSchema>;
 
 ### GetUiPreferencesOutputSchema
 ```ts
-const GetUiPreferencesOutputSchema: z.ZodObject<{ density: z.ZodEnum<{ comfortable: "comfortable"; compact: "compact"; }>; reduceMotion: z.ZodBoolean; timeZone: z.ZodString; saved: z.ZodBoolean; }, z.core.$strip>
+const GetUiPreferencesOutputSchema: z.ZodObject<{ density: z.ZodEnum<{ compact: "compact"; comfortable: "comfortable"; }>; reduceMotion: z.ZodBoolean; timeZone: z.ZodString; saved: z.ZodBoolean; }, z.core.$strip>
 ```
 
 ### Theme
@@ -27,12 +27,12 @@ type Theme = z.infer<typeof ThemeSchema>;
 
 ### ThemeApi
 ```ts
-const ThemeApi: ClientDefinition<{ getTheme: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ theme: z.ZodEnum<{ light: "light"; dark: "dark"; system: "system"; }>; }, z.core.$strip>, ErrorMap, ResolvedProcedureMeta<{ ai: { effect: "read"; description: string; }; userType: "user"; access: never[]; }>>; setTheme: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ theme: ...[len=1556 sha1=ba85a1a2026c]
+const ThemeApi: ClientDefinition<{ getTheme: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ theme: z.ZodEnum<{ system: "system"; light: "light"; dark: "dark"; }>; }, z.core.$strip>, ErrorMap, ResolvedProcedureMeta<{ ai: { effect: "read"; description: string; }; userType: "user"; access: never[]; }>>; setTheme: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ theme: ...[len=1556 sha1=d69eea8a940a]
 ```
 
 ### ThemeSchema
 ```ts
-const ThemeSchema: z.ZodEnum<{ light: "light"; dark: "dark"; system: "system"; }>
+const ThemeSchema: z.ZodEnum<{ system: "system"; light: "light"; dark: "dark"; }>
 ```
 
 ### TimeZonePreference
@@ -52,7 +52,7 @@ type UiDensity = z.infer<typeof UiDensitySchema>;
 
 ### UiDensitySchema
 ```ts
-const UiDensitySchema: z.ZodEnum<{ comfortable: "comfortable"; compact: "compact"; }>
+const UiDensitySchema: z.ZodEnum<{ compact: "compact"; comfortable: "comfortable"; }>
 ```
 
 ### UiPreferences
@@ -62,7 +62,7 @@ type UiPreferences = z.infer<typeof UiPreferencesSchema>;
 
 ### UiPreferencesSchema
 ```ts
-const UiPreferencesSchema: z.ZodObject<{ density: z.ZodEnum<{ comfortable: "comfortable"; compact: "compact"; }>; reduceMotion: z.ZodBoolean; timeZone: z.ZodString; }, z.core.$strip>
+const UiPreferencesSchema: z.ZodObject<{ density: z.ZodEnum<{ compact: "compact"; comfortable: "comfortable"; }>; reduceMotion: z.ZodBoolean; timeZone: z.ZodString; }, z.core.$strip>
 ```
 
 ### UiPreferencesUpdate
@@ -72,7 +72,7 @@ type UiPreferencesUpdate = z.infer<typeof UiPreferencesUpdateSchema>;
 
 ### UiPreferencesUpdateSchema
 ```ts
-const UiPreferencesUpdateSchema: z.ZodObject<{ density: z.ZodOptional<z.ZodEnum<{ comfortable: "comfortable"; compact: "compact"; }>>; reduceMotion: z.ZodOptional<z.ZodBoolean>; timeZone: z.ZodOptional<z.ZodString>; }, z.core.$strip>
+const UiPreferencesUpdateSchema: z.ZodObject<{ density: z.ZodOptional<z.ZodEnum<{ compact: "compact"; comfortable: "comfortable"; }>>; reduceMotion: z.ZodOptional<z.ZodBoolean>; timeZone: z.ZodOptional<z.ZodString>; }, z.core.$strip>
 ```
 
 ### appearanceSettingsPage
@@ -92,7 +92,7 @@ const resolveStoredUiPreferences: ({ density, reduceMotion, timeZone, }: { densi
 
 ### themeContract
 ```ts
-const themeContract: { getTheme: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ theme: z.ZodEnum<{ light: "light"; dark: "dark"; system: "system"; }>; }, z.core.$strip>, ErrorMap, ResolvedProcedureMeta<{ ai: { effect: "read"; description: string; }; userType: "user"; access: never[]; }>>; setTheme: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ theme: z.ZodEnum<{ ...[len=1543 sha1=7f263db84744]
+const themeContract: { getTheme: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ theme: z.ZodEnum<{ system: "system"; light: "light"; dark: "dark"; }>; }, z.core.$strip>, ErrorMap, ResolvedProcedureMeta<{ ai: { effect: "read"; description: string; }; userType: "user"; access: never[]; }>>; setTheme: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ theme: z.ZodEnum<{ ...[len=1543 sha1=fe4e6212b810]
 ```
 
 ### themeRoutes
