@@ -6,6 +6,12 @@
       "createHeadlessStorageService": "function",
       "default": "const",
       "storageSchema": "namespace"
+    },
+    "./testing": {
+      "TEST_FOLDER_ADAPTER_ID": "const",
+      "createTestFolderAdapter": "function",
+      "createTestFolderStorage": "function",
+      "storageMigrationsFolder": "const"
     }
   },
   "patterns": []
