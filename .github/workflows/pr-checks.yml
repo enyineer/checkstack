@@ -825,6 +825,9 @@ jobs:
       - name: Run storage and speech network tests
         env:
           CHECKSTACK_E2E_NETWORK: "1"
+          # The protocol compose's Postgres (docker-compose-it.yml), not the
+          # 5432 default the Integration job's service container uses.
+          CHECKSTACK_IT_PG_URL: postgres://ituser:it-postgres-pass@127.0.0.1:25432/checkstack_it
         run: |
           bun test --timeout 1200000 \
             scripts/storage-platform.it.test.ts \
